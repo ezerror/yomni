@@ -4,7 +4,7 @@
   margin: 0;
 }
 .ssh-host-key-identity dt {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .ssh-host-key-identity dd {

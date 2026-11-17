@@ -21,7 +21,7 @@ try {
     await nativeWindow.evaluate((window) => window.getMinimumSize()),
   ).toEqual([560, 600]);
   const shell = page.locator(".shell");
-  const left = page.locator(".shell > .mu-chat-app-sidebar");
+  const left = page.locator(".shell > .yomni-chat-app-sidebar");
   const right = page.locator(".panel-region-right");
   const resize = async (width) => {
     const inset = await shell.evaluate(

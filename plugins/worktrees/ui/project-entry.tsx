@@ -65,7 +65,7 @@ export default function WorkspaceEntry({ api }: { api: Api }) {
   };
   return (
     <>
-      <style>{`.workspace-project-menu{width:100%;min-height:30px}.workspace-project-menu>.mu-menu-trigger{position:static;transform:none;opacity:1;display:flex;color:var(--mu-ink);width:100%;height:30px;justify-content:flex-start;gap:10px;font-size:13px;font-weight:400;padding:0 8px}.workspace-project-menu>.mu-menu-trigger>span{flex:1;overflow:hidden;text-overflow:ellipsis;text-align:left}.workspace-project-menu>.mu-menu-trigger>svg{color:var(--mu-muted);flex-shrink:0}.workspace-project-error{margin:5px 8px;font-size:12px;color:var(--mu-danger)}`}</style>
+      <style>{`.workspace-project-menu{width:100%;min-height:30px}.workspace-project-menu>.yomni-menu-trigger{position:static;transform:none;opacity:1;display:flex;color:var(--yomni-ink);width:100%;height:30px;justify-content:flex-start;gap:10px;font-size:13px;font-weight:400;padding:0 8px}.workspace-project-menu>.yomni-menu-trigger>span{flex:1;overflow:hidden;text-overflow:ellipsis;text-align:left}.workspace-project-menu>.yomni-menu-trigger>svg{color:var(--yomni-muted);flex-shrink:0}.workspace-project-error{margin:5px 8px;font-size:12px;color:var(--yomni-danger)}`}</style>
       <Menu
         className="workspace-project-menu"
         label="选择工作区"

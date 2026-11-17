@@ -17,12 +17,12 @@ export function ManagementHeader({
   contentClassName?: string;
 }) {
   return (
-    <header className={cx("mu-management-header", className)}>
-      <div className={cx("mu-management-header-content", contentClassName)}>
+    <header className={cx("yomni-management-header", className)}>
+      <div className={cx("yomni-management-header-content", contentClassName)}>
         <h1>{title}</h1>
         {navigation}
         {actions && (
-          <div className="mu-management-header-actions">{actions}</div>
+          <div className="yomni-management-header-actions">{actions}</div>
         )}
       </div>
     </header>
@@ -48,12 +48,12 @@ export function ManagementWorkspace({
     return (
       <div
         className={cx(
-          "mu-management-workspace",
-          "mu-management-collection",
+          "yomni-management-workspace",
+          "yomni-management-collection",
           className,
         )}
       >
-        <div className="mu-management-content">
+        <div className="yomni-management-content">
           <ManagementHeader title={title} actions={actions} />
           {navigation}
           {children}
@@ -63,8 +63,8 @@ export function ManagementWorkspace({
   return (
     <div
       className={cx(
-        "mu-management-workspace",
-        variant === "canvas" && "mu-management-canvas",
+        "yomni-management-workspace",
+        variant === "canvas" && "yomni-management-canvas",
         className,
       )}
     >
@@ -73,7 +73,7 @@ export function ManagementWorkspace({
         navigation={navigation}
         actions={actions}
       />
-      <div className="mu-management-content">{children}</div>
+      <div className="yomni-management-content">{children}</div>
     </div>
   );
 }
@@ -102,23 +102,23 @@ export function CollectionDetailLayout({
     if (
       active instanceof HTMLElement &&
       root.current
-        ?.querySelector(".mu-collection-detail-list")
+        ?.querySelector(".yomni-collection-detail-list")
         ?.contains(active)
     ) {
       opener.current = active;
       const back = root.current.querySelector<HTMLElement>(
-        ".mu-collection-detail-back",
+        ".yomni-collection-detail-back",
       );
       if (back?.getClientRects().length) back.focus({ preventScroll: true });
     }
   }, [hasDetail]);
   return (
-    <div ref={root} className={cx("mu-collection-detail-layout", className)}>
+    <div ref={root} className={cx("yomni-collection-detail-layout", className)}>
       <div
-        className={cx("mu-collection-detail-body", !!detail && "has-detail")}
+        className={cx("yomni-collection-detail-body", !!detail && "has-detail")}
       >
-        <div className="mu-collection-detail-list">{list}</div>
-        {detail && <div className="mu-collection-detail-pane">{detail}</div>}
+        <div className="yomni-collection-detail-list">{list}</div>
+        {detail && <div className="yomni-collection-detail-pane">{detail}</div>}
       </div>
     </div>
   );
@@ -126,7 +126,7 @@ export function CollectionDetailLayout({
 
 /** Short fields share a row; full-width fields remain outside this group. */
 export function DialogFormGrid({ children }: { children: ReactNode }) {
-  return <div className="mu-dialog-form-grid">{children}</div>;
+  return <div className="yomni-dialog-form-grid">{children}</div>;
 }
 
 /** A scope selector paired with the collection search or detail back action. */
@@ -138,7 +138,7 @@ export function CollectionScope({
   children: ReactNode;
 }) {
   return (
-    <div className="mu-collection-scope">
+    <div className="yomni-collection-scope">
       <span>{label}</span>
       {children}
     </div>

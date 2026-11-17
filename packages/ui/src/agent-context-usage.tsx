@@ -79,7 +79,7 @@ export function AgentContextUsage({
         <button
           type="button"
           className={cx(
-            "mu-context-trigger",
+            "yomni-context-trigger",
             reduced && "is-reduced",
             compacting && "is-compacting",
             data.budget > 0 && data.percent >= 85 && "is-warning",
@@ -91,19 +91,19 @@ export function AgentContextUsage({
           {compacting ? (
             <LoaderCircle
               size={17}
-              className="mu-context-spinner"
+              className="yomni-context-spinner"
               aria-hidden="true"
             />
           ) : (
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle
-                className="mu-context-trigger-track"
+                className="yomni-context-trigger-track"
                 cx="12"
                 cy="12"
                 r="9"
               />
               <circle
-                className="mu-context-trigger-fill"
+                className="yomni-context-trigger-fill"
                 cx="12"
                 cy="12"
                 r="9"
@@ -134,7 +134,7 @@ export function AgentContextUsage({
           sideOffset={12}
           collisionPadding={12}
           collisionBoundary={collisionBoundary ?? undefined}
-          className={cx("mu-context-popover", reduced && "is-reduced")}
+          className={cx("yomni-context-popover", reduced && "is-reduced")}
           aria-label={zh ? "上下文窗口" : "Context window"}
         >
           <AgentContextWindow

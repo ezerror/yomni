@@ -4,9 +4,9 @@ test("return to bottom restores following and supports keyboard activation", asy
   page,
 }) => {
   await page.goto("/#/components/message-scroller");
-  const root = page.locator(".mu-message-scroller").first();
-  const view = root.locator(".mu-message-scroller-viewport");
-  const button = root.locator(".mu-message-scroller-bottom");
+  const root = page.locator(".yomni-message-scroller").first();
+  const view = root.locator(".yomni-message-scroller-viewport");
+  const button = root.locator(".yomni-message-scroller-bottom");
   const distance = () =>
     view.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
   await expect(view).toBeVisible();

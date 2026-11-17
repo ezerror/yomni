@@ -1,45 +1,45 @@
 /* Codex desktop chrome at the default contrast (light 45 / dark 60).
    Derive every surface from the selected palette; never freeze a preset's RGB. */
 :where(:root) {
-  --mu-chrome-page: var(--mu-page, var(--surface));
-  --mu-chrome-ink: var(--mu-ink, var(--text));
+  --yomni-chrome-page: var(--yomni-page, var(--surface));
+  --yomni-chrome-ink: var(--yomni-ink, var(--text));
 }
 :where(.desktop-appearance) {
-  --mu-chrome-page: var(--mu-page);
-  --mu-chrome-ink: var(--mu-ink);
+  --yomni-chrome-page: var(--yomni-page);
+  --yomni-chrome-ink: var(--yomni-ink);
 }
 :where(:root, .desktop-appearance) {
-  --mu-chrome-under: light-dark(
+  --yomni-chrome-under: light-dark(
     rgb(
       from
-        color-mix(in srgb, var(--mu-chrome-page) 96%, var(--mu-chrome-ink) 4%)
+        color-mix(in srgb, var(--yomni-chrome-page) 96%, var(--yomni-chrome-ink) 4%)
         round(nearest, r, 1) round(nearest, g, 1) round(nearest, b, 1)
     ),
     rgb(
-      from color-mix(in srgb, var(--mu-chrome-page) 84%, black 16%)
+      from color-mix(in srgb, var(--yomni-chrome-page) 84%, black 16%)
         round(nearest, r, 1) round(nearest, g, 1) round(nearest, b, 1)
     )
   );
-  --mu-chrome-sidebar: color-mix(
+  --yomni-chrome-sidebar: color-mix(
     in oklab,
-    var(--mu-chrome-page) 65%,
+    var(--yomni-chrome-page) 65%,
     transparent
   );
-  --mu-chrome-muted: rgb(from var(--mu-chrome-ink) r g b / calc(127 / 255));
-  --mu-tooltip-background: light-dark(
-    var(--mu-chrome-ink),
+  --yomni-chrome-muted: rgb(from var(--yomni-chrome-ink) r g b / calc(127 / 255));
+  --yomni-tooltip-background: light-dark(
+    var(--yomni-chrome-ink),
     rgb(
       from
-        color-mix(in srgb, var(--mu-chrome-page) 91%, var(--mu-chrome-ink) 9%)
+        color-mix(in srgb, var(--yomni-chrome-page) 91%, var(--yomni-chrome-ink) 9%)
         round(nearest, r, 1) round(nearest, g, 1) round(nearest, b, 1)
     )
   );
-  --mu-tooltip-foreground: light-dark(
-    var(--mu-chrome-page),
-    var(--mu-chrome-ink)
+  --yomni-tooltip-foreground: light-dark(
+    var(--yomni-chrome-page),
+    var(--yomni-chrome-ink)
   );
-  --mu-tooltip-border: light-dark(
-    color-mix(in oklab, var(--mu-chrome-page) 8%, transparent),
-    color-mix(in oklab, var(--mu-chrome-ink) 5%, transparent)
+  --yomni-tooltip-border: light-dark(
+    color-mix(in oklab, var(--yomni-chrome-page) 8%, transparent),
+    color-mix(in oklab, var(--yomni-chrome-ink) 5%, transparent)
   );
 }

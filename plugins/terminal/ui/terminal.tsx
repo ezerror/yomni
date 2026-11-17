@@ -295,9 +295,9 @@ export default function TerminalPanel({
       className="terminal-shell"
       style={
         {
-          "--mu-page": snapshot.theme?.colors?.page,
-          "--mu-ink": snapshot.theme?.colors?.ink,
-          "--mu-line": snapshot.theme?.colors?.line,
+          "--yomni-page": snapshot.theme?.colors?.page,
+          "--yomni-ink": snapshot.theme?.colors?.ink,
+          "--yomni-line": snapshot.theme?.colors?.line,
         } as React.CSSProperties
       }
     >

@@ -137,7 +137,7 @@ function UsageSettings() {
     <UiProvider
       theme={snapshot?.theme?.mode ?? "system"}
       locale={zh ? "zh-CN" : "en"}
-      className="usage-settings-ui mu-settings-codex"
+      className="usage-settings-ui yomni-settings-codex"
     >
       <SettingsPage
         width="wide"

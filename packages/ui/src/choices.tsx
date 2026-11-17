@@ -111,7 +111,7 @@ function ChoicePicker({
   };
   useLayoutEffect(() => {
     const node =
-      fieldRef.current?.querySelector<HTMLElement>(".mu-choice-trigger");
+      fieldRef.current?.querySelector<HTMLElement>(".yomni-choice-trigger");
     if (!node) return;
     const measure = () => setWidth(node.getBoundingClientRect().width);
     const observer = new ResizeObserver(measure);
@@ -167,9 +167,9 @@ function ChoicePicker({
         ref={fieldRef}
         data-size={size}
         className={cx(
-          "mu-choice-field",
-          multiple && "mu-choice-multiple",
-          disabled && "mu-choice-disabled",
+          "yomni-choice-field",
+          multiple && "yomni-choice-multiple",
+          disabled && "yomni-choice-disabled",
           className,
         )}
       >
@@ -177,8 +177,8 @@ function ChoicePicker({
         <Popover.Anchor asChild>
           <div
             className={cx(
-              "mu-choice-trigger",
-              selectedLabel && "mu-choice-has-value",
+              "yomni-choice-trigger",
+              selectedLabel && "yomni-choice-has-value",
             )}
             onClick={() => {
               if (!disabled) {
@@ -193,7 +193,7 @@ function ChoicePicker({
                   (candidate) => candidate.value === item,
                 );
                 return (
-                  <span className="mu-choice-chip" key={item}>
+                  <span className="yomni-choice-chip" key={item}>
                     {option?.label ?? item}
                     <button
                       type="button"
@@ -212,11 +212,11 @@ function ChoicePicker({
                 );
               })}
             {!multiple && (
-              <span className="mu-choice-leading-icon" aria-hidden="true">
+              <span className="yomni-choice-leading-icon" aria-hidden="true">
                 {leadingIcon && !query ? (
                   leadingIcon
                 ) : (
-                  <Search className="mu-choice-search" size={15} />
+                  <Search className="yomni-choice-search" size={15} />
                 )}
               </span>
             )}
@@ -245,7 +245,7 @@ function ChoicePicker({
               onKeyDown={keyDown}
             />
             <ChevronsUpDown
-              className="mu-choice-chevron"
+              className="yomni-choice-chevron"
               size={15}
               aria-hidden="true"
             />
@@ -256,8 +256,8 @@ function ChoicePicker({
         <Popover.Content
           data-size={size}
           className={cx(
-            "mu-choice-content",
-            multiple && "mu-choice-multiple-content",
+            "yomni-choice-content",
+            multiple && "yomni-choice-multiple-content",
           )}
           sideOffset={5}
           align="start"
@@ -281,7 +281,7 @@ function ChoicePicker({
             role="listbox"
             aria-label={label}
             aria-multiselectable={multiple || undefined}
-            className="mu-choice-list"
+            className="yomni-choice-list"
           >
             {visible.length ? (
               visible.map((option) => {
@@ -290,7 +290,7 @@ function ChoicePicker({
                 lastGroup = group;
                 return (
                   <div key={option.value}>
-                    {heading && <div className="mu-choice-group">{group}</div>}
+                    {heading && <div className="yomni-choice-group">{group}</div>}
                     <button
                       id={`${id}-option-${option.value}`}
                       type="button"
@@ -298,7 +298,7 @@ function ChoicePicker({
                       aria-selected={values.includes(option.value)}
                       disabled={option.disabled}
                       data-active={enabled[active]?.value === option.value}
-                      className="mu-choice-option"
+                      className="yomni-choice-option"
                       onPointerMove={() => {
                         const index = enabled.findIndex(
                           (item) => item.value === option.value,
@@ -325,7 +325,7 @@ function ChoicePicker({
                 );
               })
             ) : (
-              <p className="mu-choice-empty">
+              <p className="yomni-choice-empty">
                 {emptyText ?? (locale === "en" ? "No results" : "没有匹配结果")}
               </p>
             )}

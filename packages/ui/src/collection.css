@@ -1,4 +1,4 @@
-.mu-collection-toolbar {
+.yomni-collection-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -6,67 +6,67 @@
   min-width: 0;
   margin-bottom: 20px;
 }
-.mu-collection-search {
+.yomni-collection-search {
   flex: 1 1 240px;
   min-width: 0;
 }
-.mu-collection-toolbar-stacked .mu-collection-search {
+.yomni-collection-toolbar-stacked .yomni-collection-search {
   flex-basis: 100%;
 }
-.mu-collection-filters {
+.yomni-collection-filters {
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.mu-collection-toolbar-inline .mu-collection-filters {
+.yomni-collection-toolbar-inline .yomni-collection-filters {
   order: -1;
 }
-.mu-collection-actions {
+.yomni-collection-actions {
   margin-left: auto;
   display: flex;
   gap: 8px;
 }
-.mu-collection-toolbar .mu-button {
+.yomni-collection-toolbar .yomni-button {
   min-height: 44px;
 }
-.mu-collection-filters .mu-button {
+.yomni-collection-filters .yomni-button {
   box-shadow: none;
 }
-.mu-collection-toolbar .mu-input {
+.yomni-collection-toolbar .yomni-input {
   min-height: 44px;
 }
-.mu-scope .mu-card.mu-catalog-card {
+.yomni-scope .yomni-card.yomni-catalog-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
   gap: 0;
   padding: 18px;
-  border-radius: var(--mu-control-radius, 10px);
+  border-radius: var(--yomni-control-radius, 10px);
   box-shadow: none;
 }
-.mu-catalog-card .mu-catalog-card-open {
+.yomni-catalog-card .yomni-catalog-card-open {
   display: block;
   width: 100%;
   padding: 0;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.mu-catalog-card-open:hover .mu-card-title {
-  color: var(--mu-ink);
+.yomni-catalog-card-open:hover .yomni-card-title {
+  color: var(--yomni-ink);
 }
-.mu-catalog-card .mu-card-header {
+.yomni-catalog-card .yomni-card-header {
   display: flex;
   align-items: center;
   gap: 12px;
   margin: 0;
 }
-.mu-catalog-card .mu-card-title {
+.yomni-catalog-card .yomni-card-title {
   flex: 1;
   min-width: 0;
   margin: 0;
@@ -74,42 +74,42 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.mu-catalog-card-icon {
+.yomni-catalog-card-icon {
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
   flex: none;
   border-radius: 8px;
-  background: var(--mu-soft);
-  color: var(--mu-accent);
+  background: var(--yomni-soft);
+  color: var(--yomni-accent);
 }
-.mu-catalog-card-icon img {
+.yomni-catalog-card-icon img {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-.mu-catalog-card-icon:has(img) {
+.yomni-catalog-card-icon:has(img) {
   background: transparent;
 }
-.mu-catalog-card-badge {
+.yomni-catalog-card-badge {
   flex: none;
   padding: 3px 6px;
   font-size: 11px;
-  color: var(--mu-muted);
-  background: var(--mu-soft);
+  color: var(--yomni-muted);
+  background: var(--yomni-soft);
   border-radius: 4px;
 }
-.mu-catalog-card .mu-card-description {
+.yomni-catalog-card .yomni-card-description {
   display: block;
   margin: 12px 0 0;
   min-height: 3.2em;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 13px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-.mu-catalog-card .mu-card-footer {
+.yomni-catalog-card .yomni-card-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -118,59 +118,59 @@
   padding-top: 16px;
   margin-top: auto;
 }
-.mu-catalog-card .mu-card-footer .mu-button {
+.yomni-catalog-card .yomni-card-footer .yomni-button {
   min-height: 44px;
   white-space: nowrap;
 }
-.mu-catalog-card-metadata {
+.yomni-catalog-card-metadata {
   font-size: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-catalog-card-preview {
+.yomni-catalog-card-preview {
   display: block;
   width: 100%;
   aspect-ratio: 2.4;
   object-fit: cover;
   border-radius: 6px;
   margin-bottom: 14px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
-.mu-manage-item-metadata,
-.mu-manage-item-status {
+.yomni-manage-item-metadata,
+.yomni-manage-item-status {
   flex: none;
   font-size: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-manage-list {
+.yomni-manage-list {
   display: grid;
   gap: 0;
   overflow: hidden;
-  border: 1px solid var(--mu-line);
-  border-radius: var(--mu-control-radius, 10px);
+  border: 1px solid var(--yomni-line);
+  border-radius: var(--yomni-control-radius, 10px);
 }
-.mu-manage-item-status {
+.yomni-manage-item-status {
   min-width: 4em;
   text-align: right;
 }
-.mu-manage-item.mu-manage-item-compact {
+.yomni-manage-item.yomni-manage-item-compact {
   min-height: 76px;
   padding: 12px 16px;
   gap: 16px;
   border-radius: 0;
-  background: var(--mu-card);
+  background: var(--yomni-card);
   border: 0;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
-.mu-manage-item-compact:last-child {
+.yomni-manage-item-compact:last-child {
   border-bottom: 0;
 }
-.mu-manage-item-compact:hover {
-  background: var(--mu-soft);
+.yomni-manage-item-compact:hover {
+  background: var(--yomni-soft);
 }
-.mu-manage-item-compact .mu-manage-item-copy > strong {
+.yomni-manage-item-compact .yomni-manage-item-copy > strong {
   font-size: 14px;
 }
-.mu-manage-item-compact .mu-manage-item-copy > small {
+.yomni-manage-item-compact .yomni-manage-item-copy > small {
   font-size: 12px;
   white-space: normal;
   display: -webkit-box;
@@ -178,31 +178,31 @@
   -webkit-box-orient: vertical;
   line-height: 1.6;
 }
-.mu-manage-item-compact > .mu-switch {
+.yomni-manage-item-compact > .yomni-switch {
   flex: none;
-  min-height: var(--mu-switch-height);
+  min-height: var(--yomni-switch-height);
   margin-block: 10px;
 }
-.mu-manage-item-compact > .mu-switch::before {
+.yomni-manage-item-compact > .yomni-switch::before {
   content: "";
   position: absolute;
   inset: -10px 0;
 }
 @media (max-width: 600px) {
-  .mu-collection-toolbar-inline .mu-collection-search {
+  .yomni-collection-toolbar-inline .yomni-collection-search {
     flex-basis: 100%;
   }
-  .mu-manage-item-compact {
+  .yomni-manage-item-compact {
     flex-wrap: wrap;
   }
-  .mu-manage-item-compact .mu-manage-item-copy {
+  .yomni-manage-item-compact .yomni-manage-item-copy {
     flex-basis: calc(100% - 64px);
   }
-  .mu-manage-item-compact .mu-manage-item-metadata {
+  .yomni-manage-item-compact .yomni-manage-item-metadata {
     margin-left: 52px;
     margin-right: auto;
   }
-  .mu-manage-item-compact .mu-manage-item-status {
+  .yomni-manage-item-compact .yomni-manage-item-status {
     margin-left: auto;
   }
 }

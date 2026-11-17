@@ -213,17 +213,17 @@
   }
 }
 .composer[data-voice-active="true"]
-  .mu-prompt-input-toolbar
-  > :not(.mu-prompt-input-options) {
+  .yomni-prompt-input-toolbar
+  > :not(.yomni-prompt-input-options) {
   display: none;
 }
-.composer[data-voice-active="true"] .mu-prompt-input-options {
+.composer[data-voice-active="true"] .yomni-prompt-input-options {
   width: 100%;
   flex: 1;
 }
 .composer[data-voice-active="true"]
-  .mu-prompt-input-options
-  > :not(.plugin-composer-actions):not(.mu-prompt-input-submit) {
+  .yomni-prompt-input-options
+  > :not(.plugin-composer-actions):not(.yomni-prompt-input-submit) {
   display: none;
 }
 .composer[data-voice-active="true"] .plugin-composer-actions {
@@ -234,7 +234,7 @@
   .plugin-audio-input:not(.plugin-audio-active) {
   display: none;
 }
-.composer[data-voice-active="true"] .mu-prompt-input-submit {
+.composer[data-voice-active="true"] .yomni-prompt-input-submit {
   width: 44px;
   height: 44px;
   background: var(--text);

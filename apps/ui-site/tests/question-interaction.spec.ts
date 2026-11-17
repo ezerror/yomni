@@ -4,9 +4,9 @@ test("question fills its container and preserves the original card after complet
   page,
 }) => {
   await page.goto("/question-interaction.html");
-  const interaction = page.locator(".mu-question-interaction");
+  const interaction = page.locator(".yomni-question-interaction");
   await expect(interaction).toContainText("需要你回答");
-  await expect(interaction.locator(".mu-tool-execution")).toHaveCount(0);
+  await expect(interaction.locator(".yomni-tool-execution")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   await interaction.screenshot({
     path: "test-results/question-waiting-card.png",
@@ -30,14 +30,14 @@ test("question fills its container and preserves the original card after complet
   await expect(interaction.getByRole("alert")).toContainText("回答已保留");
   await interaction.getByRole("button", { name: /Skip/ }).click();
   await expect(interaction).toHaveAttribute("data-status", "answered");
-  await expect(interaction.locator(".mu-reference-ask")).toHaveCount(1);
-  await expect(interaction.locator(".mu-question-call-details")).toHaveCount(0);
+  await expect(interaction.locator(".yomni-reference-ask")).toHaveCount(1);
+  await expect(interaction.locator(".yomni-question-call-details")).toHaveCount(0);
   await expect(interaction.locator("[role='status']").first()).toContainText(
     "已回答 2 个问题",
   );
-  const card = interaction.locator(".mu-reference-ask > div");
+  const card = interaction.locator(".yomni-reference-ask > div");
   await expect(card).toHaveAttribute("inert", "");
-  await expect(interaction.locator(".mu-question-muted")).toHaveCount(0);
+  await expect(interaction.locator(".yomni-question-muted")).toHaveCount(0);
   for (const label of ["Back", "Skip", "Continue"])
     await expect(card.getByText(label, { exact: true })).not.toBeVisible();
   await interaction.getByRole("button", { name: "上一题" }).click();
@@ -59,7 +59,7 @@ test("question fills its container and preserves the original card after complet
   await expect(
     card.locator("[data-fluid-hover-index][role='radio'][aria-checked='true']"),
   ).toHaveText(savedSelection!);
-  const review = interaction.locator(".mu-question-readonly");
+  const review = interaction.locator(".yomni-question-readonly");
   await review.click({ position: { x: 10, y: 10 } });
   await page.keyboard.press("ArrowRight");
   await expect(interaction).toContainText("需要支持哪些功能？");
@@ -73,7 +73,7 @@ test("question fills its container and preserves the original card after complet
   await page.keyboard.press("ArrowRight");
   await expect(interaction).toContainText("这个 todo 应用最终以什么形态交付？");
   const navBounds = await interaction
-    .locator(".mu-question-review")
+    .locator(".yomni-question-review")
     .boundingBox();
   const cardBounds = await card.boundingBox();
   expect(navBounds!.y - cardBounds!.y).toBeLessThan(25);
@@ -83,7 +83,7 @@ test("question fills its container and preserves the original card after complet
   const widths = await interaction.evaluate((element) => ({
     container: element.getBoundingClientRect().width,
     card: element
-      .querySelector(".mu-reference-ask > div")!
+      .querySelector(".yomni-reference-ask > div")!
       .getBoundingClientRect().width,
   }));
   expect(widths.container).toBeGreaterThan(520);
@@ -104,7 +104,7 @@ test("question fills its container and preserves the original card after complet
     path: "test-results/question-answers-mobile-dark.png",
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  const todos = page.locator(".mu-reference-todo");
+  const todos = page.locator(".yomni-reference-todo");
   await todos.locator(".overflow-y-auto").evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
@@ -120,20 +120,20 @@ test("todo viewport holds four rows and cancellation removes all question contro
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/question-interaction.html");
-  const viewport = page.locator(".mu-reference-todo .overflow-y-auto");
+  const viewport = page.locator(".yomni-reference-todo .overflow-y-auto");
   await expect(viewport).toHaveCSS("max-height", "152px");
   expect(
     await viewport.evaluate(
       (element) => element.scrollHeight > element.clientHeight,
     ),
   ).toBe(true);
-  const header = page.locator(".mu-reference-todo button");
+  const header = page.locator(".yomni-reference-todo button");
   await expect(header).toContainText("实现计划");
   await page.getByRole("button", { name: "模拟取消" }).click();
-  await expect(page.locator(".mu-question-interaction")).toContainText(
+  await expect(page.locator(".yomni-question-interaction")).toContainText(
     "问答已取消",
   );
-  await expect(page.locator(".mu-reference-ask")).toHaveCount(0);
+  await expect(page.locator(".yomni-reference-ask")).toHaveCount(0);
   await page.getByRole("button", { name: "切换主题" }).click();
   expect(
     await page.evaluate(

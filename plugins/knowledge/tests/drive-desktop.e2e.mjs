@@ -19,7 +19,7 @@ try {
   await h.capture("drive-list-light");
   await row("接口规范.md").click();
   await row("上线检查.md").click({ modifiers: ["Control"] });
-  await expect(page.locator(".mu-library-file-summary")).toHaveText(
+  await expect(page.locator(".yomni-library-file-summary")).toHaveText(
     "已选择 2 项",
   );
   await expect(page.locator(".bn-editor")).toHaveCount(0);
@@ -52,7 +52,7 @@ try {
   await expect(
     page.getByText("这个文件夹还是空的", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".mu-library-file-heading")).toHaveCount(0);
+  await expect(page.locator(".yomni-library-file-heading")).toHaveCount(0);
   await h.capture("drive-empty-dark");
   const actual = await h.state();
   assert.equal(actual.documents.length, 3);

@@ -199,7 +199,7 @@ export function SettingsPage(props: SettingsProps) {
     <UiProvider
       theme={theme}
       locale={locale.startsWith("zh") ? "zh-CN" : "en"}
-      className="desktop-settings-ui mu-settings-codex"
+      className="desktop-settings-ui yomni-settings-codex"
     >
       <style>{hostSettingsStyle}</style>
       <SettingsWorkspace

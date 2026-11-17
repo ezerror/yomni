@@ -61,8 +61,8 @@ export function ModelSelect({
         keywords: [model.id],
         disabled: model.disabled,
         content: (
-          <span className="mu-model-select-option">
-            <span className="mu-model-select-icon" aria-hidden="true">
+          <span className="yomni-model-select-option">
+            <span className="yomni-model-select-icon" aria-hidden="true">
               {model.icon ?? (
                 <ModelBrandIcon
                   model={`${model.label} ${model.provider}`}

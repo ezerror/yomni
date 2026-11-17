@@ -19,7 +19,7 @@ export async function openApiSettings(page, screenshotPath) {
 
 export const serviceCard = (page, name) =>
   page
-    .locator(".api-profile-list .mu-manage-item")
+    .locator(".api-profile-list .yomni-manage-item")
     .filter({ has: page.getByText(name, { exact: true }) });
 export const goToConversations = (page) =>
   page.getByRole("button", { name: /^(Home|主页)$/ }).click();
@@ -47,7 +47,7 @@ export async function exerciseApiManagement(page, screenshotPath) {
   );
   if (screenshotPath) await page.screenshot({ path: screenshotPath });
   await page.getByLabel("搜索配置、模型或 API 地址").fill("备用");
-  await expect(page.locator(".api-profile-list .mu-manage-item")).toHaveCount(
+  await expect(page.locator(".api-profile-list .yomni-manage-item")).toHaveCount(
     1,
   );
   await page.getByLabel("搜索配置、模型或 API 地址").fill("");

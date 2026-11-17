@@ -158,7 +158,7 @@ try {
     await page.keyboard.press("Tab");
     await page.waitForTimeout(650);
     await page.keyboard.press("Escape");
-    await expect(page.locator(".mu-appearance-picker")).toHaveCount(0);
+    await expect(page.locator(".yomni-appearance-picker")).toHaveCount(0);
     await expect(project).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(project).toHaveCount(0);

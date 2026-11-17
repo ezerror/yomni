@@ -77,7 +77,7 @@ export function ComposerProjectPicker({
         onOpenChange={setOpen}
         anchor={trigger.current}
         align="start"
-        className={`composer-project-popover mu-inline-choice-popover mu-menu-popover mu-menu-dropdown${variant === "composer" ? " mu-inline-choice-compact-popover" : ""}`}
+        className={`composer-project-popover yomni-inline-choice-popover yomni-menu-popover yomni-menu-dropdown${variant === "composer" ? " yomni-inline-choice-compact-popover" : ""}`}
       >
         <MenuSurface
           className="composer-project-options"
@@ -94,7 +94,7 @@ export function ComposerProjectPicker({
                 aria-label={t("project.search")}
               />
             </label>
-            <div className="mu-menu-separator" role="separator" />
+            <div className="yomni-menu-separator" role="separator" />
             {snapshot.items
               .filter((project) =>
                 project.name
@@ -131,7 +131,7 @@ export function ComposerProjectPicker({
                   {project.name}
                 </MenuAction>
               ))}
-            <div className="mu-menu-separator" role="separator" />
+            <div className="yomni-menu-separator" role="separator" />
             <MenuAction
               icon={<Plus size={15} />}
               disabled={busy}

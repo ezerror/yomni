@@ -20,17 +20,17 @@ export function IdentityBadge({
   className?: string;
 }) {
   return (
-    <section className={cx("mu-identity-badge", className)} aria-label={name}>
-      <span className="mu-identity-badge-lanyard" aria-hidden="true" />
-      <span className="mu-identity-badge-clip" aria-hidden="true" />
-      <div className="mu-identity-badge-holder">
-        <div className="mu-identity-badge-card">
-          <div className="mu-identity-badge-face">
-            <div className="mu-identity-badge-portrait" aria-hidden="true">
+    <section className={cx("yomni-identity-badge", className)} aria-label={name}>
+      <span className="yomni-identity-badge-lanyard" aria-hidden="true" />
+      <span className="yomni-identity-badge-clip" aria-hidden="true" />
+      <div className="yomni-identity-badge-holder">
+        <div className="yomni-identity-badge-card">
+          <div className="yomni-identity-badge-face">
+            <div className="yomni-identity-badge-portrait" aria-hidden="true">
               {portrait}
             </div>
-            <div className="mu-identity-badge-copy">
-              <span className="mu-identity-badge-brand" aria-hidden="true">
+            <div className="yomni-identity-badge-copy">
+              <span className="yomni-identity-badge-brand" aria-hidden="true">
                 {brand}
               </span>
               <Tooltip content={name}>
@@ -40,7 +40,7 @@ export function IdentityBadge({
           </div>
           {action && (
             <Button
-              className="mu-identity-badge-action"
+              className="yomni-identity-badge-action"
               variant="quiet"
               onClick={action.onSelect}
             >

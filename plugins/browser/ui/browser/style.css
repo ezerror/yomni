@@ -2,8 +2,8 @@
   display: block;
   height: 100%;
   min-width: 0;
-  color: var(--mu-ink);
-  background: var(--mu-page);
+  color: var(--yomni-ink);
+  background: var(--yomni-page);
 }
 * {
   box-sizing: border-box;
@@ -16,8 +16,8 @@
   min-height: 0;
   min-width: 0;
   overflow: hidden;
-  background: var(--mu-page);
-  color: var(--mu-ink);
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
   font: inherit;
   font-size: 13px;
   line-height: 1.4;
@@ -38,14 +38,14 @@
   cursor: pointer;
 }
 .browser-panel button:hover:not(:disabled) {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .browser-panel button:disabled {
   opacity: 0.35;
   cursor: default;
 }
 .browser-panel button:focus-visible {
-  outline: 2px solid var(--mu-accent);
+  outline: 2px solid var(--yomni-accent);
   outline-offset: -2px;
 }
 .browser-panel svg {
@@ -59,7 +59,7 @@
   min-height: 42px;
   padding: 4px 8px;
   overflow-x: auto;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
 .browser-tab {
   display: flex;
@@ -71,7 +71,7 @@
 }
 .browser-tab:hover,
 .browser-tab.selected {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .browser-tab > button[role="tab"] {
   display: flex;
@@ -97,7 +97,7 @@
   object-fit: contain;
 }
 .browser-bookmark-toggle[aria-pressed="true"] {
-  color: var(--mu-accent);
+  color: var(--yomni-accent);
 }
 .browser-bookmark-fields {
   display: grid;
@@ -118,8 +118,8 @@
   min-height: 40px;
   flex-basis: 40px;
   padding: 4px 8px;
-  border-bottom: 1px solid var(--mu-line);
-  background: var(--mu-page);
+  border-bottom: 1px solid var(--yomni-line);
+  background: var(--yomni-page);
 }
 .browser-toolbar button svg {
   display: block;
@@ -131,7 +131,7 @@
   width: 1px;
   height: 16px;
   margin: 0 3px;
-  background: var(--mu-line);
+  background: var(--yomni-line);
 }
 .browser-reload {
   position: relative;
@@ -170,13 +170,13 @@
   min-width: 45px;
   height: 32px;
   padding: 0 5px 0 10px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 999px;
-  background: var(--mu-page);
-  color: var(--mu-muted);
+  background: var(--yomni-page);
+  color: var(--yomni-muted);
 }
 .browser-address:hover {
-  background: color-mix(in srgb, var(--mu-ink) 7%, var(--mu-page));
+  background: color-mix(in srgb, var(--yomni-ink) 7%, var(--yomni-page));
 }
 .browser-address input {
   text-align: center;
@@ -198,7 +198,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font: inherit;
   outline: 0;
 }
@@ -234,7 +234,7 @@
   align-items: center;
   overflow: hidden;
   padding: 0 8px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
 .browser-bookmarks button {
   gap: 6px;
@@ -264,9 +264,9 @@
 .browser-status {
   flex: none;
   padding: 5px 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
 .browser-viewport {
   position: relative;
@@ -286,7 +286,7 @@
   align-items: center;
   justify-content: center;
   padding: 30px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   text-align: center;
 }
 .browser-empty h1 {
@@ -302,7 +302,7 @@
 .browser-bookmark-editor {
   width: min(460px, calc(100vw - 28px));
 }
-.browser-bookmark-editor .mu-dialog-header {
+.browser-bookmark-editor .yomni-dialog-header {
   padding-left: 148px;
 }
 .browser-bookmark-layout {
@@ -316,7 +316,7 @@
   flex: none;
   display: grid;
   place-items: center;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 10px;
 }
 .browser-bookmark-preview img {
@@ -335,12 +335,12 @@
   font-size: 12px;
 }
 .browser-folder-field > span {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .browser-folder-select {
   min-height: 36px;
 }
-.browser-folder-select > .mu-menu-trigger {
+.browser-folder-select > .yomni-menu-trigger {
   position: static;
   transform: none;
   opacity: 1;
@@ -350,13 +350,13 @@
   width: 100%;
   height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 8px;
-  background: var(--mu-control);
-  color: var(--mu-ink);
+  background: var(--yomni-control);
+  color: var(--yomni-ink);
   font: inherit;
 }
-.browser-folder-select > .mu-menu-trigger > span {
+.browser-folder-select > .yomni-menu-trigger > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -366,7 +366,7 @@
   margin-top: 16px;
   height: 280px;
   overflow: auto;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 8px;
   padding: 6px;
 }
@@ -379,7 +379,7 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   padding: 5px 8px;
   font: inherit;
   text-align: left;
@@ -387,7 +387,7 @@
 }
 .browser-folder-tree button[aria-pressed="true"],
 .browser-folder-tree button:hover {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .browser-folder-tree button span {
   overflow: hidden;
@@ -434,7 +434,7 @@
     width: 64px;
     height: 64px;
   }
-  .browser-bookmark-editor .mu-dialog-header {
+  .browser-bookmark-editor .yomni-dialog-header {
     padding-left: 22px;
   }
   .browser-bookmark-layout {
@@ -449,15 +449,15 @@
   gap: 6px;
   min-height: 40px;
   padding: 5px 10px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
   font: inherit;
   overflow-x: auto;
 }
 .browser-device-toolbar select,
 .browser-device-toolbar input {
-  background: var(--mu-control);
-  color: var(--mu-ink);
-  border: 1px solid var(--mu-line);
+  background: var(--yomni-control);
+  color: var(--yomni-ink);
+  border: 1px solid var(--yomni-line);
   border-radius: 7px;
   height: 28px;
   padding: 3px 7px;
@@ -480,19 +480,19 @@
 }
 .browser-clear-ranges button {
   padding: 5px 10px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 8px;
-  background: var(--mu-control);
-  color: var(--mu-ink);
+  background: var(--yomni-control);
+  color: var(--yomni-ink);
   font: inherit;
   cursor: pointer;
 }
 .browser-clear-ranges button[aria-pressed="true"] {
-  background: var(--mu-ink);
-  color: var(--mu-page);
+  background: var(--yomni-ink);
+  color: var(--yomni-page);
 }
 .browser-clear-rows {
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 12px;
   padding: 0 14px;
 }
@@ -504,21 +504,21 @@
   cursor: pointer;
 }
 .browser-clear-rows label + label {
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
 .browser-clear-rows label > span {
   flex: 1;
 }
 .browser-clear-rows small {
   display: block;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   margin-top: 3px;
 }
 .browser-clear-rows strong {
   font-weight: 500;
 }
 .browser-clear-rows input {
-  accent-color: var(--mu-accent);
+  accent-color: var(--yomni-accent);
 }
 .browser-clear-rows .disabled {
   opacity: 0.5;
@@ -528,8 +528,8 @@
   position: absolute;
   inset: 0;
   overflow: auto;
-  background: var(--mu-page);
-  color: var(--mu-ink);
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
 }
 .browser-error-content {
   box-sizing: border-box;
@@ -541,7 +541,7 @@
   overflow-wrap: anywhere;
 }
 .browser-error-icon {
-  color: var(--mu-accent);
+  color: var(--yomni-accent);
   margin-bottom: 20px;
 }
 .browser-error-content h1 {
@@ -552,12 +552,12 @@
 }
 .browser-error-content p {
   margin: 0 0 24px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .browser-error-content ul {
   margin: 0 0 24px;
   padding-left: 22px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .browser-error-content .browser-error-try {
   margin-bottom: 0;
@@ -565,22 +565,22 @@
 .browser-error-code {
   display: block;
   margin-bottom: 32px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 
-.browser-address > .mu-input-suggestion-anchor,
+.browser-address > .yomni-input-suggestion-anchor,
 .browser-address > .browser-address-input {
   flex: 1;
   min-width: 0;
   height: 100%;
 }
-.browser-address-input.mu-field {
+.browser-address-input.yomni-field {
   gap: 0;
   min-width: 0;
   height: 100%;
 }
-.browser-address-input .mu-input-shell {
+.browser-address-input .yomni-input-shell {
   min-height: 0;
   height: 100%;
   padding: 0;
@@ -588,10 +588,10 @@
   border-radius: 0;
   background: transparent;
 }
-.browser-address-input .mu-input-shell:focus-within {
+.browser-address-input .yomni-input-shell:focus-within {
   border: 0;
 }
-.browser-address .browser-address-input .mu-input {
+.browser-address .browser-address-input .yomni-input {
   min-height: 0;
   height: 100%;
   padding: 0;
@@ -606,15 +606,15 @@
   height: 1px;
   pointer-events: none;
 }
-.browser-comment-editor.mu-popover-morph {
+.browser-comment-editor.yomni-popover-morph {
   width: 294px;
   min-width: 0;
   max-width: calc(100vw - 16px);
   padding: 8px;
   border-radius: 22px;
-  background: var(--mu-card);
-  color: var(--mu-ink);
-  border: 1px solid var(--mu-line);
+  background: var(--yomni-card);
+  color: var(--yomni-ink);
+  border: 1px solid var(--yomni-line);
   box-shadow: 0 5px 18px #0002;
   overflow: visible;
 }
@@ -623,13 +623,13 @@
   align-items: flex-end;
   gap: 6px;
 }
-.browser-comment-input-row > .mu-field {
+.browser-comment-input-row > .yomni-field {
   flex: 1;
   min-width: 0;
   margin: 0;
   padding: 0;
 }
-.browser-comment-input-row textarea.mu-textarea {
+.browser-comment-input-row textarea.yomni-textarea {
   min-height: 24px;
   height: 24px;
   max-height: 160px;
@@ -644,9 +644,9 @@
   resize: none;
   font: inherit;
   line-height: 24px;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
-.browser-comment-input-row .mu-button {
+.browser-comment-input-row .yomni-button {
   height: 28px;
   min-height: 28px;
   width: 28px;
@@ -655,11 +655,11 @@
   border-radius: 50%;
   flex: none;
 }
-.browser-comment-submit.mu-button {
-  background: var(--mu-ink);
-  color: var(--mu-card);
+.browser-comment-submit.yomni-button {
+  background: var(--yomni-ink);
+  color: var(--yomni-card);
 }
-.browser-comment-submit.mu-button:disabled {
+.browser-comment-submit.yomni-button:disabled {
   opacity: 0.25;
 }
 .browser-comment-edit-actions {
@@ -675,7 +675,7 @@
   height: 24px;
   margin: 0 4px 6px;
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .browser-comment-target img {
   width: 28px;
@@ -689,7 +689,7 @@
   white-space: nowrap;
 }
 .browser-comment-armed {
-  outline: 1px solid var(--mu-accent);
+  outline: 1px solid var(--yomni-accent);
 }
 .browser-viewport {
   position: relative;
@@ -698,7 +698,7 @@
 .browser-comment-styles {
   max-height: min(240px, 45vh);
   overflow-y: auto;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
   margin-top: 6px;
   padding: 4px 2px;
 }
@@ -709,24 +709,24 @@
 }
 .browser-comment-styles strong {
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.browser-comment-styles .mu-field {
+.browser-comment-styles .yomni-field {
   display: grid;
   grid-template-columns: 82px minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   margin: 0;
 }
-.browser-comment-styles .mu-field > label {
+.browser-comment-styles .yomni-field > label {
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.browser-comment-styles .mu-input-shell {
+.browser-comment-styles .yomni-input-shell {
   min-height: 26px;
   height: 26px;
 }
-.browser-comment-styles .mu-input {
+.browser-comment-styles .yomni-input {
   min-height: 0;
   height: 24px;
   font-size: 12px;
@@ -738,7 +738,7 @@
   height: 1px;
   pointer-events: none;
 }
-.browser-annotation-toolbar.mu-popover-morph {
+.browser-annotation-toolbar.yomni-popover-morph {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -747,7 +747,7 @@
   padding: 4px;
   border-radius: 10px;
 }
-.browser-annotation-toolbar .mu-button-icon {
+.browser-annotation-toolbar .yomni-button-icon {
   width: 26px;
   height: 26px;
   min-width: 26px;
@@ -758,7 +758,7 @@
   white-space: nowrap;
   padding: 0 5px;
   font-size: 12px;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
 
 .browser-annotation-toolbar-items {

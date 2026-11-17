@@ -842,7 +842,7 @@ export async function createCases({
       {
         interact: async (ctx) => {
           const question = ctx.page
-            .locator(".mu-question-interaction[data-status='waiting']")
+            .locator(".yomni-question-interaction[data-status='waiting']")
             .last();
           await question.waitFor({ state: "visible", timeout: 20000 });
           await question

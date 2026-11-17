@@ -85,7 +85,7 @@ export function AnimatedSidebarProvider({
     >
       <div
         {...props}
-        className={cx("mu-animated-sidebar-provider", className)}
+        className={cx("yomni-animated-sidebar-provider", className)}
         data-sidebar-state={expanded ? "expanded" : "collapsed"}
       >
         {children}
@@ -103,7 +103,7 @@ export function AnimatedSidebar({
   return (
     <motion.aside
       {...props}
-      className={cx("mu-animated-sidebar", className)}
+      className={cx("yomni-animated-sidebar", className)}
       initial={false}
       animate={{ width: open ? 256 : 66 }}
       transition={reduced ? { duration: 0 } : animation.spring(380, 35, 0.75)}
@@ -118,7 +118,7 @@ export function AnimatedSidebarContent({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...props} className={cx("mu-animated-sidebar-content", className)}>
+    <div {...props} className={cx("yomni-animated-sidebar-content", className)}>
       {children}
     </div>
   );
@@ -129,7 +129,7 @@ export function AnimatedSidebarHeader({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...props} className={cx("mu-animated-sidebar-header", className)}>
+    <div {...props} className={cx("yomni-animated-sidebar-header", className)}>
       {children}
     </div>
   );
@@ -140,7 +140,7 @@ export function AnimatedSidebarFooter({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...props} className={cx("mu-animated-sidebar-footer", className)}>
+    <div {...props} className={cx("yomni-animated-sidebar-footer", className)}>
       {children}
     </div>
   );
@@ -169,15 +169,15 @@ export function AnimatedSidebarGroup({
   const [expanded, setExpanded] = useState(defaultOpen);
   return (
     <div
-      className={cx("mu-animated-sidebar-group", className)}
+      className={cx("yomni-animated-sidebar-group", className)}
       data-unread-collapsed={(!expanded && unread) || undefined}
     >
       {open && (label || labelContent || actions) && (
-        <div className="mu-animated-sidebar-group-heading">
+        <div className="yomni-animated-sidebar-group-heading">
           {collapsible ? (
             <button
               type="button"
-              className="mu-animated-sidebar-group-label"
+              className="yomni-animated-sidebar-group-label"
               aria-expanded={expanded}
               onClick={() => setExpanded(!expanded)}
             >
@@ -185,19 +185,19 @@ export function AnimatedSidebarGroup({
               <span aria-hidden="true">{expanded ? "⌄" : "›"}</span>
             </button>
           ) : (
-            <div className="mu-animated-sidebar-group-label">
+            <div className="yomni-animated-sidebar-group-label">
               {labelContent ?? label}
             </div>
           )}
           {actions && (
-            <div className="mu-animated-sidebar-group-actions">{actions}</div>
+            <div className="yomni-animated-sidebar-group-actions">{actions}</div>
           )}
         </div>
       )}
       <AnimatePresence initial={false}>
         {(expanded || !open) && (
           <motion.div
-            className="mu-animated-sidebar-group-items"
+            className="yomni-animated-sidebar-group-items"
             initial={reduced ? false : { height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={
@@ -273,13 +273,13 @@ export function SidebarNameEditor({
   return (
     <>
       <style>{`
-      .mu-sidebar-name-editor.mu-field { width:100%; min-width:0; gap:0; }
-      .mu-sidebar-name-editor .mu-input { min-height:26px; height:26px; padding:3px 6px; font-size:12px; letter-spacing:normal; text-transform:none; }
-      .mu-animated-sidebar-group-label:has(.mu-sidebar-name-editor) { padding-block:0; }
+      .yomni-sidebar-name-editor.yomni-field { width:100%; min-width:0; gap:0; }
+      .yomni-sidebar-name-editor .yomni-input { min-height:26px; height:26px; padding:3px 6px; font-size:12px; letter-spacing:normal; text-transform:none; }
+      .yomni-animated-sidebar-group-label:has(.yomni-sidebar-name-editor) { padding-block:0; }
     `}</style>
       <Input
         ref={input}
-        className="mu-sidebar-name-editor"
+        className="yomni-sidebar-name-editor"
         label={label}
         hideLabel
         value={value}
@@ -346,17 +346,17 @@ export function ReorderableSidebarGroups({
     });
   };
   return (
-    <div ref={root} className="mu-reorderable-sidebar-groups">
+    <div ref={root} className="yomni-reorderable-sidebar-groups">
       <style>{`
-      .mu-reorderable-sidebar-items { min-height: 20px; }
-      .mu-reorderable-sidebar-row, .mu-reorderable-sidebar-groups [data-sidebar-group] { position: relative; }
-      .mu-reorderable-sidebar-groups [data-drop-before]::before,
-      .mu-reorderable-sidebar-groups [data-drop-end]::after {
+      .yomni-reorderable-sidebar-items { min-height: 20px; }
+      .yomni-reorderable-sidebar-row, .yomni-reorderable-sidebar-groups [data-sidebar-group] { position: relative; }
+      .yomni-reorderable-sidebar-groups [data-drop-before]::before,
+      .yomni-reorderable-sidebar-groups [data-drop-end]::after {
         content: ""; position: absolute; z-index: 1; height: 2px;
-        background: var(--mu-muted); pointer-events: none; inset-inline: 8px;
+        background: var(--yomni-muted); pointer-events: none; inset-inline: 8px;
       }
-      .mu-reorderable-sidebar-groups [data-drop-before]::before { top: 0; }
-      .mu-reorderable-sidebar-groups [data-drop-end]::after { bottom: 0; }
+      .yomni-reorderable-sidebar-groups [data-drop-before]::before { top: 0; }
+      .yomni-reorderable-sidebar-groups [data-drop-end]::after { bottom: 0; }
     `}</style>
       {groups.map((group, groupIndex) => (
         <div
@@ -385,11 +385,11 @@ export function ReorderableSidebarGroups({
             labelContent={groupLabel?.(group)}
             actions={groupActions?.(group)}
           >
-            <div className="mu-reorderable-sidebar-items">
+            <div className="yomni-reorderable-sidebar-items">
               {group.items.map((item, index) => (
                 <div
                   key={item.id}
-                  className="mu-reorderable-sidebar-row"
+                  className="yomni-reorderable-sidebar-row"
                   data-drop-before={
                     (target?.group === group.id && target.before === item.id) ||
                     undefined
@@ -475,7 +475,7 @@ export function AnimatedSidebarInset({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...props} className={cx("mu-animated-sidebar-inset", className)}>
+    <div {...props} className={cx("yomni-animated-sidebar-inset", className)}>
       {children}
     </div>
   );
@@ -507,22 +507,22 @@ export function AnimatedSidebarItem({
         (typeof children === "string" ? children : undefined)
       }
       aria-current={active ? "page" : undefined}
-      className={cx("mu-animated-sidebar-item", className)}
+      className={cx("yomni-animated-sidebar-item", className)}
     >
       {active && (
         <motion.span
           layoutId={layoutId}
-          className="mu-animated-sidebar-active"
+          className="yomni-animated-sidebar-active"
           transition={reduced ? { duration: 0 } : animation.spring(460, 38, 1)}
         />
       )}
-      <span className="mu-animated-sidebar-item-icon" aria-hidden="true">
+      <span className="yomni-animated-sidebar-item-icon" aria-hidden="true">
         <SelectedIconProvider active={!!active}>{icon}</SelectedIconProvider>
       </span>
       <AnimatePresence initial={false}>
         {open && (
           <motion.span
-            className="mu-animated-sidebar-item-label"
+            className="yomni-animated-sidebar-item-label"
             initial={reduced ? false : { opacity: 0, x: animation.offset(-8) }}
             animate={{ opacity: 1, x: 0 }}
             exit={
@@ -537,7 +537,7 @@ export function AnimatedSidebarItem({
         )}
       </AnimatePresence>
       {open && badge && (
-        <span className="mu-animated-sidebar-item-badge">{badge}</span>
+        <span className="yomni-animated-sidebar-item-badge">{badge}</span>
       )}
     </button>
   );
@@ -557,7 +557,7 @@ export function AnimatedSidebarTrigger({
     <button
       {...props}
       type="button"
-      className={cx("mu-animated-sidebar-trigger", className)}
+      className={cx("yomni-animated-sidebar-trigger", className)}
       aria-label={
         props["aria-label"] ?? (open ? "Collapse sidebar" : "Expand sidebar")
       }

@@ -10,12 +10,12 @@ test("compact terminal attention, input, tooltip and completion in both themes",
     await page.getByRole("combobox", { name: "执行状态", exact: true }).click();
     await page.getByRole("option", { name: "持续等待", exact: true }).click();
     const panel = page.locator(".tools-fixture-preview");
-    const card = panel.locator(".mu-agent-terminal");
+    const card = panel.locator(".yomni-agent-terminal");
     await expect(card).toHaveAttribute("data-awaiting-input", "true");
-    await expect(panel.locator(".mu-terminal-attention")).toHaveText(
+    await expect(panel.locator(".yomni-terminal-attention")).toHaveText(
       "等待输入",
     );
-    await expect(card.locator(".mu-agent-console-description")).toHaveCount(0);
+    await expect(card.locator(".yomni-agent-console-description")).toHaveCount(0);
     await expect(card).not.toContainText("PID");
     const input = panel.getByRole("textbox", { name: "终端输入", exact: true });
     await input.fill("y");
@@ -38,7 +38,7 @@ test("compact terminal attention, input, tooltip and completion in both themes",
     await panel.screenshot({ path: `test-results/terminal-compact/${theme}-hover.png` });
     await input.press("Enter");
     await expect(card.locator("form")).toHaveCount(0);
-    await expect(panel.locator(".mu-terminal-attention")).toHaveCount(0);
+    await expect(panel.locator(".yomni-terminal-attention")).toHaveCount(0);
     await expect(card).not.toContainText("执行完成");
     await page.setViewportSize({ width: 540, height: 850 });
     expect(

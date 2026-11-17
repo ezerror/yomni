@@ -82,11 +82,11 @@ try {
   if ((await groupToggle.getAttribute("aria-expanded")) === "false")
     await groupToggle.click();
   await expect(
-    page.locator(".mu-tool-execution[data-state='done']"),
+    page.locator(".yomni-tool-execution[data-state='done']"),
   ).toHaveCount(1);
   await expect(page.locator(".tool-node")).toHaveCount(0);
-  await page.locator(".mu-tool-execution-summary").click();
-  await expect(page.locator(".mu-tool-execution-body")).toContainText(
+  await page.locator(".yomni-tool-execution-summary").click();
+  await expect(page.locator(".yomni-tool-execution-body")).toContainText(
     "检查渲染器",
   );
   await expect(page.locator(".plugin-frontend")).toHaveCount(0);
@@ -100,7 +100,7 @@ try {
     (id) => window.yomni.plugins.setEnabled("yomni.todo", false),
     project.activeId,
   );
-  await expect(page.locator(".mu-tool-execution")).toHaveCount(0);
+  await expect(page.locator(".yomni-tool-execution")).toHaveCount(0);
   await expect(page.locator(".tool-node")).toHaveCount(1);
   assert.deepEqual(errors, []);
   console.log(

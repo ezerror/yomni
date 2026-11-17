@@ -25,7 +25,7 @@ export function VirtualTurn({
   useEffect(() => {
     const element = node.current;
     const root = element?.closest(
-      '.mu-agent-activity-viewport[data-overflow="scroll"], .mu-message-scroller-viewport, .conversation-stage-reading',
+      '.yomni-agent-activity-viewport[data-overflow="scroll"], .yomni-message-scroller-viewport, .conversation-stage-reading',
     );
     if (!element || !root || typeof IntersectionObserver === "undefined") {
       setVisible(true);

@@ -1,8 +1,8 @@
 .browser-settings-ui {
   min-height: 100dvh;
-  background: var(--mu-page);
-  color: var(--mu-ink);
-  font-family: var(--mu-font);
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
+  font-family: var(--yomni-font);
 }
 .browser-import-options {
   display: grid;
@@ -19,7 +19,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .browser-manager-secret {
   font-family: monospace;
@@ -36,7 +36,7 @@
   gap: 6px;
   margin-top: 16px;
 }
-.browser-folder-menu.mu-menu-popover {
+.browser-folder-menu.yomni-menu-popover {
   min-width: 148px;
   width: 148px;
 }

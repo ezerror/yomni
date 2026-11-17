@@ -61,29 +61,29 @@ export function Dialog({
     return (
       <section
         className={cx(
-          "mu-dialog",
-          "mu-dialog-inline",
-          size !== "default" && `mu-dialog-${size}`,
+          "yomni-dialog",
+          "yomni-dialog-inline",
+          size !== "default" && `yomni-dialog-${size}`,
           className,
         )}
         aria-label={title}
       >
-        <header className="mu-dialog-header">
-          <span className="mu-dialog-icon" aria-hidden="true">
+        <header className="yomni-dialog-header">
+          <span className="yomni-dialog-icon" aria-hidden="true">
             {icon ?? <Info size={16} />}
           </span>
-          <div className="mu-dialog-heading">
+          <div className="yomni-dialog-heading">
             <h2>{title}</h2>
             {description && <p>{description}</p>}
           </div>
         </header>
-        <div className="mu-dialog-body">{children}</div>
+        <div className="yomni-dialog-body">{children}</div>
         {(footer || footerStart) && (
-          <footer className="mu-dialog-footer">
+          <footer className="yomni-dialog-footer">
             {footerStart && (
-              <div className="mu-dialog-footer-start">{footerStart}</div>
+              <div className="yomni-dialog-footer-start">{footerStart}</div>
             )}
-            {footer && <div className="mu-dialog-footer-actions">{footer}</div>}
+            {footer && <div className="yomni-dialog-footer-actions">{footer}</div>}
           </footer>
         )}
       </section>
@@ -92,15 +92,15 @@ export function Dialog({
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal container={portal ?? undefined}>
         {/* Keep card and popup wheel events within Radix's scroll-lock boundary, including ShadowRoots. */}
-        <RDialog.Overlay className="mu-dialog-overlay">
+        <RDialog.Overlay className="yomni-dialog-overlay">
           <RDialog.Content
             ref={setLayer}
-            className="mu-dialog-layer"
+            className="yomni-dialog-layer"
             data-ui-overlay="dialog"
             style={{
               position: "fixed",
               inset: 0,
-              zIndex: "calc(var(--mu-z-popup) + 11)",
+              zIndex: "calc(var(--yomni-z-popup) + 11)",
               pointerEvents: "none",
               outline: "none",
             }}
@@ -110,7 +110,7 @@ export function Dialog({
               // dialog that contains it. Its ordinary key handler closes it.
               if (
                 layer?.querySelector(
-                  '.mu-popover-morph:popover-open, [data-ui-overlay="popover"][data-state="open"]',
+                  '.yomni-popover-morph:popover-open, [data-ui-overlay="popover"][data-state="open"]',
                 )
               )
                 event.preventDefault();
@@ -132,17 +132,17 @@ export function Dialog({
               <UiProvider inheritTheme>
                 <div
                   className={cx(
-                    "mu-dialog",
-                    size !== "default" && `mu-dialog-${size}`,
+                    "yomni-dialog",
+                    size !== "default" && `yomni-dialog-${size}`,
                     className,
                   )}
                   style={{ zIndex: 0, pointerEvents: "auto" }}
                 >
-                  <header className="mu-dialog-header">
-                    <span className="mu-dialog-icon" aria-hidden="true">
+                  <header className="yomni-dialog-header">
+                    <span className="yomni-dialog-icon" aria-hidden="true">
                       {icon ?? <Info size={16} />}
                     </span>
-                    <div className="mu-dialog-heading">
+                    <div className="yomni-dialog-heading">
                       <RDialog.Title>{title}</RDialog.Title>
                       {description && (
                         <RDialog.Description>{description}</RDialog.Description>
@@ -150,23 +150,23 @@ export function Dialog({
                     </div>
                     <Tooltip content={locale === "en" ? "Close" : "关闭"}>
                       <RDialog.Close
-                        className="mu-dialog-close"
+                        className="yomni-dialog-close"
                         aria-label={locale === "en" ? "Close" : "关闭"}
                       >
                         <X size={14} />
                       </RDialog.Close>
                     </Tooltip>
                   </header>
-                  <div className="mu-dialog-body">{children}</div>
+                  <div className="yomni-dialog-body">{children}</div>
                   {(footer || footerStart) && (
-                    <footer className="mu-dialog-footer">
+                    <footer className="yomni-dialog-footer">
                       {footerStart && (
-                        <div className="mu-dialog-footer-start">
+                        <div className="yomni-dialog-footer-start">
                           {footerStart}
                         </div>
                       )}
                       {footer && (
-                        <div className="mu-dialog-footer-actions">{footer}</div>
+                        <div className="yomni-dialog-footer-actions">{footer}</div>
                       )}
                     </footer>
                   )}
@@ -194,8 +194,8 @@ export function DialogSection({
   className?: string;
 }) {
   return (
-    <section className={cx("mu-dialog-section", className)}>
-      <header className="mu-dialog-section-heading">
+    <section className={cx("yomni-dialog-section", className)}>
+      <header className="yomni-dialog-section-heading">
         <div>
           <h3>{title}</h3>
           {description && <p>{description}</p>}
@@ -217,8 +217,8 @@ export function DialogNotice({
   return (
     <div
       className={cx(
-        "mu-dialog-notice",
-        tone !== "default" && `mu-dialog-notice-${tone}`,
+        "yomni-dialog-notice",
+        tone !== "default" && `yomni-dialog-notice-${tone}`,
       )}
       role={tone === "error" ? "alert" : "status"}
     >
@@ -235,6 +235,6 @@ export function DialogInset({
   className?: string;
 }) {
   return (
-    <section className={cx("mu-dialog-inset", className)}>{children}</section>
+    <section className={cx("yomni-dialog-inset", className)}>{children}</section>
   );
 }

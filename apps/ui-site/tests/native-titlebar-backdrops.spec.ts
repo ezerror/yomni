@@ -21,11 +21,11 @@ for (const suffix of ["", "?shadow&external"]) {
         /* @vite-ignore */ `${base}native-titlebar.ts`
       );
       document.documentElement.style.setProperty(
-        "--mu-chrome-under",
+        "--yomni-chrome-under",
         "#f6f6f6",
       );
       document.documentElement.style.setProperty(
-        "--mu-chrome-muted",
+        "--yomni-chrome-muted",
         "#87888b",
       );
       const state = globalThis as typeof globalThis & {

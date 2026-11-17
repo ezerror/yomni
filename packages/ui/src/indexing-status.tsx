@@ -76,18 +76,18 @@ export function IndexingStatusBadge({
         ? `${t(labels[status])} · ${count}`
         : t(labels[status]));
   return (
-    <span className="mu-index-status" data-state={status}>
+    <span className="yomni-index-status" data-state={status}>
       <Tooltip content={detail}>
-        <span className="mu-index-badge" aria-label={detail}>
+        <span className="yomni-index-badge" aria-label={detail}>
           <Icon
             size={12}
-            className={status === "indexing" ? "mu-index-spin" : undefined}
+            className={status === "indexing" ? "yomni-index-spin" : undefined}
             aria-hidden="true"
           />
           {t(labels[status])}
         </span>
       </Tooltip>
-      {count && <span className="mu-index-count">{count}</span>}
+      {count && <span className="yomni-index-count">{count}</span>}
     </span>
   );
 }
@@ -105,7 +105,7 @@ export function IndexingProgress({
   const value = total > 0 ? Math.max(0, Math.min(completed, total)) : 0;
   return (
     <div
-      className="mu-index-progress"
+      className="yomni-index-progress"
       role="progressbar"
       aria-label={label ?? t("Embedding progress")}
       aria-valuemin={0}
@@ -192,7 +192,7 @@ export function IndexingSummary({
           ref={trigger}
           variant="quiet"
           size="small"
-          className="mu-index-summary-trigger"
+          className="yomni-index-summary-trigger"
           data-state={status}
           aria-label={t("Vector index status")}
           aria-haspopup="dialog"
@@ -202,14 +202,14 @@ export function IndexingSummary({
         >
           <Icon
             size={14}
-            className={status === "indexing" ? "mu-index-spin" : undefined}
+            className={status === "indexing" ? "yomni-index-spin" : undefined}
             aria-hidden="true"
           />
           <span>
             {status === "ready" ? t("Index ready") : t(labels[status])}
           </span>
           {!["disabled", "unavailable", "empty"].includes(status) && (
-            <span className="mu-index-trigger-count">
+            <span className="yomni-index-trigger-count">
               {ready}/{total}
             </span>
           )}
@@ -219,12 +219,12 @@ export function IndexingSummary({
         open={open}
         onOpenChange={setOpen}
         anchor={trigger.current}
-        className="mu-index-popover"
+        className="yomni-index-popover"
       >
         <div
           ref={attach}
           id={id}
-          className="mu-index-summary"
+          className="yomni-index-summary"
           role="dialog"
           aria-label={t("Library indexing status")}
           tabIndex={-1}
@@ -242,11 +242,11 @@ export function IndexingSummary({
               </Button>
             </Tooltip>
           </header>
-          <div className="mu-index-model">
+          <div className="yomni-index-model">
             <span>{t("Model")}</span>
             <strong>{modelLabel}</strong>
           </div>
-          <div className="mu-index-overview">
+          <div className="yomni-index-overview">
             <span>
               <strong>{ready}</strong> / {total} {t("ready")}
             </span>
@@ -258,7 +258,7 @@ export function IndexingSummary({
                 completed={completedChunks}
                 total={totalChunks}
               />
-              <div className="mu-index-progress-label">
+              <div className="yomni-index-progress-label">
                 <span>{t("Embedding")}</span>
                 <span>
                   {completedChunks} / {totalChunks} {t("chunks")}
@@ -267,7 +267,7 @@ export function IndexingSummary({
             </>
           )}
           <div
-            className="mu-index-totals"
+            className="yomni-index-totals"
             aria-label={t("Document status counts")}
           >
             {(
@@ -292,7 +292,7 @@ export function IndexingSummary({
           </div>
           {current && (
             <section
-              className="mu-index-current"
+              className="yomni-index-current"
               aria-label={t("Document being indexed")}
             >
               <span>{t("Current document")}</span>
@@ -306,7 +306,7 @@ export function IndexingSummary({
           )}
           {failures.length > 0 && (
             <section
-              className="mu-index-failures"
+              className="yomni-index-failures"
               aria-label={t("Failed documents")}
             >
               {failures.map((item) => (
@@ -333,7 +333,7 @@ export function IndexingSummary({
             </section>
           )}
           {status === "failed" && !failures.length && error && (
-            <p className="mu-index-error" role="status">
+            <p className="yomni-index-error" role="status">
               {error}
             </p>
           )}

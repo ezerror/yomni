@@ -88,7 +88,7 @@ function Select(props: React.ComponentProps<typeof UiSelect>) {
   return props.width === "compact" ? (
     <UiSelect {...props} />
   ) : (
-    <div className="mu-field channels-select-field">
+    <div className="yomni-field channels-select-field">
       <span>{props.label}</span>
       <UiSelect {...props} />
     </div>

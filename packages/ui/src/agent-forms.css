@@ -2,40 +2,40 @@
 @import "./reference-ask.css";
 @import "./reference-todo.css";
 
-.mu-question-interaction {
+.yomni-question-interaction {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
   margin: 12px 0 20px;
-  color: var(--mu-ink);
-  font: 13px/1.5 var(--mu-font);
+  color: var(--yomni-ink);
+  font: 13px/1.5 var(--yomni-font);
 }
-.mu-question-prompt {
+.yomni-question-prompt {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0 0 10px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-question-muted {
-  color: var(--mu-muted);
+.yomni-question-muted {
+  color: var(--yomni-muted);
 }
-.mu-question-error {
-  color: var(--mu-danger);
+.yomni-question-error {
+  color: var(--yomni-danger);
   margin: 10px 0;
 }
-.mu-question-readonly {
+.yomni-question-readonly {
   position: relative;
   border-radius: 10px;
   outline: none;
 }
-.mu-question-readonly .mu-reference-ask div[class~="pt-1"] {
+.yomni-question-readonly .yomni-reference-ask div[class~="pt-1"] {
   display: none;
 }
-.mu-question-readonly .mu-reference-ask > div > div:first-child {
+.yomni-question-readonly .yomni-reference-ask > div > div:first-child {
   padding-right: 90px;
 }
-.mu-question-review {
+.yomni-question-review {
   position: absolute;
   top: 9px;
   right: 12px;
@@ -43,10 +43,10 @@
   align-items: center;
   gap: 2px;
 }
-.mu-question-review .mu-icon-button {
-  color: var(--mu-muted);
+.yomni-question-review .yomni-icon-button {
+  color: var(--yomni-muted);
 }
-.mu-question-interaction .mu-reference-ask > div {
+.yomni-question-interaction .yomni-reference-ask > div {
   max-width: none;
   min-width: 0;
 }

@@ -6,13 +6,13 @@ import { X } from "./icons.js";
 import { cx } from "./provider.js";
 
 export const PanelDockSurface = forwardRef<HTMLElement, HTMLAttributes<HTMLElement>>(function PanelDockSurface({ className, ...props }, ref) {
-  return <aside {...props} ref={ref} className={cx("mu-panel-dock", className)} />;
+  return <aside {...props} ref={ref} className={cx("yomni-panel-dock", className)} />;
 });
 export function PanelDockHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={cx("mu-panel-dock-header", className)} />;
+  return <div {...props} className={cx("yomni-panel-dock-header", className)} />;
 }
 export function PanelDockToolbar({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={cx("mu-panel-dock-toolbar", className)} />;
+  return <div {...props} className={cx("yomni-panel-dock-toolbar", className)} />;
 }
 export function PanelDockTab({ active, icon, children, title, closeLabel = "Close tab", onSelect, onClose, className }: {
   active?: boolean;
@@ -24,16 +24,16 @@ export function PanelDockTab({ active, icon, children, title, closeLabel = "Clos
   onClose?: () => void;
   className?: string;
 }) {
-  return <div className={cx("mu-panel-dock-tab", active && "is-active", className)}>
+  return <div className={cx("yomni-panel-dock-tab", active && "is-active", className)}>
     <Tooltip content={title}><button type="button" role="tab" aria-selected={active} onClick={onSelect}>{icon}<span>{children}</span></button></Tooltip>
-    {onClose && <button type="button" className="mu-panel-dock-tab-close" aria-label={closeLabel} onClick={onClose}><X size={13} /></button>}
+    {onClose && <button type="button" className="yomni-panel-dock-tab-close" aria-label={closeLabel} onClick={onClose}><X size={13} /></button>}
   </div>;
 }
 export function PanelDockContent({ active = true, className, ...props }: HTMLAttributes<HTMLDivElement> & { active?: boolean }) {
-  return <div {...props} role="tabpanel" hidden={!active} className={cx("mu-panel-dock-content", className)} />;
+  return <div {...props} role="tabpanel" hidden={!active} className={cx("yomni-panel-dock-content", className)} />;
 }
 export function PanelDockLauncher({ className, heading, children, onKeyDown, ...props }: HTMLAttributes<HTMLDivElement> & { heading?: string }) {
-  return <div {...props} tabIndex={props.tabIndex ?? 0} aria-label={props["aria-label"] ?? heading} className={cx("mu-panel-dock-launcher", heading && "mu-panel-dock-launcher-list", className)} onKeyDown={(event) => {
+  return <div {...props} tabIndex={props.tabIndex ?? 0} aria-label={props["aria-label"] ?? heading} className={cx("yomni-panel-dock-launcher", heading && "yomni-panel-dock-launcher-list", className)} onKeyDown={(event) => {
     onKeyDown?.(event);
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable=true]")) return;
@@ -51,20 +51,20 @@ export function PanelDockLauncher({ className, heading, children, onKeyDown, ...
       else if (event.key === "Enter" && event.target === event.currentTarget && buttons[0]) { event.preventDefault(); buttons[0].click(); }
     }
   }}>
-    {heading && <h3 className="mu-panel-dock-launcher-heading">{heading}</h3>}
+    {heading && <h3 className="yomni-panel-dock-launcher-heading">{heading}</h3>}
     {children}
   </div>;
 }
 export function PanelDockLauncherItem({ icon, children, shortcut, className, type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: ReactNode; shortcut?: string | undefined }) {
-  return <Tooltip content={children}><button {...props} type={type} data-launcher-action="" data-shortcut={shortcut} className={cx("mu-panel-dock-launcher-item", className)}>
-    <span className="mu-panel-dock-launcher-icon" aria-hidden="true">{icon}</span>
-    <span className="mu-panel-dock-launcher-label">{children}</span>
+  return <Tooltip content={children}><button {...props} type={type} data-launcher-action="" data-shortcut={shortcut} className={cx("yomni-panel-dock-launcher-item", className)}>
+    <span className="yomni-panel-dock-launcher-icon" aria-hidden="true">{icon}</span>
+    <span className="yomni-panel-dock-launcher-label">{children}</span>
     {shortcut && <kbd>{shortcut}</kbd>}
   </button></Tooltip>;
 }
 export const PanelResizeHandle = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function PanelResizeHandle({ className, ...props }, ref) {
-  return <div {...props} ref={ref} className={cx("mu-panel-resize-handle", className)} />;
+  return <div {...props} ref={ref} className={cx("yomni-panel-resize-handle", className)} />;
 });
 export const PanelDockAction = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(function PanelDockAction({ className, ...props }, ref) {
-  return <button {...props} ref={ref} type="button" className={cx("mu-panel-dock-action", className)} />;
+  return <button {...props} ref={ref} type="button" className={cx("yomni-panel-dock-action", className)} />;
 });

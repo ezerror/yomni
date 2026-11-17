@@ -67,9 +67,9 @@ export const MenuSurface = forwardRef<
       {...props}
       ref={ref}
       className={cx(
-        "mu-menu-popover",
-        "mu-menu-" + variant,
-        "mu-menu-surface",
+        "yomni-menu-popover",
+        "yomni-menu-" + variant,
+        "yomni-menu-surface",
         className,
       )}
     >
@@ -125,7 +125,7 @@ function useMenuIcons(
     const measure = () =>
       setIcons(
         Array.from(node.querySelectorAll('[data-menu-icon="true"]')).some(
-          (icon) => icon.closest(".mu-menu-panel,.mu-menu-submenu") === node,
+          (icon) => icon.closest(".yomni-menu-panel,.yomni-menu-submenu") === node,
         ),
       );
     measure();
@@ -157,10 +157,10 @@ export function MenuPanel({
       ref={panel}
       style={
         {
-          "--mu-menu-icon-display": icons ? "inline-flex" : "none",
+          "--yomni-menu-icon-display": icons ? "inline-flex" : "none",
         } as CSSProperties
       }
-      className={cx("mu-menu-panel", className)}
+      className={cx("yomni-menu-panel", className)}
       inert={!present}
       aria-hidden={!present || undefined}
       role={present ? "menu" : undefined}
@@ -176,13 +176,13 @@ export function MenuPanel({
 function MenuIconSlot({ children }: { children?: ReactNode }) {
   return (
     <span
-      className="mu-menu-icon-slot"
+      className="yomni-menu-icon-slot"
       data-menu-icon={
         Children.toArray(children).length > 0 ? "true" : undefined
       }
       aria-hidden="true"
       style={{
-        display: "var(--mu-menu-icon-display, inline-flex)",
+        display: "var(--yomni-menu-icon-display, inline-flex)",
         alignItems: "center",
         justifyContent: "center",
         flex: "0 0 16px",
@@ -218,14 +218,14 @@ export function MenuAction({
   expanded?: boolean | undefined;
 }) {
   return (
-    <div className="mu-menu-entry">
+    <div className="yomni-menu-entry">
       <button
         type="button"
         role="menuitem"
         aria-haspopup={hasPopup}
         aria-expanded={expanded}
         disabled={disabled}
-        className={cx("mu-menu-item", danger && "mu-menu-item-danger")}
+        className={cx("yomni-menu-item", danger && "yomni-menu-item-danger")}
         onClick={onSelect}
       >
         <MenuIconSlot>{icon}</MenuIconSlot>
@@ -291,14 +291,14 @@ function Submenu({
   return (
     <div
       ref={ref}
-      className="mu-menu-submenu"
+      className="yomni-menu-submenu"
       role="menu"
       aria-label={label}
       onKeyDown={menuNavigation}
       onPointerEnter={onEnter}
       style={
         {
-          "--mu-menu-icon-display": icons ? "inline-flex" : "none",
+          "--yomni-menu-icon-display": icons ? "inline-flex" : "none",
           ...position,
           overflow: scrollable ? "auto" : "visible",
           ...(width !== undefined
@@ -358,7 +358,7 @@ export function MenuItems({
     const protectedPath = () => {
       const parent = submenu ? entries.current.get(submenu) : undefined;
       const child = parent?.querySelector<HTMLElement>(
-        ":scope > .mu-menu-submenu",
+        ":scope > .yomni-menu-submenu",
       );
       if (!parent || !child || !apex) return false;
       const bounds = parent.getBoundingClientRect(),
@@ -410,7 +410,7 @@ export function MenuItems({
     >
       {items.map((item, index) => (
         <div
-          className="mu-menu-entry"
+          className="yomni-menu-entry"
           ref={(node) => {
             if (node) entries.current.set(item.label, node);
             else entries.current.delete(item.label);
@@ -429,7 +429,7 @@ export function MenuItems({
           }}
         >
           {item.separatorBefore && (
-            <div className="mu-menu-separator" role="separator" />
+            <div className="yomni-menu-separator" role="separator" />
           )}
           <button
             type="button"
@@ -437,7 +437,7 @@ export function MenuItems({
             aria-haspopup={item.children ? "menu" : undefined}
             aria-expanded={item.children ? submenu === item.label : undefined}
             disabled={item.disabled}
-            className={cx("mu-menu-item", item.danger && "mu-menu-item-danger")}
+            className={cx("yomni-menu-item", item.danger && "yomni-menu-item-danger")}
             data-menu-managed="true"
             data-menu-hovered={hovered === item.label || undefined}
             onKeyDown={(event) => {
@@ -546,8 +546,8 @@ export function Menu({
   return (
     <div
       className={cx(
-        "mu-menu-host",
-        !children && !contextOnly && "mu-menu-standalone",
+        "yomni-menu-host",
+        !children && !contextOnly && "yomni-menu-standalone",
         className,
       )}
       tabIndex={contextOnly ? 0 : undefined}
@@ -587,7 +587,7 @@ export function Menu({
         <button
           ref={trigger}
           type="button"
-          className="mu-menu-trigger"
+          className="yomni-menu-trigger"
           aria-label={label}
           aria-haspopup="menu"
           aria-expanded={open}
@@ -605,9 +605,9 @@ export function Menu({
       )}
       <PopoverMorph
         className={cx(
-          "mu-menu-popover",
-          "mu-menu-" + origin,
-          size === "compact" && "mu-menu-compact",
+          "yomni-menu-popover",
+          "yomni-menu-" + origin,
+          size === "compact" && "yomni-menu-compact",
         )}
         open={open}
         onOpenChange={changeOpen}

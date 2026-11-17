@@ -23,11 +23,11 @@ export function ConversationWelcome({
   className?: string;
 }) {
   return (
-    <section className={cx("mu-chat-empty mu-conversation-welcome", className)}>
-      {hero ?? <span className="mu-chat-empty-icon">{icon}</span>}
+    <section className={cx("yomni-chat-empty yomni-conversation-welcome", className)}>
+      {hero ?? <span className="yomni-chat-empty-icon">{icon}</span>}
       {title != null && title !== "" && <h2>{title}</h2>}
-      {context && <div className="mu-welcome-context">{context}</div>}
-      {body && <div className="mu-welcome-body">{body}</div>}
+      {context && <div className="yomni-welcome-context">{context}</div>}
+      {body && <div className="yomni-welcome-body">{body}</div>}
     </section>
   );
 }
@@ -65,7 +65,7 @@ export function InlineChoiceTrigger({
     <Button
       ref={buttonRef}
       variant="quiet"
-      className={cx("mu-inline-choice", className)}
+      className={cx("yomni-inline-choice", className)}
       data-variant={variant}
       aria-label={label}
       aria-haspopup={popup}
@@ -80,11 +80,11 @@ export function InlineChoiceTrigger({
       }}
     >
       {icon && (
-        <span className="mu-inline-choice-icon" aria-hidden="true">
+        <span className="yomni-inline-choice-icon" aria-hidden="true">
           {icon}
         </span>
       )}
-      <span className="mu-inline-choice-label">{children}</span>
+      <span className="yomni-inline-choice-label">{children}</span>
       <ChevronDown size={14} />
     </Button>
   );
@@ -150,13 +150,13 @@ export function InlineChoice({
         onOpenChange={setOpen}
         align="start"
         className={cx(
-          "mu-inline-choice-popover mu-menu-popover mu-menu-dropdown",
-          variant === "compact" && "mu-inline-choice-compact-popover",
+          "yomni-inline-choice-popover yomni-menu-popover yomni-menu-dropdown",
+          variant === "compact" && "yomni-inline-choice-compact-popover",
         )}
       >
         <div
           ref={menu}
-          className="mu-inline-choice-content"
+          className="yomni-inline-choice-content"
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
@@ -190,7 +190,7 @@ export function InlineChoice({
           <MenuSurface>
             <MenuPanel label={label}>
               {error && (
-                <p className="mu-inline-choice-error" role="alert">
+                <p className="yomni-inline-choice-error" role="alert">
                   {error}
                 </p>
               )}
@@ -198,7 +198,7 @@ export function InlineChoice({
                 <div key={option.value}>
                   {option.group &&
                     option.group !== options[index - 1]?.group && (
-                      <div className="mu-inline-choice-group">
+                      <div className="yomni-inline-choice-group">
                         {option.group}
                       </div>
                     )}
@@ -220,7 +220,7 @@ export function InlineChoice({
                 </div>
               ))}
               {actions.length > 0 && (
-                <div className="mu-inline-choice-actions">
+                <div className="yomni-inline-choice-actions">
                   {actions.map((action) => (
                     <MenuAction
                       key={action.label}

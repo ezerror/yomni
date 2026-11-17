@@ -82,13 +82,13 @@ try {
   record(
     "Assistant mode opens in the real native workbench with isolated data",
   );
-  const sidebar = page.locator(".mu-assistant-list");
-  await sidebar.locator(".mu-assistant-list-heading button").click();
-  const dialog = page.locator(".mu-assistant-settings-dialog");
+  const sidebar = page.locator(".yomni-assistant-list");
+  await sidebar.locator(".yomni-assistant-list-heading button").click();
+  const dialog = page.locator(".yomni-assistant-settings-dialog");
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("名称", { exact: true }).fill("音乐搭档");
   await dialog.getByRole("button", { name: "选择头像", exact: true }).click();
-  const popup = page.locator(".mu-bird-picker");
+  const popup = page.locator(".yomni-bird-picker");
   await expect(popup).toBeVisible();
   await expect(popup.getByRole("radio")).toHaveCount(12);
   await expect
@@ -108,22 +108,22 @@ try {
   await dialog.getByRole("button", { name: "选择头像", exact: true }).click();
   await popup.getByRole("radio", { name: "音乐家", exact: true }).click();
   const musicianSrc = await dialog
-    .locator(".mu-bird-avatar")
+    .locator(".yomni-bird-avatar")
     .getAttribute("src");
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   const contact = sidebar
-    .locator(".mu-assistant-list-item")
+    .locator(".yomni-assistant-list-item")
     .filter({ hasText: "音乐搭档" });
   await expect(contact).toBeVisible();
   await expect(contact.locator("img")).toHaveAttribute("src", musicianSrc);
   await expect(
-    page.locator(".assistant-plugin-native img.mu-bird-avatar").first(),
+    page.locator(".assistant-plugin-native img.yomni-bird-avatar").first(),
   ).toHaveAttribute("src", musicianSrc);
   record(
     "Create with selected avatar; 12 assets loaded; nested Escape closes picker only; sidebar and chat agree",
   );
-  const badge = page.locator(".mu-identity-badge");
+  const badge = page.locator(".yomni-identity-badge");
   const showBadge = async () => {
     if (!(await badge.isVisible()))
       await page
@@ -149,7 +149,7 @@ try {
   await page.mouse.move(350, 200);
   await page.screenshot({ path: join(artifacts, "badge-light.png") });
   await badge.getByRole("button", { name: "个人档案", exact: true }).click();
-  const profilePanel = page.locator(".mu-assistant-profile");
+  const profilePanel = page.locator(".yomni-assistant-profile");
   await expect(profilePanel).toBeVisible();
   await profilePanel
     .getByRole("button", { name: "选择头像", exact: true })
@@ -162,11 +162,11 @@ try {
   await page.keyboard.press("Enter");
   await expect(popup).not.toBeVisible();
   const wizardSrc = await profilePanel
-    .locator(".mu-assistant-identity-editor img")
+    .locator(".yomni-assistant-identity-editor img")
     .getAttribute("src");
   await profilePanel.getByRole("button", { name: "保存", exact: true }).click();
   await expect(
-    profilePanel.locator(".mu-assistant-profile-identity img"),
+    profilePanel.locator(".yomni-assistant-profile-identity img"),
   ).toHaveAttribute("src", wizardSrc);
   await expect(contact.locator("img")).toHaveAttribute("src", wizardSrc);
   await page.waitForTimeout(250);
@@ -178,7 +178,7 @@ try {
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await expect(contact.locator("img")).toHaveAttribute("src", wizardSrc);
   await expect(
-    page.locator(".assistant-plugin-native img.mu-bird-avatar").first(),
+    page.locator(".assistant-plugin-native img.yomni-bird-avatar").first(),
   ).toHaveAttribute("src", wizardSrc);
   record(
     "Keyboard selection, save and page reload retain avatar in sidebar, profile and native chat",
@@ -226,7 +226,7 @@ try {
   await profilePanel
     .getByRole("button", { name: "返回聊天", exact: true })
     .click();
-  await sidebar.locator(".mu-assistant-list-heading button").click();
+  await sidebar.locator(".yomni-assistant-list-heading button").click();
   await dialog.getByRole("button", { name: "选择头像", exact: true }).click();
   await page.waitForTimeout(200);
   await page.screenshot({
@@ -239,13 +239,13 @@ try {
   await dialog.getByLabel("名称", { exact: true }).click();
   await expect(dialog.getByLabel("名称", { exact: true })).toBeFocused();
   await page.mouse.move(20, 20);
-  await expect(page.locator(".mu-tooltip")).not.toBeVisible();
+  await expect(page.locator(".yomni-tooltip")).not.toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
   record(
     "Light and dark chat/profile/picker, narrow window, dialog cancellation and popup bounds verified",
   );
-  const savedCount = await sidebar.locator(".mu-assistant-list-item").count();
+  const savedCount = await sidebar.locator(".yomni-assistant-list-item").count();
   await showBadge();
   await badge.getByRole("button", { name: "个人档案", exact: true }).click();
   await profilePanel
@@ -261,7 +261,7 @@ try {
   await resizeNativeWorkbench(application, page, 1180, 820);
   await page.reload();
   await expect(sidebar).toBeVisible();
-  await sidebar.locator(".mu-assistant-list-heading button").click();
+  await sidebar.locator(".yomni-assistant-list-heading button").click();
   await dialog
     .getByRole("button", { name: "Choose avatar", exact: true })
     .click();
@@ -275,7 +275,7 @@ try {
   });
   await popup.getByRole("radio", { name: "Explorer", exact: true }).click();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(sidebar.locator(".mu-assistant-list-item")).toHaveCount(
+  await expect(sidebar.locator(".yomni-assistant-list-item")).toHaveCount(
     savedCount,
   );
   record(

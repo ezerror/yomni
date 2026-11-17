@@ -62,9 +62,9 @@ function App() {
         {
           height: "100%",
           width: "100%",
-          "--mu-font": '"Segoe UI", "Yomni host fixture", sans-serif',
-          "--mu-content-font": '"Segoe UI", "Yomni host fixture", sans-serif',
-          "--mu-ui-size": "13px",
+          "--yomni-font": '"Segoe UI", "Yomni host fixture", sans-serif',
+          "--yomni-content-font": '"Segoe UI", "Yomni host fixture", sans-serif',
+          "--yomni-ui-size": "13px",
         } as React.CSSProperties
       }
     >

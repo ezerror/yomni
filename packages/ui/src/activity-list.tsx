@@ -21,43 +21,43 @@ export function ActivityList({
   empty?: ReactNode;
 }) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  if (!items.length) return <div className="mu-activity-empty">{empty}</div>;
+  if (!items.length) return <div className="yomni-activity-empty">{empty}</div>;
   return (
-    <div className="mu-activity-list">
+    <div className="yomni-activity-list">
       {items.map((item) => {
         const open = expanded.has(item.id);
         const content = (
           <>
             <span
-              className={`mu-activity-icon mu-activity-${item.tone ?? "neutral"}`}
+              className={`yomni-activity-icon yomni-activity-${item.tone ?? "neutral"}`}
             >
               {item.icon}
             </span>
-            <span className="mu-activity-copy">
-              <span className="mu-activity-title">{item.title}</span>
+            <span className="yomni-activity-copy">
+              <span className="yomni-activity-title">{item.title}</span>
               {item.description && (
-                <span className="mu-activity-description">
+                <span className="yomni-activity-description">
                   {item.description}
                 </span>
               )}
             </span>
-            {item.time && <span className="mu-activity-time">{item.time}</span>}
+            {item.time && <span className="yomni-activity-time">{item.time}</span>}
             {item.details && (
               <ChevronRight
                 size={14}
                 className={
-                  open ? "mu-activity-chevron is-open" : "mu-activity-chevron"
+                  open ? "yomni-activity-chevron is-open" : "yomni-activity-chevron"
                 }
               />
             )}
           </>
         );
         return (
-          <div className="mu-activity-record" key={item.id}>
+          <div className="yomni-activity-record" key={item.id}>
             {item.details ? (
               <Button
                 variant="quiet"
-                className="mu-activity-row"
+                className="yomni-activity-row"
                 aria-expanded={open}
                 onClick={() =>
                   setExpanded((previous) => {
@@ -71,10 +71,10 @@ export function ActivityList({
                 {content}
               </Button>
             ) : (
-              <div className="mu-activity-row">{content}</div>
+              <div className="yomni-activity-row">{content}</div>
             )}
             {open && item.details && (
-              <div className="mu-activity-details">{item.details}</div>
+              <div className="yomni-activity-details">{item.details}</div>
             )}
           </div>
         );
@@ -95,8 +95,8 @@ export function ActivitySection({
   children: ReactNode;
 }) {
   return (
-    <section className="mu-activity-section">
-      <header className="mu-activity-heading">
+    <section className="yomni-activity-section">
+      <header className="yomni-activity-heading">
         <h2>
           {icon}
           {title}

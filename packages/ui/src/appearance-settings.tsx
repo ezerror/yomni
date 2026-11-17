@@ -91,16 +91,16 @@ export function AppearanceSettings({
       )}
     >
       {showPresets && (
-        <div className="mu-theme-presets">
+        <div className="yomni-theme-presets">
           {(Object.keys(appearancePresets) as AppearancePreset[]).map((key) => (
             <button
               key={key}
               type="button"
-              className="mu-theme-preset"
+              className="yomni-theme-preset"
               aria-pressed={preset === key}
               onClick={() => applyPreset(key)}
             >
-              <span className="mu-theme-preset-swatches">
+              <span className="yomni-theme-preset-swatches">
                 {swatches[key].map((color) => (
                   <i key={color} style={{ background: color }} />
                 ))}

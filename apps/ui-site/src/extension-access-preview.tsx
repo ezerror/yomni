@@ -15,8 +15,8 @@ function Preview() {
           minHeight: "100dvh",
           padding: 20,
           boxSizing: "border-box",
-          background: "var(--mu-page)",
-          color: "var(--mu-ink)",
+          background: "var(--yomni-page)",
+          color: "var(--yomni-ink)",
         }}
       >
         <div style={{ maxWidth: 1040, margin: "0 auto" }}>

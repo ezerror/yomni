@@ -41,7 +41,7 @@ test("shared capsule geometry and states survive each plugin stylesheet in Shado
       await expect(action).toHaveCSS("border-radius", "50%");
       const secondary = root.getByRole("button", { name: "Secondary action", exact: true });
       for (const color of ["rgb(200, 60, 40)", "rgb(40, 100, 210)"]) {
-        await group.evaluate((el, color) => (el as HTMLElement).style.setProperty("--mu-accent", color), color);
+        await group.evaluate((el, color) => (el as HTMLElement).style.setProperty("--yomni-accent", color), color);
         await secondary.hover();
         const ink = await group.evaluate(el => getComputedStyle(el).color);
         await expect(secondary).toHaveCSS("color", ink);
@@ -50,7 +50,7 @@ test("shared capsule geometry and states survive each plugin stylesheet in Shado
       const secondaryDisabled = root.getByRole("button", { name: "Secondary disabled", exact: true });
       await secondaryDisabled.hover({ force: true });
       await expect(secondaryDisabled).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      const soft = await group.evaluate(el => getComputedStyle(el).getPropertyValue("--mu-soft").trim());
+      const soft = await group.evaluate(el => getComputedStyle(el).getPropertyValue("--yomni-soft").trim());
       await action.hover();
       const hover = await action.evaluate(el => getComputedStyle(el).backgroundColor);
       expect(hover).not.toBe("rgba(0, 0, 0, 0)");

@@ -59,9 +59,9 @@ function Preview() {
           margin: "0 auto",
           padding: "32px 24px",
           minHeight: "100vh",
-          color: "var(--mu-ink)",
-          background: "var(--mu-page)",
-          fontFamily: "var(--mu-font)",
+          color: "var(--yomni-ink)",
+          background: "var(--yomni-page)",
+          fontFamily: "var(--yomni-font)",
         }}
       >
         <button onClick={() => setDark(!dark)}>切换主题</button>

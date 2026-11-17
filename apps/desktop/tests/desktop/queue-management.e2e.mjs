@@ -38,7 +38,7 @@ const movePath = join(data, "sessions", "conversations", `${moveId}.json`);
 const moveFixture = { ...initial, id: moveId, title: "Move queue fixture" };
 await writeFile(movePath, JSON.stringify(moveFixture));
 const queueAction = async (row, name) => {
-  await row.locator(".mu-menu-trigger").click();
+  await row.locator(".yomni-menu-trigger").click();
   return row.page().getByRole("menuitem", { name, exact: true }).last();
 };
 let app;
@@ -96,7 +96,7 @@ try {
     });
   }, id);
   await expect(
-    page.locator(".mu-agent-activity-toggle").last(),
+    page.locator(".yomni-agent-activity-toggle").last(),
   ).toHaveAttribute("aria-expanded", "false");
   await expect(
     page
@@ -112,7 +112,7 @@ try {
     });
   }, id);
   await expect(
-    page.locator(".mu-agent-activity-toggle").last(),
+    page.locator(".yomni-agent-activity-toggle").last(),
   ).toHaveAttribute("aria-expanded", "false");
   await expect(
     page.getByRole("button", { name: "执行下一条排队消息", exact: true }),

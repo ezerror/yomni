@@ -235,16 +235,16 @@ const errors = [],
   stderr = [],
   screenshots = [];
 async function select(id) {
-  if (await page.locator(".mu-extension-back").count())
-    await page.locator(".mu-extension-back").click();
+  if (await page.locator(".yomni-extension-back").count())
+    await page.locator(".yomni-extension-back").click();
   await page
     .getByRole("textbox", { name: /Search extensions|搜索扩展/ })
     .fill(id);
-  const item = page.locator(".mu-extension-catalog-item");
+  const item = page.locator(".yomni-extension-catalog-item");
   await expect(item).toHaveCount(1);
   await item.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
+  await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
 }
 async function appearance(locale, mode, width = 1400) {
   await page.setViewportSize({ width, height: 1000 });
@@ -260,7 +260,7 @@ async function appearance(locale, mode, width = 1400) {
   await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
 }
 async function screenshot(name) {
-  const catalog = page.locator(".mu-extension-access-catalog");
+  const catalog = page.locator(".yomni-extension-access-catalog");
   await catalog.scrollIntoViewIfNeeded();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(450);
@@ -396,7 +396,7 @@ try {
   const requested = page.locator('[data-access-role="requested"]');
   await expect(
     requested
-      .locator(".mu-extension-access-provider")
+      .locator(".yomni-extension-access-provider")
       .getByText("Alpha Records", { exact: true }),
   ).toBeVisible();
   await expect(requested.getByText("Connected", { exact: true })).toBeVisible();
@@ -409,10 +409,10 @@ try {
     exact: true,
   });
   await search.fill("Alpha Records");
-  await expect(requested.locator(".mu-extension-access-row")).toHaveCount(1);
+  await expect(requested.locator(".yomni-extension-access-row")).toHaveCount(1);
   await search.press("Escape");
   await expect(search).toHaveValue("");
-  const details = requested.locator(".mu-extension-access-details");
+  const details = requested.locator(".yomni-extension-access-details");
   await details.locator("summary").focus();
   await page.keyboard.press("Enter");
   await expect(details).toHaveAttribute("open", "");
@@ -424,7 +424,7 @@ try {
   ).toBeVisible();
   await expect(
     requested
-      .locator(".mu-extension-access-provider")
+      .locator(".yomni-extension-access-provider")
       .getByText("Alpha Records", { exact: true }),
   ).toBeVisible();
   await screenshot("02-disabled-alpha-en-dark");
@@ -469,7 +469,7 @@ try {
   for (const name of ["Alpha Records", "Beta Records"])
     await expect(
       requested
-        .locator(".mu-extension-access-provider")
+        .locator(".yomni-extension-access-provider")
         .getByText(name, { exact: true }),
     ).toBeVisible();
   await expect(requested.getByText("Connected", { exact: true })).toHaveCount(

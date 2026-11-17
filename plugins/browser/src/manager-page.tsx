@@ -246,7 +246,7 @@ function ManagerContent({ kind, s }: { kind: ManagerKind; s: Settings }) {
       key: "actions",
       width: kind === "passwords" ? 72 : 42,
       header: (
-        <span className="mu-visually-hidden">{t("操作", "Actions")}</span>
+        <span className="yomni-visually-hidden">{t("操作", "Actions")}</span>
       ),
       render: (item) => (
         <div className="browser-manager-actions">

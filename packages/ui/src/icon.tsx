@@ -11,5 +11,5 @@ export interface IconProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 export function Icon({ children, label, size = "medium", tint = "normal", variant = label ? "tag" : "tile", className, ...props }: IconProps) {
-  return <span {...props} className={cx("mu-icon", `mu-icon-${variant}`, `mu-icon-${size}`, `mu-icon-${tint}`, className)}>{children}{label && <span className="mu-icon-label">{label}</span>}</span>;
+  return <span {...props} className={cx("yomni-icon", `yomni-icon-${variant}`, `yomni-icon-${size}`, `yomni-icon-${tint}`, className)}>{children}{label && <span className="yomni-icon-label">{label}</span>}</span>;
 }

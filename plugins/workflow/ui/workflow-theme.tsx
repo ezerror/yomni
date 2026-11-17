@@ -17,7 +17,7 @@ export function WorkflowTheme({
   const style = Object.fromEntries(
     Object.entries(snapshot.theme?.colors ?? {})
       .filter(([, value]) => value !== undefined)
-      .map(([key, value]) => [`--mu-${key}`, value]),
+      .map(([key, value]) => [`--yomni-${key}`, value]),
   ) as CSSProperties;
   return (
     <UiProvider

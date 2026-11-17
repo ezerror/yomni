@@ -87,7 +87,7 @@ function Preview() {
           </div>
           <div
             style={{
-              border: "1px solid var(--mu-line)",
+              border: "1px solid var(--yomni-line)",
               borderRadius: 10,
               overflow: "hidden",
             }}

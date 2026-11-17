@@ -19,7 +19,7 @@ export function Tabs({ stretch = false, tone = "accent", size = "medium", defaul
   const current = value ?? internal;
   const setValue = useCallback((next: string) => { if (value === undefined) setInternal(next); onValueChange?.(next); }, [value, onValueChange]);
   const context = useMemo(() => ({ value: current, setValue, variant, layoutId: `${id}-indicator`, baseId: id }), [current, setValue, variant, id]);
-  return <MotionConfig transition={reduced ? { duration: 0 } : spring(245, 36, 1.2)}><TabsContext.Provider value={context}><motion.div layoutRoot data-size={size} className={cx("mu-tabs", `mu-tabs-${variant}`, stretch && "mu-tabs-stretch", tone === "neutral" && "mu-tabs-neutral", className)}>{children}</motion.div></TabsContext.Provider></MotionConfig>;
+  return <MotionConfig transition={reduced ? { duration: 0 } : spring(245, 36, 1.2)}><TabsContext.Provider value={context}><motion.div layoutRoot data-size={size} className={cx("yomni-tabs", `yomni-tabs-${variant}`, stretch && "yomni-tabs-stretch", tone === "neutral" && "yomni-tabs-neutral", className)}>{children}</motion.div></TabsContext.Provider></MotionConfig>;
 }
 
 export interface TabsListProps { children: ReactNode; className?: string; wrapperClassName?: string; "aria-label"?: string; }
@@ -117,10 +117,10 @@ export function TabsList({ children, className, wrapperClassName, "aria-label": 
     tabs[next]?.click();
   };
   const scroll = (direction: number) => { const viewport = viewportRef.current; if (viewport) viewport.scrollBy({ left: direction * viewport.clientWidth * .8, behavior: "smooth" }); };
-  return <div className={cx("mu-tabs-nav", wrapperClassName)}>
-    {edges.left && <button type="button" className="mu-tabs-scroll-button mu-tabs-scroll-left" aria-label={locale === "en" ? "Scroll tabs left" : "向左滚动标签"} onClick={() => scroll(-1)}><ChevronLeft size={15} /></button>}
-    <div ref={viewportRef} className="mu-tabs-scroll" style={edges.overflow ? { maskImage: `linear-gradient(to right, ${edges.left ? "transparent, black 36px" : "black, black 0px"}, ${edges.right ? "black calc(100% - 36px), transparent" : "black 100%"})` } : undefined} onFocusCapture={(event) => { const target = event.target; if (target instanceof HTMLElement && target.getAttribute("role") === "tab") { const viewport = viewportRef.current; if (!viewport) return; const frame = viewport.getBoundingClientRect(); const item = target.getBoundingClientRect(); const left = frame.left + (viewport.scrollLeft > 1 ? 36 : 0); const right = frame.right - (viewport.scrollLeft < viewport.scrollWidth - viewport.clientWidth - 1 ? 36 : 0); const delta = item.left < left ? item.left - left : item.right > right ? item.right - right : 0; if (delta) viewport.scrollBy({ left: delta, behavior: reduced ? "instant" : "smooth" }); } }}><div ref={listRef} role="tablist" aria-label={label} onKeyDown={onKeyDown} className={cx("mu-tabs-list", className)}>{children}</div></div>
-    {edges.right && <button type="button" className="mu-tabs-scroll-button mu-tabs-scroll-right" aria-label={locale === "en" ? "Scroll tabs right" : "向右滚动标签"} onClick={() => scroll(1)}><ChevronRight size={15} /></button>}
+  return <div className={cx("yomni-tabs-nav", wrapperClassName)}>
+    {edges.left && <button type="button" className="yomni-tabs-scroll-button yomni-tabs-scroll-left" aria-label={locale === "en" ? "Scroll tabs left" : "向左滚动标签"} onClick={() => scroll(-1)}><ChevronLeft size={15} /></button>}
+    <div ref={viewportRef} className="yomni-tabs-scroll" style={edges.overflow ? { maskImage: `linear-gradient(to right, ${edges.left ? "transparent, black 36px" : "black, black 0px"}, ${edges.right ? "black calc(100% - 36px), transparent" : "black 100%"})` } : undefined} onFocusCapture={(event) => { const target = event.target; if (target instanceof HTMLElement && target.getAttribute("role") === "tab") { const viewport = viewportRef.current; if (!viewport) return; const frame = viewport.getBoundingClientRect(); const item = target.getBoundingClientRect(); const left = frame.left + (viewport.scrollLeft > 1 ? 36 : 0); const right = frame.right - (viewport.scrollLeft < viewport.scrollWidth - viewport.clientWidth - 1 ? 36 : 0); const delta = item.left < left ? item.left - left : item.right > right ? item.right - right : 0; if (delta) viewport.scrollBy({ left: delta, behavior: reduced ? "instant" : "smooth" }); } }}><div ref={listRef} role="tablist" aria-label={label} onKeyDown={onKeyDown} className={cx("yomni-tabs-list", className)}>{children}</div></div>
+    {edges.right && <button type="button" className="yomni-tabs-scroll-button yomni-tabs-scroll-right" aria-label={locale === "en" ? "Scroll tabs right" : "向右滚动标签"} onClick={() => scroll(1)}><ChevronRight size={15} /></button>}
   </div>;
 }
 
@@ -129,14 +129,14 @@ export function TabsTrigger({ value, children, count, "aria-label": label, class
   const context = useTabs();
   const active = context.value === value;
   const [initialClip] = useState(() => active ? "inset(0)" : "inset(0 100% 0 0)");
-  return <SelectedIconProvider active={active}><div className="mu-tabs-item">
-    {active && <motion.span layout layoutId={context.layoutId} data-tabs-indicator="" className={cx("mu-tabs-indicator", indicatorClassName)} aria-hidden="true" />}
-    <button id={`${context.baseId}-tab-${key(value)}`} type="button" role="tab" aria-label={label} aria-selected={active} aria-controls={`${context.baseId}-panel-${key(value)}`} tabIndex={active ? 0 : -1} disabled={disabled} className={cx("mu-tabs-trigger", className)} onClick={() => context.setValue(value)}>{children}{count !== undefined && <small className="mu-tabs-count">{count}</small>}{context.variant !== "underline" && <span data-tabs-label="" aria-hidden="true" className="mu-tabs-active-label" style={{ clipPath: initialClip }}>{children}{count !== undefined && <small className="mu-tabs-count">{count}</small>}</span>}</button>
+  return <SelectedIconProvider active={active}><div className="yomni-tabs-item">
+    {active && <motion.span layout layoutId={context.layoutId} data-tabs-indicator="" className={cx("yomni-tabs-indicator", indicatorClassName)} aria-hidden="true" />}
+    <button id={`${context.baseId}-tab-${key(value)}`} type="button" role="tab" aria-label={label} aria-selected={active} aria-controls={`${context.baseId}-panel-${key(value)}`} tabIndex={active ? 0 : -1} disabled={disabled} className={cx("yomni-tabs-trigger", className)} onClick={() => context.setValue(value)}>{children}{count !== undefined && <small className="yomni-tabs-count">{count}</small>}{context.variant !== "underline" && <span data-tabs-label="" aria-hidden="true" className="yomni-tabs-active-label" style={{ clipPath: initialClip }}>{children}{count !== undefined && <small className="yomni-tabs-count">{count}</small>}</span>}</button>
   </div></SelectedIconProvider>;
 }
 
 export interface TabsContentProps { value: string; children: ReactNode; className?: string; }
 export function TabsContent({ value, children, className }: TabsContentProps) {
   const context = useTabs();
-  return <div id={`${context.baseId}-panel-${key(value)}`} role="tabpanel" aria-labelledby={`${context.baseId}-tab-${key(value)}`} tabIndex={0} hidden={context.value !== value} className={cx("mu-tabs-panel", className)}>{children}</div>;
+  return <div id={`${context.baseId}-panel-${key(value)}`} role="tabpanel" aria-labelledby={`${context.baseId}-tab-${key(value)}`} tabIndex={0} hidden={context.value !== value} className={cx("yomni-tabs-panel", className)}>{children}</div>;
 }

@@ -163,7 +163,7 @@ export function ExtensionsMenu(
         }}
         anchor={popupAnchor.current}
         align="start"
-        className="mu-menu-popover browser-extensions-popover"
+        className="yomni-menu-popover browser-extensions-popover"
       >
         <div className="browser-extensions-menu-heading">
           {text.extensions} ({extensions.length})

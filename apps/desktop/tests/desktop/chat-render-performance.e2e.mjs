@@ -120,7 +120,7 @@ try {
     .filter({ hasText: summary.title })
     .click();
   await expect(page.locator(".conversation-turn")).toHaveCount(160);
-  const viewport = page.locator(".mu-message-scroller-viewport").first();
+  const viewport = page.locator(".yomni-message-scroller-viewport").first();
   await expect
     .poll(() => page.locator(".virtual-turn-body .process-turn").count())
     .toBeLessThan(20);
@@ -131,13 +131,13 @@ try {
   await page
     .locator(".conversation-turn")
     .first()
-    .locator(".mu-agent-activity-toggle")
+    .locator(".yomni-agent-activity-toggle")
     .click();
   await expect(
     page
       .locator(".conversation-turn")
       .first()
-      .locator(".mu-agent-activity-toggle"),
+      .locator(".yomni-agent-activity-toggle"),
   ).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(".conversation-turn").first()).toContainText(
     "Checking 0",
@@ -158,7 +158,7 @@ try {
     page
       .locator(".conversation-turn")
       .first()
-      .locator(".mu-agent-activity-toggle"),
+      .locator(".yomni-agent-activity-toggle"),
   ).toHaveAttribute("aria-expanded", "true");
   await viewport.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
@@ -174,34 +174,34 @@ try {
     .locator("button.conversation")
     .filter({ hasText: toolSummary.title })
     .click();
-  await page.locator(".mu-agent-activity-toggle").click();
-  await expect(page.locator(".mu-tool-execution").first()).toBeVisible();
+  await page.locator(".yomni-agent-activity-toggle").click();
+  await expect(page.locator(".yomni-tool-execution").first()).toBeVisible();
   await expect
-    .poll(() => page.locator(".mu-tool-execution").count())
+    .poll(() => page.locator(".yomni-tool-execution").count())
     .toBeLessThan(100);
-  const activity = page.locator(".mu-agent-activity-viewport");
+  const activity = page.locator(".yomni-agent-activity-viewport");
   await expect
     .poll(async () => {
       await activity.evaluate((element) => {
         const target =
           element.scrollHeight > element.clientHeight + 1
             ? element
-            : element.closest(".mu-message-scroller-viewport");
+            : element.closest(".yomni-message-scroller-viewport");
         target.scrollTop = target.scrollHeight;
       });
       return page
-        .locator(".mu-tool-execution")
+        .locator(".yomni-tool-execution")
         .filter({ hasText: "file-239.txt" })
         .count();
     })
     .toBe(1);
   await expect(
-    page.locator(".mu-tool-execution").filter({ hasText: "file-239.txt" }),
+    page.locator(".yomni-tool-execution").filter({ hasText: "file-239.txt" }),
   ).toBeVisible();
   await expect
-    .poll(() => page.locator(".mu-tool-execution").count())
+    .poll(() => page.locator(".yomni-tool-execution").count())
     .toBeLessThan(100);
-  const mountedTools = await page.locator(".mu-tool-execution").count();
+  const mountedTools = await page.locator(".yomni-tool-execution").count();
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify({

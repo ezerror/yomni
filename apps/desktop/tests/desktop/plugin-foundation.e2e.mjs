@@ -78,7 +78,7 @@ for (const name of ["first", "second"]) {
   await writeFile(
     join(directory, "ui/index.html"),
     `<!doctype html><html><head><meta charset="utf-8"><style>
-    body{background:var(--mu-page);color:var(--mu-ink);font:14px var(--mu-font);padding:16px}h1{font-size:16px;font-weight:500}
+    body{background:var(--yomni-page);color:var(--yomni-ink);font:14px var(--yomni-font);padding:16px}h1{font-size:16px;font-weight:500}
     </style></head><body><h1>Foundation ${name}</h1><p id="value"></p><script src="main.js"></script></body></html>`,
   );
 }
@@ -282,15 +282,15 @@ try {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
     const card = page
-      .locator(".mu-extension-catalog-item")
+      .locator(".yomni-extension-catalog-item")
       .filter({ hasText: "Foundation second" });
     await card.focus();
     await page.keyboard.press("Enter");
-    await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
+    await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
     const detailFile = join(artifacts, `${locale}-${mode}-detail.png`);
     await page.screenshot({ path: detailFile, animations: "disabled" });
     screenshots.push(detailFile);
-    await page.locator(".mu-extension-back").click();
+    await page.locator(".yomni-extension-back").click();
     await expect(card).toBeVisible();
     const file = join(artifacts, `${locale}-${mode}.png`);
     await page.screenshot({ path: file, animations: "disabled" });

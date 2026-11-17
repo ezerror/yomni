@@ -15,7 +15,7 @@
 }
 .ssh-connection-row {
   padding: 12px 0;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
   flex-wrap: wrap;
 }
 .ssh-connection-row > div:first-child {
@@ -31,7 +31,7 @@
 .ssh-connection-row span,
 .ssh-empty {
   font-size: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .ssh-empty {
   padding: 24px 0;
@@ -50,7 +50,7 @@
   margin: 0;
   min-width: 0;
 }
-.ssh-connection-form .mu-settings-disclosure-body {
+.ssh-connection-form .yomni-settings-disclosure-body {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -65,7 +65,7 @@
   align-items: flex-end;
   gap: 8px;
 }
-.ssh-config-import > .mu-field {
+.ssh-config-import > .yomni-field {
   flex: 1;
   min-width: 0;
 }

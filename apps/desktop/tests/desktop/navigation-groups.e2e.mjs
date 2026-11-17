@@ -253,7 +253,7 @@ try {
     zone("top").getByRole("button", { name: "Connectors", exact: true }),
   ).toBeVisible();
   await group()
-    .locator(".mu-sidebar-navigation-button")
+    .locator(".yomni-sidebar-navigation-button")
     .first()
     .click({ button: "right" });
   await expect(

@@ -151,7 +151,7 @@ try {
           const footer = nav
             .querySelector(".settings-nav-footer")
             .getBoundingClientRect();
-          const list = nav.querySelector(".mu-animated-sidebar-content");
+          const list = nav.querySelector(".yomni-animated-sidebar-content");
           const before = footer.bottom;
           list.scrollTop = list.scrollHeight;
           return {
@@ -226,7 +226,7 @@ try {
   await expect(
     page
       .locator('[data-sidebar-group="application"]')
-      .locator(".mu-animated-sidebar-group-label"),
+      .locator(".yomni-animated-sidebar-group-label"),
   ).toHaveText("通用设置");
   await expect(page.locator('[data-sidebar-group^="custom:"]')).toHaveCount(0);
   await page

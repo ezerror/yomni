@@ -26,7 +26,7 @@ body {
   font-weight: 500;
 }
 .pets-library-count {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .pets-current {
@@ -35,9 +35,9 @@ body {
   gap: 18px;
   min-height: 132px;
   padding: 12px 20px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 12px;
-  background: var(--mu-card);
+  background: var(--yomni-card);
 }
 .pets-current .pets-preview {
   flex: 0 0 116px;
@@ -60,7 +60,7 @@ body {
 .pets-current-copy > span,
 .pets-current-copy > small,
 .pets-library-count {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .pets-current-copy strong {
@@ -78,10 +78,10 @@ body {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--mu-muted);
+  background: var(--yomni-muted);
 }
 .pets-current-status i.is-visible {
-  background: var(--mu-ink);
+  background: var(--yomni-ink);
 }
 .pets-current > button {
   flex: 0 0 auto;
@@ -98,7 +98,7 @@ body {
   font-size: 14px;
   font-weight: 500;
 }
-.pets-gallery-tools .mu-field {
+.pets-gallery-tools .yomni-field {
   width: min(260px, 50%);
 }
 .pets-gallery {
@@ -115,15 +115,15 @@ body {
   position: relative;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 12px;
-  background: var(--mu-card);
+  background: var(--yomni-card);
 }
 .pets-gallery li:hover,
 .pets-gallery li:focus-within {
-  border-color: var(--mu-muted);
+  border-color: var(--yomni-muted);
 }
-.pets-card-select.mu-button {
+.pets-card-select.yomni-button {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -138,8 +138,8 @@ body {
 .pets-card-select:disabled {
   cursor: default;
 }
-.pets-card-select.mu-button:hover {
-  background: var(--mu-soft);
+.pets-card-select.yomni-button:hover {
+  background: var(--yomni-soft);
 }
 .pets-preview {
   display: grid;
@@ -147,8 +147,8 @@ body {
   width: 100%;
   height: 116px;
   overflow: hidden;
-  background: var(--mu-page);
-  color: var(--mu-muted);
+  background: var(--yomni-page);
+  color: var(--yomni-muted);
 }
 .pets-preview img,
 .pets-preview canvas {
@@ -167,8 +167,8 @@ body {
 .pets-preview-loading {
   width: 24px;
   height: 24px;
-  border: 2px solid var(--mu-line);
-  border-top-color: var(--mu-muted);
+  border: 2px solid var(--yomni-line);
+  border-top-color: var(--yomni-muted);
   border-radius: 50%;
   animation: pets-loading 0.8s linear infinite;
 }
@@ -198,10 +198,10 @@ body {
   font-weight: 600;
 }
 .pets-card-body small {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
-.pets-card-remove.mu-button {
+.pets-card-remove.yomni-button {
   position: absolute;
   right: 10px;
   bottom: 11px;
@@ -213,23 +213,23 @@ body {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   cursor: pointer;
 }
-.pets-card-remove.mu-button:hover {
-  background: var(--mu-soft);
-  color: var(--mu-ink);
+.pets-card-remove.yomni-button:hover {
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
 }
 .pets-empty,
 .pets-help {
   margin: 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 13px;
   line-height: 1.6;
 }
 .pets-empty {
   padding: 20px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 12px;
 }
 .pets-help {
@@ -239,12 +239,12 @@ body {
   display: grid;
   gap: 16px;
 }
-.pets-import-tabs .mu-tabs-panel {
+.pets-import-tabs .yomni-tabs-panel {
   margin-top: 16px;
   padding: 0;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
-.pets-import-file.mu-button {
+.pets-import-file.yomni-button {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
@@ -252,16 +252,16 @@ body {
   width: 100%;
   min-height: 108px;
   padding: 20px;
-  border: 1px dashed var(--mu-line);
+  border: 1px dashed var(--yomni-line);
   border-radius: 10px;
-  background: var(--mu-page);
-  color: var(--mu-ink);
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
   font: inherit;
   cursor: pointer;
 }
-.pets-import-file.mu-button:hover {
-  background: var(--mu-soft);
-  border-color: var(--mu-muted);
+.pets-import-file.yomni-button:hover {
+  background: var(--yomni-soft);
+  border-color: var(--yomni-muted);
 }
 .pets-import-file:disabled {
   cursor: default;
@@ -276,7 +276,7 @@ body {
 }
 .pets-import-file span,
 .pets-import-hint {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -287,7 +287,7 @@ body {
 .pets-import-hint {
   margin: 8px 0 0;
 }
-.pets-import-dialog .mu-field {
+.pets-import-dialog .yomni-field {
   width: 100%;
 }
 @media (max-width: 750px) {

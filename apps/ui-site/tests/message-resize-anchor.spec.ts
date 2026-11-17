@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 
 test("width changes preserve the visible reading anchor", async ({ page }) => {
   await page.goto("/#/components/message-scroller");
-  const root = page.locator(".mu-message-scroller").first();
-  const view = root.locator(".mu-message-scroller-viewport");
+  const root = page.locator(".yomni-message-scroller").first();
+  const view = root.locator(".yomni-message-scroller-viewport");
   await expect(view).toBeVisible();
   await root.evaluate(el => {
     (el as HTMLElement).style.width = "700px";

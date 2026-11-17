@@ -33,7 +33,7 @@ export function InboxList({
   return (
     <div
       ref={root}
-      className="mu-inbox-list"
+      className="yomni-inbox-list"
       aria-label={label}
       role="list"
       onKeyDown={(event) => {
@@ -77,32 +77,32 @@ export function InboxList({
           <button
             type="button"
             data-inbox-item={item.id}
-            className="mu-inbox-item"
+            className="yomni-inbox-item"
             aria-current={selectedId === item.id ? "true" : undefined}
             data-pending={item.pending || undefined}
             data-unread={item.unread || undefined}
             onClick={() => onSelect(item.id)}
           >
             {item.icon && (
-              <span className="mu-inbox-item-icon">{item.icon}</span>
+              <span className="yomni-inbox-item-icon">{item.icon}</span>
             )}
-            <span className="mu-inbox-item-content">
-              <span className="mu-inbox-item-title">{item.title}</span>
+            <span className="yomni-inbox-item-content">
+              <span className="yomni-inbox-item-title">{item.title}</span>
               {item.summary && (
-                <span className="mu-inbox-item-summary">{item.summary}</span>
+                <span className="yomni-inbox-item-summary">{item.summary}</span>
               )}
               {(item.meta || item.time) && (
-                <span className="mu-inbox-item-meta">
+                <span className="yomni-inbox-item-meta">
                   <span>{item.meta}</span>
                   <span>{item.time}</span>
                 </span>
               )}
             </span>
-            <span className="mu-inbox-item-state">
+            <span className="yomni-inbox-item-state">
               {item.pending ? (
-                <span className="mu-inbox-pending">{item.status}</span>
+                <span className="yomni-inbox-pending">{item.status}</span>
               ) : item.unread ? (
-                <span className="mu-inbox-unread" />
+                <span className="yomni-inbox-unread" />
               ) : null}
             </span>
           </button>
@@ -123,7 +123,7 @@ export function InboxLayout({
 }) {
   return (
     <CollectionDetailLayout
-      className={cx("mu-inbox-layout", className)}
+      className={cx("yomni-inbox-layout", className)}
       list={list}
       detail={detail}
     />
@@ -149,7 +149,7 @@ export function InboxDetail({
 }) {
   return (
     <section
-      className="mu-inbox-detail"
+      className="yomni-inbox-detail"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) {
           event.preventDefault();
@@ -158,7 +158,7 @@ export function InboxDetail({
       }}
     >
       <Button
-        className="mu-collection-detail-back"
+        className="yomni-collection-detail-back"
         size="small"
         variant="quiet"
         onClick={onBack}
@@ -166,13 +166,13 @@ export function InboxDetail({
         <ArrowLeft size={14} />
         {backLabel}
       </Button>
-      <header className="mu-inbox-detail-header">
+      <header className="yomni-inbox-detail-header">
         <h2>{title}</h2>
         {status}
       </header>
-      {meta && <div className="mu-inbox-detail-meta">{meta}</div>}
-      <div className="mu-inbox-detail-content">{children}</div>
-      {actions && <div className="mu-inbox-detail-actions">{actions}</div>}
+      {meta && <div className="yomni-inbox-detail-meta">{meta}</div>}
+      <div className="yomni-inbox-detail-content">{children}</div>
+      {actions && <div className="yomni-inbox-detail-actions">{actions}</div>}
     </section>
   );
 }

@@ -43,12 +43,12 @@ export function ModelCapabilities({
     : undefined;
   return (
     <span
-      className={cx("mu-model-capabilities", className)}
+      className={cx("yomni-model-capabilities", className)}
       aria-label={zh ? "模型能力" : "Model capabilities"}
     >
       {reasoning && (
         <Tooltip content={zh ? "支持思考" : "Supports reasoning"}>
-          <span className="mu-model-badge mu-model-badge-reasoning">
+          <span className="yomni-model-badge yomni-model-badge-reasoning">
             <Brain size={11} aria-hidden />
             {zh ? "推理" : "Reasoning"}
           </span>
@@ -59,11 +59,11 @@ export function ModelCapabilities({
           key={mode}
           content={`${zh ? "支持输入：" : "Input: "}${names[mode] ?? mode}`}
         >
-          <span className="mu-model-badge">{names[mode] ?? mode}</span>
+          <span className="yomni-model-badge">{names[mode] ?? mode}</span>
         </Tooltip>
       ))}
       {!input && (
-        <span className="mu-model-badge mu-model-badge-unknown">
+        <span className="yomni-model-badge yomni-model-badge-unknown">
           {zh ? "输入未知" : "Input unknown"}
         </span>
       )}
@@ -71,7 +71,7 @@ export function ModelCapabilities({
         <Tooltip
           content={`${zh ? "上下文窗口：" : "Context window: "}${contextWindow!.toLocaleString()} tokens`}
         >
-          <span className="mu-model-badge">
+          <span className="yomni-model-badge">
             {zh ? "上下文 " : "Context "}
             {context}
           </span>
@@ -80,7 +80,7 @@ export function ModelCapabilities({
       {tools && (
         <Tooltip content={zh ? "支持工具调用" : "Supports tool calls"}>
           <span
-            className="mu-model-badge"
+            className="yomni-model-badge"
             aria-label={zh ? "工具调用" : "Tool calls"}
           >
             <Wrench size={12} aria-hidden />

@@ -58,7 +58,7 @@ try {
     const fitsHeader = await logo.evaluate((el) => {
       const logoBounds = el.getBoundingClientRect();
       const headerBounds = el
-        .closest(".mu-animated-sidebar-header")
+        .closest(".yomni-animated-sidebar-header")
         .getBoundingClientRect();
       return (
         logoBounds.top >= headerBounds.top &&
@@ -76,7 +76,7 @@ try {
     await expect
       .poll(() =>
         logo.evaluate((el) =>
-          getComputedStyle(el).getPropertyValue("--mu-accent").trim(),
+          getComputedStyle(el).getPropertyValue("--yomni-accent").trim(),
         ),
       )
       .toBe(accent);

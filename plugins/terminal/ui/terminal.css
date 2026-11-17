@@ -7,7 +7,7 @@ body,
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: var(--mu-page, #101318);
+  background: var(--yomni-page, #101318);
 }
 .terminal-shell {
   position: relative;
@@ -20,9 +20,9 @@ body,
   bottom: 12px;
   padding: 8px 10px;
   border-radius: 7px;
-  border: 1px solid var(--mu-line, #727986);
-  background: var(--mu-page, #101318);
-  color: var(--mu-ink, #e6e9ef);
+  border: 1px solid var(--yomni-line, #727986);
+  background: var(--yomni-page, #101318);
+  color: var(--yomni-ink, #e6e9ef);
   min-height: 32px;
   cursor: pointer;
   font: 12px system-ui;
@@ -68,7 +68,7 @@ body,
   position: absolute;
   inset: 0;
   overflow-y: scroll;
-  background-color: var(--mu-page, #101318);
+  background-color: var(--yomni-page, #101318);
 }
 .xterm .xterm-screen {
   position: relative;

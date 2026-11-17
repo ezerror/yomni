@@ -38,18 +38,18 @@
 .workspace-mode-sidebar-region {
   min-width: 0;
 }
-.workspace-mode-switch.mu-tabs {
+.workspace-mode-switch.yomni-tabs {
   width: fit-content;
   min-width: 0;
   max-width: 100%;
 }
-.workspace-mode-switch.mu-tabs .mu-tabs-list {
+.workspace-mode-switch.yomni-tabs .yomni-tabs-list {
   gap: 1px;
   padding: 2px;
   border: 0;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
-.workspace-mode-switch.mu-tabs .mu-tabs-trigger {
+.workspace-mode-switch.yomni-tabs .yomni-tabs-trigger {
   min-width: 28px;
   min-height: 28px;
   padding: 5px 7px;
@@ -70,12 +70,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.workspace-mode-switch.mu-tabs .mu-tabs-indicator {
-  background: var(--mu-page);
-  border: 1px solid var(--mu-line);
+.workspace-mode-switch.yomni-tabs .yomni-tabs-indicator {
+  background: var(--yomni-page);
+  border: 1px solid var(--yomni-line);
   box-shadow: none;
 }
-.workspace-mode-switch .mu-tabs-active-label {
+.workspace-mode-switch .yomni-tabs-active-label {
   pointer-events: none;
 }
 .workspace-mode-status {
@@ -148,13 +148,13 @@
   padding-left: 0;
   background: transparent;
 }
-.desktop-appearance .shell.workbench-mode > .mu-chat-app-sidebar {
+.desktop-appearance .shell.workbench-mode > .yomni-chat-app-sidebar {
   display: none;
 }
 .desktop-appearance
   .navigation-merged
   .shell.workbench-mode
-  > .mu-chat-app-sidebar {
+  > .yomni-chat-app-sidebar {
   display: flex;
 }
 .workbench-home {
@@ -209,7 +209,7 @@
   height: 100%;
   overflow: auto;
   padding: 0;
-  background: var(--mu-page);
+  background: var(--yomni-page);
 }
 .plugins-workbench > .plugin-settings-view {
   width: 100%;
@@ -221,7 +221,7 @@
   min-height: 0;
   height: 100%;
   overflow: auto;
-  background: var(--mu-page);
+  background: var(--yomni-page);
 }
 .connectors-workbench > main {
   min-height: 100%;

@@ -98,7 +98,7 @@ try {
   await expect(
     page.getByText("项目工作台：default", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".mu-chat-app-sidebar")).toBeHidden();
+  await expect(page.locator(".yomni-chat-app-sidebar")).toBeHidden();
   await expect(page.locator(".workspace")).toBeHidden();
   assert.equal(
     await page.evaluate(
@@ -110,7 +110,7 @@ try {
   await expect(composer).toHaveValue("保留输入草稿");
   const layout = await page.evaluate(() => {
     const main = document
-      .querySelector(".mu-chat-app-main")
+      .querySelector(".yomni-chat-app-main")
       .getBoundingClientRect();
     const workspace = document
       .querySelector(".workspace")
@@ -126,13 +126,13 @@ try {
     layout.widthDelta < 2 && layout.centerDelta < 2,
     JSON.stringify(layout),
   );
-  await expect(page.locator(".mu-chat-app-sidebar")).toBeVisible();
+  await expect(page.locator(".yomni-chat-app-sidebar")).toBeVisible();
   await page.getByRole("button", { name: "账户菜单", exact: true }).click();
   await page.getByRole("menuitem", { name: /^设置/ }).click();
   await expect(
     page.getByRole("complementary", { name: "设置分类" }),
   ).toBeVisible();
-  await expect(page.locator(".mu-chat-app-sidebar")).toBeHidden();
+  await expect(page.locator(".yomni-chat-app-sidebar")).toBeHidden();
   await bar.getByRole("button", { name: "主页", exact: true }).click();
   await expect(composer).toHaveValue("保留输入草稿");
   await page.screenshot({ path: join(artifacts, "home.png") });

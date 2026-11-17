@@ -14,7 +14,7 @@
   width: min(
     var(--conversation-width),
     calc(
-      100% - 2 * var(--mu-conversation-padding) -
+      100% - 2 * var(--yomni-conversation-padding) -
         var(--chat-accessory-reserve, 0px)
     )
   );
@@ -51,7 +51,7 @@
   max-width: 80%;
   padding: 12px 18px;
   border-radius: 18px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   white-space: pre-wrap;
 }
 .message-row.user.is-editing .message-content {
@@ -73,7 +73,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font: inherit;
   line-height: inherit;
 }
@@ -89,16 +89,16 @@
 .message-inline-edit-actions button {
   min-height: 32px;
   padding: 5px 13px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 10px;
-  background: var(--mu-card);
-  color: var(--mu-ink);
+  background: var(--yomni-card);
+  color: var(--yomni-ink);
   font: inherit;
   cursor: pointer;
 }
 .message-inline-edit-actions .message-inline-edit-send {
-  border-color: var(--mu-accent);
-  background: var(--mu-accent);
+  border-color: var(--yomni-accent);
+  background: var(--yomni-accent);
   color: #fff;
 }
 .message-inline-edit-actions button:disabled {
@@ -119,7 +119,7 @@
   width: min(100%, var(--conversation-width));
   max-width: 100%;
   padding: 14px 16px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   border-radius: 18px;
   align-self: flex-end;
 }
@@ -133,8 +133,8 @@
   margin: 0 2px;
   padding: 1px 3px;
   border-radius: 4px;
-  color: var(--mu-accent);
-  background: color-mix(in srgb, var(--mu-accent) 8%, transparent);
+  color: var(--yomni-accent);
+  background: color-mix(in srgb, var(--yomni-accent) 8%, transparent);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -183,10 +183,10 @@
   max-height: calc(100dvh - 16px);
   overflow: auto;
   padding: 6px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 10px;
-  background: var(--mu-page);
-  color: var(--mu-ink);
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
   font-size: 13px;
   box-shadow: 0 12px 32px #0003;
 }
@@ -205,7 +205,7 @@
   line-height: 20px;
   letter-spacing: 0;
   text-align: start;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -214,8 +214,8 @@
   overflow-wrap: anywhere;
 }
 .message-actions-menu button:hover {
-  color: var(--mu-ink);
-  background: var(--mu-soft);
+  color: var(--yomni-ink);
+  background: var(--yomni-soft);
 }
 .message-menu-group {
   display: grid;
@@ -225,11 +225,11 @@
 .message-menu-group + .message-menu-group {
   margin-top: 5px;
   padding-top: 6px;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
 .message-menu-heading {
   padding: 4px 10px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
   line-height: 16px;
   font-weight: 500;
@@ -239,10 +239,10 @@
   flex: 0 0 16px;
   width: 16px;
   height: 16px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .message-menu-manage .message-delete > button {
-  color: var(--mu-danger, #d05b55);
+  color: var(--yomni-danger, #d05b55);
 }
 .message-menu-manage .message-delete > button > svg {
   color: currentColor;
@@ -336,7 +336,7 @@
 .markdown pre {
   padding: 14px 18px;
   border-radius: 10px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   overflow: auto;
 }
 .markdown code {
@@ -432,8 +432,8 @@
   margin-bottom: 32px;
 }
 .message-row.user .message-content {
-  background: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-page));
-  border: 1px solid color-mix(in srgb, var(--mu-accent) 15%, var(--mu-line));
+  background: color-mix(in srgb, var(--yomni-accent) 9%, var(--yomni-page));
+  border: 1px solid color-mix(in srgb, var(--yomni-accent) 15%, var(--yomni-line));
   border-radius: 18px 18px 5px 18px;
   color: var(--text);
   padding: 12px 18px;
@@ -566,8 +566,8 @@
   color: inherit;
   background: color-mix(
     in srgb,
-    rgb(from var(--mu-ink) r g b / calc(20 / 255)) 60%,
-    var(--mu-ink) 6%
+    rgb(from var(--yomni-ink) r g b / calc(20 / 255)) 60%,
+    var(--yomni-ink) 6%
   );
   border: 0;
   padding: 1px 6px;
@@ -594,7 +594,7 @@
   line-height: 1.7;
 }
 .markdown .markdown-table-scroll th {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   color: var(--text);
   font-size: var(--font-small, 12px);
   font-weight: 600;
@@ -616,7 +616,7 @@
   border-bottom: 0;
 }
 .markdown-table-scroll tbody tr:hover td {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .markdown-code {
   margin: calc(var(--markdown-space) * 4) 0 calc(var(--markdown-space) * 5);
@@ -629,7 +629,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 8px 13px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   border-bottom: 1px solid var(--border);
   font-size: var(--font-small, 12px);
   color: light-dark(#7c8ba1, var(--text-muted));
@@ -659,12 +659,12 @@
 .markdown .markdown-code pre {
   margin: 0;
   border-radius: 0;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   padding: 15px 17px;
   color: light-dark(#343b45, var(--text));
   font-family: var(--font-code-family);
   font-size: var(--font-code);
-  font-weight: var(--mu-code-weight, 430);
+  font-weight: var(--yomni-code-weight, 430);
   line-height: var(--line-code, max(1.5em, 20px));
 }
 .thinking-toggle {
@@ -782,9 +782,9 @@
   height: 96px;
   overflow: hidden;
   padding: 0;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 8px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   cursor: zoom-in;
 }
 .message-attachment-images .attachment-thumbnail {
@@ -809,14 +809,14 @@
   display: inline-grid;
   place-items: center;
 }
-.message-actions-menu.mu-menu-surface {
+.message-actions-menu.yomni-menu-surface {
   width: min(208px, calc(100vw - 16px));
-  box-shadow: var(--mu-menu-shadow);
-  background: color-mix(in srgb, var(--mu-page) 88%, transparent);
+  box-shadow: var(--yomni-menu-shadow);
+  background: color-mix(in srgb, var(--yomni-page) 88%, transparent);
   padding: 4px;
   border-radius: 12px;
 }
-.message-actions-menu.mu-menu-surface button {
+.message-actions-menu.yomni-menu-surface button {
   min-height: 28px;
   padding: 5px 9px;
   gap: 10px;
@@ -824,15 +824,15 @@
   line-height: 18px;
   border-radius: 7px;
 }
-.message-actions-menu.mu-menu-surface .message-menu-group {
+.message-actions-menu.yomni-menu-surface .message-menu-group {
   padding: 0;
 }
-.message-actions-menu.mu-menu-surface
+.message-actions-menu.yomni-menu-surface
   .message-menu-group
   + .message-menu-group {
   margin-top: 5px;
   padding-top: 5px;
-  border-color: color-mix(in srgb, var(--mu-line) 65%, transparent);
+  border-color: color-mix(in srgb, var(--yomni-line) 65%, transparent);
 }
 
 .message-actions > button:hover,
@@ -840,11 +840,11 @@
 .message-actions-more > summary:hover,
 .message-actions-more[open] > summary {
   background: transparent;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
 
 .message-row {
-  font-weight: var(--mu-content-weight, 430);
+  font-weight: var(--yomni-content-weight, 430);
   margin-bottom: 20px;
   font-family: var(--font-content-family);
   font-size: var(--font-body, 14px);
@@ -857,7 +857,7 @@
   border: 0;
   border-radius: 18px;
   padding: 10px 16px;
-  background: color-mix(in srgb, var(--mu-accent) 10%, var(--mu-page));
+  background: color-mix(in srgb, var(--yomni-accent) 10%, var(--yomni-page));
   line-height: calc(var(--font-body, 14px) * var(--line-body, 1.625));
 }
 .messages {
@@ -866,9 +866,9 @@
 .conversation-project-icon {
   display: inline-flex;
   align-items: center;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-chat-topbar-title {
+.yomni-chat-topbar-title {
   gap: 12px;
 }
 

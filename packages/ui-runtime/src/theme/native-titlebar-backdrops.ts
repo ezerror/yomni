@@ -9,7 +9,7 @@ export function observeTitlebarBackdrops(
 ): () => void {
   const roots = new Map<Document | ShadowRoot, MutationObserver>();
   const overlays = new Set<Element>();
-  const selector = ".mu-dialog-overlay, dialog.yomni-dialog";
+  const selector = ".yomni-dialog-overlay, dialog.yomni-dialog";
   let frame = 0;
   let previous = "[]";
   const refresh = () => {

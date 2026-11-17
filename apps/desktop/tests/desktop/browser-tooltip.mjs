@@ -72,15 +72,15 @@ try {
       scheme,
     );
     await page.locator("#reload").hover();
-    await expect(page.locator(".mu-tooltip").first()).toHaveText("刷新");
-    await expect(page.locator(".mu-tooltip").first()).toHaveCSS(
+    await expect(page.locator(".yomni-tooltip").first()).toHaveText("刷新");
+    await expect(page.locator(".yomni-tooltip").first()).toHaveCSS(
       "background-color",
       background,
     );
     await page.mouse.move(0, 200);
     await page.locator("#reload").evaluate((el) => el.blur());
     await page.keyboard.press("Escape");
-    await expect(page.locator(".mu-tooltip")).toHaveCount(0);
+    await expect(page.locator(".yomni-tooltip")).toHaveCount(0);
   }
   await page.locator("#reload").click();
   expect(await page.evaluate(() => window.calls)).toContain("reload");

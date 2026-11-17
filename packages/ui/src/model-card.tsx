@@ -89,21 +89,21 @@ export function ModelCard({
   return (
     <article
       className={cx(
-        "mu-model-card",
-        density === "compact" && "mu-model-card-compact",
-        enabled && "mu-model-card-enabled",
-        expanded && "mu-model-card-expanded",
+        "yomni-model-card",
+        density === "compact" && "yomni-model-card-compact",
+        enabled && "yomni-model-card-enabled",
+        expanded && "yomni-model-card-expanded",
         className,
       )}
       data-model-id={id}
     >
-      <header className="mu-model-card-header">
+      <header className="yomni-model-card-header">
         <Icon size="small" tint="soft" aria-hidden="true">
           {icon}
         </Icon>
         {onExpandedChange ? (
           <button
-            className="mu-model-card-title"
+            className="yomni-model-card-title"
             type="button"
             disabled={disabled}
             aria-expanded={expanded}
@@ -113,12 +113,12 @@ export function ModelCard({
             <Pencil size={15} aria-hidden />
           </button>
         ) : (
-          <div className="mu-model-card-title mu-model-card-title-static">
+          <div className="yomni-model-card-title yomni-model-card-title-static">
             {heading}
           </div>
         )}
         {badges}
-        <div className="mu-model-card-actions">
+        <div className="yomni-model-card-actions">
           {onDownload && (
             <Button
               variant="quiet"
@@ -141,7 +141,7 @@ export function ModelCard({
                 window.setTimeout(() => setResetting(false), reduced ? 0 : 520);
               }),
             <RotateCcw size={16} />,
-            resetting ? "mu-model-card-resetting" : undefined,
+            resetting ? "yomni-model-card-resetting" : undefined,
           )}
           {action(labels?.test ?? "Test", onTest, <Plug size={16} />)}
           {action(labels?.remove ?? "Remove", onRemove, <Trash2 size={16} />)}
@@ -156,7 +156,7 @@ export function ModelCard({
       <AnimatePresence initial={false}>
         {expanded && (
           <motion.div
-            className="mu-model-card-reveal"
+            className="yomni-model-card-reveal"
             initial={reduced ? false : { height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={
@@ -173,7 +173,7 @@ export function ModelCard({
                   }
             }
           >
-            <div className="mu-model-card-details">{children}</div>
+            <div className="yomni-model-card-details">{children}</div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -191,7 +191,7 @@ export function ModelCardSection({
   className?: string;
 }) {
   return (
-    <section className={cx("mu-model-card-section", className)}>
+    <section className={cx("yomni-model-card-section", className)}>
       <h4>{title}</h4>
       {children}
     </section>

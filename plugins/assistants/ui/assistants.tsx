@@ -77,7 +77,7 @@ export function AssistantModeSwitch({
         if (next === "project" || next === "assistant") onChange(next);
       }}
       width="compact"
-      className={cx("mu-assistant-mode-switch", className)}
+      className={cx("yomni-assistant-mode-switch", className)}
       options={[
         { value: "project", label: copy.project, icon: <Folder size={15} /> },
         { value: "assistant", label: copy.assistant, icon: <Bot size={15} /> },
@@ -216,11 +216,11 @@ export function AssistantList({
     : conversations.slice(0, 8);
   return (
     <nav
-      className={cx("mu-assistant-list", className)}
+      className={cx("yomni-assistant-list", className)}
       aria-label={copy.title}
       aria-busy={busy || loading || undefined}
     >
-      <div className="mu-assistant-list-heading">
+      <div className="yomni-assistant-list-heading">
         <span>{copy.title}</span>
         <Tooltip content={copy.create}>
           <IconButton
@@ -234,9 +234,9 @@ export function AssistantList({
           </IconButton>
         </Tooltip>
       </div>
-      <div className="mu-assistant-list-items">
+      <div className="yomni-assistant-list-items">
         {error && (
-          <div className="mu-assistant-list-error" role="alert">
+          <div className="yomni-assistant-list-error" role="alert">
             <span>{error}</span>
             {onRetry && (
               <Button
@@ -250,11 +250,11 @@ export function AssistantList({
           </div>
         )}
         {items.map((item) => (
-          <div key={item.id} className="mu-assistant-contact">
+          <div key={item.id} className="yomni-assistant-contact">
             <Menu
               label={`${copy.actions}: ${item.name}`}
               items={itemMenu?.(item.id) ?? []}
-              className="mu-assistant-contact-heading"
+              className="yomni-assistant-contact-heading"
             >
               <Tooltip
                 content={collapsed[item.id] ? copy.expand : copy.collapse}
@@ -267,19 +267,19 @@ export function AssistantList({
               </Tooltip>
               <Button
                 variant="quiet"
-                className="mu-assistant-list-item"
+                className="yomni-assistant-list-item"
                 aria-current={item.id === activeId ? "page" : undefined}
                 onClick={() => onSelect(item.id)}
               >
-                <span className="mu-assistant-avatar" aria-hidden="true">
+                <span className="yomni-assistant-avatar" aria-hidden="true">
                   {item.avatar ?? <Bot size={17} />}
                 </span>
-                <span className="mu-assistant-list-copy">
+                <span className="yomni-assistant-list-copy">
                   <span>{item.name}</span>
                   {item.description && <small>{item.description}</small>}
                 </span>
               </Button>
-              <div className="mu-assistant-contact-actions">
+              <div className="yomni-assistant-contact-actions">
                 {onNewConversation && (
                   <Tooltip content={copy.newConversation}>
                     <IconButton
@@ -287,7 +287,7 @@ export function AssistantList({
                       size="icon"
                       className={
                         item.id === activeId
-                          ? "mu-assistant-new-chat-active"
+                          ? "yomni-assistant-new-chat-active"
                           : undefined
                       }
                       aria-label={`${copy.newConversation}: ${item.name}`}
@@ -313,7 +313,7 @@ export function AssistantList({
               </div>
             </Menu>
             {!collapsed[item.id] && renderConversations ? (
-              <div className="mu-assistant-conversations">
+              <div className="yomni-assistant-conversations">
                 {renderConversations(item.id)}
               </div>
             ) : (
@@ -321,14 +321,14 @@ export function AssistantList({
               item.id === activeId &&
               onSelectConversation && (
                 <div
-                  className="mu-assistant-conversations"
+                  className="yomni-assistant-conversations"
                   role="group"
                   aria-label={`${copy.conversations}: ${item.name}`}
                   aria-busy={conversationsLoading || undefined}
                 >
                   {conversationsError && (
                     <div
-                      className="mu-assistant-conversations-status"
+                      className="yomni-assistant-conversations-status"
                       role="alert"
                     >
                       <span>{conversationsError}</span>
@@ -351,7 +351,7 @@ export function AssistantList({
                     >
                       <Button
                         variant="quiet"
-                        className="mu-assistant-conversation"
+                        className="yomni-assistant-conversation"
                         aria-current={
                           conversation.id === activeConversationId
                             ? "page"
@@ -368,7 +368,7 @@ export function AssistantList({
                   ))}
                   {!conversations.length && !conversationsError && (
                     <span
-                      className="mu-assistant-conversations-status"
+                      className="yomni-assistant-conversations-status"
                       role="status"
                     >
                       {conversationsLoading
@@ -380,7 +380,7 @@ export function AssistantList({
                     <Button
                       variant="quiet"
                       size="small"
-                      className="mu-assistant-conversations-more"
+                      className="yomni-assistant-conversations-more"
                       onClick={() => setShowAll((value) => !value)}
                     >
                       {showAll ? copy.showLess : copy.showMore}
@@ -392,7 +392,7 @@ export function AssistantList({
           </div>
         ))}
         {!items.length && !error && (
-          <div className="mu-assistant-empty" role="status">
+          <div className="yomni-assistant-empty" role="status">
             {loading ? copy.loading : copy.empty}
           </div>
         )}
@@ -491,7 +491,7 @@ export function AssistantSettingsDialog({
       title={copy.title}
       icon={<Bot size={16} />}
       size="form"
-      className="mu-assistant-dialog mu-assistant-settings-dialog"
+      className="yomni-assistant-dialog yomni-assistant-settings-dialog"
       footer={
         <>
           <Button
@@ -516,12 +516,12 @@ export function AssistantSettingsDialog({
     >
       <form
         id={formId}
-        className="mu-assistant-settings-form"
+        className="yomni-assistant-settings-form"
         onSubmit={(event) => {
           void submit(event);
         }}
       >
-        <div className="mu-assistant-identity-editor">
+        <div className="yomni-assistant-identity-editor">
           <AssistantAvatarPicker
             value={draft.avatar}
             label={labels?.avatar}
@@ -682,7 +682,7 @@ export function AssistantMemoryEditor({
       ? [...copy.kinds, { value: draft.kind, label: draft.kind }]
       : copy.kinds;
   return (
-    <div className="mu-assistant-memory" aria-busy={locked || undefined}>
+    <div className="yomni-assistant-memory" aria-busy={locked || undefined}>
       <AssistantProfileActions>
         <Button
           size="small"
@@ -700,7 +700,7 @@ export function AssistantMemoryEditor({
       {draft && (
         <form
           id={formId}
-          className="mu-assistant-memory-editor"
+          className="yomni-assistant-memory-editor"
           onSubmit={(event) => {
             void save(event);
           }}
@@ -716,7 +716,7 @@ export function AssistantMemoryEditor({
             disabled={locked}
             maxLength={8_000}
           />
-          <div className="mu-assistant-memory-editor-footer">
+          <div className="yomni-assistant-memory-editor-footer">
             <Select
               label={copy.kind}
               value={draft.kind}
@@ -757,7 +757,7 @@ export function AssistantMemoryEditor({
           {failure === "save" ? copy.saveFailed : copy.deleteFailed}
         </DialogNotice>
       )}
-      <div className="mu-assistant-memory-entries">
+      <div className="yomni-assistant-memory-entries">
         {entries.map((entry) => {
           const date = new Date(entry.updatedAt);
           const dateLabel = Number.isNaN(date.getTime())
@@ -767,17 +767,17 @@ export function AssistantMemoryEditor({
             copy.kinds.find((item) => item.value === entry.kind)?.label ??
             entry.kind;
           return (
-            <article key={entry.id} className="mu-assistant-memory-entry">
-              <div className="mu-assistant-memory-copy">
+            <article key={entry.id} className="yomni-assistant-memory-entry">
+              <div className="yomni-assistant-memory-copy">
                 <p>{entry.text}</p>
-                <div className="mu-assistant-memory-meta">
+                <div className="yomni-assistant-memory-meta">
                   <span>{kindLabel}</span>
                   {dateLabel && (
                     <time dateTime={entry.updatedAt}>{dateLabel}</time>
                   )}
                 </div>
               </div>
-              <div className="mu-assistant-memory-actions">
+              <div className="yomni-assistant-memory-actions">
                 <Tooltip content={copy.edit}>
                   <IconButton
                     variant="quiet"
@@ -815,7 +815,7 @@ export function AssistantMemoryEditor({
           );
         })}
         {!entries.length && !draft && (
-          <div className="mu-assistant-empty" role="status">
+          <div className="yomni-assistant-empty" role="status">
             {copy.empty}
           </div>
         )}
@@ -836,7 +836,7 @@ export function AssistantMemoryDialog({
       title={props.labels?.title ?? "Assistant memory"}
       icon={<Brain size={16} />}
       size="form"
-      className="mu-assistant-dialog mu-assistant-memory-dialog"
+      className="yomni-assistant-dialog yomni-assistant-memory-dialog"
       footer={
         <Button
           variant="quiet"
@@ -880,7 +880,7 @@ const AssistantProfileActionTarget = createContext<
 export function AssistantProfileActions({ children }: { children: ReactNode }) {
   const target = useContext(AssistantProfileActionTarget);
   const content = (
-    <div className="mu-assistant-profile-actions">{children}</div>
+    <div className="yomni-assistant-profile-actions">{children}</div>
   );
   return target === undefined
     ? content
@@ -913,29 +913,29 @@ export function AssistantProfileLayout({
   return (
     <AssistantProfileActionTarget.Provider value={actionTarget}>
       <section
-        className="mu-assistant-profile"
+        className="yomni-assistant-profile"
         style={
           contentWidth
             ? ({
-                "--mu-assistant-profile-content-width": `${contentWidth}px`,
+                "--yomni-assistant-profile-content-width": `${contentWidth}px`,
               } as React.CSSProperties)
             : undefined
         }
         role="region"
         aria-label={copy.title}
       >
-        <aside className="mu-assistant-profile-sidebar">
+        <aside className="yomni-assistant-profile-sidebar">
           <Button
             variant="quiet"
             size="small"
-            className="mu-assistant-profile-back"
+            className="yomni-assistant-profile-back"
             onClick={onBack}
           >
             <ArrowLeft size={14} />
             {copy.back}
           </Button>
-          <div className="mu-assistant-profile-identity">
-            <span className="mu-assistant-avatar">
+          <div className="yomni-assistant-profile-identity">
+            <span className="yomni-assistant-avatar">
               {avatar ?? <Bot size={24} />}
             </span>
             <strong>{name}</strong>
@@ -955,14 +955,14 @@ export function AssistantProfileLayout({
             ))}
           </nav>
         </aside>
-        <div className="mu-assistant-profile-main">
-          <header className="mu-assistant-profile-header">
-            <div className="mu-assistant-profile-header-content">
+        <div className="yomni-assistant-profile-main">
+          <header className="yomni-assistant-profile-header">
+            <div className="yomni-assistant-profile-header-content">
               <h1>{current?.label ?? copy.title}</h1>
               <div ref={setActionTarget}>{actions}</div>
             </div>
           </header>
-          <div className="mu-assistant-profile-content">{children}</div>
+          <div className="yomni-assistant-profile-content">{children}</div>
         </div>
       </section>
     </AssistantProfileActionTarget.Provider>
@@ -999,7 +999,7 @@ export function AssistantProfileForm({
   }, [value]);
   return (
     <form
-      className="mu-assistant-profile-form"
+      className="yomni-assistant-profile-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (saving || busy || !draft.name.trim()) return;
@@ -1011,7 +1011,7 @@ export function AssistantProfileForm({
           .finally(() => setSaving(false));
       }}
     >
-      <div className="mu-assistant-identity-editor">
+      <div className="yomni-assistant-identity-editor">
         <AssistantAvatarPicker
           value={draft.avatar}
           label={labels?.avatar}
@@ -1047,7 +1047,7 @@ export function AssistantProfileForm({
         disabled={busy || saving}
       />
       {failed && <DialogNotice tone="error">{copy.saveFailed}</DialogNotice>}
-      <div className="mu-assistant-profile-form-actions">
+      <div className="yomni-assistant-profile-form-actions">
         <Button
           type="submit"
           size="small"
@@ -1073,12 +1073,12 @@ export function AssistantOverviewPanel({
   footer?: ReactNode;
 }) {
   return (
-    <aside className="mu-assistant-overview" aria-label={title}>
+    <aside className="yomni-assistant-overview" aria-label={title}>
       <header>
         <h2>{title}</h2>
         <div>{actions}</div>
       </header>
-      <div className="mu-assistant-overview-content">{children}</div>
+      <div className="yomni-assistant-overview-content">{children}</div>
       {footer && <footer>{footer}</footer>}
     </aside>
   );

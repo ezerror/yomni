@@ -15,7 +15,7 @@ export function visualizationTheme(
 ): VisualizationTheme {
   const dark = appearance === "dark";
   const token = (name: string, fallback: string) =>
-    tokens[`--mu-${name}`] || fallback;
+    tokens[`--yomni-${name}`] || fallback;
   const ink = token("ink", dark ? "#ecedf0" : "#191b20"),
     accent = token("accent", "#4141fd");
   const soft = token("soft", dark ? "#292b30" : "#f2f2f3"),

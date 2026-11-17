@@ -102,7 +102,7 @@ function Settings() {
     <UiProvider
       theme={s.snapshot?.theme?.mode ?? "system"}
       locale={s.zh ? "zh-CN" : "en"}
-      className="computer-settings mu-settings-codex"
+      className="computer-settings yomni-settings-codex"
     >
       <SettingsPage
         title={t("电脑操控", "Computer Use")}

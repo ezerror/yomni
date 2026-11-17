@@ -63,7 +63,7 @@ try {
   await expect(
     page.getByRole("tab", { name: "向量模型", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator(".api-profile-list .mu-manage-item")).toHaveCount(
+  await expect(page.locator(".api-profile-list .yomni-manage-item")).toHaveCount(
     1,
   );
   await expect(page.getByText("ONNX（本地）", { exact: true })).toBeVisible();
@@ -93,11 +93,11 @@ try {
     window.yomni.models.localEmbeddings(),
   );
   expect(catalog.length).toBeGreaterThan(3);
-  await expect(dialog.locator(".mu-model-card")).toHaveCount(catalog.length);
+  await expect(dialog.locator(".yomni-model-card")).toHaveCount(catalog.length);
   await dialog
     .getByLabel("搜索模型名称或 ID", { exact: true })
     .fill("bge-small-zh-v1.5");
-  await expect(dialog.locator(".mu-model-card")).toHaveCount(1);
+  await expect(dialog.locator(".yomni-model-card")).toHaveCount(1);
   const localModel = dialog.locator('[data-model-id="BAAI/bge-small-zh-v1.5"]');
   if (
     process.env.YOMNI_LOCAL_EMBED_CACHE ??
@@ -124,7 +124,7 @@ try {
   }
   await dialog.getByLabel("搜索模型名称或 ID", { exact: true }).fill("");
   // Input focus can scroll the modal body while the filtered catalog expands.
-  await dialog.locator(".mu-dialog-body").evaluate((body) => {
+  await dialog.locator(".yomni-dialog-body").evaluate((body) => {
     body.scrollTop = 0;
   });
   const onnxService = dialog.getByRole("combobox", {
@@ -154,7 +154,7 @@ try {
     .getByRole("button", { name: "添加模型", exact: true })
     .click();
   const remoteModel = dialog.locator('[data-model-id="text-embedding-test"]');
-  await expect(remoteModel).toHaveClass(/mu-model-card/);
+  await expect(remoteModel).toHaveClass(/yomni-model-card/);
   await expect(remoteModel.getByRole("switch")).toBeChecked();
   await remoteModel
     .getByRole("button", { name: "测试此模型", exact: true })
@@ -187,10 +187,10 @@ try {
     .getByRole("button", { name: "保存向量服务", exact: true })
     .click();
   const vectorRow = page
-    .locator(".api-profile-list .mu-manage-item")
+    .locator(".api-profile-list .yomni-manage-item")
     .filter({ hasText: "Vector service" });
   await expect(vectorRow).toBeVisible();
-  await expect(page.locator(".api-profile-list .mu-manage-item")).toHaveCount(
+  await expect(page.locator(".api-profile-list .yomni-manage-item")).toHaveCount(
     2,
   );
   await expect(page.getByText("Chat service", { exact: true })).toHaveCount(0);

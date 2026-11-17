@@ -126,7 +126,7 @@ export function SettingsNavigation({
       ).find((node) => node.dataset.sidebarGroup === groupId);
       (
         group?.querySelector<HTMLButtonElement>(
-          ".mu-animated-sidebar-group-actions button",
+          ".yomni-animated-sidebar-group-actions button",
         ) ?? createButton.current
       )?.focus({ preventScroll: true });
     });

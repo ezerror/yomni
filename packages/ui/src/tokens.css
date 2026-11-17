@@ -1,67 +1,67 @@
-.mu-scope {
-  --mu-ink: #191b20;
-  --mu-muted: #777d87;
-  --mu-line: rgba(35, 40, 52, 0.1);
-  --mu-card: rgba(255, 255, 255, 0.72);
-  --mu-control: rgba(255, 255, 255, 0.84);
-  --mu-soft: rgba(30, 38, 55, 0.055);
-  --mu-accent: #4141fd;
-  --mu-accent-contrast: 60;
-  --mu-success: #19834a;
-  --mu-danger: #d93962;
-  --mu-page: #ffffff;
-  --mu-font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --mu-content-font: var(--mu-font);
-  --mu-code-font:
+.yomni-scope {
+  --yomni-ink: #191b20;
+  --yomni-muted: #777d87;
+  --yomni-line: rgba(35, 40, 52, 0.1);
+  --yomni-card: rgba(255, 255, 255, 0.72);
+  --yomni-control: rgba(255, 255, 255, 0.84);
+  --yomni-soft: rgba(30, 38, 55, 0.055);
+  --yomni-accent: #4141fd;
+  --yomni-accent-contrast: 60;
+  --yomni-success: #19834a;
+  --yomni-danger: #d93962;
+  --yomni-page: #ffffff;
+  --yomni-font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --yomni-content-font: var(--yomni-font);
+  --yomni-code-font:
     ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
-  --mu-font-weight-normal: 400;
-  --mu-font-ui-weight: 430;
-  --mu-content-weight: 430;
-  --mu-code-weight: 430;
-  --mu-code-line-height: max(1.5em, 20px);
-  --mu-ui-size: 14px;
-  --mu-content-size: 14px;
-  --mu-code-size: 12px;
-  --mu-content-line-height: 1.625;
-  --mu-control-height: 37px;
-  --mu-switch-width: 36px;
-  --mu-switch-height: 20px;
-  --mu-switch-thumb-size: 14px;
-  --mu-switch-thumb: #ffffff;
-  --mu-z-popup: 30;
+  --yomni-font-weight-normal: 400;
+  --yomni-font-ui-weight: 430;
+  --yomni-content-weight: 430;
+  --yomni-code-weight: 430;
+  --yomni-code-line-height: max(1.5em, 20px);
+  --yomni-ui-size: 14px;
+  --yomni-content-size: 14px;
+  --yomni-code-size: 12px;
+  --yomni-content-line-height: 1.625;
+  --yomni-control-height: 37px;
+  --yomni-switch-width: 36px;
+  --yomni-switch-height: 20px;
+  --yomni-switch-thumb-size: 14px;
+  --yomni-switch-thumb: #ffffff;
+  --yomni-z-popup: 30;
   color-scheme: light;
 }
-.mu-scope[data-theme="dark"] {
-  --mu-ink: #ecedf0;
-  --mu-muted: #9297a0;
-  --mu-line: rgba(238, 241, 248, 0.1);
-  --mu-card: rgba(24, 26, 30, 0.76);
-  --mu-control: rgba(24, 26, 30, 0.88);
-  --mu-soft: rgba(255, 255, 255, 0.065);
-  --mu-accent: #4141fd;
-  --mu-success: #19834a;
-  --mu-danger: #d93962;
-  --mu-page: #17191d;
-  --mu-switch-thumb: #ffffff;
+.yomni-scope[data-theme="dark"] {
+  --yomni-ink: #ecedf0;
+  --yomni-muted: #9297a0;
+  --yomni-line: rgba(238, 241, 248, 0.1);
+  --yomni-card: rgba(24, 26, 30, 0.76);
+  --yomni-control: rgba(24, 26, 30, 0.88);
+  --yomni-soft: rgba(255, 255, 255, 0.065);
+  --yomni-accent: #4141fd;
+  --yomni-success: #19834a;
+  --yomni-danger: #d93962;
+  --yomni-page: #17191d;
+  --yomni-switch-thumb: #ffffff;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-  .mu-scope[data-theme="system"] {
-    --mu-ink: #ecedf0;
-    --mu-muted: #9297a0;
-    --mu-line: rgba(238, 241, 248, 0.1);
-    --mu-card: rgba(24, 26, 30, 0.76);
-    --mu-control: rgba(24, 26, 30, 0.88);
-    --mu-soft: rgba(255, 255, 255, 0.065);
-    --mu-accent: #4141fd;
-    --mu-success: #19834a;
-    --mu-danger: #d93962;
-    --mu-page: #17191d;
-    --mu-switch-thumb: #ffffff;
+  .yomni-scope[data-theme="system"] {
+    --yomni-ink: #ecedf0;
+    --yomni-muted: #9297a0;
+    --yomni-line: rgba(238, 241, 248, 0.1);
+    --yomni-card: rgba(24, 26, 30, 0.76);
+    --yomni-control: rgba(24, 26, 30, 0.88);
+    --yomni-soft: rgba(255, 255, 255, 0.065);
+    --yomni-accent: #4141fd;
+    --yomni-success: #19834a;
+    --yomni-danger: #d93962;
+    --yomni-page: #17191d;
+    --yomni-switch-thumb: #ffffff;
     color-scheme: dark;
   }
 }
-.mu-scope[data-density="compact"] {
-  --mu-control-height: 33px;
+.yomni-scope[data-density="compact"] {
+  --yomni-control-height: 33px;
 }

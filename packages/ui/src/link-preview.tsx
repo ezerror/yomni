@@ -92,7 +92,7 @@ export function LinkPreview({
         <HoverCard.Content
           id={id}
           asChild
-          className="mu-link-preview"
+          className="yomni-link-preview"
           data-motion={motion}
           side="top"
           align="start"
@@ -106,7 +106,7 @@ export function LinkPreview({
         >
           <div>
             {data?.image && data.image !== failedImage && (
-              <div className="mu-link-preview-cover">
+              <div className="yomni-link-preview-cover">
                 <img
                   src={data.image}
                   alt=""
@@ -115,12 +115,12 @@ export function LinkPreview({
                 />
               </div>
             )}
-            <div className="mu-link-preview-body" aria-busy={pending}>
-              <div className="mu-link-preview-site">
+            <div className="yomni-link-preview-body" aria-busy={pending}>
+              <div className="yomni-link-preview-site">
                 <WebsiteFavicon href={href} />
                 <span>{data?.site || host}</span>
                 <a
-                  className="mu-link-preview-open"
+                  className="yomni-link-preview-open"
                   href={href}
                   target="_blank"
                   rel="noreferrer"
@@ -147,14 +147,14 @@ export function LinkPreview({
                   <ArrowUpRight size={14} aria-hidden="true" />
                 </a>
               </div>
-              <div className="mu-link-preview-title">{data?.title || host}</div>
+              <div className="yomni-link-preview-title">{data?.title || host}</div>
               {data?.description && (
-                <div className="mu-link-preview-description">
+                <div className="yomni-link-preview-description">
                   {data.description}
                 </div>
               )}
               {!data && pending && (
-                <div className="mu-link-preview-loading" role="status">
+                <div className="yomni-link-preview-loading" role="status">
                   {locale === "en" ? "Loading preview…" : "正在加载预览…"}
                 </div>
               )}

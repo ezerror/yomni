@@ -94,7 +94,7 @@ export function BrowserSettings() {
       theme={s.snapshot?.theme?.mode ?? "system"}
       locale={s.zh ? "zh-CN" : "en"}
       density="compact"
-      className="browser-settings-ui mu-settings-codex"
+      className="browser-settings-ui yomni-settings-codex"
     >
       {managerRoute && (
         <SettingsBreadcrumbs

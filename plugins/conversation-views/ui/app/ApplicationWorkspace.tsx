@@ -2339,7 +2339,7 @@ function ProjectApp({
             }
             style={
               {
-                "--mu-chat-sidebar-width": `${sidebarDragWidth ?? visibleSidebarWidth}px`,
+                "--yomni-chat-sidebar-width": `${sidebarDragWidth ?? visibleSidebarWidth}px`,
               } as React.CSSProperties
             }
           >

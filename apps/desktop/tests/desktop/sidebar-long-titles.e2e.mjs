@@ -61,7 +61,7 @@ try {
   const sidebarRight = sidebarBox.x + sidebarBox.width;
   const checkActions = async (row) => {
     await row.hover();
-    const actions = row.locator(":scope > .mu-menu-trigger");
+    const actions = row.locator(":scope > .yomni-menu-trigger");
     await expect(actions).toHaveCSS("opacity", "1");
     const box = await actions.boundingBox();
     assert.ok(box.x + box.width <= sidebarRight + 1);

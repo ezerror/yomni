@@ -1,15 +1,15 @@
 :root {
   color-scheme: light dark;
-  --review-page: var(--mu-page, #fff);
-  --review-card: var(--mu-card, #f8f9fb);
-  --review-ink: var(--mu-ink, #242831);
-  --review-muted: var(--mu-muted, #747b87);
-  --review-line: var(--mu-line, #e3e6eb);
-  --review-soft: var(--mu-soft, #f0f3f7);
-  --review-accent: var(--mu-accent, #6d64cd);
-  font-family: var(--mu-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-  font-size: var(--mu-ui-size, 14px);
-  font-weight: var(--mu-font-ui-weight, 430);
+  --review-page: var(--yomni-page, #fff);
+  --review-card: var(--yomni-card, #f8f9fb);
+  --review-ink: var(--yomni-ink, #242831);
+  --review-muted: var(--yomni-muted, #747b87);
+  --review-line: var(--yomni-line, #e3e6eb);
+  --review-soft: var(--yomni-soft, #f0f3f7);
+  --review-accent: var(--yomni-accent, #6d64cd);
+  font-family: var(--yomni-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-size: var(--yomni-ui-size, 14px);
+  font-weight: var(--yomni-font-ui-weight, 430);
   line-height: 1.5;
   color: var(--review-ink);
   background: var(--review-page);
@@ -162,10 +162,10 @@ button svg {
   overflow: auto;
   min-width: 0;
   overflow-wrap: anywhere;
-  font-family: var(--mu-content-font, var(--mu-font));
-  font-size: var(--mu-content-size, 14px);
-  font-weight: var(--mu-content-weight, 430);
-  line-height: var(--mu-content-line-height, 1.625);
+  font-family: var(--yomni-content-font, var(--yomni-font));
+  font-size: var(--yomni-content-size, 14px);
+  font-weight: var(--yomni-content-weight, 430);
+  line-height: var(--yomni-content-line-height, 1.625);
   background: var(--review-page);
   color: var(--review-ink);
 }
@@ -184,10 +184,10 @@ button svg {
   overflow: auto;
 }
 .review-markdown code {
-  font-family: var(--mu-code-font, ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
-  font-size: var(--mu-code-size, 12px);
-  font-weight: var(--mu-code-weight, 430);
-  line-height: var(--mu-code-line-height, max(1.5em, 20px));
+  font-family: var(--yomni-code-font, ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: var(--yomni-code-size, 12px);
+  font-weight: var(--yomni-code-weight, 430);
+  line-height: var(--yomni-code-line-height, max(1.5em, 20px));
 }
 .review-markdown :not(pre) > code {
   background: var(--review-soft);
@@ -522,8 +522,8 @@ button svg {
 }
 
 /* Shared Menu owns popup rows, checks, submenus and dismissal. Only triggers are local. */
-.review-scope-menu > .mu-menu-trigger,
-.review-branch-menu > .mu-menu-trigger {
+.review-scope-menu > .yomni-menu-trigger,
+.review-branch-menu > .yomni-menu-trigger {
   position: static;
   opacity: 1;
   transform: none;
@@ -541,11 +541,11 @@ button svg {
 .review-branch-menu {
   flex: none;
 }
-.review-scope-menu > .mu-menu-trigger:hover,
-.review-scope-menu > .mu-menu-trigger[aria-expanded="true"] {
+.review-scope-menu > .yomni-menu-trigger:hover,
+.review-scope-menu > .yomni-menu-trigger[aria-expanded="true"] {
   background: var(--review-soft);
 }
-.review-branch-menu > .mu-menu-trigger {
+.review-branch-menu > .yomni-menu-trigger {
   width: auto;
   min-height: 28px;
   padding: 0 8px;
@@ -585,7 +585,7 @@ button svg {
 .review-files .review-search {
   flex: none;
 }
-.review-files .mu-pierre-file-tree {
+.review-files .yomni-pierre-file-tree {
   flex: 1;
   min-height: 0;
 }
@@ -623,8 +623,8 @@ button svg {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  color: var(--mu-ink);
-  background: var(--mu-page);
+  color: var(--yomni-ink);
+  background: var(--yomni-page);
 }
 .review-hover-preview > header {
   display: flex;

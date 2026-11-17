@@ -31,7 +31,7 @@
   justify-content: space-between;
 }
 .vendor-models-toggle svg {
-  transition: transform calc(0.18s * var(--mu-motion-time-scale, 1));
+  transition: transform calc(0.18s * var(--yomni-motion-time-scale, 1));
 }
 .vendor-models-toggle[aria-expanded="true"] svg {
   transform: rotate(180deg);
@@ -75,7 +75,7 @@
   color: var(--text-secondary);
   padding: 12px 0;
 }
-.mu-dialog.vendor-login-dialog {
+.yomni-dialog.vendor-login-dialog {
   width: min(540px, calc(100vw - 36px));
   max-height: min(680px, calc(100dvh - 48px));
 }
@@ -119,7 +119,7 @@
   display: grid;
   gap: 9px;
 }
-.vendor-prompt .mu-button {
+.vendor-prompt .yomni-button {
   justify-self: end;
 }
 .vendor-login-note {

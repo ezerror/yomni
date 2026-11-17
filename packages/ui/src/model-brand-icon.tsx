@@ -42,9 +42,9 @@ export function ModelBrandIcon({
 }) {
   const source = brands.find(([pattern]) => pattern.test(model))?.[1];
   const classes = [
-    "mu-model-brand-icon",
-    source ? "" : "mu-model-brand-icon-fallback",
-    source && monochrome.has(source) ? "mu-model-brand-icon-monochrome" : "",
+    "yomni-model-brand-icon",
+    source ? "" : "yomni-model-brand-icon-fallback",
+    source && monochrome.has(source) ? "yomni-model-brand-icon-monochrome" : "",
     className ?? "",
   ]
     .filter(Boolean)

@@ -48,13 +48,13 @@ export function ToolExecutionChain({
 }) {
   return (
     <section
-      className="mu-tool-execution-chain"
+      className="yomni-tool-execution-chain"
       aria-label={locale === "en" ? "Tool execution chain" : "工具执行链"}
     >
-      <div className="mu-tool-execution-chain-label">
+      <div className="yomni-tool-execution-chain-label">
         {count} {locale === "en" ? "tools" : "个工具"}
       </div>
-      <div className="mu-tool-execution-chain-content">{children}</div>
+      <div className="yomni-tool-execution-chain-content">{children}</div>
     </section>
   );
 }
@@ -384,7 +384,7 @@ export function ToolExecution({
   return (
     <ToolHeaderActions.Provider value={actionsTarget}>
       <section
-        className={cx("mu-tool-execution", className)}
+        className={cx("yomni-tool-execution", className)}
         data-kind={kind}
         data-state={state}
         data-tone={tone}
@@ -393,36 +393,36 @@ export function ToolExecution({
         data-open={currentOpen}
       >
         <span
-          className="mu-tool-execution-indicator"
+          className="yomni-tool-execution-indicator"
           role="img"
           aria-label={status}
         >
-          <span className="mu-tool-execution-dot" />
+          <span className="yomni-tool-execution-dot" />
         </span>
-        <div className="mu-tool-execution-header-row">
+        <div className="yomni-tool-execution-header-row">
           <button
             type="button"
-            className="mu-tool-execution-summary"
+            className="yomni-tool-execution-summary"
             aria-expanded={currentOpen}
             aria-controls={id}
             onClick={toggle}
           >
-            <span className="mu-tool-execution-badge">
+            <span className="yomni-tool-execution-badge">
               {icon ?? <Glyph size={13} />}
               {displayTitle}
             </span>
             {state === "running" && (
               <LoaderCircle
                 size={13}
-                className="mu-tool-execution-spin mu-tool-execution-running"
+                className="yomni-tool-execution-spin yomni-tool-execution-running"
                 aria-hidden="true"
               />
             )}
             {displayTarget && (
               <>
-                <span className="mu-tool-execution-divider">/</span>
+                <span className="yomni-tool-execution-divider">/</span>
                 <strong
-                  className="mu-tool-execution-target"
+                  className="yomni-tool-execution-target"
                   title={displayTarget}
                 >
                   {file && (
@@ -439,7 +439,7 @@ export function ToolExecution({
               terminalMetric ||
               (state === "done" && (editStats || displayMetric))) && (
               <span
-                className={`mu-tool-execution-metric${editStats ? " mu-tool-execution-diff-metric" : ""}`}
+                className={`yomni-tool-execution-metric${editStats ? " yomni-tool-execution-diff-metric" : ""}`}
                 data-state={state}
                 data-terminal-status={
                   name === "terminal_execute"
@@ -453,7 +453,7 @@ export function ToolExecution({
               >
                 {state === "running" ? (
                   <>
-                    <span className="mu-tool-execution-pulse">
+                    <span className="yomni-tool-execution-pulse">
                       <i />
                       <i />
                       <i />
@@ -480,28 +480,28 @@ export function ToolExecution({
               size={13}
               className={
                 currentOpen
-                  ? "mu-tool-execution-chevron open"
-                  : "mu-tool-execution-chevron"
+                  ? "yomni-tool-execution-chevron open"
+                  : "yomni-tool-execution-chevron"
               }
             />
           </button>
           <div
-            className="mu-tool-execution-header-actions"
+            className="yomni-tool-execution-header-actions"
             ref={setActionsTarget}
           />
         </div>
         <AgentDisclosure open={currentOpen} id={id}>
-          <div className="mu-tool-execution-detail">
-            <div className="mu-tool-execution-body">
+          <div className="yomni-tool-execution-detail">
+            <div className="yomni-tool-execution-body">
               {state === "pending" ? (
-                <div className="mu-tool-execution-empty" role="status">
+                <div className="yomni-tool-execution-empty" role="status">
                   {status}
                 </div>
               ) : state === "running" ? (
                 (children ?? (
-                  <div className="mu-tool-execution-live" role="status">
+                  <div className="yomni-tool-execution-live" role="status">
                     <LoaderCircle
-                      className="mu-tool-execution-spin"
+                      className="yomni-tool-execution-spin"
                       size={20}
                     />
                     <span>
@@ -514,7 +514,7 @@ export function ToolExecution({
                 ))
               ) : state === "failed" ? (
                 <>
-                  <div className="mu-tool-execution-error" role="alert">
+                  <div className="yomni-tool-execution-error" role="alert">
                     <AlertCircle size={17} />
                     {error?.trim() ||
                       (typeof output === "object" && output && "error" in output
@@ -532,14 +532,14 @@ export function ToolExecution({
                     result &&
                     (typeof result.output === "string" ||
                       typeof result.stdout === "string") && (
-                      <div className="mu-terminal-failure-console">
+                      <div className="yomni-terminal-failure-console">
                         {typeof result.command === "string" && (
-                          <pre className="mu-terminal-control-command">
+                          <pre className="yomni-terminal-control-command">
                             <span>$ </span>
                             {result.command}
                           </pre>
                         )}
-                        <pre className="mu-terminal-control-output">
+                        <pre className="yomni-terminal-control-output">
                           {String(result.output ?? result.stdout)}
                         </pre>
                       </div>
@@ -549,7 +549,7 @@ export function ToolExecution({
                 (children ?? <ToolExecutionData value={output} />)
               )}
             </div>
-            <details className="mu-tool-execution-raw">
+            <details className="yomni-tool-execution-raw">
               <summary>
                 <Braces size={13} />
                 {zh ? "调用详情" : "Call details"}
@@ -582,32 +582,32 @@ export function ToolExecutionData({
   depth?: number;
 }) {
   if (value === null || value === undefined)
-    return <span className="mu-tool-execution-empty">无内容</span>;
+    return <span className="yomni-tool-execution-empty">无内容</span>;
   if (typeof value === "boolean")
     return (
       <span
-        className={value ? "mu-tool-execution-yes" : "mu-tool-execution-empty"}
+        className={value ? "yomni-tool-execution-yes" : "yomni-tool-execution-empty"}
       >
         {value ? "是" : "否"}
       </span>
     );
   if (typeof value === "number")
     return (
-      <strong className="mu-tool-execution-number">
+      <strong className="yomni-tool-execution-number">
         {value.toLocaleString()}
       </strong>
     );
   if (typeof value === "string")
     return value.includes("\n") || value.length > 160 ? (
-      <pre className="mu-tool-execution-text">{value}</pre>
+      <pre className="yomni-tool-execution-text">{value}</pre>
     ) : (
       <span>{value || "—"}</span>
     );
   if (depth > 4)
-    return <span className="mu-tool-execution-empty">请查看原始结果</span>;
+    return <span className="yomni-tool-execution-empty">请查看原始结果</span>;
   if (Array.isArray(value))
     return (
-      <div className="mu-tool-execution-list">
+      <div className="yomni-tool-execution-list">
         {value.slice(0, 20).map((item, index) => (
           <div key={index}>
             <ToolExecutionData value={item} depth={depth + 1} />
@@ -616,7 +616,7 @@ export function ToolExecutionData({
       </div>
     );
   return (
-    <dl className="mu-tool-execution-fields">
+    <dl className="yomni-tool-execution-fields">
       {Object.entries(value)
         .slice(0, 35)
         .map(([key, item]) => (

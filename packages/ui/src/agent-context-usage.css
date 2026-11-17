@@ -1,45 +1,45 @@
-.mu-context-trigger {
+.yomni-context-trigger {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   flex: none;
   height: 30px;
   padding: 3px 8px 3px 5px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 16px;
-  background: var(--mu-soft);
-  color: var(--mu-muted);
+  background: var(--yomni-soft);
+  color: var(--yomni-muted);
   font: inherit;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.mu-context-trigger:hover,
-.mu-context-trigger[data-state="open"] {
-  color: var(--mu-ink);
-  background: color-mix(in srgb, var(--mu-ink) 8%, transparent);
+.yomni-context-trigger:hover,
+.yomni-context-trigger[data-state="open"] {
+  color: var(--yomni-ink);
+  background: color-mix(in srgb, var(--yomni-ink) 8%, transparent);
 }
-.mu-context-trigger svg {
+.yomni-context-trigger svg {
   width: 20px;
   height: 20px;
   flex: none;
   fill: none;
 }
-.mu-context-trigger svg:not(.mu-context-spinner) {
+.yomni-context-trigger svg:not(.yomni-context-spinner) {
   transform: rotate(-90deg);
   stroke-width: 2.5;
 }
-.mu-context-trigger-track {
-  stroke: var(--mu-line);
+.yomni-context-trigger-track {
+  stroke: var(--yomni-line);
 }
-.mu-context-trigger-fill {
-  stroke: var(--mu-accent-text, var(--mu-accent));
+.yomni-context-trigger-fill {
+  stroke: var(--yomni-accent-text, var(--yomni-accent));
   transition: stroke-dasharray 0.4s ease;
 }
-.mu-context-trigger.is-warning .mu-context-trigger-fill {
+.yomni-context-trigger.is-warning .yomni-context-trigger-fill {
   stroke: light-dark(#a75c24, #eda66c);
 }
-.mu-context-popover {
+.yomni-context-popover {
   max-width: var(--radix-popover-content-available-width);
   z-index: 80;
   width: min(300px, calc(100vw - 24px));
@@ -49,46 +49,46 @@
   border-radius: 16px;
   box-shadow: 0 12px 36px light-dark(#0000001f, #00000052);
 }
-.mu-context-popover {
+.yomni-context-popover {
   opacity: 0;
   transition: opacity 160ms ease-out;
 }
-.mu-context-popover[data-state="open"] {
+.yomni-context-popover[data-state="open"] {
   opacity: 1;
 }
-.mu-context-popover[data-state="closed"] {
+.yomni-context-popover[data-state="closed"] {
   opacity: 0;
   pointer-events: none;
   transition-duration: 100ms;
 }
 @starting-style {
-  .mu-context-popover[data-state="open"] {
+  .yomni-context-popover[data-state="open"] {
     opacity: 0;
   }
 }
-.mu-context-window {
-  --mu-context-source-system: light-dark(#6554cf, #9d8df4);
-  --mu-context-source-tools: light-dark(#198967, #57c59d);
-  --mu-context-source-conversation: light-dark(#377ac5, #73a5eb);
-  --mu-context-source-mcp: light-dark(#ab7522, #e7b65d);
-  --mu-context-source-skills: light-dark(#b94480, #e67bad);
-  --mu-context-cache: light-dark(#27856c, #68c4a5);
-  --mu-context-input: var(--mu-accent-text, var(--mu-accent));
-  --mu-context-output: light-dark(#b97829, #e7ab62);
-  --mu-context-warning: light-dark(#a75c24, #eda66c);
+.yomni-context-window {
+  --yomni-context-source-system: light-dark(#6554cf, #9d8df4);
+  --yomni-context-source-tools: light-dark(#198967, #57c59d);
+  --yomni-context-source-conversation: light-dark(#377ac5, #73a5eb);
+  --yomni-context-source-mcp: light-dark(#ab7522, #e7b65d);
+  --yomni-context-source-skills: light-dark(#b94480, #e67bad);
+  --yomni-context-cache: light-dark(#27856c, #68c4a5);
+  --yomni-context-input: var(--yomni-accent-text, var(--yomni-accent));
+  --yomni-context-output: light-dark(#b97829, #e7ab62);
+  --yomni-context-warning: light-dark(#a75c24, #eda66c);
   position: relative;
   width: 100%;
   box-sizing: border-box;
   padding: 12px 16px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 16px;
-  background: var(--mu-page);
-  color: var(--mu-ink);
-  font: var(--mu-font-ui-weight, 430) 13px/1.5 var(--mu-font);
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
+  font: var(--yomni-font-ui-weight, 430) 13px/1.5 var(--yomni-font);
   font-variant-numeric: tabular-nums;
   text-align: start;
 }
-.mu-context-head {
+.yomni-context-head {
   display: flex;
   align-items: flex-start;
   gap: 4px;
@@ -104,38 +104,38 @@
   text-align: start;
   cursor: pointer;
 }
-.mu-context-head:hover {
-  background: color-mix(in srgb, var(--mu-ink) 4%, transparent);
+.yomni-context-head:hover {
+  background: color-mix(in srgb, var(--yomni-ink) 4%, transparent);
 }
-.mu-context-heading {
+.yomni-context-heading {
   width: 100%;
   min-width: 0;
 }
-.mu-context-name {
+.yomni-context-name {
   display: flex;
   align-items: center;
   gap: 5px;
   font-weight: 500;
   font-size: 14px;
 }
-.mu-context-name svg {
-  color: var(--mu-muted);
+.yomni-context-name svg {
+  color: var(--yomni-muted);
   transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
   flex: none;
 }
-.is-expanded .mu-context-name svg {
+.is-expanded .yomni-context-name svg {
   transform: rotate(90deg);
 }
-.mu-context-model {
+.yomni-context-model {
   display: block;
   margin-top: 3px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.mu-context-reading {
+.yomni-context-reading {
   width: 100%;
   display: flex;
   flex-direction: row-reverse;
@@ -143,17 +143,17 @@
   justify-content: space-between;
   gap: 8px;
 }
-.mu-context-used {
+.yomni-context-used {
   display: flex;
   align-items: baseline;
   justify-content: flex-end;
   gap: 3px;
   font-size: 11px;
 }
-.mu-context-used > span:last-child {
-  color: var(--mu-muted);
+.yomni-context-used > span:last-child {
+  color: var(--yomni-muted);
 }
-.mu-context-percent {
+.yomni-context-percent {
   display: flex;
   align-items: baseline;
   justify-content: flex-end;
@@ -162,81 +162,81 @@
   font-weight: 400;
   letter-spacing: -0.02em;
 }
-.mu-context-percent small {
+.yomni-context-percent small {
   margin-left: 2px;
   font-size: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.is-warning .mu-context-percent,
-.is-warning .mu-context-percent small {
-  color: var(--mu-context-warning);
+.is-warning .yomni-context-percent,
+.is-warning .yomni-context-percent small {
+  color: var(--yomni-context-warning);
 }
-.mu-context-bar-wrap {
+.yomni-context-bar-wrap {
   position: relative;
   margin-top: 6px;
   padding-bottom: 8px;
 }
-.mu-context-bar {
+.yomni-context-bar {
   position: relative;
   display: flex;
   gap: 2px;
   height: 6px;
   overflow: hidden;
   border-radius: 4px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
-.mu-context-segment,
-.mu-context-free {
+.yomni-context-segment,
+.yomni-context-free {
   position: relative;
   flex-basis: 0;
   min-width: 0;
   height: 100%;
   transition: flex-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.mu-context-free {
-  background: var(--mu-soft);
+.yomni-context-free {
+  background: var(--yomni-soft);
 }
-.mu-context-limit {
+.yomni-context-limit {
   position: absolute;
   top: 12px;
   right: 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 10px;
 }
-.mu-context-bar-wrap::after {
+.yomni-context-bar-wrap::after {
   content: "";
   position: absolute;
   top: -3px;
   right: 0;
   width: 1px;
   height: 12px;
-  background: var(--mu-muted);
+  background: var(--yomni-muted);
   opacity: 0.6;
 }
-.is-warning .mu-context-limit {
-  color: var(--mu-context-warning);
+.is-warning .yomni-context-limit {
+  color: var(--yomni-context-warning);
 }
-.mu-context-details,
-.mu-context-footer-reveal {
+.yomni-context-details,
+.yomni-context-footer-reveal {
   display: grid;
   grid-template-rows: 0fr;
   transition: grid-template-rows 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.mu-context-details > div,
-.mu-context-footer-clip {
+.yomni-context-details > div,
+.yomni-context-footer-clip {
   overflow: hidden;
   min-height: 0;
 }
-.is-expanded .mu-context-details,
-.mu-context-footer-reveal.is-visible {
+.is-expanded .yomni-context-details,
+.yomni-context-footer-reveal.is-visible {
   grid-template-rows: 1fr;
 }
-.mu-context-list {
+.yomni-context-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.mu-context-row {
+.yomni-context-row {
   display: grid;
   grid-template-columns: 7px minmax(0, 1fr) auto;
   align-items: center;
@@ -248,100 +248,100 @@
     opacity 0.2s,
     transform 0.3s;
 }
-.is-expanded .mu-context-row {
+.is-expanded .yomni-context-row {
   opacity: 1;
   transform: none;
 }
-.mu-context-row + .mu-context-row {
-  border-top: 1px solid var(--mu-line);
+.yomni-context-row + .yomni-context-row {
+  border-top: 1px solid var(--yomni-line);
 }
-.mu-context-dot {
+.yomni-context-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
 }
-.mu-context-label {
+.yomni-context-label {
   display: flex;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
 }
-.mu-context-label b {
+.yomni-context-label b {
   flex: 0 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 12px;
   font-weight: 500;
 }
-.mu-context-label > span {
+.yomni-context-label > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
-.mu-context-tokens {
-  font-family: var(--mu-code-font);
+.yomni-context-tokens {
+  font-family: var(--yomni-code-font);
   font-size: 12px;
 }
-.mu-context-tokens small {
+.yomni-context-tokens small {
   display: inline-block;
   min-width: 40px;
   margin-left: 8px;
   text-align: right;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font: inherit;
   font-size: 10px;
 }
-.mu-context-cache-rate {
+.yomni-context-cache-rate {
   display: flex;
   justify-content: space-between;
   margin-top: 5px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
-.mu-context-note {
+.yomni-context-note {
   margin: 8px 0 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
   line-height: 1.6;
 }
-.mu-context-summary {
+.yomni-context-summary {
   list-style: none;
   margin: 0 0 8px;
   padding: 0;
 }
-.mu-context-summary li {
+.yomni-context-summary li {
   display: flex;
   align-items: center;
   gap: 9px;
   min-height: 26px;
   font-size: 12px;
 }
-.mu-context-summary-percent {
+.yomni-context-summary-percent {
   margin-left: auto;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-variant-numeric: tabular-nums;
 }
-.mu-context-source-caption {
+.yomni-context-source-caption {
   margin: 2px 0 7px;
   font-size: 10px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-context-footer {
+.yomni-context-footer {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 12px;
   padding-top: 9px;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-context-footer > span:first-child > .mu-context-number {
-  color: var(--mu-ink);
+.yomni-context-footer > span:first-child > .yomni-context-number {
+  color: var(--yomni-ink);
 }
-.mu-context-number {
+.yomni-context-number {
   letter-spacing: 0;
   position: relative;
   display: inline-block;
@@ -349,28 +349,28 @@
   font-variant-numeric: lining-nums tabular-nums;
   white-space: nowrap;
 }
-.mu-context-model:empty,
-.mu-context-limit,
-.mu-context-bar-wrap::after {
+.yomni-context-model:empty,
+.yomni-context-limit,
+.yomni-context-bar-wrap::after {
   display: none;
 }
-.mu-context-spinner,
-.is-compacting .mu-context-status svg {
-  animation: mu-context-spin 1s linear infinite;
+.yomni-context-spinner,
+.is-compacting .yomni-context-status svg {
+  animation: yomni-context-spin 1s linear infinite;
 }
-@keyframes mu-context-spin {
+@keyframes yomni-context-spin {
   to {
     transform: rotate(360deg);
   }
 }
-.is-compacting .mu-context-segment::after {
+.is-compacting .yomni-context-segment::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, transparent, #ffffff80, transparent);
-  animation: mu-context-sweep 1.4s linear infinite;
+  animation: yomni-context-sweep 1.4s linear infinite;
 }
-@keyframes mu-context-sweep {
+@keyframes yomni-context-sweep {
   from {
     transform: translateX(-100%);
   }
@@ -378,66 +378,66 @@
     transform: translateX(100%);
   }
 }
-.is-compacting .mu-context-status {
-  color: var(--mu-ink);
-  animation: mu-context-pulse 1.6s ease-in-out infinite;
+.is-compacting .yomni-context-status {
+  color: var(--yomni-ink);
+  animation: yomni-context-pulse 1.6s ease-in-out infinite;
 }
-@keyframes mu-context-pulse {
+@keyframes yomni-context-pulse {
   50% {
     opacity: 0.5;
   }
 }
-.mu-context-window.is-reduced *,
-.mu-context-window.is-reduced *::after {
+.yomni-context-window.is-reduced *,
+.yomni-context-window.is-reduced *::after {
   animation: none !important;
   transition: none !important;
 }
-.mu-context-popover.is-reduced,
-.mu-context-trigger.is-reduced * {
+.yomni-context-popover.is-reduced,
+.yomni-context-trigger.is-reduced * {
   animation: none !important;
   transition: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  .mu-context-window *,
-  .mu-context-window *::after,
-  .mu-context-trigger *,
-  .mu-context-popover {
+  .yomni-context-window *,
+  .yomni-context-window *::after,
+  .yomni-context-trigger *,
+  .yomni-context-popover {
     animation: none !important;
     transition: none !important;
   }
 }
 @media (max-width: 380px) {
-  .mu-context-window {
+  .yomni-context-window {
     padding-inline: 12px;
   }
-  .mu-context-head {
+  .yomni-context-head {
     gap: 8px;
   }
-  .mu-context-name {
+  .yomni-context-name {
     font-size: 13px;
   }
-  .mu-context-label {
+  .yomni-context-label {
     display: block;
   }
-  .mu-context-label > span {
+  .yomni-context-label > span {
     display: block;
   }
 }
 
-.mu-context-number.is-rolling .mu-context-number-sizer {
+.yomni-context-number.is-rolling .yomni-context-number-sizer {
   visibility: hidden;
 }
-.mu-context-number:not(.is-rolling) .mu-context-glyphs {
+.yomni-context-number:not(.is-rolling) .yomni-context-glyphs {
   visibility: hidden;
 }
-.mu-context-glyphs {
+.yomni-context-glyphs {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   letter-spacing: 0;
 }
-.mu-context-digit {
+.yomni-context-digit {
   position: relative;
   display: inline-block;
   flex: none;
@@ -445,7 +445,7 @@
   height: 1lh;
   overflow: hidden;
 }
-.mu-context-digit-column {
+.yomni-context-digit-column {
   position: absolute;
   inset: 0 0 auto;
   display: flex;
@@ -453,8 +453,8 @@
   align-items: center;
   transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.mu-context-digit-column > span,
-.mu-context-symbol {
+.yomni-context-digit-column > span,
+.yomni-context-symbol {
   display: block;
   text-align: center;
   flex: none;

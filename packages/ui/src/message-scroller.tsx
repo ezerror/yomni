@@ -18,7 +18,7 @@ export interface MessageScrollerProps extends HTMLAttributes<HTMLDivElement> {
 type Entry = { id: string; label: string; description: string; target: HTMLElement };
 type NavigationRow = { target: HTMLElement; id: string; role: string | undefined; eligible: boolean; excerpt: string };
 const rowSelector = "[data-message-id], [data-slot=message]";
-const anchorSelector = "p, pre, li, h1, h2, h3, h4, h5, h6, blockquote, .mu-tool-execution, [data-message-id], [data-slot=message]";
+const anchorSelector = "p, pre, li, h1, h2, h3, h4, h5, h6, blockquote, .yomni-tool-execution, [data-message-id], [data-slot=message]";
 
 /** Read only the preview, never materialize an arbitrarily long transcript subtree. */
 function previewText(row: HTMLElement, limit: number): string {
@@ -26,7 +26,7 @@ function previewText(row: HTMLElement, limit: number): string {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
       if (node.nodeType === Node.ELEMENT_NODE) {
-        return (node as Element).matches("script, style, [hidden], [aria-hidden=true], .mu-agent-reasoning, .mu-agent-activity, .message-actions")
+        return (node as Element).matches("script, style, [hidden], [aria-hidden=true], .yomni-agent-reasoning, .yomni-agent-activity, .message-actions")
           ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
       }
       return NodeFilter.FILTER_ACCEPT;
@@ -107,7 +107,7 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
       const previous = previousRows.get(target);
       if (previous && !cache.rebuild && !cache.dirty.has(target)) return previous;
       const role = target.dataset.messageRole ?? target.dataset.from ?? target.dataset.role;
-      const eligible = role === "assistant" && target.dataset.messagePhase !== "commentary" && !target.closest(".mu-agent-activity");
+      const eligible = role === "assistant" && target.dataset.messagePhase !== "commentary" && !target.closest(".yomni-agent-activity");
       return { target, id: target.dataset.messageId || target.id, role, eligible, excerpt: role === "user" || eligible ? previewText(target, role === "user" ? 72 : 160) : "" };
     });
     cache.rebuild = false;
@@ -217,31 +217,31 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
     setPreviewOffset(bounds.top + bounds.height / 2 - viewportBounds.top - viewportBounds.height / 2);
     setPreview(entry.id);
   };
-  return <div {...props} className={cx("mu-message-scroller", className)} data-navigation={navigation}>
-    <div {...viewportProps} ref={node => { viewport.current = node; if (typeof viewportRef === "function") viewportRef(node); else if (viewportRef) viewportRef.current = node; }} className={cx("mu-message-scroller-viewport", viewportClassName)} aria-label={label ?? (zh ? "对话消息" : "Conversation")} tabIndex={0}
+  return <div {...props} className={cx("yomni-message-scroller", className)} data-navigation={navigation}>
+    <div {...viewportProps} ref={node => { viewport.current = node; if (typeof viewportRef === "function") viewportRef(node); else if (viewportRef) viewportRef.current = node; }} className={cx("yomni-message-scroller-viewport", viewportClassName)} aria-label={label ?? (zh ? "对话消息" : "Conversation")} tabIndex={0}
       onScroll={event => { const view = event.currentTarget; if (!scrolling.current) changeFollow(view.scrollHeight - view.scrollTop - view.clientHeight <= followThreshold); scheduleMeasure(); viewportProps?.onScroll?.(event); }}
       onWheel={event => { if (event.deltaY < 0) { scrolling.current = false; changeFollow(false); } viewportProps?.onWheel?.(event); }}
       onTouchStart={event => { scrolling.current = false; changeFollow(false); viewportProps?.onTouchStart?.(event); }}
       onKeyDown={event => { if (["ArrowUp", "Home", "PageUp"].includes(event.key)) changeFollow(false); viewportProps?.onKeyDown?.(event); }}>
-      <div ref={content} className={cx("mu-message-scroller-content", contentClassName)} role="log" aria-live={busy ? "off" : "polite"} aria-busy={busy}>{children}</div>
+      <div ref={content} className={cx("yomni-message-scroller-content", contentClassName)} role="log" aria-live={busy ? "off" : "polite"} aria-busy={busy}>{children}</div>
     </div>
-    {awayFromBottom && <button type="button" className="mu-message-scroller-bottom" data-busy={busy || undefined} aria-label={zh ? "回到最新" : "Jump to latest"} title={zh ? "回到最新" : "Jump to latest"} onClick={returnToBottom}>
-      <ArrowDown className="mu-message-scroller-bottom-arrow" size={18} aria-hidden="true" />
-      <span className="mu-message-scroller-bottom-signal" aria-hidden="true">
-        {[0, 1, 2, 3, 4].map(index => <span key={index} style={{ "--mu-signal-index": index } as CSSProperties} />)}
+    {awayFromBottom && <button type="button" className="yomni-message-scroller-bottom" data-busy={busy || undefined} aria-label={zh ? "回到最新" : "Jump to latest"} title={zh ? "回到最新" : "Jump to latest"} onClick={returnToBottom}>
+      <ArrowDown className="yomni-message-scroller-bottom-arrow" size={18} aria-hidden="true" />
+      <span className="yomni-message-scroller-bottom-signal" aria-hidden="true">
+        {[0, 1, 2, 3, 4].map(index => <span key={index} style={{ "--yomni-signal-index": index } as CSSProperties} />)}
       </span>
     </button>}
-    {navigation === "rail" && entries.length > 5 && <nav className="mu-message-scroller-rail" aria-label={zh ? "消息导航" : "Message navigation"} onMouseLeave={() => setPreview(null)}>
-      <div ref={rail} className="mu-message-scroller-ticks" style={{ "--mu-rail-count": Math.min(railEntries.length, MESSAGE_SCROLLER_RAIL_LIMIT) } as CSSProperties}
+    {navigation === "rail" && entries.length > 5 && <nav className="yomni-message-scroller-rail" aria-label={zh ? "消息导航" : "Message navigation"} onMouseLeave={() => setPreview(null)}>
+      <div ref={rail} className="yomni-message-scroller-ticks" style={{ "--yomni-rail-count": Math.min(railEntries.length, MESSAGE_SCROLLER_RAIL_LIMIT) } as CSSProperties}
         onWheel={event => { event.stopPropagation(); setPreview(null); }}
         onScroll={event => { const view = event.currentTarget; railFollowing.current = view.scrollHeight - view.scrollTop - view.clientHeight < 8; setPreview(null); }}>
       {railEntries.map((entry, index) => {
         const distance = hoveredIndex < 0 ? Infinity : Math.abs(index - hoveredIndex);
         const width = [20, 15, 11, 8, 6][distance] ?? 5;
-        return <button key={entry.id} type="button" style={{ "--mu-rail-tick-width": `${width}px` } as CSSProperties} data-visible={visibleIds.includes(entry.id) || undefined} aria-label={`${zh ? "跳转到消息" : "Go to message"} ${entries.length - railEntries.length + index + 1}: ${entry.label}`} aria-current={active === entry.id ? "location" : undefined} onMouseEnter={event => showPreview(entry, event.currentTarget)} onFocus={event => showPreview(entry, event.currentTarget)} onBlur={() => setPreview(null)} onClick={() => jump(entry)}><span /></button>;
+        return <button key={entry.id} type="button" style={{ "--yomni-rail-tick-width": `${width}px` } as CSSProperties} data-visible={visibleIds.includes(entry.id) || undefined} aria-label={`${zh ? "跳转到消息" : "Go to message"} ${entries.length - railEntries.length + index + 1}: ${entry.label}`} aria-current={active === entry.id ? "location" : undefined} onMouseEnter={event => showPreview(entry, event.currentTarget)} onFocus={event => showPreview(entry, event.currentTarget)} onBlur={() => setPreview(null)} onClick={() => jump(entry)}><span /></button>;
       })}
       </div>
     </nav>}
-    {navigation === "rail" && entries.length > 5 && current && <div className="mu-message-scroller-preview" style={{ top: `clamp(72px, calc(50% + ${previewOffset}px), calc(100% - 72px))` }}><strong>{current.label}</strong>{current.description && <p>{current.description}</p>}</div>}
+    {navigation === "rail" && entries.length > 5 && current && <div className="yomni-message-scroller-preview" style={{ top: `clamp(72px, calc(50% + ${previewOffset}px), calc(100% - 72px))` }}><strong>{current.label}</strong>{current.description && <p>{current.description}</p>}</div>}
   </div>;
 }

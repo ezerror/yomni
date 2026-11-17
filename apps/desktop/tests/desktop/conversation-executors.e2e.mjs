@@ -278,7 +278,7 @@ try {
   await expect(chooser).toBeFocused();
   await chooser.click();
   await expect(page.getByText("研发团队", { exact: true })).toBeVisible();
-  await expect(page.locator(".mu-inline-choice-popover")).toHaveCSS(
+  await expect(page.locator(".yomni-inline-choice-popover")).toHaveCSS(
     "clip-path",
     "none",
   );
@@ -378,7 +378,7 @@ try {
   await page.getByRole("menuitem", { name: "明暗模式", exact: true }).hover();
   await page.getByRole("menuitem", { name: "深色", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect(settings.locator(".mu-scope").first()).toHaveAttribute(
+  await expect(settings.locator(".yomni-scope").first()).toHaveAttribute(
     "data-theme",
     "dark",
   );
@@ -458,7 +458,7 @@ try {
   await expect(
     page.getByRole("menuitem", { name: /我的审查员/ }),
   ).toBeVisible();
-  await expect(page.locator(".mu-inline-choice-popover")).toHaveCSS(
+  await expect(page.locator(".yomni-inline-choice-popover")).toHaveCSS(
     "clip-path",
     "none",
   );
@@ -514,8 +514,8 @@ try {
   await childEntry.click();
   const panel = page.locator(".child-conversation-panel");
   await expect(panel).toBeVisible();
-  await expect(panel.locator(".mu-agent-identity")).toHaveText(/我的审查员/);
-  await expect(panel.locator(".mu-agent-avatar")).toHaveAttribute(
+  await expect(panel.locator(".yomni-agent-identity")).toHaveText(/我的审查员/);
+  await expect(panel.locator(".yomni-agent-avatar")).toHaveAttribute(
     "data-icon",
     "book",
   );

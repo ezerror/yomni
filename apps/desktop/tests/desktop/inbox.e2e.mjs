@@ -235,7 +235,7 @@ try {
     runs.push({ kind, sessionId: conversation.id, ...run });
   }
   result.runs = runs;
-  await expect(page.locator(".mu-inbox-item")).toHaveCount(3);
+  await expect(page.locator(".yomni-inbox-item")).toHaveCount(3);
   await capture("inbox-light");
   await writeFile(
     join(artifacts, "ready.json"),
@@ -255,7 +255,7 @@ try {
     const snapshot = () => call("notificationsQuery", "snapshot");
     // Reading is independent from answering or approving.
     await inbox.getByRole("button", { name: /全部已读|Mark all read/ }).click();
-    await expect(page.locator(".mu-inbox-item")).toHaveCount(2);
+    await expect(page.locator(".yomni-inbox-item")).toHaveCount(2);
     await expect
       .poll(
         async () =>
@@ -266,15 +266,15 @@ try {
       "Mark all read preserves both live requests and moves only the result to history",
     );
     await inbox.getByRole("tab", { name: /历史|History/ }).click();
-    await expect(page.locator(".mu-inbox-item")).toHaveCount(1);
-    await page.locator(".mu-inbox-item").click();
-    await expect(page.locator(".mu-inbox-detail")).toContainText(
+    await expect(page.locator(".yomni-inbox-item")).toHaveCount(1);
+    await page.locator(".yomni-inbox-item").click();
+    await expect(page.locator(".yomni-inbox-detail")).toContainText(
       "The report is ready",
     );
     await capture("result-history-light");
     await inbox.getByRole("tab", { name: /待关注|Needs attention/ }).click();
     const question = page
-      .locator(".mu-inbox-item")
+      .locator(".yomni-inbox-item")
       .filter({ hasText: "Choose the report format" });
     await question.click();
     await capture("question-light");
@@ -282,7 +282,7 @@ try {
     await capture("question-dark");
     await resizeNativeWorkbench(app, page, 800, 760);
     await capture("question-narrow-dark");
-    await expect(page.locator(".mu-collection-detail-list")).toBeHidden();
+    await expect(page.locator(".yomni-collection-detail-list")).toBeHidden();
     await inbox.getByRole("button", { name: /返回|Back/, exact: true }).click();
     await expect(question).toBeVisible();
     await question.click();
@@ -302,7 +302,7 @@ try {
     result.checks.push("Batched question answers resume the real run");
     await resizeNativeWorkbench(app, page, 1280, 900);
     const approval = page
-      .locator(".mu-inbox-item")
+      .locator(".yomni-inbox-item")
       .filter({ hasText: /读取文件或目录|Read file/ });
     await approval.click();
     await capture("approval-dark");
@@ -366,13 +366,13 @@ try {
       "Resolving the source request outside Inbox updates its history immediately",
     );
     await inbox.getByRole("tab", { name: /历史|History/ }).click();
-    await page.locator(".mu-inbox-item").first().focus();
+    await page.locator(".yomni-inbox-item").first().focus();
     await page.keyboard.press("End");
     await expect(
-      page.locator('.mu-inbox-item[aria-current="true"]'),
+      page.locator('.yomni-inbox-item[aria-current="true"]'),
     ).toHaveCount(1);
     await page.keyboard.press("ArrowUp");
-    const historyRows = page.locator(".mu-inbox-item");
+    const historyRows = page.locator(".yomni-inbox-item");
     await expect(
       historyRows.nth((await historyRows.count()) - 2),
     ).toHaveAttribute("aria-current", "true");
@@ -403,7 +403,7 @@ try {
       .locator(".inbox-workbench")
       .getByRole("tab", { name: /历史|History/ })
       .click();
-    await expect(page.locator(".mu-inbox-item")).toHaveCount(before.length);
+    await expect(page.locator(".yomni-inbox-item")).toHaveCount(before.length);
     await capture("history-after-reload");
     result.checks.push("Resolved history survives renderer reload");
     await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
@@ -416,7 +416,7 @@ try {
       .locator(".inbox-workbench")
       .getByRole("tab", { name: "History", exact: true })
       .click();
-    await page.locator(".mu-inbox-item").first().click();
+    await page.locator(".yomni-inbox-item").first().click();
     await capture("history-english");
     await page
       .locator(".inbox-workbench")

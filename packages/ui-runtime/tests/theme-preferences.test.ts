@@ -223,19 +223,19 @@ describe("Codex-inspired typography", () => {
     const appearance = themeAppearance(preferences);
     expect(appearance.typography.lineHeight).toBe(1.625);
     const tokens = appearanceVariables(appearance) as Record<string, unknown>;
-    expect(tokens["--mu-font"]).toBe(
+    expect(tokens["--yomni-font"]).toBe(
       '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     );
-    expect(tokens["--mu-content-font"]).toBe(tokens["--mu-font"]);
-    expect(tokens["--mu-code-font"]).toContain('"Liberation Mono", monospace');
-    expect(tokens["--mu-font-ui-weight"]).toBe(430);
-    expect(tokens["--mu-content-weight"]).toBe(430);
-    expect(tokens["--mu-code-weight"]).toBe(430);
+    expect(tokens["--yomni-content-font"]).toBe(tokens["--yomni-font"]);
+    expect(tokens["--yomni-code-font"]).toContain('"Liberation Mono", monospace');
+    expect(tokens["--yomni-font-ui-weight"]).toBe(430);
+    expect(tokens["--yomni-content-weight"]).toBe(430);
+    expect(tokens["--yomni-code-weight"]).toBe(430);
     expect(preferences.codeSize).toBe(12);
     expect(resolveTypography({ ...previous, lineHeight: 1.625 }).codeSize).toBe(
       12,
     );
-    expect(tokens["--mu-font-weight-normal"]).toBe(400);
+    expect(tokens["--yomni-font-weight-normal"]).toBe(400);
     expect(
       resolveTypography({
         ...previous,

@@ -86,7 +86,7 @@ test("choice pickers accept pointer and keyboard input through an external trans
         .click();
     const input = page.getByRole("combobox", { name: "Agent", exact: true });
     await input.click();
-    const content = page.locator(".mu-choice-content");
+    const content = page.locator(".yomni-choice-content");
     await expect(content).toBeVisible();
     expect(
       await content.evaluate(

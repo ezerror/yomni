@@ -1,11 +1,11 @@
-.mu-memory-workspace {
+.yomni-memory-workspace {
   min-width: 0;
 }
-.mu-memory-workspace > .mu-tabs > .mu-tabs-panel {
+.yomni-memory-workspace > .yomni-tabs > .yomni-tabs-panel {
   padding-top: 20px;
   min-width: 0;
 }
-.mu-memory-toolbar {
+.yomni-memory-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -13,140 +13,140 @@
   margin-bottom: 18px;
   min-width: 0;
 }
-.mu-memory-toolbar > .mu-field {
+.yomni-memory-toolbar > .yomni-field {
   flex: 1 1 200px;
   min-width: 160px;
   margin: 0;
 }
-.mu-memory-toolbar > .mu-select-trigger {
+.yomni-memory-toolbar > .yomni-select-trigger {
   flex: 0 1 144px;
   min-width: 110px;
   width: auto;
   height: 30px;
   font-size: 12px;
 }
-.mu-memory-toolbar .mu-tabs-list {
+.yomni-memory-toolbar .yomni-tabs-list {
   min-height: 30px;
 }
-.mu-memory-toolbar .mu-tabs-trigger {
+.yomni-memory-toolbar .yomni-tabs-trigger {
   min-height: 28px;
   font-size: 11px;
   padding: 5px 9px;
 }
-.mu-memory-empty {
+.yomni-memory-empty {
   padding: 20px 8px;
   margin: 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
-.mu-memory-record {
-  border-bottom: 1px solid var(--mu-line);
+.yomni-memory-record {
+  border-bottom: 1px solid var(--yomni-line);
   padding: 12px 0;
   min-width: 0;
 }
-.mu-memory-record:last-child {
+.yomni-memory-record:last-child {
   border-bottom: 0;
 }
-.mu-memory-record-heading {
+.yomni-memory-record-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
-.mu-memory-record-heading > strong {
+.yomni-memory-record-heading > strong {
   font-size: 12px;
   font-weight: 500;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.mu-memory-record-heading > span,
-.mu-memory-record-heading > small {
+.yomni-memory-record-heading > span,
+.yomni-memory-record-heading > small {
   flex-shrink: 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
-.mu-memory-record > small {
+.yomni-memory-record > small {
   display: block;
   font-size: 10px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   margin-top: 6px;
 }
-.mu-memory-record p,
-.mu-memory-detail p,
-.mu-memory-topic-summary > p {
+.yomni-memory-record p,
+.yomni-memory-detail p,
+.yomni-memory-topic-summary > p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   margin: 6px 0;
   font-size: 12px;
   line-height: 1.65;
 }
-.mu-memory-row-actions {
+.yomni-memory-row-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
   margin-top: 6px;
 }
-.mu-memory-row-actions .mu-button {
+.yomni-memory-row-actions .yomni-button {
   min-height: 26px;
   padding: 3px 7px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
-.mu-memory-pagination {
+.yomni-memory-pagination {
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 12px;
   margin-top: 14px;
 }
-.mu-memory-pagination > span {
+.yomni-memory-pagination > span {
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-memory-stats {
+.yomni-memory-stats {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   padding-bottom: 22px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
-.mu-memory-stats > .mu-button {
+.yomni-memory-stats > .yomni-button {
   flex-direction: column;
   align-items: flex-start;
   padding: 10px 12px;
   border: 0;
   gap: 8px;
 }
-.mu-memory-stats span {
-  color: var(--mu-muted);
+.yomni-memory-stats span {
+  color: var(--yomni-muted);
   font-size: 11px;
   font-weight: 400;
 }
-.mu-memory-stats strong {
+.yomni-memory-stats strong {
   font-size: 24px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
-.mu-memory-section {
+.yomni-memory-section {
   margin-top: 22px;
   min-width: 0;
 }
-.mu-memory-section > h3,
-.mu-memory-detail h3 {
+.yomni-memory-section > h3,
+.yomni-memory-detail h3 {
   font-size: 12px;
   font-weight: 500;
   margin: 0 0 12px;
 }
-.mu-memory-growth {
+.yomni-memory-growth {
   display: flex;
   align-items: flex-end;
   height: 128px;
   gap: 12px;
   padding: 0 4px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
-.mu-memory-growth > div {
+.yomni-memory-growth > div {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -154,148 +154,148 @@
   align-items: center;
   gap: 5px;
 }
-.mu-memory-growth strong {
+.yomni-memory-growth strong {
   font-size: 10px;
   font-weight: 400;
 }
-.mu-memory-growth small {
-  color: var(--mu-muted);
+.yomni-memory-growth small {
+  color: var(--yomni-muted);
   font-size: 10px;
   padding-bottom: 8px;
 }
-.mu-memory-growth-bar {
-  background: var(--mu-soft);
-  border: 1px solid var(--mu-line);
+.yomni-memory-growth-bar {
+  background: var(--yomni-soft);
+  border: 1px solid var(--yomni-line);
   width: min(32px, 100%);
   border-radius: 3px 3px 0 0;
 }
-.mu-memory-profile-grid {
+.yomni-memory-profile-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px 28px;
 }
-.mu-memory-profile-grid .mu-memory-section {
+.yomni-memory-profile-grid .yomni-memory-section {
   margin-top: 0;
 }
-.mu-memory-topic {
-  border-bottom: 1px solid var(--mu-line);
+.yomni-memory-topic {
+  border-bottom: 1px solid var(--yomni-line);
   padding: 8px 0;
   min-width: 0;
 }
-.mu-memory-topic > summary {
+.yomni-memory-topic > summary {
   cursor: pointer;
   padding: 8px 4px;
   font-size: 12px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.mu-memory-topic > summary > span {
+.yomni-memory-topic > summary > span {
   float: right;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 10px;
   font-weight: 400;
 }
-.mu-memory-topic > div {
+.yomni-memory-topic > div {
   padding: 8px 10px 8px 22px;
 }
-.mu-memory-topic-summary {
-  border-left: 2px solid var(--mu-line);
+.yomni-memory-topic-summary {
+  border-left: 2px solid var(--yomni-line);
   padding-left: 12px;
   margin-bottom: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-memory-form {
+.yomni-memory-form {
   display: grid;
   gap: 18px;
   max-width: 640px;
 }
-.mu-memory-field {
+.yomni-memory-field {
   display: grid;
   gap: 6px;
   font-size: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-memory-field > .mu-select-trigger {
+.yomni-memory-field > .yomni-select-trigger {
   width: 100%;
 }
-.mu-memory-form .mu-toggle-row {
+.yomni-memory-form .yomni-toggle-row {
   padding: 8px 0;
 }
-.mu-memory-field-grid {
+.yomni-memory-field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px 22px;
 }
-.mu-memory-settings > .mu-memory-form > .mu-select-trigger {
+.yomni-memory-settings > .yomni-memory-form > .yomni-select-trigger {
   width: 100%;
 }
-.mu-memory-document .mu-textarea {
+.yomni-memory-document .yomni-textarea {
   min-height: 350px;
-  font-family: var(--mu-font-mono, monospace);
+  font-family: var(--yomni-font-mono, monospace);
   font-size: 12px;
 }
-.mu-memory-detail {
+.yomni-memory-detail {
   min-width: 0;
 }
-.mu-memory-detail dl,
-.mu-memory-storage-check {
+.yomni-memory-detail dl,
+.yomni-memory-storage-check {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.mu-memory-detail dl > div,
-.mu-memory-storage-check > div {
+.yomni-memory-detail dl > div,
+.yomni-memory-storage-check > div {
   min-width: 0;
 }
-.mu-memory-detail dt,
-.mu-memory-storage-check dt {
+.yomni-memory-detail dt,
+.yomni-memory-storage-check dt {
   font-size: 10px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   margin-bottom: 4px;
 }
-.mu-memory-detail dd,
-.mu-memory-storage-check dd {
+.yomni-memory-detail dd,
+.yomni-memory-storage-check dd {
   font-size: 12px;
   margin: 0;
   overflow-wrap: anywhere;
 }
-.mu-memory-detail blockquote {
-  border-left: 2px solid var(--mu-line);
+.yomni-memory-detail blockquote {
+  border-left: 2px solid var(--yomni-line);
   margin: 12px 0;
   padding: 4px 12px;
 }
-.mu-memory-detail blockquote > small {
-  color: var(--mu-muted);
+.yomni-memory-detail blockquote > small {
+  color: var(--yomni-muted);
   font-size: 10px;
 }
-.mu-memory-storage {
-  border-top: 1px solid var(--mu-line);
+.yomni-memory-storage {
+  border-top: 1px solid var(--yomni-line);
   padding-top: 20px;
 }
-.mu-memory-storage-actions {
+.yomni-memory-storage-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.mu-memory-storage-actions .mu-button {
+.yomni-memory-storage-actions .yomni-button {
   font-size: 11px;
 }
 @media (max-width: 1000px) {
-  .mu-memory-stats {
+  .yomni-memory-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 760px) {
-  .mu-memory-profile-grid,
-  .mu-memory-field-grid,
-  .mu-memory-detail dl,
-  .mu-memory-storage-check {
+  .yomni-memory-profile-grid,
+  .yomni-memory-field-grid,
+  .yomni-memory-detail dl,
+  .yomni-memory-storage-check {
     grid-template-columns: minmax(0, 1fr);
   }
-  .mu-memory-stats {
+  .yomni-memory-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .mu-memory-toolbar > .mu-tabs {
+  .yomni-memory-toolbar > .yomni-tabs {
     width: 100%;
   }
 }

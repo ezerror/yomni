@@ -103,8 +103,8 @@ export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabs
     try { await onSelect(item); onClose?.(); } catch (cause) { setError(String(cause)); }
     finally { setBusy(false); }
   };
-  return <div className={cx("mu-command-menu", className)}>
-    <div className="mu-command-menu-search"><Search size={18} aria-hidden="true" /><input ref={input} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={active ? `${listId}-${rows.indexOf(active)}` : undefined} autoComplete="off" value={query} placeholder={placeholder} onChange={event => { setQuery(event.target.value); onQueryChange?.(event.target.value); setActiveId(null); }} onKeyDown={event => {
+  return <div className={cx("yomni-command-menu", className)}>
+    <div className="yomni-command-menu-search"><Search size={18} aria-hidden="true" /><input ref={input} role="combobox" aria-label={placeholder} aria-expanded="true" aria-controls={listId} aria-autocomplete="list" aria-activedescendant={active ? `${listId}-${rows.indexOf(active)}` : undefined} autoComplete="off" value={query} placeholder={placeholder} onChange={event => { setQuery(event.target.value); onQueryChange?.(event.target.value); setActiveId(null); }} onKeyDown={event => {
       if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
       if (event.key === "ArrowDown") { event.preventDefault(); move(1); }
       if (event.key === "ArrowUp") { event.preventDefault(); move(-1); }
@@ -113,23 +113,23 @@ export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabs
       if (event.key === "Enter" && active) { event.preventDefault(); void choose(active); }
       if (event.key === "Escape" && !onClose && query) { event.preventDefault(); setQuery(""); }
     }} /></div>
-    {!!tabs.length && <div className="mu-command-menu-tabs" role="tablist" aria-label={tabsLabel}>{tabs.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} tabIndex={activeTab === tab.id ? 0 : -1} onMouseDown={event => event.preventDefault()} onClick={() => { setActiveTab(tab.id); setActiveId(null); input.current?.focus(); }}>{tab.label}</button>)}</div>}
-    <div ref={list} id={listId} className="mu-command-menu-list" role="listbox" aria-label={placeholder} onMouseDown={event => event.preventDefault()}>
-      {sections.map((section, sectionIndex) => <div key={`${section.heading ?? "ungrouped"}-${sectionIndex}`} role="group" aria-label={section.heading ?? undefined} className="mu-command-menu-group">
-        {section.heading && <div className="mu-command-menu-heading" aria-hidden="true">{section.heading}</div>}
+    {!!tabs.length && <div className="yomni-command-menu-tabs" role="tablist" aria-label={tabsLabel}>{tabs.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} tabIndex={activeTab === tab.id ? 0 : -1} onMouseDown={event => event.preventDefault()} onClick={() => { setActiveTab(tab.id); setActiveId(null); input.current?.focus(); }}>{tab.label}</button>)}</div>}
+    <div ref={list} id={listId} className="yomni-command-menu-list" role="listbox" aria-label={placeholder} onMouseDown={event => event.preventDefault()}>
+      {sections.map((section, sectionIndex) => <div key={`${section.heading ?? "ungrouped"}-${sectionIndex}`} role="group" aria-label={section.heading ?? undefined} className="yomni-command-menu-group">
+        {section.heading && <div className="yomni-command-menu-heading" aria-hidden="true">{section.heading}</div>}
         {section.items.map(item => {
           const index = rows.indexOf(item);
-          return <div key={item.id} id={`${listId}-${index}`} data-command-id={item.id} role="option" aria-selected={item.id === active?.id} aria-disabled={item.disabled || undefined} className="mu-command-menu-item" onMouseEnter={() => { if (!item.disabled) setActiveId(item.id); }} onClick={() => { void choose(item); }}>
-            {item.icon && <span className="mu-command-menu-icon">{item.icon}</span>}
-            <span className="mu-command-menu-copy"><span>{item.label}</span>{item.description && <small>{item.description}</small>}</span>
+          return <div key={item.id} id={`${listId}-${index}`} data-command-id={item.id} role="option" aria-selected={item.id === active?.id} aria-disabled={item.disabled || undefined} className="yomni-command-menu-item" onMouseEnter={() => { if (!item.disabled) setActiveId(item.id); }} onClick={() => { void choose(item); }}>
+            {item.icon && <span className="yomni-command-menu-icon">{item.icon}</span>}
+            <span className="yomni-command-menu-copy"><span>{item.label}</span>{item.description && <small>{item.description}</small>}</span>
             {item.shortcut && <kbd>{item.shortcut}</kbd>}
           </div>;
         })}
       </div>)}
-      {!rows.length && <div className="mu-command-menu-empty" role="status">{emptyLabel}</div>}
+      {!rows.length && <div className="yomni-command-menu-empty" role="status">{emptyLabel}</div>}
     </div>
-    {error && <div className="mu-command-menu-error" role="alert">{error}</div>}
-    <footer className="mu-command-menu-footer"><span>↑↓ {selectLabel}</span>{!!tabs.length && <span>←→ {tabsHintLabel}</span>}{onClose && <span>Esc {closeLabel}</span>}{active && <span className="mu-command-menu-footer-action">{active.label} <kbd>Enter</kbd></span>}</footer>
+    {error && <div className="yomni-command-menu-error" role="alert">{error}</div>}
+    <footer className="yomni-command-menu-footer"><span>↑↓ {selectLabel}</span>{!!tabs.length && <span>←→ {tabsHintLabel}</span>}{onClose && <span>Esc {closeLabel}</span>}{active && <span className="yomni-command-menu-footer-action">{active.label} <kbd>Enter</kbd></span>}</footer>
   </div>;
 }
 
@@ -143,9 +143,9 @@ export function CommandMenuDialog({ open, onOpenChange, title = "Command menu", 
   const { portal } = useUi();
   return <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
     <RadixDialog.Portal container={portal ?? undefined}>
-      <RadixDialog.Overlay className="mu-command-menu-overlay" />
-      <RadixDialog.Content className="mu-command-menu-dialog" aria-describedby={undefined}>
-        <RadixDialog.Title className="mu-command-menu-sr-only">{title}</RadixDialog.Title>
+      <RadixDialog.Overlay className="yomni-command-menu-overlay" />
+      <RadixDialog.Content className="yomni-command-menu-dialog" aria-describedby={undefined}>
+        <RadixDialog.Title className="yomni-command-menu-sr-only">{title}</RadixDialog.Title>
         {open && <CommandMenu {...props} onClose={() => onOpenChange(false)} />}
       </RadixDialog.Content>
     </RadixDialog.Portal>

@@ -40,7 +40,7 @@ for (const name of ["ask", "todo"]) {
   });
   const scope = postcss.atRule({
     name: "scope",
-    params: `(.mu-reference-${name})`,
+    params: `(.yomni-reference-${name})`,
   });
   scope.append(root.nodes);
   scope.append(

@@ -79,29 +79,29 @@ export function AgentActivity({ label, status, children, items, variant, default
     return () => { observer.disconnect(); scrollMotion.current?.stop(); scrollMotion.current = null; };
   }, [waiting, status, expanded, reduced, speed, maxHeight, style, bounded]);
   const live = status === "running";
-  return <ExecutionStyleContext.Provider value={style}><ActivityInteractionContext.Provider value={registerInteraction}><section className={cx("mu-agent-activity", className)} data-variant={style} data-status={status} onClickCapture={event => {
-    const target = (event.target as Element).closest(".mu-agent-reasoning > button, .process-group-toggle, .mu-tool-execution-summary, summary");
+  return <ExecutionStyleContext.Provider value={style}><ActivityInteractionContext.Provider value={registerInteraction}><section className={cx("yomni-agent-activity", className)} data-variant={style} data-status={status} onClickCapture={event => {
+    const target = (event.target as Element).closest(".yomni-agent-reasoning > button, .process-group-toggle, .yomni-tool-execution-summary, summary");
     if (!target) return;
     setManual(true);
     follow.current = false;
     scrollMotion.current?.stop();
     scrollMotion.current = null;
   }}>
-    <button type="button" className="mu-agent-activity-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => { if (!waiting) setOpen(!expanded); }} aria-disabled={waiting}>
-      {live ? <LoaderCircle className="mu-agent-spin" size={15} /> : status === "complete" ? <Check size={15} /> : status === "waiting" ? <Clock3 size={15} /> : <AlertCircle size={15} />}
-      <span>{label}</span><ChevronDown size={14} className={expanded ? "" : "mu-agent-collapsed"} />
+    <button type="button" className="yomni-agent-activity-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => { if (!waiting) setOpen(!expanded); }} aria-disabled={waiting}>
+      {live ? <LoaderCircle className="yomni-agent-spin" size={15} /> : status === "complete" ? <Check size={15} /> : status === "waiting" ? <Clock3 size={15} /> : <AlertCircle size={15} />}
+      <span>{label}</span><ChevronDown size={14} className={expanded ? "" : "yomni-agent-collapsed"} />
     </button>
-    <AgentDisclosure open={expanded} id={id}><div ref={viewport} className="mu-agent-activity-viewport mu-scroll-area" data-capped={capped || undefined} data-overflow={bounded && !waiting ? "scroll" : "expanded"} style={{ maxHeight: !bounded || waiting ? undefined : maxHeight }} onWheel={event => { if (event.deltaY < 0) { scrollMotion.current?.stop(); scrollMotion.current = null; follow.current = false; } }} onScroll={() => { const node = viewport.current; if (node && !scrollMotion.current) follow.current = node.scrollHeight - node.clientHeight - node.scrollTop < 24; }}>
-      <div ref={content} className="mu-agent-activity-body">{items && <div role="list" className="mu-agent-activity-items"><AnimatePresence initial={false}>{items.map(item => <AgentActivityRow key={item.id} item={item} />)}</AnimatePresence></div>}{children}</div>
+    <AgentDisclosure open={expanded} id={id}><div ref={viewport} className="yomni-agent-activity-viewport yomni-scroll-area" data-capped={capped || undefined} data-overflow={bounded && !waiting ? "scroll" : "expanded"} style={{ maxHeight: !bounded || waiting ? undefined : maxHeight }} onWheel={event => { if (event.deltaY < 0) { scrollMotion.current?.stop(); scrollMotion.current = null; follow.current = false; } }} onScroll={() => { const node = viewport.current; if (node && !scrollMotion.current) follow.current = node.scrollHeight - node.clientHeight - node.scrollTop < 24; }}>
+      <div ref={content} className="yomni-agent-activity-body">{items && <div role="list" className="yomni-agent-activity-items"><AnimatePresence initial={false}>{items.map(item => <AgentActivityRow key={item.id} item={item} />)}</AnimatePresence></div>}{children}</div>
     </div></AgentDisclosure>
   </section></ActivityInteractionContext.Provider></ExecutionStyleContext.Provider>;
 }
 export function AgentActivityRow({ item }: { item: AgentActivityItem }) {
   const { reduced, duration } = useUiMotion();
   const Icon = item.kind === "reasoning" ? Brain : item.kind === "search" ? Search : item.kind === "message" ? MessageSquare : item.kind === "approval" ? ShieldCheck : Wrench;
-  return <motion.div initial={reduced || item.embedded ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={item.embedded ? undefined : { opacity: 0 }} transition={{ duration: reduced ? 0 : duration(.18) }} role="listitem" className="mu-agent-activity-row" data-kind={item.kind} data-status={item.status ?? "complete"} data-embedded={item.embedded || undefined}>
-    {!item.embedded && <div className="mu-agent-activity-row-head"><span className="mu-agent-activity-row-icon" aria-hidden="true">{item.icon ?? (item.status === "running" ? <LoaderCircle size={16} className="mu-agent-spin" /> : item.kind === "step" ? item.status === "pending" ? <Circle size={14} /> : <Check size={16} /> : <Icon size={16} />)}</span><span className="mu-agent-activity-row-title">{item.title}</span>{item.detail && <code>{item.detail}</code>}{item.meta && <small>{item.meta}</small>}</div>}
-    {item.content && <div className="mu-agent-activity-row-content">{item.content}</div>}
+  return <motion.div initial={reduced || item.embedded ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={item.embedded ? undefined : { opacity: 0 }} transition={{ duration: reduced ? 0 : duration(.18) }} role="listitem" className="yomni-agent-activity-row" data-kind={item.kind} data-status={item.status ?? "complete"} data-embedded={item.embedded || undefined}>
+    {!item.embedded && <div className="yomni-agent-activity-row-head"><span className="yomni-agent-activity-row-icon" aria-hidden="true">{item.icon ?? (item.status === "running" ? <LoaderCircle size={16} className="yomni-agent-spin" /> : item.kind === "step" ? item.status === "pending" ? <Circle size={14} /> : <Check size={16} /> : <Icon size={16} />)}</span><span className="yomni-agent-activity-row-title">{item.title}</span>{item.detail && <code>{item.detail}</code>}{item.meta && <small>{item.meta}</small>}</div>}
+    {item.content && <div className="yomni-agent-activity-row-content">{item.content}</div>}
   </motion.div>;
 }
 export function AgentReasoning({ title, content, duration, tokens, running = false, variant, defaultOpen }: { title: string; content: ReactNode; duration?: string; tokens?: string; running?: boolean; variant?: ExecutionStyle; defaultOpen?: boolean | undefined }) {
@@ -109,7 +109,7 @@ export function AgentReasoning({ title, content, duration, tokens, running = fal
   const style = useExecutionStyle(variant);
   const open = manual ?? defaultOpen ?? running;
   const id = useId();
-  return <section className="mu-agent-reasoning" data-variant={style}><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setManual(!open)}><Brain size={16} /><span>{title}</span>{duration && <small><Clock3 size={12} />{duration}{tokens && ` · ${tokens}`}</small>}<ChevronDown size={14} className={open ? "" : "mu-agent-collapsed"} /></button><AgentDisclosure open={open} id={id} unmountOnClose><div className="mu-agent-reasoning-content">{content}</div></AgentDisclosure></section>;
+  return <section className="yomni-agent-reasoning" data-variant={style}><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setManual(!open)}><Brain size={16} /><span>{title}</span>{duration && <small><Clock3 size={12} />{duration}{tokens && ` · ${tokens}`}</small>}<ChevronDown size={14} className={open ? "" : "yomni-agent-collapsed"} /></button><AgentDisclosure open={open} id={id} unmountOnClose><div className="yomni-agent-reasoning-content">{content}</div></AgentDisclosure></section>;
 }
 /** Compatibility composition using the same execution shell as plugin results. */
 export function AgentToolExecution({ title, subtitle, status, children, details, icon, variant }: { title: string; subtitle?: string; status: AgentActivityStatus | "pending"; children?: ReactNode; details?: ReactNode; icon?: ReactNode; variant?: ExecutionStyle }) {
@@ -120,12 +120,12 @@ export function AgentApproval({ title, description, onApprove, onDeny, status = 
   const style = useExecutionStyle(variant);
   const t = useLabel();
   if (status !== "pending") return null;
-  return <section className="mu-agent-approval" data-variant={style} role="group" aria-label={title}><div className="mu-agent-approval-head"><ShieldCheck size={18} /><strong>{title}</strong></div><p>{description}</p><div className="mu-agent-approval-actions"><Button variant="secondary" onClick={onDeny}>{t("拒绝", "Deny")}</Button><Button onClick={onApprove}>{t("允许执行", "Allow")}</Button></div></section>;
+  return <section className="yomni-agent-approval" data-variant={style} role="group" aria-label={title}><div className="yomni-agent-approval-head"><ShieldCheck size={18} /><strong>{title}</strong></div><p>{description}</p><div className="yomni-agent-approval-actions"><Button variant="secondary" onClick={onDeny}>{t("拒绝", "Deny")}</Button><Button onClick={onApprove}>{t("允许执行", "Allow")}</Button></div></section>;
 }
 export function AgentToolApproval({ title, warning, tool, arguments: args, onApprove, onDeny, status = "pending", variant, children, busy, onAlwaysApprove, alwaysLabel, regionRef }: { title: string; warning: string; tool: string; arguments?: unknown; onApprove: () => void; onDeny: () => void; status?: "pending" | "approved" | "denied"; variant?: ExecutionStyle; children?: ReactNode; busy?: boolean; onAlwaysApprove?: () => void; alwaysLabel?: string; regionRef?: Ref<HTMLElement> }) {
   useActivityInteraction(status === "pending");
   const style = useExecutionStyle(variant);
   const t = useLabel();
   if (status !== "pending") return null;
-  return <section ref={regionRef} className="mu-agent-tool-approval" data-variant={style} role="region" aria-label={title}><header><ShieldAlert size={18} /><div><strong>{title}</strong><p>{warning}</p></div></header><div className="mu-agent-tool-approval-body"><label>{t("工具", "Tool")}</label><code>{tool}</code>{args !== undefined && <><label>{t("参数", "Arguments")}</label><pre>{JSON.stringify(args, null, 2)}</pre></>}{children}<footer><Button disabled={busy} variant="secondary" onClick={onDeny}>{t("拒绝", "Deny")}</Button><Button disabled={busy} onClick={onApprove}>{t("允许", "Allow")}</Button>{onAlwaysApprove && <Button disabled={busy} onClick={onAlwaysApprove}>{alwaysLabel ?? t("始终允许", "Always allow")}</Button>}</footer></div></section>;
+  return <section ref={regionRef} className="yomni-agent-tool-approval" data-variant={style} role="region" aria-label={title}><header><ShieldAlert size={18} /><div><strong>{title}</strong><p>{warning}</p></div></header><div className="yomni-agent-tool-approval-body"><label>{t("工具", "Tool")}</label><code>{tool}</code>{args !== undefined && <><label>{t("参数", "Arguments")}</label><pre>{JSON.stringify(args, null, 2)}</pre></>}{children}<footer><Button disabled={busy} variant="secondary" onClick={onDeny}>{t("拒绝", "Deny")}</Button><Button disabled={busy} onClick={onApprove}>{t("允许", "Allow")}</Button>{onAlwaysApprove && <Button disabled={busy} onClick={onAlwaysApprove}>{alwaysLabel ?? t("始终允许", "Always allow")}</Button>}</footer></div></section>;
 }

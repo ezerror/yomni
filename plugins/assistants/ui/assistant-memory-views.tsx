@@ -68,8 +68,8 @@ export function MemoryOverview({
     ...growth.map((point) => Number(point.atoms) || 0),
   );
   return (
-    <div className="mu-memory-overview">
-      <div className="mu-memory-stats">
+    <div className="yomni-memory-overview">
+      <div className="yomni-memory-stats">
         {fields.map(([key, name, tab]) => (
           <Button variant="quiet" key={key} onClick={() => onTab(tab)}>
             <span>{copy[name]}</span>
@@ -78,13 +78,13 @@ export function MemoryOverview({
         ))}
       </div>
       {growth.length > 0 && (
-        <section className="mu-memory-section">
+        <section className="yomni-memory-section">
           <h3>{copy.growth}</h3>
-          <div className="mu-memory-growth">
+          <div className="yomni-memory-growth">
             {growth.map((point, index) => (
               <div key={index}>
                 <span
-                  className="mu-memory-growth-bar"
+                  className="yomni-memory-growth-bar"
                   style={{
                     height: `${((Number(point.atoms) || 0) / maximum) * 80}px`,
                   }}
@@ -96,17 +96,17 @@ export function MemoryOverview({
           </div>
         </section>
       )}
-      <section className="mu-memory-section">
+      <section className="yomni-memory-section">
         <h3>{copy.recentChanges}</h3>
         {recent.length ? (
           recent.map((entry, index) => (
-            <article className="mu-memory-record" key={index}>
+            <article className="yomni-memory-record" key={index}>
               <strong>{label(entry.action)}</strong>
               <small>{localDate(entry.timestamp)}</small>
             </article>
           ))
         ) : (
-          <p className="mu-memory-empty">{copy.empty}</p>
+          <p className="yomni-memory-empty">{copy.empty}</p>
         )}
       </section>
     </div>
@@ -151,7 +151,7 @@ export function MemoryProfile({
     };
   }, [api, revision]);
   return (
-    <div className="mu-memory-profile-grid">
+    <div className="yomni-memory-profile-grid">
       {failed && <DialogNotice tone="error">{copy.failed}</DialogNotice>}
       {[
         copy.aboutMe,
@@ -160,16 +160,16 @@ export function MemoryProfile({
         copy.recentStories,
         copy.topics,
       ].map((title, index) => (
-        <section className="mu-memory-section" key={title}>
+        <section className="yomni-memory-section" key={title}>
           <h3>{title}</h3>
           {groups[index]?.length ? (
             groups[index].map((value, n) => (
-              <article className="mu-memory-record" key={n}>
+              <article className="yomni-memory-record" key={n}>
                 <p>{content(value)}</p>
               </article>
             ))
           ) : (
-            <p className="mu-memory-empty">{copy.empty}</p>
+            <p className="yomni-memory-empty">{copy.empty}</p>
           )}
         </section>
       ))}
@@ -211,13 +211,13 @@ export function MemoryTopic({
     }
   };
   return (
-    <details className="mu-memory-topic">
+    <details className="yomni-memory-topic">
       <summary>
         {text(value.canonical_name)}
         <span>{Number(value.atom_count) || 0}</span>
       </summary>
       <div>
-        <div className="mu-memory-row-actions">
+        <div className="yomni-memory-row-actions">
           <Button
             variant="quiet"
             size="small"
@@ -244,16 +244,16 @@ export function MemoryTopic({
           <DialogNotice tone="error">{copy.actionFailed}</DialogNotice>
         )}
         {text(row(value.page).summary_markdown) && (
-          <div className="mu-memory-topic-summary">
+          <div className="yomni-memory-topic-summary">
             <p>{text(row(value.page).summary_markdown)}</p>
           </div>
         )}
         {(Array.isArray(value.atoms) ? value.atoms : []).map((entry, index) => {
           const atom = row(entry);
           return (
-            <article className="mu-memory-record" key={text(atom.id) || index}>
+            <article className="yomni-memory-record" key={text(atom.id) || index}>
               <p>{content(atom)}</p>
-              <div className="mu-memory-row-actions">
+              <div className="yomni-memory-row-actions">
                 <Button
                   variant="quiet"
                   size="small"
@@ -403,7 +403,7 @@ export function MemoryDocument({
     }
   };
   return (
-    <div className="mu-memory-document">
+    <div className="yomni-memory-document">
       <AssistantProfileActions>
         <Button
           variant="quiet"

@@ -184,7 +184,7 @@ function HookSettings() {
     <UiProvider
       theme={snapshot?.theme?.mode ?? "system"}
       locale={zh ? "zh-CN" : "en"}
-      className="hooks-settings-ui mu-settings-codex"
+      className="hooks-settings-ui yomni-settings-codex"
     >
       <SettingsPage
         title={t("Hooks", "Hooks")}

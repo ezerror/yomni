@@ -129,7 +129,7 @@ export function ComposerEnvironment({
         onOpenChange={setOpen}
         anchor={anchor.current}
         placement="above-end"
-        className="composer-environment-popover mu-menu-popover mu-menu-dropdown"
+        className="composer-environment-popover yomni-menu-popover yomni-menu-dropdown"
       >
         <MenuSurface
           role="dialog"

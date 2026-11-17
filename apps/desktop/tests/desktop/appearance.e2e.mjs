@@ -48,7 +48,7 @@ try {
         .locator(".desktop-appearance")
         .evaluate((node) =>
           getComputedStyle(node)
-            .getPropertyValue("--mu-accent")
+            .getPropertyValue("--yomni-accent")
             .trim()
             .toLowerCase(),
         ),
@@ -105,7 +105,7 @@ try {
         .locator(".desktop-settings-ui")
         .evaluate((node) =>
           getComputedStyle(node)
-            .getPropertyValue("--mu-accent")
+            .getPropertyValue("--yomni-accent")
             .trim()
             .toLowerCase(),
         ),
@@ -127,7 +127,7 @@ try {
         .locator(".desktop-appearance")
         .evaluate((node) =>
           getComputedStyle(node)
-            .getPropertyValue("--mu-accent")
+            .getPropertyValue("--yomni-accent")
             .trim()
             .toLowerCase(),
         ),
@@ -175,9 +175,9 @@ try {
         );
         await expect
           .poll(() =>
-            page.locator(".mu-chat-app-sidebar").evaluate((node) => {
+            page.locator(".yomni-chat-app-sidebar").evaluate((node) => {
               const sample = document.createElement("span");
-              sample.style.background = "var(--mu-page)";
+              sample.style.background = "var(--yomni-page)";
               node.append(sample);
               const expected = getComputedStyle(sample).backgroundColor;
               sample.remove();

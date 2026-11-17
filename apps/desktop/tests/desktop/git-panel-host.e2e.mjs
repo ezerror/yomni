@@ -281,9 +281,9 @@ try {
     exact: true,
   });
   await expect(trigger).toBeVisible();
-  const projectMenu = page.locator(".project-row .mu-menu-trigger").first();
+  const projectMenu = page.locator(".project-row .yomni-menu-trigger").first();
   await projectMenu.click();
-  await expect(page.locator(".mu-menu-panel[role=menu]").first()).toBeVisible();
+  await expect(page.locator(".yomni-menu-panel[role=menu]").first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(projectMenu).toHaveAttribute("aria-expanded", "false");
   await trigger.click();
@@ -291,7 +291,7 @@ try {
   const evidence = await host.evaluate((host) => {
     const root = host.shadowRoot,
       button = root.querySelector(".review-scope-menu button"),
-      popup = root.querySelector(".mu-popover-morph");
+      popup = root.querySelector(".yomni-popover-morph");
     const ancestors = [];
     for (let el = host; el; el = el.parentElement) {
       const s = getComputedStyle(el);
@@ -323,7 +323,7 @@ try {
   );
   await page.screenshot({ path: join(artifacts, "scope-menu.png") });
   console.log(JSON.stringify(evidence));
-  const popup = host.locator(".mu-popover-morph").last();
+  const popup = host.locator(".yomni-popover-morph").last();
   await expect(popup).toHaveCSS("opacity", "1");
   expect(await popup.evaluate((node) => node.matches(":popover-open"))).toBe(
     true,
@@ -354,7 +354,7 @@ try {
     exact: true,
   });
   await options.click();
-  const optionsPopup = host.locator(".mu-popover-morph").last();
+  const optionsPopup = host.locator(".yomni-popover-morph").last();
   await expect(optionsPopup).toHaveCSS("opacity", "1");
   await expect(optionsPopup).toHaveCSS("clip-path", "none");
   expect(
@@ -458,11 +458,11 @@ try {
   ).toBeVisible();
   const toolLink = page.getByRole("link", { name: "help.md", exact: true });
   if (!(await toolLink.isVisible())) {
-    const activity = page.locator(".mu-agent-activity-toggle").first();
+    const activity = page.locator(".yomni-agent-activity-toggle").first();
     if (await activity.count()) await activity.click();
     const group = page.locator(".process-group-toggle").first();
     if (await group.count()) await group.click();
-    const summary = page.locator(".mu-tool-execution-summary").first();
+    const summary = page.locator(".yomni-tool-execution-summary").first();
     if (!(await toolLink.isVisible()) && (await summary.count()))
       await summary.click();
   }

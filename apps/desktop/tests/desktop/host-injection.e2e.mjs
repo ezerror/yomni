@@ -68,7 +68,7 @@ try {
   await expect
     .poll(() =>
       page
-        .locator(".mu-chat-app-sidebar")
+        .locator(".yomni-chat-app-sidebar")
         .first()
         .evaluate((element) => getComputedStyle(element).backdropFilter),
     )
@@ -76,7 +76,7 @@ try {
   await expect
     .poll(() =>
       page
-        .locator(".mu-chat-app-main")
+        .locator(".yomni-chat-app-main")
         .evaluate((element) => getComputedStyle(element).backgroundColor),
     )
     .toContain("0.53");

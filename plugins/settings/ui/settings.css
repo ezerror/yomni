@@ -1,37 +1,37 @@
 @import "./settings-preferences.css";
-.settings-dialog.mu-dialog {
+.settings-dialog.yomni-dialog {
   overflow: clip;
   width: min(1180px, calc(100vw - 64px));
   height: min(860px, calc(100dvh - 64px));
   max-height: calc(100dvh - 64px);
 }
-.settings-dialog > .mu-dialog-header {
+.settings-dialog > .yomni-dialog-header {
   flex-shrink: 0;
   align-items: center;
   padding: 12px 20px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
-.settings-dialog > .mu-dialog-header p {
+.settings-dialog > .yomni-dialog-header p {
   display: none;
 }
-.settings-dialog .mu-dialog-close {
+.settings-dialog .yomni-dialog-close {
   width: 44px;
   height: 44px;
 }
 .settings-dialog .settings-nav-title {
   display: none;
 }
-.settings-dialog > .mu-dialog-body {
+.settings-dialog > .yomni-dialog-body {
   flex: 1;
   padding: 0;
   overflow: clip;
 }
-.settings-dialog .desktop-settings-ui > .mu-settings-workspace {
+.settings-dialog .desktop-settings-ui > .yomni-settings-workspace {
   border: 0;
   border-radius: 0;
 }
 @media (max-width: 760px) {
-  .settings-dialog.mu-dialog {
+  .settings-dialog.yomni-dialog {
     width: calc(100vw - 24px);
     height: calc(100dvh - 24px);
     max-height: calc(100dvh - 24px);
@@ -41,16 +41,16 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
-  --accent: var(--mu-accent);
-  --accent-soft: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-page));
-  --button-primary: var(--mu-accent);
+  --accent: var(--yomni-accent);
+  --accent-soft: color-mix(in srgb, var(--yomni-accent) 9%, var(--yomni-page));
+  --button-primary: var(--yomni-accent);
 }
-.desktop-settings-ui > .mu-settings-workspace {
+.desktop-settings-ui > .yomni-settings-workspace {
   height: 100%;
   min-height: 0;
   border-radius: 16px;
 }
-.desktop-settings-ui .mu-settings-workspace-content {
+.desktop-settings-ui .yomni-settings-workspace-content {
   display: grid;
   overflow: hidden;
   padding-inline: 24px;
@@ -63,41 +63,41 @@
 .desktop-settings-ui .settings-content-ui {
   padding: 0;
 }
-.desktop-settings-ui.mu-settings-codex .settings-content {
+.desktop-settings-ui.yomni-settings-codex .settings-content {
   width: 100%;
 }
-.desktop-settings-ui.mu-settings-codex
+.desktop-settings-ui.yomni-settings-codex
   .settings-content.plugin-settings-content {
   width: 100%;
 }
-.desktop-settings-ui.mu-settings-codex .settings-nav {
+.desktop-settings-ui.yomni-settings-codex .settings-nav {
   display: flex;
   flex-direction: column;
   padding: 0;
-  border-right: 1px solid var(--mu-line);
+  border-right: 1px solid var(--yomni-line);
   background: var(
     --navigation-sidebar-surface,
-    var(--mu-theme-sidebar, var(--mu-page))
+    var(--yomni-theme-sidebar, var(--yomni-page))
   );
 }
 .settings-nav-title {
   padding: 8px 10px 18px;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: 14px;
   font-weight: 600;
 }
-.desktop-settings-ui.mu-settings-codex
+.desktop-settings-ui.yomni-settings-codex
   .settings-nav
-  > .mu-animated-sidebar-content {
+  > .yomni-animated-sidebar-content {
   flex: 1;
   min-height: 0;
   height: auto;
   padding: 12px 12px 8px;
 }
-.settings-dialog .settings-nav > .mu-animated-sidebar-content {
+.settings-dialog .settings-nav > .yomni-animated-sidebar-content {
   padding-top: 16px;
 }
-.desktop-settings-ui.mu-settings-codex .settings-nav-footer {
+.desktop-settings-ui.yomni-settings-codex .settings-nav-footer {
   display: flex;
   align-items: center;
   flex: none;
@@ -105,7 +105,7 @@
   margin: 0;
   padding: 8px 12px;
 }
-.desktop-settings-ui.mu-settings-codex .settings-nav-create {
+.desktop-settings-ui.yomni-settings-codex .settings-nav-create {
   flex: 1;
   justify-content: flex-start;
   min-width: 0;
@@ -113,27 +113,27 @@
   gap: 6px;
   padding: 4px 8px;
   font-size: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.settings-nav .mu-animated-sidebar-group-actions {
+.settings-nav .yomni-animated-sidebar-group-actions {
   opacity: 0;
 }
 .settings-nav
-  .mu-animated-sidebar-group-heading:hover
-  .mu-animated-sidebar-group-actions,
+  .yomni-animated-sidebar-group-heading:hover
+  .yomni-animated-sidebar-group-actions,
 .settings-nav
-  .mu-animated-sidebar-group-heading:focus-within
-  .mu-animated-sidebar-group-actions {
+  .yomni-animated-sidebar-group-heading:focus-within
+  .yomni-animated-sidebar-group-actions {
   opacity: 1;
 }
-.desktop-settings-ui.mu-settings-codex
+.desktop-settings-ui.yomni-settings-codex
   .settings-content:not(.plugin-settings-content) {
   padding: 0;
 }
-.desktop-settings-ui.mu-settings-codex .mu-settings-workspace-content {
+.desktop-settings-ui.yomni-settings-codex .yomni-settings-workspace-content {
   padding-inline: 0;
 }
-.desktop-settings-ui.mu-settings-codex .model-settings-view > .mu-tabs {
+.desktop-settings-ui.yomni-settings-codex .model-settings-view > .yomni-tabs {
   margin: 24px 24px 0;
 }
 .desktop-settings-ui .plugin-manager-content {
@@ -146,18 +146,18 @@
 .desktop-settings-ui select,
 .desktop-settings-ui textarea {
   background-color: var(
-    --mu-settings-input-surface,
-    var(--mu-control)
+    --yomni-settings-input-surface,
+    var(--yomni-control)
   ) !important;
 }
-.desktop-settings-ui .api-list-toolbar > .mu-field {
+.desktop-settings-ui .api-list-toolbar > .yomni-field {
   flex: 1;
   max-width: 450px;
 }
-.desktop-settings-ui .model-settings-view > .mu-tabs {
+.desktop-settings-ui .model-settings-view > .yomni-tabs {
   margin: 20px 32px 0;
 }
-.desktop-settings-ui .plugin-settings-view > .mu-tabs {
+.desktop-settings-ui .plugin-settings-view > .yomni-tabs {
   margin: 20px 32px 0;
 }
 .desktop-settings-ui .extension-list {
@@ -165,7 +165,7 @@
   gap: 10px;
 }
 @media (max-width: 760px) {
-  .desktop-settings-ui .mu-settings-workspace-content {
+  .desktop-settings-ui .yomni-settings-workspace-content {
     padding-inline: 0;
   }
 }
@@ -203,7 +203,7 @@
   padding: 24px 12px;
   gap: 6px;
   border-right: 1px solid light-dark(#edf0f4, var(--border));
-  background: var(--mu-page);
+  background: var(--yomni-page);
 }
 .settings-nav > button {
   display: flex;
@@ -219,8 +219,8 @@
 }
 .settings-nav > button[aria-current="page"],
 .settings-button.active {
-  background: color-mix(in srgb, var(--mu-accent) 12%, var(--mu-page));
-  color: var(--mu-accent);
+  background: color-mix(in srgb, var(--yomni-accent) 12%, var(--yomni-page));
+  color: var(--yomni-accent);
 }
 .settings-nav-note {
   display: flex;
@@ -546,7 +546,7 @@
   display: none;
   width: 100%;
   height: 100%;
-  background: var(--mu-page);
+  background: var(--yomni-page);
 }
 .plugin-settings-layer.active {
   display: block;
@@ -984,5 +984,5 @@ dialog.dialog:not([open]) {
 }
 
 .desktop-settings-ui .tool-approval-form {
-  border-top: 1px solid var(--mu-settings-divider, var(--mu-line));
+  border-top: 1px solid var(--yomni-settings-divider, var(--yomni-line));
 }

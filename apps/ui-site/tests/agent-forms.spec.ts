@@ -4,7 +4,7 @@ test("original question flow: single choice advances, multiple choice, back, ski
   page,
 }) => {
   await page.goto("/agent-forms.html");
-  const card = page.locator(".mu-reference-ask");
+  const card = page.locator(".yomni-reference-ask");
   await card.getByRole("radio", { name: /Designer/ }).click();
   await expect(card).toContainText("Question 2 of 3");
   await card.getByRole("checkbox", { name: "单选", exact: true }).click();
@@ -36,7 +36,7 @@ test("original todo completion folds and new work reopens; narrow viewport fits"
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/agent-forms.html");
-  const header = page.locator(".mu-reference-todo button").first();
+  const header = page.locator(".yomni-reference-todo button").first();
   await expect(header).toHaveAttribute("aria-expanded", "true");
   await page.getByRole("button", { name: "完成全部任务", exact: true }).click();
   await expect(header).toHaveAttribute("aria-expanded", "false");
@@ -57,7 +57,7 @@ test("number shortcuts, supplemental answers and free text keep the original flo
   page,
 }) => {
   await page.goto("/agent-forms.html");
-  const card = page.locator(".mu-reference-ask");
+  const card = page.locator(".yomni-reference-ask");
   await page.keyboard.press("2");
   await expect(card).toContainText("Question 2 of 3");
   await page.keyboard.press("1");
@@ -92,16 +92,16 @@ test("original reference styles render in both themes without host style polluti
         document.fonts.check('16px "Geist"'),
     ),
   ).toBe(true);
-  const card = page.locator(".mu-reference-ask > div");
+  const card = page.locator(".yomni-reference-ask > div");
   await expect(card).toHaveCSS("max-width", "520px");
   await expect(card).toHaveCSS("border-radius", "12px");
   await expect(card).toHaveCSS("background-color", "rgb(37, 37, 37)");
-  await expect(page.locator(".mu-reference-todo > section")).toHaveCSS(
+  await expect(page.locator(".yomni-reference-todo > section")).toHaveCSS(
     "border-radius",
     "16px",
   );
   await page
-    .locator(".mu-reference-ask")
+    .locator(".yomni-reference-ask")
     .getByRole("radio", { name: /Designer/ })
     .hover();
   await page.waitForTimeout(600);
@@ -113,7 +113,7 @@ test("original reference styles render in both themes without host style polluti
     path: "test-results/ask-user-questions-reference.png",
   });
   await page
-    .locator(".mu-reference-todo > section")
+    .locator(".yomni-reference-todo > section")
     .screenshot({ path: "test-results/todo-list-reference.png" });
   await page.getByRole("button", { name: "切换主题", exact: true }).click();
   await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");

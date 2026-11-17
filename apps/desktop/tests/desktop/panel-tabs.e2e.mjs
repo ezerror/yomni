@@ -58,7 +58,7 @@ try {
               x: 100,
               y: 100,
               width: 300,
-              tokens: { "--mu-color-scheme": theme },
+              tokens: { "--yomni-color-scheme": theme },
               tabList: {
                 activeId: "39",
                 searchLabel: "Search tabs",
@@ -94,7 +94,7 @@ try {
     await expect(
       popup.getByRole("dialog", { name: "Search tabs" }),
     ).toBeVisible();
-    await expect(popup.locator(".mu-scope").first()).toHaveAttribute(
+    await expect(popup.locator(".yomni-scope").first()).toHaveAttribute(
       "data-theme",
       theme,
     );
@@ -148,7 +148,7 @@ try {
     .windows()
     .find((page) => page.url().includes("/menu.html"));
   await expect(context.getByRole("menuitem")).toHaveCount(6);
-  await expect(context.locator(".mu-menu-separator")).toHaveCount(1);
+  await expect(context.locator(".yomni-menu-separator")).toHaveCount(1);
   const rows = await context.getByRole("menuitem").evaluateAll((nodes) =>
     nodes.map((node) => ({
       icon: !!node.querySelector("svg"),

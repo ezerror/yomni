@@ -63,7 +63,7 @@ window.yomni = {
 function App() {
   const [theme, setTheme] = useState("light");
   window.setTheme = setTheme;
-  return <UiProvider theme={theme} locale="zh-CN" density="compact" className="desktop-settings-ui mu-settings-codex"><main style={{ background: "var(--mu-page)", color: "var(--mu-ink)", padding: "24px", minHeight: "100vh" }}><ConnectorSettingsPage projectId="project-demo" sessionId="11111111-1111-4111-8111-111111111111" /></main></UiProvider>;
+  return <UiProvider theme={theme} locale="zh-CN" density="compact" className="desktop-settings-ui yomni-settings-codex"><main style={{ background: "var(--yomni-page)", color: "var(--yomni-ink)", padding: "24px", minHeight: "100vh" }}><ConnectorSettingsPage projectId="project-demo" sessionId="11111111-1111-4111-8111-111111111111" /></main></UiProvider>;
 }
 createRoot(document.getElementById("root")).render(<App />);
 `,
@@ -132,7 +132,7 @@ try {
   const capture = async (name) => {
     for (const theme of ["light", "dark"]) {
       await page.evaluate((theme) => window.setTheme(theme), theme);
-      await expect(page.locator(".mu-scope").first()).toHaveAttribute(
+      await expect(page.locator(".yomni-scope").first()).toHaveAttribute(
         "data-theme",
         theme,
       );
@@ -161,7 +161,7 @@ try {
             .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
         const ratios = [
           ...document.querySelectorAll(
-            ".connector-card .mu-card-description,.connector-group-heading h2,.connector-status,.connector-guide p,.connector-form .mu-form-item-copy small,.connector-settings .mu-form-item-copy strong,.connector-secret-note,.connector-settings button.mu-button:not(:disabled),.connector-tabs .mu-tabs-trigger",
+            ".connector-card .yomni-card-description,.connector-group-heading h2,.connector-status,.connector-guide p,.connector-form .yomni-form-item-copy small,.connector-settings .yomni-form-item-copy strong,.connector-secret-note,.connector-settings button.yomni-button:not(:disabled),.connector-tabs .yomni-tabs-trigger",
           ),
         ]
           .filter(

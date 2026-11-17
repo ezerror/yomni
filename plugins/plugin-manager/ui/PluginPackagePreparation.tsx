@@ -94,7 +94,7 @@ export function PluginPackagePreparationDialog({
       }
     >
       <div className="plugin-package-preparation" role="status">
-        <LoaderCircle size={16} className="mu-spin" aria-hidden="true" />
+        <LoaderCircle size={16} className="yomni-spin" aria-hidden="true" />
         <span>
           {cancelling
             ? zh

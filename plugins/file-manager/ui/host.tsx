@@ -22,9 +22,9 @@ export default function FileManagerPanel(
     ["page", "card", "control", "ink", "muted", "line", "soft"] as const
   )
     .filter((key) => colors?.[key])
-    .map((key) => `--mu-${key}:${colors![key]};`)
+    .map((key) => `--yomni-${key}:${colors![key]};`)
     .join("");
-  const variables = `:host { color-scheme:${theme?.mode ?? "light"}; ${palette} ${theme?.accent ? `--mu-accent:${theme.accent};` : ""} }`;
+  const variables = `:host { color-scheme:${theme?.mode ?? "light"}; ${palette} ${theme?.accent ? `--yomni-accent:${theme.accent};` : ""} }`;
   return (
     <>
       <style>
@@ -61,9 +61,9 @@ export default function FileManagerPanel(
                 ] as const
               )
                 .filter((key) => colors?.[key])
-                .map((key) => [`--mu-${key}`, colors![key]]),
+                .map((key) => [`--yomni-${key}`, colors![key]]),
             ),
-            ...(theme?.accent ? { "--mu-accent": theme.accent } : {}),
+            ...(theme?.accent ? { "--yomni-accent": theme.accent } : {}),
           } as React.CSSProperties
         }
       >

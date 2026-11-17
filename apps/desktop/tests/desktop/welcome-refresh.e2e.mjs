@@ -80,7 +80,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await prepareAccount(page);
   const choice = page.locator(
-    '.mu-welcome-context .mu-inline-choice[aria-label="选择智能体或团队"], .mu-welcome-context .mu-inline-choice[aria-label="Choose an assistant or team"]',
+    '.yomni-welcome-context .yomni-inline-choice[aria-label="选择智能体或团队"], .yomni-welcome-context .yomni-inline-choice[aria-label="Choose an assistant or team"]',
   );
   await expect(choice).toHaveText("Yomni", { timeout: 30000 });
   await expect(choice).toBeEnabled();
@@ -130,7 +130,7 @@ try {
   });
   await choice.evaluate((element) => {
     const selector =
-      '.mu-welcome-context .mu-inline-choice[aria-label="选择智能体或团队"], .mu-welcome-context .mu-inline-choice[aria-label="Choose an assistant or team"]';
+      '.yomni-welcome-context .yomni-inline-choice[aria-label="选择智能体或团队"], .yomni-welcome-context .yomni-inline-choice[aria-label="Choose an assistant or team"]';
     const labels = (globalThis.__welcomeLabels = [element.textContent]);
     const observer = new MutationObserver(() => {
       const text = document.querySelector(selector)?.textContent;

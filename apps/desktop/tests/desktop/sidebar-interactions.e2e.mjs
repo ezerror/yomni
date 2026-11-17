@@ -108,7 +108,7 @@ try {
   const openMenu = async (target) => {
     await target.click({ button: "right" });
     await expect(page.getByRole("menu")).toBeVisible();
-    await expect(page.locator(".mu-popover-morph.mu-menu-context")).toHaveCSS(
+    await expect(page.locator(".yomni-popover-morph.yomni-menu-context")).toHaveCSS(
       "opacity",
       "1",
     );
@@ -242,19 +242,19 @@ try {
   await page.mouse.move(900, 200);
   await expect(page.locator(".project-unread-marker")).toBeVisible();
   await page
-    .locator(".project-picker .mu-animated-sidebar-group-label")
+    .locator(".project-picker .yomni-animated-sidebar-group-label")
     .click();
   await expect(page.locator(".project-picker")).toHaveAttribute(
     "data-unread-collapsed",
     "true",
   );
   await expect(
-    page.locator(".project-picker > .mu-animated-sidebar-group-items"),
+    page.locator(".project-picker > .yomni-animated-sidebar-group-items"),
   ).toHaveCount(0);
   await page.mouse.move(900, 200);
   await page.screenshot({ path: join(artifacts, "unread-collapsed.png") });
   await page
-    .locator(".project-picker .mu-animated-sidebar-group-label")
+    .locator(".project-picker .yomni-animated-sidebar-group-label")
     .click();
   await project.click();
   await row("会话 1")
@@ -283,14 +283,14 @@ try {
   await page.mouse.move(900, 200);
   await expect(page.locator(".project-unread-marker")).toBeVisible();
   await page
-    .locator(".project-picker .mu-animated-sidebar-group-label")
+    .locator(".project-picker .yomni-animated-sidebar-group-label")
     .click();
   await expect(page.locator(".project-picker")).toHaveAttribute(
     "data-unread-collapsed",
     "true",
   );
   await page
-    .locator(".project-picker .mu-animated-sidebar-group-label")
+    .locator(".project-picker .yomni-animated-sidebar-group-label")
     .click();
   await project.click();
   await app.evaluate(({ BrowserWindow }, sessionId) => {
@@ -322,14 +322,14 @@ try {
     await page.mouse.move(900, 200);
     await expect(page.locator(".project-unread-marker")).toBeVisible();
     await page
-      .locator(".project-picker .mu-animated-sidebar-group-label")
+      .locator(".project-picker .yomni-animated-sidebar-group-label")
       .click();
     await expect(page.locator(".project-picker")).toHaveAttribute(
       "data-unread-collapsed",
       "true",
     );
     await page
-      .locator(".project-picker .mu-animated-sidebar-group-label")
+      .locator(".project-picker .yomni-animated-sidebar-group-label")
       .click();
     await project.click();
   }
@@ -364,7 +364,7 @@ try {
   await page.reload();
   await expect(page.locator(".activity-unread-dot")).toBeVisible();
   const recent = page
-    .locator(".app-sidebar-work-scroll > .mu-chat-sidebar-section")
+    .locator(".app-sidebar-work-scroll > .yomni-chat-sidebar-section")
     .last();
   await recent
     .locator(".conversation-row")
@@ -421,7 +421,7 @@ try {
     )
     .toBe(4);
   await expect(page.locator(".activity-unread-dot")).toHaveCount(0);
-  const header = page.locator(".mu-animated-sidebar-header");
+  const header = page.locator(".yomni-animated-sidebar-header");
   const bell = await header.locator(".notification-entry").boundingBox();
   const search = await header
     .locator(".app-sidebar-header-action")
@@ -437,7 +437,7 @@ try {
       .getAttribute("width"),
     "15",
   );
-  const sidebar = page.locator(".shell > .mu-chat-app-sidebar");
+  const sidebar = page.locator(".shell > .yomni-chat-app-sidebar");
   const handle = page.locator(".sidebar-resize-handle");
   const box = await handle.boundingBox();
   const sb = await sidebar.boundingBox();

@@ -4,21 +4,21 @@
 .full-access-capabilities {
   padding: 5px 17px;
   border-radius: 16px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .full-access-capability {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 13px 6px;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
 .full-access-capability + .full-access-capability {
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
 .full-access-capability > svg {
   flex: none;
-  color: var(--mu-accent);
+  color: var(--yomni-accent);
 }
 .full-access-capability > span {
   display: grid;
@@ -29,7 +29,7 @@
 }
 .full-access-capability small,
 .full-access-warning {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
   line-height: 1.5;
 }

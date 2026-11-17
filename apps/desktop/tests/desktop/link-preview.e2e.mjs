@@ -22,7 +22,7 @@ import {UiProvider} from '../../packages/ui/dist/provider.js';import {LinkPrevie
 import '../../packages/ui/dist/styles.css';
 let loads=0;window.previewLoads=()=>loads;
 const load=async(url)=>{loads++;await new Promise(r=>setTimeout(r,120));if(url.includes('offline'))throw Error('Offline');return {url,site:'Example Journal',title:'A closer look at links / 链接预览',description:'Read a short summary before opening the page. 打开网页之前，先了解内容。',...(url.includes('broken')?{image:'https://example.com/missing-cover.png'}:{})}};
-function App(){const[theme,setTheme]=useState('dark');return <UiProvider theme={theme}><main style={{height:'100vh',padding:40,background:'var(--mu-page)',color:'var(--mu-ink)'}}><button onClick={()=>setTheme(t=>t==='dark'?'light':'dark')}>Theme</button><p style={{marginTop:180}}>Learn more in <LinkPreview href="https://example.com/article" load={load} onOpen={()=>{window.previewCardClicks=(window.previewCardClicks||0)+1}}><a href="https://example.com/article" onClick={e=>{e.preventDefault();window.previewClicks=(window.previewClicks||0)+1}}>the article 中文</a></LinkPreview>.</p><p><LinkPreview href="https://offline.example.com" load={load} onOpen={()=>{window.previewCardClicks=(window.previewCardClicks||0)+1}}><a href="https://offline.example.com" onClick={e=>e.preventDefault()}>Offline</a></LinkPreview></p><p><LinkPreview href="https://broken.example.com" load={load} onOpen={()=>{window.previewCardClicks=(window.previewCardClicks||0)+1}}><a href="https://broken.example.com" onClick={e=>e.preventDefault()}>Broken image</a></LinkPreview></p></main></UiProvider>}
+function App(){const[theme,setTheme]=useState('dark');return <UiProvider theme={theme}><main style={{height:'100vh',padding:40,background:'var(--yomni-page)',color:'var(--yomni-ink)'}}><button onClick={()=>setTheme(t=>t==='dark'?'light':'dark')}>Theme</button><p style={{marginTop:180}}>Learn more in <LinkPreview href="https://example.com/article" load={load} onOpen={()=>{window.previewCardClicks=(window.previewCardClicks||0)+1}}><a href="https://example.com/article" onClick={e=>{e.preventDefault();window.previewClicks=(window.previewClicks||0)+1}}>the article 中文</a></LinkPreview>.</p><p><LinkPreview href="https://offline.example.com" load={load} onOpen={()=>{window.previewCardClicks=(window.previewCardClicks||0)+1}}><a href="https://offline.example.com" onClick={e=>e.preventDefault()}>Offline</a></LinkPreview></p><p><LinkPreview href="https://broken.example.com" load={load} onOpen={()=>{window.previewCardClicks=(window.previewCardClicks||0)+1}}><a href="https://broken.example.com" onClick={e=>e.preventDefault()}>Broken image</a></LinkPreview></p></main></UiProvider>}
 createRoot(document.getElementById('root')).render(<App/>);document.body.style.margin='0';
 `,
 );
@@ -84,7 +84,7 @@ try {
     "No background requests before hover",
   );
   await link.hover();
-  const card = page.locator(".mu-link-preview");
+  const card = page.locator(".yomni-link-preview");
   await expect(card).toContainText("A closer look at links");
   await card.hover();
   await page.waitForTimeout(250);
@@ -93,14 +93,14 @@ try {
     path: resolve(directory, "dark.png"),
     animations: "disabled",
   });
-  await card.locator(".mu-link-preview-title").click();
+  await card.locator(".yomni-link-preview-title").click();
   assert.equal(
     await page.evaluate(() => window.previewCardClicks || 0),
     0,
     "Card text does not navigate",
   );
   await expect(card).toBeVisible();
-  await card.locator(".mu-link-preview-open").click();
+  await card.locator(".yomni-link-preview-open").click();
   assert.equal(
     await page.evaluate(() => window.previewCardClicks),
     1,
@@ -109,7 +109,7 @@ try {
   await expect(card).toBeHidden();
   await link.focus();
   await expect(card).toBeVisible();
-  await card.locator(".mu-link-preview-open").focus();
+  await card.locator(".yomni-link-preview-open").focus();
   await page.keyboard.press("Enter");
   assert.equal(
     await page.evaluate(() => window.previewCardClicks),
@@ -139,7 +139,7 @@ try {
   await expect(card.locator('[aria-busy="false"]')).toBeVisible();
   await page.getByRole("link", { name: "Broken image" }).hover();
   await expect(card).toContainText("A closer look");
-  await expect(card.locator(".mu-link-preview-cover")).toHaveCount(0);
+  await expect(card.locator(".yomni-link-preview-cover")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(card).toBeHidden();
   await page.setViewportSize({ width: 340, height: 600 });

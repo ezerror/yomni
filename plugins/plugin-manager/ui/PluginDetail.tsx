@@ -43,7 +43,7 @@ export function PluginDetail({
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
   return (
-    <div className="extension-detail mu-extension-detail">
+    <div className="extension-detail yomni-extension-detail">
       <PluginPresentation
         manifest={item.manifest}
         status={item}

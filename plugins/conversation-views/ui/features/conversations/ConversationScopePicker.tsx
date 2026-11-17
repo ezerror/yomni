@@ -63,7 +63,7 @@ export function ConversationScopePicker({
             return (
               <div key={option.id}>
                 {index === 2 && (
-                  <div className="mu-menu-separator" role="separator" />
+                  <div className="yomni-menu-separator" role="separator" />
                 )}
                 <MenuAction
                   icon={<Icon size={16} />}

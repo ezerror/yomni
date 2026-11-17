@@ -16,13 +16,13 @@ function Fixture() {
     <button onClick={() => setActive("0")}>First</button>
     <button onClick={() => setTabs(current => current.slice(0, 1))}>One tab</button>
     <button onClick={() => setTabs(current => [...current, { id: String(current.length), label: `Added ${current.length}` }])}>Add tab</button>
-    <div data-header style={{ display: "flex", width: narrow ? 360 : 640, background: "var(--mu-page)" }}>
+    <div data-header style={{ display: "flex", width: narrow ? 360 : 640, background: "var(--yomni-page)" }}>
       <PanelTabStrip activeId={active} listLabel="Search tabs" trailingAction={<button data-add>+</button>} onOpenList={() => setOpen(true)}>
         {tabs.map(tab => <div key={tab.id} data-panel-tab-id={tab.id}><PanelDockTab icon={<File size={16} />} title={tab.label} active={active === tab.id} onSelect={() => setActive(tab.id)} onClose={() => setTabs(current => current.filter(item => item.id !== tab.id))}>{tab.label}</PanelDockTab></div>)}
       </PanelTabStrip>
       <button data-tools>Tools</button>
     </div>
-    {open && <div style={{ width: 290, padding: 8, background: "var(--mu-page)" }}><PanelTabList items={tabs.map(tab => ({ ...tab, icon: <File size={16} /> }))} activeId={active} searchLabel="Search tabs" emptyLabel="No matching tabs" closeLabel="Close tab" onSelect={id => { setActive(id); setOpen(false); }} onClose={id => setTabs(current => current.filter(tab => tab.id !== id))} /></div>}
+    {open && <div style={{ width: 290, padding: 8, background: "var(--yomni-page)" }}><PanelTabList items={tabs.map(tab => ({ ...tab, icon: <File size={16} /> }))} activeId={active} searchLabel="Search tabs" emptyLabel="No matching tabs" closeLabel="Close tab" onSelect={id => { setActive(id); setOpen(false); }} onClose={id => setTabs(current => current.filter(tab => tab.id !== id))} /></div>}
   </UiProvider>;
 }
 const shadow = document.getElementById("root")!.attachShadow({ mode: "open" });

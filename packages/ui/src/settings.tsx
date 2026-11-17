@@ -37,19 +37,19 @@ export function SettingsPage({
   return (
     <div
       className={cx(
-        "mu-settings-page",
-        width === "wide" && "mu-settings-page-wide",
-        variant === "collection" && "mu-settings-page-collection",
+        "yomni-settings-page",
+        width === "wide" && "yomni-settings-page-wide",
+        variant === "collection" && "yomni-settings-page-collection",
         className,
       )}
     >
-      <header className="mu-settings-heading">
+      <header className="yomni-settings-heading">
         <div>
           <h1>{title}</h1>
           {description && <p>{description}</p>}
         </div>
         {actions && (
-          <div className="mu-settings-heading-actions">{actions}</div>
+          <div className="yomni-settings-heading-actions">{actions}</div>
         )}
       </header>
       {children}
@@ -63,7 +63,7 @@ export function SettingsExtensionItems({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...props} className={cx("mu-settings-extension-items", className)}>
+    <div {...props} className={cx("yomni-settings-extension-items", className)}>
       {children}
     </div>
   );
@@ -92,21 +92,21 @@ export function SettingsPanel({
     <section
       {...props}
       className={cx(
-        "mu-settings-panel",
-        variant === "preferences" && "mu-settings-panel-preferences",
+        "yomni-settings-panel",
+        variant === "preferences" && "yomni-settings-panel-preferences",
         className,
       )}
       aria-labelledby={id}
     >
-      <div className="mu-settings-panel-heading">
-        <div className="mu-settings-panel-label">
+      <div className="yomni-settings-panel-heading">
+        <div className="yomni-settings-panel-label">
           <h2 id={id}>{title}</h2>
           {help && (
             <Tooltip content={help}>
               <IconButton
                 variant="ghost"
                 size="icon"
-                className="mu-settings-panel-help"
+                className="yomni-settings-panel-help"
                 aria-label={title}
               >
                 <Info size={14} aria-hidden />
@@ -114,11 +114,11 @@ export function SettingsPanel({
             </Tooltip>
           )}
         </div>
-        {actions && <div className="mu-settings-panel-actions">{actions}</div>}
+        {actions && <div className="yomni-settings-panel-actions">{actions}</div>}
       </div>
-      <div className="mu-settings-panel-body">
+      <div className="yomni-settings-panel-body">
         {description && (
-          <p className="mu-settings-panel-description">{description}</p>
+          <p className="yomni-settings-panel-description">{description}</p>
         )}
         {children}
       </div>
@@ -139,7 +139,7 @@ export function Form({
   return (
     <form
       {...props}
-      className={cx("mu-form", columns === 2 && "mu-form-two", className)}
+      className={cx("yomni-form", columns === 2 && "yomni-form-two", className)}
       onSubmit={onSubmit ?? ((event) => event.preventDefault())}
     >
       {children}
@@ -172,20 +172,20 @@ export function FormItem({
     <div
       {...props}
       className={cx(
-        "mu-form-item",
-        `mu-form-item-${variant}`,
-        `mu-form-item-control-${controlWidth}`,
-        labelTone === "muted" && "mu-form-item-muted",
-        bordered && "mu-form-item-bordered",
-        span === "full" && "mu-form-item-full",
+        "yomni-form-item",
+        `yomni-form-item-${variant}`,
+        `yomni-form-item-control-${controlWidth}`,
+        labelTone === "muted" && "yomni-form-item-muted",
+        bordered && "yomni-form-item-bordered",
+        span === "full" && "yomni-form-item-full",
         className,
       )}
     >
-      <div className="mu-form-item-copy">
+      <div className="yomni-form-item-copy">
         <strong>{label}</strong>
         {description && <small>{description}</small>}
       </div>
-      <div className="mu-form-item-control">{children}</div>
+      <div className="yomni-form-item-control">{children}</div>
     </div>
   );
 }
@@ -200,10 +200,10 @@ export function SettingsEmptyState({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mu-settings-empty" role="status">
+    <div className="yomni-settings-empty" role="status">
       <strong>{title}</strong>
       {description && <p>{description}</p>}
-      {actions && <div className="mu-settings-actions">{actions}</div>}
+      {actions && <div className="yomni-settings-actions">{actions}</div>}
     </div>
   );
 }
@@ -215,7 +215,7 @@ export function SettingsToolbar({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...props} className={cx("mu-settings-toolbar", className)}>
+    <div {...props} className={cx("yomni-settings-toolbar", className)}>
       {children}
     </div>
   );
@@ -232,10 +232,10 @@ export function SettingsSummary({
   items: readonly SettingsMetric[];
 }) {
   return (
-    <div className="mu-settings-summary">
+    <div className="yomni-settings-summary">
       {items.map((item) => (
-        <div className="mu-settings-metric" key={item.label}>
-          <span className="mu-settings-metric-icon">{item.icon}</span>
+        <div className="yomni-settings-metric" key={item.label}>
+          <span className="yomni-settings-metric-icon">{item.icon}</span>
           <span>
             <strong>{item.value}</strong>
             <small>{item.label}</small>
@@ -259,8 +259,8 @@ export function SettingsColumns({
     <div
       {...props}
       className={cx(
-        "mu-settings-columns",
-        columns === 2 && "mu-settings-columns-two",
+        "yomni-settings-columns",
+        columns === 2 && "yomni-settings-columns-two",
         className,
       )}
     >
@@ -275,7 +275,7 @@ export function FieldRow({
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={cx("mu-field-row", className)}>{children}</div>;
+  return <div className={cx("yomni-field-row", className)}>{children}</div>;
 }
 export function SettingsDisclosure({
   title,
@@ -292,7 +292,7 @@ export function SettingsDisclosure({
 }) {
   return (
     <details
-      className={cx("mu-settings-disclosure", className)}
+      className={cx("yomni-settings-disclosure", className)}
       open={defaultOpen}
     >
       <summary>
@@ -302,7 +302,7 @@ export function SettingsDisclosure({
         </span>
         <ChevronDown size={16} />
       </summary>
-      <div className="mu-settings-disclosure-body">{children}</div>
+      <div className="yomni-settings-disclosure-body">{children}</div>
     </details>
   );
 }
@@ -320,10 +320,10 @@ export function SettingsBreadcrumbs({
   const t = useLabel();
   return (
     <nav
-      className="mu-settings-breadcrumbs"
+      className="yomni-settings-breadcrumbs"
       aria-label={t("设置路径", "Settings path")}
     >
-      <div className="mu-settings-breadcrumb-history">
+      <div className="yomni-settings-breadcrumb-history">
         <Tooltip content={t("返回", "Back")}>
           <button
             type="button"

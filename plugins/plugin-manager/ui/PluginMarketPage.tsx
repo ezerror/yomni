@@ -620,7 +620,7 @@ export function PluginMarketPage({
         </section>
       )}
       {selected && selectedManifest ? (
-        <div className="market-detail extension-detail mu-extension-detail">
+        <div className="market-detail extension-detail yomni-extension-detail">
           {!!selected.compatibilityIssues?.length && (
             <DialogNotice tone="error">
               {selected.compatibilityIssues.join("; ")}

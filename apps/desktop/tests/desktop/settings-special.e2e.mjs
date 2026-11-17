@@ -61,7 +61,7 @@ try {
     await window.yomni.plugins.setEnabled("yomni.pets", true, ticket.value.token);
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
-  await expect(page.locator(".mu-settings-workspace-topbar")).toHaveCount(0);
+  await expect(page.locator(".yomni-settings-workspace-topbar")).toHaveCount(0);
   await page.getByRole("button", { name: "通用设置", exact: true }).click();
   for (const text of [
     "适用于所有工作区。",
@@ -89,7 +89,7 @@ try {
     .poll(() => guest("document.querySelector('h1')?.textContent"))
     .toBe("用量统计");
   await expect
-    .poll(() => guest("document.querySelectorAll('.mu-usage-stat').length"))
+    .poll(() => guest("document.querySelectorAll('.yomni-usage-stat').length"))
     .toBe(8);
   expect(
     await guest("getComputedStyle(document.querySelector('h1')).fontSize"),

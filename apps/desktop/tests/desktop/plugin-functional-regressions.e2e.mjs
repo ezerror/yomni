@@ -208,7 +208,7 @@ try {
   await expect(
     page.getByRole("button", { name: "发送", exact: true }),
   ).toBeVisible({ timeout: 15000 });
-  const activity = page.locator(".mu-agent-activity-toggle").first();
+  const activity = page.locator(".yomni-agent-activity-toggle").first();
   if ((await activity.getAttribute("aria-expanded")) !== "true")
     await activity.click();
   await page.getByRole("button", { name: /读取文件.*reference.txt/ }).click();

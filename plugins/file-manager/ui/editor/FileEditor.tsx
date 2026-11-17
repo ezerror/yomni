@@ -206,7 +206,7 @@ export const FileEditor = React.memo(function FileEditor({
           style={
             {
               ...pierreThemeVariables,
-              background: "var(--mu-page)",
+              background: "var(--yomni-page)",
             } as React.CSSProperties
           }
         />

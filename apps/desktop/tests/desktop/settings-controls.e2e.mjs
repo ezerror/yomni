@@ -72,7 +72,7 @@ try {
   };
   await navigate("浏览器设置");
   expect(
-    await guest("document.querySelector('.mu-settings-breadcrumbs') === null"),
+    await guest("document.querySelector('.yomni-settings-breadcrumbs') === null"),
   ).toBe(true);
   expect(
     await guest(
@@ -80,7 +80,7 @@ try {
     ),
   ).toBe(32);
   await guest(
-    "[...document.querySelectorAll('.mu-form-item')].find(row=>row.textContent.includes('书签')).querySelector('button').click()",
+    "[...document.querySelectorAll('.yomni-form-item')].find(row=>row.textContent.includes('书签')).querySelector('button').click()",
   );
   await expect
     .poll(() => guest("document.querySelector('h1')?.textContent"))
@@ -88,7 +88,7 @@ try {
   await guest("document.querySelector('button[aria-label=返回]').click()");
   await expect
     .poll(() =>
-      guest("document.querySelector('.mu-settings-breadcrumbs') === null"),
+      guest("document.querySelector('.yomni-settings-breadcrumbs') === null"),
     )
     .toBe(true);
   await navigate("终端设置");
@@ -110,10 +110,10 @@ try {
   ).toBeGreaterThanOrEqual(84);
   await navigate("图片生成");
   expect(
-    await guest("document.querySelector('.mu-settings-codex') !== null"),
+    await guest("document.querySelector('.yomni-settings-codex') !== null"),
   ).toBe(true);
   await expect
-    .poll(() => guest("document.querySelectorAll('.mu-form-item').length"))
+    .poll(() => guest("document.querySelectorAll('.yomni-form-item').length"))
     .toBe(4);
   await capture("imagegen-light");
   await guest(
@@ -174,7 +174,7 @@ try {
     await navigate(title);
     await expect
       .poll(() =>
-        guest("document.querySelector('.mu-settings-codex')?.dataset.theme"),
+        guest("document.querySelector('.yomni-settings-codex')?.dataset.theme"),
       )
       .toBe("dark");
     await capture(`${name}-dark`);

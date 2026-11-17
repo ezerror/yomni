@@ -283,7 +283,7 @@ export function ProjectPicker({
                 <IconButton
                   variant="ghost"
                   size="icon"
-                  className="mu-chat-toolbar-button"
+                  className="yomni-chat-toolbar-button"
                   disabled={busy}
                   aria-label={t("project.add")}
                   aria-haspopup="dialog"

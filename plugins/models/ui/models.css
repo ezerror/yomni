@@ -13,7 +13,7 @@
   min-width: 0;
   flex-wrap: wrap;
 }
-.embedding-service-dialog .service-model-toolbar > .mu-field {
+.embedding-service-dialog .service-model-toolbar > .yomni-field {
   min-width: min(220px, 100%);
 }
 
@@ -23,7 +23,7 @@
   flex-wrap: wrap;
 }
 .model-service-dialog
-  button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch) {
+  button:not(.yomni-button):not(.yomni-select-trigger):not(.yomni-switch) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -38,11 +38,11 @@
   font-size: 12px;
 }
 .model-service-dialog
-  button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch):hover {
+  button:not(.yomni-button):not(.yomni-select-trigger):not(.yomni-switch):hover {
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 .model-service-dialog
-  button:not(.mu-button):not(.mu-select-trigger):not(.mu-switch):disabled {
+  button:not(.yomni-button):not(.yomni-select-trigger):not(.yomni-switch):disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -65,7 +65,7 @@
   font-size: 12px;
   color: var(--text-secondary);
 }
-.model-service-dialog input:not([type="checkbox"]):not(.mu-input) {
+.model-service-dialog input:not([type="checkbox"]):not(.yomni-input) {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -283,7 +283,7 @@
   gap: 12px;
   margin-bottom: 12px;
 }
-.service-model-toolbar > .mu-field {
+.service-model-toolbar > .yomni-field {
   flex: 1;
 }
 .service-custom-model > div > div {
@@ -291,7 +291,7 @@
   align-items: center;
   gap: 8px;
 }
-.service-custom-model .mu-field {
+.service-custom-model .yomni-field {
   flex: 1;
 }
 .model-service-dialog .service-search-field {
@@ -538,7 +538,7 @@
   background: var(--settings-card);
 }
 .service-model-card.model-located,
-.mu-model-card.model-located {
+.yomni-model-card.model-located {
   box-shadow: inset 3px 0 var(--accent);
   background: var(--accent-soft);
   transition: background 250ms;
@@ -620,34 +620,34 @@
 }
 
 /* Keep the product editor on the same component recipe as the UI site sample. */
-.model-service-ui-dialog.mu-dialog-wide {
+.model-service-ui-dialog.yomni-dialog-wide {
   width: min(1120px, calc(100vw - 32px));
   max-height: min(850px, calc(100dvh - 32px));
 }
-.model-service-ui-dialog .mu-dialog-header {
+.model-service-ui-dialog .yomni-dialog-header {
   align-items: center;
   padding: 24px 30px;
 }
-.model-service-ui-dialog .mu-dialog-header h2 {
+.model-service-ui-dialog .yomni-dialog-header h2 {
   font-size: 20px;
 }
-.model-service-ui-dialog .mu-dialog-header p {
+.model-service-ui-dialog .yomni-dialog-header p {
   font-size: 14px;
 }
-.model-service-ui-dialog .mu-dialog-body {
+.model-service-ui-dialog .yomni-dialog-body {
   gap: 28px;
   padding: 24px 30px;
 }
-.model-service-ui-dialog .mu-dialog-section {
+.model-service-ui-dialog .yomni-dialog-section {
   padding: 24px 26px;
 }
-.model-service-ui-dialog .mu-form {
+.model-service-ui-dialog .yomni-form {
   gap: 16px 22px;
 }
 .model-service-ui-dialog .service-endpoint {
   display: block;
   margin-top: 8px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .model-service-ui-dialog .service-model-section > .service-section-heading {
@@ -655,18 +655,18 @@
 }
 .model-service-ui-dialog .service-model-list {
   overflow: hidden;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 12px;
 }
 .model-service-ui-dialog .service-selection-count {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .model-service-ui-dialog .service-selection-count svg {
-  color: var(--mu-accent);
+  color: var(--yomni-accent);
 }
 .model-service-ui-dialog .service-headers-editor > summary {
   margin-bottom: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   cursor: pointer;
   font-size: 12px;
 }
@@ -686,7 +686,7 @@
 }
 .model-service-ui-dialog .model-fields-title {
   margin: 0;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: 12px;
   font-weight: 650;
 }
@@ -695,7 +695,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
-.model-service-ui-dialog .mu-dialog-footer {
+.model-service-ui-dialog .yomni-dialog-footer {
   padding: 15px 30px;
 }
 @media (max-width: 650px) {

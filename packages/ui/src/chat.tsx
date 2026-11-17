@@ -53,9 +53,9 @@ export function ChatAttachments({
 }) {
   if (!items.length) return null;
   return (
-    <div className="mu-chat-attachments" role="list">
+    <div className="yomni-chat-attachments" role="list">
       {items.map((file) => (
-        <span role="listitem" className="mu-chat-attachment" key={file.id}>
+        <span role="listitem" className="yomni-chat-attachment" key={file.id}>
           <Paperclip size={14} aria-hidden="true" />
           <span>
             {file.name} · {Math.ceil(file.size / 1024)} KB
@@ -127,21 +127,21 @@ export function ChatApp({
         onKeyDown={(event) => {
           if (event.key === "Escape" && navigationOpen) closeNavigation();
         }}
-        className={cx("mu-chat-app", className)}
+        className={cx("yomni-chat-app", className)}
         style={
           {
             ...(sidebarWidth === undefined
               ? {}
-              : { "--mu-chat-sidebar-width": `${sidebarWidth}px` }),
+              : { "--yomni-chat-sidebar-width": `${sidebarWidth}px` }),
             ...style,
           } as CSSProperties
         }
         {...props}
       >
-        <div id={id} className="mu-chat-app-sidebar">
+        <div id={id} className="yomni-chat-app-sidebar">
           <button
             type="button"
-            className="mu-chat-navigation-close mu-chat-toolbar-button"
+            className="yomni-chat-navigation-close yomni-chat-toolbar-button"
             aria-label={
               locale === "en" ? "Close conversations" : "关闭会话侧栏"
             }
@@ -151,8 +151,8 @@ export function ChatApp({
           </button>
           {sidebar}
         </div>
-        <div className="mu-chat-app-main">{children}</div>
-        {sidePanel && <aside className="mu-chat-side-panel">{sidePanel}</aside>}
+        <div className="yomni-chat-app-main">{children}</div>
+        {sidePanel && <aside className="yomni-chat-side-panel">{sidePanel}</aside>}
       </AnimatedSidebarProvider>
     </ChatNavigation.Provider>
   );
@@ -166,7 +166,7 @@ export function ChatSidebar({
   className?: string;
 }) {
   return (
-    <AnimatedSidebar className={cx("mu-workspace-sidebar", className)}>
+    <AnimatedSidebar className={cx("yomni-workspace-sidebar", className)}>
       <AnimatedSidebarContent>{children}</AnimatedSidebarContent>
     </AnimatedSidebar>
   );
@@ -188,12 +188,12 @@ export function ChatTopbar({
   const navigation = useContext(ChatNavigation);
   const { locale } = useUi();
   return (
-    <header {...props} className={cx("mu-chat-topbar", className)}>
+    <header {...props} className={cx("yomni-chat-topbar", className)}>
       {navigation && (
         <button
           ref={navigation.trigger}
           type="button"
-          className="mu-chat-navigation-toggle mu-chat-toolbar-button"
+          className="yomni-chat-navigation-toggle yomni-chat-toolbar-button"
           aria-label={locale === "en" ? "Open conversations" : "打开会话侧栏"}
           aria-controls={navigation.id}
           aria-expanded={navigation.open}
@@ -202,12 +202,12 @@ export function ChatTopbar({
           <PanelLeft size={16} />
         </button>
       )}
-      <div className="mu-chat-topbar-title">
+      <div className="yomni-chat-topbar-title">
         {titleIcon}
         <strong>{title}</strong>
         {titleAccessory}
       </div>
-      {actions && <div className="mu-chat-topbar-actions">{actions}</div>}
+      {actions && <div className="yomni-chat-topbar-actions">{actions}</div>}
     </header>
   );
 }
@@ -223,8 +223,8 @@ export function ChatEmptyState({
   className?: string;
 }) {
   return (
-    <div className={cx("mu-chat-empty", className)}>
-      <span className="mu-chat-empty-icon">{icon}</span>
+    <div className={cx("yomni-chat-empty", className)}>
+      <span className="yomni-chat-empty-icon">{icon}</span>
       <h2>{title}</h2>
       {description && <p>{description}</p>}
     </div>
@@ -233,20 +233,20 @@ export function ChatEmptyState({
 /** Share the scroll viewport's usable width with its sibling composer. */
 export function useChatViewportWidth(
   viewport: RefObject<HTMLElement | null>,
-  hostSelector = ".mu-chat-app-main",
+  hostSelector = ".yomni-chat-app-main",
 ) {
   useLayoutEffect(() => {
     const node = viewport.current;
     const main = node?.closest<HTMLElement>(hostSelector);
     if (!node || !main) return;
     const measure = () =>
-      main.style.setProperty("--mu-chat-stage-width", `${node.clientWidth}px`);
+      main.style.setProperty("--yomni-chat-stage-width", `${node.clientWidth}px`);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => {
       observer.disconnect();
-      main.style.removeProperty("--mu-chat-stage-width");
+      main.style.removeProperty("--yomni-chat-stage-width");
     };
   }, [viewport, hostSelector]);
 }
@@ -302,7 +302,7 @@ export const ChatStage = forwardRef<HTMLDivElement, ChatStageProps>(
       };
     }, [autoFollow, conversationKey]);
     return (
-      <div {...props} ref={viewport} className={cx("mu-chat-stage", className)}>
+      <div {...props} ref={viewport} className={cx("yomni-chat-stage", className)}>
         {children}
       </div>
     );
@@ -314,7 +314,7 @@ export function ChatMessageList({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...props} className={cx("mu-chat-message-list", className)}>
+    <div {...props} className={cx("yomni-chat-message-list", className)}>
       {children}
     </div>
   );
@@ -327,7 +327,7 @@ export const ChatComposerDock = forwardRef<
     <div
       {...props}
       ref={ref}
-      className={cx("mu-chat-composer-dock", className)}
+      className={cx("yomni-chat-composer-dock", className)}
     >
       {children}
     </div>
@@ -342,7 +342,7 @@ export function ChatComposerAccessoryDock({
   return (
     <div
       {...props}
-      className={cx("mu-chat-composer-accessory-dock", className)}
+      className={cx("yomni-chat-composer-accessory-dock", className)}
     >
       {children}
     </div>
@@ -356,7 +356,7 @@ export function ChatSidebarFooterExtensions({
   return (
     <div
       {...props}
-      className={cx("mu-chat-sidebar-footer-extensions", className)}
+      className={cx("yomni-chat-sidebar-footer-extensions", className)}
     >
       {children}
     </div>
@@ -364,11 +364,11 @@ export function ChatSidebarFooterExtensions({
 }
 /** Non-modal plugin overlays share a stack and leave the workspace interactive. */
 export function ChatOverlayStack({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={cx("mu-chat-overlay-stack", className)}>{children}</div>;
+  return <div {...props} className={cx("yomni-chat-overlay-stack", className)}>{children}</div>;
 }
 export function ChatOverlayCard({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="mu-chat-overlay-card" aria-label={title}>
-    <strong className="mu-chat-overlay-title">{title}</strong>
+  return <section className="yomni-chat-overlay-card" aria-label={title}>
+    <strong className="yomni-chat-overlay-title">{title}</strong>
     {children}
   </section>;
 }
@@ -382,7 +382,7 @@ export function ChatSidebarSectionHeader({
   className?: string;
 }) {
   return (
-    <div className={cx("mu-chat-sidebar-section-header", className)}>
+    <div className={cx("yomni-chat-sidebar-section-header", className)}>
       <span>{title}</span>
       {actions}
     </div>
@@ -394,7 +394,7 @@ export function ChatSidebarSection({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...props} className={cx("mu-chat-sidebar-section", className)}>
+    <div {...props} className={cx("yomni-chat-sidebar-section", className)}>
       {children}
     </div>
   );
@@ -417,7 +417,7 @@ export function ConversationList({
   className?: string;
 }) {
   return (
-    <div className={cx("mu-conversation-list", className)}>
+    <div className={cx("yomni-conversation-list", className)}>
       {groups.map((group) => (
         <section key={group.label}>
           <h3>{group.label}</h3>
@@ -426,7 +426,7 @@ export function ConversationList({
               <button
                 key={item.id}
                 type="button"
-                className="mu-conversation-list-item"
+                className="yomni-conversation-list-item"
                 aria-current={activeId === item.id ? "page" : undefined}
                 onClick={() => onSelect?.(item.id)}
               >
@@ -467,7 +467,7 @@ export function ChatMessageSurface({
   return (
     <article
       {...props}
-      className={cx("mu-chat-message", className)}
+      className={cx("yomni-chat-message", className)}
       data-role={role}
       data-variant={
         variant ?? (role === "user" ? appearance.messageStyle : "plain")
@@ -508,7 +508,7 @@ export function PromptInputSurface({
   className,
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={cx("mu-prompt-input", className)} />;
+  return <div {...props} className={cx("yomni-prompt-input", className)} />;
 }
 export const PromptInputTextarea = forwardRef<
   HTMLTextAreaElement,
@@ -540,7 +540,7 @@ export function PromptInputToolbar({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...props} className={cx("mu-prompt-input-toolbar", className)} />
+    <div {...props} className={cx("yomni-prompt-input-toolbar", className)} />
   );
 }
 export function PromptInputActions({
@@ -548,7 +548,7 @@ export function PromptInputActions({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div {...props} className={cx("mu-prompt-input-options", className)} />
+    <div {...props} className={cx("yomni-prompt-input-options", className)} />
   );
 }
 export function PromptInputSubmit({
@@ -560,7 +560,7 @@ export function PromptInputSubmit({
     <button
       {...props}
       type="button"
-      className={cx("mu-prompt-input-submit", className)}
+      className={cx("yomni-prompt-input-submit", className)}
     >
       {children ?? <ArrowUp size={17} />}
     </button>
@@ -605,7 +605,7 @@ export function PromptInput({
         onCompositionEnd={() => setComposing(false)}
       />
       <PromptInputToolbar>
-        <div className="mu-prompt-input-attachments">
+        <div className="yomni-prompt-input-attachments">
           {attachments ?? (
             <ChatToolbarButton aria-label="Attach file" disabled={disabled}>
               <Paperclip size={16} />
@@ -643,7 +643,7 @@ export function ChatToolbarButton({
       aria-label={props["aria-label"] ?? title}
       type="button"
       data-variant={variant}
-      className={cx("mu-chat-toolbar-button", className)}
+      className={cx("yomni-chat-toolbar-button", className)}
     >
       {props["aria-pressed"] === undefined ? children : <SelectedIconProvider active={props["aria-pressed"] === true || props["aria-pressed"] === "true"}>{children}</SelectedIconProvider>}
     </button>

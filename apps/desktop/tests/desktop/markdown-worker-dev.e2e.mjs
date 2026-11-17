@@ -46,7 +46,7 @@ const server = await createServer({
           response.end(
             await server.transformIndexHtml(
               request.url,
-              '<!doctype html><html><head><style>body{--mu-soft:#eee;--mu-ink:#222;margin:20px;width:700px}</style></head><body><div id="app"></div><script type="module" src="/@id/virtual:markdown-worker-probe.tsx"></script></body></html>',
+              '<!doctype html><html><head><style>body{--yomni-soft:#eee;--yomni-ink:#222;margin:20px;width:700px}</style></head><body><div id="app"></div><script type="module" src="/@id/virtual:markdown-worker-probe.tsx"></script></body></html>',
             ),
           );
         });

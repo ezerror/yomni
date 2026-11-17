@@ -100,17 +100,17 @@ try {
   await page.getByRole("button", { name: "插件", exact: true }).first().click();
   const filter = page.getByRole("textbox", { name: "搜索扩展", exact: true });
   await filter.fill("yomni.app-assistants");
-  const card = page.locator(".mu-extension-catalog-item");
+  const card = page.locator(".yomni-extension-catalog-item");
   await expect(card).toHaveCount(1);
   await screenshot("01-list-zh-dark");
   await card.focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
-  const catalog = page.locator(".mu-extension-access-catalog");
+  await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
+  const catalog = page.locator(".yomni-extension-access-catalog");
   const group = catalog.locator(
     '[data-access-role="provided"] [data-access-group="yomni.app-assistants"]',
   );
-  const rows = group.locator(".mu-extension-access-row");
+  const rows = group.locator(".yomni-extension-access-row");
   const definitions = source.declarations.provides.access;
   for (const [locale, mode, width] of [
     ["zh-CN", "dark", 1280],
@@ -122,23 +122,23 @@ try {
   ]) {
     await appearance(locale, mode, width);
     // Switching language remounts the plugin page; reopen the same details.
-    if (!(await page.locator(".mu-extension-detail-header").isVisible())) {
+    if (!(await page.locator(".yomni-extension-detail-header").isVisible())) {
       await page
         .getByRole("textbox", { name: /搜索扩展|Search.*extensions/ })
         .fill("yomni.app-assistants");
       await expect(card).toHaveCount(1);
       await card.focus();
       await page.keyboard.press("Enter");
-      await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
+      await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
     }
     await expect(rows).toHaveCount(definitions.length);
     for (const entry of definitions) {
       const copy = locale === "zh-CN" ? entry.locales[locale] : entry;
       const row = group.locator(`[data-access-id="${entry.id}"]`);
       await expect(
-        row.locator(".mu-extension-access-row-heading > strong"),
+        row.locator(".yomni-extension-access-row-heading > strong"),
       ).toHaveText(copy.title);
-      await expect(row.locator(".mu-extension-access-description")).toHaveText(
+      await expect(row.locator(".yomni-extension-access-description")).toHaveText(
         copy.description,
       );
     }
@@ -176,12 +176,12 @@ try {
   await expect(rows).toHaveCount(1);
   for (const name of ["Read", "Write"]) {
     await catalog
-      .locator(".mu-extension-access-filters")
+      .locator(".yomni-extension-access-filters")
       .getByRole("button", { name, exact: true })
       .click();
     await expect(rows).toHaveCount(1);
   }
-  const details = rows.locator(".mu-extension-access-details");
+  const details = rows.locator(".yomni-extension-access-details");
   await details.locator("summary").focus();
   await page.keyboard.press("Enter");
   await expect(details).toHaveAttribute("open", "");

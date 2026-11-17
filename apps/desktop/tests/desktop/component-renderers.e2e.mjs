@@ -105,12 +105,12 @@ try {
   await page.reload();
   await page.getByRole("textbox", { name: "消息", exact: true }).fill("请提问");
   await page.getByRole("button", { name: "发送", exact: true }).click();
-  const question = page.locator(".mu-agent-choice");
+  const question = page.locator(".yomni-agent-choice");
   await expect(question).toBeVisible({ timeout: 20000 });
   await question.getByRole("checkbox", { name: "活动流", exact: true }).check();
   await question.getByRole("textbox", { name: "补充回答" }).fill("保留输入");
   // Waiting interactions stay exposed; keyboard activation cannot hide the draft.
-  const toggle = page.locator(".mu-agent-activity-toggle").last();
+  const toggle = page.locator(".yomni-agent-activity-toggle").last();
   await expect(toggle).toBeDisabled();
   await toggle.focus();
   await page.keyboard.press("Enter");
@@ -130,12 +130,12 @@ try {
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("交互终端");
   await page.getByRole("button", { name: "发送", exact: true }).click();
-  await expect(page.locator(".mu-agent-tool-approval")).toBeVisible();
+  await expect(page.locator(".yomni-agent-tool-approval")).toBeVisible();
   await expect(
-    page.locator(".mu-agent-tool-approval .mu-agent-tool-view"),
+    page.locator(".yomni-agent-tool-approval .yomni-agent-tool-view"),
   ).toBeVisible();
   await page
-    .locator(".mu-agent-tool-approval")
+    .locator(".yomni-agent-tool-approval")
     .getByRole("button", { name: "允许", exact: true })
     .click();
   const terminal = page.getByRole("textbox", { name: "终端输入", exact: true });
@@ -149,11 +149,11 @@ try {
     page.getByText("终端已完成", { exact: true }).last(),
   ).toBeVisible();
   await page.locator(".conversation-row").first().click({ button: "right" });
-  await expect(page.locator(".mu-menu-panel")).toBeVisible();
+  await expect(page.locator(".yomni-menu-panel")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".mu-menu-panel")).toBeHidden();
+  await expect(page.locator(".yomni-menu-panel")).toBeHidden();
   await page.locator(".project-row").first().click({ button: "right" });
-  await expect(page.locator(".mu-menu-panel")).toBeVisible();
+  await expect(page.locator(".yomni-menu-panel")).toBeVisible();
   await page.keyboard.press("Escape");
   for (const width of [1400, 1100, 800]) {
     await page.setViewportSize({ width, height: 1000 });

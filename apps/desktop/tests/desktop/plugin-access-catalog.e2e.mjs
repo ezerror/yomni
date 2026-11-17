@@ -165,26 +165,26 @@ try {
   await appearance("zh-CN", "dark");
   await page.getByRole("button", { name: "插件", exact: true }).first().click();
   await expect(
-    page.locator(".mu-extension-catalog-item").first(),
+    page.locator(".yomni-extension-catalog-item").first(),
   ).toBeVisible();
   await screenshot("01-installed-list-zh-dark");
   await page
     .getByRole("textbox", { name: "搜索扩展", exact: true })
     .fill("yomni.agents");
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(1);
-  await page.locator(".mu-extension-catalog-item").focus();
+  await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(1);
+  await page.locator(".yomni-extension-catalog-item").focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
-  const catalogue = page.locator(".mu-extension-access-catalog");
+  await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
+  const catalogue = page.locator(".yomni-extension-access-catalog");
   const provided = catalogue.locator('[data-access-role="provided"]');
   const group = provided.locator('[data-access-group="yomni.agents"]');
-  const rows = group.locator(".mu-extension-access-row");
+  const rows = group.locator(".yomni-extension-access-row");
   await expect(rows).toHaveCount(5);
-  await expect(provided.locator(".mu-extension-access-group")).toHaveCount(1);
+  await expect(provided.locator(".yomni-extension-access-group")).toHaveCount(1);
   await expect(
     group.getByRole("heading", { name: "智能体与团队" }),
   ).toBeVisible();
-  await expect(provided.locator(".mu-extension-access-state")).toHaveCount(0);
+  await expect(provided.locator(".yomni-extension-access-state")).toHaveCount(0);
   await expect(catalogue.getByText("声明待补充", { exact: true })).toHaveCount(
     0,
   );
@@ -192,7 +192,7 @@ try {
   await screenshot("02-agents-five-group-zh-dark");
   await screenshot("03-agents-five-group-closeup", group);
 
-  const filters = catalogue.locator(".mu-extension-access-filters");
+  const filters = catalogue.locator(".yomni-extension-access-filters");
   await filters.getByRole("button", { name: "读取", exact: true }).click();
   const readable = access.filter((item) =>
     (item.effects ?? [item.effect]).includes("read"),
@@ -227,7 +227,7 @@ try {
   await search.press("Escape");
   await expect(search).toHaveValue("");
   await expect(rows).toHaveCount(5);
-  const details = rows.first().locator(".mu-extension-access-details");
+  const details = rows.first().locator(".yomni-extension-access-details");
   await details.locator("summary").focus();
   await page.keyboard.press("Enter");
   await expect(details).toHaveAttribute("open", "");
@@ -277,7 +277,7 @@ try {
     await assertNoOverflow(`${name}: catalogue`, catalogue);
     await assertNoOverflow(
       `${name}: toolbar`,
-      catalogue.locator(".mu-extension-access-toolbar"),
+      catalogue.locator(".yomni-extension-access-toolbar"),
     );
     await assertNoOverflow(`${name}: group`, group);
     await screenshot(name);
@@ -288,7 +288,7 @@ try {
   // The supported npm import path uses the market installation planner; cancel
   // before confirmation. No external provider connection or model run is made.
   await appearance("zh-CN", "dark");
-  await page.locator(".mu-extension-back").click();
+  await page.locator(".yomni-extension-back").click();
   const packageMetadata = JSON.parse(
     await readFile(resolve("../../plugins/agents/package.json"), "utf8"),
   );
@@ -309,14 +309,14 @@ try {
   const review = page.locator(".plugin-install-review");
   await expect(review).toBeVisible({ timeout: 30000 });
   await review.locator(".plugin-install-details > summary").first().click();
-  const compact = review.locator(".mu-extension-access-compact").first();
+  const compact = review.locator(".yomni-extension-access-compact").first();
   await expect(compact).toBeVisible();
   await expect(
     compact.locator(
-      '[data-access-role="provided"] [data-access-group="yomni.agents"] .mu-extension-access-row',
+      '[data-access-role="provided"] [data-access-group="yomni.agents"] .yomni-extension-access-row',
     ),
   ).toHaveCount(5);
-  await expect(compact.locator(".mu-extension-access-toolbar")).toHaveCount(0);
+  await expect(compact.locator(".yomni-extension-access-toolbar")).toHaveCount(0);
   await expect(
     compact.getByText("安装前声明", { exact: true }).first(),
   ).toBeVisible();

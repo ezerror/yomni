@@ -68,7 +68,7 @@ export function contextDotMotion() {
         const node =
           previous?.node ?? pair.dot.ownerDocument.createElement("i");
         if (!previous) {
-          node.className = "mu-context-flight";
+          node.className = "yomni-context-flight";
           node.dataset.contextFlight = pair.id;
           node.setAttribute("aria-hidden", "true");
           Object.assign(node.style, {

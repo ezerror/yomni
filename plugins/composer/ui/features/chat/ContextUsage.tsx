@@ -17,7 +17,7 @@ export function ContextUsage({
   const [boundary, setBoundary] = useState<Element | null>(null);
   useLayoutEffect(() => {
     setBoundary(
-      anchor.current?.closest(".mu-chat-app-main, .mu-panel-dock-content") ??
+      anchor.current?.closest(".yomni-chat-app-main, .yomni-panel-dock-content") ??
         null,
     );
   }, [context !== undefined]);

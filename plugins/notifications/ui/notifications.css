@@ -3,7 +3,7 @@
   align-items: center;
   gap: 8px;
 }
-.sidebar-footer-actions > .mu-animated-sidebar-item {
+.sidebar-footer-actions > .yomni-animated-sidebar-item {
   flex: 1 1 0;
   min-width: 0;
   width: auto;
@@ -18,14 +18,14 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   cursor: pointer;
 }
 .notification-entry > span {
   position: absolute;
   top: 0;
   right: -2px;
-  background: var(--mu-accent);
+  background: var(--yomni-accent);
   color: #fff;
   border-radius: 9px;
   min-width: 15px;
@@ -55,9 +55,9 @@ html.notification-overlay-document #root {
   flex-direction: column;
   min-height: 0;
   height: 100%;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 20px;
-  background: var(--mu-page);
+  background: var(--yomni-page);
   box-shadow: 0 6px 22px #0002;
   overflow: hidden;
 }
@@ -79,10 +79,10 @@ html.notification-overlay-document #root {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .notification-center header button:hover {
-  background: var(--mu-hover);
+  background: var(--yomni-hover);
 }
 .notification-center nav {
   display: flex;
@@ -92,14 +92,14 @@ html.notification-overlay-document #root {
 .notification-center nav button {
   background: transparent;
   border: 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   padding: 5px 10px;
   border-radius: 8px;
   font-size: 12px;
 }
 .notification-center nav button[aria-pressed="true"] {
-  background: var(--mu-control);
-  color: var(--mu-ink);
+  background: var(--yomni-control);
+  color: var(--yomni-ink);
 }
 .notification-center-list {
   display: flex;
@@ -110,7 +110,7 @@ html.notification-overlay-document #root {
   overflow: auto;
   min-height: 0;
 }
-.notification-center-list > .mu-notification-card {
+.notification-center-list > .yomni-notification-card {
   flex: none;
 }
 .notification-banner-list {
@@ -121,7 +121,7 @@ html.notification-overlay-document #root {
   overflow-y: auto;
   border-radius: 16px;
 }
-.notification-banner-list .mu-notification-banner {
+.notification-banner-list .yomni-notification-banner {
   overflow: visible;
   max-height: none;
 }
@@ -130,9 +130,9 @@ html.notification-overlay-document #root {
   max-height: 550px;
   overflow-y: auto;
   padding: 10px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 20px;
-  background: var(--mu-page);
+  background: var(--yomni-page);
   box-shadow: 0 6px 22px #0002;
 }
 .notification-center footer {
@@ -140,12 +140,12 @@ html.notification-overlay-document #root {
   align-items: center;
   justify-content: space-between;
   padding: 10px 16px;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
 .notification-center footer button {
   border: 0;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
 .notification-empty {
@@ -153,19 +153,19 @@ html.notification-overlay-document #root {
   align-items: center;
   flex-direction: column;
   gap: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   padding: 35px 12px;
 }
 .notification-center [role="alert"] {
   margin: 5px 15px;
-  color: var(--mu-danger);
+  color: var(--yomni-danger);
   font-size: 12px;
 }
 .notification-queued {
   display: block;
-  border: 1px solid var(--mu-line);
-  background: var(--mu-control);
-  color: var(--mu-muted);
+  border: 1px solid var(--yomni-line);
+  background: var(--yomni-control);
+  color: var(--yomni-muted);
   font-size: 11px;
   width: calc(100% - 20px);
   margin: 4px auto 0;
@@ -177,12 +177,12 @@ html.notification-overlay-document #root {
   bottom: 16px;
   left: 12px;
   z-index: 10;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 12px;
-  background: var(--mu-card);
+  background: var(--yomni-card);
 }
 
 .activity-bar .notification-entry:hover {
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }

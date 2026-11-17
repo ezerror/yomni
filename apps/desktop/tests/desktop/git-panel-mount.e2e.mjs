@@ -47,7 +47,7 @@ const harness = await build({
       let sequence = 0;
       const renderReview = (data, mode = "light", fresh = true) => {
         const colors=mode === "dark" ? {page:"#18181b",card:"#222225",ink:"#e4e4e7",muted:"#9a9aa2",line:"#343438",soft:"#2a2a30"} : {page:"#ffffff",card:"#f8f9fb",ink:"#242831",muted:"#747b87",line:"#e3e6eb",soft:"#f0f3f7"};
-        for(const [key,value] of Object.entries(colors)) document.getElementById("panel").style.setProperty("--mu-"+key,value);
+        for(const [key,value] of Object.entries(colors)) document.getElementById("panel").style.setProperty("--yomni-"+key,value);
         if(fresh) sequence++;root.render(
         React.createElement(Boundary, {key: sequence}, React.createElement(Review, {
           snapshot: {locale:window.reviewLocale ?? "zh-CN", slot:"yomni.ui.panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
@@ -90,8 +90,8 @@ const scrollbarStyles = await readFile(
   "utf8",
 );
 const html =
-  `<style>${scrollbarStyles}.mu-panel-dock-content{padding:12px;box-sizing:border-box}${panelStyles}</style>` +
-  '<!doctype html><meta charset="utf-8"><div class="mu-panel-dock-content panel-content"><div id="panel" data-host-plugin-panel="review" style="height:800px"></div></div><script type="module" src="/harness.js"></script>';
+  `<style>${scrollbarStyles}.yomni-panel-dock-content{padding:12px;box-sizing:border-box}${panelStyles}</style>` +
+  '<!doctype html><meta charset="utf-8"><div class="yomni-panel-dock-content panel-content"><div id="panel" data-host-plugin-panel="review" style="height:800px"></div></div><script type="module" src="/harness.js"></script>';
 const server = createServer((request, response) => {
   response.setHeader(
     "Content-Type",
@@ -139,7 +139,7 @@ try {
   await page.evaluate(() => {
     const area = document.createElement("div");
     area.id = "public-scroll-check";
-    area.className = "mu-scroll-area";
+    area.className = "yomni-scroll-area";
     area.style.cssText =
       "position:fixed;left:0;top:0;width:100px;height:100px;background:white;z-index:999";
     area.innerHTML = '<div style="height:1000px;width:1000px">Content</div>';
@@ -810,7 +810,7 @@ try {
   await expect(
     page.getByRole("menu", { name: "查看选项", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".mu-popover-morph").last()).toHaveCSS(
+  await expect(page.locator(".yomni-popover-morph").last()).toHaveCSS(
     "clip-path",
     "none",
   );
@@ -948,11 +948,11 @@ try {
     selected: copyFile,
   });
   await page.getByRole("button", { name: "查看选项", exact: true }).click();
-  await expect(page.locator(".mu-popover-morph").last()).toHaveCSS(
+  await expect(page.locator(".yomni-popover-morph").last()).toHaveCSS(
     "clip-path",
     "none",
   );
-  const popup = page.locator(".mu-popover-morph").last();
+  const popup = page.locator(".yomni-popover-morph").last();
   assert.notEqual(
     await popup.evaluate((node) => getComputedStyle(node).backgroundColor),
     "rgba(0, 0, 0, 0)",

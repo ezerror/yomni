@@ -198,7 +198,7 @@ try {
     const name = labels(descriptor.launcher);
     const right = page.locator('.panel-pane[data-region="right"]').first();
     const welcome = right
-      .locator(".mu-panel-dock-launcher-item")
+      .locator(".yomni-panel-dock-launcher-item")
       .getByText(name);
     if (await welcome.isVisible()) await welcome.click();
     else {
@@ -312,7 +312,7 @@ try {
         ".browser-toolbar",
         ".browser-address",
         ".browser-address-input",
-        ".mu-input-shell",
+        ".yomni-input-shell",
         ".browser-address input",
       ].map((selector) => {
         const node = root.querySelector(selector);

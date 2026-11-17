@@ -50,35 +50,35 @@ export function NotificationCard({
         : Info;
   return (
     <article
-      className="mu-notification-card"
+      className="yomni-notification-card"
       data-level={level}
       data-unread={unread || undefined}
       data-state={status}
     >
-      <span className="mu-notification-status">
+      <span className="yomni-notification-status">
         <Icon size={19} />
       </span>
-      <div className="mu-notification-content">
-        <div className="mu-notification-title">
+      <div className="yomni-notification-content">
+        <div className="yomni-notification-title">
           <strong>{title}</strong>
-          {unread && <span className="mu-notification-dot" />}
+          {unread && <span className="yomni-notification-dot" />}
         </div>
         {description && <p>{description}</p>}
         {(meta || pending) && (
-          <div className="mu-notification-meta">
+          <div className="yomni-notification-meta">
             <span>{meta}</span>
             {pending && (
-              <span className="mu-notification-pending">{pendingLabel}</span>
+              <span className="yomni-notification-pending">{pendingLabel}</span>
             )}
           </div>
         )}
-        {children && <div className="mu-notification-body">{children}</div>}
+        {children && <div className="yomni-notification-body">{children}</div>}
         {actions && <NotificationActions>{actions}</NotificationActions>}
       </div>
       {onClose && (
         <Tooltip content={closeLabel}>
           <button
-            className="mu-notification-close"
+            className="yomni-notification-close"
             aria-label={closeLabel}
             onClick={onClose}
           >
@@ -86,7 +86,7 @@ export function NotificationCard({
           </button>
         </Tooltip>
       )}
-      {status && !pending && <span className="mu-notification-state-badge" data-state={status} aria-label={statusLabel}>
+      {status && !pending && <span className="yomni-notification-state-badge" data-state={status} aria-label={statusLabel}>
         {status === "processed" ? <Check size={23} /> : <Eye size={23} />}
         <span>{statusLabel}</span>
       </span>}
@@ -96,7 +96,7 @@ export function NotificationCard({
 
 /** Composable primitives shared by host overlays and plugin frontends. */
 export function NotificationActions({ children }: { children: ReactNode }) {
-  return <div className="mu-notification-actions">{children}</div>;
+  return <div className="yomni-notification-actions">{children}</div>;
 }
 export interface NotificationActionButtonProps {
   children: ReactNode;
@@ -138,8 +138,8 @@ export function NotificationOptions({
 }) {
   const name = useId();
   return (
-    <fieldset className="mu-notification-options" disabled={disabled}>
-      <legend className="mu-notification-sr-only">{label}</legend>
+    <fieldset className="yomni-notification-options" disabled={disabled}>
+      <legend className="yomni-notification-sr-only">{label}</legend>
       {options.map((option) => (
         <label key={option.id} data-selected={selected.includes(option.id)}>
           <input
@@ -182,7 +182,7 @@ export function NotificationInputField({
   onChange: (text: string) => void;
 }) {
   return (
-    <label className="mu-notification-input">
+    <label className="yomni-notification-input">
       <span>{label}</span>
       <textarea
         rows={2}
@@ -203,7 +203,7 @@ export function NotificationProgress({
   label: string;
 }) {
   return (
-    <label className="mu-notification-progress">
+    <label className="yomni-notification-progress">
       <span>{label}</span>
       <progress
         max={100}
@@ -250,7 +250,7 @@ export function NotificationForm({
   const [busy, setBusy] = useState<string>();
   const [error, setError] = useState("");
   return (
-    <div className="mu-notification-form" aria-busy={!!busy}>
+    <div className="yomni-notification-form" aria-busy={!!busy}>
       {options?.length ? (
         <NotificationOptions
           options={options}
@@ -276,7 +276,7 @@ export function NotificationForm({
         />
       )}
       {error && (
-        <div className="mu-notification-error" role="alert">
+        <div className="yomni-notification-error" role="alert">
           {error}
         </div>
       )}
@@ -328,7 +328,7 @@ export function NotificationStack({
   const reduced = useReducedMotion();
   return (
     <div
-      className="mu-notification-stack"
+      className="yomni-notification-stack"
       data-expanded={expanded}
       onPointerEnter={(event) => {
         if (hoverExpand && event.pointerType === "mouse")
@@ -354,7 +354,7 @@ export function NotificationStack({
             scale: expanded ? 1 : 1 - Math.min(index, 2) * 0.035,
           }}
           transition={{ duration: reduced ? 0 : 0.2 }}
-          className="mu-notification-stack-item"
+          className="yomni-notification-stack-item"
           style={
             !expanded
               ? {
@@ -372,7 +372,7 @@ export function NotificationStack({
       ))}
       {onExpandedChange && (
         <button
-          className="mu-notification-stack-footer"
+          className="yomni-notification-stack-footer"
           onClick={() =>
             onViewAll ? onViewAll() : onExpandedChange(!expanded)
           }
@@ -407,7 +407,7 @@ export function NotificationBanner({
   }, [persistent, paused, duration]);
   return (
     <motion.div
-      className="mu-notification-banner"
+      className="yomni-notification-banner"
       role="status"
       aria-live="polite"
       initial={{ opacity: 0, y: reduced ? 0 : 10 }}

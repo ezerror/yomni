@@ -120,7 +120,7 @@ try {
     await expect
       .poll(() =>
         page.evaluate(() =>
-          [...document.querySelectorAll(".mu-dialog,.mu-popover-morph")]
+          [...document.querySelectorAll(".yomni-dialog,.yomni-popover-morph")]
             .filter((node) => node.getBoundingClientRect().width > 0)
             .every((node) => Number(getComputedStyle(node).opacity) > 0.999),
         ),
@@ -139,11 +139,11 @@ try {
     });
   };
   const expectEmptyState = async (title, action) => {
-    const state = page.locator(".channels-grid > .mu-collection-state");
+    const state = page.locator(".channels-grid > .yomni-collection-state");
     await expect(state).toBeVisible();
-    await expect(state).toHaveClass(/mu-collection-state-fill/);
-    await expect(state).toHaveClass(/mu-collection-state-outlined/);
-    await expect(state.locator(".mu-collection-state-icon svg")).toBeVisible();
+    await expect(state).toHaveClass(/yomni-collection-state-fill/);
+    await expect(state).toHaveClass(/yomni-collection-state-outlined/);
+    await expect(state.locator(".yomni-collection-state-icon svg")).toBeVisible();
     await expect(state.getByText(title, { exact: true })).toBeVisible();
     const button = state.getByRole("button", { name: action, exact: true });
     await expect(button).toBeVisible();
@@ -161,7 +161,7 @@ try {
       titleBounds && titleBounds.height <= 24,
       "Empty-state text must not stretch into an oversized grid track",
     );
-    await expect(page.locator(".mu-catalog-card")).toHaveCount(0);
+    await expect(page.locator(".yomni-catalog-card")).toHaveCount(0);
     return { state, button };
   };
   await page.goto(base);
@@ -267,7 +267,7 @@ try {
   );
   await expect(page.getByText("Team assistant", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /All channels/ }).click();
-  await expect(page.locator(".mu-catalog-card")).toHaveCount(10);
+  await expect(page.locator(".yomni-catalog-card")).toHaveCount(10);
   await capture("channels-catalog-light");
   await page
     .getByLabel("Search channels", { exact: true })
@@ -278,7 +278,7 @@ try {
   await expect(page.getByLabel("Search channels", { exact: true })).toHaveValue(
     "",
   );
-  await expect(page.locator(".mu-catalog-card")).toHaveCount(10);
+  await expect(page.locator(".yomni-catalog-card")).toHaveCount(10);
   await page.getByRole("tab", { name: /Connections/ }).click();
   await page
     .getByRole("button", { name: "Team assistant", exact: true })
@@ -359,7 +359,7 @@ try {
   empty = await expectEmptyState("没有匹配的通道", "清除筛选");
   await capture("channels-search-empty-dark-zh");
   await empty.button.click();
-  await expect(page.locator(".mu-catalog-card")).toHaveCount(2);
+  await expect(page.locator(".yomni-catalog-card")).toHaveCount(2);
   await page.setViewportSize({ width: 560, height: 760 });
   await capture("channels-list-narrow-dark");
   const narrowEdit = page.getByRole("button", {
@@ -414,12 +414,12 @@ try {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("tab", { name: /所有通道/ }).click();
-  await expect(page.locator(".mu-catalog-card")).toHaveCount(10);
+  await expect(page.locator(".yomni-catalog-card")).toHaveCount(10);
   await page.getByLabel("搜索通道", { exact: true }).fill("目录无结果测试");
   empty = await expectEmptyState("没有匹配的通道", "清除筛选");
   await capture("channels-catalog-search-empty-narrow-dark");
   await empty.button.click();
-  await expect(page.locator(".mu-catalog-card")).toHaveCount(10);
+  await expect(page.locator(".yomni-catalog-card")).toHaveCount(10);
   await page.getByRole("tab", { name: /连接/ }).click();
   await expectEmptyState("尚未连接通道", "添加通道");
   await page.setViewportSize({ width: 1080, height: 800 });

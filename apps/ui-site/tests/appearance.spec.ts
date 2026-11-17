@@ -22,37 +22,37 @@ test('chat side panel opens and closes without breaking message and composer ali
   await page.goto('/#/sample/chat');
   await page.getByRole('button', { name: '4+4', exact: true }).click();
   await page.getByRole('button', { name: '打开侧边面板', exact: true }).click();
-  await expect(page.locator('.mu-chat-side-panel')).toBeVisible();
+  await expect(page.locator('.yomni-chat-side-panel')).toBeVisible();
   for (const width of [1800, 1100, 800]) {
     await page.setViewportSize({ width, height: 1100 });
-    await expect.poll(() => page.locator('.mu-chat-app').evaluate(node => {
-      const panel = node.querySelector('.mu-chat-side-panel')!.getBoundingClientRect();
+    await expect.poll(() => page.locator('.yomni-chat-app').evaluate(node => {
+      const panel = node.querySelector('.yomni-chat-side-panel')!.getBoundingClientRect();
       const app = node.getBoundingClientRect();
       return panel.left >= app.left && panel.right <= app.right + 1;
     })).toBe(true);
-    await expect.poll(() => page.locator('.mu-chat-app').evaluate(node => {
-      const list = node.querySelector('.mu-chat-message-list')!, input = node.querySelector('.mu-prompt-input')!;
+    await expect.poll(() => page.locator('.yomni-chat-app').evaluate(node => {
+      const list = node.querySelector('.yomni-chat-message-list')!, input = node.querySelector('.yomni-prompt-input')!;
       const a = list.getBoundingClientRect(), b = input.getBoundingClientRect(), css = getComputedStyle(list);
       return Math.max(Math.abs(a.left + parseFloat(css.paddingLeft) - b.left), Math.abs(a.right - parseFloat(css.paddingRight) - b.right));
     })).toBeLessThan(1);
   }
   await page.getByRole('button', { name: '关闭侧边面板', exact: true }).click();
-  await expect(page.locator('.mu-chat-side-panel')).toHaveCount(0);
+  await expect(page.locator('.yomni-chat-side-panel')).toHaveCount(0);
 });
 
 test('chat attachments can be selected, removed and retained on the sent message', async ({ page }) => {
   await page.goto('/#/sample/chat');
-  await page.locator('.mu-prompt-input input[type="file"]').setInputFiles([
+  await page.locator('.yomni-prompt-input input[type="file"]').setInputFiles([
     { name: 'news.txt', mimeType: 'text/plain', buffer: Buffer.from('News preview') },
     { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes') },
   ]);
-  await expect(page.locator('.mu-chat-composer-dock .mu-chat-attachment')).toHaveCount(2);
+  await expect(page.locator('.yomni-chat-composer-dock .yomni-chat-attachment')).toHaveCount(2);
   await page.getByRole('button', { name: '移除附件: notes.txt', exact: true }).click();
-  await page.locator('.mu-prompt-input textarea').fill('整理附件新闻');
+  await page.locator('.yomni-prompt-input textarea').fill('整理附件新闻');
   await page.getByRole('button', { name: '发送消息', exact: true }).click();
-  await expect(page.locator('.mu-chat-composer-dock .mu-chat-attachment')).toHaveCount(0);
-  await expect(page.locator('.mu-chat-message[data-role="user"] .mu-chat-attachment')).toContainText('news.txt');
-  await expect(page.locator('.mu-chat-message[data-role="user"]')).not.toContainText('notes.txt');
+  await expect(page.locator('.yomni-chat-composer-dock .yomni-chat-attachment')).toHaveCount(0);
+  await expect(page.locator('.yomni-chat-message[data-role="user"] .yomni-chat-attachment')).toContainText('news.txt');
+  await expect(page.locator('.yomni-chat-message[data-role="user"]')).not.toContainText('notes.txt');
   await page.getByRole('button', { name: '停止生成', exact: true }).click();
 });
 
@@ -63,8 +63,8 @@ test('message style changes independently and persists into chat', async ({ page
   await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'standard');
   await page.goto('/#/sample/chat');
   await page.getByRole('button', { name: '4+4', exact: true }).click();
-  await expect(page.locator('.mu-chat-message[data-role="user"]')).toHaveAttribute('data-variant', 'plain');
-  await expect(page.locator('.mu-chat-message[data-role="user"]>div')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(page.locator('.yomni-chat-message[data-role="user"]')).toHaveAttribute('data-variant', 'plain');
+  await expect(page.locator('.yomni-chat-message[data-role="user"]>div')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.reload();
   await expect(page.locator('.site-root')).toHaveAttribute('data-message-style', 'plain');
 });
@@ -76,7 +76,7 @@ for (const scenario of ['搜索失败后重试', '读取失败后重试']) {
     await page.getByRole('option', { name: scenario, exact: true }).click();
     await page.getByRole('button', { name: '今日新闻', exact: true }).first().click();
     if (scenario.startsWith('读取')) await page.getByRole('button', { name: '允许', exact: true }).click();
-    await expect(page.locator('.mu-tool-execution[data-state="failed"]')).toBeVisible();
+    await expect(page.locator('.yomni-tool-execution[data-state="failed"]')).toBeVisible();
     await expect(page.getByRole('alert')).toContainText('失败');
     await expect(page.getByRole('region', { name: '执行审批', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: '重新尝试', exact: true }).click();
@@ -91,7 +91,7 @@ test('chat projects create, rename, move conversations and remove without deleti
   await page.getByRole('button', { name: '新建项目', exact: true }).click();
   await page.getByRole('textbox', { name: '项目名称', exact: true }).fill('Research');
   await page.getByRole('button', { name: '保存项目', exact: true }).click();
-  await expect(page.locator('.mu-conversation-list-item')).toHaveCount(0);
+  await expect(page.locator('.yomni-conversation-list-item')).toHaveCount(0);
   await page.getByRole('button', { name: 'Default', exact: true }).click();
   await page.getByRole('button', { name: '4+4', exact: true }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: '项目', exact: true }).hover();
@@ -99,7 +99,7 @@ test('chat projects create, rename, move conversations and remove without deleti
   await expect(page.getByRole('button', { name: '4+4', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Research', exact: true }).click();
   await page.getByRole('button', { name: '4+4', exact: true }).click();
-  await expect(page.locator('.mu-chat-message-list')).toContainText('8');
+  await expect(page.locator('.yomni-chat-message-list')).toContainText('8');
   await page.getByRole('button', { name: 'Research', exact: true }).click({ button: 'right' });
   await page.getByRole('menuitem', { name: '重命名', exact: true }).click();
   await page.getByRole('textbox', { name: '项目名称', exact: true }).fill('News');
@@ -108,7 +108,7 @@ test('chat projects create, rename, move conversations and remove without deleti
   await page.getByRole('menuitem', { name: '移除项目', exact: true }).click();
   await expect(page.getByRole('button', { name: 'News', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '4+4', exact: true }).click();
-  await expect(page.locator('.mu-chat-message-list')).toContainText('8');
+  await expect(page.locator('.yomni-chat-message-list')).toContainText('8');
   await page.getByRole('button', { name: '打开项目', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Default', exact: true }).click();
   await expect(page.getByRole('button', { name: '4+4', exact: true })).toHaveCount(0);
@@ -118,11 +118,11 @@ test('chat sidebar archives and restores without losing messages and filters pin
   await page.goto('/#/sample/chat');
   const conversation = page.getByRole('button', { name: '4+4', exact: true });
   await conversation.click();
-  await expect(page.locator('.mu-chat-message-list')).toContainText('8');
+  await expect(page.locator('.yomni-chat-message-list')).toContainText('8');
   await conversation.click({ button: 'right' });
   await page.getByRole('menuitem', { name: '归档', exact: true }).click();
   await expect(conversation).toHaveCount(0);
-  await expect(page.locator('.mu-chat-message-list')).toContainText('8');
+  await expect(page.locator('.yomni-chat-message-list')).toContainText('8');
   await page.getByRole('button', { name: '显示已归档', exact: true }).click();
   await expect(conversation).toBeVisible();
   await conversation.click({ button: 'right' });
@@ -132,10 +132,10 @@ test('chat sidebar archives and restores without losing messages and filters pin
   await conversation.click({ button: 'right' });
   await page.getByRole('menuitem', { name: '置顶', exact: true }).click();
   await page.getByRole('button', { name: '仅显示置顶', exact: true }).click();
-  await expect(page.locator('.mu-conversation-list-item')).toHaveCount(1);
+  await expect(page.locator('.yomni-conversation-list-item')).toHaveCount(1);
   await expect(conversation).toBeVisible();
   await conversation.click();
-  await expect(page.locator('.mu-chat-message-list')).toContainText('8');
+  await expect(page.locator('.yomni-chat-message-list')).toContainText('8');
 });
 
 test('chat generation stops at approval and retries with a fresh approval', async ({ page }) => {
@@ -159,8 +159,8 @@ test('chat composer and message content share measured edges across viewport wid
   for (const width of [1600, 1100, 800]) {
     await page.setViewportSize({ width, height: 1100 });
     await expect.poll(async () => page.evaluate(() => {
-      const list = document.querySelector('.mu-chat-message-list')!;
-      const input = document.querySelector('.mu-prompt-input')!;
+      const list = document.querySelector('.yomni-chat-message-list')!;
+      const input = document.querySelector('.yomni-prompt-input')!;
       const l = list.getBoundingClientRect(), i = input.getBoundingClientRect(), css = getComputedStyle(list);
       return Math.max(Math.abs(l.left + parseFloat(css.paddingLeft) - i.left), Math.abs(l.right - parseFloat(css.paddingRight) - i.right));
     })).toBeLessThan(1);
@@ -170,14 +170,14 @@ test('chat composer and message content share measured edges across viewport wid
   await expect(page.getByText('以下是今日新闻的模拟摘要，已展示网络搜索和网页读取的过程。')).toBeVisible();
   await page.setViewportSize({ width: 1600, height: 1100 });
   await page.getByRole('button', { name: '新对话', exact: true }).click();
-  await page.locator('.mu-chat-app').screenshot({ path: 'test-results/chat-layout.png' });
+  await page.locator('.yomni-chat-app').screenshot({ path: 'test-results/chat-layout.png' });
 });
 
 test('cancelling an activity question never proceeds to the read step', async ({ page }) => {
   await page.goto('/#/components/agent-activity');
   await page.getByRole('button', { name: '取消回答', exact: true }).click();
-  await expect(page.locator('.mu-agent-activity')).toHaveAttribute('data-status', 'denied');
-  await page.locator('.mu-agent-activity-toggle').click();
+  await expect(page.locator('.yomni-agent-activity')).toHaveAttribute('data-status', 'denied');
+  await page.locator('.yomni-agent-activity-toggle').click();
   await expect(page.getByText('已取消，本次没有提供答案。', { exact: true })).toBeVisible();
   await expect(page.getByText('读取来源网页', { exact: true })).toHaveCount(0);
 });
@@ -196,8 +196,8 @@ test('activity styles preserve the waiting input and collapse only after a reply
     await expect(answer).toBeVisible();
   }
   await page.getByRole('button', { name: '提交回答', exact: true }).click();
-  await expect(page.locator('.mu-agent-activity-toggle')).toHaveAttribute('aria-expanded', 'false');
-  await page.locator('.mu-agent-activity-toggle').click();
+  await expect(page.locator('.yomni-agent-activity-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await page.locator('.yomni-agent-activity-toggle').click();
   await expect(answer).toHaveValue('先看科技新闻');
   await expect(answer).toBeDisabled();
 });
@@ -225,7 +225,7 @@ test('complete theme imports, persists and exports mode and accent', async ({ pa
   await page.reload();
   await expect(page.locator('.site-root')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'standard');
-  expect(await page.locator('.site-root').evaluate(node => getComputedStyle(node).getPropertyValue('--mu-accent').trim())).toBe('#a855f7');
+  expect(await page.locator('.site-root').evaluate(node => getComputedStyle(node).getPropertyValue('--yomni-accent').trim())).toBe('#a855f7');
   await page.locator('summary').filter({ hasText: '导入、导出与重置' }).click();
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出配置', exact: true }).click();
@@ -255,9 +255,9 @@ test('appearance preset, overrides and import survive reload', async ({ page }) 
 
 test('chat follows growing activity without pulling readers away from history', async ({ page }) => {
   await page.goto('/#/sample/chat');
-  await page.locator('.mu-prompt-input textarea').fill('请查询今日新闻。背景信息：'.repeat(160));
+  await page.locator('.yomni-prompt-input textarea').fill('请查询今日新闻。背景信息：'.repeat(160));
   await page.getByRole('button', { name: '发送消息', exact: true }).click();
-  const stage = page.locator('.mu-chat-stage');
+  const stage = page.locator('.yomni-chat-stage');
   await expect.poll(() => stage.evaluate(node => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(25);
   await stage.evaluate(node => { node.scrollTop = 0; });
   await expect.poll(() => stage.evaluate(node => node.scrollTop)).toBe(0);
@@ -285,7 +285,7 @@ test('conversation rename uses the themed dialog and preserves content on cancel
   await expect(dialog).toHaveCount(0);
   const renamed = page.getByRole('button', { name: '算术记录', exact: true });
   await expect(renamed).toBeVisible();
-  await expect(page.locator('.mu-chat-message[data-role="assistant"]')).toContainText('8');
+  await expect(page.locator('.yomni-chat-message[data-role="assistant"]')).toContainText('8');
   await renamed.click({ button: 'right' });
   await page.getByRole('menuitem', { name: '重命名', exact: true }).click();
   await dialog.getByRole('textbox', { name: '对话名称', exact: true }).fill('未保存');
@@ -320,7 +320,7 @@ test('narrow chat exposes project and conversation navigation', async ({ page })
   await expect(page.getByRole('button', { name: '4+4', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '4+4', exact: true }).click();
   await page.getByRole('button', { name: '关闭会话侧栏', exact: true }).click();
-  await expect(page.locator('.mu-chat-message[data-role="assistant"]')).toContainText('8');
+  await expect(page.locator('.yomni-chat-message[data-role="assistant"]')).toContainText('8');
   await expect(open).toHaveAttribute('aria-expanded', 'false');
   await open.click();
   await page.getByRole('button', { name: '4+4', exact: true }).focus();
@@ -333,18 +333,18 @@ test('narrow chat exposes project and conversation navigation', async ({ page })
 test('CSS tool animation follows speed while reduced motion takes priority', async ({ page }) => {
   await page.addInitScript(() => { if (!localStorage.getItem('packages/ui-appearance')) localStorage.setItem('packages/ui-appearance', JSON.stringify({ motionSpeed: 2 })); });
   await page.goto('/#/components/tools/web_search');
-  await expect(page.locator('.mu-tool-execution-detail')).toHaveCSS('animation-duration', '0.1s');
+  await expect(page.locator('.yomni-tool-execution-detail')).toHaveCSS('animation-duration', '0.1s');
   await page.getByRole('combobox', { name: '执行状态', exact: true }).click();
   await page.getByRole('option', { name: '持续等待', exact: true }).click();
-  await expect(page.locator('.mu-tool-execution-spin').first()).toHaveCSS('animation-duration', '0.5s');
+  await expect(page.locator('.yomni-tool-execution-spin').first()).toHaveCSS('animation-duration', '0.5s');
   await page.evaluate(() => localStorage.setItem('packages/ui-appearance', JSON.stringify({ motionSpeed: 2, motion: 'reduced' })));
   await page.reload();
-  await expect(page.locator('.mu-tool-execution-detail')).toHaveCSS('animation-duration', '1e-06s');
+  await expect(page.locator('.yomni-tool-execution-detail')).toHaveCSS('animation-duration', '1e-06s');
 });
 
 test('panel dock preview switches and closes tabs through shared primitives', async ({ page }) => {
   await page.goto('/#/components/panel-dock');
-  const dock = page.locator('.mu-panel-dock');
+  const dock = page.locator('.yomni-panel-dock');
   await expect(dock).toBeVisible();
   await expect(dock.getByText('交互式终端', { exact: true })).toBeVisible();
   await dock.getByRole('tab', { name: '笔记', exact: true }).click();

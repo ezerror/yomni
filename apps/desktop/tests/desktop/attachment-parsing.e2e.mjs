@@ -363,13 +363,13 @@ try {
     attachments.find((item) => item.name === "report.xlsx.bin").mimeType,
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   );
-  const activity = page.locator(".mu-agent-activity-toggle").last();
+  const activity = page.locator(".yomni-agent-activity-toggle").last();
   if ((await activity.getAttribute("aria-expanded")) === "false")
     await activity.click();
   const timeline = page.locator(".tool-timeline > summary").last();
   if ((await timeline.getAttribute("aria-expanded")) === "false")
     await timeline.click();
-  const results = page.locator(".mu-tool-execution-summary");
+  const results = page.locator(".yomni-tool-execution-summary");
   await expect(results).toHaveCount(3);
   if ((await results.last().getAttribute("aria-expanded")) === "false")
     await results.last().click();
@@ -400,11 +400,11 @@ try {
   await page.waitForTimeout(500);
   const send = page.locator(".composer-utility-menu > summary");
   await send.hover();
-  await expect(page.locator(".mu-tooltip").last()).toBeVisible();
+  await expect(page.locator(".yomni-tooltip").last()).toBeVisible();
   await page.waitForTimeout(600);
   await page.screenshot({ path: join(artifacts, "narrow-tooltip.png") });
   await page.keyboard.press("Escape");
-  await expect(page.locator(".mu-tooltip")).toHaveCount(0);
+  await expect(page.locator(".yomni-tooltip")).toHaveCount(0);
   assert.deepEqual(errors, []);
   await writeFile(
     join(artifacts, "evidence.json"),

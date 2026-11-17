@@ -158,9 +158,9 @@ export function PopoverMorph({
     anchor instanceof HTMLElement
       ? (portal ??
         anchor.closest('[role="dialog"], [role="alertdialog"]') ??
-        anchor.closest(".mu-scope") ??
+        anchor.closest(".yomni-scope") ??
         document.body)
-      : (portal ?? document.querySelector(".mu-scope") ?? document.body);
+      : (portal ?? document.querySelector(".yomni-scope") ?? document.body);
   const opensLeft =
     placement === "right-end" &&
     measured != null &&
@@ -184,7 +184,7 @@ export function PopoverMorph({
         <motion.div
           ref={attach}
           popover="manual"
-          className={`mu-popover-morph ${className ?? ""}`}
+          className={`yomni-popover-morph ${className ?? ""}`}
           style={{
             left,
             top,

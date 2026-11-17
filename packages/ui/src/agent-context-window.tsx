@@ -13,9 +13,9 @@ function ContextDigit({ digit }: { digit: number }) {
   const [position, setPosition] = useState(0);
   useEffect(() => setPosition(digit), [digit]);
   return (
-    <span className="mu-context-digit">
+    <span className="yomni-context-digit">
       <span
-        className="mu-context-digit-column"
+        className="yomni-context-digit-column"
         style={{
           transform: "translateY(-" + position + "lh)",
         }}
@@ -49,21 +49,21 @@ function ContextNumber({
     const timer = setTimeout(() => setSettledLabel(label), 500);
     return () => clearTimeout(timer);
   }, [label, reduced]);
-  if (reduced) return <span className="mu-context-number">{label}</span>;
+  if (reduced) return <span className="yomni-context-number">{label}</span>;
   return (
     <span
-      className={cx("mu-context-number", rolling && "is-rolling")}
+      className={cx("yomni-context-number", rolling && "is-rolling")}
       aria-label={label}
     >
-      <span className="mu-context-number-sizer" aria-hidden="true">
+      <span className="yomni-context-number-sizer" aria-hidden="true">
         {label}
       </span>
-      <span aria-hidden="true" className="mu-context-glyphs">
+      <span aria-hidden="true" className="yomni-context-glyphs">
         {[...label].map((char, index) =>
           /\d/.test(char) ? (
             <ContextDigit key={label.length - index} digit={Number(char)} />
           ) : (
-            <span className="mu-context-symbol" key={label.length - index}>
+            <span className="yomni-context-symbol" key={label.length - index}>
               {char}
             </span>
           ),
@@ -122,11 +122,11 @@ export function AgentContextWindow({
       detail: t("含推理，不重复计数", "Includes reasoning once"),
       value: data.output,
     },
-  ].map((part) => ({ ...part, color: `var(--mu-context-${part.id})` }));
+  ].map((part) => ({ ...part, color: `var(--yomni-context-${part.id})` }));
   const parts = composition
     ? composition.groups.map((group) => ({
         ...group,
-        color: `var(--mu-context-source-${group.id})`,
+        color: `var(--yomni-context-source-${group.id})`,
         detail: "",
       }))
     : fallbackParts;
@@ -134,7 +134,7 @@ export function AgentContextWindow({
     ? composition.detail.map((part) => ({
         ...part,
         detail: "",
-        color: `var(--mu-context-source-${part.group})`,
+        color: `var(--yomni-context-source-${part.group})`,
       }))
     : parts;
   const denominator = Math.max(data.total, data.budget, 1);
@@ -163,7 +163,7 @@ export function AgentContextWindow({
   return (
     <div
       className={cx(
-        "mu-context-window",
+        "yomni-context-window",
         expanded && "is-expanded",
         warning && "is-warning",
         compacting && "is-compacting",
@@ -173,20 +173,20 @@ export function AgentContextWindow({
     >
       <button
         type="button"
-        className="mu-context-head"
+        className="yomni-context-head"
         aria-expanded={expanded}
         aria-controls={detailId}
         onClick={toggle}
       >
-        <span className="mu-context-heading">
-          <span className="mu-context-name">
+        <span className="yomni-context-heading">
+          <span className="yomni-context-name">
             {t("上下文窗口", "Context window")}
             <ChevronRight size={12} aria-hidden="true" />
           </span>
-          <span className="mu-context-model">{model}</span>
+          <span className="yomni-context-model">{model}</span>
         </span>
-        <span className="mu-context-reading">
-          <span className="mu-context-used">
+        <span className="yomni-context-reading">
+          <span className="yomni-context-used">
             {data.estimated && "≈"}
             <ContextNumber value={data.total} compact />
             <span>
@@ -199,7 +199,7 @@ export function AgentContextWindow({
                 : t("预算未知", "Unknown budget")}
             </span>
           </span>
-          <span className="mu-context-percent">
+          <span className="yomni-context-percent">
             {data.budget > 0 ? (
               <>
                 <ContextNumber value={percent} decimal={!!composition} />
@@ -211,9 +211,9 @@ export function AgentContextWindow({
           </span>
         </span>
       </button>
-      <div className="mu-context-bar-wrap">
+      <div className="yomni-context-bar-wrap">
         <div
-          className="mu-context-bar"
+          className="yomni-context-bar"
           role="progressbar"
           aria-label={t("上下文占用", "Context usage")}
           aria-valuemin={0}
@@ -231,7 +231,7 @@ export function AgentContextWindow({
               ref={(node) => {
                 bars.current[part.id] = node;
               }}
-              className={`mu-context-segment mu-context-part-${part.id}`}
+              className={`yomni-context-segment yomni-context-part-${part.id}`}
               style={{
                 flexGrow: part.value / denominator,
                 background: part.color,
@@ -239,21 +239,21 @@ export function AgentContextWindow({
             />
           ))}
           <span
-            className="mu-context-free"
+            className="yomni-context-free"
             style={{
               flexGrow: Math.max(0, data.budget - data.total) / denominator,
             }}
           />
         </div>
         {data.budget > 0 && (
-          <span className="mu-context-limit">
+          <span className="yomni-context-limit">
             {t("有效预算上限", "Input budget limit")}
           </span>
         )}
       </div>
       {composition && (
         <ul
-          className="mu-context-summary"
+          className="yomni-context-summary"
           aria-label={t("上下文来源占比", "Context composition")}
         >
           {composition.groups.map((group) => (
@@ -262,12 +262,12 @@ export function AgentContextWindow({
                 ref={(node) => {
                   dots.current[group.id] = node;
                 }}
-                className="mu-context-dot"
-                style={{ background: `var(--mu-context-source-${group.id})` }}
+                className="yomni-context-dot"
+                style={{ background: `var(--yomni-context-source-${group.id})` }}
                 aria-hidden="true"
               />
               <span>{group.label}</span>
-              <span className="mu-context-summary-percent">
+              <span className="yomni-context-summary-percent">
                 {group.percent === undefined
                   ? "—"
                   : `${group.percent.toFixed(1)}%`}
@@ -277,7 +277,7 @@ export function AgentContextWindow({
         </ul>
       )}
       {!composition && (
-        <div className="mu-context-source-caption">
+        <div className="yomni-context-source-caption">
           {t(
             "此请求未记录来源明细",
             "Source breakdown unavailable for this request",
@@ -285,36 +285,36 @@ export function AgentContextWindow({
         </div>
       )}
       <div
-        className="mu-context-details"
+        className="yomni-context-details"
         id={detailId}
         inert={!expanded}
         aria-hidden={!expanded}
       >
         <div>
           {composition && (
-            <div className="mu-context-source-caption">
+            <div className="yomni-context-source-caption">
               {t(
                 "分类为估算，占比以有效预算为分母",
                 "Estimated categories, percentages of the input budget",
               )}
             </div>
           )}
-          <ul className="mu-context-list">
+          <ul className="yomni-context-list">
             {detailParts.map((part) => (
-              <li key={part.id} className="mu-context-row">
+              <li key={part.id} className="yomni-context-row">
                 <span
                   ref={(node) => {
                     if (!composition) dots.current[part.id] = node;
                   }}
-                  className="mu-context-dot"
+                  className="yomni-context-dot"
                   style={{ background: part.color }}
                   aria-hidden="true"
                 />
-                <span className="mu-context-label">
+                <span className="yomni-context-label">
                   <b>{part.label}</b>
                   <span>{part.detail}</span>
                 </span>
-                <span className="mu-context-tokens">
+                <span className="yomni-context-tokens">
                   <ContextNumber value={part.value} />
                   {composition && data.budget > 0 && (
                     <small>
@@ -326,7 +326,7 @@ export function AgentContextWindow({
             ))}
           </ul>
           {data.cache !== undefined && (
-            <div className="mu-context-cache-rate">
+            <div className="yomni-context-cache-rate">
               <span>{t("输入缓存命中率", "Input cache hit rate")}</span>
               <span>
                 {(data.input > 0 ? (data.cache / data.input) * 100 : 0).toFixed(
@@ -336,7 +336,7 @@ export function AgentContextWindow({
               </span>
             </div>
           )}
-          <p className="mu-context-note">
+          <p className="yomni-context-note">
             {t(
               "以最近一次请求为准，缓存已计入输入。预算已预留输出空间；超出输入预算时由执行器按需压缩。",
               "Latest request counts. Cache is included in input. The budget reserves output space; the executor compacts when input exceeds its budget.",
@@ -346,14 +346,14 @@ export function AgentContextWindow({
       </div>
       <div
         className={cx(
-          "mu-context-footer-reveal",
+          "yomni-context-footer-reveal",
           (expanded || warning || compacting) && "is-visible",
         )}
         inert={!(expanded || warning || compacting)}
         aria-hidden={!(expanded || warning || compacting)}
       >
-        <div className="mu-context-footer-clip">
-          <div className="mu-context-footer">
+        <div className="yomni-context-footer-clip">
+          <div className="yomni-context-footer">
             <span>
               {data.budget <= 0 ? (
                 t("未提供预算", "Budget unavailable")
@@ -368,7 +368,7 @@ export function AgentContextWindow({
                 </>
               )}
             </span>
-            <span className="mu-context-status" role="status">
+            <span className="yomni-context-status" role="status">
               {compacting ? (
                 <>
                   <LoaderCircle size={12} aria-hidden="true" />

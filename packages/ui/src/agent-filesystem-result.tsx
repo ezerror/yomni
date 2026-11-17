@@ -22,12 +22,12 @@ export function AgentFilesystemResult({
   if (!record(value)) return <AgentDataResult value={value} zh={zh} />;
   const path = text(value.path);
   const caption = path && (
-    <div className="mu-filesystem-path">
+    <div className="yomni-filesystem-path">
       <AgentResultLink href={href(path)}>{path}</AgentResultLink>
     </div>
   );
   const notice = value.hasMore === true && (
-    <small className="mu-filesystem-notice">
+    <small className="yomni-filesystem-notice">
       {zh
         ? "仅展示本次读取的内容，还有更多结果"
         : "This page is partial; more results are available"}
@@ -35,9 +35,9 @@ export function AgentFilesystemResult({
   );
   if (Array.isArray(value.entries))
     return (
-      <section className="mu-filesystem-result mu-result-compact-output">
+      <section className="yomni-filesystem-result yomni-result-compact-output">
         {caption}
-        <div className="mu-result-directory-list">
+        <div className="yomni-result-directory-list">
           {value.entries.map((entry, index) => {
             const item = record(entry)
               ? entry
@@ -70,7 +70,7 @@ export function AgentFilesystemResult({
           })}
         </div>
         {!value.entries.length && (
-          <small className="mu-filesystem-notice">
+          <small className="yomni-filesystem-notice">
             {zh ? "目录为空" : "Empty directory"}
           </small>
         )}
@@ -81,16 +81,16 @@ export function AgentFilesystemResult({
     const width = value.originalWidth ?? value.width;
     const height = value.originalHeight ?? value.height;
     return (
-      <section className="mu-filesystem-result mu-filesystem-image-meta">
+      <section className="yomni-filesystem-result yomni-filesystem-image-meta">
         {caption}
-        <small className="mu-filesystem-notice">
+        <small className="yomni-filesystem-notice">
           {path.split(".").at(-1)?.toUpperCase()}
           {typeof width === "number" &&
             typeof height === "number" &&
             ` · ${width} × ${height}`}
         </small>
         {typeof value.warning === "string" && (
-          <small className="mu-filesystem-notice">{text(value.warning)}</small>
+          <small className="yomni-filesystem-notice">{text(value.warning)}</small>
         )}
       </section>
     );
@@ -112,9 +112,9 @@ export function AgentFilesystemResult({
       );
     const showNumbers = numbered || typeof value.startLine === "number";
     return (
-      <section className="mu-filesystem-result mu-result-compact-output">
+      <section className="yomni-filesystem-result yomni-result-compact-output">
         {caption}
-        <div className="mu-filesystem-notice">
+        <div className="yomni-filesystem-notice">
           {typeof value.encoding === "string" && (
             <span>{text(value.encoding).toUpperCase()}</span>
           )}
@@ -126,12 +126,12 @@ export function AgentFilesystemResult({
           )}
         </div>
         {lines.length ? (
-          <pre className="mu-filesystem-source mu-result-source-content">
+          <pre className="yomni-filesystem-source yomni-result-source-content">
             {lines.map((line, index) => (
-              <span className="mu-filesystem-source-line" key={index}>
+              <span className="yomni-filesystem-source-line" key={index}>
                 {showNumbers && (
                   <span
-                    className="mu-filesystem-line-number"
+                    className="yomni-filesystem-line-number"
                     aria-hidden="true"
                   >
                     {start + index}
@@ -145,7 +145,7 @@ export function AgentFilesystemResult({
             ))}
           </pre>
         ) : (
-          <small className="mu-filesystem-notice">
+          <small className="yomni-filesystem-notice">
             {zh ? "文件内容为空" : "Empty file"}
           </small>
         )}

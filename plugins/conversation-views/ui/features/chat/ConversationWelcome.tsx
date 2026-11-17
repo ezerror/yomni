@@ -89,7 +89,7 @@ export function ConversationWelcome({
             key={`${draftId}:${heroItems[0]!.id}`}
             item={heroItems[0]!}
             draftId={draftId}
-            fallback={<span className="mu-chat-empty-icon">{icon}</span>}
+            fallback={<span className="yomni-chat-empty-icon">{icon}</span>}
           />
         ) : undefined
       }

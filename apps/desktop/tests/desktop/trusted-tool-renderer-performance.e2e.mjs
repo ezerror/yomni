@@ -110,7 +110,7 @@ try {
     await page.evaluate(() => new Promise(requestAnimationFrame));
     return Math.round(performance.now() - started);
   };
-  const firstLoadMs = await show(1, ".mu-tool-execution");
+  const firstLoadMs = await show(1, ".yomni-tool-execution");
   const moduleLoadMs = await page.evaluate(() =>
     Object.fromEntries(
       ["fetch", "ui", "module"].map((phase) => [
@@ -122,14 +122,14 @@ try {
       ]),
     ),
   );
-  const coldHundredMs = await show(100, ".mu-tool-execution");
+  const coldHundredMs = await show(100, ".yomni-tool-execution");
   const warmHundredMs = [];
   for (let repeat = 0; repeat < 3; repeat++) {
-    await show(1, ".mu-tool-execution");
-    warmHundredMs.push(await show(100, ".mu-tool-execution"));
+    await show(1, ".yomni-tool-execution");
+    warmHundredMs.push(await show(100, ".yomni-tool-execution"));
   }
   const pluginHeapBefore = await heap();
-  const threeHundredMs = await show(300, ".mu-tool-execution");
+  const threeHundredMs = await show(300, ".yomni-tool-execution");
   const moduleLoads = await page.evaluate(
     () => performance.getEntriesByName("yomni:trusted-renderer:module").length,
   );

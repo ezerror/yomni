@@ -266,7 +266,7 @@ try {
       "用量统计",
     ]);
   await capture("reference-layout-dark");
-  await page.locator(".mu-settings-page").getByRole("combobox").nth(1).click();
+  await page.locator(".yomni-settings-page").getByRole("combobox").nth(1).click();
   await page.getByRole("option", { name: "English", exact: true }).click();
   await expect(page.locator(".composer textarea")).toBeVisible({
     timeout: 30000,

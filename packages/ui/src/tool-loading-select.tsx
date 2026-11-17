@@ -20,7 +20,7 @@ export function ToolLoadingSelect({
   return (
     <Select
       label={label}
-      className="mu-tool-loading-select"
+      className="yomni-tool-loading-select"
       value={value}
       width="compact"
       disabled={disabled}

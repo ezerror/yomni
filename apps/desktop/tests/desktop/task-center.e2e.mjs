@@ -16,7 +16,7 @@ await writeFile(
   `
 import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{UiProvider,TaskCenter}from'../../packages/ui/dist/index.js';import'../../packages/ui/dist/styles.css';
 const initial=[{id:'secret-task-1',owner:'secret-plugin-id',sourceLabel:'语音输入',title:'下载语音模型',status:'running',binding:{projectId:'secret-project',sessionId:'secret-uuid'},projectLabel:'工作项目',sessionLabel:'语音笔记',cancellable:true,progress:{completed:134217728,total:268435456,unit:'bytes',message:'下载模型 · model.onnx'}},{id:'task-2',owner:'second-secret-plugin',sourceLabel:'知识库',title:'同步知识库',status:'running',binding:{},progress:{completed:1048576,unit:'bytes',message:'接收文件'}},{id:'done',owner:'secret-plugin-id',sourceLabel:'语音输入',title:'检查语音环境',status:'succeeded',binding:{},resultAvailable:true},{id:'failure',owner:'secret-plugin-id',sourceLabel:'语音输入',title:'安装失败',status:'failed',binding:{},error:{message:'RemoteHostError secret-stack'}}];
-function App(){const[tasks,setTasks]=useState(initial),[theme,setTheme]=useState('dark');return<UiProvider theme={theme}><main style={{height:'100vh',background:'var(--mu-page)',color:'var(--mu-ink)'}}><button onClick={()=>setTheme(t=>t==='dark'?'light':'dark')}>Theme</button><button onClick={()=>setTasks(ts=>ts.map(t=>t.id==='secret-task-1'?{...t,progress:{...t.progress,completed:201326592}}:t))}>Advance</button><button onClick={()=>setTasks(ts=>ts.filter(t=>t.id!=='task-2'))}>Single</button><div style={{position:'absolute',left:8,bottom:20}}><TaskCenter tasks={tasks} onCancel={id=>{window.cancelled=id;setTasks(ts=>ts.map(t=>t.id===id?{...t,status:'cancelling'}:t))}} onDismiss={id=>setTasks(ts=>ts.filter(t=>t.id!==id))} onResult={async id=>({message:'准备完成'})}/></div></main></UiProvider>}createRoot(document.getElementById('root')).render(<App/>);document.body.style.margin='0';`,
+function App(){const[tasks,setTasks]=useState(initial),[theme,setTheme]=useState('dark');return<UiProvider theme={theme}><main style={{height:'100vh',background:'var(--yomni-page)',color:'var(--yomni-ink)'}}><button onClick={()=>setTheme(t=>t==='dark'?'light':'dark')}>Theme</button><button onClick={()=>setTasks(ts=>ts.map(t=>t.id==='secret-task-1'?{...t,progress:{...t.progress,completed:201326592}}:t))}>Advance</button><button onClick={()=>setTasks(ts=>ts.filter(t=>t.id!=='task-2'))}>Single</button><div style={{position:'absolute',left:8,bottom:20}}><TaskCenter tasks={tasks} onCancel={id=>{window.cancelled=id;setTasks(ts=>ts.map(t=>t.id===id?{...t,status:'cancelling'}:t))}} onDismiss={id=>setTasks(ts=>ts.filter(t=>t.id!==id))} onResult={async id=>({message:'准备完成'})}/></div></main></UiProvider>}createRoot(document.getElementById('root')).render(<App/>);document.body.style.margin='0';`,
 );
 await build({
   entryPoints: [resolve(directory, "fixture.tsx")],
@@ -97,7 +97,7 @@ try {
   await popup.getByRole("button", { name: "筛选任务", exact: true }).click();
   await popup.getByRole("combobox", { name: "状态", exact: true }).click();
   assert.equal(
-    await page.locator(".mu-select-content").evaluate((menu) => {
+    await page.locator(".yomni-select-content").evaluate((menu) => {
       const panel = document.querySelector(".yomni-task-center");
       return (
         Number(getComputedStyle(menu).zIndex) >
@@ -192,7 +192,7 @@ try {
   );
   await page.screenshot({ path: resolve(directory, "narrow.png") });
   await popup.getByRole("combobox", { name: "状态", exact: true }).click();
-  const narrowMenu = page.locator(".mu-select-content");
+  const narrowMenu = page.locator(".yomni-select-content");
   await expect(narrowMenu).toBeVisible();
   assert.equal(
     await narrowMenu.evaluate(

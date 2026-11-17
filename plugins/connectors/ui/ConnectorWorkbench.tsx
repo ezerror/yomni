@@ -11,7 +11,7 @@ export function ConnectorWorkbench({
 }) {
   const { i18n } = useTranslation("core");
   return (
-    <UiProvider className="connectors-workbench desktop-settings-ui mu-settings-codex">
+    <UiProvider className="connectors-workbench desktop-settings-ui yomni-settings-codex">
       <main
         aria-label={i18n.language.startsWith("zh") ? "连接器" : "Connectors"}
       >

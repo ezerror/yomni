@@ -293,7 +293,7 @@ export async function startDesktop({
       const document = new Proxy(realDocument, {get(target,key){
         if(key==='querySelector') return selector=>roots.map(r=>r.querySelector(selector)).find(Boolean)??null;
         if(key==='querySelectorAll') return selector=>roots.flatMap(r=>Array.from(r.querySelectorAll(selector)));
-        if(key==='body') return root.querySelector('.mu-scope');
+        if(key==='body') return root.querySelector('.yomni-scope');
         const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;
       }});
       return await (${source});
@@ -372,7 +372,7 @@ export async function startDesktop({
     }, mode);
     await expect
       .poll(() =>
-        evaluate("document.querySelector('.mu-scope')?.dataset.theme"),
+        evaluate("document.querySelector('.yomni-scope')?.dataset.theme"),
       )
       .toBe(mode);
   };

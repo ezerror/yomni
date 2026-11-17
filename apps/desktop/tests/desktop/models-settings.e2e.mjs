@@ -105,17 +105,17 @@ try {
     page.locator(".model-catalog-section, .model-default-picker"),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "添加 AI 服务", exact: true }).click();
-  await expect(page.locator(".mu-model-card")).toHaveCount(0);
+  await expect(page.locator(".yomni-model-card")).toHaveCount(0);
   const serviceSelect = page.getByRole("combobox", {
     name: "服务",
     exact: true,
   });
-  await expect(serviceSelect.locator("img.mu-model-brand-icon")).toHaveCount(1);
+  await expect(serviceSelect.locator("img.yomni-model-brand-icon")).toHaveCount(1);
   await serviceSelect.click();
   await expect(
     page
       .getByRole("option", { name: "DeepSeek", exact: true })
-      .locator("img.mu-model-brand-icon"),
+      .locator("img.yomni-model-brand-icon"),
   ).toHaveCount(1);
   await capture(page, "chat-provider-menu-light.png");
   await page.getByRole("option", { name: "DeepSeek", exact: true }).click();
@@ -123,14 +123,14 @@ try {
   await page.getByRole("button", { name: "取消", exact: true }).click();
   async function edit() {
     await page
-      .locator(".api-profile-list .mu-manage-item")
+      .locator(".api-profile-list .yomni-manage-item")
       .filter({ hasText: "Local test service" })
       .getByRole("button", { name: "编辑", exact: true })
       .click();
     await expect(page.getByRole("dialog", { name: /AI 服务/ })).toBeVisible();
   }
   await edit();
-  await expect(page.locator(".mu-model-card")).toHaveCount(2);
+  await expect(page.locator(".yomni-model-card")).toHaveCount(2);
   await page.getByLabel("API 密钥", { exact: true }).fill("test-only-key");
   await expect(
     page.getByRole("switch", { name: "new-chat", exact: true }),
@@ -140,21 +140,21 @@ try {
   ).toHaveCount(0);
   expect(
     await page
-      .locator('[data-model-id="another-chat"] .mu-model-card-title')
+      .locator('[data-model-id="another-chat"] .yomni-model-card-title')
       .evaluate((el) => getComputedStyle(el).cursor),
   ).toBe("pointer");
   expect(await readProfile()).toEqual(before);
   await page.getByRole("switch", { name: "new-chat", exact: true }).click();
   await page.getByLabel("显示别名（不改变请求中的模型 ID）").fill("我的新模型");
   await page
-    .locator(".mu-model-card")
+    .locator(".yomni-model-card")
     .filter({
       has: page.getByRole("switch", { name: "new-chat", exact: true }),
     })
     .getByRole("button", { name: "测试此模型", exact: true })
     .click();
   await expect(page.getByRole("status")).toContainText("调用成功");
-  await page.locator(".mu-dialog-body").evaluate((el) => {
+  await page.locator(".yomni-dialog-body").evaluate((el) => {
     el.scrollTop = 0;
   });
   await page.evaluate(() =>
@@ -245,7 +245,7 @@ try {
   await page.getByRole("button", { name: "可用变量", exact: true }).click();
   await expect
     .poll(() =>
-      page.locator(".mu-variable-popover").evaluate((popover) => {
+      page.locator(".yomni-variable-popover").evaluate((popover) => {
         const rect = popover.getBoundingClientRect();
         return (
           rect.left >= 0 &&
@@ -258,7 +258,7 @@ try {
     .toBe(true);
   await capture(page, "chat-header-variables-light.png");
   await page
-    .locator(".mu-variable-popover")
+    .locator(".yomni-variable-popover")
     .getByRole("button", { name: /session_id/ })
     .click();
   await expect(
@@ -306,8 +306,8 @@ try {
   );
   await capture(page, "chat-services-dark.png");
   await edit();
-  await page.locator('[data-model-id="new-chat"] .mu-model-card-title').click();
-  await page.locator(".mu-dialog-body").evaluate((el) => {
+  await page.locator('[data-model-id="new-chat"] .yomni-model-card-title').click();
+  await page.locator(".yomni-dialog-body").evaluate((el) => {
     el.scrollTop = 0;
   });
   await page.evaluate(() =>
@@ -319,7 +319,7 @@ try {
     ),
   );
   await capture(page, "service-redesign-dark.png");
-  const details = page.locator(".mu-model-card-details");
+  const details = page.locator(".yomni-model-card-details");
 
   await expect(
     details.getByRole("combobox", { name: "默认思考强度", exact: true }),
@@ -331,7 +331,7 @@ try {
   await expect(effort).toHaveAttribute("aria-pressed", "true");
   const low = details.getByRole("button", { name: "低", exact: true });
   const medium = details.getByRole("button", { name: "中", exact: true });
-  await details.locator(".mu-reasoning-effort").scrollIntoViewIfNeeded();
+  await details.locator(".yomni-reasoning-effort").scrollIntoViewIfNeeded();
   const start = await low.boundingBox();
   const end = await effort.boundingBox();
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
@@ -365,7 +365,7 @@ try {
     .evaluate((root) =>
       [
         ...root.querySelectorAll(
-          "input, .mu-select-trigger, .service-model-pane",
+          "input, .yomni-select-trigger, .service-model-pane",
         ),
       ].some((el) => {
         const r = el.getBoundingClientRect();
@@ -408,7 +408,7 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(
     await page
-      .locator(".mu-switch")
+      .locator(".yomni-switch")
       .first()
       .evaluate((el) =>
         Math.max(

@@ -111,8 +111,8 @@ function App(){
 }
 const theme=new URLSearchParams(location.search).get("theme")==="dark"?"dark":"light";
 createRoot(document.getElementById("root")).render(<React.StrictMode><I18nextProvider i18n={i18next}>
-  <ApplicationPlatformProvider platform={platform}><UiProvider theme={theme} locale="en" density="compact" className="mu-settings-codex"
-    style={{padding:16,minHeight:"100vh",background:"var(--mu-page)",display:"grid",placeItems:"center"}}><App/></UiProvider></ApplicationPlatformProvider>
+  <ApplicationPlatformProvider platform={platform}><UiProvider theme={theme} locale="en" density="compact" className="yomni-settings-codex"
+    style={{padding:16,minHeight:"100vh",background:"var(--yomni-page)",display:"grid",placeItems:"center"}}><App/></UiProvider></ApplicationPlatformProvider>
 </I18nextProvider></React.StrictMode>);
 `;
 const fixture = await build({
@@ -348,7 +348,7 @@ try {
       await expect(trigger).toHaveText("Yomni");
       await expect(trigger).toBeDisabled();
       assert.ok(
-        !(await page.locator(".mu-welcome-context").innerText()).includes(
+        !(await page.locator(".yomni-welcome-context").innerText()).includes(
           "Research revised",
         ),
       );

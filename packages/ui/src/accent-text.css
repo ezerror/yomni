@@ -1,11 +1,11 @@
 /* Codex app-theme dark textAccent: sRGB mix with white, rounded per channel.
    Its normalized contrast is c/100 + (c-60)/60*.7, doubled above .6.
    Yomni uses Codex's default dark contrast (60), overridable as a scoped token. */
-:where(.mu-scope, .mu-file-reference, .mu-web-reference) {
-  --mu-accent-contrast-normalized: calc(var(--mu-accent-contrast, 60) / 100 + (var(--mu-accent-contrast, 60) - 60) / 60 * .7);
-  --mu-accent-contrast-effective: calc(var(--mu-accent-contrast-normalized) + max(0, var(--mu-accent-contrast-normalized) - .6));
-  --mu-accent-text-white: clamp(0%, calc((.3 + var(--mu-accent-contrast-effective) * .15) * 100%), 100%);
-  --mu-accent-text-dark: rgb(from color-mix(in srgb, var(--mu-accent), white var(--mu-accent-text-white)) round(nearest, r, 1) round(nearest, g, 1) round(nearest, b, 1));
-  --mu-accent-text: light-dark(var(--mu-accent), var(--mu-accent-text-dark));
-  --mu-reference-color: color-mix(in srgb, var(--mu-accent-text) 80%, var(--mu-ink) 20%);
+:where(.yomni-scope, .yomni-file-reference, .yomni-web-reference) {
+  --yomni-accent-contrast-normalized: calc(var(--yomni-accent-contrast, 60) / 100 + (var(--yomni-accent-contrast, 60) - 60) / 60 * .7);
+  --yomni-accent-contrast-effective: calc(var(--yomni-accent-contrast-normalized) + max(0, var(--yomni-accent-contrast-normalized) - .6));
+  --yomni-accent-text-white: clamp(0%, calc((.3 + var(--yomni-accent-contrast-effective) * .15) * 100%), 100%);
+  --yomni-accent-text-dark: rgb(from color-mix(in srgb, var(--yomni-accent), white var(--yomni-accent-text-white)) round(nearest, r, 1) round(nearest, g, 1) round(nearest, b, 1));
+  --yomni-accent-text: light-dark(var(--yomni-accent), var(--yomni-accent-text-dark));
+  --yomni-reference-color: color-mix(in srgb, var(--yomni-accent-text) 80%, var(--yomni-ink) 20%);
 }

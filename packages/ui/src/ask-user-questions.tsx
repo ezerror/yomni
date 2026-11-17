@@ -33,7 +33,7 @@ export const AskUserQuestions = forwardRef<
       }
     : undefined;
   return (
-    <div className={`mu-reference-ask ${theme}`}>
+    <div className={`yomni-reference-ask ${theme}`}>
       <Original
         labels={labels}
         skipLabel={locale.startsWith("zh") ? "跳过" : "Skip"}

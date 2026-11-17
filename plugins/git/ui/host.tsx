@@ -25,9 +25,9 @@ export default function ReviewPanel(props: React.ComponentProps<typeof App>) {
     ["page", "card", "control", "ink", "muted", "line", "soft"] as const
   )
     .filter((key) => colors?.[key])
-    .map((key) => `--mu-${key}:${colors![key]};`)
+    .map((key) => `--yomni-${key}:${colors![key]};`)
     .join("");
-  const variables = `:host { color-scheme:${props.snapshot.theme?.mode ?? "light"}; ${palette} ${props.snapshot.theme?.accent ? `--mu-accent:${props.snapshot.theme.accent};` : ""} }`;
+  const variables = `:host { color-scheme:${props.snapshot.theme?.mode ?? "light"}; ${palette} ${props.snapshot.theme?.accent ? `--yomni-accent:${props.snapshot.theme.accent};` : ""} }`;
   return (
     <>
       <style>

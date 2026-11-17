@@ -1,12 +1,12 @@
 .yomni-wf,
 .yomni-wf-workbench,
 .yomni-wf-side-panel {
-  --wf-line: var(--mu-line);
-  --wf-muted: var(--mu-muted);
-  --wf-canvas: color-mix(in srgb, var(--mu-page) 96%, var(--mu-ink));
-  --wf-card: var(--mu-page);
-  --wf-edge: color-mix(in srgb, var(--mu-ink) 44%, var(--mu-page));
-  color: var(--mu-ink);
+  --wf-line: var(--yomni-line);
+  --wf-muted: var(--yomni-muted);
+  --wf-canvas: color-mix(in srgb, var(--yomni-page) 96%, var(--yomni-ink));
+  --wf-card: var(--yomni-page);
+  --wf-edge: color-mix(in srgb, var(--yomni-ink) 44%, var(--yomni-page));
+  color: var(--yomni-ink);
   font: inherit;
   min-width: 0;
 }
@@ -53,7 +53,7 @@
 }
 .yomni-wf .react-flow__edge.selected .react-flow__edge-path,
 .yomni-wf .react-flow__edge:hover .react-flow__edge-path {
-  stroke: var(--mu-ink);
+  stroke: var(--yomni-ink);
   stroke-width: 2;
 }
 .yomni-wf .react-flow__edge-text {
@@ -79,7 +79,7 @@
   border-color: var(--wf-edge);
 }
 .yomni-wf-node.selected {
-  border-color: var(--mu-ink);
+  border-color: var(--yomni-ink);
 }
 .yomni-wf-node-heading {
   display: flex;
@@ -117,7 +117,7 @@
   font-size: 10px;
   white-space: nowrap;
 }
-.yomni-wf-node-head-actions .mu-menu-trigger {
+.yomni-wf-node-head-actions .yomni-menu-trigger {
   width: 24px;
   height: 24px;
   min-width: 24px;
@@ -154,7 +154,7 @@
   overflow-wrap: anywhere;
 }
 .yomni-wf-node-command {
-  font-family: var(--mu-font-mono);
+  font-family: var(--yomni-font-mono);
 }
 .yomni-wf-node-footer {
   display: flex;
@@ -231,7 +231,7 @@
   inset: -7px;
 }
 .yomni-wf .react-flow__handle:hover {
-  background: var(--mu-ink);
+  background: var(--yomni-ink);
 }
 .yomni-wf-canvas-actions,
 .yomni-wf-canvas-zoom {
@@ -252,7 +252,7 @@
   bottom: 10px;
   left: 10px;
 }
-.yomni-wf .mu-button.mu-icon-button {
+.yomni-wf .yomni-button.yomni-icon-button {
   width: 26px;
   height: 26px;
   min-height: 26px;
@@ -298,7 +298,7 @@
   gap: 3px;
   margin-top: 8px;
 }
-.yomni-wf-catalog-item.mu-button {
+.yomni-wf-catalog-item.yomni-button {
   justify-content: flex-start;
   height: auto;
   min-height: 44px;
@@ -370,8 +370,8 @@
   min-width: 0;
 }
 .yomni-wf-editor-content > *,
-.yomni-wf-editor .mu-input-field,
-.yomni-wf-editor .mu-choice-field {
+.yomni-wf-editor .yomni-input-field,
+.yomni-wf-editor .yomni-choice-field {
   min-width: 0;
   max-width: 100%;
 }
@@ -379,20 +379,20 @@
   padding: 10px 14px;
   border-top: 1px solid var(--wf-line);
 }
-.yomni-wf-editor .mu-input-label,
-.yomni-wf-editor .mu-choice-field > label,
+.yomni-wf-editor .yomni-input-label,
+.yomni-wf-editor .yomni-choice-field > label,
 .yomni-wf-field > span {
   font-size: 11px;
   color: var(--wf-muted);
   font-weight: 400;
 }
-.yomni-wf-editor .mu-input-shell,
-.yomni-wf-editor .mu-choice-trigger,
-.yomni-wf .mu-select-trigger {
+.yomni-wf-editor .yomni-input-shell,
+.yomni-wf-editor .yomni-choice-trigger,
+.yomni-wf .yomni-select-trigger {
   min-height: 30px;
   font-size: 12px;
 }
-.yomni-wf-editor .mu-input:not(textarea) {
+.yomni-wf-editor .yomni-input:not(textarea) {
   min-height: 28px;
   font-size: 12px;
 }
@@ -400,10 +400,10 @@
   font-size: 12px;
   line-height: 1.6;
 }
-.yomni-wf-editor .mu-input:focus-visible,
-.yomni-wf-editor .mu-input-shell:focus-within,
-.yomni-wf-editor .mu-choice-trigger:focus-within,
-.yomni-wf-editor .mu-choice-trigger:hover {
+.yomni-wf-editor .yomni-input:focus-visible,
+.yomni-wf-editor .yomni-input-shell:focus-within,
+.yomni-wf-editor .yomni-choice-trigger:focus-within,
+.yomni-wf-editor .yomni-choice-trigger:hover {
   border-color: var(--wf-edge);
 }
 .yomni-wf-field {
@@ -412,7 +412,7 @@
   gap: 6px;
   min-width: 0;
 }
-.yomni-wf-field .mu-select-trigger {
+.yomni-wf-field .yomni-select-trigger {
   width: 100%;
 }
 .yomni-wf-script-settings,
@@ -440,7 +440,7 @@
 .yomni-wf-condition-case-head strong {
   font-weight: 500;
 }
-.yomni-wf-condition-settings .mu-tabs-nav {
+.yomni-wf-condition-settings .yomni-tabs-nav {
   margin-bottom: 0;
 }
 .yomni-wf-condition-last-run time {
@@ -469,7 +469,7 @@
 .yomni-wf-condition-last-run pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-family: var(--mu-font-mono);
+  font-family: var(--yomni-font-mono);
   font-size: 11px;
 }
 .yomni-wf-editor-section code {
@@ -477,7 +477,7 @@
 }
 .yomni-wf-editor-error,
 .yomni-wf-validation-error {
-  color: var(--mu-danger);
+  color: var(--yomni-danger);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -486,10 +486,10 @@
   font-size: 12px;
 }
 .yomni-wf-state-failed {
-  color: var(--mu-danger);
+  color: var(--yomni-danger);
 }
 .yomni-wf-state-completed {
-  color: var(--mu-success);
+  color: var(--yomni-success);
 }
 .yomni-wf-actions {
   display: flex;
@@ -507,7 +507,7 @@
   gap: 10px;
   padding-block: 12px;
 }
-.yomni-wf-feedback > .mu-input-field {
+.yomni-wf-feedback > .yomni-input-field {
   width: 100%;
 }
 .yomni-wf-review-heading {

@@ -23,7 +23,7 @@ export function AgentFileChange({
   const applied = value.status === "applied";
   const hasReview = (value.files ?? [value]).some((file) => typeof file.before === "string" && typeof file.after === "string");
   return (
-    <section className="mu-agent-tool-view mu-filesystem-changes">
+    <section className="yomni-agent-tool-view yomni-filesystem-changes">
       {!applied && hasReview && (
         <small>
           {t(
@@ -33,9 +33,9 @@ export function AgentFileChange({
         </small>
       )}
       {(value.files ?? [value]).map((file, index) => (
-        <section className="mu-agent-tool-view" key={`${file.path}:${index}`}>
+        <section className="yomni-agent-tool-view" key={`${file.path}:${index}`}>
           {file.path && (
-            <div className="mu-filesystem-change-path" data-applied={applied}>
+            <div className="yomni-filesystem-change-path" data-applied={applied}>
               <FileTypeIcon path={file.path} />{" "}
               {file.path}
             </div>

@@ -266,7 +266,7 @@ function PetSettings() {
     <UiProvider
       theme={snapshot?.theme?.mode ?? "system"}
       locale={zh ? "zh-CN" : "en"}
-      className="pets-settings mu-settings-codex"
+      className="pets-settings yomni-settings-codex"
     >
       <SettingsPage
         title={t("桌面宠物", "Desktop pets")}

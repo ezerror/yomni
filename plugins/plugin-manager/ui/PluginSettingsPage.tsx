@@ -55,7 +55,7 @@ export function PluginSettingsPage({
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const zh = i18n.language.startsWith("zh");
   return (
-    <UiProvider className="plugin-settings-view mu-settings-codex">
+    <UiProvider className="plugin-settings-view yomni-settings-codex">
       <ManagementHeader
         title={zh ? "插件" : "Plugins"}
         className="plugin-workbench-header"

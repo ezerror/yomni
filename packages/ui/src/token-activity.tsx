@@ -59,22 +59,22 @@ export function TokenActivity({ days, endDate, title = "Token 活动", mode, def
   function change(next: TokenActivityMode) { if (mode === undefined) setLocalMode(next); onModeChange?.(next); }
   const level = (value: number) => !value || !data.max ? 0 : value / data.max <= .18 ? 1 : value / data.max <= .42 ? 2 : value / data.max <= .72 ? 3 : 4;
   const heading = title === "Token 活动" && en ? "Token activity" : title;
-  return <section className={["mu-token-activity", className].filter(Boolean).join(" ")} aria-label={heading}>
-    <header className="mu-token-activity-header"><h3>{heading}</h3><Tabs variant="quiet" value={active} onValueChange={(value) => change(value as TokenActivityMode)}><TabsList aria-label={en ? "Statistics mode" : "统计方式"}>{([ ["daily", en ? "Daily" : "每日"], ["weekly", en ? "Weekly" : "每周"], ["cumulative", en ? "Cumulative" : "累计"] ] as const).map(([key, label]) => <TabsTrigger key={key} value={key}>{label}</TabsTrigger>)}</TabsList></Tabs></header>
-    <div className="mu-token-activity-scroll"><div className="mu-token-activity-chart">
-      <div className="mu-token-activity-months">{data.months.map((month, index) => <span key={index}>{month}</span>)}</div>
-      <div key={active} className="mu-token-activity-grid" role="img" aria-label={en ? `Token activity over the past year, ${active} view` : `过去一年 Token 活动，${active === "daily" ? "每日" : active === "weekly" ? "每周" : "累计"}统计`}>
-        {data.weeks.map((week, weekIndex) => <div className="mu-token-activity-week" key={weekIndex}>{week.map((cell, row) => {
+  return <section className={["yomni-token-activity", className].filter(Boolean).join(" ")} aria-label={heading}>
+    <header className="yomni-token-activity-header"><h3>{heading}</h3><Tabs variant="quiet" value={active} onValueChange={(value) => change(value as TokenActivityMode)}><TabsList aria-label={en ? "Statistics mode" : "统计方式"}>{([ ["daily", en ? "Daily" : "每日"], ["weekly", en ? "Weekly" : "每周"], ["cumulative", en ? "Cumulative" : "累计"] ] as const).map(([key, label]) => <TabsTrigger key={key} value={key}>{label}</TabsTrigger>)}</TabsList></Tabs></header>
+    <div className="yomni-token-activity-scroll"><div className="yomni-token-activity-chart">
+      <div className="yomni-token-activity-months">{data.months.map((month, index) => <span key={index}>{month}</span>)}</div>
+      <div key={active} className="yomni-token-activity-grid" role="img" aria-label={en ? `Token activity over the past year, ${active} view` : `过去一年 Token 活动，${active === "daily" ? "每日" : active === "weekly" ? "每周" : "累计"}统计`}>
+        {data.weeks.map((week, weekIndex) => <div className="yomni-token-activity-week" key={weekIndex}>{week.map((cell, row) => {
           const value = active === "daily" ? cell.day?.tokens ?? 0 : active === "weekly" ? data.weekly[weekIndex] ?? 0 : data.cumulative[weekIndex] ?? 0;
           const height = value && data.max ? Math.max(1, Math.ceil(value / data.max * 7)) : 0;
           const visible = cell.visible && (active === "daily" || row >= 7 - height);
           const totals = active === "daily" ? { input: cell.day?.inputTokens ?? 0, output: cell.day?.outputTokens ?? 0, runs: cell.day?.runs ?? 0 } : data.totals[weekIndex]!;
           const delay = active === "daily" ? (weekIndex + row) * 9 : weekIndex * 8 + (6 - row) * 24;
-          return <span key={cell.date} className={`mu-token-activity-cell${active !== "daily" ? " mu-token-activity-histogram" : ""}${hoveredColumn === weekIndex && active !== "daily" ? " mu-token-activity-column-hover" : ""}`} style={{ animationDelay: `${delay}ms` }} data-level={cell.visible ? visible ? level(value) : 0 : "outside"} onPointerEnter={(event) => { if (!cell.visible) return; setHoveredColumn(weekIndex); setTip({ date: cell.date, start: week[0]?.date ?? cell.date, tokens: value, input: totals.input, output: totals.output, runs: totals.runs, x: event.clientX, y: event.clientY }); }} onPointerMove={(event) => setTip((current) => current ? { ...current, x: event.clientX, y: event.clientY } : null)} onPointerLeave={() => { setHoveredColumn(null); setTip(null); }} />;
+          return <span key={cell.date} className={`yomni-token-activity-cell${active !== "daily" ? " yomni-token-activity-histogram" : ""}${hoveredColumn === weekIndex && active !== "daily" ? " yomni-token-activity-column-hover" : ""}`} style={{ animationDelay: `${delay}ms` }} data-level={cell.visible ? visible ? level(value) : 0 : "outside"} onPointerEnter={(event) => { if (!cell.visible) return; setHoveredColumn(weekIndex); setTip({ date: cell.date, start: week[0]?.date ?? cell.date, tokens: value, input: totals.input, output: totals.output, runs: totals.runs, x: event.clientX, y: event.clientY }); }} onPointerMove={(event) => setTip((current) => current ? { ...current, x: event.clientX, y: event.clientY } : null)} onPointerLeave={() => { setHoveredColumn(null); setTip(null); }} />;
         })}</div>)}
       </div>
-      <div className="mu-token-activity-legend"><span>{en ? "Less" : "少"}</span>{[0, 1, 2, 3, 4].map((i) => <i key={i} data-level={i} />)}<span>{en ? "More" : "多"}</span></div>
+      <div className="yomni-token-activity-legend"><span>{en ? "Less" : "少"}</span>{[0, 1, 2, 3, 4].map((i) => <i key={i} data-level={i} />)}<span>{en ? "More" : "多"}</span></div>
     </div></div>
-    {tip && <div className="mu-token-activity-tooltip" style={{ left: Math.min(tip.x + 14, window.innerWidth - 205), top: Math.min(tip.y + 12, window.innerHeight - 110) }}><strong>{active === "daily" ? tip.date : `${tip.start} — ${tip.date}`}</strong><span>{compact(tip.tokens)} Token</span><small>{en ? "Input" : "输入"} {compact(tip.input)} · {en ? "Output" : "输出"} {compact(tip.output)}</small><small>{tip.runs} {en ? "runs" : "次运行"}</small></div>}
+    {tip && <div className="yomni-token-activity-tooltip" style={{ left: Math.min(tip.x + 14, window.innerWidth - 205), top: Math.min(tip.y + 12, window.innerHeight - 110) }}><strong>{active === "daily" ? tip.date : `${tip.start} — ${tip.date}`}</strong><span>{compact(tip.tokens)} Token</span><small>{en ? "Input" : "输入"} {compact(tip.input)} · {en ? "Output" : "输出"} {compact(tip.output)}</small><small>{tip.runs} {en ? "runs" : "次运行"}</small></div>}
   </section>;
 }

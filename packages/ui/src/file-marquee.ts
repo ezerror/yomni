@@ -25,7 +25,7 @@ export function useFileMarquee(
     if (
       event.button !== 0 ||
       (event.target as Element).closest(
-        "[data-file-id],.mu-library-file-heading,button,input,a",
+        "[data-file-id],.yomni-library-file-heading,button,input,a",
       )
     )
       return;

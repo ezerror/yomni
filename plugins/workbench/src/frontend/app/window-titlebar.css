@@ -6,7 +6,7 @@
   padding: 0 138px 0 6px;
   -webkit-app-region: drag;
   user-select: none;
-  background: var(--mu-chrome-under, var(--mu-page));
+  background: var(--yomni-chrome-under, var(--yomni-page));
 }
 .window-titlebar-controls,
 .window-titlebar-controls nav {
@@ -24,22 +24,22 @@
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
-  color: var(--mu-chrome-muted);
+  color: var(--yomni-chrome-muted);
   font: inherit;
   cursor: pointer;
 }
 .window-titlebar-menu > button {
   min-width: auto;
 }
-.window-titlebar-controls > .mu-icon-button:disabled {
+.window-titlebar-controls > .yomni-icon-button:disabled {
   opacity: 0.4;
   cursor: default;
   background: transparent;
 }
 .window-titlebar-menu > button:hover,
 .window-titlebar-menu > button[aria-expanded="true"] {
-  background: color-mix(in oklab, var(--mu-chrome-ink) 5%, transparent);
-  color: var(--mu-chrome-muted);
+  background: color-mix(in oklab, var(--yomni-chrome-ink) 5%, transparent);
+  color: var(--yomni-chrome-muted);
 }
 .window-titlebar-menu {
   position: relative;
@@ -51,9 +51,9 @@
   left: 0;
   min-width: 190px;
   padding: 5px;
-  border: 1px solid var(--mu-line, var(--border));
+  border: 1px solid var(--yomni-line, var(--border));
   border-radius: 10px;
-  background: var(--mu-page, var(--surface));
+  background: var(--yomni-page, var(--surface));
   box-shadow: 0 14px 38px rgb(0 0 0 / 16%);
 }
 .window-titlebar-menu-panel button {
@@ -67,16 +67,16 @@
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: var(--mu-ink, var(--text));
+  color: var(--yomni-ink, var(--text));
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 .window-titlebar-menu-panel button:hover {
-  background: var(--mu-soft, var(--surface-hover));
+  background: var(--yomni-soft, var(--surface-hover));
 }
 .window-titlebar-menu-panel kbd {
-  color: var(--mu-muted, var(--text-secondary));
+  color: var(--yomni-muted, var(--text-secondary));
   font: inherit;
   font-size: 11px;
 }
@@ -89,7 +89,7 @@
   gap: 2px;
   margin-inline-start: 4px;
 }
-.window-titlebar-controls > .mu-icon-button {
+.window-titlebar-controls > .yomni-icon-button {
   width: 28px;
   height: 28px;
   min-width: 28px;
@@ -97,14 +97,14 @@
   padding: 0;
   border: 0;
   border-radius: 9.375px;
-  color: var(--mu-chrome-muted);
+  color: var(--yomni-chrome-muted);
   font-size: 13px;
   font-weight: 400;
   line-height: 13px;
   background: transparent;
 }
-.window-titlebar-controls > .mu-icon-button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mu-ink) 8%, transparent);
+.window-titlebar-controls > .yomni-icon-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--yomni-ink) 8%, transparent);
 }
 .window-titlebar-menu > button {
   font-weight: 400;

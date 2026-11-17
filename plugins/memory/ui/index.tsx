@@ -42,7 +42,7 @@ export function MemoryPanel({
   const [forget, setForget] = useState<MemoryRow>();
   const colors = Object.fromEntries(
     Object.entries(snapshot.theme?.colors ?? {}).map(([key, value]) => [
-      `--mu-${key}`,
+      `--yomni-${key}`,
       value,
     ]),
   ) as React.CSSProperties;

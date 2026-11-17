@@ -1,6 +1,6 @@
 .markdown-code {
   margin: 16px 0 20px;
-  border: 1px solid var(--border, var(--mu-line, #e3e5e8));
+  border: 1px solid var(--border, var(--yomni-line, #e3e5e8));
   border-radius: 8px;
   overflow: hidden;
 }
@@ -10,9 +10,9 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 13px;
-  background: var(--mu-soft, var(--surface-hover, #f5f6f7));
-  border-bottom: 1px solid var(--border, var(--mu-line, #e3e5e8));
-  color: var(--text-muted, var(--mu-muted, #687580));
+  background: var(--yomni-soft, var(--surface-hover, #f5f6f7));
+  border-bottom: 1px solid var(--border, var(--yomni-line, #e3e5e8));
+  color: var(--text-muted, var(--yomni-muted, #687580));
   font-size: 12px;
 }
 .markdown-code-bar button {
@@ -33,18 +33,18 @@
   padding: 12px 16px;
   border: 0;
   border-radius: 0;
-  background: var(--mu-soft, var(--surface-hover, #f7f8fa));
+  background: var(--yomni-soft, var(--surface-hover, #f7f8fa));
   overflow: auto;
-  font-family: var(--mu-code-font, ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
-  font-size: var(--mu-code-size, 12px);
-  font-weight: var(--mu-code-weight, 430);
-  line-height: var(--mu-code-line-height, max(1.5em, 20px));
+  font-family: var(--yomni-code-font, ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: var(--yomni-code-size, 12px);
+  font-weight: var(--yomni-code-weight, 430);
+  line-height: var(--yomni-code-line-height, max(1.5em, 20px));
 }
 .markdown-code pre > code { font: inherit; }
 .markdown-table-scroll { max-width: 100%; overflow: auto; margin: 16px 0 20px; }
 .markdown-table-scroll table { width: 100%; border-collapse: collapse; margin: 0; }
 .markdown-table-scroll th,
-.markdown-table-scroll td { padding: 8px 12px; border: 1px solid var(--border, var(--mu-line, #e3e5e8)); text-align: left; }
+.markdown-table-scroll td { padding: 8px 12px; border: 1px solid var(--border, var(--yomni-line, #e3e5e8)); text-align: left; }
 .hljs-keyword,.hljs-selector-tag,.hljs-literal { color: light-dark(#a626a4,#c792ea); }
 .hljs-string,.hljs-regexp,.hljs-addition { color: light-dark(#38761d,#a5d6a7); }
 .hljs-number,.hljs-attr,.hljs-type { color: light-dark(#986801,#f5c77e); }
@@ -52,6 +52,6 @@
 .hljs-comment,.hljs-quote { color: light-dark(#687580,#98a6b5); font-style: italic; }
 .hljs-deletion { color: light-dark(#b42318,#ff9696); }
 
-.markdown-table-scroll th { background: var(--mu-soft); color: var(--mu-ink); }
-.markdown-table-scroll tbody tr:nth-child(even) { background: var(--mu-card); }
-.markdown-table-scroll tbody tr:hover td { background: var(--mu-soft); }
+.markdown-table-scroll th { background: var(--yomni-soft); color: var(--yomni-ink); }
+.markdown-table-scroll tbody tr:nth-child(even) { background: var(--yomni-card); }
+.markdown-table-scroll tbody tr:hover td { background: var(--yomni-soft); }

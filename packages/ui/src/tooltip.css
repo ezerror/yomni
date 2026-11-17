@@ -1,33 +1,33 @@
-.mu-tooltip {
+.yomni-tooltip {
   z-index: 9999;
   box-sizing: border-box;
-  max-width: min(var(--mu-tooltip-max-width, 420px), calc(100vw - 16px));
+  max-width: min(var(--yomni-tooltip-max-width, 420px), calc(100vw - 16px));
   padding: 5px 12px;
-  border: 1px solid var(--mu-tooltip-border, light-dark(rgb(255 255 255 / .08), rgb(227 228 230 / .05)));
+  border: 1px solid var(--yomni-tooltip-border, light-dark(rgb(255 255 255 / .08), rgb(227 228 230 / .05)));
   border-radius: 20px;
   corner-shape: superellipse(1.5);
-  background: var(--mu-tooltip-background, light-dark(#191b20, #222224));
-  color: var(--mu-tooltip-foreground, light-dark(#fff, #e3e4e6));
-  box-shadow: var(--mu-tooltip-shadow, 0 8px 18px #0f172a33);
-  font-family: var(--mu-font, var(--font-ui-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif));
+  background: var(--yomni-tooltip-background, light-dark(#191b20, #222224));
+  color: var(--yomni-tooltip-foreground, light-dark(#fff, #e3e4e6));
+  box-shadow: var(--yomni-tooltip-shadow, 0 8px 18px #0f172a33);
+  font-family: var(--yomni-font, var(--font-ui-family, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif));
   font-size: 13px;
-  font-weight: var(--mu-font-ui-weight, 430);
+  font-weight: var(--yomni-font-ui-weight, 430);
   line-height: 18px;
   letter-spacing: -.15px;
   pointer-events: none;
   overflow-wrap: anywhere;
   white-space: normal;
   text-align: center;
-  animation: mu-tooltip-enter 100ms ease-out;
+  animation: yomni-tooltip-enter 100ms ease-out;
 }
-.mu-tooltip[data-align="start"] { text-align: start; }
-.mu-tooltip[data-density="compact"] { padding: 4px 8px; }
-.mu-tooltip[data-theme="light"] { color-scheme: light; }
-.mu-tooltip[data-theme="dark"] { color-scheme: dark; }
-@keyframes mu-tooltip-enter {
+.yomni-tooltip[data-align="start"] { text-align: start; }
+.yomni-tooltip[data-density="compact"] { padding: 4px 8px; }
+.yomni-tooltip[data-theme="light"] { color-scheme: light; }
+.yomni-tooltip[data-theme="dark"] { color-scheme: dark; }
+@keyframes yomni-tooltip-enter {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mu-tooltip { animation: none; }
+  .yomni-tooltip { animation: none; }
 }

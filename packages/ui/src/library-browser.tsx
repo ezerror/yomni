@@ -21,18 +21,18 @@ export interface LibraryFolderCardProps extends Omit<ButtonProps, "children"> {
 /** Shared folder artwork; usable by selectable file browsers without nested buttons. */
 export function LibraryFolderArt({ count = 0 }: { count?: number }) {
   return (
-    <span className="mu-library-folder-art" aria-hidden="true">
-      <span className="mu-library-folder-back" />
+    <span className="yomni-library-folder-art" aria-hidden="true">
+      <span className="yomni-library-folder-back" />
       {count > 0 && (
         <>
-          <span className="mu-library-folder-paper mu-library-folder-paper-back" />
-          <span className="mu-library-folder-paper mu-library-folder-paper-front">
+          <span className="yomni-library-folder-paper yomni-library-folder-paper-back" />
+          <span className="yomni-library-folder-paper yomni-library-folder-paper-front">
             <span />
           </span>
         </>
       )}
-      <span className="mu-library-folder-face" />
-      <span className="mu-library-folder-shine" />
+      <span className="yomni-library-folder-face" />
+      <span className="yomni-library-folder-shine" />
     </span>
   );
 }
@@ -49,12 +49,12 @@ export function LibraryFolderCard({
     <Button
       {...props}
       variant="quiet"
-      className={cx("mu-library-folder", className)}
+      className={cx("yomni-library-folder", className)}
       aria-pressed={selected}
     >
       <LibraryFolderArt count={count} />
-      <span className="mu-library-folder-name">{name}</span>
-      <span className="mu-library-folder-count">
+      <span className="yomni-library-folder-name">{name}</span>
+      <span className="yomni-library-folder-count">
         {countLabel ?? `${count} ${t("files")}`}
       </span>
     </Button>
@@ -114,7 +114,7 @@ export function LibraryTree({
       const row = (
         <Button
           variant="quiet"
-          className="mu-library-tree-item"
+          className="yomni-library-tree-item"
           disabled={disabled}
           role="treeitem"
           aria-level={depth + 1}
@@ -173,7 +173,7 @@ export function LibraryTree({
         >
           <span
             data-tree-disclosure
-            className="mu-library-tree-chevron"
+            className="yomni-library-tree-chevron"
             aria-hidden="true"
           >
             {hasChildren ? (
@@ -188,15 +188,15 @@ export function LibraryTree({
           ) : (
             <Folder size={15} />
           )}
-          <span className="mu-library-tree-name">{node.name}</span>
+          <span className="yomni-library-tree-name">{node.name}</span>
           {node.count !== undefined && <small>{node.count}</small>}
         </Button>
       );
       return (
-        <div role="none" key={node.id} className="mu-library-tree-node">
+        <div role="none" key={node.id} className="yomni-library-tree-node">
           {actions ? (
             <Menu
-              className="mu-library-tree-menu"
+              className="yomni-library-tree-menu"
               label={node.name + " " + t("actions")}
               items={actions(node)}
             >
@@ -206,7 +206,7 @@ export function LibraryTree({
             row
           )}
           {hasChildren && open && (
-            <div role="group" className="mu-library-tree-group">
+            <div role="group" className="yomni-library-tree-group">
               {render(node.children!, depth + 1, node.id)}
             </div>
           )}
@@ -218,7 +218,7 @@ export function LibraryTree({
       ref={root}
       role="tree"
       aria-label={label ?? t("Library folders")}
-      className="mu-library-tree"
+      className="yomni-library-tree"
     >
       {render(nodes)}
     </div>
@@ -286,11 +286,11 @@ export function LibraryDocumentList({
   );
   return (
     <div
-      className="mu-library-documents"
+      className="yomni-library-documents"
       role="table"
       aria-label={label ?? t("Documents")}
     >
-      <div role="row" className="mu-library-document-heading">
+      <div role="row" className="yomni-library-document-heading">
         {heading("name", t("Name"))}
         <span role="columnheader">{t("Source")}</span>
         {heading("updated", t("Modified"))}
@@ -298,7 +298,7 @@ export function LibraryDocumentList({
         <span role="columnheader" aria-label={t("Actions")} />
       </div>
       {!items.length ? (
-        <div className="mu-library-empty">
+        <div className="yomni-library-empty">
           {empty ?? t("No documents in this folder")}
         </div>
       ) : (
@@ -307,19 +307,19 @@ export function LibraryDocumentList({
             const row = (
               <div
                 role="row"
-                className="mu-library-document-row"
+                className="yomni-library-document-row"
                 data-selected={item.id === selectedId || undefined}
                 draggable={!!onDragStart}
                 onDragStart={(event) => onDragStart?.(item.id, event)}
               >
-                <span role="cell" className="mu-library-document-name">
+                <span role="cell" className="yomni-library-document-name">
                   <Button
                     variant="quiet"
                     onClick={() => onOpen(item.id)}
                     disabled={disabled}
                   >
                     <span
-                      className="mu-library-document-icon"
+                      className="yomni-library-document-icon"
                       aria-hidden="true"
                     >
                       {item.icon ?? <FileText size={17} />}
@@ -327,21 +327,21 @@ export function LibraryDocumentList({
                     <span>{item.name}</span>
                   </Button>
                 </span>
-                <span role="cell" className="mu-library-document-source">
+                <span role="cell" className="yomni-library-document-source">
                   {item.source}
                 </span>
-                <span role="cell" className="mu-library-document-updated">
+                <span role="cell" className="yomni-library-document-updated">
                   {item.updated}
                 </span>
-                <span role="cell" className="mu-library-document-size">
+                <span role="cell" className="yomni-library-document-size">
                   {item.size}
                 </span>
-                <span role="cell" className="mu-library-document-actions" />
+                <span role="cell" className="yomni-library-document-actions" />
               </div>
             );
             return actions ? (
               <Menu
-                className="mu-library-row-menu"
+                className="yomni-library-row-menu"
                 key={item.id}
                 label={item.name + " " + t("actions")}
                 items={actions(item)}

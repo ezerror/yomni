@@ -18,13 +18,13 @@ export default function VisualizationPanel({
   const data = snapshot.view.data as { reference: VisualizationReference };
   const colors = snapshot.theme?.colors;
   const palette = Object.entries(colors ?? {})
-    .map(([key, value]) => `--mu-${key}:${value};`)
+    .map(([key, value]) => `--yomni-${key}:${value};`)
     .join("");
   return (
     <>
       <style>
         {css +
-          `:host{color-scheme:${snapshot.theme?.mode ?? "light"};${palette}--mu-accent:${snapshot.theme?.accent ?? "#4141fd"};}`}
+          `:host{color-scheme:${snapshot.theme?.mode ?? "light"};${palette}--yomni-accent:${snapshot.theme?.accent ?? "#4141fd"};}`}
       </style>
       <VisualizationFrame
         reference={data.reference}
@@ -34,7 +34,7 @@ export default function VisualizationPanel({
           snapshot.theme?.mode ?? "light",
           Object.fromEntries(
             Object.entries(colors ?? {}).map(([key, value]) => [
-              `--mu-${key}`,
+              `--yomni-${key}`,
               value,
             ]),
           ),

@@ -20,7 +20,7 @@ const saved = () =>
   });
 const browserDocument = (name) =>
   page
-    .locator(".mu-library-file-entry[data-kind=document]")
+    .locator(".yomni-library-file-entry[data-kind=document]")
     .filter({ hasText: name })
     .first();
 try {
@@ -104,7 +104,7 @@ try {
   ).toBeHidden();
   const folder = (await state()).folders[0];
   await page
-    .locator(".mu-library-file-entry[data-kind=folder]")
+    .locator(".yomni-library-file-entry[data-kind=folder]")
     .first()
     .dblclick();
   await page.getByRole("button", { name: "新建", exact: true }).click();
@@ -119,7 +119,7 @@ try {
     folder.id,
   );
   await page
-    .locator(".mu-library-file-entry[data-kind=folder]")
+    .locator(".yomni-library-file-entry[data-kind=folder]")
     .first()
     .dblclick();
   await expect(
@@ -137,7 +137,7 @@ try {
   );
   await page.getByRole("treeitem", { name: /项目资料/ }).click();
   await page
-    .locator(".mu-library-file-entry[data-kind=document]")
+    .locator(".yomni-library-file-entry[data-kind=document]")
     .first()
     .click({ button: "right" });
   await page.getByRole("menuitem", { name: "移动到…", exact: true }).click();
@@ -148,12 +148,12 @@ try {
     .getByRole("button", { name: "移动", exact: true })
     .click();
   await expect(
-    page.locator(".mu-library-file-entry[data-kind=document]"),
+    page.locator(".yomni-library-file-entry[data-kind=document]"),
   ).toHaveCount(0);
   await page.getByRole("treeitem", { name: /入职指南/ }).click();
   await expect(browserDocument("项目验收.md")).toBeVisible();
   await page
-    .locator(".mu-library-file-entry[data-kind=document]")
+    .locator(".yomni-library-file-entry[data-kind=document]")
     .first()
     .click({ button: "right" });
   await page.getByRole("menuitem", { name: "重命名", exact: true }).click();
@@ -207,7 +207,7 @@ try {
     },
   );
   await page
-    .locator(".mu-library-file-entry[data-kind=document]")
+    .locator(".yomni-library-file-entry[data-kind=document]")
     .first()
     .dispatchEvent("dragstart", { dataTransfer: drag });
   await page
@@ -305,7 +305,7 @@ try {
     .getByRole("button", { name: "删除", exact: true })
     .click();
   await expect(
-    page.locator(".mu-library-file-entry[data-kind=document]"),
+    page.locator(".yomni-library-file-entry[data-kind=document]"),
   ).toHaveCount(0);
   await actMenu("删除知识库");
   await page

@@ -148,10 +148,10 @@ try {
     const fixture = document.createElement("div");
     fixture.className = "desktop-appearance";
     fixture.innerHTML =
-      '<div class="shell mu-chat-app" style="--mu-chat-sidebar-width:256px"><div class="mu-chat-app-sidebar" style="width:var(--mu-chat-sidebar-width)">Sidebar</div></div>';
+      '<div class="shell yomni-chat-app" style="--yomni-chat-sidebar-width:256px"><div class="yomni-chat-app-sidebar" style="width:var(--yomni-chat-sidebar-width)">Sidebar</div></div>';
     document.body.append(fixture);
   });
-  const sidebar = page.locator(".mu-chat-app-sidebar");
+  const sidebar = page.locator(".yomni-chat-app-sidebar");
   const sidebarWidth = async () => (await sidebar.boundingBox()).width;
   await expect.poll(sidebarWidth).toBeGreaterThan(250);
   expect(
@@ -162,7 +162,7 @@ try {
   );
   // Inline width would override the host selector, so use the shared stylesheet's width rule.
   await page.addStyleTag({
-    content: ".mu-chat-app-sidebar { width:var(--mu-chat-sidebar-width) }",
+    content: ".yomni-chat-app-sidebar { width:var(--yomni-chat-sidebar-width) }",
   });
   await sidebar.evaluate((el) => el.style.removeProperty("width"));
   await expect.poll(sidebarWidth).toBeLessThan(1);

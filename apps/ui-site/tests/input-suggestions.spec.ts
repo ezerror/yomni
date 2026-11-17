@@ -70,7 +70,7 @@ test("external suggestions inherit both themes and accept pointer selection", as
   for (const theme of ["light", "dark"]) {
     if(theme === "dark") await page.getByRole("button", {name:"Theme", exact:true}).click();
     await page.getByRole("combobox").click();
-    const content=page.locator(".mu-input-suggestion-content");
+    const content=page.locator(".yomni-input-suggestion-content");
     await expect(content).toBeVisible();
     expect(await content.evaluate((node) => node.getRootNode() === document.querySelector('#overlay')!.shadowRoot)).toBe(true);
     const colors=await content.evaluate((node) => ({background:getComputedStyle(node).backgroundColor,color:getComputedStyle(node).color}));

@@ -70,7 +70,7 @@ function TerminalSettings() {
     <UiProvider
       theme={settings.snapshot?.theme?.mode ?? "system"}
       locale={settings.zh ? "zh-CN" : "en"}
-      className="terminal-settings-ui mu-settings-codex"
+      className="terminal-settings-ui yomni-settings-codex"
     >
       <SettingsPage
         title={t("终端设置", "Terminal settings")}

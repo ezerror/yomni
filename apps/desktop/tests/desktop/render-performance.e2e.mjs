@@ -171,7 +171,7 @@ if (
   }
 await writeFile(
   join(temporary, "index.html"),
-  `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:"><link rel="stylesheet" href="renderer.css"><style>body{margin:20px;font:14px sans-serif}#composer{position:fixed;right:10px;top:10px;z-index:99}.mu-message-scroller{width:1000px}.mu-message-scroller-viewport{height:650px}</style></head><body><div id="app"></div><script type="module" src="renderer.js"></script></body></html>`,
+  `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:"><link rel="stylesheet" href="renderer.css"><style>body{margin:20px;font:14px sans-serif}#composer{position:fixed;right:10px;top:10px;z-index:99}.yomni-message-scroller{width:1000px}.yomni-message-scroller-viewport{height:650px}</style></head><body><div id="app"></div><script type="module" src="renderer.js"></script></body></html>`,
 );
 await writeFile(
   join(temporary, "main.cjs"),
@@ -247,7 +247,7 @@ try {
     )
     .toBeGreaterThan(content.length / 2);
   await page.evaluate(() => {
-    const view = document.querySelector(".mu-message-scroller-viewport");
+    const view = document.querySelector(".yomni-message-scroller-viewport");
     let n = 0;
     return new Promise((resolve) => {
       const timer = setInterval(() => {

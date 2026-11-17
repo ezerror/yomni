@@ -29,11 +29,11 @@ export function SettingsWorkspace({
   return (
     <Card
       variant="frame"
-      className={cx("mu-settings-workspace", className)}
+      className={cx("yomni-settings-workspace", className)}
       {...props}
     >
       {showHeader && (
-        <header className="mu-settings-workspace-topbar">
+        <header className="yomni-settings-workspace-topbar">
           <strong>{title}</strong>
           {onClose && (
             <button type="button" aria-label={closeLabel} onClick={onClose}>
@@ -42,10 +42,10 @@ export function SettingsWorkspace({
           )}
         </header>
       )}
-      <div className="mu-settings-workspace-layout">
+      <div className="yomni-settings-workspace-layout">
         <AnimatedSidebarProvider>
           {sidebar}
-          <AnimatedSidebarInset className="mu-settings-workspace-content">
+          <AnimatedSidebarInset className="yomni-settings-workspace-content">
             {children}
           </AnimatedSidebarInset>
         </AnimatedSidebarProvider>

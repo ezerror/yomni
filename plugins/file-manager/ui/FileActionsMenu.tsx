@@ -61,7 +61,7 @@ export function FileActionsMenu({
         if (!open) onClose();
       }}
       anchor={anchor}
-      className={`file-context-menu mu-menu-popover mu-menu-${anchor instanceof HTMLElement ? "dropdown" : "context"}`}
+      className={`file-context-menu yomni-menu-popover yomni-menu-${anchor instanceof HTMLElement ? "dropdown" : "context"}`}
     >
       <div>
         <MenuPanel label={zh ? "文件操作" : "File actions"}>
@@ -77,11 +77,11 @@ export function FileActionsMenu({
           >
             {zh ? "新建文件夹" : "New folder"}
           </MenuAction>
-          <div className="mu-menu-separator" role="separator" />
+          <div className="yomni-menu-separator" role="separator" />
           <MenuItems items={actions} close={onClose} />
           {hasEntry && (
             <>
-              <div className="mu-menu-separator" role="separator" />
+              <div className="yomni-menu-separator" role="separator" />
               <MenuAction
                 icon={<Pencil size={16} />}
                 onSelect={select(onRename)}
@@ -98,7 +98,7 @@ export function FileActionsMenu({
           )}
           {!!extensions.length && (
             <>
-              <div className="mu-menu-separator" role="separator" />
+              <div className="yomni-menu-separator" role="separator" />
               {more && (
                 <input
                   aria-label={zh ? "搜索插件操作" : "Search plugin actions"}

@@ -195,7 +195,7 @@ try {
       const selected = document
         .querySelector('.workspace-mode-switch [aria-selected="true"]')
         ?.getAttribute("aria-label");
-      const content = document.querySelector(".mu-chat-app-main");
+      const content = document.querySelector(".yomni-chat-app-main");
       const text = content?.textContent ?? "";
       const welcome = !!content?.querySelector(
         ".new-conversation, .native-conversation-empty, .empty-state",

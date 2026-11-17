@@ -95,18 +95,18 @@ try {
   );
   await expect(page.locator(".activity-bar")).toHaveCSS("flex-basis", "48px");
   assert.equal((await page.locator(".activity-bar").boundingBox()).width, 48);
-  await expect(page.locator(".mu-chat-app-sidebar")).toHaveCSS(
+  await expect(page.locator(".yomni-chat-app-sidebar")).toHaveCSS(
     "border-radius",
     "0px",
   );
-  await expect(page.locator(".mu-chat-app-main")).toHaveCSS(
+  await expect(page.locator(".yomni-chat-app-main")).toHaveCSS(
     "border-radius",
     "0px",
   );
   const panelGap = await page.evaluate(
     () =>
-      document.querySelector(".mu-chat-app-main").getBoundingClientRect().left -
-      document.querySelector(".mu-chat-app-sidebar").getBoundingClientRect()
+      document.querySelector(".yomni-chat-app-main").getBoundingClientRect().left -
+      document.querySelector(".yomni-chat-app-sidebar").getBoundingClientRect()
         .right,
   );
   assert.ok(Math.abs(panelGap) <= 1, "connected panels have no visual gap");

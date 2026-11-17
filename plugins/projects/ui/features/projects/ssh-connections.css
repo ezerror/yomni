@@ -9,13 +9,13 @@
   align-items: center;
   gap: 8px;
 }
-.ssh-project-connection > .mu-select-trigger {
+.ssh-project-connection > .yomni-select-trigger {
   flex: 1;
   min-width: 0;
 }
-.mu-dialog.project-flow-dialog
+.yomni-dialog.project-flow-dialog
   .ssh-project-connection
-  > :is(.mu-select-trigger, .mu-button) {
+  > :is(.yomni-select-trigger, .yomni-button) {
   box-sizing: border-box;
   height: 28px;
   min-height: 28px;

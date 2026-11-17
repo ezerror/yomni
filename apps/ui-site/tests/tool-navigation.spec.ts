@@ -8,8 +8,8 @@ test("Tools has a separate top-level entry and a consistent catalog", async ({ p
   const sidebar = page.locator(".site-catalog");
   await expect(sidebar.locator(".site-catalog-title")).toHaveText("Tools");
   await expect(sidebar).not.toContainText("基础组件");
-  await expect(sidebar.locator(".site-tool-category > .mu-animated-sidebar-group-heading > .mu-animated-sidebar-group-label").first()).toHaveCSS("font-size", "12px");
-  await expect(sidebar.locator(".site-tool-category .mu-animated-sidebar-item").first()).toHaveCSS("font-size", "12px");
+  await expect(sidebar.locator(".site-tool-category > .yomni-animated-sidebar-group-heading > .yomni-animated-sidebar-group-label").first()).toHaveCSS("font-size", "12px");
+  await expect(sidebar.locator(".site-tool-category .yomni-animated-sidebar-item").first()).toHaveCSS("font-size", "12px");
   await sidebar.screenshot({ path: "test-results/tool-navigation/sidebar.png" });
   await nav.getByRole("link", { name: "Components", exact: true }).click();
   await expect(sidebar.locator(".site-catalog-title")).toHaveText("Components");

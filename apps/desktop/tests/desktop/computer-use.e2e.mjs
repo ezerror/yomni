@@ -33,7 +33,7 @@ try {
     .getByRole("button", { name: "插件", exact: true })
     .click();
   await page.getByRole("textbox", { name: "搜索扩展" }).fill("电脑控制");
-  const row = page.locator(".mu-manage-item").filter({ hasText: "电脑控制" });
+  const row = page.locator(".yomni-manage-item").filter({ hasText: "电脑控制" });
   await expect(row).toHaveCount(1);
   await expect(row.getByRole("switch")).toHaveAttribute(
     "aria-checked",

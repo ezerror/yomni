@@ -277,7 +277,7 @@ export function SidebarNavigation({
   ) => (
     <div
       key={node.id}
-      className="mu-sidebar-navigation-row"
+      className="yomni-sidebar-navigation-row"
       data-navigation-node={node.id}
       data-navigation-kind="entry"
       data-navigation-parent={parent?.id}
@@ -287,13 +287,13 @@ export function SidebarNavigation({
     >
       <Menu
         size="compact"
-        className="mu-sidebar-navigation-menu"
+        className="yomni-sidebar-navigation-menu"
         label={`${node.label} ${labels.actions}`}
         items={actions(node, siblings, parent)}
       >
         <button
           type="button"
-          className="mu-sidebar-navigation-button"
+          className="yomni-sidebar-navigation-button"
           data-workbench-id={node.id}
           aria-label={node.label}
           aria-current={activeId === node.id ? "page" : undefined}
@@ -312,7 +312,7 @@ export function SidebarNavigation({
       aria-label={zone === "top" ? labels.top : labels.bottom}
       data-navigation-zone={zone}
       data-dragging={dragging || undefined}
-      className={cx("mu-sidebar-navigation", className)}
+      className={cx("yomni-sidebar-navigation", className)}
       onDragOver={(event) => {
         if (
           !event.dataTransfer.types.some(
@@ -382,10 +382,10 @@ export function SidebarNavigation({
           <section
             key={node.id}
             data-navigation-group={node.id}
-            className="mu-sidebar-navigation-group"
+            className="yomni-sidebar-navigation-group"
           >
             <div
-              className="mu-sidebar-navigation-row"
+              className="yomni-sidebar-navigation-row"
               data-navigation-node={node.id}
               data-navigation-kind="group"
               data-drop-inside={
@@ -407,13 +407,13 @@ export function SidebarNavigation({
               ) : (
                 <Menu
                   size="compact"
-                  className="mu-sidebar-navigation-menu"
+                  className="yomni-sidebar-navigation-menu"
                   label={`${node.label} ${labels.actions}`}
                   items={actions(node, nodes)}
                 >
                   <button
                     type="button"
-                    className="mu-sidebar-navigation-button"
+                    className="yomni-sidebar-navigation-button"
                     aria-label={node.label}
                     aria-expanded={!node.collapsed}
                     data-contains-active={
@@ -436,7 +436,7 @@ export function SidebarNavigation({
               )}
             </div>
             {!node.collapsed && (
-              <div className="mu-sidebar-navigation-children">
+              <div className="yomni-sidebar-navigation-children">
                 {node.items.map((item) => row(item, node.items, node))}
               </div>
             )}
@@ -445,7 +445,7 @@ export function SidebarNavigation({
       )}
       {over && over.position !== "inside" && (
         <span
-          className="mu-sidebar-navigation-marker"
+          className="yomni-sidebar-navigation-marker"
           style={{ top: Math.max(1, over.top - 1) }}
         />
       )}

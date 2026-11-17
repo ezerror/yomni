@@ -277,7 +277,7 @@ export function AssistantMemoryWorkspace({
         )
       : listRows;
   const recordActions = (value: Row) => (
-    <div className="mu-memory-row-actions">
+    <div className="yomni-memory-row-actions">
       <Button
         variant="quiet"
         size="small"
@@ -346,7 +346,7 @@ export function AssistantMemoryWorkspace({
     </div>
   );
   return (
-    <div className="mu-memory-workspace">
+    <div className="yomni-memory-workspace">
       <AssistantProfileActions>
         <Tooltip content={copy.refresh}>
           <Button
@@ -479,7 +479,7 @@ export function AssistantMemoryWorkspace({
             />
           ) : (
             <>
-              <div className="mu-memory-toolbar">
+              <div className="yomni-memory-toolbar">
                 {tab === "library" && (
                   <Tabs
                     value={view}
@@ -562,13 +562,13 @@ export function AssistantMemoryWorkspace({
                 )}
               </div>
               {loading && !data ? (
-                <p className="mu-memory-empty">{copy.loading}</p>
+                <p className="yomni-memory-empty">{copy.loading}</p>
               ) : !filteredRows.length ? (
-                <p className="mu-memory-empty">
+                <p className="yomni-memory-empty">
                   {query ? copy.noResults : copy.empty}
                 </p>
               ) : (
-                <div className="mu-memory-records">
+                <div className="yomni-memory-records">
                   {filteredRows.map((value, index) =>
                     tab === "library" && view === "tree" ? (
                       <MemoryTopic
@@ -586,7 +586,7 @@ export function AssistantMemoryWorkspace({
                       />
                     ) : tab === "conversations" ? (
                       <details
-                        className="mu-memory-topic"
+                        className="yomni-memory-topic"
                         key={text(value.session_id) || index}
                       >
                         <summary>
@@ -598,7 +598,7 @@ export function AssistantMemoryWorkspace({
                           </span>
                         </summary>
                         <div>
-                          <div className="mu-memory-row-actions">
+                          <div className="yomni-memory-row-actions">
                             {api.openConversation && (
                               <Button
                                 variant="quiet"
@@ -633,7 +633,7 @@ export function AssistantMemoryWorkspace({
                           ).map((message, n) => {
                             const entry = row(message);
                             return (
-                              <article className="mu-memory-record" key={n}>
+                              <article className="yomni-memory-record" key={n}>
                                 <small>
                                   {label(
                                     text(entry.event_type).replace(
@@ -652,9 +652,9 @@ export function AssistantMemoryWorkspace({
                     ) : (
                       <article
                         key={text(value.id) || index}
-                        className="mu-memory-record"
+                        className="yomni-memory-record"
                       >
-                        <div className="mu-memory-record-heading">
+                        <div className="yomni-memory-record-heading">
                           <strong>
                             {tab === "journal"
                               ? label(value.action)
@@ -696,7 +696,7 @@ export function AssistantMemoryWorkspace({
                 </div>
               )}
               {!(tab === "library" && view === "tree") && (
-                <div className="mu-memory-pagination">
+                <div className="yomni-memory-pagination">
                   <Button
                     variant="quiet"
                     size="small"
@@ -793,7 +793,7 @@ export function AssistantMemoryWorkspace({
           </>
         }
       >
-        <div className="mu-memory-form">
+        <div className="yomni-memory-form">
           <Textarea
             label={copy.assertion}
             value={assertion}
@@ -908,7 +908,7 @@ export function AssistantMemoryWorkspace({
         title={copy.details}
         size="form"
       >
-        <div className="mu-memory-detail">
+        <div className="yomni-memory-detail">
           <p>{detail ? content(detail.value) : ""}</p>
           {detail?.value.promotion_reason ? (
             <p>{text(detail.value.promotion_reason)}</p>

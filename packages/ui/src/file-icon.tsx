@@ -31,8 +31,8 @@ export function FileTypeIcon({ path, kind = "file", open = false }: { path: stri
   const { theme } = useUi();
   const dark = resolveFileIcon(path, kind, open);
   const light = resolveFileIcon(path, kind, open, true);
-  return <svg className={`mu-file-type-icon ${kind === "directory" ? "folder-icon" : "file-icon"}`} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" data-file-icon={dark} data-file-icon-theme={theme}>
-    <g className="mu-file-icon-dark" style={theme === "light" ? { display: "none" } : undefined} dangerouslySetInnerHTML={{ __html: fileIconAssets[dark] ?? fileIconAssets.file! }} />
-    <g className="mu-file-icon-light" style={theme !== "light" ? { display: "none" } : undefined} dangerouslySetInnerHTML={{ __html: fileIconAssets[light] ?? fileIconAssets.file! }} />
+  return <svg className={`yomni-file-type-icon ${kind === "directory" ? "folder-icon" : "file-icon"}`} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false" data-file-icon={dark} data-file-icon-theme={theme}>
+    <g className="yomni-file-icon-dark" style={theme === "light" ? { display: "none" } : undefined} dangerouslySetInnerHTML={{ __html: fileIconAssets[dark] ?? fileIconAssets.file! }} />
+    <g className="yomni-file-icon-light" style={theme !== "light" ? { display: "none" } : undefined} dangerouslySetInnerHTML={{ __html: fileIconAssets[light] ?? fileIconAssets.file! }} />
   </svg>;
 }

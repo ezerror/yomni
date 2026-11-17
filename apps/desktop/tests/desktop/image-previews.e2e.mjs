@@ -85,7 +85,7 @@ try {
       document.addEventListener("DOMContentLoaded", () => {
         const style = document.createElement("style");
         style.textContent =
-          ":root {--mu-page:#fafafa;--mu-card:#f5f5f5;--mu-ink:#242831;--mu-muted:#747b87;--mu-line:#e3e6eb;--mu-soft:#f0f3f7} @media(prefers-color-scheme:dark) {:root {--mu-page:#17191d;--mu-card:#22252a;--mu-ink:#e7e8eb;--mu-muted:#9aa1ad;--mu-line:#343941;--mu-soft:#252a31}}";
+          ":root {--yomni-page:#fafafa;--yomni-card:#f5f5f5;--yomni-ink:#242831;--yomni-muted:#747b87;--yomni-line:#e3e6eb;--yomni-soft:#f0f3f7} @media(prefers-color-scheme:dark) {:root {--yomni-page:#17191d;--yomni-card:#22252a;--yomni-ink:#e7e8eb;--yomni-muted:#9aa1ad;--yomni-line:#343941;--yomni-soft:#252a31}}";
         document.head.append(style);
       });
       const file = {

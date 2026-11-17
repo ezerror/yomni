@@ -20,7 +20,7 @@ const screenshot = (name) =>
   });
 try {
   await expect(page.getByRole("grid", { name: "文件列表" })).toBeVisible();
-  await expect(page.locator(".mu-library-file-entry").first()).toHaveAttribute(
+  await expect(page.locator(".yomni-library-file-entry").first()).toHaveAttribute(
     "data-kind",
     "folder",
   );
@@ -28,27 +28,27 @@ try {
   await expect(entry("接口约定.md")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".bn-editor")).toHaveCount(0);
   await entry("发布流程.md").click({ modifiers: ["Control"] });
-  await expect(page.locator(".mu-library-file-summary")).toHaveText(
+  await expect(page.locator(".yomni-library-file-summary")).toHaveText(
     "已选择 2 项",
   );
   await screenshot("selection");
   await page.keyboard.press("Control+a");
   await expect(
-    page.locator(".mu-library-file-entry[aria-selected=true]"),
+    page.locator(".yomni-library-file-entry[aria-selected=true]"),
   ).toHaveCount(4);
   await page.keyboard.press("Escape");
   await expect(
-    page.locator(".mu-library-file-entry[aria-selected=true]"),
+    page.locator(".yomni-library-file-entry[aria-selected=true]"),
   ).toHaveCount(0);
-  const rows = page.locator(".mu-library-file-entry");
+  const rows = page.locator(".yomni-library-file-entry");
   await rows.nth(1).click();
   await rows.nth(3).click({ modifiers: ["Shift"] });
   await expect(
-    page.locator(".mu-library-file-entry[aria-selected=true]"),
+    page.locator(".yomni-library-file-entry[aria-selected=true]"),
   ).toHaveCount(3);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "网格视图", exact: true }).click();
-  await expect(page.locator(".mu-library-file-browser")).toHaveAttribute(
+  await expect(page.locator(".yomni-library-file-browser")).toHaveAttribute(
     "data-view",
     "grid",
   );
@@ -57,10 +57,10 @@ try {
   );
   const folderSpacing = await entry("归档").evaluate((el) => {
     const art = el
-      .querySelector(".mu-library-folder-art")
+      .querySelector(".yomni-library-folder-art")
       .getBoundingClientRect();
     const name = el
-      .querySelector(".mu-library-file-title")
+      .querySelector(".yomni-library-file-title")
       .getBoundingClientRect();
     return name.top - art.bottom;
   });
@@ -82,7 +82,7 @@ try {
   await h.setTheme("dark");
   await screenshot("grid-dark");
   await page.reload();
-  await expect(page.locator(".mu-library-file-browser")).toHaveAttribute(
+  await expect(page.locator(".yomni-library-file-browser")).toHaveAttribute(
     "data-view",
     "grid",
   );
@@ -90,7 +90,7 @@ try {
   await expect(
     page.getByText("这个文件夹还是空的", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".mu-library-file-heading")).toHaveCount(0);
+  await expect(page.locator(".yomni-library-file-heading")).toHaveCount(0);
   await expect(page.locator(".knowledge-new-folder")).toHaveCount(0);
   await screenshot("empty");
   await page.getByRole("button", { name: "产品资料", exact: true }).click();

@@ -231,13 +231,13 @@ try {
     path: resolve("artifacts/worktrees-branch-picker.png"),
   });
   await page.evaluate(() =>
-    document.querySelector(".mu-scope")?.setAttribute("data-theme", "dark"),
+    document.querySelector(".yomni-scope")?.setAttribute("data-theme", "dark"),
   );
   await page.screenshot({
     path: resolve("artifacts/worktrees-branch-picker-dark.png"),
   });
   await page.evaluate(() =>
-    document.querySelector(".mu-scope")?.setAttribute("data-theme", "light"),
+    document.querySelector(".yomni-scope")?.setAttribute("data-theme", "light"),
   );
   await branchPicker.getByRole("button", { name: "main", exact: true }).click();
   await page.locator(".composer-environment").getByRole("switch").click();
@@ -254,10 +254,10 @@ try {
         ?.hasAttribute("disabled"),
   );
   const switchStyle = await page
-    .locator(".composer-environment .mu-switch")
+    .locator(".composer-environment .yomni-switch")
     .evaluate((element) => {
       const style = getComputedStyle(element);
-      const thumb = element.querySelector(".mu-switch-thumb");
+      const thumb = element.querySelector(".yomni-switch-thumb");
       return {
         width: element.getBoundingClientRect().width,
         height: element.getBoundingClientRect().height,
@@ -273,13 +273,13 @@ try {
     path: resolve("artifacts/worktrees-environment.png"),
   });
   await page.evaluate(() =>
-    document.querySelector(".mu-scope")?.setAttribute("data-theme", "dark"),
+    document.querySelector(".yomni-scope")?.setAttribute("data-theme", "dark"),
   );
   await page.screenshot({
     path: resolve("artifacts/worktrees-environment-dark.png"),
   });
   await page.evaluate(() =>
-    document.querySelector(".mu-scope")?.setAttribute("data-theme", "light"),
+    document.querySelector(".yomni-scope")?.setAttribute("data-theme", "light"),
   );
   await page
     .locator(".composer-project-bar")

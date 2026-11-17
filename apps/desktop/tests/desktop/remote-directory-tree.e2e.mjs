@@ -191,11 +191,11 @@ try {
     .getByRole("button", { name: "选择项目图标和颜色", exact: true })
     .click();
   await page
-    .locator(".mu-appearance-picker")
+    .locator(".yomni-appearance-picker")
     .getByRole("button", { name: "机器人", exact: true })
     .click();
   await page
-    .locator(".mu-appearance-picker")
+    .locator(".yomni-appearance-picker")
     .getByRole("button", { name: "蓝紫色", exact: true })
     .click();
   await page.waitForTimeout(450);

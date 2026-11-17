@@ -6,7 +6,7 @@
   width: 28px;
   height: 20px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--mu-ink) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--yomni-ink) 18%, transparent);
   border-radius: 5px;
 }
 .theme-palette-lines {
@@ -31,7 +31,7 @@
   inset: 0 0 0 auto;
   width: 6px;
 }
-.mu-scope.mu-settings-codex .mu-select-trigger .theme-palette-swatch {
+.yomni-scope.yomni-settings-codex .yomni-select-trigger .theme-palette-swatch {
   box-sizing: border-box;
   width: 24px;
   height: 18px;
@@ -54,24 +54,24 @@
   padding: 5px;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: 12px;
   font-weight: 400;
   text-align: left;
   white-space: normal;
 }
 .welcome-background-options .welcome-background-option[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--mu-ink) 48%, transparent);
-  background: var(--mu-soft);
+  border-color: color-mix(in srgb, var(--yomni-ink) 48%, transparent);
+  background: var(--yomni-soft);
 }
 .welcome-background-preview {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 4px;
 }
 .welcome-background-none {
-  background: var(--mu-page);
+  background: var(--yomni-page);
 }

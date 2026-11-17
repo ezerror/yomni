@@ -156,7 +156,7 @@ const server = createServer(async (req, res) => {
       html
         .replace(
           "</head>",
-          `<style>html,body{margin:0;background:${theme === "dark" ? "#18191b" : "#fff"}}.agent-settings-ui{min-height:100vh;background:var(--mu-page)}</style></head>`,
+          `<style>html,body{margin:0;background:${theme === "dark" ? "#18191b" : "#fff"}}.agent-settings-ui{min-height:100vh;background:var(--yomni-page)}</style></head>`,
         )
         .replace(
           '<script src="settings.js"></script>',
@@ -206,7 +206,7 @@ try {
         page.evaluate(() =>
           [
             ...document.querySelectorAll(
-              ".mu-choice-content,.mu-select-content",
+              ".yomni-choice-content,.yomni-select-content",
             ),
           ]
             .filter((node) => node.getBoundingClientRect().width)

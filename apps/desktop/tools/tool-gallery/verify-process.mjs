@@ -17,25 +17,25 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:4318");
     await page.getByRole("button", { name: "对话排版", exact: true }).click();
-    const toggle = page.locator(".mu-agent-activity-toggle");
+    const toggle = page.locator(".yomni-agent-activity-toggle");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator(".mu-agent-activity-body")).toHaveCount(0);
+    await expect(page.locator(".yomni-agent-activity-body")).toHaveCount(0);
     await page.screenshot({
       path: resolve(output, `collapsed-${scale}.png`),
       fullPage: true,
     });
     await toggle.click();
-    await expect(page.locator(".mu-agent-activity-body")).toContainText(
+    await expect(page.locator(".yomni-agent-activity-body")).toContainText(
       "我会先检查页面",
     );
-    await page.locator(".mu-tool-execution-summary").click();
-    await expect(page.locator(".mu-tool-execution")).toHaveCount(1);
+    await page.locator(".yomni-tool-execution-summary").click();
+    await expect(page.locator(".yomni-tool-execution")).toHaveCount(1);
     await page.screenshot({
       path: resolve(output, `expanded-${scale}.png`),
       fullPage: true,
     });
     const style = await page
-      .locator(".mu-agent-activity-body .message-content")
+      .locator(".yomni-agent-activity-body .message-content")
       .first()
       .evaluate((el) => {
         const s = getComputedStyle(el);
@@ -59,7 +59,7 @@ try {
     await page.getByRole("button", { name: "重放完整执行过程" }).click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(
-      page.locator('.mu-tool-execution[data-state="running"]'),
+      page.locator('.yomni-tool-execution[data-state="running"]'),
     ).toBeVisible({ timeout: 4000 });
     await expect(toggle).toHaveAttribute("aria-expanded", "false", {
       timeout: 7000,

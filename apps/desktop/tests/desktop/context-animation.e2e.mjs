@@ -29,7 +29,7 @@ function App(){const[theme,setTheme]=useState('light'),[reduced,setReduced]=useS
 });
 await writeFile(
   join(temporary, "index.html"),
-  '<meta charset="utf-8"><style>:root{--mu-font:Arial;--mu-page:white;--mu-ink:#222;--mu-line:#ddd;--mu-muted:#888;--mu-soft:#eee;--mu-code-font:monospace;color-scheme:light}body{margin:0}</style><link rel="stylesheet" href="fixture.css"><div id="app"></div><script type="module" src="fixture.js"></script>',
+  '<meta charset="utf-8"><style>:root{--yomni-font:Arial;--yomni-page:white;--yomni-ink:#222;--yomni-line:#ddd;--yomni-muted:#888;--yomni-soft:#eee;--yomni-code-font:monospace;color-scheme:light}body{margin:0}</style><link rel="stylesheet" href="fixture.css"><div id="app"></div><script type="module" src="fixture.js"></script>',
 );
 await writeFile(
   join(temporary, "main.cjs"),
@@ -59,13 +59,13 @@ try {
       [theme, fallback],
     );
     await page.getByRole("button", { name: "上下文占用", exact: true }).click();
-    const card = page.locator(".mu-context-window");
+    const card = page.locator(".yomni-context-window");
     await expect(card).toBeVisible();
     await page.waitForTimeout(550);
     const report = await page.evaluate(async () => {
-      const card = document.querySelector(".mu-context-window"),
-        head = card.querySelector(".mu-context-head");
-      const dots = [...card.querySelectorAll(".mu-context-dot")];
+      const card = document.querySelector(".yomni-context-window"),
+        head = card.querySelector(".yomni-context-head");
+      const dots = [...card.querySelectorAll(".yomni-context-dot")];
       const point = () => {
         const r = card.getBoundingClientRect();
         const d = dots[0].getBoundingClientRect();
@@ -74,7 +74,7 @@ try {
       const flips = [],
         frames = [];
       const particles = () =>
-        [...document.querySelectorAll(".mu-context-flight")].map((node) => {
+        [...document.querySelectorAll(".yomni-context-flight")].map((node) => {
           const r = node.getBoundingClientRect();
           return {
             id: node.dataset.contextFlight,
@@ -107,12 +107,12 @@ try {
         const start = performance.now();
         await new Promise((done) => {
           function tick(now) {
-            const bars = [...card.querySelectorAll(".mu-context-segment")];
+            const bars = [...card.querySelectorAll(".yomni-context-segment")];
             const destinations =
               head.getAttribute("aria-expanded") === "true" ? dots : bars;
             const flights = particles().map((particle) => {
               const index = bars.findIndex((bar) =>
-                bar.classList.contains("mu-context-part-" + particle.id),
+                bar.classList.contains("yomni-context-part-" + particle.id),
               );
               const r = destinations[index].getBoundingClientRect();
               return {
@@ -154,7 +154,7 @@ try {
         sameDots: dots.every((d) => d.isConnected),
         hiddenDots: dots.filter((d) => getComputedStyle(d).opacity === "0")
           .length,
-        flights: document.querySelectorAll(".mu-context-flight").length,
+        flights: document.querySelectorAll(".yomni-context-flight").length,
       };
     });
     assert.ok(
@@ -196,32 +196,32 @@ try {
   }
   await page.evaluate(() => window.configure("light", true, false));
   await page.getByRole("button", { name: "上下文占用", exact: true }).click();
-  const card = page.locator(".mu-context-window");
+  const card = page.locator(".yomni-context-window");
   await expect(card).toHaveClass(/is-reduced/);
-  await card.locator(".mu-context-head").click();
+  await card.locator(".yomni-context-head").click();
   assert.equal(
     await card
-      .locator(".mu-context-details")
+      .locator(".yomni-context-details")
       .evaluate((e) => getComputedStyle(e).transitionDuration),
     "0s",
   );
   assert.equal(
     await page
-      .locator(".mu-context-popover")
+      .locator(".yomni-context-popover")
       .evaluate((e) => getComputedStyle(e).animationName),
     "none",
   );
   await page.evaluate(() => window.configure("light", false, false));
   await expect(card).not.toHaveClass(/is-reduced/);
   const popupReversals = await page.evaluate(async () => {
-    const trigger = document.querySelector(".mu-context-trigger");
+    const trigger = document.querySelector(".yomni-context-trigger");
     const changes = [];
     for (let i = 0; i < 12; i++) {
-      const previous = document.querySelector(".mu-context-popover");
+      const previous = document.querySelector(".yomni-context-popover");
       const before = previous ? Number(getComputedStyle(previous).opacity) : 0;
       trigger.click();
       await Promise.resolve();
-      const popup = document.querySelector(".mu-context-popover");
+      const popup = document.querySelector(".yomni-context-popover");
       changes.push({
         before,
         after: popup ? Number(getComputedStyle(popup).opacity) : 0,

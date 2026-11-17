@@ -126,7 +126,7 @@ try {
   await expect(
     page.getByRole("region", { name: "任务验收", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".mu-chat-app-sidebar")).toBeHidden();
+  await expect(page.locator(".yomni-chat-app-sidebar")).toBeHidden();
   await page.getByRole("button", { name: "主页", exact: true }).click();
   await expect(dock).toBeVisible();
   await entry("test.workbench.tasks").dispatchEvent("dragstart", {
@@ -148,7 +148,7 @@ try {
   await expect(
     page.getByRole("region", { name: "任务验收", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".mu-chat-app-sidebar")).toBeVisible();
+  await expect(page.locator(".yomni-chat-app-sidebar")).toBeVisible();
   await expect(page.getByRole("button", { name: /^消息，/ })).toHaveCount(1);
   await expect(page.locator(".app-sidebar-header-action")).toBeVisible();
   await expect(
@@ -159,7 +159,7 @@ try {
   ).toHaveCount(0);
   await page.getByRole("button", { name: "账户菜单", exact: true }).click();
   await page.getByRole("menuitem", { name: /^设置/ }).click();
-  await expect(page.locator(".mu-chat-app-sidebar")).toBeHidden();
+  await expect(page.locator(".yomni-chat-app-sidebar")).toBeHidden();
   await expect(
     page.getByRole("complementary", { name: "设置分类" }),
   ).toBeVisible();

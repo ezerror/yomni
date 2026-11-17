@@ -139,7 +139,7 @@ try {
   assert.deepEqual(errors, []);
   await page.addStyleTag({
     content:
-      "body{font:14px/1.7 system-ui;margin:24px;color:#242831;background:#fafafa}a.mu-file-reference{color:inherit}",
+      "body{font:14px/1.7 system-ui;margin:24px;color:#242831;background:#fafafa}a.yomni-file-reference{color:inherit}",
   });
   await mkdir("artifacts/desktop/file-references", { recursive: true });
   await page.screenshot({

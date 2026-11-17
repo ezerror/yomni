@@ -207,12 +207,12 @@ try {
   await page.screenshot({ path: join(artifacts, "preview.png") });
   console.log("Live preview observed", artifacts);
   const releasedAt = performance.now();
-  const previewActivity = page.locator(".mu-agent-activity-toggle").first();
+  const previewActivity = page.locator(".yomni-agent-activity-toggle").first();
   if ((await previewActivity.getAttribute("aria-expanded")) !== "true")
     await previewActivity.click();
   await expect(previewActivity).toHaveAttribute("aria-expanded", "true");
   const summary = page
-    .locator(".mu-tool-execution-summary")
+    .locator(".yomni-tool-execution-summary")
     .filter({ hasText: file })
     .first();
   await expect(summary).toBeVisible();
@@ -288,7 +288,7 @@ try {
     .first()
     .click();
   await expect(page.getByRole("log")).toContainText("STREAMED_WRITE_OK");
-  const activity = page.locator(".mu-agent-activity-toggle").first();
+  const activity = page.locator(".yomni-agent-activity-toggle").first();
   if ((await activity.getAttribute("aria-expanded")) !== "true")
     await activity.click();
   await expect(

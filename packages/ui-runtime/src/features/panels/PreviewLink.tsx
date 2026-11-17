@@ -72,7 +72,7 @@ function NavigationLink({
     <a
       {...props}
       className={
-        [props.className, fileIcon ? "mu-web-reference" : undefined]
+        [props.className, fileIcon ? "yomni-web-reference" : undefined]
           .filter(Boolean)
           .join(" ") || undefined
       }
@@ -103,7 +103,7 @@ function NavigationLink({
       }}
     >
       {!props["aria-label"] && <WebsiteFavicon href={href} />}
-      {fileIcon ? <span className="mu-link-label">{children}</span> : children}
+      {fileIcon ? <span className="yomni-link-label">{children}</span> : children}
     </a>
   );
   if (fileIcon && href && /^(?:https?:|\/\/)/i.test(href)) {

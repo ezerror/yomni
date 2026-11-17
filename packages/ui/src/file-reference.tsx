@@ -19,7 +19,7 @@ export function FileReference({
   return (
     <Tooltip content={path + fileLocationSuffix(location)} align="start">
       <a
-        className="mu-file-reference"
+        className="yomni-file-reference"
         href={path}
         onClick={(event) => {
           event.preventDefault();

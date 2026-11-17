@@ -18,7 +18,7 @@ try {
   await page.screenshot({ path: `${output}/overview.png` });
   await page.getByRole("button", { name: "折叠摘要", exact: true }).click();
   await expect(
-    page.locator("[data-tool=web_fetch] .mu-tool-execution-metric"),
+    page.locator("[data-tool=web_fetch] .yomni-tool-execution-metric"),
   ).toContainText("字符");
   await page.waitForTimeout(350);
   await page.screenshot({ path: `${output}/summaries.png` });
@@ -27,20 +27,20 @@ try {
   await search.fill("browser_wait");
   await page.getByRole("button", { name: "重放过程", exact: true }).click();
   await expect(
-    page.locator('.mu-tool-execution[data-state="running"]'),
+    page.locator('.yomni-tool-execution[data-state="running"]'),
   ).toBeVisible();
-  await expect(page.locator(".mu-tool-execution-metric")).not.toHaveText(
+  await expect(page.locator(".yomni-tool-execution-metric")).not.toHaveText(
     "0.0 s",
   );
   await page.waitForTimeout(350);
   await page.screenshot({ path: `${output}/waiting.png` });
   await expect(
-    page.locator('.mu-tool-execution[data-state="done"]'),
+    page.locator('.yomni-tool-execution[data-state="done"]'),
   ).toBeVisible({
     timeout: 8000,
   });
   await page.getByLabel("工具状态").selectOption("failed");
-  await expect(page.locator(".mu-tool-execution-error")).toBeVisible();
+  await expect(page.locator(".yomni-tool-execution-error")).toBeVisible();
   await page.getByLabel("工具状态").selectOption("interrupted");
   await expect(page.locator("[data-state=interrupted]")).toBeVisible();
   await search.fill("terminal_execute");
@@ -58,22 +58,22 @@ try {
   await page
     .getByRole("button", { name: "重放完整执行过程", exact: true })
     .click();
-  await expect(page.locator(".mu-agent-reasoning")).toBeVisible();
+  await expect(page.locator(".yomni-agent-reasoning")).toBeVisible();
   await expect(
-    page.locator(".mu-tool-execution[data-state=running]"),
+    page.locator(".yomni-tool-execution[data-state=running]"),
   ).toBeVisible({
     timeout: 5000,
   });
   await expect(
-    page.locator(".mu-agent-activity[data-status=complete]"),
+    page.locator(".yomni-agent-activity[data-status=complete]"),
   ).toBeVisible({
     timeout: 8000,
   });
-  await expect(page.locator(".mu-agent-activity-toggle")).toHaveAttribute(
+  await expect(page.locator(".yomni-agent-activity-toggle")).toHaveAttribute(
     "aria-expanded",
     "false",
   );
-  await expect(page.locator(".mu-agent-activity-toggle")).toContainText(
+  await expect(page.locator(".yomni-agent-activity-toggle")).toContainText(
     /5(?:\.2)?(?:s|秒)/,
   );
   await page.screenshot({ path: `${output}/process-completed.png` });

@@ -12,7 +12,7 @@
 .conversation-list-heading {
   margin: 0;
   min-height: 32px;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: var(--font-small, 12px);
 }
 .conversation-list-heading-text {
@@ -31,10 +31,10 @@
 .conversation-list-heading p {
   margin: 4px 0 0;
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   line-height: 1.5;
 }
-.conversation-list-heading > .mu-menu-trigger {
+.conversation-list-heading > .yomni-menu-trigger {
   opacity: 1;
 }
 .conversation-list-tools .conversation-list-back {
@@ -56,10 +56,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 10px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 4px;
   padding: 1px 5px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .conversation-list-tools button {
   display: inline-flex;
@@ -68,14 +68,14 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   padding: 5px;
   cursor: pointer;
 }
 .conversation-list-tools button:hover,
 .conversation-list-tools button[aria-pressed="true"] {
-  color: var(--mu-accent);
-  background: var(--mu-soft);
+  color: var(--yomni-accent);
+  background: var(--yomni-soft);
 }
 .conversation-list-tools button:disabled {
   opacity: 0.35;
@@ -85,7 +85,7 @@
   margin-top: 8px;
   padding: 5px;
   border-radius: 7px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .conversation-batch-selection {
   display: flex;
@@ -105,7 +105,7 @@
   flex-shrink: 0;
 }
 .conversation-row.selected {
-  background: var(--mu-sidebar-selected, var(--mu-soft));
+  background: var(--yomni-sidebar-selected, var(--yomni-soft));
 }
 .conversation-inline-edit {
   width: 100%;
@@ -114,9 +114,9 @@
 .conversation-inline-edit input {
   width: 100%;
   min-width: 0;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 5px;
-  background: var(--mu-page);
+  background: var(--yomni-page);
   color: var(--text);
   padding: 5px;
   font: inherit;
@@ -140,7 +140,7 @@
   border-radius: 9px;
 }
 .conversation-row.active {
-  background: var(--mu-sidebar-selected, var(--mu-soft));
+  background: var(--yomni-sidebar-selected, var(--yomni-soft));
 }
 .conversation-row > .conversation {
   min-width: 0;
@@ -180,7 +180,7 @@
   font-size: var(--font-small, 12px);
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   margin: 18px 11px 7px;
 }
 .conversation-row {
@@ -191,22 +191,22 @@
     border-color 0.16s;
 }
 .conversation-row:hover {
-  background: var(--mu-soft);
-  border-color: var(--mu-line);
+  background: var(--yomni-soft);
+  border-color: var(--yomni-line);
 }
 .conversation-row.active {
-  background: color-mix(in srgb, var(--mu-accent) 10%, var(--mu-page));
+  background: color-mix(in srgb, var(--yomni-accent) 10%, var(--yomni-page));
   border-color: transparent;
 }
 .conversation-row.active > .conversation {
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-weight: 550;
 }
 .conversation-row > .conversation {
   padding-top: 8px;
   padding-bottom: 8px;
   background: transparent;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -215,10 +215,10 @@
   background: transparent;
 }
 .conversation-row > .conversation svg {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .conversation-row.active > .conversation svg {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .conversation-row-content {
   display: flex;
@@ -256,7 +256,7 @@
   flex: none;
   font-size: 11px;
   font-weight: 400;
-  color: var(--mu-accent);
+  color: var(--yomni-accent);
 }
 .conversation-activity-label.waiting {
   color: light-dark(#97630b, #e0c08f);
@@ -272,7 +272,7 @@
 .conversation-activity {
   display: inline-flex;
   flex-shrink: 0;
-  color: var(--mu-accent);
+  color: var(--yomni-accent);
 }
 .conversation-row > .conversation .conversation-activity svg {
   color: inherit;
@@ -292,6 +292,6 @@
   }
 }
 
-.conversation-batch-selection > .mu-checkbox {
+.conversation-batch-selection > .yomni-checkbox {
   flex: none;
 }

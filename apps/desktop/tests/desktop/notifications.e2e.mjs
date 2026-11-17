@@ -157,8 +157,8 @@ try {
     await writeFile(join(artifacts, filename), Buffer.from(bytes));
   };
   overlay.on("pageerror", (error) => errors.push(String(error)));
-  await expect(overlay.locator(".mu-notification-banner")).toBeVisible();
-  await expect(overlay.locator(".mu-notification-card")).toContainText(
+  await expect(overlay.locator(".yomni-notification-banner")).toBeVisible();
+  await expect(overlay.locator(".yomni-notification-card")).toContainText(
     "Background export complete",
   );
   await screenshot("banner-light.png");
@@ -185,7 +185,7 @@ try {
     )
     .toBe(true);
   await expect(
-    overlay.locator(".notification-center-list > .mu-notification-card"),
+    overlay.locator(".notification-center-list > .yomni-notification-card"),
   ).toHaveCount(0);
   await overlay.getByRole("button", { name: "全部", exact: true }).click();
   await expect(overlay.getByLabel("已阅", { exact: true })).toBeVisible();
@@ -201,7 +201,7 @@ try {
     pending: true,
     target: { type: "conversation", sessionId: scope.sessionId },
   });
-  await expect(overlay.locator(".mu-notification-banner")).toContainText(
+  await expect(overlay.locator(".yomni-notification-banner")).toContainText(
     "Waiting for answer",
   );
   const pending = await page.evaluate(async () =>
@@ -277,7 +277,7 @@ try {
       action: { id: "ask" },
     });
   }, scope);
-  await expect(overlay.locator(".mu-notification-form")).toBeVisible();
+  await expect(overlay.locator(".yomni-notification-form")).toBeVisible();
   await overlay.getByRole("button", { name: "提交回答", exact: true }).click();
   await expect(overlay.getByRole("alert")).toContainText("required");
   await overlay
@@ -289,10 +289,10 @@ try {
     .fill("Include a summary");
   await expect
     .poll(() =>
-      overlay.locator(".mu-notification-banner").evaluate((element) => {
+      overlay.locator(".yomni-notification-banner").evaluate((element) => {
         const banner = element.getBoundingClientRect();
         const title = element
-          .querySelector(".mu-notification-title")
+          .querySelector(".yomni-notification-title")
           .getBoundingClientRect();
         const submit = element
           .querySelector("button[data-variant=primary]")
@@ -303,7 +303,7 @@ try {
       }),
     )
     .toBe(true);
-  await overlay.locator(".mu-notification-banner").evaluate((element) => {
+  await overlay.locator(".yomni-notification-banner").evaluate((element) => {
     element.scrollTop = 0;
   });
   await screenshot("interactive-light.png");
@@ -326,7 +326,7 @@ try {
   assert.ok(questionId);
   await page.evaluate(() => window.yomni.notifications.center(true));
   await expect(overlay.locator(".notification-center")).toBeVisible();
-  await expect(overlay.locator(".mu-notification-form")).toBeVisible();
+  await expect(overlay.locator(".yomni-notification-form")).toBeVisible();
   await overlay
     .getByRole("checkbox", { name: "Markdown", exact: true })
     .check();
@@ -389,7 +389,7 @@ try {
   await nativeEval(
     `window.yomniPlugin.notification.publish({title:'Native notice',body:'From a sandboxed panel',key:'native'})`,
   );
-  await expect(overlay.locator(".mu-notification-banner")).toContainText(
+  await expect(overlay.locator(".yomni-notification-banner")).toContainText(
     "Native notice",
   );
   const onTop = await app.evaluate(({ BrowserWindow }) => {
@@ -426,9 +426,9 @@ try {
   await page.evaluate(() => window.yomni.notifications.center(true));
   await overlay.getByRole("button", { name: "全部", exact: true }).click();
   await expect(
-    overlay.locator(".notification-center-list > .mu-notification-card"),
+    overlay.locator(".notification-center-list > .yomni-notification-card"),
   ).toHaveCount(6);
-  await expect(overlay.locator(".mu-notification-stack-footer")).toHaveCount(0);
+  await expect(overlay.locator(".yomni-notification-stack-footer")).toHaveCount(0);
   await expect(
     overlay.locator(".notification-center header button"),
   ).toHaveCount(3);
@@ -442,15 +442,15 @@ try {
   );
   await screenshot("center-light.png");
   const stamp = overlay
-    .locator('.mu-notification-state-badge[data-state="processed"]')
+    .locator('.yomni-notification-state-badge[data-state="processed"]')
     .first();
   await stamp.scrollIntoViewIfNeeded();
   const stampsInside = await overlay
-    .locator(".mu-notification-state-badge")
+    .locator(".yomni-notification-state-badge")
     .evaluateAll((stamps) =>
       stamps.every((stamp) => {
         const badge = stamp.getBoundingClientRect(),
-          card = stamp.closest(".mu-notification-card").getBoundingClientRect();
+          card = stamp.closest(".yomni-notification-card").getBoundingClientRect();
         return (
           badge.left >= card.left &&
           badge.right <= card.right &&
@@ -497,7 +497,7 @@ try {
     key: "burst-two",
   });
   await expect(
-    overlay.locator(".notification-banner-list .mu-notification-card"),
+    overlay.locator(".notification-banner-list .yomni-notification-card"),
   ).toHaveCount(2);
   await expect(
     overlay.getByText("First simultaneous notice", { exact: true }),
@@ -507,12 +507,12 @@ try {
   ).toBeVisible();
   await screenshot("simultaneous-dark.png");
   await overlay
-    .locator(".mu-notification-banner")
+    .locator(".yomni-notification-banner")
     .filter({ hasText: "Second simultaneous notice" })
     .getByRole("button", { name: "关闭提醒", exact: true })
     .click();
   await expect(
-    overlay.locator(".notification-banner-list .mu-notification-card"),
+    overlay.locator(".notification-banner-list .yomni-notification-card"),
   ).toHaveCount(1);
   await expect(
     overlay.getByText("First simultaneous notice", { exact: true }),
@@ -547,16 +547,16 @@ try {
       ).length,
   );
   await expect(
-    overlay.locator(".notification-center-list > .mu-notification-card"),
+    overlay.locator(".notification-center-list > .yomni-notification-card"),
   ).toHaveCount(attentionCount);
   await overlay.getByRole("button", { name: "全部", exact: true }).click();
   await expect(
     overlay.getByLabel("已处理", { exact: true }).first(),
   ).toBeVisible();
   await expect(
-    overlay.locator(".notification-center-list > .mu-notification-card"),
+    overlay.locator(".notification-center-list > .yomni-notification-card"),
   ).toHaveCount(8);
-  await expect(overlay.locator(".mu-notification-stack-footer")).toHaveCount(0);
+  await expect(overlay.locator(".yomni-notification-stack-footer")).toHaveCount(0);
   assert.deepEqual(errors, []);
   await overlay.getByRole("button", { name: "关闭", exact: true }).click();
   await page.evaluate(

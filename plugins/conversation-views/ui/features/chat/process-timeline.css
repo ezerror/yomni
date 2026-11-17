@@ -79,7 +79,7 @@
   align-items: center;
   gap: 5px;
   margin: -22px 3px 22px 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .goal-completion-marker {
@@ -87,7 +87,7 @@
   align-items: center;
   gap: 7px;
   margin: 8px 0 28px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .process-step .tool-node-detail {
@@ -238,34 +238,34 @@
 .process-compaction.running {
   color: var(--text-secondary);
 }
-.process-turn .mu-agent-activity-toggle {
+.process-turn .yomni-agent-activity-toggle {
   padding-bottom: 5px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
-.process-turn .mu-agent-activity-body {
+.process-turn .yomni-agent-activity-body {
   margin-top: 0;
   border-top: 0;
 }
-.process-turn .mu-agent-activity .message-row {
+.process-turn .yomni-agent-activity .message-row {
   margin: 0;
   padding: 0;
 }
-.process-turn .mu-agent-activity .message-content p:first-child {
+.process-turn .yomni-agent-activity .message-content p:first-child {
   margin-top: 0;
 }
-.process-turn .mu-agent-activity .message-content p:last-child {
+.process-turn .yomni-agent-activity .message-content p:last-child {
   margin-bottom: 0;
 }
-.process-turn .mu-agent-activity .tool-timeline {
+.process-turn .yomni-agent-activity .tool-timeline {
   margin: 0;
 }
-.process-turn .mu-agent-activity .tool-timeline > summary {
+.process-turn .yomni-agent-activity .tool-timeline > summary {
   padding: 4px 0;
 }
-.process-turn .mu-agent-activity .tool-timeline-list {
+.process-turn .yomni-agent-activity .tool-timeline-list {
   margin: 4px 0 0 8px;
   padding: 0 0 0 16px;
-  border-left: 1px solid var(--mu-line);
+  border-left: 1px solid var(--yomni-line);
   gap: 4px;
 }
 

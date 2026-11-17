@@ -18,7 +18,7 @@ async function verifyWorkspaceLayout(page, name) {
     .poll(() =>
       page.evaluate(() => {
         const main = document
-          .querySelector(".mu-chat-app-main")
+          .querySelector(".yomni-chat-app-main")
           .getBoundingClientRect();
         const home = document
           .querySelector(".workbench-home")
@@ -29,7 +29,7 @@ async function verifyWorkspaceLayout(page, name) {
     .toBeLessThanOrEqual(2);
   const layout = await page.evaluate(() => {
     const selectors = [
-      ".mu-chat-app-main",
+      ".yomni-chat-app-main",
       ".content-slot",
       ".workbench-home",
       ".panel-workspace-layout",
@@ -50,7 +50,7 @@ async function verifyWorkspaceLayout(page, name) {
       ),
     };
   });
-  const main = layout.regions[".mu-chat-app-main"];
+  const main = layout.regions[".yomni-chat-app-main"];
   for (const [selector, rect] of Object.entries(layout.regions)) {
     assert(
       rect.bottom <= main.bottom + 2,
@@ -296,8 +296,8 @@ try {
       .some((name) => /PluginSettingsPage.*\.(?:js|tsx)/.test(name)),
   );
   await page.getByText("Filesystem", { exact: true }).first().click();
-  await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
-  await page.locator(".mu-extension-detail-header").scrollIntoViewIfNeeded();
+  await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
+  await page.locator(".yomni-extension-detail-header").scrollIntoViewIfNeeded();
   await page.screenshot({
     path: join(artifacts, "plugin-details.png"),
     animations: "disabled",
@@ -406,7 +406,7 @@ try {
     .poll(() =>
       page.locator(".standard-conversation").evaluate((element) => {
         const rect = element.getBoundingClientRect();
-        const viewport = element.closest(".mu-message-scroller-viewport");
+        const viewport = element.closest(".yomni-message-scroller-viewport");
         const bounds = viewport.getBoundingClientRect();
         return Math.abs(
           (rect.left + rect.right) / 2 -

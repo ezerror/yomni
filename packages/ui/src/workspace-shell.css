@@ -1,19 +1,19 @@
 /* Desktop workspace presentation shared by every ChatApp workspace mode. */
-.mu-chat-app[data-variant="workspace"] {
-  --mu-sidebar-font-size: calc(var(--font-ui, var(--mu-ui-size, 14px)) - 1px);
-  --mu-sidebar-font-weight: var(
+.yomni-chat-app[data-variant="workspace"] {
+  --yomni-sidebar-font-size: calc(var(--font-ui, var(--yomni-ui-size, 14px)) - 1px);
+  --yomni-sidebar-font-weight: var(
     --font-ui-weight,
-    var(--mu-font-ui-weight, 430)
+    var(--yomni-font-ui-weight, 430)
   );
-  --mu-sidebar-row-height: 30px;
-  --mu-sidebar-row-radius: 5px;
-  --mu-conversation-width: 764px;
-  --mu-conversation-padding: 42px;
-  --mu-sidebar-hover: color-mix(in srgb, var(--mu-ink) 8%, transparent);
-  --mu-sidebar-selected: var(--mu-sidebar-hover);
-  --mu-sidebar-selected-color: color-mix(
+  --yomni-sidebar-row-height: 30px;
+  --yomni-sidebar-row-radius: 5px;
+  --yomni-conversation-width: 764px;
+  --yomni-conversation-padding: 42px;
+  --yomni-sidebar-hover: color-mix(in srgb, var(--yomni-ink) 8%, transparent);
+  --yomni-sidebar-selected: var(--yomni-sidebar-hover);
+  --yomni-sidebar-selected-color: color-mix(
     in oklab,
-    var(--mu-ink) 85%,
+    var(--yomni-ink) 85%,
     transparent
   );
   display: flex;
@@ -24,7 +24,7 @@
   background: transparent;
 }
 
-.mu-sidebar-group-toggle {
+.yomni-sidebar-group-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -36,19 +36,19 @@
   border: 0;
   border-radius: 5px;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font: inherit;
 }
-.mu-sidebar-group-toggle:hover {
-  background: var(--mu-sidebar-hover, var(--mu-soft));
+.yomni-sidebar-group-toggle:hover {
+  background: var(--yomni-sidebar-hover, var(--yomni-soft));
 }
 /* A quiet writing surface, shared by product workspaces and UI previews. */
-.mu-chat-app[data-variant="workspace"] .mu-conversation-welcome {
+.yomni-chat-app[data-variant="workspace"] .yomni-conversation-welcome {
   align-items: flex-start;
   text-align: left;
   padding: 0;
 }
-.mu-chat-app[data-variant="workspace"] .mu-chat-empty-icon {
+.yomni-chat-app[data-variant="workspace"] .yomni-chat-empty-icon {
   width: 40px;
   height: 40px;
   margin-bottom: 23px;
@@ -57,60 +57,60 @@
   background: transparent;
   box-shadow: none;
 }
-.mu-chat-app[data-variant="workspace"] .mu-chat-empty-icon > :is(svg, img) {
+.yomni-chat-app[data-variant="workspace"] .yomni-chat-empty-icon > :is(svg, img) {
   width: 40px;
   height: 40px;
 }
-.mu-chat-app[data-variant="workspace"] .mu-conversation-welcome h2 {
-  font-size: calc(var(--mu-ui-size, 14px) + 16px);
+.yomni-chat-app[data-variant="workspace"] .yomni-conversation-welcome h2 {
+  font-size: calc(var(--yomni-ui-size, 14px) + 16px);
   font-weight: 550;
   line-height: 1.45;
   letter-spacing: -0.025em;
 }
-.mu-chat-app[data-variant="workspace"] .mu-welcome-context {
+.yomni-chat-app[data-variant="workspace"] .yomni-welcome-context {
   justify-content: flex-start;
   margin-top: 10px;
-  font-size: calc(var(--mu-ui-size, 14px) - 1px);
+  font-size: calc(var(--yomni-ui-size, 14px) - 1px);
 }
-.mu-chat-app[data-variant="workspace"] .mu-prompt-input {
+.yomni-chat-app[data-variant="workspace"] .yomni-prompt-input {
   padding: 16px 14px 11px;
   border-radius: 12px;
   box-shadow: 0 3px 12px rgb(0 0 0 / 0.025);
 }
-.mu-chat-app[data-variant="workspace"] .mu-prompt-input-toolbar {
+.yomni-chat-app[data-variant="workspace"] .yomni-prompt-input-toolbar {
   gap: 5px;
   margin-top: 12px;
   flex-wrap: wrap;
 }
-.mu-chat-app[data-variant="workspace"] .mu-prompt-input-submit {
+.yomni-chat-app[data-variant="workspace"] .yomni-prompt-input-submit {
   width: 28px;
   height: 28px;
   border-radius: 7px;
 }
-.mu-chat-app[data-variant="workspace"] .mu-prompt-input-submit:disabled {
+.yomni-chat-app[data-variant="workspace"] .yomni-prompt-input-submit:disabled {
   opacity: 1;
-  color: var(--mu-muted);
-  background: var(--mu-soft);
+  color: var(--yomni-muted);
+  background: var(--yomni-soft);
 }
 @container (max-width: 800px) {
-  .mu-chat-app[data-variant="workspace"] .mu-conversation-welcome h2 {
-    font-size: calc(var(--mu-ui-size, 14px) + 12px);
+  .yomni-chat-app[data-variant="workspace"] .yomni-conversation-welcome h2 {
+    font-size: calc(var(--yomni-ui-size, 14px) + 12px);
   }
 }
-.mu-chat-app[data-variant="workspace"] > .mu-chat-app-sidebar {
+.yomni-chat-app[data-variant="workspace"] > .yomni-chat-app-sidebar {
   background: var(
-    --mu-theme-sidebar,
-    var(--mu-chrome-under, var(--navigation-sidebar-surface, var(--mu-page)))
+    --yomni-theme-sidebar,
+    var(--yomni-chrome-under, var(--navigation-sidebar-surface, var(--yomni-page)))
   );
   transition: width 500ms cubic-bezier(0.22, 1.12, 0.28, 1);
 }
-.mu-chat-app[data-variant="workspace"] .mu-chat-navigation-toggle,
-.mu-chat-app[data-variant="workspace"] .mu-chat-navigation-close {
+.yomni-chat-app[data-variant="workspace"] .yomni-chat-navigation-toggle,
+.yomni-chat-app[data-variant="workspace"] .yomni-chat-navigation-close {
   display: none;
 }
 :where([data-workspace-sidebar-collapsed="true"])
-  .mu-chat-app[data-variant="workspace"]
-  > .mu-chat-app-sidebar {
+  .yomni-chat-app[data-variant="workspace"]
+  > .yomni-chat-app-sidebar {
   width: 0;
   border-width: 0;
   pointer-events: none;
@@ -119,43 +119,43 @@
     width 500ms cubic-bezier(0.22, 1.12, 0.28, 1),
     visibility 0s 500ms;
 }
-.mu-chat-app[data-variant="workspace"] {
+.yomni-chat-app[data-variant="workspace"] {
   padding: 0 9px 9px 0;
   gap: 0;
   border-top-left-radius: 0;
   overflow: hidden;
 }
-.mu-chat-app[data-variant="workspace"] > .mu-chat-app-sidebar {
+.yomni-chat-app[data-variant="workspace"] > .yomni-chat-app-sidebar {
   border: 0;
   box-shadow: none;
   border-radius: 0;
 }
-.mu-chat-app[data-variant="workspace"] > .mu-chat-app-main {
-  border: 1px solid var(--mu-line);
+.yomni-chat-app[data-variant="workspace"] > .yomni-chat-app-main {
+  border: 1px solid var(--yomni-line);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--mu-page) 99%, var(--mu-ink));
+  background: color-mix(in srgb, var(--yomni-page) 99%, var(--yomni-ink));
 }
-.mu-chat-app[data-variant="workspace"] .mu-workspace-sidebar {
-  --conversation-hover-surface: var(--mu-sidebar-hover);
-  --conversation-selected-surface: var(--mu-sidebar-selected);
+.yomni-chat-app[data-variant="workspace"] .yomni-workspace-sidebar {
+  --conversation-hover-surface: var(--yomni-sidebar-hover);
+  --conversation-selected-surface: var(--yomni-sidebar-selected);
   height: 100%;
   background: transparent;
-  font-family: var(--font-ui-family, var(--mu-font));
-  font-size: var(--mu-sidebar-font-size);
-  font-weight: var(--mu-sidebar-font-weight);
+  font-family: var(--font-ui-family, var(--yomni-font));
+  font-size: var(--yomni-sidebar-font-size);
+  font-weight: var(--yomni-sidebar-font-weight);
   line-height: 20px;
 }
-.mu-chat-app[data-variant="workspace"]
-  .mu-workspace-sidebar
-  > .mu-animated-sidebar-content {
+.yomni-chat-app[data-variant="workspace"]
+  .yomni-workspace-sidebar
+  > .yomni-animated-sidebar-content {
   box-sizing: border-box;
   overflow: hidden;
   gap: 0;
   padding: 0 12px;
 }
-.mu-chat-app[data-variant="workspace"]
-  .mu-workspace-sidebar
-  .mu-animated-sidebar-header {
+.yomni-chat-app[data-variant="workspace"]
+  .yomni-workspace-sidebar
+  .yomni-animated-sidebar-header {
   flex: none;
   margin: 0;
   height: 51px;
@@ -163,7 +163,7 @@
   padding: 0 0 0 6px;
   gap: 6px;
 }
-.mu-workspace-sidebar-scroll {
+.yomni-workspace-sidebar-scroll {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -176,29 +176,29 @@
   margin-right: -8px;
   padding-right: 14px;
 }
-.mu-chat-app[data-variant="workspace"]
-  .mu-workspace-sidebar
-  .mu-animated-sidebar-footer {
+.yomni-chat-app[data-variant="workspace"]
+  .yomni-workspace-sidebar
+  .yomni-animated-sidebar-footer {
   flex: none;
   padding-top: 5px;
   border-top: 0;
 }
 @media (max-height: 700px) {
-  .mu-chat-app[data-variant="workspace"]
-    .mu-workspace-sidebar
-    > .mu-animated-sidebar-content {
+  .yomni-chat-app[data-variant="workspace"]
+    .yomni-workspace-sidebar
+    > .yomni-animated-sidebar-content {
     padding-top: 8px;
   }
-  .mu-chat-app[data-variant="workspace"]
-    .mu-workspace-sidebar
-    .mu-animated-sidebar-header {
+  .yomni-chat-app[data-variant="workspace"]
+    .yomni-workspace-sidebar
+    .yomni-animated-sidebar-header {
     margin-bottom: 5px;
     min-height: 30px;
     height: 30px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mu-chat-app[data-variant="workspace"] > .mu-chat-app-sidebar {
+  .yomni-chat-app[data-variant="workspace"] > .yomni-chat-app-sidebar {
     transition: none;
   }
 }

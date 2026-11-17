@@ -70,38 +70,38 @@ export function DesktopAppearanceProvider({
   // The native titlebar/portals sit outside this provider's DOM scope.
   useEffect(() => {
     document.documentElement.style.setProperty(
-      "--mu-chrome-page",
-      theme.colors.page ?? "var(--mu-page, var(--surface))",
+      "--yomni-chrome-page",
+      theme.colors.page ?? "var(--yomni-page, var(--surface))",
     );
     document.documentElement.style.setProperty(
-      "--mu-chrome-ink",
-      theme.colors.ink ?? "var(--mu-ink, var(--text))",
+      "--yomni-chrome-ink",
+      theme.colors.ink ?? "var(--yomni-ink, var(--text))",
     );
   }, [theme.colors.page, theme.colors.ink]);
   const themeStyle = theme.pluginId
     ? {
-        "--mu-page": theme.colors.page,
-        "--mu-card": theme.colors.card,
-        "--mu-control": theme.colors.control,
-        "--mu-ink": theme.colors.ink,
-        "--mu-muted": theme.colors.muted,
-        "--mu-line": theme.colors.line,
-        "--mu-soft": theme.colors.soft,
-        "--mu-theme-radius": `${theme.components!.radius}px`,
-        "--mu-control-radius": `${theme.components!.radius}px`,
-        "--mu-theme-border-width": `${theme.components!.borderWidth}px`,
-        "--mu-theme-shadow":
+        "--yomni-page": theme.colors.page,
+        "--yomni-card": theme.colors.card,
+        "--yomni-control": theme.colors.control,
+        "--yomni-ink": theme.colors.ink,
+        "--yomni-muted": theme.colors.muted,
+        "--yomni-line": theme.colors.line,
+        "--yomni-soft": theme.colors.soft,
+        "--yomni-theme-radius": `${theme.components!.radius}px`,
+        "--yomni-control-radius": `${theme.components!.radius}px`,
+        "--yomni-theme-border-width": `${theme.components!.borderWidth}px`,
+        "--yomni-theme-shadow":
           theme.components!.surface !== "flat"
-            ? "0 8px 24px color-mix(in srgb, var(--mu-ink) 14%, transparent)"
+            ? "0 8px 24px color-mix(in srgb, var(--yomni-ink) 14%, transparent)"
             : "none",
-        "--mu-theme-sidebar": theme.colors.sidebar,
-        "--mu-theme-sidebar-active": theme.colors.sidebarActive,
-        "--mu-theme-project": theme.colors.project,
-        "--mu-theme-chat-tint": theme.colors.chatTint,
-        "--mu-theme-thinking": theme.colors.thinking,
-        "--mu-theme-tool": theme.colors.tool,
-        "--mu-theme-settings": theme.colors.settings,
-        "--mu-theme-chat-image": activeThemeBackground(theme.pluginId)
+        "--yomni-theme-sidebar": theme.colors.sidebar,
+        "--yomni-theme-sidebar-active": theme.colors.sidebarActive,
+        "--yomni-theme-project": theme.colors.project,
+        "--yomni-theme-chat-tint": theme.colors.chatTint,
+        "--yomni-theme-thinking": theme.colors.thinking,
+        "--yomni-theme-tool": theme.colors.tool,
+        "--yomni-theme-settings": theme.colors.settings,
+        "--yomni-theme-chat-image": activeThemeBackground(theme.pluginId)
           ? `url("${activeThemeBackground(theme.pluginId)}")`
           : undefined,
       }
@@ -145,10 +145,10 @@ export function DesktopAppearanceProvider({
       }
       style={
         {
-          "--mu-accent": theme.accent,
+          "--yomni-accent": theme.accent,
           ...(overlay
             ? {
-                "--mu-z-popup": 200,
+                "--yomni-z-popup": 200,
                 position: "fixed",
                 inset: 0,
                 zIndex: 2147483600,

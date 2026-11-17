@@ -35,7 +35,7 @@ const results = new Map(calls.map(call => [call.id, { id: call.id + "-result", r
 function App() {
  const [project, setProject] = useState("a"); const [theme, setTheme] = useState("light");
  window.setProject = setProject; window.setTheme = setTheme;
- return <UiProvider theme={theme} locale="zh-CN"><PluginUiProvider projectId={project} sessionId="session" openConversation={async () => false}><main style={{ padding: 32, minHeight: "100vh", color: "var(--mu-ink)", background: "var(--mu-page)" }}><ToolTimeline calls={calls} results={results} /></main></PluginUiProvider></UiProvider>;
+ return <UiProvider theme={theme} locale="zh-CN"><PluginUiProvider projectId={project} sessionId="session" openConversation={async () => false}><main style={{ padding: 32, minHeight: "100vh", color: "var(--yomni-ink)", background: "var(--yomni-page)" }}><ToolTimeline calls={calls} results={results} /></main></PluginUiProvider></UiProvider>;
 }
 createRoot(document.getElementById("root")).render(<App />);
 `,
@@ -121,7 +121,7 @@ try {
     animations: "disabled",
   });
   await page.evaluate(() => window.setTheme("dark"));
-  await expect(page.locator(".mu-scope").first()).toHaveAttribute(
+  await expect(page.locator(".yomni-scope").first()).toHaveAttribute(
     "data-theme",
     "dark",
   );

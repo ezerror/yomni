@@ -158,7 +158,7 @@ export function TaskCard({
           size={15}
           className={
             task.status === "running" || task.status === "cancelling"
-              ? "mu-spin"
+              ? "yomni-spin"
               : ""
           }
           aria-hidden="true"
@@ -538,7 +538,7 @@ export function TaskCenter(props: Parameters<typeof TaskCenterContent>[0]) {
     <UiProvider
       inheritTheme
       portalContainer={portal ?? undefined}
-      style={{ "--mu-z-popup": 600, display: "contents" } as CSSProperties}
+      style={{ "--yomni-z-popup": 600, display: "contents" } as CSSProperties}
     >
       <TaskCenterContent {...props} />
     </UiProvider>

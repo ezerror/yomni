@@ -321,7 +321,7 @@ try {
     ),
   );
   await expect(
-    page.locator(".mu-assistant-conversation").first(),
+    page.locator(".yomni-assistant-conversation").first(),
   ).toBeVisible();
   record(
     "Chat, durable history and own workspace binding work through public contracts",
@@ -342,7 +342,7 @@ try {
     { firstId: sourceChatA.id, profileId: profile.id },
   );
   await page
-    .locator(".mu-assistant-list-item")
+    .locator(".yomni-assistant-list-item")
     .filter({ hasText: second.name })
     .click();
   await expect(textbox).toBeEditable();
@@ -362,13 +362,13 @@ try {
   await textbox.fill("Unsent draft for source B");
   await openSearchedConversation(sourceChatA.id, "Assistant A source check");
   await expect(
-    page.locator('.mu-assistant-list-item[aria-current="page"]'),
+    page.locator('.yomni-assistant-list-item[aria-current="page"]'),
   ).toContainText(assistant.name);
   await expect(textbox).toBeEditable();
   await textbox.fill("Unsent draft for source A");
   await openSearchedConversation(sourceChatB.id, "Assistant B source check");
   await expect(
-    page.locator('.mu-assistant-list-item[aria-current="page"]'),
+    page.locator('.yomni-assistant-list-item[aria-current="page"]'),
   ).toContainText(second.name);
   await expect(textbox).toHaveValue("Unsent draft for source B");
   await textbox.fill("Continue the same source B conversation");
@@ -460,7 +460,7 @@ try {
     page.locator(".assistant-plugin-native .message-row.user"),
   ).toHaveCount(0);
   await expect(
-    page.locator('.mu-assistant-list-item[aria-current="page"]'),
+    page.locator('.yomni-assistant-list-item[aria-current="page"]'),
   ).toContainText(second.name);
   await page
     .locator(".assistant-plugin-sidebar")
@@ -475,18 +475,18 @@ try {
     .locator(".assistant-plugin-contacts")
     .getByRole("button", { name: `个人档案: ${assistant.name}`, exact: true })
     .click();
-  await expect(page.locator(".mu-assistant-profile")).toBeVisible();
+  await expect(page.locator(".yomni-assistant-profile")).toBeVisible();
   await expect(
     page
-      .locator(".mu-assistant-profile")
+      .locator(".yomni-assistant-profile")
       .getByRole("button", { name: "任务", exact: true }),
   ).toHaveCount(0);
   await page.screenshot({ path: join(artifacts, "profile-light.png") });
   await page
-    .locator(".mu-assistant-profile")
+    .locator(".yomni-assistant-profile")
     .getByRole("button", { name: "记忆", exact: true })
     .click();
-  await expect(page.locator(".mu-memory-workspace")).toBeVisible();
+  await expect(page.locator(".yomni-memory-workspace")).toBeVisible();
   await page.evaluate(async (id) => {
     await globalThis.assistantTestCall("memorySave", {
       id,
@@ -521,7 +521,7 @@ try {
   await expect(extract).toBeDisabled();
   await page.screenshot({ path: join(artifacts, "memory-long-operation.png") });
   await expect(extract).toBeEnabled({ timeout: 25000 });
-  await expect(page.locator(".mu-memory-workspace")).not.toContainText(
+  await expect(page.locator(".yomni-memory-workspace")).not.toContainText(
     "提炼失败",
   );
   record(

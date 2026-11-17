@@ -1,14 +1,14 @@
 :root {
   color-scheme: light dark;
-  --bg: var(--mu-page, light-dark(#fff, #17191d));
-  --surface: var(--mu-card, light-dark(#f7f8fa, #1d1f24));
-  --surface2: var(--mu-soft, color-mix(in srgb, var(--text) 7%, transparent));
-  --text: var(--mu-ink, light-dark(#1f2530, #ecedf0));
-  --muted: var(--mu-muted, light-dark(#727986, #9297a0));
-  --border: var(--mu-line, light-dark(#dfe3e8, #35383e));
-  --hover: var(--mu-soft, color-mix(in srgb, var(--text) 7%, transparent));
+  --bg: var(--yomni-page, light-dark(#fff, #17191d));
+  --surface: var(--yomni-card, light-dark(#f7f8fa, #1d1f24));
+  --surface2: var(--yomni-soft, color-mix(in srgb, var(--text) 7%, transparent));
+  --text: var(--yomni-ink, light-dark(#1f2530, #ecedf0));
+  --muted: var(--yomni-muted, light-dark(#727986, #9297a0));
+  --border: var(--yomni-line, light-dark(#dfe3e8, #35383e));
+  --hover: var(--yomni-soft, color-mix(in srgb, var(--text) 7%, transparent));
   --selected: color-mix(in srgb, var(--accent-fg) 14%, transparent);
-  --accent-fg: var(--mu-accent, var(--accent, #3978f6));
+  --accent-fg: var(--yomni-accent, var(--accent, #3978f6));
   --danger: light-dark(#c53b48, #ff8594);
 }
 * {
@@ -23,9 +23,9 @@ body,
   overflow: hidden;
 }
 body {
-  font-family: var(--mu-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
-  font-size: var(--mu-ui-size, 14px);
-  font-weight: var(--mu-font-ui-weight, 430);
+  font-family: var(--yomni-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-size: var(--yomni-ui-size, 14px);
+  font-weight: var(--yomni-font-ui-weight, 430);
   line-height: 1.5;
   background: var(--bg);
   color: var(--text);
@@ -407,10 +407,10 @@ nav {
   max-width: 920px;
   margin: auto;
   padding: 28px 34px;
-  font-family: var(--mu-content-font, var(--mu-font));
-  font-size: var(--mu-content-size, 14px);
-  font-weight: var(--mu-content-weight, 430);
-  line-height: var(--mu-content-line-height, 1.625);
+  font-family: var(--yomni-content-font, var(--yomni-font));
+  font-size: var(--yomni-content-size, 14px);
+  font-weight: var(--yomni-content-weight, 430);
+  line-height: var(--yomni-content-line-height, 1.625);
 }
 .markdown h1,
 .markdown h2,
@@ -433,10 +433,10 @@ nav {
   background: var(--surface2);
 }
 .markdown code {
-  font-family: var(--mu-code-font, ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
-  font-size: var(--mu-code-size, 12px);
-  font-weight: var(--mu-code-weight, 430);
-  line-height: var(--mu-code-line-height, max(1.5em, 20px));
+  font-family: var(--yomni-code-font, ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  font-size: var(--yomni-code-size, 12px);
+  font-weight: var(--yomni-code-weight, 430);
+  line-height: var(--yomni-code-line-height, max(1.5em, 20px));
   background: var(--surface2);
   padding: 0.15em 0.3em;
   border-radius: 4px;
@@ -589,7 +589,7 @@ nav {
   flex-direction: column;
   overflow: hidden;
 }
-.tree > .mu-pierre-file-tree {
+.tree > .yomni-pierre-file-tree {
   flex: 1;
   min-height: 0;
 }
@@ -757,7 +757,7 @@ nav {
   align-items: center;
 }
 .file-actions {
-  color: var(--mu-ink, #242831);
+  color: var(--yomni-ink, #242831);
   display: flex;
   align-items: center;
   flex: none;
@@ -769,25 +769,25 @@ nav {
   background: transparent;
   box-shadow: none;
 }
-.file-actions button:not(:where(.mu-capsule-group *)):hover:not(:disabled),
-.file-actions button:not(:where(.mu-capsule-group *))[aria-expanded="true"] {
+.file-actions button:not(:where(.yomni-capsule-group *)):hover:not(:disabled),
+.file-actions button:not(:where(.yomni-capsule-group *))[aria-expanded="true"] {
   background: var(--hover);
   color: var(--text);
 }
-.file-actions button:not(:where(.mu-capsule-group *))[aria-pressed="true"],
+.file-actions button:not(:where(.yomni-capsule-group *))[aria-pressed="true"],
 .file-actions
-  button:not(:where(.mu-capsule-group *))[aria-pressed="true"]:hover:not(
+  button:not(:where(.yomni-capsule-group *))[aria-pressed="true"]:hover:not(
     :disabled
   ) {
-  background: color-mix(in srgb, var(--mu-accent) 9%, transparent);
-  color: var(--mu-accent);
+  background: color-mix(in srgb, var(--yomni-accent) 9%, transparent);
+  color: var(--yomni-accent);
 }
-.file-actions button:not(:where(.mu-capsule-group *)):disabled {
+.file-actions button:not(:where(.yomni-capsule-group *)):disabled {
   opacity: 0.4;
   cursor: default;
 }
-.file-actions button:not(:where(.mu-capsule-group *)):focus-visible {
-  outline: 2px solid var(--mu-accent);
+.file-actions button:not(:where(.yomni-capsule-group *)):focus-visible {
+  outline: 2px solid var(--yomni-accent);
   outline-offset: 1px;
 }
 .file-actions > .file-preview-toggle {
@@ -796,14 +796,14 @@ nav {
   gap: 5px;
   border-radius: 999px;
 }
-.file-actions button:not(:where(.mu-capsule-group *))[aria-pressed="true"] {
-  color: var(--mu-accent);
+.file-actions button:not(:where(.yomni-capsule-group *))[aria-pressed="true"] {
+  color: var(--yomni-accent);
   border-color: transparent;
 }
-.file-actions button:not(:where(.mu-capsule-group *)) svg {
+.file-actions button:not(:where(.yomni-capsule-group *)) svg {
   color: currentColor;
 }
-.breadcrumb-popover.mu-menu-popover {
+.breadcrumb-popover.yomni-menu-popover {
   padding: 0;
   overflow: hidden;
   background: var(--bg);
@@ -823,8 +823,8 @@ nav {
   flex: none;
   height: 32px;
   padding: 1px;
-  border: 1px solid var(--mu-line);
-  background: var(--mu-page);
+  border: 1px solid var(--yomni-line);
+  background: var(--yomni-page);
   border-radius: 999px;
   overflow: visible;
 }
@@ -839,11 +839,11 @@ nav {
   object-fit: contain;
   flex: none;
 }
-.file-open-control .mu-menu-host {
+.file-open-control .yomni-menu-host {
   height: 28px;
-  border-left: 1px solid var(--mu-line);
+  border-left: 1px solid var(--yomni-line);
 }
-.file-open-control .mu-menu-trigger {
+.file-open-control .yomni-menu-trigger {
   position: static;
   transform: none;
   opacity: 1;
@@ -853,7 +853,7 @@ nav {
   border-radius: 0 999px 999px 0;
   padding: 0;
 }
-.file-open-control .mu-menu-trigger svg {
+.file-open-control .yomni-menu-trigger svg {
   width: 13px;
   height: 13px;
 }
@@ -875,7 +875,7 @@ nav {
   color: var(--muted);
 }
 .file-breadcrumbs button:hover {
-  background: var(--mu-soft, #f0f3f7);
+  background: var(--yomni-soft, #f0f3f7);
   color: var(--text);
 }
 .file-breadcrumbs .breadcrumb-current button {
@@ -1165,7 +1165,7 @@ nav {
   gap: 0;
   width: 100%;
 }
-.file-media-menu > .mu-menu-item {
+.file-media-menu > .yomni-menu-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1184,8 +1184,8 @@ nav {
   text-align: left;
   cursor: pointer;
 }
-.file-media-menu > .mu-menu-item:hover,
-.file-media-menu > .mu-menu-item:focus-visible {
+.file-media-menu > .yomni-menu-item:hover,
+.file-media-menu > .yomni-menu-item:focus-visible {
   background: var(--hover);
 }
 .file-media-check {
@@ -1195,7 +1195,7 @@ nav {
   width: 14px;
   margin-left: 12px;
 }
-.file-media-menu > .mu-menu-separator {
+.file-media-menu > .yomni-menu-separator {
   flex: none;
   height: 1px;
   margin: 4px 5px;
@@ -1340,22 +1340,22 @@ nav {
   color: light-dark(#15803d, #76d79a);
 }
 
-.file-context-menu .mu-menu-panel {
+.file-context-menu .yomni-menu-panel {
   min-width: 216px;
   padding: 4px;
 }
-.file-context-menu .mu-menu-item {
+.file-context-menu .yomni-menu-item {
   min-height: 28px;
   padding: 4px 8px;
   gap: 6px;
   font-size: 12px;
 }
-.file-context-menu .mu-menu-separator {
+.file-context-menu .yomni-menu-separator {
   margin: 4px 0;
 }
 
-.file-context-menu .mu-menu-item > svg,
-.file-context-menu .mu-menu-item > img {
+.file-context-menu .yomni-menu-item > svg,
+.file-context-menu .yomni-menu-item > img {
   flex: 0 0 16px;
   width: 16px;
   height: 16px;

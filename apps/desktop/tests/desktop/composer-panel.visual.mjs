@@ -55,12 +55,12 @@ const sheets = await Promise.all(
   ].map((path) => readFile(path, "utf8")),
 );
 const html = `<html><meta charset="utf-8"><style>
-  :root {--conversation-width:1080px;--mu-card:white;--mu-page:white;--mu-line:#e4e4e7;--mu-accent:#d56b47;--mu-ink:#25262b;--mu-muted:#7a818d;--mu-control-radius:24px}
+  :root {--conversation-width:1080px;--yomni-card:white;--yomni-page:white;--yomni-line:#e4e4e7;--yomni-accent:#d56b47;--yomni-ink:#25262b;--yomni-muted:#7a818d;--yomni-control-radius:24px}
   * {box-sizing:border-box} body {margin:0;padding:60px 24px;background:white;font-family:Arial,sans-serif}
   .composer-with-accessory {max-width:1080px;margin:auto}
-  .mu-prompt-input {padding:18px;box-shadow:0 12px 30px #00000012}
-  .mu-prompt-input textarea {min-height:70px}
-  .mu-prompt-input-toolbar {height:32px;color:#7a818d;font-size:14px}
+  .yomni-prompt-input {padding:18px;box-shadow:0 12px 30px #00000012}
+  .yomni-prompt-input textarea {min-height:70px}
+  .yomni-prompt-input-toolbar {height:32px;color:#7a818d;font-size:14px}
   .model-brand-icon {width:13px;height:13px}
   ${sheets.join("\n")}
   </style><div id="root"></div><script>${bundle.outputFiles[0].text}</script></html>`;

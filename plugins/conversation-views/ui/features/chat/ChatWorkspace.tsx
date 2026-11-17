@@ -1213,7 +1213,7 @@ export function ChatWorkspace({
     if (!root) return;
     const focusPending = () => {
       const target = root.querySelector<HTMLElement>(
-        ".mu-agent-tool-approval, .mu-question-interaction[data-status='waiting']",
+        ".yomni-agent-tool-approval, .yomni-question-interaction[data-status='waiting']",
       );
       if (!target) return false;
       readingHistory.current = true;
@@ -2493,7 +2493,7 @@ export function ChatWorkspace({
             onClickCapture: (event) => {
               if (
                 (event.target as Element).closest(
-                  "summary, .mu-agent-reasoning > button, .mu-agent-activity-toggle, .process-group-toggle, .mu-tool-execution-summary",
+                  "summary, .yomni-agent-reasoning > button, .yomni-agent-activity-toggle, .process-group-toggle, .yomni-tool-execution-summary",
                 )
               )
                 readingHistory.current = true;

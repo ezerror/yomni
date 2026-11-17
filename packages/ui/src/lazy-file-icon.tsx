@@ -12,7 +12,7 @@ export function FileTypeIcon(
     <Suspense
       fallback={
         <svg
-          className="mu-file-type-icon"
+          className="yomni-file-type-icon"
           width="16"
           height="16"
           aria-hidden="true"

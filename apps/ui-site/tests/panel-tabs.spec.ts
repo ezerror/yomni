@@ -15,7 +15,7 @@ test("list appears only when compressed and the add action follows tabs until sp
   await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Add tab", exact: true }).click();
   await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toBeVisible();
-  const strip = await page.locator(".mu-panel-tab-strip").boundingBox();
+  const strip = await page.locator(".yomni-panel-tab-strip").boundingBox();
   const fixed = await add.boundingBox();
   expect(Math.abs(fixed!.x + fixed!.width - strip!.x - strip!.width)).toBeLessThanOrEqual(1);
   await page.getByRole("button", { name: "Resize", exact: true }).click();
@@ -24,7 +24,7 @@ test("list appears only when compressed and the add action follows tabs until sp
 
 test("many tabs stay inside the group and reveal the active tab after selection and resize", async ({ page }) => {
   await page.goto("/tests/fixtures/panel-tabs.html");
-  const strip = page.locator(".mu-panel-tab-viewport");
+  const strip = page.locator(".yomni-panel-tab-viewport");
   const visible = () => strip.evaluate(node => {
     const active = node.querySelector('[aria-selected="true"]')!.closest("[data-panel-tab-id]")!;
     const a = active.getBoundingClientRect(), b = node.getBoundingClientRect();
@@ -49,7 +49,7 @@ test("search, close and keyboard selection work across themes in a ShadowRoot", 
     const search = page.getByRole("textbox", { name: "Search tabs" });
     await expect(search).toBeFocused();
     await search.fill("Document 2 with");
-    await expect(page.locator(".mu-panel-tab-list-row")).toHaveCount(1);
+    await expect(page.locator(".yomni-panel-tab-list-row")).toHaveCount(1);
     await page.getByRole("button", { name: "Close tab: Document 2 with a long title", exact: true }).click();
     await expect(page.getByRole("status")).toHaveText("No matching tabs");
     await search.fill("Document 17 with");

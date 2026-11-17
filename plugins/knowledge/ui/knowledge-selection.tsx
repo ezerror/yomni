@@ -57,7 +57,7 @@ export default function KnowledgeSelection({
   );
   return (
     <span className="knowledge-conversation-selector">
-      <style>{`.knowledge-conversation-selector .knowledge-selection-menu{display:inline-flex}.knowledge-selection-menu>.mu-menu-trigger{position:static;display:inline-flex;align-items:center;gap:6px;width:auto;height:28px;padding:0 9px;transform:none;opacity:1;color:var(--mu-muted);border:1px solid var(--mu-line);background:var(--mu-card);border-radius:7px;font-size:12px}.knowledge-selection-menu>.mu-menu-trigger:hover{color:var(--mu-ink);background:var(--mu-soft)}.knowledge-selection-menu>.mu-menu-trigger>span{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`}</style>
+      <style>{`.knowledge-conversation-selector .knowledge-selection-menu{display:inline-flex}.knowledge-selection-menu>.yomni-menu-trigger{position:static;display:inline-flex;align-items:center;gap:6px;width:auto;height:28px;padding:0 9px;transform:none;opacity:1;color:var(--yomni-muted);border:1px solid var(--yomni-line);background:var(--yomni-card);border-radius:7px;font-size:12px}.knowledge-selection-menu>.yomni-menu-trigger:hover{color:var(--yomni-ink);background:var(--yomni-soft)}.knowledge-selection-menu>.yomni-menu-trigger>span{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}`}</style>
       <Menu
         className="knowledge-selection-menu"
         label={t("Choose libraries")}

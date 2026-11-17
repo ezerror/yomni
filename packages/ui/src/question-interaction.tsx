@@ -63,7 +63,7 @@ export function QuestionInteraction({
           : t("问答已中断", "Questions interrupted");
   return (
     <section
-      className={["mu-question-interaction", className]
+      className={["yomni-question-interaction", className]
         .filter(Boolean)
         .join(" ")}
       style={style}
@@ -72,7 +72,7 @@ export function QuestionInteraction({
     >
       {status === "waiting" ? (
         <>
-          <p className="mu-question-prompt">
+          <p className="yomni-question-prompt">
             <MessageCircleQuestion size={15} aria-hidden="true" />
             {t("需要你回答", "Your input is needed")}
           </p>
@@ -109,12 +109,12 @@ export function QuestionInteraction({
         </>
       ) : status === "answered" ? (
         <>
-          <p className="mu-question-prompt" role="status">
+          <p className="yomni-question-prompt" role="status">
             <Check size={15} aria-hidden="true" />
             {label}
           </p>
           <div
-            className="mu-question-readonly"
+            className="yomni-question-readonly"
             tabIndex={0}
             aria-label={t(
               "只读问答，使用左右方向键切换问题",
@@ -155,7 +155,7 @@ export function QuestionInteraction({
             />
             {questions.length > 1 && (
               <nav
-                className="mu-question-review"
+                className="yomni-question-review"
                 aria-label={t("查看回答", "Review answers")}
               >
                 <IconButton
@@ -183,12 +183,12 @@ export function QuestionInteraction({
           </div>
         </>
       ) : (
-        <p className="mu-question-muted" role="status">
+        <p className="yomni-question-muted" role="status">
           {label}
         </p>
       )}
       {(error || submitError) && (
-        <p className="mu-question-error" role="alert">
+        <p className="yomni-question-error" role="alert">
           {error || submitError}
         </p>
       )}

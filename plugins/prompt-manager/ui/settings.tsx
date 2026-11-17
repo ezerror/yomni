@@ -101,7 +101,7 @@ function DocumentText({
         </div>
         <textarea
           ref={editor}
-          className="mu-input mu-textarea prompt-markdown-input"
+          className="yomni-input yomni-textarea prompt-markdown-input"
           aria-label={label}
           value={value}
           readOnly={disabled}
@@ -488,7 +488,7 @@ function PromptSettings() {
     <UiProvider
       theme={snapshot?.theme?.mode ?? "system"}
       locale={zh ? "zh-CN" : "en"}
-      className="prompt-settings-ui mu-settings-codex"
+      className="prompt-settings-ui yomni-settings-codex"
     >
       <SettingsPage
         className="prompt-page"

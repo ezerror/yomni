@@ -35,9 +35,9 @@ export function SidebarSection({
         fromHeading.current =
           event.target instanceof Element &&
           !!event.target.closest(
-            ".mu-animated-sidebar-group-heading, .conversation-list-tools",
+            ".yomni-animated-sidebar-group-heading, .conversation-list-tools",
           ) &&
-          !event.target.closest(".mu-menu-trigger, input");
+          !event.target.closest(".yomni-menu-trigger, input");
       }}
       onDragStart={(event) => {
         if (event.target !== event.currentTarget) return;

@@ -8,10 +8,10 @@ for (const locale of ["zh", "en"]) for (const theme of ["light", "dark"]) {
     await page.goto("/#/components/tools/skill_execute");
     if (locale === "en") await page.getByRole("tab", { name: "EN", exact: true }).click();
     const panel = page.locator(".tools-fixture-preview");
-    const result = panel.locator(".mu-extension-result");
+    const result = panel.locator(".yomni-extension-result");
     await expect(page.locator(".site-root")).toHaveAttribute("data-theme", theme);
     await expect(panel).toContainText("Analyze");
-    await expect(panel.locator(".mu-extension-content pre")).toContainText("Read the requested project files");
+    await expect(panel.locator(".yomni-extension-content pre")).toContainText("Read the requested project files");
     await expect(result).not.toContainText("command-message");
     await expect(result).not.toContainText("tool-restrictions");
     await expect(panel).toContainText("filesystem_read");

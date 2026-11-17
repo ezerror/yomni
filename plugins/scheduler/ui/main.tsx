@@ -231,7 +231,7 @@ function Scheduler({
   const style = Object.fromEntries(
     Object.entries(snapshot?.theme?.colors ?? {})
       .filter(([, value]) => value !== undefined)
-      .map(([key, value]) => [`--mu-${key}`, value]),
+      .map(([key, value]) => [`--yomni-${key}`, value]),
   ) as CSSProperties;
   const createButton = useRef<HTMLButtonElement>(null);
   const closeEditor = () => {
@@ -670,7 +670,7 @@ function ScheduleDetails({
           <IconButton
             variant="quiet"
             size="icon"
-            className="mu-collection-detail-back"
+            className="yomni-collection-detail-back"
             aria-label={t("Back to tasks", "返回任务列表")}
             onClick={close}
           >
@@ -683,7 +683,7 @@ function ScheduleDetails({
           <IconButton
             variant="quiet"
             size="icon"
-            className="mu-collection-detail-close"
+            className="yomni-collection-detail-close"
             aria-label={t("Close details", "关闭详情")}
             onClick={close}
           >

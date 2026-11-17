@@ -35,7 +35,7 @@ const Body=memo(function Body({index}){const[value,setValue]=useState('kept');us
 const root=createRoot(document.getElementById('app'));root.render(<MessageScroller followOutput={false} navigation="rail"><>{Array.from({length:${count}},(_,i)=><section id={'turn-'+i} key={i}><article data-message-id={'user-'+i} data-message-role="user"><p>Question {i}</p></article><VirtualTurn estimate={260} initialVisible={i>=${count}-4} pinned={i===${count}-1}><Body index={i}/></VirtualTurn></section>)}</></MessageScroller>);
 window.warmCheck=()=>root.render(<MessageScroller key="warm" followOutput={false}><div style={{height:3000}}/><VirtualTurn estimate={260} initialVisible={false} pinned={false}><Body index={999}/></VirtualTurn><div style={{height:3000}}/></MessageScroller>);
 window.resetMetrics=()=>{window.tasks=[];window.frames=[];window.mounts=0;window.unmounts=0;window.perFrameMounts=[];};
-window.sweep=async()=>{const view=document.querySelector('.mu-message-scroller-viewport');view.dispatchEvent(new WheelEvent('wheel',{deltaY:-100,bubbles:true}));for(const direction of[-1,1,-1])for(let i=0;i<90;i++){view.scrollTop+=450*direction;await new Promise(requestAnimationFrame)}await new Promise(r=>setTimeout(r,350));};
+window.sweep=async()=>{const view=document.querySelector('.yomni-message-scroller-viewport');view.dispatchEvent(new WheelEvent('wheel',{deltaY:-100,bubbles:true}));for(const direction of[-1,1,-1])for(let i=0;i<90;i++){view.scrollTop+=450*direction;await new Promise(requestAnimationFrame)}await new Promise(r=>setTimeout(r,350));};
 window.metrics=()=>({mounts:window.mounts,unmounts:window.unmounts,mounted:document.querySelectorAll('.body').length,longTasks:window.tasks.length,longestTask:Math.max(0,...window.tasks),maxFrameMs:Math.max(0,...window.frames),maxMountsPerFrame:Math.max(0,...window.perFrameMounts),p95FrameMs:[...window.frames].sort((a,b)=>a-b)[Math.floor(window.frames.length*.95)]});
 `,
   },
@@ -90,7 +90,7 @@ window.metrics=()=>({mounts:window.mounts,unmounts:window.unmounts,mounted:docum
 });
 await writeFile(
   join(temporary, "index.html"),
-  `<!doctype html><html><head><link rel="stylesheet" href="renderer.css"><style>body{margin:0;font:14px/1.5 Arial;--mu-soft:#eee;--mu-ink:#222;--mu-muted:#666;--mu-line:#ddd}#app{width:900px;height:650px}section>article{padding:10px;font-weight:bold}.body{padding:10px}.markdown-code{margin:12px 0}input{height:24px}p{margin:0 0 12px}</style></head><body><div id="app"></div><script type="module" src="renderer.js"></script></body></html>`,
+  `<!doctype html><html><head><link rel="stylesheet" href="renderer.css"><style>body{margin:0;font:14px/1.5 Arial;--yomni-soft:#eee;--yomni-ink:#222;--yomni-muted:#666;--yomni-line:#ddd}#app{width:900px;height:650px}section>article{padding:10px;font-weight:bold}.body{padding:10px}.markdown-code{margin:12px 0}input{height:24px}p{margin:0 0 12px}</style></head><body><div id="app"></div><script type="module" src="renderer.js"></script></body></html>`,
 );
 await writeFile(
   join(temporary, "main.cjs"),
@@ -107,7 +107,7 @@ try {
   const page = await app.firstWindow();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const viewport = page.locator(".mu-message-scroller-viewport");
+  const viewport = page.locator(".yomni-message-scroller-viewport");
   await expect(page.locator("#body-159")).toBeAttached();
   await viewport.evaluate((view) => (view.scrollTop = view.scrollHeight));
   await page.waitForTimeout(700);

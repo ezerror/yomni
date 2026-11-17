@@ -13,7 +13,7 @@ body {
   box-sizing: border-box;
   padding: 8px;
 }
-.menu-window .mu-menu-surface {
+.menu-window .yomni-menu-surface {
   width: 100%;
 }
 .menu-submenu-label {
@@ -39,9 +39,9 @@ body {
   align-items: center;
 }
 .menu-control-buttons {
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 7px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   overflow: hidden;
 }
 .menu-control-buttons button {
@@ -50,13 +50,13 @@ body {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: 16px;
   cursor: pointer;
 }
 .menu-control-buttons button:hover,
 .menu-control-buttons button:focus-visible {
-  background: var(--mu-popup-hover);
+  background: var(--yomni-popup-hover);
 }
 .menu-control-buttons button:disabled {
   opacity: 0.35;
@@ -66,7 +66,7 @@ body {
   min-width: 46px;
   text-align: center;
   padding: 3px;
-  border-inline: 1px solid var(--mu-line);
+  border-inline: 1px solid var(--yomni-line);
   font-variant-numeric: tabular-nums;
 }
 
@@ -76,7 +76,7 @@ body {
   object-fit: contain;
   flex: none;
 }
-.menu-bounded .mu-menu-item > span {
+.menu-bounded .yomni-menu-item > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -87,19 +87,19 @@ body {
   width: 212px;
   min-width: 0;
 }
-.menu-window .mu-menu-item {
+.menu-window .yomni-menu-item {
   min-height: 28px;
   line-height: 18px;
 }
-.menu-cascade .mu-menu-item > span {
+.menu-cascade .yomni-menu-item > span {
   overflow-wrap: anywhere;
 }
 
-.menu-branch-open > .mu-menu-entry > .mu-menu-item {
-  background: var(--mu-popup-hover);
+.menu-branch-open > .yomni-menu-entry > .yomni-menu-item {
+  background: var(--yomni-popup-hover);
 }
 
-.menu-control-buttons .mu-icon-button {
+.menu-control-buttons .yomni-icon-button {
   min-width: 25px;
   min-height: 26px;
   box-shadow: none;

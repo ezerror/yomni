@@ -187,7 +187,7 @@ async function openBrowser() {
     await toggle.click();
   const right = page.locator('.panel-pane[data-region="right"]').first();
   const launcher = right
-    .locator(".mu-panel-dock-launcher-item")
+    .locator(".yomni-panel-dock-launcher-item")
     .getByText(name);
   if (await launcher.isVisible()) await launcher.click();
   else {

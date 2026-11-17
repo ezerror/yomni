@@ -35,7 +35,7 @@ export function SearchSettings() {
     <UiProvider
       theme={s.snapshot?.theme?.mode ?? "system"}
       locale={s.zh ? "zh-CN" : "en"}
-      className="search-settings-ui mu-settings-codex"
+      className="search-settings-ui yomni-settings-codex"
     >
       <SettingsPage
         title={t("搜索引擎设置", "Search engine settings")}

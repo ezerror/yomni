@@ -61,7 +61,7 @@ try {
   await h.open();
   await expect(workbench).toBeVisible();
   const deltas = await h.evaluate(
-    "(() => { const a=document.querySelector('.mu-library-file-heading').children,b=document.querySelector('.mu-library-file-entry[data-kind=document]').children;return Array.from(a).slice(0,4).map((e,i)=>Math.abs(e.getBoundingClientRect().left-b[i].getBoundingClientRect().left)); })()",
+    "(() => { const a=document.querySelector('.yomni-library-file-heading').children,b=document.querySelector('.yomni-library-file-entry[data-kind=document]').children;return Array.from(a).slice(0,4).map((e,i)=>Math.abs(e.getBoundingClientRect().left-b[i].getBoundingClientRect().left)); })()",
   );
   assert(deltas.every((delta) => delta <= 1));
   await h.openTree("品牌与设计");
@@ -76,7 +76,7 @@ try {
   await expect
     .poll(() =>
       h.evaluate(
-        "document.querySelectorAll('.mu-library-file-entry[data-kind=folder]').length",
+        "document.querySelectorAll('.yomni-library-file-entry[data-kind=folder]').length",
       ),
     )
     .toBe(2);
@@ -85,12 +85,12 @@ try {
   await expect
     .poll(() =>
       h.evaluate(
-        "!!document.querySelector('.mu-library-file-entry[data-kind=document]:not([aria-disabled=true])')",
+        "!!document.querySelector('.yomni-library-file-entry[data-kind=document]:not([aria-disabled=true])')",
       ),
     )
     .toBe(true);
   await h.evaluate(
-    "document.querySelector('.mu-library-file-entry[data-kind=document]').dispatchEvent(new MouseEvent('dblclick', {bubbles:true}))",
+    "document.querySelector('.yomni-library-file-entry[data-kind=document]').dispatchEvent(new MouseEvent('dblclick', {bubbles:true}))",
   );
   await expect
     .poll(() =>
@@ -155,7 +155,7 @@ try {
     (doc) => doc.title === "原件.txt",
   );
   await h.evaluate(
-    "Array.from(document.querySelectorAll('.mu-library-file-entry[data-kind=document]')).find(e=>e.getAttribute('aria-label')==='原件.txt').dispatchEvent(new MouseEvent('dblclick', {bubbles:true}))",
+    "Array.from(document.querySelectorAll('.yomni-library-file-entry[data-kind=document]')).find(e=>e.getAttribute('aria-label')==='原件.txt').dispatchEvent(new MouseEvent('dblclick', {bubbles:true}))",
   );
   await expect
     .poll(() =>
@@ -225,7 +225,7 @@ try {
     )
     .toBe(true);
   await page
-    .locator(".mu-library-file-entry[data-kind=document]")
+    .locator(".yomni-library-file-entry[data-kind=document]")
     .filter({ hasText: "宿主PDF.pdf" })
     .dblclick();
   await expect
@@ -297,11 +297,11 @@ try {
     timeout: 30000,
   });
   const tool = page
-    .locator(".mu-agent-activity")
+    .locator(".yomni-agent-activity")
     .filter({ hasText: "搜索知识库" })
     .last();
   await expect(tool).toBeVisible();
-  const toggle = tool.locator(".mu-agent-activity-toggle");
+  const toggle = tool.locator(".yomni-agent-activity-toggle");
   if ((await toggle.getAttribute("aria-expanded")) === "false")
     await toggle.click();
   await tool.getByRole("button", { name: /搜索知识库/ }).click();

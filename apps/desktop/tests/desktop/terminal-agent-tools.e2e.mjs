@@ -150,7 +150,7 @@ try {
   };
   await send("依次执行终端全部操作");
   for (let step = 0; step < 8; step++) {
-    const approval = page.locator(".mu-agent-tool-approval");
+    const approval = page.locator(".yomni-agent-tool-approval");
     await expect(approval).toBeVisible();
     await approval
       .getByRole("button", { name: /^(允许|允许本次|Allow|Allow once)$/ })
@@ -172,7 +172,7 @@ try {
   }
   await expect(page.locator(".send-button")).toHaveAttribute("title", "发送");
   // All eight PTY operations now render through the plugin's own result slot.
-  for (const toggle of await page.locator(".mu-agent-activity-toggle").all()) {
+  for (const toggle of await page.locator(".yomni-agent-activity-toggle").all()) {
     if ((await toggle.getAttribute("aria-expanded")) === "false")
       await toggle.click();
   }
@@ -180,7 +180,7 @@ try {
     timeout: 15000,
   });
   await expect(
-    page.locator(".terminal-tool-presentation .mu-tool-execution-badge"),
+    page.locator(".terminal-tool-presentation .yomni-tool-execution-badge"),
   ).toHaveText([
     "打开交互终端",
     "向终端发送输入",
@@ -193,7 +193,7 @@ try {
   ]);
   await expect(
     page
-      .locator(".terminal-tool-presentation .mu-tool-execution-target")
+      .locator(".terminal-tool-presentation .yomni-tool-execution-target")
       .nth(1),
   ).toContainText("发送输入");
   assert.deepEqual(errors, []);

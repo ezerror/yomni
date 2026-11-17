@@ -2,8 +2,8 @@
   height: 100%;
   width: 100%;
   min-width: 0;
-  color: var(--mu-ink);
-  background: var(--mu-page);
+  color: var(--yomni-ink);
+  background: var(--yomni-page);
 }
 .scheduler-scope *,
 .scheduler-form * {
@@ -25,27 +25,27 @@
   min-height: 0;
   min-width: 0;
 }
-.scheduler-page .mu-collection-workspace,
-.scheduler-page .mu-collection-workspace-body,
-.scheduler-page .mu-collection-main {
+.scheduler-page .yomni-collection-workspace,
+.scheduler-page .yomni-collection-workspace-body,
+.scheduler-page .yomni-collection-main {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-width: 0;
   min-height: 0;
 }
-.scheduler-page .mu-collection-workspace-body {
+.scheduler-page .yomni-collection-workspace-body {
   border: 0;
 }
 .scheduler-toolbar {
   gap: 8px;
   margin-bottom: 8px;
 }
-.scheduler-task-tabs > .mu-tabs-nav {
+.scheduler-task-tabs > .yomni-tabs-nav {
   flex: none;
   margin-bottom: 12px;
 }
-.scheduler-task-tabs > .mu-tabs-panel {
+.scheduler-task-tabs > .yomni-tabs-panel {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -67,11 +67,11 @@
   box-shadow: none;
 }
 .scheduler-card:hover {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .scheduler-card.selected {
-  border-color: var(--mu-line);
-  background: var(--mu-soft);
+  border-color: var(--yomni-line);
+  background: var(--yomni-soft);
 }
 .scheduler-card > .scheduler-card-main {
   display: block;
@@ -108,7 +108,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   margin: 5px 0 8px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .scheduler-card-time,
@@ -122,27 +122,27 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .scheduler-status {
   flex: none;
   display: inline-flex;
   padding: 2px 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
   white-space: nowrap;
 }
 .scheduler-status.active,
 .scheduler-status.running,
 .scheduler-status.dispatching {
-  color: var(--mu-reference-color);
+  color: var(--yomni-reference-color);
 }
 .scheduler-status.error {
-  color: var(--mu-danger);
+  color: var(--yomni-danger);
 }
 .scheduler-status.completed {
-  color: var(--mu-success);
+  color: var(--yomni-success);
 }
 .scheduler-detail {
   min-width: 0;
@@ -159,7 +159,7 @@
   margin: 0;
   font-size: 13px;
   font-weight: 500;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   overflow-wrap: anywhere;
 }
 .scheduler-plan {
@@ -169,11 +169,11 @@
 }
 .scheduler-plan small,
 .scheduler-plan span {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .scheduler-plan strong {
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: 14px;
   font-weight: 500;
 }
@@ -187,19 +187,19 @@
 .scheduler-menu-wrap {
   flex: none;
 }
-.scheduler-menu > .mu-menu-trigger {
+.scheduler-menu > .yomni-menu-trigger {
   position: static;
   opacity: 1;
   transform: none;
   width: 26px;
   height: 26px;
 }
-.scheduler-detail-tabs > .mu-tabs-panel {
+.scheduler-detail-tabs > .yomni-tabs-panel {
   padding: 14px 0 0;
 }
 .scheduler-detail-section h3 {
   margin: 0 0 10px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
   font-weight: 500;
 }
@@ -212,7 +212,7 @@
 }
 .scheduler-detail dt,
 .scheduler-effort {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .scheduler-detail dd {
   margin: 0;
@@ -236,7 +236,7 @@
   font-size: 12px;
 }
 .scheduler-prompt-disclosure summary span {
-  color: var(--mu-reference-color);
+  color: var(--yomni-reference-color);
 }
 .scheduler-history {
   list-style: none;
@@ -245,7 +245,7 @@
 }
 .scheduler-history li {
   padding: 9px 0;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
 .scheduler-history summary {
   display: grid;
@@ -261,7 +261,7 @@
 .scheduler-history summary > time,
 .scheduler-history summary > small {
   grid-column: 2;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .scheduler-history-state {
@@ -278,21 +278,21 @@
   transform: rotate(180deg);
 }
 .scheduler-history .scheduler-history-chat {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .scheduler-history-detail {
   display: grid;
   gap: 5px;
   padding: 10px 0 0 22px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .scheduler-history-more {
   margin-top: 6px;
-  color: var(--mu-reference-color);
+  color: var(--yomni-reference-color);
 }
 .scheduler-muted {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -302,9 +302,9 @@
   gap: 7px;
   margin: 10px 0;
   padding: 10px;
-  border: 1px solid color-mix(in srgb, var(--mu-danger) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--yomni-danger) 30%, transparent);
   border-radius: 7px;
-  color: var(--mu-danger);
+  color: var(--yomni-danger);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -327,9 +327,9 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 5px 14px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.scheduler-form .mu-switch-with-label {
+.scheduler-form .yomni-switch-with-label {
   font-size: 12px;
 }
 .scheduler-recurrence {
@@ -351,8 +351,8 @@
   min-width: 28px;
 }
 .scheduler-weekdays button[aria-pressed="true"] {
-  color: var(--mu-reference-color);
-  background: var(--mu-soft);
+  color: var(--yomni-reference-color);
+  background: var(--yomni-soft);
 }
 @media (prefers-reduced-motion: reduce) {
   .scheduler-scope * {

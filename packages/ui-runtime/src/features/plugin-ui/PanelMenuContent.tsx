@@ -172,9 +172,9 @@ export function PanelMenuContent({
   return (
     <UiProvider
       theme={
-        request.tokens?.["--mu-color-scheme"] === "dark"
+        request.tokens?.["--yomni-color-scheme"] === "dark"
           ? "dark"
-          : request.tokens?.["--mu-color-scheme"] === "light"
+          : request.tokens?.["--yomni-color-scheme"] === "light"
             ? "light"
             : "system"
       }
@@ -182,7 +182,7 @@ export function PanelMenuContent({
       style={
         {
           ...request.tokens,
-          colorScheme: "var(--mu-color-scheme, inherit)",
+          colorScheme: "var(--yomni-color-scheme, inherit)",
         } as CSSProperties
       }
     >
@@ -207,7 +207,7 @@ export function PanelMenuContent({
           outline: "none",
         }}
         onPointerDown={(event) => {
-          if (!(event.target as Element).closest(".mu-menu-surface"))
+          if (!(event.target as Element).closest(".yomni-menu-surface"))
             choose(null);
         }}
         tabIndex={-1}
@@ -318,7 +318,7 @@ export function PanelMenuContent({
                   return (
                     <div
                       key={item.id}
-                      className="mu-menu-separator"
+                      className="yomni-menu-separator"
                       role="separator"
                     />
                   );

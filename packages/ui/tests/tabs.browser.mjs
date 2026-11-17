@@ -41,7 +41,7 @@ const bundle = await build({
           variant:setVariant,dir:setDir,motion:setMotion,mounted:setMounted,rerender:()=>setTick(x=>x+1),
           metrics:()=>({...window.__tabsMetrics,observers:[...new Set(window.__tabsMetrics.observers)]})};
         return <UiProvider theme={theme} locale="en" density="compact" motion={motion}
-          style={{minHeight:420,padding:20,background:"var(--mu-page)"}}>
+          style={{minHeight:420,padding:20,background:"var(--yomni-page)"}}>
           <output data-tick>{tick}</output>
           <div data-tabs-fixture dir={dir} style={{width,maxWidth:"100%"}}>
             {mounted&&<Tabs value={value} onValueChange={setValue} variant={variant}>
@@ -71,7 +71,7 @@ const instrumentation = `
   window.ResizeObserver=class extends NativeResizeObserver{
     constructor(callback){super(callback);this.id=++sequence;this.tracksTabs=false;}
     observe(element,...options){
-      if(element.matches?.(".mu-tabs-scroll,.mu-tabs-list")){this.tracksTabs=true;metrics.observers.push(this.id);}
+      if(element.matches?.(".yomni-tabs-scroll,.yomni-tabs-list")){this.tracksTabs=true;metrics.observers.push(this.id);}
       return super.observe(element,...options);
     }
     disconnect(){if(this.tracksTabs)metrics.disconnects++;return super.disconnect();}
@@ -79,7 +79,7 @@ const instrumentation = `
   for(const property of ["scrollWidth","clientWidth"]){
     const descriptor=Object.getOwnPropertyDescriptor(Element.prototype,property);
     Object.defineProperty(Element.prototype,property,{...descriptor,get(){
-      if(this.classList?.contains("mu-tabs-scroll")){metrics.dimensionReads++;if(metrics.inCommit)metrics.commitReads++;}
+      if(this.classList?.contains("yomni-tabs-scroll")){metrics.dimensionReads++;if(metrics.inCommit)metrics.commitReads++;}
       return descriptor.get.call(this);
     }});
   }
@@ -111,7 +111,7 @@ try {
   page.on("pageerror", (error) => result.errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   const tabs = page.getByRole("tablist", { name: "Fixture tabs" });
-  const viewport = page.locator(".mu-tabs-scroll");
+  const viewport = page.locator(".yomni-tabs-scroll");
   const left = page.getByRole("button", {
     name: "Scroll tabs left",
     exact: true,

@@ -139,7 +139,7 @@ export const ConflictReview = React.memo(function ConflictReview({
         style={
           {
             ...pierreThemeVariables,
-            background: "var(--mu-page)",
+            background: "var(--yomni-page)",
           } as React.CSSProperties
         }
       >
@@ -147,7 +147,7 @@ export const ConflictReview = React.memo(function ConflictReview({
           <FileDiff
             fileDiff={model.diff}
             options={options}
-            style={{ ...pierreThemeVariables, background: "var(--mu-page)" }}
+            style={{ ...pierreThemeVariables, background: "var(--yomni-page)" }}
           />
         ) : (
           <>
@@ -156,13 +156,13 @@ export const ConflictReview = React.memo(function ConflictReview({
             <File
               file={model.oldFile}
               options={sourceOptions}
-              style={{ ...pierreThemeVariables, background: "var(--mu-page)" }}
+              style={{ ...pierreThemeVariables, background: "var(--yomni-page)" }}
             />
             <h3>{t("conflict.new")}</h3>
             <File
               file={model.newFile}
               options={sourceOptions}
-              style={{ ...pierreThemeVariables, background: "var(--mu-page)" }}
+              style={{ ...pierreThemeVariables, background: "var(--yomni-page)" }}
             />
           </>
         )}

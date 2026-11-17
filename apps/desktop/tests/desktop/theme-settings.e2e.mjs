@@ -38,7 +38,7 @@ try {
   });
   assert.equal(sidebarColors[0], sidebarColors[1]);
 
-  await expect(page.locator(".mu-settings-workspace-topbar")).toHaveCount(0);
+  await expect(page.locator(".yomni-settings-workspace-topbar")).toHaveCount(0);
   const typography = page.getByRole("combobox", {
     name: "界面字体",
     exact: true,
@@ -46,7 +46,7 @@ try {
   await expect(typography).toBeVisible();
   assert.equal(
     await typography.evaluate(
-      (el) => getComputedStyle(el.closest(".mu-form-item")).flexDirection,
+      (el) => getComputedStyle(el.closest(".yomni-form-item")).flexDirection,
     ),
     "row",
   );
@@ -104,14 +104,14 @@ try {
       page
         .locator(".desktop-appearance")
         .evaluate((el) =>
-          getComputedStyle(el).getPropertyValue("--mu-page").trim(),
+          getComputedStyle(el).getPropertyValue("--yomni-page").trim(),
         ),
     )
     .toBe("#eff1f5");
   const layout = await settings.evaluate((el) => {
-    const row = el.querySelector(".mu-form-item");
-    const panel = el.querySelector(".mu-settings-panel");
-    const group = el.querySelector(".mu-settings-panel-body");
+    const row = el.querySelector(".yomni-form-item");
+    const panel = el.querySelector(".yomni-settings-panel");
+    const group = el.querySelector(".yomni-settings-panel-body");
     return {
       width: el.getBoundingClientRect().width,
       shadow: getComputedStyle(panel).boxShadow,
@@ -141,17 +141,17 @@ try {
       page
         .locator(".desktop-appearance")
         .evaluate((el) =>
-          getComputedStyle(el).getPropertyValue("--mu-page").trim(),
+          getComputedStyle(el).getPropertyValue("--yomni-page").trim(),
         ),
     )
     .toBe("#282a36");
   await settings.getByRole("button", { name: "强调色", exact: true }).click();
-  await expect(page.locator(".mu-color-picker-content")).toBeVisible();
+  await expect(page.locator(".yomni-color-picker-content")).toBeVisible();
   await expect(
     settings.getByRole("button", { name: "恢复主题默认颜色", exact: true }),
   ).toHaveCount(0);
   await page
-    .locator(".mu-color-picker-content")
+    .locator(".yomni-color-picker-content")
     .getByLabel("#6E49D8", { exact: true })
     .click();
   await page.keyboard.press("Escape");
@@ -166,7 +166,7 @@ try {
   });
   await expect(reset).toBeVisible();
   await expect(
-    page.locator(".theme-colors-panel .mu-settings-panel-heading"),
+    page.locator(".theme-colors-panel .yomni-settings-panel-heading"),
   ).toContainText("恢复主题默认颜色");
   await reset.click();
   await expect(reset).toHaveCount(0);
@@ -200,7 +200,7 @@ try {
   );
   assert.equal(
     await settings
-      .locator(".mu-form-item")
+      .locator(".yomni-form-item")
       .first()
       .evaluate((el) => getComputedStyle(el).flexDirection),
     "column",

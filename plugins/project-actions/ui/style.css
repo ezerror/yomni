@@ -2,14 +2,14 @@
   display: block;
   font-family: system-ui, "Microsoft YaHei", sans-serif;
 }
-.project-entry.mu-button {
+.project-entry.yomni-button {
   width: 28px;
   height: 28px;
   min-height: 28px;
   padding: 0;
 }
 .project-entry[aria-expanded="true"] {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .project-card-popover {
   width: 280px;
@@ -18,7 +18,7 @@
   box-shadow: none;
   background: transparent;
 }
-.project-card.mu-menu-surface {
+.project-card.yomni-menu-surface {
   padding: 0;
   overflow: visible;
 }
@@ -26,9 +26,9 @@
   padding: 6px;
 }
 .project-group + .project-group {
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
-.project-row.mu-button,
+.project-row.yomni-button,
 .project-row {
   display: flex;
   align-items: center;
@@ -53,23 +53,23 @@
 }
 .project-row svg {
   flex-shrink: 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .project-split {
   display: flex;
   align-items: center;
 }
 .project-split > .project-row,
-.project-split > .mu-tooltip-trigger {
+.project-split > .yomni-tooltip-trigger {
   flex: 1;
   min-width: 0;
 }
-.project-split > .mu-button-icon,
-.project-split > .mu-menu-host {
+.project-split > .yomni-button-icon,
+.project-split > .yomni-menu-host {
   flex: none;
-  border-left: 1px solid var(--mu-line);
+  border-left: 1px solid var(--yomni-line);
 }
-.project-split > .mu-menu-host .mu-menu-trigger {
+.project-split > .yomni-menu-host .yomni-menu-trigger {
   position: static;
   transform: none;
   opacity: 1;
@@ -89,18 +89,18 @@
   display: flex;
   align-items: center;
 }
-.project-script-option > .mu-menu-entry {
+.project-script-option > .yomni-menu-entry {
   flex: 1;
   min-width: 0;
 }
-.project-script-option > .mu-tooltip-trigger {
+.project-script-option > .yomni-tooltip-trigger {
   opacity: 0;
 }
-.project-script-option:hover > .mu-tooltip-trigger,
-.project-script-option:focus-within > .mu-tooltip-trigger {
+.project-script-option:hover > .yomni-tooltip-trigger,
+.project-script-option:focus-within > .yomni-tooltip-trigger {
   opacity: 1;
 }
-.project-script-option .mu-button {
+.project-script-option .yomni-button {
   width: 24px;
   min-height: 24px;
   height: 24px;
@@ -124,11 +124,11 @@
   gap: 6px;
 }
 .project-icon-picker [aria-pressed="true"] {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .project-error {
   font-size: 12px;
-  color: var(--mu-danger);
+  color: var(--yomni-danger);
   margin: 4px 8px 8px;
 }
 .project-card [data-slot-component] {

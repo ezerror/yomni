@@ -135,7 +135,7 @@ export default function ProjectEntry({
   const data = snapshot.view.data as ProjectState;
   const theme = initial.theme ?? snapshot.theme;
   const vars = Object.entries(theme?.colors ?? {})
-    .map(([key, value]) => `--mu-${key}:${value};`)
+    .map(([key, value]) => `--yomni-${key}:${value};`)
     .join("");
   return (
     <>

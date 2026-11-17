@@ -14,7 +14,7 @@ export type {
 export function TodoList(props: TodoListProps) {
   const theme = useReferenceTheme();
   return (
-    <div className={`mu-reference-todo ${theme}`}>
+    <div className={`yomni-reference-todo ${theme}`}>
       <Original {...props} />
     </div>
   );

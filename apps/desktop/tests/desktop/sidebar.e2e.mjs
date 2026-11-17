@@ -192,7 +192,7 @@ try {
   await expect(longText).toHaveCSS("transform", "none");
 
   await expect(
-    sidebar.locator(".app-sidebar-collapse, .mu-animated-sidebar-footer"),
+    sidebar.locator(".app-sidebar-collapse, .yomni-animated-sidebar-footer"),
   ).toHaveCount(0);
   await expect(sidebar.locator(".notification-entry")).toHaveCount(1);
   await expect(page.locator(".activity-bar .notification-entry")).toHaveCount(
@@ -258,7 +258,7 @@ try {
 
   await page.locator(".composer-project-trigger").click();
   await expect(
-    page.locator(".composer-project-options.mu-menu-surface"),
+    page.locator(".composer-project-options.yomni-menu-surface"),
   ).toBeVisible();
   await page
     .getByRole("textbox", { name: "搜索项目", exact: true })
@@ -273,7 +273,7 @@ try {
   await page.keyboard.press("Escape");
   for (const name of ["置顶", "最近", "项目"]) {
     const toggle = sidebar
-      .locator(".sidebar-group-toggle, .mu-animated-sidebar-group-label")
+      .locator(".sidebar-group-toggle, .yomni-animated-sidebar-group-label")
       .filter({ hasText: new RegExp("^" + name) });
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -284,7 +284,7 @@ try {
 
   const headingInsets = await sidebar.evaluate((element) => [
     element
-      .querySelector(".project-picker .mu-animated-sidebar-group-label")
+      .querySelector(".project-picker .yomni-animated-sidebar-group-label")
       .getBoundingClientRect().left + 8,
     [...element.querySelectorAll(".conversation-list-heading h2")]
       .at(-1)
@@ -316,7 +316,7 @@ try {
   await page.locator(".topbar").hover();
   await expect(page.locator(".project-preview")).toHaveCount(0);
   const projectGroupMore = sidebar.locator(
-    ".project-group-menu > .mu-menu-trigger",
+    ".project-group-menu > .yomni-menu-trigger",
   );
 
   await recentHeading.click({ button: "right" });
@@ -343,13 +343,13 @@ try {
     .click();
   await expect(recentSection.locator(".conversation-row")).toHaveCount(20);
   const projectHeading = sidebar.locator(
-    ".project-picker .mu-animated-sidebar-group-heading",
+    ".project-picker .yomni-animated-sidebar-group-heading",
   );
   const headingCenters = await projectHeading.evaluate((element) =>
     [
-      ".mu-animated-sidebar-group-label",
-      ".project-group-menu > .mu-menu-trigger",
-      ".mu-animated-sidebar-group-actions > button",
+      ".yomni-animated-sidebar-group-label",
+      ".project-group-menu > .yomni-menu-trigger",
+      ".yomni-animated-sidebar-group-actions > button",
     ].map((selector) => {
       const bounds = element.querySelector(selector).getBoundingClientRect();
       return bounds.top + bounds.height / 2;
@@ -363,10 +363,10 @@ try {
   const groupActionBounds = await sidebar.evaluate((element) =>
     [
       element.querySelector(
-        ".project-picker .mu-animated-sidebar-group-actions > button",
+        ".project-picker .yomni-animated-sidebar-group-actions > button",
       ),
       ...element.querySelectorAll(
-        ".conversation-list-heading:not(.has-new-conversation) > .mu-menu-trigger, .recent-new-conversation",
+        ".conversation-list-heading:not(.has-new-conversation) > .yomni-menu-trigger, .recent-new-conversation",
       ),
     ].map((button) => {
       const box = button.getBoundingClientRect();
@@ -399,11 +399,11 @@ try {
 
   for (const heading of await sidebar
     .locator(
-      ".conversation-list-heading, .project-picker .mu-animated-sidebar-group-heading",
+      ".conversation-list-heading, .project-picker .yomni-animated-sidebar-group-heading",
     )
     .all()) {
     const arrow = heading.locator(
-      ".sidebar-group-toggle > svg, .mu-animated-sidebar-group-label > span",
+      ".sidebar-group-toggle > svg, .yomni-animated-sidebar-group-label > span",
     );
     await page.locator(".topbar").hover();
     await expect(arrow).toHaveCSS("opacity", "0");
@@ -419,24 +419,24 @@ try {
     await expect(arrow).toHaveCSS("opacity", "0");
   }
   const groupActions = sidebar.locator(
-    ".project-picker .mu-animated-sidebar-group-actions",
+    ".project-picker .yomni-animated-sidebar-group-actions",
   );
   await expect(groupActions).toHaveCSS("opacity", "0");
   for (const heading of await sidebar
     .locator(".conversation-list-heading")
     .all()) {
-    await expect(heading.locator(":scope > .mu-menu-trigger")).toHaveCSS(
+    await expect(heading.locator(":scope > .yomni-menu-trigger")).toHaveCSS(
       "opacity",
       "0",
     );
     await heading.hover();
-    await expect(heading.locator(":scope > .mu-menu-trigger")).toHaveCSS(
+    await expect(heading.locator(":scope > .yomni-menu-trigger")).toHaveCSS(
       "opacity",
       "1",
     );
     await heading.locator(".sidebar-group-toggle").click();
     await page.locator(".topbar").hover();
-    await expect(heading.locator(":scope > .mu-menu-trigger")).toHaveCSS(
+    await expect(heading.locator(":scope > .yomni-menu-trigger")).toHaveCSS(
       "opacity",
       "0",
     );
@@ -444,10 +444,10 @@ try {
   }
   await projectHeading.hover();
   await expect(groupActions).toHaveCSS("opacity", "1");
-  await projectHeading.locator(".mu-animated-sidebar-group-label").click();
+  await projectHeading.locator(".yomni-animated-sidebar-group-label").click();
   await page.locator(".topbar").hover();
   await expect(groupActions).toHaveCSS("opacity", "0");
-  await projectHeading.locator(".mu-animated-sidebar-group-label").click();
+  await projectHeading.locator(".yomni-animated-sidebar-group-label").click();
   await projectHeading.hover();
   await page.screenshot({ path: join(artifacts, "group-alignment.png") });
   await expect(projectButton.locator("[data-icon='folder']")).toHaveCount(1);
@@ -469,7 +469,7 @@ try {
     tree.locator(".conversation-row").first(),
   ]) {
     const controls = row.locator(
-      ":scope > .mu-menu-trigger, :scope > .project-new, :scope > .conversation-pin",
+      ":scope > .yomni-menu-trigger, :scope > .project-new, :scope > .conversation-pin",
     );
     await page.locator(".topbar").hover();
     for (const control of await controls.all())
@@ -527,25 +527,25 @@ try {
     "nested hover row spans the complete project row",
   );
   assert.equal(childBounds.textInset, 32, "only child text is indented");
-  await expect(childRow.locator(":scope > .mu-menu-trigger")).toHaveCSS(
+  await expect(childRow.locator(":scope > .yomni-menu-trigger")).toHaveCSS(
     "background-color",
     "rgba(0, 0, 0, 0)",
   );
-  await expect(tree.locator(".project-row > .mu-menu-trigger")).toHaveCSS(
+  await expect(tree.locator(".project-row > .yomni-menu-trigger")).toHaveCSS(
     "background-color",
     "rgba(0, 0, 0, 0)",
   );
   await expect(
-    tree.locator(".mu-animated-sidebar-group-label > span"),
+    tree.locator(".yomni-animated-sidebar-group-label > span"),
   ).toHaveCount(0);
   await expect(
-    sidebar.locator(".project-picker .mu-animated-sidebar-group-label > span"),
+    sidebar.locator(".project-picker .yomni-animated-sidebar-group-label > span"),
   ).toHaveCSS("opacity", "1");
   await expect(childRow).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const rowActionBounds = await sidebar.evaluate((element) =>
     [...element.querySelectorAll(".project-row, .conversation-row")]
       .map((row) => {
-        const menu = row.querySelector(":scope > .mu-menu-trigger");
+        const menu = row.querySelector(":scope > .yomni-menu-trigger");
         const shortcut = row.querySelector(
           ":scope > .project-new, :scope > .conversation-pin",
         );
@@ -595,7 +595,7 @@ try {
   await expect(tree.locator(".conversation-row")).toHaveCount(0);
   await expect(page.locator(".topbar")).toContainText(pinned.title);
   await projectButton.click();
-  const more = tree.locator(".project-row > .mu-menu-trigger");
+  const more = tree.locator(".project-row > .yomni-menu-trigger");
 
   await more.click();
   await expect(
@@ -604,19 +604,19 @@ try {
   await expect(
     page.getByRole("menuitem", { name: "查看隐藏会话", exact: true }),
   ).toHaveCount(0);
-  await expect(page.locator(".mu-menu-dropdown").last()).toHaveCSS(
+  await expect(page.locator(".yomni-menu-dropdown").last()).toHaveCSS(
     "backdrop-filter",
     "blur(18px) saturate(1.15)",
   );
-  await expect(page.locator(".mu-menu-dropdown").last()).toHaveCSS(
+  await expect(page.locator(".yomni-menu-dropdown").last()).toHaveCSS(
     "clip-path",
     "none",
   );
   await page.screenshot({ path: join(artifacts, "project-dropdown.png") });
   await page.keyboard.press("Escape");
   await tree.locator(".project-select").click({ button: "right" });
-  await expect(page.locator(".mu-menu-context")).toBeVisible();
-  await expect(page.locator(".mu-menu-context").last()).toHaveCSS(
+  await expect(page.locator(".yomni-menu-context")).toBeVisible();
+  await expect(page.locator(".yomni-menu-context").last()).toHaveCSS(
     "clip-path",
     "none",
   );
@@ -680,9 +680,9 @@ try {
   );
   await newChat.click();
   await tree.locator(".conversation").filter({ hasText: pinned.title }).click();
-  await expect(page.locator(".mu-agent-tool-approval")).toBeVisible();
+  await expect(page.locator(".yomni-agent-tool-approval")).toBeVisible();
   await expect(
-    page.locator(".mu-agent-tool-approval button").first(),
+    page.locator(".yomni-agent-tool-approval button").first(),
   ).toBeFocused();
   const organizingRun = randomUUID();
   await app.evaluate(
@@ -805,7 +805,7 @@ try {
 
   await page.getByRole("button", { name: "批准模式", exact: true }).click();
   await expect(
-    page.locator(".approval-mode-popover.mu-menu-surface"),
+    page.locator(".approval-mode-popover.yomni-menu-surface"),
   ).toBeVisible();
   await expect(page.locator(".approval-mode-popover")).toHaveCSS(
     "border-radius",
@@ -813,8 +813,8 @@ try {
   );
   await page.screenshot({ path: join(artifacts, "approval-menu-light.png") });
   await page.keyboard.press("Escape");
-  await page.locator(".mu-model-selector-trigger").click();
-  await expect(page.locator(".model-popover.mu-menu-surface")).toBeVisible();
+  await page.locator(".yomni-model-selector-trigger").click();
+  await expect(page.locator(".model-popover.yomni-menu-surface")).toBeVisible();
   await page.screenshot({ path: join(artifacts, "model-menu-light.png") });
   await page.keyboard.press("Escape");
 
@@ -838,7 +838,7 @@ try {
   await page.screenshot({ path: join(artifacts, "message-actions-light.png") });
   await page.screenshot({ path: join(artifacts, "workflow-light.png") });
   await more.click();
-  await expect(page.locator(".mu-menu-dropdown").last()).toHaveCSS(
+  await expect(page.locator(".yomni-menu-dropdown").last()).toHaveCSS(
     "clip-path",
     "none",
   );
@@ -847,7 +847,7 @@ try {
   });
   await page.keyboard.press("Escape");
   await projectButton.click({ button: "right" });
-  await expect(page.locator(".mu-menu-context").last()).toHaveCSS(
+  await expect(page.locator(".yomni-menu-context").last()).toHaveCSS(
     "clip-path",
     "none",
   );
@@ -865,7 +865,7 @@ try {
   await expect(page.locator(".project-preview")).toHaveCount(0);
   await projectGroupMore.click();
   await page.getByRole("menuitem", { name: "整理侧边栏", exact: true }).hover();
-  await expect(page.locator(".mu-menu-dropdown").last()).toHaveCSS(
+  await expect(page.locator(".yomni-menu-dropdown").last()).toHaveCSS(
     "clip-path",
     "none",
   );
@@ -892,7 +892,7 @@ try {
         .querySelector(".app-sidebar-work-scroll")
         .getBoundingClientRect();
       const footer = node
-        .querySelector(".mu-animated-sidebar-content")
+        .querySelector(".yomni-animated-sidebar-content")
         .getBoundingClientRect();
       return {
         height: list.height,
@@ -939,7 +939,7 @@ try {
   await expect(sidebar).toBeVisible();
 
   const yomniTree = sidebar.locator(".project-tree[data-project-id='yomni']");
-  await yomniTree.locator(".project-row > .mu-menu-trigger").click();
+  await yomniTree.locator(".project-row > .yomni-menu-trigger").click();
   await page
     .getByRole("menuitem", { name: "归档项目对话", exact: true })
     .click();

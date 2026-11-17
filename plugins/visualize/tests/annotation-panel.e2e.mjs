@@ -74,7 +74,7 @@ const built = await build({
 });
 const server = createServer((request, response) => {
   response.setHeader("Content-Type", request.url === "/harness.js" ? "text/javascript" : "text/html");
-  response.end(request.url === "/harness.js" ? built.outputFiles[0].contents : `<!doctype html><style>:root{color-scheme:light;--mu-ink:#202124;--mu-page:#fff;--mu-soft:#f2f2f3;--mu-line:#d9dbe0;--mu-control:#fff;--mu-muted:#656974;--mu-accent:#ef6624}body{font:14px system-ui;margin:20px}#app{width:728px;max-width:100%}</style><div id="app"></div><script type="module" src="/harness.js"></script>`);
+  response.end(request.url === "/harness.js" ? built.outputFiles[0].contents : `<!doctype html><style>:root{color-scheme:light;--yomni-ink:#202124;--yomni-page:#fff;--yomni-soft:#f2f2f3;--yomni-line:#d9dbe0;--yomni-control:#fff;--yomni-muted:#656974;--yomni-accent:#ef6624}body{font:14px system-ui;margin:20px}#app{width:728px;max-width:100%}</style><div id="app"></div><script type="module" src="/harness.js"></script>`);
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 let browser;

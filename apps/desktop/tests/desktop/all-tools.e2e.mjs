@@ -551,7 +551,7 @@ async function openCard(summary, name) {
           state.readyAt !== null
         )
           return;
-        const body = pane?.querySelector(".mu-tool-execution-body");
+        const body = pane?.querySelector(".yomni-tool-execution-body");
         const failed =
           element.closest("[data-state='failed']") ||
           body?.querySelector("[role='alert'],.tool-failure");
@@ -608,7 +608,7 @@ async function openCard(summary, name) {
             frames = 0;
           const frame = () => {
             const pane = document.getElementById(id),
-              body = pane?.querySelector(".mu-tool-execution-body");
+              body = pane?.querySelector(".yomni-tool-execution-body");
             const paneRect = pane?.getBoundingClientRect(),
               bodyRect = body?.getBoundingClientRect();
             const current =
@@ -677,7 +677,7 @@ async function openCard(summary, name) {
 }
 
 async function resultCard(saved, message, usedPanes) {
-  const summaries = page.locator(".mu-tool-execution-summary");
+  const summaries = page.locator(".yomni-tool-execution-summary");
   const targets = Object.values(saved.input || {})
     .filter(
       (value) =>
@@ -706,15 +706,15 @@ async function resultCard(saved, message, usedPanes) {
   for (const candidate of candidates) {
     if (!candidate.pane || usedPanes.has(candidate.pane)) continue;
     const summary = page.locator(
-      `.mu-tool-execution-summary[aria-controls=${JSON.stringify(candidate.pane)}]`,
+      `.yomni-tool-execution-summary[aria-controls=${JSON.stringify(candidate.pane)}]`,
     );
     if (!(await summary.isVisible())) continue;
     const measurement = await openCard(summary, saved.name);
     const raw = await summary.evaluate((element) =>
       [
         ...(element
-          .closest(".mu-tool-execution")
-          ?.querySelectorAll(".mu-tool-execution-raw pre") || []),
+          .closest(".yomni-tool-execution")
+          ?.querySelectorAll(".yomni-tool-execution-raw pre") || []),
       ].map((node) => node.textContent || ""),
     );
     if (
@@ -744,7 +744,7 @@ async function resultCard(saved, message, usedPanes) {
 }
 
 async function validateCards(row, history) {
-  const activity = page.locator(".mu-agent-activity-toggle");
+  const activity = page.locator(".yomni-agent-activity-toggle");
   for (const toggle of await activity.all())
     if (
       (await toggle.isVisible()) &&
@@ -1105,7 +1105,7 @@ try {
       await picker.click();
       await page.getByRole("option", { name: /^(助理|Assistants)$/ }).click();
       const item = page
-        .locator(".mu-assistant-list-item")
+        .locator(".yomni-assistant-list-item")
         .filter({ hasText: input.name })
         .first();
       await item.waitFor({ state: "visible", timeout: 15000 });

@@ -9,7 +9,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font: inherit;
   overflow: visible;
 }
@@ -25,7 +25,7 @@
   max-height: 94vh;
   margin: auto;
   padding: 20px;
-  background: var(--mu-page);
+  background: var(--yomni-page);
   border-radius: 12px;
   overflow: auto;
   box-shadow: 0 12px 48px #0004;
@@ -37,7 +37,7 @@
   gap: 12px;
   margin-bottom: 8px;
   font-size: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .visualization-wide:modal {
   max-width: 1440px;
@@ -45,15 +45,15 @@
 .visualization-shell button {
   min-height: 32px;
   padding: 4px 10px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 7px;
-  background: var(--mu-control);
-  color: var(--mu-ink);
+  background: var(--yomni-control);
+  color: var(--yomni-ink);
   font: inherit;
   cursor: pointer;
 }
 .visualization-shell button:focus-visible {
-  outline: 2px solid var(--mu-accent);
+  outline: 2px solid var(--yomni-accent);
   outline-offset: 2px;
 }
 .visualization-shell button:disabled {
@@ -73,7 +73,7 @@
 .visualization-question {
   padding: 12px;
   border-radius: 8px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   font-size: 13px;
 }
 .visualization-error {

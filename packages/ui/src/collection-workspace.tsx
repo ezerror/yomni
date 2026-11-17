@@ -22,7 +22,7 @@ export function Checkbox({
     if (ref.current) ref.current.indeterminate = indeterminate;
   }, [indeterminate]);
   return (
-    <label className="mu-checkbox">
+    <label className="yomni-checkbox">
       <input
         ref={ref}
         type="checkbox"
@@ -52,18 +52,18 @@ export function CollectionWorkspace({
   label: string;
 }) {
   return (
-    <section className="mu-collection-workspace" aria-label={label}>
+    <section className="yomni-collection-workspace" aria-label={label}>
       {toolbar}
       <div
         className={cx(
-          "mu-collection-workspace-body",
-          !!sidebar && "mu-collection-workspace-split",
+          "yomni-collection-workspace-body",
+          !!sidebar && "yomni-collection-workspace-split",
         )}
       >
-        {sidebar && <aside className="mu-collection-sidebar">{sidebar}</aside>}
-        <div className="mu-collection-main">
+        {sidebar && <aside className="yomni-collection-sidebar">{sidebar}</aside>}
+        <div className="yomni-collection-main">
           {selection && (
-            <div className="mu-collection-selection">{selection}</div>
+            <div className="yomni-collection-selection">{selection}</div>
           )}
           {children}
           {footer}
@@ -91,8 +91,8 @@ export function CollectionTable<T>({
   label: string;
 }) {
   return (
-    <div className="mu-collection-table-scroll">
-      <table className="mu-collection-table" aria-label={label}>
+    <div className="yomni-collection-table-scroll">
+      <table className="yomni-collection-table" aria-label={label}>
         <colgroup>
           {columns.map((column) => (
             <col key={column.key} style={{ width: column.width }} />
@@ -143,15 +143,15 @@ export function CollectionState({
   return (
     <div
       className={cx(
-        "mu-collection-state",
-        fill && "mu-collection-state-fill",
-        variant === "outlined" && "mu-collection-state-outlined",
+        "yomni-collection-state",
+        fill && "yomni-collection-state-fill",
+        variant === "outlined" && "yomni-collection-state-outlined",
       )}
       role={error ? "alert" : "status"}
       aria-busy={busy}
     >
       {icon && (
-        <span className="mu-collection-state-icon" aria-hidden="true">
+        <span className="yomni-collection-state-icon" aria-hidden="true">
           {icon}
         </span>
       )}
@@ -179,7 +179,7 @@ export function CollectionPagination({
   const t = useLabel();
   return (
     <nav
-      className="mu-collection-pagination"
+      className="yomni-collection-pagination"
       aria-label={t("分页", "Pagination")}
     >
       <span role="status">

@@ -43,7 +43,7 @@ const harness = await build({
       return {title:"文件变更", data:{status:"applied", path:label, before:"old", after:"new", changes:[{path:label,before:"old",after:"new"}]}};
     } }, onInvalidate: listener => { window.listeners.push(listener); return () => { window.listeners = window.listeners.filter(x => x !== listener); }; }
   });
-  window.render = (api, theme = "light", approval = false) => root.render(React.createElement(UiProvider, {theme, density:"compact", locale:"zh-CN", style:{background:"var(--mu-page)",minHeight:650,padding:12}},
+  window.render = (api, theme = "light", approval = false) => root.render(React.createElement(UiProvider, {theme, density:"compact", locale:"zh-CN", style:{background:"var(--yomni-page)",minHeight:650,padding:12}},
     React.createElement(Component, {api, context:{locale:"zh-CN",tool:{name:"filesystem_copy",input:{},result:"{}",phase:approval?"approval":"result"}},
       presentation:{state:"done",open:true,onOpenChange:()=>{},fallback:React.createElement("p",{"data-testid":"loading"},"Loading")}})));
   window.unmount = () => root.unmount(); window.ready = true;
@@ -106,7 +106,7 @@ try {
     page.getByText("first.txt", { exact: true }).first(),
   ).toBeVisible();
   await page.evaluate(() => window.render(window.api, "dark"));
-  await expect(page.locator(".mu-tool-execution")).toHaveCSS(
+  await expect(page.locator(".yomni-tool-execution")).toHaveCSS(
     "color",
     "rgb(236, 237, 240)",
   );
@@ -121,7 +121,7 @@ try {
   await expect(
     page.getByText("second.txt", { exact: true }).first(),
   ).toBeVisible();
-  await expect(page.locator(".mu-tool-execution")).toHaveCSS(
+  await expect(page.locator(".yomni-tool-execution")).toHaveCSS(
     "color",
     "rgb(25, 27, 32)",
   );

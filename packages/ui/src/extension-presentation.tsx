@@ -11,7 +11,7 @@ export function ExtensionCatalogItem(props: ManageItemProps) {
       {...props}
       variant="card"
       density="default"
-      className={cx("mu-extension-catalog-item", props.className)}
+      className={cx("yomni-extension-catalog-item", props.className)}
     />
   );
 }
@@ -33,26 +33,26 @@ export function ExtensionDetailHeader({
   backLabel: string;
 }) {
   return (
-    <div className="mu-extension-detail-header">
+    <div className="yomni-extension-detail-header">
       <Button
         variant="quiet"
         size="small"
-        className="mu-extension-back"
+        className="yomni-extension-back"
         onClick={onBack}
       >
         <ArrowLeft size={14} />
         {backLabel}
       </Button>
-      <div className="mu-extension-identity">
-        <div className="mu-extension-identity-icon">{icon}</div>
-        <div className="mu-extension-identity-copy">
+      <div className="yomni-extension-identity">
+        <div className="yomni-extension-identity-icon">{icon}</div>
+        <div className="yomni-extension-identity-copy">
           <h1>{title}</h1>
           {description && <p>{description}</p>}
           {metadata && (
-            <div className="mu-extension-identity-meta">{metadata}</div>
+            <div className="yomni-extension-identity-meta">{metadata}</div>
           )}
         </div>
-        <div className="mu-extension-identity-actions">{actions}</div>
+        <div className="yomni-extension-identity-actions">{actions}</div>
       </div>
     </div>
   );
@@ -63,7 +63,7 @@ export function ExtensionCatalogList({
   ...props
 }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <ManageList {...props} className={cx("mu-extension-catalog", className)} />
+    <ManageList {...props} className={cx("yomni-extension-catalog", className)} />
   );
 }
 
@@ -82,10 +82,10 @@ export function ExtensionCatalogGroup({
   const [open, setOpen] = useState(false);
   const shown = expanded || open;
   return (
-    <section className="mu-extension-catalog-group">
+    <section className="yomni-extension-catalog-group">
       <Button
         variant="quiet"
-        className="mu-extension-group-toggle"
+        className="yomni-extension-group-toggle"
         aria-expanded={shown}
         onClick={() => setOpen(!open)}
       >

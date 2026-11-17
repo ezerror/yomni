@@ -111,7 +111,7 @@ const server = createServer((req, res) => {
   );
   res.end(
     req.url === "/"
-      ? '<link rel="stylesheet" href="/harness.css"><style>*{box-sizing:border-box}body{font:14px system-ui;padding:30px;--mu-line:#ddd;--mu-ink:#242831;--mu-muted:#747b87;--mu-card:#fff;--mu-page:#fff;--mu-control:#fafafa;--mu-soft:#eee}#app{max-width:760px}</style><div id="app"></div><script type="module" src="/harness.js"></script>'
+      ? '<link rel="stylesheet" href="/harness.css"><style>*{box-sizing:border-box}body{font:14px system-ui;padding:30px;--yomni-line:#ddd;--yomni-ink:#242831;--yomni-muted:#747b87;--yomni-card:#fff;--yomni-page:#fff;--yomni-control:#fafafa;--yomni-soft:#eee}#app{max-width:760px}</style><div id="app"></div><script type="module" src="/harness.js"></script>'
       : bundle.outputFiles.find((file) =>
           file.path.endsWith(css ? ".css" : ".js"),
         ).contents,
@@ -250,11 +250,11 @@ try {
   await page.evaluate(() => {
     document.documentElement.dataset.theme = "dark";
     Object.entries({
-      "--mu-line": "#353535",
-      "--mu-ink": "#e7e7e7",
-      "--mu-muted": "#a0a0a0",
-      "--mu-page": "#1b1b1b",
-      "--mu-soft": "#292929",
+      "--yomni-line": "#353535",
+      "--yomni-ink": "#e7e7e7",
+      "--yomni-muted": "#a0a0a0",
+      "--yomni-page": "#1b1b1b",
+      "--yomni-soft": "#292929",
     }).forEach(([key, value]) => document.body.style.setProperty(key, value));
     document.body.style.background = "#1b1b1b";
   });
@@ -279,18 +279,18 @@ try {
       await page
         .locator("#app")
         .evaluate((el, width) => (el.style.width = width + "px"), width);
-      await expect(page.locator(".mu-model-selector-name")).toHaveCSS(
+      await expect(page.locator(".yomni-model-selector-name")).toHaveCSS(
         "display",
         width <= 460 ? "none" : "block",
       );
       await expect(
-        page.locator(".mu-model-selector-reasoning-label"),
+        page.locator(".yomni-model-selector-reasoning-label"),
       ).toHaveCSS("display", width <= 620 ? "none" : "block");
       await expect(
         page.locator(".approval-mode-menu summary > span"),
       ).toHaveCSS("display", width <= 620 ? "none" : "block");
       const overflow = await page
-        .locator(".mu-prompt-input-toolbar")
+        .locator(".yomni-prompt-input-toolbar")
         .evaluate((el) => el.scrollWidth > el.clientWidth);
       assert.equal(overflow, false, "toolbar must fit its pane");
       await page
@@ -321,7 +321,7 @@ try {
     await page.keyboard.press("Escape");
   }
   await page.evaluate(() => window.showShadow("dark"));
-  await expect(page.locator(".mu-model-selector-name")).toHaveCSS(
+  await expect(page.locator(".yomni-model-selector-name")).toHaveCSS(
     "display",
     "none",
   );

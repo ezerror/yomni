@@ -60,7 +60,7 @@ import {catalog} from '@yomni/ui/catalog';
 const html=renderToString(createElement(UiProvider,null,createElement(Button,null,'Independent'),createElement(TokenActivity,{days:[],endDate:'2026-09-23'})));
 assert.ok(html.includes('Independent')&&html.includes('Token 活动'));
 assert.ok(catalog.length>=7);
-assert.ok(readFileSync(import.meta.resolve('@yomni/ui/styles.css').replace('file:///',''),'utf8').includes('mu-button'));
+assert.ok(readFileSync(import.meta.resolve('@yomni/ui/styles.css').replace('file:///',''),'utf8').includes('yomni-button'));
 console.log('PASS: installed packed package, React SSR, public exports, CSS, catalog.');
 `,
 );

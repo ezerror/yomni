@@ -965,7 +965,7 @@ export default function ChatAppSample({ locale }: { locale: Locale }) {
           ref={stageRef}
           autoFollow
           conversationKey={active}
-          className="mu-scroll-area"
+          className="yomni-scroll-area"
         >
           {current ? (
             <ChatMessageList>

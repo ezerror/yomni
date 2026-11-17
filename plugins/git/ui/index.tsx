@@ -680,7 +680,7 @@ export default function App({
     <ReviewTheme.Provider value={snapshot?.theme?.mode ?? "light"}>
       <div
         ref={root}
-        className={`mu-scope review-app${showTree ? " with-tree" : ""}${data?.overview ? " review-overview" : " review-single"}`}
+        className={`yomni-scope review-app${showTree ? " with-tree" : ""}${data?.overview ? " review-overview" : " review-single"}`}
         data-theme={snapshot?.theme?.mode ?? "light"}
         style={
           {

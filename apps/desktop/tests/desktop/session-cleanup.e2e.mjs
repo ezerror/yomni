@@ -281,11 +281,11 @@ try {
     .getByText("Memory", { exact: true })
     .first()
     .click();
-  await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
-  await expect(page.locator(".mu-extension-detail-header")).toContainText(
+  await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
+  await expect(page.locator(".yomni-extension-detail-header")).toContainText(
     "Yomni",
   );
-  await page.locator(".mu-extension-detail-header").scrollIntoViewIfNeeded();
+  await page.locator(".yomni-extension-detail-header").scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
   await page.screenshot({
     path: join(artifacts, "memory-author-light.png"),
@@ -304,11 +304,11 @@ try {
     .getByText("Worktrees", { exact: true })
     .first()
     .click();
-  await expect(page.locator(".mu-extension-detail-header")).toContainText(
+  await expect(page.locator(".yomni-extension-detail-header")).toContainText(
     "Yomni",
   );
   await page.setViewportSize({ width: 760, height: 800 });
-  await page.locator(".mu-extension-detail-header").scrollIntoViewIfNeeded();
+  await page.locator(".yomni-extension-detail-header").scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await page.screenshot({
     path: join(artifacts, "worktrees-author-dark-narrow.png"),

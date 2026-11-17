@@ -7,7 +7,7 @@
 }
 .markdown-render-pending {
   min-height: 32px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .markdown-plain-fallback {
   white-space: pre-wrap;

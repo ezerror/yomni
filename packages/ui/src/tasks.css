@@ -1,5 +1,5 @@
 .yomni-task-center {
-  z-index: var(--mu-z-popup, 600);
+  z-index: var(--yomni-z-popup, 600);
   pointer-events: auto;
   width: min(340px, calc(100vw - 24px));
   max-width: var(--radix-popover-content-available-width);
@@ -7,12 +7,12 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 12px;
-  background: var(--mu-page);
-  color: var(--mu-ink);
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
   box-shadow: 0 12px 36px light-dark(#0000001f, #00000060);
-  font: var(--mu-font-ui-weight, 430) 12px/1.5 var(--mu-font);
+  font: var(--yomni-font-ui-weight, 430) 12px/1.5 var(--yomni-font);
   outline: none;
 }
 .yomni-task-center-head {
@@ -20,7 +20,7 @@
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
 .yomni-task-center-head strong {
   font-size: 13px;
@@ -29,11 +29,11 @@
 }
 .yomni-task-center-head > span {
   margin-right: auto;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
-.yomni-task-center .mu-icon-button,
-.yomni-task-card .mu-icon-button {
+.yomni-task-center .yomni-icon-button,
+.yomni-task-card .yomni-icon-button {
   width: 26px;
   min-width: 26px;
   height: 26px;
@@ -52,9 +52,9 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 6px;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
-.yomni-task-filters .mu-select-trigger {
+.yomni-task-filters .yomni-select-trigger {
   min-width: 0;
   width: 100%;
   height: 28px;
@@ -64,7 +64,7 @@
 }
 .yomni-task-card {
   padding: 12px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
 .yomni-task-card:last-child {
   border-bottom: 0;
@@ -77,13 +77,13 @@
 .yomni-task-main > svg {
   margin-top: 4px;
   flex: none;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .yomni-task-succeeded .yomni-task-main > svg {
-  color: var(--mu-success);
+  color: var(--yomni-success);
 }
 .yomni-task-failed .yomni-task-main > svg {
-  color: var(--mu-danger);
+  color: var(--yomni-danger);
 }
 .yomni-task-copy {
   min-width: 0;
@@ -103,7 +103,7 @@
   overflow-wrap: anywhere;
 }
 .yomni-task-title:hover {
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
 .yomni-task-title:focus-visible,
 .yomni-task-history:focus-visible,
@@ -115,7 +115,7 @@
   flex-wrap: wrap;
   gap: 4px 8px;
   margin-top: 2px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
 .yomni-task-meta > span:first-child {
@@ -126,7 +126,7 @@
 }
 .yomni-task-detail {
   margin: 8px 0 0 24px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
 .yomni-task-detail p {
@@ -134,7 +134,7 @@
 }
 .yomni-task-error {
   margin: 6px 0 0 24px;
-  color: var(--mu-danger);
+  color: var(--yomni-danger);
   font-size: 11px;
 }
 .yomni-task-result {
@@ -149,7 +149,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .yomni-progress {
   display: grid;
@@ -166,24 +166,24 @@
   width: 100%;
   height: 4px;
   overflow: hidden;
-  background: var(--mu-soft);
-  accent-color: var(--mu-ink);
+  background: var(--yomni-soft);
+  accent-color: var(--yomni-ink);
 }
 .yomni-progress progress::-webkit-progress-bar {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   border-radius: 4px;
 }
 .yomni-progress progress::-webkit-progress-value {
-  background: var(--mu-accent-text, var(--mu-accent));
+  background: var(--yomni-accent-text, var(--yomni-accent));
   border-radius: 4px;
   transition: width 180ms ease;
 }
 .yomni-progress progress:indeterminate {
   background: linear-gradient(
     90deg,
-    var(--mu-soft) 20%,
-    var(--mu-accent) 50%,
-    var(--mu-soft) 80%
+    var(--yomni-soft) 20%,
+    var(--yomni-accent) 50%,
+    var(--yomni-soft) 80%
   );
   background-size: 200% 100%;
   animation: yomni-task-pending 1.6s linear infinite;
@@ -196,7 +196,7 @@
   justify-content: space-between;
   gap: 6px;
   flex-wrap: wrap;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -215,9 +215,9 @@
   width: 100%;
   padding: 9px 12px;
   border: 0;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
@@ -233,7 +233,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 26px 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .yomni-task-center-trigger {
@@ -246,14 +246,14 @@
   padding: 0;
   border: 0;
   border-radius: 8px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   background: transparent;
   cursor: pointer;
 }
 .yomni-task-center-trigger:hover,
 .yomni-task-center-trigger[data-state="open"] {
-  background: var(--mu-soft);
-  color: var(--mu-ink);
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
 }
 .yomni-task-count {
   position: absolute;
@@ -263,9 +263,9 @@
   height: 12px;
   padding: 0 2px;
   border-radius: 6px;
-  background: var(--mu-accent);
-  color: var(--mu-on-accent, white);
-  font: 9px/12px var(--mu-font);
+  background: var(--yomni-accent);
+  color: var(--yomni-on-accent, white);
+  font: 9px/12px var(--yomni-font);
   text-align: center;
 }
 .yomni-task-center-ring {
@@ -274,7 +274,7 @@
   width: 100%;
   height: 100%;
   fill: none;
-  stroke: var(--mu-accent-text, var(--mu-accent));
+  stroke: var(--yomni-accent-text, var(--yomni-accent));
   stroke-width: 1.5;
   transform: rotate(-90deg);
   pointer-events: none;

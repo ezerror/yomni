@@ -73,10 +73,10 @@ export default function ProjectReviewEntry({ api }: { api: Api }) {
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            <span style={{ color: "var(--mu-success,#15946c)" }}>
+            <span style={{ color: "var(--yomni-success,#15946c)" }}>
               +{summary?.added ?? 0}
             </span>
-            <span style={{ color: "var(--mu-danger,#d45169)" }}>
+            <span style={{ color: "var(--yomni-danger,#d45169)" }}>
               −{summary?.removed ?? 0}
             </span>
           </span>
@@ -85,7 +85,7 @@ export default function ProjectReviewEntry({ api }: { api: Api }) {
       {error && (
         <p
           role="alert"
-          style={{ margin: "4px 8px", fontSize: 12, color: "var(--mu-danger)" }}
+          style={{ margin: "4px 8px", fontSize: 12, color: "var(--yomni-danger)" }}
         >
           {error}
         </p>

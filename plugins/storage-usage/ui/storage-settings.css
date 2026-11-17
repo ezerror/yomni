@@ -16,7 +16,7 @@
   padding: 10px 0;
 }
 .storage-settings-row + .storage-settings-row {
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
 .storage-settings-copy {
   display: flex;
@@ -27,7 +27,7 @@
 }
 .storage-settings-copy > span,
 .storage-settings-path {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .storage-settings-path {

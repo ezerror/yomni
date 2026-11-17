@@ -215,10 +215,10 @@ function FileTreeModelView(
       return {
         text: "",
         parts: [
-          { text: `+${entry.added ?? 0}`, color: "var(--mu-success, #248354)" },
+          { text: `+${entry.added ?? 0}`, color: "var(--yomni-success, #248354)" },
           {
             text: ` −${entry.removed ?? 0}`,
-            color: "var(--mu-danger, #c34e54)",
+            color: "var(--yomni-danger, #c34e54)",
           },
         ],
       };
@@ -389,17 +389,17 @@ function FileTreeModelView(
         onContextMenu={(event) => {
           if (event.defaultPrevented) event.stopPropagation();
         }}
-        className="mu-pierre-file-tree"
+        className="yomni-pierre-file-tree"
         style={
           {
             display: "block",
             height: "100%",
             minHeight: 0,
             colorScheme: "inherit",
-            "--trees-bg-override": "var(--mu-page, var(--bg, transparent))",
-            "--trees-fg-override": "var(--mu-ink, var(--text, inherit))",
-            "--trees-fg-muted-override": "var(--mu-muted, var(--muted))",
-            "--trees-bg-muted-override": "var(--mu-soft, var(--surface))",
+            "--trees-bg-override": "var(--yomni-page, var(--bg, transparent))",
+            "--trees-fg-override": "var(--yomni-ink, var(--text, inherit))",
+            "--trees-fg-muted-override": "var(--yomni-muted, var(--muted))",
+            "--trees-bg-muted-override": "var(--yomni-soft, var(--surface))",
             "--trees-focus-ring-width-override": "0px",
             "--trees-focus-ring-color-override": "transparent",
             "--trees-selected-focused-border-color-override": "transparent",
@@ -407,7 +407,7 @@ function FileTreeModelView(
             "--trees-font-size-override": "13px",
             "--trees-padding-inline-override": "0px",
             "--trees-border-radius-override": "7px",
-            "--trees-selected-bg-override": "var(--mu-soft, var(--surface))",
+            "--trees-selected-bg-override": "var(--yomni-soft, var(--surface))",
           } as CSSProperties
         }
       />

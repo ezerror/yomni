@@ -90,8 +90,8 @@ const colors = [
 export function iconAppearanceColor(key?: string): string {
   const color = colors.find(([id]) => id === key)?.[1];
   return color
-    ? `color-mix(in srgb, var(--mu-ink) 18%, ${color})`
-    : "var(--mu-ink)";
+    ? `color-mix(in srgb, var(--yomni-ink) 18%, ${color})`
+    : "var(--yomni-ink)";
 }
 export function AppearanceIcon({
   value,
@@ -111,7 +111,7 @@ export function AppearanceIcon({
   );
   return (
     <span
-      className="mu-appearance-icon"
+      className="yomni-appearance-icon"
       data-appearance-icon={value?.icon ?? "auto"}
       data-appearance-color={value?.color ?? "default"}
       style={{
@@ -157,7 +157,7 @@ export function IconAppearancePicker({
         <Popover.Trigger asChild>
           <IconButton
             ref={trigger}
-            className="mu-appearance-trigger"
+            className="yomni-appearance-trigger"
             aria-label={label}
             disabled={disabled}
             aria-haspopup="dialog"
@@ -177,7 +177,7 @@ export function IconAppearancePicker({
         <Popover.Content
           ref={content}
           tabIndex={-1}
-          className="mu-appearance-picker"
+          className="yomni-appearance-picker"
           data-ui-overlay="popover"
           style={{ pointerEvents: "auto" }}
           aria-label={label}
@@ -206,7 +206,7 @@ export function IconAppearancePicker({
           }}
         >
           <div
-            className="mu-appearance-grid"
+            className="yomni-appearance-grid"
             role="group"
             aria-label={text("Icon", "图标")}
           >
@@ -223,7 +223,7 @@ export function IconAppearancePicker({
             ))}
           </div>
           <div
-            className="mu-appearance-colors"
+            className="yomni-appearance-colors"
             role="group"
             aria-label={text("Color", "颜色")}
           >
@@ -235,7 +235,7 @@ export function IconAppearancePicker({
                   onClick={() => onChange({ ...value, color: id })}
                 >
                   <span
-                    className="mu-appearance-dot"
+                    className="yomni-appearance-dot"
                     style={{ background: iconAppearanceColor(id) }}
                   />
                 </IconButton>
@@ -245,7 +245,7 @@ export function IconAppearancePicker({
           <Button
             variant="quiet"
             size="small"
-            className="mu-appearance-reset"
+            className="yomni-appearance-reset"
             onClick={() => onChange({ ...defaultIconAppearance })}
           >
             {text("Use default", "恢复默认")}

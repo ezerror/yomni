@@ -222,7 +222,7 @@ try {
     .hover();
   const transfer = await page.evaluateHandle(() => new DataTransfer());
   await page
-    .locator(".mu-editor-grip")
+    .locator(".yomni-editor-grip")
     .evaluate(
       (element, dataTransfer) =>
         element.dispatchEvent(
@@ -253,7 +253,7 @@ try {
     { dataTransfer: transfer, y: bounds.y + bounds.height - 1 },
   );
   await page
-    .locator(".mu-editor-grip")
+    .locator(".yomni-editor-grip")
     .evaluate(
       (element, dataTransfer) =>
         element.dispatchEvent(

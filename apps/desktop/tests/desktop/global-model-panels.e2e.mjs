@@ -75,10 +75,10 @@ try {
     .locator(".panel-launcher button")
     .filter({ hasText: "浏览器" })
     .click();
-  await expect(page.locator(".mu-panel-dock-tab")).toHaveCount(1);
+  await expect(page.locator(".yomni-panel-dock-tab")).toHaveCount(1);
   await page.getByRole("button", { name: "新建面板", exact: true }).click();
   await page.getByRole("menuitem", { name: "浏览器", exact: true }).click();
-  await expect(page.locator(".mu-panel-dock-tab")).toHaveCount(2);
+  await expect(page.locator(".yomni-panel-dock-tab")).toHaveCount(2);
   await expect
     .poll(() =>
       app.evaluate(

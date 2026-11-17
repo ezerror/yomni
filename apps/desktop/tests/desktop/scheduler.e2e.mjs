@@ -155,11 +155,11 @@ try {
       animations: "disabled",
     });
   };
-  await expect(page.locator(".mu-collection-state-fill")).toBeVisible();
+  await expect(page.locator(".yomni-collection-state-fill")).toBeVisible();
   await capture("desktop-empty-light");
   const baseline = await page.locator(".scheduler-page").evaluate((root) => {
     const header = root
-      .querySelector(".mu-management-header h1")
+      .querySelector(".yomni-management-header h1")
       .getBoundingClientRect();
     const toolbar = root
       .querySelector(".scheduler-toolbar")
@@ -180,12 +180,12 @@ try {
     0,
   );
   await page
-    .locator(".mu-management-header")
+    .locator(".yomni-management-header")
     .getByRole("button", { name: "新建任务", exact: true })
     .focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator(".mu-dialog-overlay")).toHaveCount(0);
+  await expect(page.locator(".yomni-dialog-overlay")).toHaveCount(0);
   await page.getByLabel("任务名称", { exact: true }).fill("内置调度验收");
   await page
     .getByLabel("任务内容", { exact: true })
@@ -207,9 +207,9 @@ try {
   const formStyle = await page
     .locator(".scheduler-editor")
     .evaluate((dialog) => {
-      const button = dialog.querySelector(".mu-button-primary");
+      const button = dialog.querySelector(".yomni-button-primary");
       const probe = document.createElement("span");
-      probe.style.color = "var(--mu-accent)";
+      probe.style.color = "var(--yomni-accent)";
       button.append(probe);
       const accent = getComputedStyle(probe).color;
       probe.remove();
@@ -265,7 +265,7 @@ try {
       actual: getComputedStyle(heading).fontFamily,
       host: getComputedStyle(
         document.querySelector(".workspace"),
-      ).getPropertyValue("--mu-font"),
+      ).getPropertyValue("--yomni-font"),
     }));
   assert(!/Times New Roman|^serif$/i.test(fonts.actual), JSON.stringify(fonts));
   await page.getByRole("button", { name: "任务管理", exact: true }).click();
@@ -273,7 +273,7 @@ try {
   await expect
     .poll(() =>
       page.getByRole("menu").evaluate((element) => {
-        const popup = element.closest(".mu-popover-morph");
+        const popup = element.closest(".yomni-popover-morph");
         return popup ? getComputedStyle(popup).opacity : "1";
       }),
     )
@@ -306,7 +306,7 @@ try {
   );
   await capture("desktop-dark");
   await page
-    .locator(".mu-management-header")
+    .locator(".yomni-management-header")
     .getByRole("button", { name: "新建任务", exact: true })
     .click();
   await capture("desktop-editor-dark");
@@ -346,11 +346,11 @@ try {
   await page
     .getByRole("textbox", { name: "搜索任务", exact: true })
     .fill("no matching schedule");
-  await expect(page.locator(".mu-collection-state-fill")).toBeVisible();
+  await expect(page.locator(".yomni-collection-state-fill")).toBeVisible();
   await capture("desktop-filter-empty-dark");
   await page.getByRole("button", { name: "清除筛选", exact: true }).click();
   await page
-    .locator(".mu-management-header")
+    .locator(".yomni-management-header")
     .getByRole("button", { name: "新建任务", exact: true })
     .click();
   await capture("desktop-editor-dark-narrow");

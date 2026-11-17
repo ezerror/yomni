@@ -30,7 +30,7 @@ import{MessageScroller}from'./packages/ui/src/message-scroller';
 const words='A substantial paragraph used to test reading anchors and long expanded reasoning. '.repeat(4);
 createRoot(document.getElementById('app')).render(<MessageScroller navigation="rail" busy><>
 {Array.from({length:180},(_,i)=><React.Fragment key={i}><article data-message-id={'u-'+i} data-message-role="user"><p>Question {i}</p></article><article data-message-id={'a-'+i} data-message-role="assistant"><div className="message-content"><p>Answer {i} {words}</p></div></article></React.Fragment>)}
-<article data-message-id="long-thought" data-message-role="assistant"><section className="mu-agent-reasoning">{Array.from({length:2400},(_,i)=><p id={'reason-'+i} key={i}>Thought {i}. {words}</p>)}</section></article>
+<article data-message-id="long-thought" data-message-role="assistant"><section className="yomni-agent-reasoning">{Array.from({length:2400},(_,i)=><p id={'reason-'+i} key={i}>Thought {i}. {words}</p>)}</section></article>
 <article data-message-id="last-answer" data-message-role="assistant"><div className="message-content"><p id="tail">Final answer {'streamed text '.repeat(18000)}</p></div></article>
 </></MessageScroller>);`,
   },
@@ -60,7 +60,7 @@ const css = await readFile(
 await writeFile(
   join(temporary, "index.html"),
   `<!doctype html><html><head><meta charset="utf-8"><style>${css}
-body{margin:0;font:14px/1.5 sans-serif}#app{height:600px;width:800px}.mu-message-scroller-content{padding:16px 50px}.mu-message-scroller-preview{background:white}p{margin:12px 0}article[data-message-role=user]{font-weight:bold}</style></head><body><div id="app"></div><script type="module" src="renderer.js"></script></body></html>`,
+body{margin:0;font:14px/1.5 sans-serif}#app{height:600px;width:800px}.yomni-message-scroller-content{padding:16px 50px}.yomni-message-scroller-preview{background:white}p{margin:12px 0}article[data-message-role=user]{font-weight:bold}</style></head><body><div id="app"></div><script type="module" src="renderer.js"></script></body></html>`,
 );
 await writeFile(
   join(temporary, "main.cjs"),
@@ -78,8 +78,8 @@ try {
   const page = await electron.firstWindow();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const viewport = page.locator(".mu-message-scroller-viewport");
-  const rail = page.locator(".mu-message-scroller-rail");
+  const viewport = page.locator(".yomni-message-scroller-viewport");
+  const rail = page.locator(".yomni-message-scroller-rail");
   await expect(rail.getByRole("button")).toHaveCount(180);
   // Explicit upward intent pauses following, as it does in a real transcript.
   await viewport.evaluate((view) => {
@@ -206,7 +206,7 @@ try {
       )
       .toBeLessThan(3);
     // Structure changes still refresh navigation; content mutations refresh excerpts.
-    await page.locator(".mu-message-scroller-content").evaluate((node) => {
+    await page.locator(".yomni-message-scroller-content").evaluate((node) => {
       const row = document.createElement("article");
       row.dataset.messageId = "new-user";
       row.dataset.messageRole = "user";
@@ -216,12 +216,12 @@ try {
         "Updated answer preview";
     });
     await expect(rail.getByRole("button")).toHaveCount(181);
-    await page.locator(".mu-message-scroller-ticks").evaluate((node) => {
+    await page.locator(".yomni-message-scroller-ticks").evaluate((node) => {
       node.scrollTop = 0;
     });
     await page.waitForTimeout(200);
     await rail.getByRole("button").first().hover();
-    await expect(page.locator(".mu-message-scroller-preview")).toContainText(
+    await expect(page.locator(".yomni-message-scroller-preview")).toContainText(
       "Updated answer preview",
     );
     await rail.getByRole("button").first().click();

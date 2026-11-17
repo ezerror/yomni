@@ -73,7 +73,7 @@ async function quit() {
 }
 const card = (name) =>
   page
-    .locator(".mu-extension-catalog-item")
+    .locator(".yomni-extension-catalog-item")
     .filter({ has: page.getByText(name, { exact: true }) });
 async function capture(name) {
   await page.mouse.move(700, 70);
@@ -118,7 +118,7 @@ async function checkPluginTab(english = false) {
   ).toHaveCount(0);
   await expect(tab).toContainText(String(standalone.length));
   await tab.click();
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
+  await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(
     standalone.length,
   );
   if (!result.standaloneScreenshot) {
@@ -127,23 +127,23 @@ async function checkPluginTab(english = false) {
   }
   const search = page.getByRole("textbox");
   await search.fill("yomni.git");
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(1);
+  await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(1);
   await expect(
     card(english ? "Development tools" : "开发工具包"),
   ).toBeVisible();
   await expect(card(english ? "Change Review" : "变更审查")).toHaveCount(0);
   await search.fill("yomni.native-storage");
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(1);
+  await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(1);
   await expect(card(english ? "System components" : "系统组件")).toBeVisible();
   await search.fill("no-matching-extension");
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(0);
+  await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(0);
   await search.fill("");
   await page.getByRole("tab", { name: english ? /^Skills/ : /^技能/ }).click();
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
+  await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(
     state.plugins.filter((item) => item.manifest.kind === "skill").length,
   );
   await tab.click();
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
+  await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(
     standalone.length,
   );
   return standalone.length;
@@ -166,7 +166,7 @@ try {
   await page.locator('[data-workbench-id="plugins"]').click();
   await expect(page.getByRole("tab", { name: /^插件 \d/ })).toBeVisible();
   await expect(card("开发工具包")).toBeVisible();
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(8);
+  await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(8);
   const initial = await catalog();
   assert.equal(memberIds(initial).size, 77);
   const system = initial.plugins.find(
@@ -217,10 +217,10 @@ try {
       }
       await card("开发工具包").getByText("开发工具包", { exact: true }).click();
       const rootSwitch = page
-        .locator(".mu-extension-identity-actions")
+        .locator(".yomni-extension-identity-actions")
         .getByRole("switch");
       await expect(
-        page.locator(".extension-list .mu-extension-catalog-item"),
+        page.locator(".extension-list .yomni-extension-catalog-item"),
       ).toHaveCount(8);
       if ((await rootSwitch.getAttribute("aria-checked")) !== "true")
         await rootSwitch.click();
@@ -237,7 +237,7 @@ try {
         state.plugins.find((item) => item.manifest.id === "yomni.git").enabled,
         false,
       );
-      await page.locator(".mu-extension-back").click();
+      await page.locator(".yomni-extension-back").click();
       await expect(card("开发工具包")).toContainText("部分启用");
       await capture(`${prefix}-partial`);
       await card("开发工具包").getByText("开发工具包", { exact: true }).click();
@@ -247,16 +247,16 @@ try {
         "true",
       );
       await card("变更审查").getByText("变更审查", { exact: true }).click();
-      await expect(page.locator(".mu-extension-identity-copy h1")).toHaveText(
+      await expect(page.locator(".yomni-extension-identity-copy h1")).toHaveText(
         "变更审查",
       );
-      await page.locator(".mu-extension-back").click();
-      await expect(page.locator(".mu-extension-identity-copy h1")).toHaveText(
+      await page.locator(".yomni-extension-back").click();
+      await expect(page.locator(".yomni-extension-identity-copy h1")).toHaveText(
         "开发工具包",
       );
-      await page.locator(".mu-extension-back").click();
+      await page.locator(".yomni-extension-back").click();
       await expect(card("开发工具包")).toBeVisible();
-      await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
+      await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(
         standaloneCount,
       );
       assert.equal(
@@ -267,23 +267,23 @@ try {
       );
       await card("系统组件").getByText("系统组件", { exact: true }).click();
       await expect(
-        page.locator(".extension-list .mu-extension-catalog-item"),
+        page.locator(".extension-list .yomni-extension-catalog-item"),
       ).toHaveCount(39);
       await page
-        .locator(".mu-extension-identity-copy h1")
+        .locator(".yomni-extension-identity-copy h1")
         .scrollIntoViewIfNeeded();
       await capture(`${prefix}-system-components`);
-      const component = page.locator(".mu-extension-catalog-item").first();
+      const component = page.locator(".yomni-extension-catalog-item").first();
       const componentName = await component.locator("strong").textContent();
       await component.press("Enter");
-      await expect(page.locator(".mu-extension-identity-copy h1")).toHaveText(
+      await expect(page.locator(".yomni-extension-identity-copy h1")).toHaveText(
         componentName,
       );
-      await page.locator(".mu-extension-back").click();
-      await expect(page.locator(".mu-extension-identity-copy h1")).toHaveText(
+      await page.locator(".yomni-extension-back").click();
+      await expect(page.locator(".yomni-extension-identity-copy h1")).toHaveText(
         "系统组件",
       );
-      await page.locator(".mu-extension-back").click();
+      await page.locator(".yomni-extension-back").click();
       result.cases.push({
         dark,
         width,
@@ -297,20 +297,20 @@ try {
   }
   for (const [name, , count] of bundleGroups.slice(1)) {
     await card(name).getByText(name, { exact: true }).click();
-    await expect(page.locator(".mu-extension-identity-copy h1")).toHaveText(
+    await expect(page.locator(".yomni-extension-identity-copy h1")).toHaveText(
       name,
     );
     await expect(
-      page.locator(".extension-list .mu-extension-catalog-item"),
+      page.locator(".extension-list .yomni-extension-catalog-item"),
     ).toHaveCount(count);
     await capture(`detail-${count}-${name}`);
-    await page.locator(".mu-extension-back").click();
+    await page.locator(".yomni-extension-back").click();
   }
   result.otherBundleDetails = 7;
   // The global package and each member still use the ordinary management transport.
   await card("开发工具包").getByText("开发工具包", { exact: true }).click();
   await page
-    .locator(".mu-extension-identity-actions")
+    .locator(".yomni-extension-identity-actions")
     .getByRole("switch")
     .click();
   await expect
@@ -322,7 +322,7 @@ try {
     .toBe(false);
   await capture("bundle-stopped-shared-members-retained");
   await page
-    .locator(".mu-extension-identity-actions")
+    .locator(".yomni-extension-identity-actions")
     .getByRole("switch")
     .click();
   await expect(card("变更审查").getByRole("switch")).toHaveAttribute(
@@ -344,7 +344,7 @@ try {
     "false",
   );
   result.restartRestored = true;
-  await page.locator(".mu-extension-back").click();
+  await page.locator(".yomni-extension-back").click();
   await checkPluginTab();
   assert.equal(
     (await catalog()).plugins.find(

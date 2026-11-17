@@ -86,7 +86,7 @@ try {
   ).toBeVisible();
   await page.locator(".panel-toggle").click();
   await expect(
-    page.locator(".panel-region-right .mu-panel-dock-header"),
+    page.locator(".panel-region-right .yomni-panel-dock-header"),
   ).toBeVisible();
   const geometry = await page.evaluate(() => {
     const size = (selector) =>
@@ -94,24 +94,24 @@ try {
     const text = getComputedStyle(
       document.querySelector(".message-row.assistant .message-content"),
     );
-    const dock = size(".panel-region-right .mu-panel-dock-header");
+    const dock = size(".panel-region-right .yomni-panel-dock-header");
     const top = size(".workspace > .topbar");
     return {
       dockHeight: dock.height,
       headerOffset: dock.bottom - top.bottom,
-      corner: getComputedStyle(document.querySelector(".shell.mu-chat-app"))
+      corner: getComputedStyle(document.querySelector(".shell.yomni-chat-app"))
         .borderTopLeftRadius,
       activity: size(".activity-bar").width,
       titlebar: size(".window-titlebar").height,
       topbar: size(".workspace > .topbar").height,
       title: getComputedStyle(
-        document.querySelector(".mu-chat-topbar-title strong"),
+        document.querySelector(".yomni-chat-topbar-title strong"),
       ).fontSize,
       titleWeight: getComputedStyle(
-        document.querySelector(".mu-chat-topbar-title strong"),
+        document.querySelector(".yomni-chat-topbar-title strong"),
       ).fontWeight,
       titleLineHeight: getComputedStyle(
-        document.querySelector(".mu-chat-topbar-title strong"),
+        document.querySelector(".yomni-chat-topbar-title strong"),
       ).lineHeight,
       body: text.fontSize,
       lineHeight: text.lineHeight,

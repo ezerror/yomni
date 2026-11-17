@@ -35,7 +35,7 @@ const scrollCss = await readFile(
 await writeFile(
   join(temporary, "index.html"),
   `<!doctype html><html><head><meta charset="utf-8"><style>${scrollCss}\n${css}
-body{margin:0;padding:20px;font:14px/1.5 Arial;--mu-ink:#242831;--mu-muted:#71717a;--mu-line:#ddd;--mu-card:#fff;color:var(--mu-ink);background:#fff}body.dark{--mu-ink:#e4e4e7;--mu-muted:#aaa;--mu-line:#444;--mu-card:#17191d;background:#17191d;color-scheme:dark;--mu-scrollbar-thumb:color-mix(in srgb,var(--mu-ink) 16%,transparent)}#app{height:500px;width:760px}.mu-message-scroller-content{padding:20px 50px}article p{margin:0 0 16px}</style></head><body><div id="app"></div><script type="module" src="renderer.js"></script></body></html>`,
+body{margin:0;padding:20px;font:14px/1.5 Arial;--yomni-ink:#242831;--yomni-muted:#71717a;--yomni-line:#ddd;--yomni-card:#fff;color:var(--yomni-ink);background:#fff}body.dark{--yomni-ink:#e4e4e7;--yomni-muted:#aaa;--yomni-line:#444;--yomni-card:#17191d;background:#17191d;color-scheme:dark;--yomni-scrollbar-thumb:color-mix(in srgb,var(--yomni-ink) 16%,transparent)}#app{height:500px;width:760px}.yomni-message-scroller-content{padding:20px 50px}article p{margin:0 0 16px}</style></head><body><div id="app"></div><script type="module" src="renderer.js"></script></body></html>`,
 );
 await writeFile(
   join(temporary, "main.cjs"),
@@ -52,13 +52,13 @@ try {
   const page = await app.firstWindow();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const viewport = page.locator(".mu-message-scroller-viewport");
+  const viewport = page.locator(".yomni-message-scroller-viewport");
   await expect(page.locator('[data-message-id="a-99"]')).toBeAttached();
   const style = () =>
     viewport.evaluate((view) => ({
       value: Number(
         getComputedStyle(view).getPropertyValue(
-          "--mu-message-scrollbar-opacity",
+          "--yomni-message-scrollbar-opacity",
         ),
       ),
       thumb: getComputedStyle(view, "::-webkit-scrollbar-thumb")
@@ -102,7 +102,7 @@ try {
       .evaluate((node) =>
         Number(
           getComputedStyle(node).getPropertyValue(
-            "--mu-message-scrollbar-opacity",
+            "--yomni-message-scrollbar-opacity",
           ),
         ),
       ),

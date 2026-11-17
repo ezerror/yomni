@@ -33,7 +33,7 @@ function App() {
   const [item, setItem] = useState(undefined);
   window.setItem = setItem;
   window.changeTheme = setTheme;
-  return <UiProvider theme={theme} locale="en" density="compact" className="desktop-settings-ui"><div className="extension-manager" style={{background: "var(--mu-page)", color: "var(--mu-ink)"}}><McpDetail key={item?.id ?? "new"} item={item} scope={{projectId: null}} busy={false} onBack={() => {}} perform={async action => action()} /></div></UiProvider>;
+  return <UiProvider theme={theme} locale="en" density="compact" className="desktop-settings-ui"><div className="extension-manager" style={{background: "var(--yomni-page)", color: "var(--yomni-ink)"}}><McpDetail key={item?.id ?? "new"} item={item} scope={{projectId: null}} busy={false} onBack={() => {}} perform={async action => action()} /></div></UiProvider>;
 }
 createRoot(document.getElementById("root")).render(<App />);
 `,

@@ -172,7 +172,7 @@ try {
     dialog.getByRole("button", { name: "Create project", exact: true }),
   ).toBeVisible();
   await expect(dialog.locator(".project-type-option")).toHaveCount(4);
-  await expect(dialog.locator(".mu-dialog-footer")).toHaveCount(0);
+  await expect(dialog.locator(".yomni-dialog-footer")).toHaveCount(0);
   const cards = await dialog
     .locator(".project-type-option")
     .evaluateAll((items) =>
@@ -234,7 +234,7 @@ try {
   await dialog
     .getByRole("button", { name: "Choose project icon and color", exact: true })
     .click();
-  const appearance = page.locator(".mu-appearance-picker");
+  const appearance = page.locator(".yomni-appearance-picker");
   await appearance.getByRole("button", { name: "Rocket", exact: true }).click();
   await appearance.getByRole("button", { name: "Teal", exact: true }).click();
   result.popupMount = await appearance.evaluate((node) => ({
@@ -283,11 +283,11 @@ try {
     .getByRole("button", { name: "Choose project icon and color", exact: true })
     .click();
   await page
-    .locator(".mu-appearance-picker")
+    .locator(".yomni-appearance-picker")
     .getByRole("button", { name: "Book", exact: true })
     .click();
   await page
-    .locator(".mu-appearance-picker")
+    .locator(".yomni-appearance-picker")
     .getByRole("button", { name: "Purple", exact: true })
     .click();
   await page.keyboard.press("Escape");

@@ -21,7 +21,7 @@ const requestSchema = z.object({
   maxHeight: z.number().int().positive().optional(),
   x: z.number().finite(),
   y: z.number().finite(),
-  tokens: z.record(z.string().regex(/^--mu-/), z.string()).optional(),
+  tokens: z.record(z.string().regex(/^--yomni-/), z.string()).optional(),
   items: z.array(
     z.object({
       id: z.string().min(1),

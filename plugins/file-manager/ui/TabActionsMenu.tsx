@@ -39,7 +39,7 @@ export function TabActionsMenu({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      className="mu-menu-popover mu-menu-context"
+      className="yomni-menu-popover yomni-menu-context"
     >
       <MenuPanel label={text.title}>
         {(

@@ -149,7 +149,7 @@ function BreadcrumbPopup({
         onOpenChange={setOpen}
         anchor={anchor.current}
         align="start"
-        className="breadcrumb-popover mu-menu-popover mu-menu-dropdown"
+        className="breadcrumb-popover yomni-menu-popover yomni-menu-dropdown"
       >
         {open && (
           <div role="dialog" aria-label={label}>

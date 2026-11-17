@@ -153,7 +153,7 @@ function App({ external }: { external?: HTMLElement }) {
         locale="en"
         density="compact"
         portalContainer={external}
-        className="mu-settings-codex overlay-fixture"
+        className="yomni-settings-codex overlay-fixture"
       >
         <Button onClick={() => setOuter(true)}>Open settings</Button>
         <Button onClick={() => setInner(true)}>Open direct</Button>
@@ -170,7 +170,7 @@ function App({ external }: { external?: HTMLElement }) {
           size="wide"
           className="fixture-settings-dialog"
         >
-          <UiProvider theme={theme} className="mu-settings-codex">
+          <UiProvider theme={theme} className="yomni-settings-codex">
             <Button onClick={() => setInner(true)}>Add service</Button>
             {outer ? editor : null}
           </UiProvider>

@@ -373,7 +373,7 @@ try {
 
   await page.locator('[data-workbench-id="plugins"]').click();
   await expect(
-    page.locator(".extension-list .mu-extension-catalog-item").first(),
+    page.locator(".extension-list .yomni-extension-catalog-item").first(),
   ).toBeVisible();
   await snapshot("08-plugin-list");
   await page.locator(".extension-add-menu-trigger").getByRole("button").click();
@@ -383,13 +383,13 @@ try {
   const search = page.getByRole("textbox", { name: /^(Search|搜索)/ });
   await search.fill("yomni.prompt-manager");
   await expect(
-    page.locator(".extension-list .mu-extension-catalog-item"),
+    page.locator(".extension-list .yomni-extension-catalog-item"),
   ).toHaveCount(1);
   await page
-    .locator(".extension-list .mu-extension-catalog-item")
-    .locator(".mu-manage-item-copy")
+    .locator(".extension-list .yomni-extension-catalog-item")
+    .locator(".yomni-manage-item-copy")
     .click();
-  await expect(page.locator(".mu-extension-detail-header h1")).toBeVisible();
+  await expect(page.locator(".yomni-extension-detail-header h1")).toBeVisible();
   await snapshot("10-plugin-detail");
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows().find(

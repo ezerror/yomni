@@ -551,7 +551,7 @@ export function App({
     c.draft.id === data.selected.id;
   const colors = Object.fromEntries(
     Object.entries(c.snapshot?.theme?.colors ?? {}).map(([key, value]) => [
-      "--mu-" + key,
+      "--yomni-" + key,
       value,
     ]),
   ) as React.CSSProperties;

@@ -6,8 +6,8 @@ body {
   background: transparent;
 }
 .memory-panel {
-  color: var(--mu-ink);
-  background: var(--mu-page);
+  color: var(--yomni-ink);
+  background: var(--yomni-page);
   font-size: 12px;
   min-height: 100vh;
   padding: 12px 16px;
@@ -32,7 +32,7 @@ body {
 }
 .memory-status {
   margin-left: auto;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
 .memory-toolbar {
@@ -50,11 +50,11 @@ body {
 }
 .memory-summary {
   justify-content: space-between;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   padding-bottom: 10px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
-.memory-panel .mu-icon-button {
+.memory-panel .yomni-icon-button {
   width: 26px;
   height: 26px;
   min-width: 26px;
@@ -67,10 +67,10 @@ body {
 }
 .memory-list li {
   padding: 12px 0 9px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
 .memory-row-heading {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
   justify-content: space-between;
 }
@@ -82,7 +82,7 @@ body {
 }
 .memory-row-footer {
   justify-content: space-between;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
 .memory-row-footer > div {
@@ -92,7 +92,7 @@ body {
 .memory-panel footer {
   justify-content: space-between;
   padding-top: 10px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .memory-empty {
   display: flex;
@@ -101,10 +101,10 @@ body {
   text-align: center;
   padding: 48px 20px;
   gap: 8px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .memory-empty h2 {
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: 14px;
   font-weight: 500;
   margin: 4px 0;
@@ -119,13 +119,13 @@ body {
   gap: 10px;
 }
 .memory-settings p {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   line-height: 1.6;
   margin: 0;
   font-size: 12px;
 }
 .memory-notice {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   line-height: 1.6;
   padding: 8px 0;
   font-size: 12px;

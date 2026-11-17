@@ -208,7 +208,7 @@ try {
     await page
       .locator(".shell")
       .evaluate((node) =>
-        getComputedStyle(node).getPropertyValue("--mu-accent").trim(),
+        getComputedStyle(node).getPropertyValue("--yomni-accent").trim(),
       )
       .catch(() => ""),
     "#4141fd",

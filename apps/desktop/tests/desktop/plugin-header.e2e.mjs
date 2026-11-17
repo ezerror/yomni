@@ -54,20 +54,20 @@ try {
     )
     .toBe(true);
   await page.getByRole("button", { name: "插件", exact: true }).first().click();
-  await expect(page.locator(".mu-extension-catalog-item").first()).toBeVisible({
+  await expect(page.locator(".yomni-extension-catalog-item").first()).toBeVisible({
     timeout: 30000,
   });
   const nav = page.locator(".plugin-workbench-navigation");
   assert.match(
-    await nav.locator(".mu-tabs").getAttribute("class"),
-    /mu-tabs-underline/,
+    await nav.locator(".yomni-tabs").getAttribute("class"),
+    /yomni-tabs-underline/,
   );
   await expect(
-    page.locator(".extension-manager > .mu-settings-heading"),
+    page.locator(".extension-manager > .yomni-settings-heading"),
   ).toBeHidden();
   const heading = await nav.locator("h1").boundingBox(),
     card = await page
-      .locator(".mu-extension-catalog-item")
+      .locator(".yomni-extension-catalog-item")
       .first()
       .boundingBox();
   assert(
@@ -83,14 +83,14 @@ try {
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(artifacts, "add-menu.png") });
   await page.keyboard.press("Escape");
-  await page.locator(".mu-extension-catalog-item").first().focus();
+  await page.locator(".yomni-extension-catalog-item").first().focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
+  await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
   await expect(
     nav.getByRole("button", { name: "添加", exact: true }),
   ).toHaveCount(0);
   await page.screenshot({ path: join(artifacts, "detail.png") });
-  await page.locator(".mu-extension-back").click();
+  await page.locator(".yomni-extension-back").click();
   await expect(
     nav.getByRole("button", { name: "添加", exact: true }),
   ).toBeVisible();

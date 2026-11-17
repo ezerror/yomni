@@ -10,7 +10,7 @@ body {
   align-items: center;
   justify-content: flex-start;
   margin-bottom: 24px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .usage-stats {
@@ -18,7 +18,7 @@ body {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
   margin-bottom: 24px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 16px;
   overflow: hidden;
 }
@@ -34,7 +34,7 @@ body {
 .usage-models {
   min-width: 0;
   padding: 18px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 16px;
   background: transparent;
 }
@@ -53,13 +53,13 @@ body {
   justify-content: space-between;
   gap: 16px;
   padding: 9px 0;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
 .usage-details dl > div:last-child {
   border-bottom: 0;
 }
 .usage-details dt {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .usage-details dd {
   margin: 0;
@@ -70,7 +70,7 @@ body {
 }
 .usage-models header p,
 .usage-footnote {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .usage-models header p {
@@ -87,10 +87,10 @@ body {
 .usage-models th,
 .usage-models td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
 .usage-models th {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-weight: 500;
 }
 .usage-models td:not(:first-child),
@@ -117,24 +117,24 @@ body {
   }
 }
 
-.usage-stats .mu-usage-stat {
+.usage-stats .yomni-usage-stat {
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
 }
 
-.usage-settings-ui .usage-stats .mu-usage-stat {
+.usage-settings-ui .usage-stats .yomni-usage-stat {
   min-height: 60px;
   padding: 10px 14px;
   gap: 4px;
 }
-.usage-settings-ui .usage-stats .mu-usage-stat > strong {
+.usage-settings-ui .usage-stats .yomni-usage-stat > strong {
   font-size: 19px;
   font-weight: 600;
 }
-.usage-settings-ui .usage-stats .mu-usage-stat:nth-child(n + 5) {
-  border-top: 1px solid var(--mu-line);
+.usage-settings-ui .usage-stats .yomni-usage-stat:nth-child(n + 5) {
+  border-top: 1px solid var(--yomni-line);
 }
 .usage-settings-ui .usage-range {
   margin-bottom: 16px;
@@ -142,11 +142,11 @@ body {
 .usage-settings-ui .usage-stats {
   margin-bottom: 16px;
 }
-.usage-settings-ui .mu-token-activity {
+.usage-settings-ui .yomni-token-activity {
   padding: 14px 16px;
   background: transparent;
 }
-.usage-settings-ui .mu-token-activity h3 {
+.usage-settings-ui .yomni-token-activity h3 {
   font-size: 16px;
   font-weight: 500;
 }
@@ -166,20 +166,20 @@ body {
   margin-bottom: 12px;
   font-size: 14px;
 }
-.usage-settings-ui .mu-usage-chart-empty {
+.usage-settings-ui .yomni-usage-chart-empty {
   min-height: 90px;
 }
 @media (max-width: 760px) {
-  .usage-settings-ui .usage-stats .mu-usage-stat:nth-child(n + 3) {
-    border-top: 1px solid var(--mu-line);
+  .usage-settings-ui .usage-stats .yomni-usage-stat:nth-child(n + 3) {
+    border-top: 1px solid var(--yomni-line);
   }
 }
 
-.usage-settings-ui .mu-token-activity-header {
+.usage-settings-ui .yomni-token-activity-header {
   margin-bottom: 12px;
 }
 
-.usage-settings-ui .mu-settings-page {
+.usage-settings-ui .yomni-settings-page {
   container-type: inline-size;
 }
 @container (max-width: 780px) {

@@ -177,7 +177,7 @@ export function ConnectionDialog({
             autoComplete="off"
             onChange={(username) => setInput({ ...input, username })}
           />
-          <div className="mu-field">
+          <div className="yomni-field">
             <label>{t("ssh.authentication")}</label>
             <Select
               label={t("ssh.authentication")}
@@ -246,7 +246,7 @@ export function ConnectionDialog({
               }
               placeholder="bastion"
             />
-            <div className="mu-field">
+            <div className="yomni-field">
               <label>{t("ssh.jumpConnection")}</label>
               <Select
                 label={t("ssh.jumpConnection")}

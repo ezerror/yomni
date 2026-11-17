@@ -2,8 +2,8 @@
   height: 100%;
   width: 100%;
   min-width: 0;
-  color: var(--mu-ink);
-  background: var(--mu-page);
+  color: var(--yomni-ink);
+  background: var(--yomni-page);
 }
 .channels-scope *,
 .channels-editor * {
@@ -14,14 +14,14 @@
   min-height: 0;
   overflow: auto;
 }
-.channels-page > .mu-management-content {
+.channels-page > .yomni-management-content {
   min-width: 0;
 }
-.channels-page .mu-collection-toolbar {
+.channels-page .yomni-collection-toolbar {
   margin-block: 14px 12px;
   gap: 10px;
 }
-.channels-page .mu-tabs {
+.channels-page .yomni-tabs {
   margin-top: 4px;
 }
 .channels-grid {
@@ -30,46 +30,46 @@
   gap: 10px;
   padding-bottom: 20px;
 }
-.channels-grid > .mu-collection-state {
+.channels-grid > .yomni-collection-state {
   grid-column: 1 / -1;
 }
-.channels-grid .mu-card.mu-catalog-card {
+.channels-grid .yomni-card.yomni-catalog-card {
   min-width: 0;
   min-height: 0;
   padding: 12px;
 }
-.channels-grid .mu-catalog-card-icon {
+.channels-grid .yomni-catalog-card-icon {
   width: 28px;
   height: 28px;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   border-radius: 6px;
 }
-.channels-grid .mu-catalog-card .mu-card-header {
+.channels-grid .yomni-catalog-card .yomni-card-header {
   gap: 8px;
 }
-.channels-grid .mu-catalog-card-open:hover .mu-card-title {
-  color: var(--mu-ink);
+.channels-grid .yomni-catalog-card-open:hover .yomni-card-title {
+  color: var(--yomni-ink);
 }
-.channels-grid .mu-catalog-card .mu-card-footer {
+.channels-grid .yomni-catalog-card .yomni-card-footer {
   padding-top: 10px;
 }
-.channels-grid .mu-catalog-card .mu-card-footer .mu-button {
+.channels-grid .yomni-catalog-card .yomni-card-footer .yomni-button {
   min-height: 28px;
 }
-.channels-grid .mu-card-title {
+.channels-grid .yomni-card-title {
   font-size: 13px;
 }
 .channels-status {
   font-size: 11px;
   line-height: 18px;
   white-space: nowrap;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .channels-status-connected {
-  color: var(--mu-success, var(--mu-ink));
+  color: var(--yomni-success, var(--yomni-ink));
 }
 .channels-status-error {
-  color: var(--mu-danger, var(--mu-ink));
+  color: var(--yomni-danger, var(--yomni-ink));
 }
 .channels-detail {
   padding-block: 10px 24px;
@@ -104,7 +104,7 @@
   overflow-wrap: anywhere;
 }
 .channels-detail-heading > div > span {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .channels-metadata {
@@ -115,7 +115,7 @@
 }
 .channels-metadata dt {
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   margin-bottom: 6px;
 }
 .channels-metadata dd {
@@ -124,21 +124,21 @@
   overflow-wrap: anywhere;
 }
 .channels-conversations {
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
 .channels-conversations > div {
   display: flex;
   align-items: center;
   gap: 12px;
   padding-block: 8px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
   font-size: 12px;
 }
 .channels-conversations > div > span {
   flex: 1;
 }
 .channels-conversations time {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
 .channels-editor {
@@ -149,26 +149,26 @@
   flex-direction: column;
   gap: 22px;
 }
-.channels-editor .mu-dialog-section-heading a,
+.channels-editor .yomni-dialog-section-heading a,
 .channels-setup a {
   font-size: 12px;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.channels-editor .mu-dialog-form-grid {
+.channels-editor .yomni-dialog-form-grid {
   align-items: end;
 }
 .channels-select-field > span {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
-.channels-editor .mu-select-trigger {
+.channels-editor .yomni-select-trigger {
   min-height: 30px;
   height: 30px;
   padding-block: 4px;
 }
-.channels-editor .mu-dialog-form-grid > .mu-switch-row {
+.channels-editor .yomni-dialog-form-grid > .yomni-switch-row {
   min-height: 32px;
 }
 .channels-setup {
@@ -186,10 +186,10 @@
 }
 .channels-setup p {
   margin: 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
-.channels-editor .mu-dialog-section .mu-dialog-section {
+.channels-editor .yomni-dialog-section .yomni-dialog-section {
   margin-top: 18px;
 }
 .channels-scope :focus-visible,

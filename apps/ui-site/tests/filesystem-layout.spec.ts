@@ -5,13 +5,13 @@ for (const theme of ["light", "dark"]) {
     await page.addInitScript((mode) => localStorage.setItem("packages/ui-mode", mode), theme);
     await page.goto("/#/components/tools/filesystem_read");
     const panel = page.locator(".tools-fixture-preview");
-    const summary = panel.locator(".mu-tool-execution-summary");
+    const summary = panel.locator(".yomni-tool-execution-summary");
     await expect(summary).toContainText("读取目录");
-    const node = panel.locator(".mu-tool-execution");
-    const dot = node.locator(".mu-tool-execution-dot");
+    const node = panel.locator(".yomni-tool-execution");
+    const dot = node.locator(".yomni-tool-execution-dot");
     const centered = () => node.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
-      const point = element.querySelector(".mu-tool-execution-dot")!.getBoundingClientRect();
+      const point = element.querySelector(".yomni-tool-execution-dot")!.getBoundingClientRect();
       return Math.abs(point.y + point.height / 2 - bounds.y - bounds.height / 2);
     });
     await expect.poll(centered).toBeLessThan(1);
@@ -24,8 +24,8 @@ for (const theme of ["light", "dark"]) {
     await expect(summary).toHaveAttribute("aria-expanded", "true");
     await expect.poll(centered).toBeLessThan(1);
     await expect(dot).toHaveCSS("background-color", "rgb(34, 197, 94)");
-    await expect(summary.locator(".mu-tool-execution-target")).toHaveText("src");
-    const rows = panel.locator(".mu-result-directory-list > div");
+    await expect(summary.locator(".yomni-tool-execution-target")).toHaveText("src");
+    const rows = panel.locator(".yomni-result-directory-list > div");
     const boxes = await rows.evaluateAll((nodes) => nodes.map((node) => {
       const rect = node.getBoundingClientRect();
       return { x: rect.x, y: rect.y };
@@ -33,17 +33,17 @@ for (const theme of ["light", "dark"]) {
     expect(boxes.length).toBeGreaterThan(1);
     expect(new Set(boxes.map((box) => box.x)).size).toBe(1);
     expect(boxes[1].y).toBeGreaterThan(boxes[0].y);
-    await expect(panel.locator(".mu-tool-execution-detail")).toHaveCSS("border-left-width", "0px");
-    await panel.locator(".mu-tool-execution-raw > summary").click();
-    await expect(panel.locator(".mu-tool-execution-raw")).toHaveAttribute("open", "");
-    await expect(panel.locator(".mu-tool-execution-raw pre").first()).toContainText("src/");
-    await panel.locator(".mu-tool-execution-raw > summary").click();
+    await expect(panel.locator(".yomni-tool-execution-detail")).toHaveCSS("border-left-width", "0px");
+    await panel.locator(".yomni-tool-execution-raw > summary").click();
+    await expect(panel.locator(".yomni-tool-execution-raw")).toHaveAttribute("open", "");
+    await expect(panel.locator(".yomni-tool-execution-raw pre").first()).toContainText("src/");
+    await panel.locator(".yomni-tool-execution-raw > summary").click();
     await panel.screenshot({ path: `test-results/tool-visuals/filesystem-directory-${theme}.png` });
     await page.getByRole("combobox", { name: "结果场景", exact: true }).click();
     await page.getByRole("option", { name: "file-content", exact: true }).click();
-    await expect(panel.locator(".mu-filesystem-source")).toContainText("export const theme");
-    await expect(panel.locator(".mu-filesystem-line-number")).toHaveText(["1", "2", "3", "4"]);
-    await expect(panel.locator(".mu-filesystem-source-line code").first()).toHaveText("export const theme = {\n");
+    await expect(panel.locator(".yomni-filesystem-source")).toContainText("export const theme");
+    await expect(panel.locator(".yomni-filesystem-line-number")).toHaveText(["1", "2", "3", "4"]);
+    await expect(panel.locator(".yomni-filesystem-source-line code").first()).toHaveText("export const theme = {\n");
     await panel.screenshot({ path: `test-results/tool-visuals/filesystem-text-${theme}.png` });
     await page.setViewportSize({ width: 420, height: 800 });
     await expect.poll(() => panel.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThan(2);

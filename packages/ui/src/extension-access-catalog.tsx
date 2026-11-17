@@ -367,13 +367,13 @@ export function ExtensionAccessCatalog({
   return (
     <section
       className={cx(
-        "mu-extension-access-catalog",
-        compact && "mu-extension-access-compact",
+        "yomni-extension-access-catalog",
+        compact && "yomni-extension-access-compact",
         className,
       )}
       aria-labelledby={titleId}
     >
-      <div className="mu-extension-access-heading">
+      <div className="yomni-extension-access-heading">
         <h3 id={titleId}>{copy.title}</h3>
         {!compact && (
           <Button
@@ -387,9 +387,9 @@ export function ExtensionAccessCatalog({
         )}
       </div>
       {!compact && (
-        <div className="mu-extension-access-toolbar">
+        <div className="yomni-extension-access-toolbar">
           <div
-            className="mu-extension-access-filters"
+            className="yomni-extension-access-filters"
             role="group"
             aria-label={copy.operationType}
           >
@@ -424,30 +424,30 @@ export function ExtensionAccessCatalog({
       {sections.map((section) => (
         <section
           key={section.id}
-          className="mu-extension-access-role"
+          className="yomni-extension-access-role"
           aria-label={section.title}
           data-access-role={section.id}
         >
-          <div className="mu-extension-access-role-heading">
+          <div className="yomni-extension-access-role-heading">
             <h4>{section.title}</h4>
-            <span className="mu-extension-access-count">
+            <span className="yomni-extension-access-count">
               {section.rows.length}
             </span>
           </div>
           {groupRows(section.rows).map((group) => (
             <section
               key={group.id}
-              className="mu-extension-access-group"
+              className="yomni-extension-access-group"
               aria-label={group.title}
               data-access-group={group.id}
             >
-              <div className="mu-extension-access-group-heading">
+              <div className="yomni-extension-access-group-heading">
                 <h5>{group.title}</h5>
-                <span className="mu-extension-access-count">
+                <span className="yomni-extension-access-count">
                   {group.rows.length}
                 </span>
               </div>
-              <ul className="mu-extension-access-list">
+              <ul className="yomni-extension-access-list">
                 {group.rows.map((row) => {
                   const badgeLabels = [
                     ...new Set(
@@ -470,15 +470,15 @@ export function ExtensionAccessCatalog({
                   return (
                     <li
                       key={row.id}
-                      className="mu-extension-access-row"
+                      className="yomni-extension-access-row"
                       data-access-id={row.id}
                     >
-                      <div className="mu-extension-access-row-heading">
+                      <div className="yomni-extension-access-row-heading">
                         <strong>{row.title}</strong>
-                        <div className="mu-extension-access-badges">
+                        <div className="yomni-extension-access-badges">
                           {badgeLabels.map((label) => (
                             <span
-                              className="mu-extension-access-badge"
+                              className="yomni-extension-access-badge"
                               key={label}
                             >
                               {label}
@@ -486,7 +486,7 @@ export function ExtensionAccessCatalog({
                           ))}
                           {!section.provided && (
                             <span
-                              className="mu-extension-access-state"
+                              className="yomni-extension-access-state"
                               data-state={row.state}
                             >
                               {row.state === "review" &&
@@ -500,27 +500,27 @@ export function ExtensionAccessCatalog({
                         </div>
                       </div>
                       {(row.reason || row.description) && (
-                        <p className="mu-extension-access-description">
+                        <p className="yomni-extension-access-description">
                           {row.description || row.reason}
                         </p>
                       )}
-                      <div className="mu-extension-access-row-footer">
-                        <span className="mu-extension-access-provider">
+                      <div className="yomni-extension-access-row-footer">
+                        <span className="yomni-extension-access-provider">
                           {row.providerName}
                         </span>
                         <SettingsDisclosure
                           title={copy.details}
-                          className="mu-extension-access-details"
+                          className="yomni-extension-access-details"
                         >
                           <code>{row.technicalTarget ?? row.id}</code>
                           {row.reason && row.reason !== row.description && (
-                            <p className="mu-extension-access-purpose">
+                            <p className="yomni-extension-access-purpose">
                               <span>{copy.purpose}: </span>
                               {row.reason}
                             </p>
                           )}
                           {!!row.parameters?.length && (
-                            <div className="mu-extension-access-parameters">
+                            <div className="yomni-extension-access-parameters">
                               <span>{copy.parameters}</span>
                               {row.parameters.map((parameter) => (
                                 <code key={parameter}>{parameter}</code>
@@ -535,7 +535,7 @@ export function ExtensionAccessCatalog({
                           (locale ?? ui.locale).startsWith("zh"),
                         ) && (
                           <p
-                            className="mu-extension-access-description"
+                            className="yomni-extension-access-description"
                             data-connection-state={row.connection.state}
                           >
                             {connectionHelp(
@@ -553,7 +553,7 @@ export function ExtensionAccessCatalog({
         </section>
       ))}
       {!sections.length && (
-        <p className="mu-extension-access-empty" role="status">
+        <p className="yomni-extension-access-empty" role="status">
           {copy.empty}
         </p>
       )}

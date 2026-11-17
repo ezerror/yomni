@@ -131,14 +131,14 @@ try {
       `window.yomniPlugin.command.execute('yomni.file-manager.list', {path:''})`,
     );
     const point = await wc.executeJavaScript(
-      `new Promise((resolve,reject)=>{setTimeout(()=>reject(new Error("Missing file row")),5000);const tick=()=>{const row=document.querySelector('.tree-row .mu-menu-trigger');if(!row){setTimeout(tick,100);return;}const r=row.getBoundingClientRect();resolve({x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)});};tick();})`,
+      `new Promise((resolve,reject)=>{setTimeout(()=>reject(new Error("Missing file row")),5000);const tick=()=>{const row=document.querySelector('.tree-row .yomni-menu-trigger');if(!row){setTimeout(tick,100);return;}const r=row.getBoundingClientRect();resolve({x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)});};tick();})`,
     );
     await wc.executeJavaScript(
-      "document.querySelector('.tree-row .mu-menu-trigger').click()",
+      "document.querySelector('.tree-row .yomni-menu-trigger').click()",
     );
     await new Promise((resolve) => setTimeout(resolve, 500));
     return wc.executeJavaScript(
-      `({menus:document.querySelectorAll('[role="menu"]').length, visible:(()=>{const el=document.querySelector(".mu-menu-popover");if(!el)return false;const r=el.getBoundingClientRect();return getComputedStyle(el).position==="fixed" && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth && r.width>0})(), opacity:document.querySelector('.mu-menu-popover') ? getComputedStyle(document.querySelector('.mu-menu-popover')).opacity : null})`,
+      `({menus:document.querySelectorAll('[role="menu"]').length, visible:(()=>{const el=document.querySelector(".yomni-menu-popover");if(!el)return false;const r=el.getBoundingClientRect();return getComputedStyle(el).position==="fixed" && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth && r.width>0})(), opacity:document.querySelector('.yomni-menu-popover') ? getComputedStyle(document.querySelector('.yomni-menu-popover')).opacity : null})`,
     );
   });
   console.log(JSON.stringify(result));

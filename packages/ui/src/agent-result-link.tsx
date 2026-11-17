@@ -11,7 +11,7 @@ export function WebsiteFavicon({ href }: { href?: string | undefined }) {
   const [loaded, setLoaded] = useState("");
   if (!source) return null;
   const unavailable = failed === source || unavailableFavicons.has(source);
-  return <span className="mu-website-favicon" aria-hidden="true">
+  return <span className="yomni-website-favicon" aria-hidden="true">
     {loaded !== source && <Globe2 size={14} />}
     {!unavailable && <img src={source} alt="" width={14} height={14} loading="lazy" referrerPolicy="no-referrer" style={{ position: "absolute", opacity: loaded === source ? 1 : 0 }} onLoad={() => setLoaded(source)} onError={() => { if (unavailableFavicons.size >= 256) unavailableFavicons.clear(); unavailableFavicons.add(source); setLoaded(""); setFailed(source); }} />}
   </span>;

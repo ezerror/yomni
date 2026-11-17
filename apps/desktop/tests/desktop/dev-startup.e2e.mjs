@@ -170,7 +170,7 @@ try {
   if (!process.argv.includes("--theme-only")) {
     await page.locator('[data-workbench-id="plugins"]').click();
     await expect(
-      page.locator(".extension-list .mu-extension-catalog-item").first(),
+      page.locator(".extension-list .yomni-extension-catalog-item").first(),
     ).toBeVisible();
     await page
       .locator(".extension-add-menu-trigger")
@@ -182,14 +182,14 @@ try {
       .getByRole("textbox", { name: /^(Search|搜索)/ })
       .fill("yomni.prompt-manager");
     await expect(
-      page.locator(".extension-list .mu-extension-catalog-item"),
+      page.locator(".extension-list .yomni-extension-catalog-item"),
     ).toHaveCount(1);
     await page
       .locator(
-        ".extension-list .mu-extension-catalog-item .mu-manage-item-copy",
+        ".extension-list .yomni-extension-catalog-item .yomni-manage-item-copy",
       )
       .click();
-    await expect(page.locator(".mu-extension-detail-header h1")).toBeVisible();
+    await expect(page.locator(".yomni-extension-detail-header h1")).toBeVisible();
   }
   mark("themesAndPluginDetail");
 

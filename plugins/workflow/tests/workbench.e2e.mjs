@@ -276,7 +276,7 @@ try {
         page.evaluate(() =>
           [
             ...document.querySelectorAll(
-              ".mu-popover-morph,.mu-dialog,.mu-choice-content",
+              ".yomni-popover-morph,.yomni-dialog,.yomni-choice-content",
             ),
           ]
             .filter((element) => element.getBoundingClientRect().width)
@@ -455,7 +455,7 @@ try {
     .poll(async () => (await snapshot()).view.data.flows[0]?.status)
     .toBe("completed");
   await expect(
-    page.locator(".mu-management-header-actions .yomni-wf-run-status"),
+    page.locator(".yomni-management-header-actions .yomni-wf-run-status"),
   ).toHaveText("Completed");
   assert.deepEqual(
     dispatched[0].executor,
@@ -587,7 +587,7 @@ try {
       .click();
     await expect.poll(() => dispatched.length).toBe(before + 1);
     await expect(
-      page.locator(".mu-management-header-actions .yomni-wf-run-status"),
+      page.locator(".yomni-management-header-actions .yomni-wf-run-status"),
     ).toHaveText("Completed");
     assert.equal(dispatched.at(-1).selection.cliReasoning, expected);
     await page

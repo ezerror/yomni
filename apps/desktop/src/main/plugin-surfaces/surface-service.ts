@@ -1575,9 +1575,9 @@ export class SurfaceService {
             if ((globalThis.__yomniThemeRevision ?? 0) > revision) return;
             globalThis.__yomniThemeRevision = revision;
             const theme = ${JSON.stringify({ mode: bounds.mode ?? "light", accent: bounds.accent, colors: bounds.colors ?? {}, themePluginId: bounds.themePluginId, components: bounds.components })};
-            const map = { page: ['--mu-page','--bg'], card: ['--mu-card','--surface'], control: ['--mu-control','--surface2'], ink: ['--mu-ink','--text'], muted: ['--mu-muted','--text-secondary','--text-muted','--muted'], line: ['--mu-line','--border','--border-strong'], soft: ['--mu-soft','--surface-hover','--hover','--selected'] };
-            Object.assign(map, { sidebar: ['--mu-theme-sidebar'], sidebarActive: ['--mu-theme-sidebar-active'], project: ['--mu-theme-project'], chatTint: ['--mu-theme-chat-tint'], thinking: ['--mu-theme-thinking'], tool: ['--mu-theme-tool'], settings: ['--mu-theme-settings'] });
-            const declarations = ['color-scheme:' + theme.mode + '!important', ...['--accent','--mu-accent','--settings-primary','--settings-focus'].map(name => name + ':' + theme.accent + '!important')];
+            const map = { page: ['--yomni-page','--bg'], card: ['--yomni-card','--surface'], control: ['--yomni-control','--surface2'], ink: ['--yomni-ink','--text'], muted: ['--yomni-muted','--text-secondary','--text-muted','--muted'], line: ['--yomni-line','--border','--border-strong'], soft: ['--yomni-soft','--surface-hover','--hover','--selected'] };
+            Object.assign(map, { sidebar: ['--yomni-theme-sidebar'], sidebarActive: ['--yomni-theme-sidebar-active'], project: ['--yomni-theme-project'], chatTint: ['--yomni-theme-chat-tint'], thinking: ['--yomni-theme-thinking'], tool: ['--yomni-theme-tool'], settings: ['--yomni-theme-settings'] });
+            const declarations = ['color-scheme:' + theme.mode + '!important', ...['--accent','--yomni-accent','--settings-primary','--settings-focus'].map(name => name + ':' + theme.accent + '!important')];
             for (const [token, names] of Object.entries(map)) if (theme.colors[token]) for (const name of names) declarations.push(name + ':' + theme.colors[token] + '!important');
             const transparent = theme.components?.surface === 'glass';
             if (transparent) {
@@ -1588,17 +1588,17 @@ export class SurfaceService {
             }
 
             if (theme.components) {
-              declarations.push('--mu-theme-radius:' + theme.components.radius + 'px!important');
-              declarations.push('--mu-theme-border-width:' + theme.components.borderWidth + 'px!important');
-              declarations.push('--mu-theme-shadow:' + (theme.components.surface !== 'flat' ? '0 8px 24px color-mix(in srgb, var(--mu-ink) 14%, transparent)' : 'none') + '!important');
+              declarations.push('--yomni-theme-radius:' + theme.components.radius + 'px!important');
+              declarations.push('--yomni-theme-border-width:' + theme.components.borderWidth + 'px!important');
+              declarations.push('--yomni-theme-shadow:' + (theme.components.surface !== 'flat' ? '0 8px 24px color-mix(in srgb, var(--yomni-ink) 14%, transparent)' : 'none') + '!important');
             }
             let style = document.getElementById('__yomni-host-theme');
             if (!style) { style = document.createElement('style'); style.id = '__yomni-host-theme'; document.head.append(style); }
             const glass = theme.components?.surface === 'glass'
-              ? ' :root,body,.mu-scope,#root{background-color:transparent!important} :root,body{background-image:linear-gradient(135deg,color-mix(in srgb,' + theme.colors.page + ' 16%,transparent),color-mix(in srgb,' + theme.colors.soft + ' 22%,transparent))!important}' +
-                ' :is(.mu-card,.yomni-sdk-card,.yomni-sdk-list-row,.yomni-sdk-stat,.mu-panel-dock-surface,.mu-settings-panel-body,input,textarea,select,button){background-color:color-mix(in srgb,' + theme.colors.card + ' 28%,transparent)!important;border-color:color-mix(in srgb,' + theme.colors.line + ' 60%,transparent)!important;border-radius:' + theme.components.radius + 'px;box-shadow:none!important;backdrop-filter:blur(16px) saturate(140%)} .mu-settings-panel{background:transparent!important;box-shadow:none!important}'
+              ? ' :root,body,.yomni-scope,#root{background-color:transparent!important} :root,body{background-image:linear-gradient(135deg,color-mix(in srgb,' + theme.colors.page + ' 16%,transparent),color-mix(in srgb,' + theme.colors.soft + ' 22%,transparent))!important}' +
+                ' :is(.yomni-card,.yomni-sdk-card,.yomni-sdk-list-row,.yomni-sdk-stat,.yomni-panel-dock-surface,.yomni-settings-panel-body,input,textarea,select,button){background-color:color-mix(in srgb,' + theme.colors.card + ' 28%,transparent)!important;border-color:color-mix(in srgb,' + theme.colors.line + ' 60%,transparent)!important;border-radius:' + theme.components.radius + 'px;box-shadow:none!important;backdrop-filter:blur(16px) saturate(140%)} .yomni-settings-panel{background:transparent!important;box-shadow:none!important}'
               : '';
-            style.textContent = ':root,body,.mu-scope{' + declarations.join(';') + '} :root,body{background-color:' + theme.colors.page + '!important} body{color:' + theme.colors.ink + '!important}' + glass;
+            style.textContent = ':root,body,.yomni-scope{' + declarations.join(';') + '} :root,body{background-color:' + theme.colors.page + '!important} body{color:' + theme.colors.ink + '!important}' + glass;
             // Hidden native views may receive no animation frames. Acknowledge
             // the style update synchronously so visibility never waits on itself.
           })()`,

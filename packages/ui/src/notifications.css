@@ -1,127 +1,127 @@
-.mu-notification-card {
+.yomni-notification-card {
   position: relative;
   display: flex;
   align-items: flex-start;
   gap: 11px;
   padding: 16px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 16px;
-  background: var(--mu-card);
-  color: var(--mu-ink);
+  background: var(--yomni-card);
+  color: var(--yomni-ink);
   box-shadow: 0 3px 12px #00000008;
   min-width: 0;
   text-align: left;
 }
-.mu-notification-card[data-state] { padding-bottom: 78px; background: color-mix(in srgb, var(--mu-card) 94%, var(--mu-soft)); }
-.mu-notification-card[data-state] .mu-notification-title strong { color: color-mix(in srgb, var(--mu-ink) 75%, var(--mu-muted)); }
-.mu-notification-state-badge { position: absolute; right: 20px; bottom: 19px; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border: 1.5px solid color-mix(in srgb, currentColor 42%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--mu-muted) 5%, transparent); color: var(--mu-muted); box-shadow: none; transform: rotate(-12deg); pointer-events: none; font-size: 14px; line-height: 1.2; letter-spacing: .06em; font-weight: 700; }
-.mu-notification-state-badge[data-state="processed"] { background: color-mix(in srgb, var(--mu-success) 6%, transparent); color: color-mix(in srgb, var(--mu-success) 65%, var(--mu-muted)); }
-.mu-notification-status {
+.yomni-notification-card[data-state] { padding-bottom: 78px; background: color-mix(in srgb, var(--yomni-card) 94%, var(--yomni-soft)); }
+.yomni-notification-card[data-state] .yomni-notification-title strong { color: color-mix(in srgb, var(--yomni-ink) 75%, var(--yomni-muted)); }
+.yomni-notification-state-badge { position: absolute; right: 20px; bottom: 19px; display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border: 1.5px solid color-mix(in srgb, currentColor 42%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--yomni-muted) 5%, transparent); color: var(--yomni-muted); box-shadow: none; transform: rotate(-12deg); pointer-events: none; font-size: 14px; line-height: 1.2; letter-spacing: .06em; font-weight: 700; }
+.yomni-notification-state-badge[data-state="processed"] { background: color-mix(in srgb, var(--yomni-success) 6%, transparent); color: color-mix(in srgb, var(--yomni-success) 65%, var(--yomni-muted)); }
+.yomni-notification-status {
   display: flex;
   flex: none;
   padding-top: 2px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-notification-card[data-level="success"] .mu-notification-status {
-  color: var(--mu-success);
+.yomni-notification-card[data-level="success"] .yomni-notification-status {
+  color: var(--yomni-success);
 }
-.mu-notification-card:is([data-level="warning"], [data-level="error"])
-  .mu-notification-status {
-  color: var(--mu-danger);
+.yomni-notification-card:is([data-level="warning"], [data-level="error"])
+  .yomni-notification-status {
+  color: var(--yomni-danger);
 }
-.mu-notification-content {
+.yomni-notification-content {
   flex: 1;
   min-width: 0;
 }
-.mu-notification-title {
+.yomni-notification-title {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 13px;
   line-height: 1.5;
 }
-.mu-notification-title strong {
+.yomni-notification-title strong {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.mu-notification-dot {
+.yomni-notification-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--mu-accent);
+  background: var(--yomni-accent);
   flex: none;
 }
-.mu-notification-content p {
+.yomni-notification-content p {
   margin: 5px 0 0;
   font-size: 12px;
   line-height: 1.55;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.mu-notification-meta {
+.yomni-notification-meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-top: 9px;
   font-size: 10px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-notification-meta > span:first-child {
+.yomni-notification-meta > span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mu-notification-pending {
+.yomni-notification-pending {
   flex: none;
-  color: var(--mu-accent);
-  background: color-mix(in srgb, var(--mu-accent) 10%, transparent);
+  color: var(--yomni-accent);
+  background: color-mix(in srgb, var(--yomni-accent) 10%, transparent);
   padding: 2px 6px;
   border-radius: 6px;
 }
-.mu-notification-actions {
+.yomni-notification-actions {
   display: flex;
   gap: 7px;
   flex-wrap: wrap;
   margin-top: 11px;
 }
-.mu-notification-actions button {
-  border: 1px solid var(--mu-line);
+.yomni-notification-actions button {
+  border: 1px solid var(--yomni-line);
   border-radius: 8px;
-  background: var(--mu-control);
-  color: var(--mu-ink);
+  background: var(--yomni-control);
+  color: var(--yomni-ink);
   padding: 5px 9px;
   font-size: 11px;
 }
-.mu-notification-actions button:hover {
-  background: var(--mu-hover);
+.yomni-notification-actions button:hover {
+  background: var(--yomni-hover);
 }
-.mu-notification-close {
+.yomni-notification-close {
   display: grid;
   place-items: center;
   flex: none;
   border: 0;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   width: 24px;
   height: 24px;
   border-radius: 7px;
 }
-.mu-notification-close:hover {
-  background: var(--mu-hover);
+.yomni-notification-close:hover {
+  background: var(--yomni-hover);
 }
-.mu-notification-stack {
+.yomni-notification-stack {
   display: grid;
   gap: 8px;
 }
-.mu-notification-stack[data-expanded="false"] {
+.yomni-notification-stack[data-expanded="false"] {
   margin-bottom: 14px;
 }
-.mu-notification-stack-footer {
+.yomni-notification-stack-footer {
   grid-column: 1;
   display: flex;
   align-items: center;
@@ -129,104 +129,104 @@
   margin-top: 12px;
   border: 0;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   padding: 7px 4px;
   font-size: 12px;
 }
-.mu-notification-stack-footer span {
-  background: var(--mu-accent);
-  color: var(--mu-on-accent, #fff);
+.yomni-notification-stack-footer span {
+  background: var(--yomni-accent);
+  color: var(--yomni-on-accent, #fff);
   padding: 1px 6px;
   border-radius: 12px;
 }
-.mu-notification-banner .mu-notification-card {
+.yomni-notification-banner .yomni-notification-card {
   box-shadow: 0 6px 20px #0002;
 }
-.mu-notification-body {
+.yomni-notification-body {
   margin-top: 12px;
 }
-.mu-notification-options {
+.yomni-notification-options {
   display: grid;
   gap: 5px;
   margin: 0;
   padding: 0;
   border: 0;
 }
-.mu-notification-options label {
+.yomni-notification-options label {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   padding: 8px 10px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 9px;
   cursor: pointer;
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.mu-notification-options label[data-selected="true"] {
-  border-color: color-mix(in srgb,var(--mu-ink) 25%,var(--mu-line));
-  background: var(--mu-soft);
+.yomni-notification-options label[data-selected="true"] {
+  border-color: color-mix(in srgb,var(--yomni-ink) 25%,var(--yomni-line));
+  background: var(--yomni-soft);
 }
-.mu-notification-options input {
-  accent-color: var(--mu-ink);
+.yomni-notification-options input {
+  accent-color: var(--yomni-ink);
   flex: none;
   margin: 2px 0 0;
 }
-.mu-notification-input,
-.mu-notification-progress {
+.yomni-notification-input,
+.yomni-notification-progress {
   display: grid;
   gap: 6px;
   margin-top: 10px;
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-notification-input textarea {
+.yomni-notification-input textarea {
   box-sizing: border-box;
   width: 100%;
   resize: vertical;
   min-height: 56px;
   max-height: 110px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 9px;
   padding: 8px 10px;
-  background: var(--mu-control);
-  color: var(--mu-ink);
+  background: var(--yomni-control);
+  color: var(--yomni-ink);
   font: inherit;
   font-size: 12px;
 }
-.mu-notification-actions button[data-variant="primary"] {
-  background: var(--mu-accent);
-  color: var(--mu-on-accent, #fff);
+.yomni-notification-actions button[data-variant="primary"] {
+  background: var(--yomni-accent);
+  color: var(--yomni-on-accent, #fff);
   border-color: transparent;
 }
-.mu-notification-actions button[data-variant="danger"] {
-  color: var(--mu-ink);
+.yomni-notification-actions button[data-variant="danger"] {
+  color: var(--yomni-ink);
 }
-.mu-notification-actions button {
+.yomni-notification-actions button {
   cursor: pointer;
 }
-.mu-notification-actions button:disabled {
+.yomni-notification-actions button:disabled {
   opacity: 0.5;
   cursor: wait;
 }
-.mu-notification-error {
+.yomni-notification-error {
   margin-top: 8px;
-  color: var(--mu-danger);
+  color: var(--yomni-danger);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.mu-notification-progress progress {
+.yomni-notification-progress progress {
   width: 100%;
-  accent-color: var(--mu-ink);
+  accent-color: var(--yomni-ink);
 }
-.mu-notification-sr-only {
+.yomni-notification-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.mu-notification-banner {
+.yomni-notification-banner {
   flex: none;
   max-height: 380px;
   overflow-y: auto;

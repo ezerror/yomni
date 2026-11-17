@@ -1,10 +1,10 @@
-.mu-file-reference.mu-file-reference,
-.mu-web-reference.mu-web-reference {
+.yomni-file-reference.yomni-file-reference,
+.yomni-web-reference.yomni-web-reference {
   display: inline;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--mu-reference-color, var(--mu-accent, inherit));
+  color: var(--yomni-reference-color, var(--yomni-accent, inherit));
   font: inherit;
   font-weight: 500;
   line-height: inherit;
@@ -12,34 +12,34 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.mu-file-reference > .mu-file-type-icon {
+.yomni-file-reference > .yomni-file-type-icon {
   display: inline-block;
   width: 12px;
   height: 12px;
   margin-inline-end: 4px;
   vertical-align: -1px;
 }
-.mu-file-reference.mu-file-reference:hover,
-.mu-web-reference.mu-web-reference:hover {
+.yomni-file-reference.yomni-file-reference:hover,
+.yomni-web-reference.yomni-web-reference:hover {
   text-decoration: none;
 }
-.mu-file-reference:hover > span,
-.mu-web-reference:hover > .mu-link-label {
+.yomni-file-reference:hover > span,
+.yomni-web-reference:hover > .yomni-link-label {
   border-bottom: 1px dashed currentColor;
 }
-.mu-file-reference:focus-visible,
-.mu-web-reference:focus-visible {
+.yomni-file-reference:focus-visible,
+.yomni-web-reference:focus-visible {
   border-radius: 2px;
 }
 
-.mu-web-reference > .mu-website-favicon {
+.yomni-web-reference > .yomni-website-favicon {
   width: 12px;
   height: 12px;
   margin-inline-end: 4px;
   vertical-align: -1px;
   color: inherit;
 }
-.mu-web-reference > .mu-website-favicon > :is(img, svg) {
+.yomni-web-reference > .yomni-website-favicon > :is(img, svg) {
   width: 12px;
   height: 12px;
 }

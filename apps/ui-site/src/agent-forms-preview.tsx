@@ -128,10 +128,10 @@ function Preview() {
             style={{
               padding: 16,
               minHeight: 70,
-              border: "1px solid var(--mu-line)",
+              border: "1px solid var(--yomni-line)",
               borderRadius: 16,
-              background: "var(--mu-card)",
-              color: "var(--mu-ink)",
+              background: "var(--yomni-card)",
+              color: "var(--yomni-ink)",
               font: "inherit",
             }}
           />

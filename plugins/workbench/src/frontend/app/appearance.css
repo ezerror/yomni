@@ -7,27 +7,27 @@
   font-size: var(--font-ui);
   font-weight: var(--font-ui-weight, 430);
   line-height: var(--line-ui, 1.5);
-  --app-bg: var(--mu-soft);
-  --surface: var(--mu-page);
-  --surface-hover: var(--mu-soft);
-  --text: var(--mu-ink);
-  --text-secondary: var(--mu-muted);
-  --text-muted: var(--mu-muted);
-  --border: var(--mu-line);
-  --border-strong: var(--mu-line);
-  --accent: var(--mu-accent);
-  --accent-soft: color-mix(in srgb, var(--mu-accent) 12%, var(--mu-page));
-  --button-primary: var(--mu-accent);
+  --app-bg: var(--yomni-soft);
+  --surface: var(--yomni-page);
+  --surface-hover: var(--yomni-soft);
+  --text: var(--yomni-ink);
+  --text-secondary: var(--yomni-muted);
+  --text-muted: var(--yomni-muted);
+  --border: var(--yomni-line);
+  --border-strong: var(--yomni-line);
+  --accent: var(--yomni-accent);
+  --accent-soft: color-mix(in srgb, var(--yomni-accent) 12%, var(--yomni-page));
+  --button-primary: var(--yomni-accent);
 }
 .desktop-appearance .shell {
-  grid-template-columns: var(--mu-chat-sidebar-width) minmax(0, 1fr);
-  gap: var(--mu-chat-panel-gap);
+  grid-template-columns: var(--yomni-chat-sidebar-width) minmax(0, 1fr);
+  gap: var(--yomni-chat-panel-gap);
   padding: 0 9px 9px 0;
   height: 100%;
 }
 .desktop-appearance .shell > .sidebar,
 .desktop-appearance .workspace {
-  border-radius: var(--mu-chat-panel-radius);
+  border-radius: var(--yomni-chat-panel-radius);
 }
 .desktop-appearance[data-layout="connected"] .shell > .sidebar {
   border-left: 0;
@@ -41,7 +41,7 @@
 }
 .desktop-appearance {
   --conversation-width: calc(
-    var(--mu-conversation-width) - 2 * var(--mu-conversation-padding)
+    var(--yomni-conversation-width) - 2 * var(--yomni-conversation-padding)
   );
 }
 @media (max-width: 700px) {
@@ -54,7 +54,7 @@
 .desktop-appearance .workspace {
   background: var(--surface);
   border-color: var(--border);
-  box-shadow: var(--mu-elevation);
+  box-shadow: var(--yomni-elevation);
 }
 .desktop-appearance .shell {
   color: var(--text);
@@ -62,8 +62,8 @@
 .desktop-appearance[data-density="compact"] .conversation-item {
   padding-block: 6px;
 }
-.desktop-appearance .mu-scope {
-  --mu-font: var(--font-ui-family);
+.desktop-appearance .yomni-scope {
+  --yomni-font: var(--font-ui-family);
 }
 
 /* Use the usable viewport width so scrollbars cannot narrow only the messages. */
@@ -80,7 +80,7 @@
   width: min(
     var(--conversation-width),
     calc(
-      100% - 2 * var(--mu-conversation-padding) -
+      100% - 2 * var(--yomni-conversation-padding) -
         var(--chat-accessory-reserve, 0px)
     )
   );
@@ -92,7 +92,7 @@
   width: min(
     var(--conversation-width),
     calc(
-      var(--mu-chat-stage-width, 100%) - 2 * var(--mu-conversation-padding) -
+      var(--yomni-chat-stage-width, 100%) - 2 * var(--yomni-conversation-padding) -
         var(--chat-accessory-reserve, 0px)
     )
   );
@@ -105,7 +105,7 @@
   width: min(
     var(--conversation-width),
     calc(
-      100% - 2 * var(--mu-conversation-padding) -
+      100% - 2 * var(--yomni-conversation-padding) -
         var(--chat-accessory-reserve, 0px)
     )
   );
@@ -129,63 +129,63 @@
   background: transparent;
 }
 
-.desktop-appearance .shell .mu-chat-navigation-toggle,
-.desktop-appearance .shell .mu-chat-navigation-close {
+.desktop-appearance .shell .yomni-chat-navigation-toggle,
+.desktop-appearance .shell .yomni-chat-navigation-close {
   display: none;
 }
 .desktop-appearance:not(.theme-plugin-active) {
-  --navigation-sidebar-surface: var(--mu-chrome-sidebar);
+  --navigation-sidebar-surface: var(--yomni-chrome-sidebar);
 }
-.desktop-appearance .shell.sidebar-dragging > .mu-chat-app-sidebar {
+.desktop-appearance .shell.sidebar-dragging > .yomni-chat-app-sidebar {
   transition-duration: 80ms;
 }
 @media (prefers-reduced-motion: reduce) {
-  .desktop-appearance .shell > .mu-chat-app-sidebar,
-  .desktop-appearance .shell.sidebar-collapsed > .mu-chat-app-sidebar,
-  .desktop-appearance .shell.sidebar-dragging > .mu-chat-app-sidebar {
+  .desktop-appearance .shell > .yomni-chat-app-sidebar,
+  .desktop-appearance .shell.sidebar-collapsed > .yomni-chat-app-sidebar,
+  .desktop-appearance .shell.sidebar-dragging > .yomni-chat-app-sidebar {
     transition: none;
   }
 }
-.desktop-appearance .mu-chat-app-main > .content-slot {
+.desktop-appearance .yomni-chat-app-main > .content-slot {
   flex: 1;
 }
-.desktop-appearance .mu-chat-app-main .workspace {
+.desktop-appearance .yomni-chat-app-main .workspace {
   border: 0;
   border-radius: 0;
   box-shadow: none;
   background: transparent;
 }
-.desktop-appearance .mu-chat-topbar,
-.desktop-appearance .mu-panel-dock-header {
-  border-color: var(--mu-line);
+.desktop-appearance .yomni-chat-topbar,
+.desktop-appearance .yomni-panel-dock-header {
+  border-color: var(--yomni-line);
   border-bottom: 0;
   background: transparent;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
 
-.desktop-appearance .workspace > .mu-chat-topbar {
+.desktop-appearance .workspace > .yomni-chat-topbar {
   box-sizing: border-box;
   height: var(--workspace-header-height);
   min-height: var(--workspace-header-height);
   padding: 0 20px;
   font-size: var(--font-ui, 14px);
 }
-.desktop-appearance .mu-chat-topbar-title > strong {
+.desktop-appearance .yomni-chat-topbar-title > strong {
   font-size: calc(var(--font-ui, 14px) - 1px);
   font-weight: 500;
   line-height: 20px;
 }
-.desktop-appearance .mu-chat-topbar-actions {
+.desktop-appearance .yomni-chat-topbar-actions {
   gap: 8px;
 }
 .desktop-appearance .conversation-project-icon {
   width: 24px;
   height: 28px;
   justify-content: center;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
 
-.desktop-appearance .panel-pane > .mu-panel-dock-header {
+.desktop-appearance .panel-pane > .yomni-panel-dock-header {
   box-sizing: border-box;
   height: var(--workspace-header-height);
   min-height: var(--workspace-header-height);
@@ -196,23 +196,23 @@
 }
 .desktop-appearance
   .panel-pane[data-compact-header="true"]
-  > .mu-panel-dock-header {
+  > .yomni-panel-dock-header {
   height: 36px;
   min-height: 36px;
   padding: 0 6px;
 }
-.desktop-appearance .panel-pane[data-compact-header="true"] .mu-panel-dock-tab {
+.desktop-appearance .panel-pane[data-compact-header="true"] .yomni-panel-dock-tab {
   height: 26px;
 }
 .desktop-appearance
   .panel-pane[data-compact-header="true"]
-  .mu-panel-dock-tab
+  .yomni-panel-dock-tab
   button {
   padding-block: 3px;
 }
 .desktop-appearance
   .panel-pane[data-compact-header="true"]
-  .mu-panel-dock-action {
+  .yomni-panel-dock-action {
   min-width: 26px;
   height: 26px;
   padding: 5px;
@@ -221,28 +221,28 @@
 .workspace {
   container: conversation / inline-size;
   --conversation-width: calc(
-    var(--mu-conversation-width) - 2 * var(--mu-conversation-padding)
+    var(--yomni-conversation-width) - 2 * var(--yomni-conversation-padding)
   );
 }
 @container conversation (max-width: 640px) {
   .conversation-scroller,
   .composer-with-accessory,
   .messages {
-    --mu-conversation-padding: 16px;
+    --yomni-conversation-padding: 16px;
   }
 }
 
 .desktop-appearance:not(.theme-plugin-active) .activity-bar {
-  background: var(--mu-chrome-under);
-  color: color-mix(in srgb, var(--mu-ink) 50%, transparent);
+  background: var(--yomni-chrome-under);
+  color: color-mix(in srgb, var(--yomni-ink) 50%, transparent);
 }
 
 .desktop-appearance:not(.theme-plugin-active) .application-layout {
-  background: var(--mu-chrome-under);
+  background: var(--yomni-chrome-under);
 }
 .desktop-appearance:not(.theme-plugin-active) .application-layout > .shell {
   background: transparent;
 }
-.desktop-appearance .mu-chat-topbar {
+.desktop-appearance .yomni-chat-topbar {
   font-weight: var(--font-ui-weight, 430);
 }

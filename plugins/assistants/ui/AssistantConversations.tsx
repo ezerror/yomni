@@ -62,7 +62,7 @@ export function AssistantConversations({
   return (
     <>
       {failed && (
-        <div className="mu-assistant-conversations-status" role="alert">
+        <div className="yomni-assistant-conversations-status" role="alert">
           {t("historyFailed")}
           <Button size="small" variant="quiet" onClick={() => void refresh()}>
             {t("retry")}
@@ -70,7 +70,7 @@ export function AssistantConversations({
         </div>
       )}
       {loading && !items.length && (
-        <span className="mu-assistant-conversations-status" role="status">
+        <span className="yomni-assistant-conversations-status" role="status">
           {t("loading")}
         </span>
       )}

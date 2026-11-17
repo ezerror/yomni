@@ -207,7 +207,7 @@ try {
     ),
   ).toBeVisible();
   const hint = page
-    .locator(".mu-tooltip")
+    .locator(".yomni-tooltip")
     .filter({ hasText: "点击任意位置添加批注" });
   await expect(hint).toHaveCSS("border-radius", "20px");
   await expect(hint).toHaveCSS("padding", "4px 8px");
@@ -265,7 +265,7 @@ try {
     .toBeLessThan(2);
   await dragHandle.hover();
   const dragTooltip = page
-    .locator(".mu-tooltip")
+    .locator(".yomni-tooltip")
     .filter({ hasText: "拖动工具栏" });
   await expect(dragTooltip).toBeVisible();
   await expect(dragTooltip).toHaveCSS("border-radius", "20px");
@@ -379,7 +379,7 @@ try {
     await page.screenshot({ path: join(output, `annotation-${theme}.png`) });
     await page.getByRole("button", { name: "调整样式" }).hover();
     const styleTooltip = page
-      .locator(".mu-tooltip")
+      .locator(".yomni-tooltip")
       .filter({ hasText: "调整样式" });
     await expect(styleTooltip).toBeVisible();
     await expect(styleTooltip).toHaveCSS("border-radius", "20px");

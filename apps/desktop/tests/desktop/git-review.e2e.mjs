@@ -145,12 +145,12 @@ try {
   );
   await expect
     .poll(() =>
-      evaluateGuest('document.querySelector(".mu-tooltip")?.textContent ?? ""'),
+      evaluateGuest('document.querySelector(".yomni-tooltip")?.textContent ?? ""'),
     )
     .toContain("左右对照");
   assert.equal(
     await evaluateGuest(
-      '(()=>{const s=getComputedStyle(document.querySelector(".mu-tooltip"));const sum=c=>(c.match(/\\d+/g)??[]).slice(0,3).reduce((a,b)=>a+Number(b),0);return sum(s.backgroundColor)<sum(s.color);})()',
+      '(()=>{const s=getComputedStyle(document.querySelector(".yomni-tooltip"));const sum=c=>(c.match(/\\d+/g)??[]).slice(0,3).reduce((a,b)=>a+Number(b),0);return sum(s.backgroundColor)<sum(s.color);})()',
     ),
     true,
   );
@@ -262,7 +262,7 @@ try {
     )
     .toContain("new.md");
   await evaluateGuest(
-    'Array.from(document.querySelectorAll(".mu-file-nav-row")).find(b => b.textContent.includes("new.md")).click()',
+    'Array.from(document.querySelectorAll(".yomni-file-nav-row")).find(b => b.textContent.includes("new.md")).click()',
   );
   await expect
     .poll(() =>
@@ -291,7 +291,7 @@ try {
     'Array.from(document.querySelectorAll("button")).find(b => b.textContent.includes("渲染预览")).click()',
   );
   await evaluateGuest(
-    'Array.from(document.querySelectorAll(".mu-file-nav-row")).find(b => b.textContent.includes("example.ts")).click()',
+    'Array.from(document.querySelectorAll(".yomni-file-nav-row")).find(b => b.textContent.includes("example.ts")).click()',
   );
   await expect
     .poll(() =>
@@ -321,12 +321,12 @@ try {
     'Array.from(document.querySelectorAll("button")).find(b => b.getAttribute("aria-label") === "切换为单列差异").focus()',
   );
   await expect
-    .poll(() => evaluateGuest('!!document.querySelector(".mu-tooltip")'))
+    .poll(() => evaluateGuest('!!document.querySelector(".yomni-tooltip")'))
     .toBe(true);
   await expect
     .poll(() =>
       evaluateGuest(
-        '(()=>{const e=document.querySelector(".mu-tooltip");if(!e)return false;const s=getComputedStyle(e);const sum=c=>(c.match(/\\d+/g)??[]).slice(0,3).reduce((a,b)=>a+Number(b),0);return sum(s.backgroundColor)>sum(s.color);})()',
+        '(()=>{const e=document.querySelector(".yomni-tooltip");if(!e)return false;const s=getComputedStyle(e);const sum=c=>(c.match(/\\d+/g)??[]).slice(0,3).reduce((a,b)=>a+Number(b),0);return sum(s.backgroundColor)>sum(s.color);})()',
       ),
     )
     .toBe(true);

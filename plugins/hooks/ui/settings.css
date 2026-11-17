@@ -5,18 +5,18 @@
   min-width: 0;
 }
 .hooks-hint {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
   line-height: 20px;
   margin: 16px 0 28px;
 }
 .hooks-command {
-  font-family: var(--mu-font-mono, Consolas, monospace);
+  font-family: var(--yomni-font-mono, Consolas, monospace);
 }
 .hooks-inherited {
   margin-top: 28px;
   padding: 16px;
-  border: 1px solid var(--mu-settings-divider);
+  border: 1px solid var(--yomni-settings-divider);
   border-radius: 16px;
 }
 .hooks-inherited h2 {
@@ -25,7 +25,7 @@
   font-weight: 500;
 }
 .hooks-inherited p {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 13px;
   line-height: 20px;
   overflow-wrap: anywhere;

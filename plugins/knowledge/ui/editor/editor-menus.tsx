@@ -128,7 +128,7 @@ export function YomniFormattingToolbar({ onLink }: { onLink(): void }) {
         }
         items={blockTypeItems(editor, undefined, t)}
       />
-      <span className="mu-editor-divider" />
+      <span className="yomni-editor-divider" />
       {(
         [
           ["bold", t("Bold"), Bold],
@@ -149,7 +149,7 @@ export function YomniFormattingToolbar({ onLink }: { onLink(): void }) {
           }}
         />
       ))}
-      <span className="mu-editor-divider" />
+      <span className="yomni-editor-divider" />
       <Menu
         label={t("Text color")}
         triggerContent={<Palette size={15} />}

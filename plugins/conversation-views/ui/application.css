@@ -12,7 +12,7 @@
 .conversation-restoring-state {
   display: grid;
   place-items: center;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: var(--font-ui, 14px);
 }
 .sidebar,
@@ -160,7 +160,7 @@
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr) auto;
 }
-.workspace.canvas-only-workbench > .topbar .mu-chat-topbar-actions {
+.workspace.canvas-only-workbench > .topbar .yomni-chat-topbar-actions {
   display: none;
 }
 .native-workbench-model {
@@ -184,7 +184,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.native-execution-settings .mu-dialog-body {
+.native-execution-settings .yomni-dialog-body {
   overflow: visible;
 }
 .native-execution-settings .native-workbench-model {
@@ -297,15 +297,15 @@
   font-size: 11px;
   color: var(--muted);
 }
-.native-execution-settings .mu-model-selector {
+.native-execution-settings .yomni-model-selector {
   position: static;
 }
-.native-execution-settings .mu-model-selector-popover {
+.native-execution-settings .yomni-model-selector-popover {
   left: 0;
   right: auto;
   width: min(310px, 100%);
 }
-.native-execution-settings .mu-model-selector-trigger {
+.native-execution-settings .yomni-model-selector-trigger {
   max-width: min(360px, 100%);
   white-space: nowrap;
 }
@@ -314,10 +314,10 @@
   color: var(--muted);
   white-space: nowrap;
 }
-.native-workbench-model .mu-model-selector-trigger {
+.native-workbench-model .yomni-model-selector-trigger {
   max-width: 200px;
 }
-.native-workbench-model .mu-model-selector-popover {
+.native-workbench-model .yomni-model-selector-popover {
   top: calc(100% + 8px);
   bottom: auto;
 }
@@ -326,22 +326,22 @@
     padding-inline: 10px;
     gap: 6px;
   }
-  .native-workbench > .topbar .mu-chat-topbar-actions {
+  .native-workbench > .topbar .yomni-chat-topbar-actions {
     gap: 4px;
   }
-  .native-workbench .topbar .mu-chat-toolbar-button {
+  .native-workbench .topbar .yomni-chat-toolbar-button {
     white-space: nowrap;
     flex-shrink: 0;
   }
   .native-workbench .native-record-label {
     display: none;
   }
-  .native-workbench-model .mu-model-selector-trigger {
+  .native-workbench-model .yomni-model-selector-trigger {
     max-width: 140px;
     white-space: nowrap;
   }
-  .native-workbench-model .mu-model-selector-divider,
-  .native-workbench-model .mu-model-selector-divider ~ span {
+  .native-workbench-model .yomni-model-selector-divider,
+  .native-workbench-model .yomni-model-selector-divider ~ span {
     display: none;
   }
 }
@@ -370,7 +370,7 @@ body:has(.native-workbench) {
   min-height: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--mu-card, var(--background));
+  background: var(--yomni-card, var(--background));
   box-shadow: 0 8px 28px #00000014;
   overflow: hidden;
 }
@@ -454,21 +454,21 @@ body:has(.native-workbench) {
   width: 100%;
   margin: 0;
 }
-.native-detail-shell .mu-prompt-input-toolbar,
-.composer-workbench-slot .mu-prompt-input-toolbar {
+.native-detail-shell .yomni-prompt-input-toolbar,
+.composer-workbench-slot .yomni-prompt-input-toolbar {
   flex-wrap: wrap;
 }
-.native-detail-shell .mu-prompt-input-options,
-.composer-workbench-slot .mu-prompt-input-options {
+.native-detail-shell .yomni-prompt-input-options,
+.composer-workbench-slot .yomni-prompt-input-options {
   flex-wrap: wrap;
   margin-left: auto;
 }
-.native-detail-shell .mu-model-selector-trigger,
-.composer-workbench-slot .mu-model-selector-trigger {
+.native-detail-shell .yomni-model-selector-trigger,
+.composer-workbench-slot .yomni-model-selector-trigger {
   white-space: nowrap;
 }
-.native-detail-shell .mu-model-selector-trigger svg,
-.composer-workbench-slot .mu-model-selector-trigger svg {
+.native-detail-shell .yomni-model-selector-trigger svg,
+.composer-workbench-slot .yomni-model-selector-trigger svg {
   flex-shrink: 0;
 }
 .native-detail-shell .native-follow-source {
@@ -507,9 +507,9 @@ body:has(.native-workbench) {
   gap: 8px;
   padding: 8px 12px;
   margin-bottom: 8px;
-  border-left: 2px solid var(--mu-accent);
+  border-left: 2px solid var(--yomni-accent);
   font-size: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .native-follow-source > span {
   flex: 1;
@@ -630,12 +630,12 @@ body:has(.native-workbench) {
     linear-gradient(
       color-mix(
         in srgb,
-        var(--mu-page) var(--welcome-background-wash-opacity, 0%),
+        var(--yomni-page) var(--welcome-background-wash-opacity, 0%),
         transparent
       ),
       color-mix(
         in srgb,
-        var(--mu-page) var(--welcome-background-wash-opacity, 0%),
+        var(--yomni-page) var(--welcome-background-wash-opacity, 0%),
         transparent
       )
     ),
@@ -676,7 +676,7 @@ body:has(.native-workbench) {
     transition: none;
   }
 }
-.conversation-background-menu .mu-menu-trigger {
+.conversation-background-menu .yomni-menu-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -687,19 +687,19 @@ body:has(.native-workbench) {
   padding: 0;
   border: 0;
   border-radius: 6px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   background: transparent;
   box-shadow: none;
 }
-.conversation-background-menu .mu-menu-trigger:hover {
-  color: var(--mu-ink);
+.conversation-background-menu .yomni-menu-trigger:hover {
+  color: var(--yomni-ink);
   background: transparent;
 }
 /* Scope the larger preview column to this menu, including its portal. */
-.mu-menu-popover:has(.conversation-background-preview) {
+.yomni-menu-popover:has(.conversation-background-preview) {
   min-width: 232px;
 }
-.mu-menu-panel:has(.conversation-background-preview) .mu-menu-icon-slot {
+.yomni-menu-panel:has(.conversation-background-preview) .yomni-menu-icon-slot {
   flex: 0 0 64px !important;
   width: 64px !important;
   min-width: 64px !important;
@@ -712,10 +712,10 @@ body:has(.native-workbench) {
   height: 36px;
   object-fit: cover;
   border-radius: 4px;
-  box-shadow: inset 0 0 0 1px var(--mu-line);
+  box-shadow: inset 0 0 0 1px var(--yomni-line);
 }
 .conversation-background-preview-none {
-  background: var(--mu-page);
+  background: var(--yomni-page);
 }
 .workspace.new-conversation > .messages {
   display: none;
@@ -798,29 +798,29 @@ body:has(.native-workbench) {
 }
 
 .brand {
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   letter-spacing: -0.025em;
   font-weight: 650;
   padding-bottom: 4px;
 }
 .new-button {
-  border: 1px solid var(--mu-line);
-  background: var(--mu-soft);
-  color: var(--mu-accent);
+  border: 1px solid var(--yomni-line);
+  background: var(--yomni-soft);
+  color: var(--yomni-accent);
   border-radius: 10px;
   transition:
     background 0.15s,
     box-shadow 0.15s;
 }
 .new-button:hover {
-  background: color-mix(in srgb, var(--mu-accent) 12%, var(--mu-page));
-  box-shadow: 0 3px 8px color-mix(in srgb, var(--mu-accent) 8%, transparent);
+  background: color-mix(in srgb, var(--yomni-accent) 12%, var(--yomni-page));
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--yomni-accent) 8%, transparent);
 }
 .topbar {
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: 12px;
   font-weight: 550;
-  background: var(--mu-card);
+  background: var(--yomni-card);
 }
 .panel-toggle {
   color: #8394ae;
@@ -843,7 +843,7 @@ body:has(.native-workbench) {
   box-shadow: none;
 }
 :root[data-theme="dark"] .workspace {
-  background: var(--mu-page);
+  background: var(--yomni-page);
 }
 :root[data-theme="dark"] .sidebar {
   background: var(--surface);

@@ -36,11 +36,11 @@ export function AgentQuestion({ question, options = [], multiple = false, answer
     catch (cause) { setActionError(cause instanceof Error ? cause.message : String(cause)); }
     finally { locked.current = false; setPending(false); }
   }
-  return <section className="mu-agent-tool-view" aria-label={question}>
+  return <section className="yomni-agent-tool-view" aria-label={question}>
     <strong>{question}</strong>
-    {answer?.cancelled || answer?.error ? <p role="status">{answer.error ?? t("已取消，本次没有提供答案。", "Cancelled; no answer provided.")}</p> : <form className="mu-agent-choice" onSubmit={(event) => { event.preventDefault(); if (selection.length || draft.trim()) void act(() => onSubmit?.({ selected: selection, text: draft.trim() }) ?? Promise.resolve(false)); }}>
+    {answer?.cancelled || answer?.error ? <p role="status">{answer.error ?? t("已取消，本次没有提供答案。", "Cancelled; no answer provided.")}</p> : <form className="yomni-agent-choice" onSubmit={(event) => { event.preventDefault(); if (selection.length || draft.trim()) void act(() => onSubmit?.({ selected: selection, text: draft.trim() }) ?? Promise.resolve(false)); }}>
       <fieldset disabled={disabled} aria-label={question}>
-        <div className="mu-agent-choice-options">{options.map((option, i) => <label key={option} data-selected={selected.includes(i)}><input name={name} type={multiple ? "checkbox" : "radio"} checked={selected.includes(i)} onChange={() => setSelection((current) => multiple ? current.includes(i) ? current.filter((index) => index !== i) : [...current, i] : [i])} /><span>{option}</span></label>)}</div>
+        <div className="yomni-agent-choice-options">{options.map((option, i) => <label key={option} data-selected={selected.includes(i)}><input name={name} type={multiple ? "checkbox" : "radio"} checked={selected.includes(i)} onChange={() => setSelection((current) => multiple ? current.includes(i) ? current.filter((index) => index !== i) : [...current, i] : [i])} /><span>{option}</span></label>)}</div>
         {(!answer || value) && <Textarea label={t("补充回答", "Additional answer")} hideLabel placeholder={t("填写回答或补充说明…", "Your answer or additional details…")} rows={3} maxLength={1000} value={value} onChange={(event) => setDraft(event.target.value)} />}
         {!answer && <Button type="submit" disabled={disabled || (!selection.length && !draft.trim())}>{t("提交回答", "Submit answer")}</Button>}
       </fieldset>

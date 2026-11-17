@@ -397,41 +397,41 @@ export function appearanceVariables(value: Appearance): CSSProperties {
   } as const;
   const palette = palettes[value.palette];
   return {
-    "--mu-motion-time-scale": 1 / value.motionSpeed,
-    "--mu-font": fonts[typography.uiFont],
-    "--mu-content-font":
+    "--yomni-motion-time-scale": 1 / value.motionSpeed,
+    "--yomni-font": fonts[typography.uiFont],
+    "--yomni-content-font":
       typography.contentFont === "ui"
         ? fonts[typography.uiFont]
         : fonts[typography.contentFont],
-    "--mu-code-font": typographyCodeFontFamilies[typography.codeFont],
-    "--mu-font-weight-normal": 400,
-    "--mu-font-ui-weight": 430,
-    "--mu-content-weight": 430,
-    "--mu-code-weight": 430,
-    "--mu-code-line-height": "max(1.5em, 20px)",
-    "--mu-ui-size": `${typography.uiSize}px`,
-    "--mu-content-size": `${typography.contentSize}px`,
-    "--mu-code-size": `${typography.codeSize}px`,
-    "--mu-content-line-height": typography.lineHeight,
-    "--mu-chat-outer-spacing": `${value.outerSpacing}px`,
-    "--mu-chat-panel-gap": `${value.layout === "connected" ? 0 : value.panelGap}px`,
-    "--mu-chat-panel-radius": `${value.layout === "connected" ? 0 : value.panelRadius}px`,
-    "--mu-chat-sidebar-width": `${value.sidebarWidth}px`,
-    "--mu-conversation-width":
+    "--yomni-code-font": typographyCodeFontFamilies[typography.codeFont],
+    "--yomni-font-weight-normal": 400,
+    "--yomni-font-ui-weight": 430,
+    "--yomni-content-weight": 430,
+    "--yomni-code-weight": 430,
+    "--yomni-code-line-height": "max(1.5em, 20px)",
+    "--yomni-ui-size": `${typography.uiSize}px`,
+    "--yomni-content-size": `${typography.contentSize}px`,
+    "--yomni-code-size": `${typography.codeSize}px`,
+    "--yomni-content-line-height": typography.lineHeight,
+    "--yomni-chat-outer-spacing": `${value.outerSpacing}px`,
+    "--yomni-chat-panel-gap": `${value.layout === "connected" ? 0 : value.panelGap}px`,
+    "--yomni-chat-panel-radius": `${value.layout === "connected" ? 0 : value.panelRadius}px`,
+    "--yomni-chat-sidebar-width": `${value.sidebarWidth}px`,
+    "--yomni-conversation-width":
       value.conversationWidthMode === "auto"
-        ? "calc(var(--mu-responsive-conversation-width, 720px) + 2 * var(--mu-conversation-padding))"
+        ? "calc(var(--yomni-responsive-conversation-width, 720px) + 2 * var(--yomni-conversation-padding))"
         : `${value.conversationWidth}px`,
-    "--mu-conversation-padding": `${value.conversationPadding}px`,
-    "--mu-control-radius": `${value.controlRadius}px`,
-    "--mu-elevation":
+    "--yomni-conversation-padding": `${value.conversationPadding}px`,
+    "--yomni-control-radius": `${value.controlRadius}px`,
+    "--yomni-elevation":
       value.shadow === "none" ? "none" : "0 12px 32px rgb(25 35 55 / .07)",
-    "--mu-page": value.colors.background ?? palette.page,
-    "--mu-card": value.colors.surface ?? palette.card,
-    "--mu-control": value.colors.surface ?? palette.control,
-    "--mu-ink": value.colors.text ?? palette.ink,
-    "--mu-line": value.colors.border ?? palette.line,
-    "--mu-soft": palette.soft,
-    "--mu-muted":
+    "--yomni-page": value.colors.background ?? palette.page,
+    "--yomni-card": value.colors.surface ?? palette.card,
+    "--yomni-control": value.colors.surface ?? palette.control,
+    "--yomni-ink": value.colors.text ?? palette.ink,
+    "--yomni-line": value.colors.border ?? palette.line,
+    "--yomni-soft": palette.soft,
+    "--yomni-muted":
       value.palette === "warm-ink"
         ? "light-dark(#786450,#bda58e)"
         : "light-dark(#777d87,#9297a0)",

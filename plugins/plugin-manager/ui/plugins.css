@@ -76,41 +76,41 @@
   align-items: flex-start;
   gap: 10px;
   padding: 8px 0 4px;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
 .plugin-package-preparation svg {
   flex: none;
   margin-top: 2px;
-  color: var(--mu-accent);
+  color: var(--yomni-accent);
 }
 .plugin-package-preparation small {
   display: block;
   margin-top: 4px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-dialog.plugin-install-review {
+.yomni-dialog.plugin-install-review {
   width: min(580px, calc(100vw - 32px));
 }
-.plugin-install-review .mu-dialog-body {
+.plugin-install-review .yomni-dialog-body {
   gap: 12px;
 }
-.plugin-install-review .mu-dialog-section {
+.plugin-install-review .yomni-dialog-section {
   padding: 14px 16px;
 }
 .plugin-install-review .plugin-install-package-name {
   margin: 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .plugin-install-review .plugin-install-summary {
   margin: 8px 0 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .plugin-install-details {
   margin-top: 10px;
 }
 .plugin-install-details summary {
   cursor: pointer;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: 12px;
 }
 .plugin-install-details[open] summary {
@@ -507,14 +507,14 @@
   margin: 0;
   opacity: 0.7;
 }
-.plugin-config-field .mu-field,
-.plugin-config-field .mu-select-trigger {
+.plugin-config-field .yomni-field,
+.plugin-config-field .yomni-select-trigger {
   width: min(400px, 100%);
 }
 .plugin-config-field > button {
   justify-self: start;
 }
-.plugin-config-field .mu-field:has(input[type="number"]) {
+.plugin-config-field .yomni-field:has(input[type="number"]) {
   width: 104px;
 }
 .plugin-config-actions {
@@ -1097,8 +1097,8 @@
 }
 
 /* Plugin pages use the same SettingsPage geometry as the UI library samples. */
-.plugin-settings-view > .plugin-market.mu-settings-page,
-.plugin-settings-view > .extension-manager.mu-settings-page {
+.plugin-settings-view > .plugin-market.yomni-settings-page,
+.plugin-settings-view > .extension-manager.yomni-settings-page {
   width: 100%;
   max-width: 1160px;
   margin: 0 auto;
@@ -1115,7 +1115,7 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.plugin-market .mu-catalog-card-open {
+.plugin-market .yomni-catalog-card-open {
   font: inherit;
 }
 .market-installed-label {
@@ -1123,7 +1123,7 @@
 }
 .market-loading {
   padding: 36px 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .plugin-settings-view .extension-list {
   display: grid;
@@ -1140,7 +1140,7 @@
   margin-inline: auto;
   padding-inline: 32px;
 }
-.extension-collection-toolbar .mu-collection-search {
+.extension-collection-toolbar .yomni-collection-search {
   max-width: 330px;
   margin-left: auto;
 }
@@ -1148,7 +1148,7 @@
   flex-wrap: wrap;
 }
 .extension-scope > span:first-child {
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font-size: 12px;
 }
 .plugin-market .market-header-actions,
@@ -1156,27 +1156,27 @@
   flex-wrap: wrap;
 }
 @media (max-width: 600px) {
-  .extension-collection-toolbar .mu-collection-search {
+  .extension-collection-toolbar .yomni-collection-search {
     max-width: none;
   }
 }
-.plugin-settings-view > .mu-settings-page > .mu-settings-heading h1 {
+.plugin-settings-view > .yomni-settings-page > .yomni-settings-heading h1 {
   margin: 0;
   font-size: 20px;
   font-weight: 650;
   line-height: 1.35;
   letter-spacing: normal;
 }
-.plugin-settings-view > .mu-settings-page > .mu-settings-heading p {
+.plugin-settings-view > .yomni-settings-page > .yomni-settings-heading p {
   margin: 5px 0 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
   line-height: 1.5;
 }
 .extension-icon:not(.custom-image) {
-  border-color: color-mix(in srgb, var(--mu-accent) 18%, var(--mu-line));
-  background: color-mix(in srgb, var(--mu-accent) 10%, var(--mu-page));
-  color: var(--mu-accent);
+  border-color: color-mix(in srgb, var(--yomni-accent) 18%, var(--yomni-line));
+  background: color-mix(in srgb, var(--yomni-accent) 10%, var(--yomni-page));
+  color: var(--yomni-accent);
 }
 .market-card-info > img {
   display: block;
@@ -1206,8 +1206,8 @@
   color: var(--danger, #e16b75);
 }
 @media (max-width: 760px) {
-  .plugin-settings-view > .plugin-market.mu-settings-page,
-  .plugin-settings-view > .extension-manager.mu-settings-page {
+  .plugin-settings-view > .plugin-market.yomni-settings-page,
+  .plugin-settings-view > .extension-manager.yomni-settings-page {
     padding: 22px 18px;
   }
 }
@@ -1233,20 +1233,20 @@
   justify-content: space-between;
   gap: 16px;
   padding: 9px 0;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
 .plugin-trust-ui-dialog .plugin-trust-permissions li:last-child {
   border-bottom: 0;
 }
 .plugin-trust-ui-dialog .plugin-trust-permissions code {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.extension-toolbar > .mu-field {
+.extension-toolbar > .yomni-field {
   flex: 1;
   min-width: 180px;
   max-width: 330px;
 }
-.extension-scope > .mu-field {
+.extension-scope > .yomni-field {
   flex: none;
   width: min(190px, 100%);
 }
@@ -1271,7 +1271,7 @@
   gap: 16px 24px;
   margin-bottom: 20px;
 }
-.market-management > .mu-form {
+.market-management > .yomni-form {
   flex: 1 1 360px;
   max-width: 640px;
 }
@@ -1282,10 +1282,10 @@
 .market-pending {
   margin-bottom: 20px;
   padding: 14px 16px 0;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 10px;
-  background: var(--mu-card);
-  color: var(--mu-ink);
+  background: var(--yomni-card);
+  color: var(--yomni-ink);
 }
 .market-pending-heading,
 .market-pending-copy {
@@ -1299,7 +1299,7 @@
 }
 .market-pending-copy > svg {
   flex: none;
-  color: var(--mu-accent);
+  color: var(--yomni-accent);
 }
 .market-pending-copy strong {
   font-size: 13px;
@@ -1307,7 +1307,7 @@
 }
 .market-pending-copy p {
   margin: 4px 0 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -1319,7 +1319,7 @@
   align-content: center;
   width: fit-content;
   cursor: pointer;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .market-pending-details summary:focus-visible {
@@ -1331,7 +1331,7 @@
   padding: 0;
   max-height: 260px;
   overflow: auto;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
 .market-pending-details li {
   display: flex;
@@ -1351,11 +1351,11 @@
 }
 .market-pending-details li small {
   margin-top: 3px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .market-pending-version {
   flex: none;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-variant-numeric: tabular-nums;
 }
 .plugin-market .market-filters {
@@ -1364,12 +1364,12 @@
   align-items: center;
   gap: 10px;
 }
-.plugin-market .market-filters > .mu-field:first-child {
+.plugin-market .market-filters > .yomni-field:first-child {
   flex: 1 1 220px;
   max-width: 420px;
 }
 @media (max-width: 760px) {
-  .market-management > .mu-form {
+  .market-management > .yomni-form {
     max-width: none;
   }
   .market-pending-heading {
@@ -1381,7 +1381,7 @@
   position: sticky;
   top: 0;
   z-index: 5;
-  background: var(--mu-page);
+  background: var(--yomni-page);
   border-bottom: 1px solid var(--border);
 }
 .plugin-workbench-navigation > strong {
@@ -1402,8 +1402,8 @@
 }
 
 /* Host geometry; extension identities and cards are shared in packages/ui. */
-.plugin-settings-view > .extension-manager.mu-settings-page,
-.plugin-settings-view > .plugin-market.mu-settings-page {
+.plugin-settings-view > .extension-manager.yomni-settings-page,
+.plugin-settings-view > .plugin-market.yomni-settings-page {
   max-width: 1080px;
   padding: 24px 28px 36px;
 }
@@ -1411,44 +1411,44 @@
   gap: 12px;
   flex-wrap: wrap;
 }
-.plugin-settings-view .extension-list .mu-extension-catalog-item {
+.plugin-settings-view .extension-list .yomni-extension-catalog-item {
   margin: 0;
 }
-.plugin-settings-view .mu-extension-detail {
+.plugin-settings-view .yomni-extension-detail {
   max-width: 900px;
   margin-inline: auto;
 }
-.plugin-settings-view .mu-extension-detail .plugin-banner {
+.plugin-settings-view .yomni-extension-detail .plugin-banner {
   max-height: 240px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 10px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
-.plugin-settings-view .mu-extension-detail .plugin-technical-declarations {
+.plugin-settings-view .yomni-extension-detail .plugin-technical-declarations {
   margin-top: 18px;
   padding: 12px 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .plugin-settings-view
-  .mu-extension-detail
+  .yomni-extension-detail
   .plugin-technical-declarations
   > summary {
   cursor: pointer;
 }
 @media (max-width: 640px) {
-  .plugin-settings-view > .extension-manager.mu-settings-page,
-  .plugin-settings-view > .plugin-market.mu-settings-page {
+  .plugin-settings-view > .extension-manager.yomni-settings-page,
+  .plugin-settings-view > .plugin-market.yomni-settings-page {
     padding: 18px 14px 28px;
   }
 }
 
 .plugin-settings-view
-  .extension-manager:has(.mu-extension-detail)
-  > .mu-settings-heading {
+  .extension-manager:has(.yomni-extension-detail)
+  > .yomni-settings-heading {
   display: none;
 }
-.extension-add-menu-trigger > .mu-menu-trigger {
+.extension-add-menu-trigger > .yomni-menu-trigger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1459,9 +1459,9 @@
   min-height: 28px;
   padding: 4px 10px;
   gap: 6px;
-  border: 1px solid var(--mu-line);
-  background: var(--mu-soft);
-  color: var(--mu-ink);
+  border: 1px solid var(--yomni-line);
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
   font: inherit;
   font-size: 12px;
 }
@@ -1472,7 +1472,7 @@
 .plugin-settings-view .plugin-workbench-navigation {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--mu-settings-content-width);
+  max-width: var(--yomni-settings-content-width);
   padding-inline: var(--plugin-content-inset);
   gap: 24px;
   min-height: 56px;
@@ -1483,22 +1483,22 @@
   font-weight: 600;
   flex: none;
 }
-.plugin-workbench-navigation > .mu-tabs {
+.plugin-workbench-navigation > .yomni-tabs {
   align-self: stretch;
   display: flex;
   align-items: stretch;
 }
-.plugin-workbench-navigation .mu-tabs-list {
+.plugin-workbench-navigation .yomni-tabs-list {
   height: 100%;
   border: 0;
   background: transparent;
   padding-block: 0;
 }
-.plugin-workbench-navigation .mu-tabs-item {
+.plugin-workbench-navigation .yomni-tabs-item {
   align-self: stretch;
   display: flex;
 }
-.plugin-workbench-navigation .mu-tabs-trigger {
+.plugin-workbench-navigation .yomni-tabs-trigger {
   height: 100%;
   min-height: 40px;
   padding-inline: 10px;
@@ -1508,12 +1508,12 @@
   margin-left: auto;
   flex: none;
 }
-.mu-scope.plugin-settings-view.mu-settings-codex > .mu-settings-page {
+.yomni-scope.plugin-settings-view.yomni-settings-codex > .yomni-settings-page {
   box-sizing: border-box;
-  max-width: var(--mu-settings-content-width);
+  max-width: var(--yomni-settings-content-width);
   padding-inline: var(--plugin-content-inset);
 }
-.plugin-settings-view > .extension-manager > .mu-settings-heading {
+.plugin-settings-view > .extension-manager > .yomni-settings-heading {
   display: none;
 }
 @media (max-width: 640px) {

@@ -21,17 +21,17 @@ export function SettingsRecords({
 }) {
   return (
     <SettingsPage
-      className="mu-settings-records"
+      className="yomni-settings-records"
       title={title}
       description={description}
       actions={actions}
     >
       {toolbar && (
-        <SettingsToolbar className="mu-records-toolbar">
+        <SettingsToolbar className="yomni-records-toolbar">
           {toolbar}
         </SettingsToolbar>
       )}
-      <div className="mu-records-content">{children}</div>
+      <div className="yomni-records-content">{children}</div>
     </SettingsPage>
   );
 }
@@ -54,24 +54,24 @@ export function SettingsRecord({
 }) {
   const t = useLabel();
   return (
-    <article className="mu-settings-record">
+    <article className="yomni-settings-record">
       <Button
         variant="ghost"
-        className="mu-record-open"
+        className="yomni-record-open"
         onClick={onOpen}
         aria-label={`${t("编辑", "Edit ")}${title}`}
       >
-        <span className="mu-record-avatar" aria-hidden="true">
+        <span className="yomni-record-avatar" aria-hidden="true">
           {icon}
         </span>
-        <span className="mu-record-copy">
+        <span className="yomni-record-copy">
           <strong>{title}</strong>
           <span>{description || t("尚未填写简介", "No description yet")}</span>
         </span>
-        {metadata && <span className="mu-record-meta">{metadata}</span>}
-        <ChevronRight size={15} className="mu-record-chevron" />
+        {metadata && <span className="yomni-record-meta">{metadata}</span>}
+        <ChevronRight size={15} className="yomni-record-chevron" />
       </Button>
-      {actions && <div className="mu-record-actions">{actions}</div>}
+      {actions && <div className="yomni-record-actions">{actions}</div>}
     </article>
   );
 }
@@ -99,29 +99,29 @@ export function SettingsRecordEditor({
   disabled?: boolean;
 }) {
   return (
-    <main className="mu-settings-page mu-settings-record-editor">
-      <header className="mu-record-editor-header">
+    <main className="yomni-settings-page yomni-settings-record-editor">
+      <header className="yomni-record-editor-header">
         <Button variant="ghost" size="small" onClick={onBack}>
           <ArrowLeft size={15} />
           {backLabel}
         </Button>
-        <div className="mu-records-actions">{actions}</div>
+        <div className="yomni-records-actions">{actions}</div>
       </header>
-      <div className="mu-record-editor-title">
-        {icon && <span className="mu-record-avatar">{icon}</span>}
+      <div className="yomni-record-editor-title">
+        {icon && <span className="yomni-record-avatar">{icon}</span>}
         <div>
           <h1>{title}</h1>
           {subtitle && <p>{subtitle}</p>}
         </div>
       </div>
       <fieldset
-        className="mu-record-editor-body"
+        className="yomni-record-editor-body"
         disabled={disabled}
         aria-label={title}
       >
         {children}
       </fieldset>
-      <footer className="mu-record-editor-footer">{footer}</footer>
+      <footer className="yomni-record-editor-footer">{footer}</footer>
     </main>
   );
 }
@@ -141,13 +141,13 @@ export function SettingsEditorSection({
   return (
     <section
       aria-labelledby={id}
-      className={cx("mu-settings-editor-section", className)}
+      className={cx("yomni-settings-editor-section", className)}
     >
       <header>
         <h2 id={id}>{title}</h2>
         {description && <p>{description}</p>}
       </header>
-      <div className="mu-editor-section-fields">{children}</div>
+      <div className="yomni-editor-section-fields">{children}</div>
     </section>
   );
 }

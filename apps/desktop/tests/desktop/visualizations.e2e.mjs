@@ -71,7 +71,7 @@ window.yomni.fixture().then(fixture=>{
  const root=createRoot(document.getElementById('app').attachShadow({mode:'open'}));
  window.renderStream=tick=>{
    const style=getComputedStyle(document.body),colors={};
-   for(const name of ['page','ink','muted','control','soft','line','card']){const value=style.getPropertyValue('--mu-'+name).trim();if(value)colors[name]=value;}
+   for(const name of ['page','ink','muted','control','soft','line','card']){const value=style.getPropertyValue('--yomni-'+name).trim();if(value)colors[name]=value;}
    const snapshot={locale:'en',slot:'message',theme:{mode:document.body.classList.contains('dark')?'dark':'light',colors,accent:'#ef6624'},view:{title:'Visualization',children:[],data:{reference:{path:fixture.path,title:'Season simulator'}}}};
    root.render(<><div data-testid="host-shell"/><HostPanelErrorBoundary owner="yomni.visualize" locale="en"><div style={{'--stream-tick':String(tick)}}>{window.breakPlugin?<BrokenPlugin/>:<VisualizationPanel api={api} snapshot={snapshot}/>}</div></HostPanelErrorBoundary></>);
  };
@@ -108,7 +108,7 @@ await writeFile(
 );
 await writeFile(
   join(temporary, "index.html"),
-  `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${productPolicy}"><link rel="stylesheet" href="renderer.css"><style>body{margin:0;padding:20px;--mu-ink:#191b20;--mu-muted:#656974;--mu-page:#f7f3eb;--mu-control:white;--mu-soft:#f2f2f3;--mu-line:#ddd;--mu-accent:#ef6624;background:#f7f3eb;color-scheme:light}body.dark{--mu-ink:#ecedf0;--mu-page:#17191d;--mu-control:#24262b;--mu-card:#24262b;--mu-soft:#292b30;--mu-muted:#a6abb4;--mu-line:#44474e;background:#17191d;color-scheme:dark}</style></head><body><div id="app"></div><script type="module" src="renderer.js"></script></body></html>`,
+  `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${productPolicy}"><link rel="stylesheet" href="renderer.css"><style>body{margin:0;padding:20px;--yomni-ink:#191b20;--yomni-muted:#656974;--yomni-page:#f7f3eb;--yomni-control:white;--yomni-soft:#f2f2f3;--yomni-line:#ddd;--yomni-accent:#ef6624;background:#f7f3eb;color-scheme:light}body.dark{--yomni-ink:#ecedf0;--yomni-page:#17191d;--yomni-control:#24262b;--yomni-card:#24262b;--yomni-soft:#292b30;--yomni-muted:#a6abb4;--yomni-line:#44474e;background:#17191d;color-scheme:dark}</style></head><body><div id="app"></div><script type="module" src="renderer.js"></script></body></html>`,
 );
 await build({
   stdin: {

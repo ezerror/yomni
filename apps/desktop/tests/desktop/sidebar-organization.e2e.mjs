@@ -159,7 +159,7 @@ try {
   );
   // Native drag starts on each heading; the marker and saved order must agree.
   await section(groupId)
-    .locator(".mu-animated-sidebar-group-label")
+    .locator(".yomni-animated-sidebar-group-label")
     .dragTo(section("pinned"), { targetPosition: { x: 100, y: 2 } });
   assert.equal((await organization()).sectionOrder[0], groupId);
   await section("recent")
@@ -167,16 +167,16 @@ try {
     .dragTo(section(groupId), { targetPosition: { x: 100, y: 2 } });
   assert.equal((await organization()).sectionOrder[0], "recent");
   await section("projects")
-    .locator(".mu-animated-sidebar-group-label")
+    .locator(".yomni-animated-sidebar-group-label")
     .dragTo(section("recent"), { targetPosition: { x: 100, y: 2 } });
   assert.equal((await organization()).sectionOrder[0], "projects");
   // Membership can move into and out of a section, including empty groups.
   await projectRow("project-3").dragTo(
-    section(groupId).locator(".mu-animated-sidebar-group-heading"),
+    section(groupId).locator(".yomni-animated-sidebar-group-heading"),
   );
   await expect(section(groupId).locator(".project-tree")).toHaveCount(3);
   await projectRow("project-3").dragTo(
-    section("projects").locator(".mu-animated-sidebar-group-heading"),
+    section("projects").locator(".yomni-animated-sidebar-group-heading"),
   );
   await expect(section(groupId).locator(".project-tree")).toHaveCount(2);
   const saved = await organization();
@@ -214,7 +214,7 @@ try {
     .fill("Workspace");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    section(groupId).locator(".mu-animated-sidebar-group-label"),
+    section(groupId).locator(".yomni-animated-sidebar-group-label"),
   ).toContainText("Workspace");
   await section(groupId)
     .getByRole("button", { name: "Section actions", exact: true })

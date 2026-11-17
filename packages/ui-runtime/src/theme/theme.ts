@@ -222,7 +222,7 @@ export function pluginThemeSnapshot(
     }
     return value;
   };
-  const color = (name: string) => resolve(variables[`--mu-${name}`] ?? "");
+  const color = (name: string) => resolve(variables[`--yomni-${name}`] ?? "");
   const selected =
     activeThemePlugin?.id === themePluginIdFor(preferences)
       ? activeThemePlugin
@@ -473,11 +473,11 @@ export function applyThemePreferences(
   root.dataset.layout = appearance.layout;
   root.dataset.executionStyle = appearance.execution;
   for (const key of [
-    "--mu-page",
-    "--mu-card",
-    "--mu-control",
-    "--mu-ink",
-    "--mu-line",
+    "--yomni-page",
+    "--yomni-card",
+    "--yomni-control",
+    "--yomni-ink",
+    "--yomni-line",
     "--app-bg",
     "--surface",
     "--text",
@@ -500,25 +500,25 @@ export function applyThemePreferences(
     selectedThemeId(preferences),
     dark ? "dark" : "light",
   );
-  if (seed) root.style.setProperty("--mu-soft", codexThemeColors(seed).soft);
+  if (seed) root.style.setProperty("--yomni-soft", codexThemeColors(seed).soft);
   root.style.setProperty(
-    "--mu-accent",
+    "--yomni-accent",
     pluginThemeSnapshot(preferences).accent,
   );
   document
     .querySelectorAll<HTMLElement>(".desktop-settings-ui")
     .forEach((scope) =>
       scope.style.setProperty(
-        "--mu-accent",
+        "--yomni-accent",
         pluginThemeSnapshot(preferences).accent,
       ),
     );
   const native = pluginThemeSnapshot(preferences);
   const pageColor = native.colors.page ?? (dark ? "#17181a" : "#ffffff");
   // Update chrome before resolving its CSS colors, including during theme switches.
-  root.style.setProperty("--mu-chrome-page", pageColor);
+  root.style.setProperty("--yomni-chrome-page", pageColor);
   root.style.setProperty(
-    "--mu-chrome-ink",
+    "--yomni-chrome-ink",
     native.colors.ink ?? (dark ? "#ececec" : "#222222"),
   );
   void platform?.window

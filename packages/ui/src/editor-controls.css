@@ -1,15 +1,15 @@
-.mu-editor-toolbar {
+.yomni-editor-toolbar {
   display: flex;
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 8px;
-  background: var(--mu-card);
-  color: var(--mu-ink);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--mu-ink) 9%, transparent);
+  background: var(--yomni-card);
+  color: var(--yomni-ink);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--yomni-ink) 9%, transparent);
 }
-.mu-editor-toolbar .mu-button-icon {
+.yomni-editor-toolbar .yomni-button-icon {
   width: 27px;
   height: 27px;
   min-height: 27px;
@@ -17,11 +17,11 @@
   border-color: transparent;
   box-shadow: none;
 }
-.mu-editor-toolbar .mu-button[aria-pressed="true"] {
-  background: var(--mu-soft);
-  color: var(--mu-ink);
+.yomni-editor-toolbar .yomni-button[aria-pressed="true"] {
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
 }
-.mu-editor-toolbar .mu-menu-trigger {
+.yomni-editor-toolbar .yomni-menu-trigger {
   position: static;
   display: flex;
   align-items: center;
@@ -32,32 +32,32 @@
   transform: none;
   opacity: 1;
   font-size: 11px;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
-.mu-editor-toolbar .mu-editor-divider {
+.yomni-editor-toolbar .yomni-editor-divider {
   width: 1px;
   height: 16px;
   margin: 0 3px;
-  background: var(--mu-line);
+  background: var(--yomni-line);
 }
-.mu-editor-commands {
+.yomni-editor-commands {
   width: 258px;
   max-width: calc(100vw - 24px);
   padding: 5px;
   border-radius: 9px;
-  box-shadow: 0 5px 20px color-mix(in srgb, var(--mu-ink) 12%, transparent);
+  box-shadow: 0 5px 20px color-mix(in srgb, var(--yomni-ink) 12%, transparent);
 }
-.mu-editor-commands > [role="listbox"] {
+.yomni-editor-commands > [role="listbox"] {
   max-height: 310px;
   overflow: auto;
   overscroll-behavior: contain;
 }
-.mu-editor-command-group {
+.yomni-editor-command-group {
   padding: 7px 7px 4px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 10px;
 }
-.mu-editor-command.mu-button {
+.yomni-editor-command.yomni-button {
   display: flex;
   justify-content: flex-start;
   gap: 9px;
@@ -70,54 +70,54 @@
   background: transparent;
   box-shadow: none;
 }
-.mu-editor-command.mu-button[aria-selected="true"],
-.mu-editor-command.mu-button:hover {
-  background: var(--mu-soft);
+.yomni-editor-command.yomni-button[aria-selected="true"],
+.yomni-editor-command.yomni-button:hover {
+  background: var(--yomni-soft);
 }
-.mu-editor-command-icon {
+.yomni-editor-command-icon {
   display: grid;
   place-items: center;
   flex: none;
   width: 27px;
   height: 27px;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 5px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-editor-command-icon svg {
+.yomni-editor-command-icon svg {
   width: 16px;
   height: 16px;
 }
-.mu-editor-command > span:last-child {
+.yomni-editor-command > span:last-child {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: 1px;
 }
-.mu-editor-command strong {
+.yomni-editor-command strong {
   font-size: 12px;
   font-weight: 450;
 }
-.mu-editor-command small {
-  color: var(--mu-muted);
+.yomni-editor-command small {
+  color: var(--yomni-muted);
   font-size: 10px;
   font-weight: 400;
   line-height: 1.4;
 }
-.mu-editor-command-empty {
+.yomni-editor-command-empty {
   padding: 14px 9px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
-.mu-editor-block-actions {
+.yomni-editor-block-actions {
   display: flex;
   align-items: center;
   gap: 1px;
   padding: 0 3px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-editor-block-actions .mu-button-icon,
-.mu-editor-block-menu > .mu-menu-trigger {
+.yomni-editor-block-actions .yomni-button-icon,
+.yomni-editor-block-menu > .yomni-menu-trigger {
   position: static;
   display: grid;
   place-items: center;
@@ -129,38 +129,38 @@
   border-radius: 4px;
   box-shadow: none;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   opacity: 1;
   transform: none;
 }
-.mu-editor-block-actions .mu-button:hover,
-.mu-editor-block-menu > .mu-menu-trigger:hover {
-  background: var(--mu-soft);
-  color: var(--mu-ink);
+.yomni-editor-block-actions .yomni-button:hover,
+.yomni-editor-block-menu > .yomni-menu-trigger:hover {
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
 }
-.mu-editor-grip {
+.yomni-editor-grip {
   display: grid;
   place-items: center;
   width: 20px;
   height: 22px;
   cursor: grab;
 }
-.mu-editor-grip:active {
+.yomni-editor-grip:active {
   cursor: grabbing;
 }
-.mu-editor-outline {
+.yomni-editor-outline {
   display: flex;
   flex-direction: column;
   gap: 2px;
   font-size: 11px;
 }
-.mu-editor-outline > strong {
+.yomni-editor-outline > strong {
   padding: 0 8px 10px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
   font-weight: 500;
 }
-.mu-editor-outline .mu-button {
+.yomni-editor-outline .yomni-button {
   display: block;
   width: 100%;
   min-height: 27px;
@@ -175,22 +175,22 @@
   box-shadow: none;
   font-size: 11px;
   font-weight: 400;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-editor-outline .mu-button[aria-current="location"] {
-  background: var(--mu-soft);
-  color: var(--mu-ink);
+.yomni-editor-outline .yomni-button[aria-current="location"] {
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
 }
-.mu-editor-outline > p {
+.yomni-editor-outline > p {
   margin: 0;
   padding: 8px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   line-height: 1.7;
 }
-.mu-editor-toolbar :is(button, input):focus-visible,
-.mu-editor-block-actions :is(button, span):focus-visible,
-.mu-editor-commands button:focus-visible,
-.mu-editor-outline button:focus-visible {
+.yomni-editor-toolbar :is(button, input):focus-visible,
+.yomni-editor-block-actions :is(button, span):focus-visible,
+.yomni-editor-commands button:focus-visible,
+.yomni-editor-outline button:focus-visible {
   outline: none;
   box-shadow: none;
 }

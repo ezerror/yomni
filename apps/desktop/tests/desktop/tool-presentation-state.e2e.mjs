@@ -122,7 +122,7 @@ try {
     () => window.runListeners.size === 1 && window.snapshotReads === 1,
   );
   await page.evaluate(() => window.preview(1));
-  const summary = page.locator(".mu-tool-execution-summary");
+  const summary = page.locator(".yomni-tool-execution-summary");
   await expect(summary).toBeVisible();
   await summary.click();
   await expect(summary).toHaveAttribute("aria-expanded", "true");

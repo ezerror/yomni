@@ -3,19 +3,19 @@
   height: 100%;
   min-height: 0;
   min-width: 0;
-  background: var(--mu-page);
+  background: var(--yomni-page);
 }
-.yomni-wf-workbench .mu-management-content {
+.yomni-wf-workbench .yomni-management-content {
   gap: 0;
 }
-.yomni-wf-workbench .mu-dialog-notice {
+.yomni-wf-workbench .yomni-dialog-notice {
   margin-bottom: 16px;
   flex: none;
 }
-.yomni-wf-workbench .mu-management-header-actions .mu-button {
+.yomni-wf-workbench .yomni-management-header-actions .yomni-button {
   white-space: nowrap;
 }
-.yomni-wf-workbench .mu-collection-toolbar-split {
+.yomni-wf-workbench .yomni-collection-toolbar-split {
   margin-top: 0;
 }
 .yomni-wf-workbench .yomni-wf-actions {
@@ -29,10 +29,10 @@
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 16px;
 }
-.yomni-wf-definition-grid .mu-catalog-card {
+.yomni-wf-definition-grid .yomni-catalog-card {
   min-width: 0;
 }
-.yomni-wf-definition-grid .mu-catalog-card-title {
+.yomni-wf-definition-grid .yomni-catalog-card-title {
   overflow-wrap: anywhere;
 }
 /* The editor uses the public canvas workspace, with no collection width cap. */
@@ -40,7 +40,7 @@
   order: -1;
 }
 .yomni-wf-save-status {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
 .yomni-wf-run-detail {
@@ -48,7 +48,7 @@
   min-height: 0;
   display: flex;
 }
-.yomni-wf-workbench .mu-management-canvas .mu-dialog-notice {
+.yomni-wf-workbench .yomni-management-canvas .yomni-dialog-notice {
   margin: 8px 12px;
 }
 .yomni-wf-run-list {
@@ -56,7 +56,7 @@
   flex-direction: column;
   gap: 4px;
 }
-.yomni-wf-run-row.mu-button {
+.yomni-wf-run-row.yomni-button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -81,19 +81,19 @@
   white-space: nowrap;
 }
 .yomni-wf-run-row time {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 11px;
 }
 .yomni-wf-run-status {
   flex: none;
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .yomni-wf-run-failed {
-  color: var(--mu-danger);
+  color: var(--yomni-danger);
 }
 .yomni-wf-run-completed {
-  color: var(--mu-success);
+  color: var(--yomni-success);
 }
 .yomni-wf-workbench :focus-visible {
   outline: none;

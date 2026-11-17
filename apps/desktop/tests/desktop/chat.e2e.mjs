@@ -256,7 +256,7 @@ try {
     .click();
   await page.getByRole("button", { name: "保存服务", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText(/保存成功/);
-  await expect(page.locator(".api-profile-list .mu-manage-item")).toHaveCount(
+  await expect(page.locator(".api-profile-list .yomni-manage-item")).toHaveCount(
     1,
   );
   await openApiSettings(page);
@@ -360,9 +360,9 @@ try {
     1,
   );
   await expect(page.locator(".run-statistics.cumulative")).toContainText("144");
-  await page.locator(".mu-agent-activity-toggle").click();
-  await page.locator(".mu-agent-reasoning > button").click();
-  await expect(page.locator(".mu-agent-reasoning-content")).toContainText(
+  await page.locator(".yomni-agent-activity-toggle").click();
+  await page.locator(".yomni-agent-reasoning > button").click();
+  await expect(page.locator(".yomni-agent-reasoning-content")).toContainText(
     "先确认",
   );
   const bubble = await page
@@ -401,9 +401,9 @@ try {
   await page.reload();
   await page.locator(".conversation").first().click();
   await expect(page.locator(".run-statistics.cumulative")).toContainText("144");
-  await page.locator(".mu-agent-activity-toggle").click();
-  await page.locator(".mu-agent-reasoning > button").click();
-  await expect(page.locator(".mu-agent-reasoning-content")).toContainText(
+  await page.locator(".yomni-agent-activity-toggle").click();
+  await page.locator(".yomni-agent-reasoning > button").click();
+  await expect(page.locator(".yomni-agent-reasoning-content")).toContainText(
     "先确认",
   );
   assert.deepEqual(errors, []);
@@ -448,7 +448,7 @@ try {
     .fill("测试停止");
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect(
-    page.locator(".mu-agent-reasoning > button").last(),
+    page.locator(".yomni-agent-reasoning > button").last(),
   ).toContainText("正在思考");
   await page.getByRole("button", { name: "停止", exact: true }).click();
   await expect(page.locator(".process-stopped")).toContainText("已停止");
@@ -495,7 +495,7 @@ try {
   await reopened.getByRole("button", { name: "删除", exact: true }).click();
   await reopened.getByRole("button", { name: "确认删除", exact: true }).click();
   await expect(
-    reopened.locator(".api-profile-list .mu-manage-item"),
+    reopened.locator(".api-profile-list .yomni-manage-item"),
   ).toHaveCount(0);
   assert.equal(
     (

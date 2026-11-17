@@ -99,7 +99,7 @@ it("accepts large ordinary menus, companion actions, theme values and image data
     width: 900,
     maxHeight: 2000,
     tokens: Object.fromEntries(
-      Array.from({ length: 300 }, (_, i) => [`--mu-${i}`, label]),
+      Array.from({ length: 300 }, (_, i) => [`--yomni-${i}`, label]),
     ),
     items,
   });

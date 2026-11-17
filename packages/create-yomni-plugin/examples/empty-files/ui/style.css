@@ -8,12 +8,12 @@
   box-sizing: border-box;
 }
 input {
-  accent-color: var(--mu-accent);
+  accent-color: var(--yomni-accent);
 }
 body {
   margin: 0;
-  color: var(--mu-ink);
-  background: var(--mu-page);
+  color: var(--yomni-ink);
+  background: var(--yomni-page);
 }
 main {
   padding: 20px;
@@ -31,15 +31,15 @@ h1 {
 p {
   line-height: 1.6;
   overflow-wrap: anywhere;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 button {
   min-height: 44px;
   padding: 6px 12px;
-  color: var(--mu-ink);
-  background: var(--mu-control);
-  border: 1px solid var(--mu-line);
-  border-radius: var(--mu-theme-radius, 6px);
+  color: var(--yomni-ink);
+  background: var(--yomni-control);
+  border: 1px solid var(--yomni-line);
+  border-radius: var(--yomni-theme-radius, 6px);
   cursor: pointer;
 }
 label {
@@ -52,7 +52,7 @@ button:active:not(:disabled) {
   transform: translateY(1px);
 }
 button:hover {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 button:disabled {
   opacity: 0.5;
@@ -60,7 +60,7 @@ button:disabled {
 }
 button:focus-visible,
 input:focus-visible {
-  outline: 2px solid var(--mu-accent);
+  outline: 2px solid var(--yomni-accent);
   outline-offset: 3px;
 }
 section {
@@ -69,9 +69,9 @@ section {
   gap: 10px;
   padding: 16px;
   margin: 16px 0;
-  background: var(--mu-card);
-  border: 1px solid var(--mu-line);
-  border-radius: var(--mu-theme-radius, 6px);
+  background: var(--yomni-card);
+  border: 1px solid var(--yomni-line);
+  border-radius: var(--yomni-theme-radius, 6px);
 }
 strong {
   font-size: 32px;
@@ -83,7 +83,7 @@ ul {
 }
 li {
   padding: 8px 0;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
   font-family: ui-monospace, monospace;
   overflow-wrap: anywhere;
 }

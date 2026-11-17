@@ -56,10 +56,10 @@ try {
     );
   await send({ type: "run.started" });
   await send({ type: "model.thinking.delta", delta: "First reasoning" });
-  const thought = page.locator(".mu-agent-reasoning > button");
+  const thought = page.locator(".yomni-agent-reasoning > button");
   await expect(thought.last()).toHaveAttribute("aria-expanded", "false");
   await send({ type: "model.text.delta", delta: "I will search the news." });
-  await expect(page.locator(".mu-agent-activity-toggle")).toHaveAttribute(
+  await expect(page.locator(".yomni-agent-activity-toggle")).toHaveAttribute(
     "aria-expanded",
     "true",
   );
@@ -78,7 +78,7 @@ try {
   });
   const call = { id: "tool1", name: "fixture_tool", input: {} };
   await send({ type: "tool.started", call });
-  await expect(page.locator(".mu-agent-activity-toggle")).toHaveAttribute(
+  await expect(page.locator(".yomni-agent-activity-toggle")).toHaveAttribute(
     "aria-expanded",
     "true",
   );
@@ -87,7 +87,7 @@ try {
     "true",
   );
   await expect(
-    page.locator(".mu-tool-execution-summary").last(),
+    page.locator(".yomni-tool-execution-summary").last(),
   ).toHaveAttribute("aria-expanded", "false");
   await expect(thought.first()).toHaveAttribute("aria-expanded", "false");
   await send({
@@ -101,7 +101,7 @@ try {
     },
   });
   await expect(
-    page.locator(".mu-tool-execution-summary").last(),
+    page.locator(".yomni-tool-execution-summary").last(),
   ).toHaveAttribute("aria-expanded", "false");
   await send({
     type: "run.step.saved",
@@ -141,7 +141,7 @@ try {
     "aria-expanded",
     "true",
   );
-  const toolToggle = page.locator(".mu-tool-execution-summary").last();
+  const toolToggle = page.locator(".yomni-tool-execution-summary").last();
   if ((await toolToggle.getAttribute("aria-expanded")) === "true")
     await toolToggle.click();
   await toolToggle.click();
@@ -152,7 +152,7 @@ try {
       "Final answer\n\n" +
       Array.from({ length: 80 }, (_, index) => `Line ${index}`).join("\n\n"),
   });
-  await expect(page.locator(".mu-agent-activity-toggle")).toHaveAttribute(
+  await expect(page.locator(".yomni-agent-activity-toggle")).toHaveAttribute(
     "aria-expanded",
     "true",
   );
@@ -206,7 +206,7 @@ try {
     JSON.stringify(conversation),
   );
   await send({ type: "run.completed" });
-  await expect(page.locator(".mu-agent-activity-toggle")).toHaveAttribute(
+  await expect(page.locator(".yomni-agent-activity-toggle")).toHaveAttribute(
     "aria-expanded",
     "true",
   );
@@ -242,11 +242,11 @@ try {
   await expect(page.locator(".process-group-toggle")).toHaveCount(0);
   if (
     (await page
-      .locator(".mu-agent-activity-toggle")
+      .locator(".yomni-agent-activity-toggle")
       .getAttribute("aria-expanded")) === "false"
   )
-    await page.locator(".mu-agent-activity-toggle").click();
-  await expect(page.locator(".mu-agent-activity-viewport")).toHaveAttribute(
+    await page.locator(".yomni-agent-activity-toggle").click();
+  await expect(page.locator(".yomni-agent-activity-viewport")).toHaveAttribute(
     "data-overflow",
     "expanded",
   );
@@ -264,18 +264,18 @@ try {
   await page.getByRole("button", { name: "返回对话", exact: true }).click();
   if (
     (await page
-      .locator(".mu-agent-activity-toggle")
+      .locator(".yomni-agent-activity-toggle")
       .getAttribute("aria-expanded")) === "false"
   )
-    await page.locator(".mu-agent-activity-toggle").click();
-  await expect(page.locator(".mu-agent-activity-viewport")).toHaveAttribute(
+    await page.locator(".yomni-agent-activity-toggle").click();
+  await expect(page.locator(".yomni-agent-activity-viewport")).toHaveAttribute(
     "data-overflow",
     "scroll",
   );
   await expect
     .poll(() =>
       page
-        .locator(".mu-agent-activity-viewport")
+        .locator(".yomni-agent-activity-viewport")
         .evaluate((node) => node.clientHeight),
     )
     .toBeLessThan(281);
@@ -289,18 +289,18 @@ try {
   await page.getByRole("button", { name: "返回对话", exact: true }).click();
   if (
     (await page
-      .locator(".mu-agent-activity-toggle")
+      .locator(".yomni-agent-activity-toggle")
       .getAttribute("aria-expanded")) === "false"
   )
-    await page.locator(".mu-agent-activity-toggle").click();
-  await expect(page.locator(".mu-agent-activity-viewport")).toHaveAttribute(
+    await page.locator(".yomni-agent-activity-toggle").click();
+  await expect(page.locator(".yomni-agent-activity-viewport")).toHaveAttribute(
     "data-overflow",
     "expanded",
   );
   await expect
     .poll(() =>
       page
-        .locator(".mu-agent-activity-viewport")
+        .locator(".yomni-agent-activity-viewport")
         .evaluate(
           (node) => node.parentElement.clientHeight - node.scrollHeight,
         ),
@@ -309,7 +309,7 @@ try {
   await expect
     .poll(() =>
       page
-        .locator(".mu-agent-activity-viewport")
+        .locator(".yomni-agent-activity-viewport")
         .evaluate((node) => node.clientHeight),
     )
     .toBeGreaterThan(500);
@@ -321,7 +321,7 @@ try {
   await page.screenshot({ path: join(screenshotDirectory, "standard.png") });
   const rail = page.getByRole("navigation", { name: "消息导航", exact: true });
   await expect(rail).toHaveCount(0);
-  await page.locator(".mu-message-scroller-content").evaluate((node) => {
+  await page.locator(".yomni-message-scroller-content").evaluate((node) => {
     for (let index = 0; index < 5; index++) {
       for (const role of ["user", "assistant"]) {
         const row = document.createElement("article");
@@ -336,27 +336,27 @@ try {
   const ticks = rail.getByRole("button");
   await expect(ticks).toHaveCount(6);
   await ticks.first().hover();
-  await expect(page.locator(".mu-message-scroller-preview")).toContainText(
+  await expect(page.locator(".yomni-message-scroller-preview")).toContainText(
     "Test process display",
   );
-  await expect(page.locator(".mu-message-scroller-preview")).toContainText(
+  await expect(page.locator(".yomni-message-scroller-preview")).toContainText(
     "Long reply",
   );
   await ticks.first().click();
   await expect
     .poll(() => page.locator(".messages").evaluate((node) => node.scrollTop))
     .toBeLessThan(100);
-  await page.locator(".mu-agent-activity-toggle").click();
+  await page.locator(".yomni-agent-activity-toggle").click();
   await expect(rail).toBeVisible();
   await expect(ticks).toHaveCount(6);
   await expect
     .poll(() =>
       page
-        .locator(".mu-agent-activity-viewport")
+        .locator(".yomni-agent-activity-viewport")
         .evaluate((node) => node.parentElement.getBoundingClientRect().height),
     )
     .toBeLessThan(1);
-  await page.locator(".mu-message-scroller-content").evaluate((node) => {
+  await page.locator(".yomni-message-scroller-content").evaluate((node) => {
     for (let index = 0; index < 194; index++) {
       for (const role of ["user", "assistant"]) {
         const row = document.createElement("article");
@@ -373,7 +373,7 @@ try {
   });
   await expect(ticks).toHaveCount(200);
   await expect(ticks.first()).toHaveAttribute("aria-label", /消息 1:/);
-  const railViewport = rail.locator(".mu-message-scroller-ticks");
+  const railViewport = rail.locator(".yomni-message-scroller-ticks");
   await expect
     .poll(() => railViewport.evaluate((node) => node.scrollTop))
     .toBeGreaterThan(1000);
@@ -411,7 +411,7 @@ try {
     const buttons = Array.from(node.querySelectorAll("button"));
     const width = (index) =>
       parseFloat(getComputedStyle(buttons[index].querySelector("span")).width);
-    const ticks = node.querySelector(".mu-message-scroller-ticks");
+    const ticks = node.querySelector(".yomni-message-scroller-ticks");
     const tickBounds = ticks.getBoundingClientRect(),
       view = node.parentElement.getBoundingClientRect();
     return {
@@ -463,10 +463,10 @@ try {
         .evaluate((node) => parseFloat(getComputedStyle(node).width)),
     )
     .toBe(5);
-  await expect(page.locator(".mu-message-scroller-preview")).toContainText(
+  await expect(page.locator(".yomni-message-scroller-preview")).toContainText(
     "第 27 轮",
   );
-  await expect(page.locator(".mu-message-scroller-preview")).toContainText(
+  await expect(page.locator(".yomni-message-scroller-preview")).toContainText(
     "已完成第 27 轮",
   );
   await page.screenshot({

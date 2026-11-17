@@ -18,7 +18,7 @@ export default function BrowserHostPanel(props: BrowserProps) {
   const theme = props.snapshot.theme;
   const colors = theme?.colors;
   const variables = colors
-    ? `:host{--mu-page:${colors.page};--mu-card:${colors.card};--mu-control:${colors.control};--mu-ink:${colors.ink};--mu-muted:${colors.muted};--mu-line:${colors.line};--mu-soft:${colors.soft};--mu-accent:${theme?.accent};}`
+    ? `:host{--yomni-page:${colors.page};--yomni-card:${colors.card};--yomni-control:${colors.control};--yomni-ink:${colors.ink};--yomni-muted:${colors.muted};--yomni-line:${colors.line};--yomni-soft:${colors.soft};--yomni-accent:${theme?.accent};}`
     : "";
   return (
     <>
@@ -39,14 +39,14 @@ export default function BrowserHostPanel(props: BrowserProps) {
             height: "100%",
             ...(colors
               ? {
-                  "--mu-page": colors.page,
-                  "--mu-card": colors.card,
-                  "--mu-control": colors.control,
-                  "--mu-ink": colors.ink,
-                  "--mu-muted": colors.muted,
-                  "--mu-line": colors.line,
-                  "--mu-soft": colors.soft,
-                  "--mu-accent": theme?.accent,
+                  "--yomni-page": colors.page,
+                  "--yomni-card": colors.card,
+                  "--yomni-control": colors.control,
+                  "--yomni-ink": colors.ink,
+                  "--yomni-muted": colors.muted,
+                  "--yomni-line": colors.line,
+                  "--yomni-soft": colors.soft,
+                  "--yomni-accent": theme?.accent,
                 }
               : {}),
           } as React.CSSProperties

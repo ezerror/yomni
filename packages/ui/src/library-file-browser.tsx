@@ -131,8 +131,8 @@ export function LibraryFileBrowser({
     </span>
   );
   return (
-    <div className="mu-library-file-browser" data-view={view}>
-      <div className="mu-library-file-toolbar">
+    <div className="yomni-library-file-browser" data-view={view}>
+      <div className="yomni-library-file-toolbar">
         <Checkbox
           label={t("Select all files")}
           checked={all}
@@ -144,17 +144,17 @@ export function LibraryFileBrowser({
             )
           }
         />
-        <span className="mu-library-file-summary" role="status">
+        <span className="yomni-library-file-summary" role="status">
           {selected.length
             ? `${t("Selected")} ${selected.length} ${t("items")}`
             : `${items.length} ${t("items")}`}
         </span>
         {selected.length > 0 && selectionActions}
-        <div className="mu-library-file-tools">{toolbar}</div>
+        <div className="yomni-library-file-tools">{toolbar}</div>
         {onSort && (
           <Menu
             label={t("Sort by")}
-            className="mu-library-file-sort"
+            className="yomni-library-file-sort"
             triggerContent={
               <Tooltip content={t("Sort by")}>
                 <span>
@@ -185,7 +185,7 @@ export function LibraryFileBrowser({
           />
         )}
         <div
-          className="mu-library-file-views"
+          className="yomni-library-file-views"
           role="group"
           aria-label={t("View")}
         >
@@ -214,19 +214,19 @@ export function LibraryFileBrowser({
       <Menu
         contextOnly
         disabled={disabled || !blankActions?.length}
-        className="mu-library-file-context"
+        className="yomni-library-file-context"
         label={t("File actions")}
         items={blankActions ?? []}
       >
         {!items.length ? (
-          <div className="mu-library-file-empty">{empty}</div>
+          <div className="yomni-library-file-empty">{empty}</div>
         ) : (
           <div
             ref={root}
             role="grid"
             aria-label={label ?? t("Files")}
             aria-multiselectable="true"
-            className="mu-library-file-items"
+            className="yomni-library-file-items"
             tabIndex={0}
             onPointerDown={(event) => {
               if (!disabled) marquee.start(event);
@@ -252,7 +252,7 @@ export function LibraryFileBrowser({
               if (
                 event.defaultPrevented ||
                 target.closest(
-                  "input,.mu-menu-trigger,[role=menu],[role=dialog]",
+                  "input,.yomni-menu-trigger,[role=menu],[role=dialog]",
                 )
               )
                 return;
@@ -283,7 +283,7 @@ export function LibraryFileBrowser({
             }}
           >
             {view === "list" && (
-              <div role="row" className="mu-library-file-heading">
+              <div role="row" className="yomni-library-file-heading">
                 <span role="columnheader" aria-label={t("Select")} />
                 {heading("name", t("Name"))}
                 <span role="columnheader">{t("Source")}</span>
@@ -303,7 +303,7 @@ export function LibraryFileBrowser({
                   aria-label={item.name}
                   aria-selected={isSelected}
                   aria-disabled={disabled || undefined}
-                  className="mu-library-file-entry"
+                  className="yomni-library-file-entry"
                   draggable={!disabled && !!onDragStart}
                   onDragStart={(event) => onDragStart?.(item.id, event)}
                   onDragOver={(event) => {
@@ -345,7 +345,7 @@ export function LibraryFileBrowser({
                       disabled ||
                       event.defaultPrevented ||
                       (event.target as Element).closest(
-                        "input,.mu-menu-trigger,[role=menu],[role=dialog]",
+                        "input,.yomni-menu-trigger,[role=menu],[role=dialog]",
                       )
                     )
                       return;
@@ -416,7 +416,7 @@ export function LibraryFileBrowser({
                 >
                   <span
                     role="gridcell"
-                    className="mu-library-file-check"
+                    className="yomni-library-file-check"
                     onClick={(event) => event.stopPropagation()}
                     onDoubleClick={(event) => event.stopPropagation()}
                   >
@@ -427,8 +427,8 @@ export function LibraryFileBrowser({
                       onCheckedChange={() => choose(item.id, true)}
                     />
                   </span>
-                  <span role="gridcell" className="mu-library-file-name">
-                    <span className="mu-library-file-art" aria-hidden="true">
+                  <span role="gridcell" className="yomni-library-file-name">
+                    <span className="yomni-library-file-art" aria-hidden="true">
                       {item.kind === "folder" ? (
                         view === "grid" ? (
                           <LibraryFolderArt count={item.count} />
@@ -439,31 +439,31 @@ export function LibraryFileBrowser({
                         (item.icon ?? <FileTypeIcon path={item.name} />)
                       )}
                     </span>
-                    <span className="mu-library-file-title">{item.name}</span>
+                    <span className="yomni-library-file-title">{item.name}</span>
                     {item.status && (
-                      <span className="mu-library-file-status">
+                      <span className="yomni-library-file-status">
                         {item.status}
                       </span>
                     )}
                   </span>
-                  <span role="gridcell" className="mu-library-file-source">
+                  <span role="gridcell" className="yomni-library-file-source">
                     {item.kind === "folder"
                       ? `${item.count ?? 0} ${t("files")}`
                       : item.source}
                   </span>
-                  <span role="gridcell" className="mu-library-file-updated">
+                  <span role="gridcell" className="yomni-library-file-updated">
                     {item.updated}
                   </span>
-                  <span role="gridcell" className="mu-library-file-size">
+                  <span role="gridcell" className="yomni-library-file-size">
                     {item.kind === "folder" ? "" : item.size}
                   </span>
-                  <span role="gridcell" className="mu-library-file-actions" />
+                  <span role="gridcell" className="yomni-library-file-actions" />
                 </div>
               );
               return actions ? (
                 <Menu
                   key={item.id}
-                  className="mu-library-file-menu"
+                  className="yomni-library-file-menu"
                   disabled={disabled}
                   label={`${item.name} ${t("actions")}`}
                   items={actions(item, isSelected ? selected : [item])}
@@ -479,7 +479,7 @@ export function LibraryFileBrowser({
             })}
             {marquee.box && (
               <div
-                className="mu-library-file-marquee"
+                className="yomni-library-file-marquee"
                 aria-hidden="true"
                 style={marquee.box}
               />

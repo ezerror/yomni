@@ -579,7 +579,7 @@ try {
     const group = page.locator(".tool-timeline > summary").first();
     if (await group.isVisible()) await group.click();
     if (!(await directoryLink.isVisible()))
-      await page.locator(".mu-tool-execution-summary").first().click();
+      await page.locator(".yomni-tool-execution-summary").first().click();
   }
   await directoryLink.click();
   await expect(

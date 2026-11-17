@@ -26,7 +26,7 @@
   width: 36px;
   height: 36px;
 }
-.account-menu .mu-menu-trigger {
+.account-menu .yomni-menu-trigger {
   position: relative;
   right: auto;
   top: auto;
@@ -52,7 +52,7 @@
 .account-menu-expanded .account-menu {
   width: 100%;
 }
-.account-menu-expanded .mu-menu-trigger {
+.account-menu-expanded .yomni-menu-trigger {
   width: 100%;
   display: flex;
   justify-content: flex-start;
@@ -95,7 +95,7 @@ html.account-window,
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: var(--mu-page, var(--surface));
+  background: var(--yomni-page, var(--surface));
   color: var(--text);
   font-family: var(--font-ui-family);
 }
@@ -153,7 +153,7 @@ html.account-window,
   gap: 8px;
   margin-bottom: 16px;
 }
-.account-login-providers .mu-button {
+.account-login-providers .yomni-button {
   width: 100%;
   min-height: 32px;
 }
@@ -180,16 +180,16 @@ html.account-window,
   font-size: 12px;
   line-height: 18px;
 }
-.account-login-field .mu-input {
+.account-login-field .yomni-input {
   height: 32px;
   min-height: 32px;
   padding: 6px 10px;
   font-size: 13px;
 }
-.account-login-field .mu-input-shell {
+.account-login-field .yomni-input-shell {
   min-width: 0;
 }
-.account-login-field .mu-input-shell:has(.account-password-toggle) .mu-input {
+.account-login-field .yomni-input-shell:has(.account-password-toggle) .yomni-input {
   padding-right: 32px;
 }
 .account-login-card .account-password-toggle {
@@ -225,7 +225,7 @@ html.account-window,
   flex-wrap: wrap;
   margin-top: 8px;
 }
-.account-login-links .mu-button,
+.account-login-links .yomni-button,
 .account-login-card .account-login-refresh {
   min-height: 28px;
   padding: 3px 0;
@@ -267,7 +267,7 @@ html.account-window,
   font-size: 13px;
   min-width: 0;
 }
-.account-field .mu-field {
+.account-field .yomni-field {
   min-width: 0;
 }
 .account-actions {
@@ -276,20 +276,20 @@ html.account-window,
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-.mu-scope.mu-settings-codex .account-settings .mu-settings-panel-body {
+.yomni-scope.yomni-settings-codex .account-settings .yomni-settings-panel-body {
   padding: 16px 20px;
 }
-.mu-scope.mu-settings-codex .account-settings .account-form {
+.yomni-scope.yomni-settings-codex .account-settings .account-form {
   max-width: none;
   margin-top: 16px;
 }
-.mu-scope.mu-settings-codex .account-settings .account-field {
+.yomni-scope.yomni-settings-codex .account-settings .account-field {
   grid-template-columns: minmax(120px, 1fr) minmax(0, 360px);
   align-items: center;
   gap: 24px;
   min-height: 36px;
 }
-.mu-scope.mu-settings-codex .account-settings .account-field .mu-input {
+.yomni-scope.yomni-settings-codex .account-settings .account-field .yomni-input {
   min-height: 32px;
   padding: 6px 10px;
   font-size: 13px;
@@ -306,7 +306,7 @@ html.account-window,
   }
 }
 @media (max-width: 620px) {
-  .mu-scope.mu-settings-codex .account-settings .account-field {
+  .yomni-scope.yomni-settings-codex .account-settings .account-field {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }

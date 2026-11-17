@@ -39,7 +39,7 @@ export function AgentAvatar({
       sparkles: Sparkles,
     }[icon] ?? Bot;
   return (
-    <span className="mu-agent-avatar" data-icon={icon} aria-hidden="true">
+    <span className="yomni-agent-avatar" data-icon={icon} aria-hidden="true">
       <Icon size={16} />
     </span>
   );
@@ -51,10 +51,10 @@ export function AgentIdentity({
   className,
 }: AgentIdentityProps) {
   return (
-    <div className={cx("mu-agent-identity", className)}>
+    <div className={cx("yomni-agent-identity", className)}>
       <AgentAvatar icon={icon} />
       <strong>{name}</strong>
-      {role && <span className="mu-agent-role">{role}</span>}
+      {role && <span className="yomni-agent-role">{role}</span>}
     </div>
   );
 }
@@ -77,17 +77,17 @@ export function AgentTaskButton({
   return (
     <button
       type="button"
-      className="mu-agent-task"
+      className="yomni-agent-task"
       onClick={onClick}
       aria-label={label}
     >
       <AgentAvatar icon={icon} />
-      <span className="mu-agent-task-body">
-        <span className="mu-agent-task-heading">
+      <span className="yomni-agent-task-body">
+        <span className="yomni-agent-task-heading">
           <strong>{name}</strong>
           <span data-active={active || undefined}>{status}</span>
         </span>
-        {preview && <span className="mu-agent-task-preview">{preview}</span>}
+        {preview && <span className="yomni-agent-task-preview">{preview}</span>}
       </span>
       <ChevronRight size={14} aria-hidden="true" />
     </button>

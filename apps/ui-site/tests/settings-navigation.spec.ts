@@ -14,7 +14,7 @@ async function stableSelection(page: Page) {
       page
         .locator('[data-sidebar-item][aria-current="page"]')
         .evaluate((button) => {
-          const active = button.querySelector(".mu-animated-sidebar-active");
+          const active = button.querySelector(".yomni-animated-sidebar-active");
           if (!active) return false;
           const a = active.getBoundingClientRect(),
             b = button.getBoundingClientRect();
@@ -152,7 +152,7 @@ test("custom categories survive rename, disabled plugins and new pages; reset pr
   await expect
     .poll(() =>
       page
-        .locator(".mu-popover-morph:popover-open")
+        .locator(".yomni-popover-morph:popover-open")
         .evaluate((element) => getComputedStyle(element).clipPath),
     )
     .toBe("none");
@@ -371,7 +371,7 @@ test("deletes default and fallback categories, preserving pages across reload an
   }
   await expect(page.locator("[data-sidebar-item]")).toHaveCount(7);
   await expect(
-    group(page, "ungrouped").locator(".mu-animated-sidebar-group-heading"),
+    group(page, "ungrouped").locator(".yomni-animated-sidebar-group-heading"),
   ).toHaveCount(0);
   await page.reload();
   await expect(page.locator("[data-sidebar-item]")).toHaveCount(7);

@@ -66,7 +66,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
           style={
             {
               ...pierreThemeVariables,
-              background: "var(--mu-page)",
+              background: "var(--yomni-page)",
             } as React.CSSProperties
           }
         />
@@ -82,7 +82,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
           ).map((contents, index) => (
             <File
               key={index}
-              style={{ ...pierreThemeVariables, background: "var(--mu-page)" }}
+              style={{ ...pierreThemeVariables, background: "var(--yomni-page)" }}
               file={{ name: file.path, contents, lang: "text" }}
               options={{
                 theme: options.theme,

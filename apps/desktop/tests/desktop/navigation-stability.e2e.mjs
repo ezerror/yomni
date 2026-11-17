@@ -85,7 +85,7 @@ async function observe(name, action) {
     const read = () => {
       const layout = document.querySelector(".application-layout");
       const rail = layout.querySelector(".activity-bar");
-      const sidebar = layout.querySelector(".mu-chat-app-sidebar");
+      const sidebar = layout.querySelector(".yomni-chat-app-sidebar");
       const visible = (node) =>
         !!node &&
         getComputedStyle(node).visibility !== "hidden" &&

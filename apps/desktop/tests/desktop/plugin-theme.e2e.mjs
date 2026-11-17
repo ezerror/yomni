@@ -96,7 +96,7 @@ try {
     }, mode);
   const dark = await guest.evaluate(() =>
     getComputedStyle(document.querySelector(".terminal-settings-ui"))
-      .getPropertyValue("--mu-page")
+      .getPropertyValue("--yomni-page")
       .trim(),
   );
   await setMode("light");
@@ -111,7 +111,7 @@ try {
     .toBe("light");
   const light = await guest.evaluate(() =>
     getComputedStyle(document.querySelector(".terminal-settings-ui"))
-      .getPropertyValue("--mu-page")
+      .getPropertyValue("--yomni-page")
       .trim(),
   );
   await setMode("dark");

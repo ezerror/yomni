@@ -51,7 +51,7 @@ function App() {
       style={
         {
           height: "100%",
-          "--mu-font": '"Segoe UI", sans-serif',
+          "--yomni-font": '"Segoe UI", sans-serif',
         } as React.CSSProperties
       }
     >

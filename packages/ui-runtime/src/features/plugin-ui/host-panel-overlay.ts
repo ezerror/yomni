@@ -32,7 +32,7 @@ export function createHostPanelOverlay(source: ShadowRoot) {
   portal.style.cssText = "position:absolute;inset:0;pointer-events:none";
   const interactionStyle = document.createElement("style");
   interactionStyle.textContent =
-    ".mu-dialog,.mu-dialog-overlay,.mu-menu-surface{pointer-events:auto}" +
+    ".yomni-dialog,.yomni-dialog-overlay,.yomni-menu-surface{pointer-events:auto}" +
     tooltipCss +
     focusRingReset;
   const sync = () => {

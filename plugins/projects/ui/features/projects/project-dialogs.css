@@ -1,5 +1,5 @@
-.mu-dialog.project-create-dialog,
-.mu-dialog.project-name-dialog {
+.yomni-dialog.project-create-dialog,
+.yomni-dialog.project-name-dialog {
   width: min(480px, calc(100vw - 32px));
   min-width: 0;
 }
@@ -10,33 +10,33 @@
   margin: 0;
   min-width: 0;
 }
-.mu-dialog.project-create-dialog.ssh-connections-dialog {
+.yomni-dialog.project-create-dialog.ssh-connections-dialog {
   width: min(640px, calc(100vw - 32px));
 }
-.mu-dialog.project-name-dialog {
+.yomni-dialog.project-name-dialog {
   width: min(380px, calc(100vw - 32px));
 }
-.mu-dialog.project-flow-dialog .mu-dialog-header {
+.yomni-dialog.project-flow-dialog .yomni-dialog-header {
   border: 0;
   padding: 22px 24px 12px;
   gap: 0;
 }
-.mu-dialog.project-flow-dialog .mu-dialog-icon {
+.yomni-dialog.project-flow-dialog .yomni-dialog-icon {
   display: none;
 }
-.mu-dialog.project-flow-dialog .mu-dialog-heading h2 {
+.yomni-dialog.project-flow-dialog .yomni-dialog-heading h2 {
   font-size: 16px;
   line-height: 22px;
   font-weight: 600;
 }
-.mu-dialog.project-flow-dialog .mu-dialog-body {
+.yomni-dialog.project-flow-dialog .yomni-dialog-body {
   padding: 12px 24px 20px;
 }
-.mu-dialog.project-flow-dialog .mu-dialog-footer {
+.yomni-dialog.project-flow-dialog .yomni-dialog-footer {
   border: 0;
   padding: 0 24px 20px;
 }
-.mu-dialog.project-method-dialog .mu-dialog-body {
+.yomni-dialog.project-method-dialog .yomni-dialog-body {
   padding: 6px 16px 16px;
 }
 .project-type-options {
@@ -44,7 +44,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.mu-dialog.project-method-dialog .project-type-options .project-type-option {
+.yomni-dialog.project-method-dialog .project-type-options .project-type-option {
   width: 100%;
   min-height: 84px;
   height: auto;
@@ -53,22 +53,22 @@
   padding: 14px;
   text-align: left;
   background: transparent;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 8px;
   box-shadow: none;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
-.mu-dialog.project-method-dialog
+.yomni-dialog.project-method-dialog
   .project-type-options
   .project-type-option:hover,
-.mu-dialog.project-method-dialog
+.yomni-dialog.project-method-dialog
   .project-type-options
   .project-type-option:focus-visible {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .project-type-option > svg {
   flex-shrink: 0;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   stroke-width: 1.5;
 }
 .project-method-label {
@@ -86,7 +86,7 @@
   font-weight: 500;
 }
 .project-method-label > span {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
   line-height: 17px;
 }
@@ -96,14 +96,14 @@
   gap: 8px;
   min-width: 0;
 }
-.project-folder-field > .mu-field {
+.project-folder-field > .yomni-field {
   flex: 1;
   min-width: 0;
 }
-.project-folder-field > .mu-button {
+.project-folder-field > .yomni-button {
   flex-shrink: 0;
 }
-.project-folder-field .mu-input {
+.project-folder-field .yomni-input {
   text-overflow: ellipsis;
 }
 .project-dialog-back {
@@ -116,11 +116,11 @@
   gap: 10px;
   min-width: 0;
 }
-.project-identity-field > .mu-field {
+.project-identity-field > .yomni-field {
   flex: 1;
   min-width: 0;
 }
-.project-identity-field .mu-appearance-trigger {
+.project-identity-field .yomni-appearance-trigger {
   width: 28px;
   height: 28px;
   min-width: 28px;
@@ -131,7 +131,7 @@
   .project-type-options {
     grid-template-columns: 1fr;
   }
-  .mu-dialog.project-method-dialog .project-type-options .project-type-option {
+  .yomni-dialog.project-method-dialog .project-type-options .project-type-option {
     min-height: 54px;
     padding: 10px 12px;
   }

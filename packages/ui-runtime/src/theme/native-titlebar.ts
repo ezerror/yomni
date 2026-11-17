@@ -24,8 +24,8 @@ export function nativeTitlebarColors(
   };
   try {
     paint(page);
-    const color = paint(`var(--mu-chrome-under, ${page})`);
-    const symbolColor = paint(`var(--mu-chrome-muted, ${ink})`);
+    const color = paint(`var(--yomni-chrome-under, ${page})`);
+    const symbolColor = paint(`var(--yomni-chrome-muted, ${ink})`);
     const dim = (base: string) => {
       paint(base);
       let result = base;

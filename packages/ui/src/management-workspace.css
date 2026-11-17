@@ -1,179 +1,179 @@
-.mu-management-workspace {
-  --mu-management-width: var(--mu-settings-content-width, 896px);
-  --mu-management-inset: 24px;
+.yomni-management-workspace {
+  --yomni-management-width: var(--yomni-settings-content-width, 896px);
+  --yomni-management-inset: 24px;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
   min-width: 0;
 }
-.mu-management-collection {
-  --mu-management-width: var(--mu-settings-wide-width, 1120px);
-  --mu-management-inset: 32px;
+.yomni-management-collection {
+  --yomni-management-width: var(--yomni-settings-wide-width, 1120px);
+  --yomni-management-inset: 32px;
 }
-.mu-management-collection > .mu-management-content {
+.yomni-management-collection > .yomni-management-content {
   padding-top: 28px;
   padding-bottom: 48px;
   overflow: auto;
 }
-.mu-management-collection .mu-management-header {
+.yomni-management-collection .yomni-management-header {
   margin-bottom: 24px;
   border: 0;
   background: transparent;
 }
-.mu-management-collection .mu-management-header-content {
+.yomni-management-collection .yomni-management-header-content {
   padding: 0;
   min-height: 32px;
   align-items: center;
 }
-.mu-management-collection .mu-management-header h1 {
+.yomni-management-collection .yomni-management-header h1 {
   font-size: 18px;
   font-weight: 500;
 }
-.mu-management-collection
-  .mu-management-header
-  .mu-button:not(.mu-icon-button) {
+.yomni-management-collection
+  .yomni-management-header
+  .yomni-button:not(.yomni-icon-button) {
   min-height: 32px;
   padding: 5px 10px;
   font-size: 12px;
 }
-.mu-management-collection .mu-tabs > .mu-tabs-nav {
+.yomni-management-collection .yomni-tabs > .yomni-tabs-nav {
   margin-bottom: 22px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
-.mu-management-collection .mu-tabs-list {
+.yomni-management-collection .yomni-tabs-list {
   gap: 20px;
 }
-.mu-management-collection .mu-tabs-trigger {
+.yomni-management-collection .yomni-tabs-trigger {
   min-height: 40px;
   font-size: 13px;
 }
-.mu-management-collection .mu-collection-toolbar-split {
+.yomni-management-collection .yomni-collection-toolbar-split {
   flex: none;
   margin-bottom: 26px;
 }
-.mu-collection-toolbar-split .mu-collection-search {
+.yomni-collection-toolbar-split .yomni-collection-search {
   flex: 0 1 320px;
   min-width: min(180px, 100%);
 }
-.mu-collection-toolbar-split .mu-collection-actions {
+.yomni-collection-toolbar-split .yomni-collection-actions {
   margin-left: auto;
   align-items: center;
 }
-.mu-collection-toolbar-split .mu-input-shell {
+.yomni-collection-toolbar-split .yomni-input-shell {
   min-height: 32px;
   height: 32px;
 }
-.mu-collection-toolbar-split input.mu-input {
+.yomni-collection-toolbar-split input.yomni-input {
   min-height: 0;
   height: 30px;
   font-size: 12px;
 }
-.mu-collection-toolbar-split .mu-button {
+.yomni-collection-toolbar-split .yomni-button {
   min-height: 30px;
 }
-.mu-collection-scope {
+.yomni-collection-scope {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
 }
-.mu-collection-scope > span {
-  color: var(--mu-muted);
+.yomni-collection-scope > span {
+  color: var(--yomni-muted);
   font-size: 12px;
   white-space: nowrap;
 }
-.mu-collection-scope .mu-select-trigger {
+.yomni-collection-scope .yomni-select-trigger {
   min-width: 138px;
   max-width: 220px;
   min-height: 32px;
   font-size: 12px;
 }
-.mu-collection-state.mu-collection-state-outlined,
-.mu-collection-state.mu-collection-state-outlined.mu-collection-state-fill {
-  border: 1px dashed var(--mu-line);
+.yomni-collection-state.yomni-collection-state-outlined,
+.yomni-collection-state.yomni-collection-state-outlined.yomni-collection-state-fill {
+  border: 1px dashed var(--yomni-line);
   border-radius: 12px;
   min-height: 300px;
   padding: 48px 20px;
   gap: 18px;
 }
-.mu-collection-state.mu-collection-state-outlined strong {
+.yomni-collection-state.yomni-collection-state-outlined strong {
   font-size: 15px;
   font-weight: 500;
 }
-.mu-collection-state.mu-collection-state-outlined .mu-button-primary {
-  background: var(--mu-ink);
-  border-color: var(--mu-ink);
-  color: var(--mu-page);
+.yomni-collection-state.yomni-collection-state-outlined .yomni-button-primary {
+  background: var(--yomni-ink);
+  border-color: var(--yomni-ink);
+  color: var(--yomni-page);
 }
-.mu-collection-state.mu-collection-state-outlined
-  .mu-button-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mu-ink) 88%, var(--mu-page));
-  color: var(--mu-page);
+.yomni-collection-state.yomni-collection-state-outlined
+  .yomni-button-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--yomni-ink) 88%, var(--yomni-page));
+  color: var(--yomni-page);
 }
-.mu-collection-state-outlined .mu-collection-state-icon {
+.yomni-collection-state-outlined .yomni-collection-state-icon {
   width: 36px;
   height: 36px;
 }
-.mu-management-collection .mu-dialog-inline.mu-dialog-form {
+.yomni-management-collection .yomni-dialog-inline.yomni-dialog-form {
   flex-shrink: 0;
   width: 100%;
   max-height: none;
   border-radius: 12px;
   box-shadow: none;
 }
-.mu-management-header {
+.yomni-management-header {
   flex: none;
-  background: var(--mu-page);
-  border-bottom: 1px solid var(--mu-line);
+  background: var(--yomni-page);
+  border-bottom: 1px solid var(--yomni-line);
 }
-.mu-management-header-content {
+.yomni-management-header-content {
   box-sizing: border-box;
   width: 100%;
   max-width: var(
-    --mu-management-width,
-    var(--mu-settings-content-width, 896px)
+    --yomni-management-width,
+    var(--yomni-settings-content-width, 896px)
   );
   min-height: 56px;
   display: flex;
   align-items: center;
   gap: 24px;
   margin-inline: auto;
-  padding-inline: var(--mu-management-inset, 24px);
+  padding-inline: var(--yomni-management-inset, 24px);
 }
-.mu-management-header h1 {
+.yomni-management-header h1 {
   flex: none;
   margin: 0;
   font-size: 16px;
   font-weight: 600;
   line-height: 1.5;
 }
-.mu-management-header-actions {
+.yomni-management-header-actions {
   margin-left: auto;
   display: flex;
   align-items: center;
   flex: none;
   gap: 8px;
 }
-.mu-management-content {
+.yomni-management-content {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--mu-management-width);
+  max-width: var(--yomni-management-width);
   margin-inline: auto;
-  padding: 24px var(--mu-management-inset) 32px;
+  padding: 24px var(--yomni-management-inset) 32px;
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
   min-width: 0;
 }
-.mu-management-canvas > .mu-management-header > .mu-management-header-content {
+.yomni-management-canvas > .yomni-management-header > .yomni-management-header-content {
   max-width: none;
   min-height: 44px;
   gap: 12px;
   padding: 6px 12px;
 }
-.mu-management-canvas > .mu-management-header h1 {
+.yomni-management-canvas > .yomni-management-header h1 {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -182,200 +182,200 @@
   font-size: 13px;
   font-weight: 500;
 }
-.mu-management-canvas > .mu-management-content {
+.yomni-management-canvas > .yomni-management-content {
   max-width: none;
   padding: 0;
   overflow: hidden;
 }
-.mu-management-workspace .mu-button,
-.mu-management-header .mu-button {
+.yomni-management-workspace .yomni-button,
+.yomni-management-header .yomni-button {
   min-height: 28px;
   padding: 4px 9px;
   border-radius: 6px;
   font-size: 12px;
 }
-.mu-management-workspace .mu-icon-button,
-.mu-management-header .mu-icon-button {
+.yomni-management-workspace .yomni-icon-button,
+.yomni-management-header .yomni-icon-button {
   width: 26px;
   height: 26px;
   min-height: 26px;
   padding: 0;
 }
-.mu-collection-detail-layout {
-  container: mu-collection-detail / inline-size;
+.yomni-collection-detail-layout {
+  container: yomni-collection-detail / inline-size;
   min-width: 0;
 }
-.mu-collection-detail-body {
+.yomni-collection-detail-body {
   display: grid;
   align-items: start;
   min-width: 0;
 }
-.mu-collection-detail-body.has-detail {
+.yomni-collection-detail-body.has-detail {
   grid-template-columns: minmax(0, 1fr) 320px;
   gap: 20px;
 }
-.mu-collection-detail-list,
-.mu-collection-detail-pane {
+.yomni-collection-detail-list,
+.yomni-collection-detail-pane {
   min-width: 0;
 }
-.mu-collection-detail-pane {
+.yomni-collection-detail-pane {
   padding-left: 20px;
-  border-left: 1px solid var(--mu-line);
+  border-left: 1px solid var(--yomni-line);
 }
-.mu-collection-detail-pane .mu-collection-detail-back {
+.yomni-collection-detail-pane .yomni-collection-detail-back {
   display: none;
 }
-@container mu-collection-detail (max-width: 740px) {
-  .mu-collection-detail-body.has-detail {
+@container yomni-collection-detail (max-width: 740px) {
+  .yomni-collection-detail-body.has-detail {
     grid-template-columns: minmax(0, 1fr);
   }
-  .mu-collection-detail-body.has-detail > .mu-collection-detail-list {
+  .yomni-collection-detail-body.has-detail > .yomni-collection-detail-list {
     display: none;
   }
-  .mu-collection-detail-pane {
+  .yomni-collection-detail-pane {
     padding: 0;
     border: 0;
   }
-  .mu-collection-detail-pane .mu-collection-detail-back {
+  .yomni-collection-detail-pane .yomni-collection-detail-back {
     display: inline-flex;
   }
-  .mu-collection-detail-pane .mu-collection-detail-close {
+  .yomni-collection-detail-pane .yomni-collection-detail-close {
     display: none;
   }
 }
-.mu-dialog.mu-dialog-form {
+.yomni-dialog.yomni-dialog-form {
   width: min(600px, calc(100vw - 32px));
   max-height: min(800px, calc(100dvh - 32px));
   border-radius: 10px;
 }
-.mu-dialog-inline.mu-dialog-form {
+.yomni-dialog-inline.yomni-dialog-form {
   width: 100%;
   max-height: none;
 }
-.mu-dialog-form .mu-dialog-header {
+.yomni-dialog-form .yomni-dialog-header {
   padding: 16px 20px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
 }
-.mu-dialog-form .mu-dialog-body {
+.yomni-dialog-form .yomni-dialog-body {
   padding: 16px 20px;
 }
-.mu-dialog-form .mu-dialog-footer {
+.yomni-dialog-form .yomni-dialog-footer {
   padding: 12px 20px;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
-.mu-dialog-form .mu-dialog-section {
+.yomni-dialog-form .yomni-dialog-section {
   padding: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
 }
-.mu-dialog-form .mu-dialog-section + .mu-dialog-section {
+.yomni-dialog-form .yomni-dialog-section + .yomni-dialog-section {
   padding-top: 16px;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
-.mu-dialog-form .mu-dialog-section-heading {
+.yomni-dialog-form .yomni-dialog-section-heading {
   margin-bottom: 12px;
 }
-.mu-dialog-form .mu-dialog-section-heading h3 {
+.yomni-dialog-form .yomni-dialog-section-heading h3 {
   font-size: 12px;
   font-weight: 500;
 }
-.mu-dialog-form-grid {
+.yomni-dialog-form-grid {
   display: grid;
   align-items: start;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   min-width: 0;
 }
-.mu-dialog-form .mu-input-shell {
+.yomni-dialog-form .yomni-input-shell {
   min-height: 30px;
   height: 30px;
 }
-.mu-dialog-form input.mu-input {
+.yomni-dialog-form input.yomni-input {
   min-height: 28px;
   height: 28px;
   padding-block: 4px;
   font-size: 12px;
 }
-.mu-dialog-form textarea.mu-input {
+.yomni-dialog-form textarea.yomni-input {
   min-height: 80px;
   height: auto;
   font-size: 12px;
   line-height: 1.65;
 }
-.mu-dialog-form .mu-choice-field[data-size="small"] .mu-choice-trigger {
+.yomni-dialog-form .yomni-choice-field[data-size="small"] .yomni-choice-trigger {
   min-height: 30px;
   height: 30px;
 }
-.mu-dialog-form .mu-field,
-.mu-dialog-form-grid > * {
+.yomni-dialog-form .yomni-field,
+.yomni-dialog-form-grid > * {
   min-width: 0;
 }
-.mu-dialog.mu-dialog-form .mu-button,
-.mu-dialog.mu-dialog-form .mu-dialog-footer .mu-button {
+.yomni-dialog.yomni-dialog-form .yomni-button,
+.yomni-dialog.yomni-dialog-form .yomni-dialog-footer .yomni-button {
   min-height: 28px;
   padding: 4px 10px;
   border-radius: 6px;
   font-size: 12px;
 }
-.mu-dialog.mu-dialog-form .mu-dialog-footer .mu-button-primary {
-  background: var(--mu-accent);
-  border-color: var(--mu-accent);
-  color: var(--mu-accent-ink, #fff);
+.yomni-dialog.yomni-dialog-form .yomni-dialog-footer .yomni-button-primary {
+  background: var(--yomni-accent);
+  border-color: var(--yomni-accent);
+  color: var(--yomni-accent-ink, #fff);
 }
-.mu-dialog.mu-dialog-form
-  .mu-dialog-footer
-  .mu-button-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--mu-accent) 90%, var(--mu-ink));
-  color: var(--mu-accent-ink, #fff);
+.yomni-dialog.yomni-dialog-form
+  .yomni-dialog-footer
+  .yomni-button-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--yomni-accent) 90%, var(--yomni-ink));
+  color: var(--yomni-accent-ink, #fff);
 }
-.mu-collection-state.mu-collection-state-fill {
+.yomni-collection-state.yomni-collection-state-fill {
   min-height: min(340px, 45dvh);
   align-content: center;
   gap: 12px;
 }
-.mu-collection-state-icon {
+.yomni-collection-state-icon {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
-.mu-collection-state-icon svg {
+.yomni-collection-state-icon svg {
   width: 28px;
   height: 28px;
 }
-.mu-collection-state-fill strong {
+.yomni-collection-state-fill strong {
   font-size: 13px;
   font-weight: 500;
 }
-.mu-menu-popover.mu-menu-compact {
+.yomni-menu-popover.yomni-menu-compact {
   min-width: 148px;
   border-radius: 8px;
 }
 @media (max-width: 640px) {
-  .mu-management-workspace {
-    --mu-management-inset: 14px;
+  .yomni-management-workspace {
+    --yomni-management-inset: 14px;
   }
-  .mu-management-header-content {
+  .yomni-management-header-content {
     gap: 12px;
-    padding-inline: var(--mu-management-inset, 14px);
+    padding-inline: var(--yomni-management-inset, 14px);
   }
-  .mu-management-content {
+  .yomni-management-content {
     padding-top: 18px;
   }
-  .mu-dialog.mu-dialog-form {
+  .yomni-dialog.yomni-dialog-form {
     width: calc(100vw - 24px);
     max-height: calc(100dvh - 24px);
   }
-  .mu-dialog-form .mu-dialog-header,
-  .mu-dialog-form .mu-dialog-body,
-  .mu-dialog-form .mu-dialog-footer {
+  .yomni-dialog-form .yomni-dialog-header,
+  .yomni-dialog-form .yomni-dialog-body,
+  .yomni-dialog-form .yomni-dialog-footer {
     padding: 14px 16px;
   }
 }
 @media (max-width: 520px) {
-  .mu-dialog-form-grid {
+  .yomni-dialog-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

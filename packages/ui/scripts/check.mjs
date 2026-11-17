@@ -43,12 +43,14 @@ const html = renderToString(createElement(UiProvider, null,
   createElement(TokenActivity, { days: [], endDate: "2026-09-23" }),
 ));
 for (const phrase of ["Continue", "Address", "Engine", "Settings", "Token 活动"]) assert.ok(html.includes(phrase), `missing SSR content: ${phrase}`);
+assert.ok(html.includes("yomni-scope") && html.includes("yomni-button") && html.includes("--yomni-accent"), "public markup and theme variables must use the Yomni namespace");
+assert.ok(!/(?<![A-Za-z0-9])mu-/.test(html), "public markup must not emit the retired UI namespace");
 assert.ok((await readFile("dist/styles.css", "utf8")).includes("@import"));
 const activityStyles = await readFile("src/styles.css", "utf8");
 for (const level of [0, 1, 2, 3, 4]) {
-  assert.ok(activityStyles.includes(`background:var(--mu-token-level-${level})`), `activity level ${level} must use theme color`);
+  assert.ok(activityStyles.includes(`background:var(--yomni-token-level-${level})`), `activity level ${level} must use theme color`);
 }
-assert.ok(activityStyles.includes("--mu-token-level-4:var(--mu-accent)"), "activity scale must follow theme accent");
+assert.ok(activityStyles.includes("--yomni-token-level-4:var(--yomni-accent)"), "activity scale must follow theme accent");
 console.log(`PASS: ${catalog.length} catalog entries, independent exports, SSR render.`);
 
 function ReadContext() {

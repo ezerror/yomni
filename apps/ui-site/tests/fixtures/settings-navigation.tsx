@@ -86,7 +86,7 @@ function Fixture() {
         </div>
         <Surface>
           <UiProvider
-            className="desktop-settings-ui mu-settings-codex"
+            className="desktop-settings-ui yomni-settings-codex"
             theme={theme}
             locale={locale === "en" ? "en" : "zh-CN"}
             density="compact"

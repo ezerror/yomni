@@ -16,7 +16,7 @@ const result = await build({
     function App() {
       const [anchor,setAnchor] = useState(null);
       window.actions ??=[];
-      return <div className="mu-scope">
+      return <div className="yomni-scope">
         <Menu className="sidebar-menu" label="Sidebar actions" items={[{label:"重命名"}]}><span>Sidebar</span></Menu>
         <button id="file-more" onClick={e=>setAnchor(e.currentTarget)} onContextMenu={e=>{e.preventDefault();setAnchor({x:e.clientX,y:e.clientY})}}>File actions</button>
         {anchor && <FileActionsMenu anchor={anchor} zh hasEntry onClose={()=>setAnchor(null)}
@@ -53,16 +53,16 @@ try {
   });
   await page.addStyleTag({
     content:
-      ":root{--mu-page:#fff;--mu-line:#ddd;--mu-soft:#f4f4f4;--mu-ink:#222;--mu-muted:#777} .sidebar-menu{width:200px;height:40px} #file-more{position:absolute;right:20px;top:80px}",
+      ":root{--yomni-page:#fff;--yomni-line:#ddd;--yomni-soft:#f4f4f4;--yomni-ink:#222;--yomni-muted:#777} .sidebar-menu{width:200px;height:40px} #file-more{position:absolute;right:20px;top:80px}",
   });
   await page.addScriptTag({ content: result.outputFiles[0].text });
   const appearance = async () =>
     page
-      .locator(".mu-menu-popover")
+      .locator(".yomni-menu-popover")
       .last()
       .evaluate((el) => {
         const style = getComputedStyle(el),
-          item = getComputedStyle(el.querySelector(".mu-menu-item"));
+          item = getComputedStyle(el.querySelector(".yomni-menu-item"));
         return {
           radius: style.borderRadius,
           shadow: style.boxShadow,
@@ -76,7 +76,7 @@ try {
   await expect(page.getByRole("menu")).toHaveCount(0);
   await page.locator("#file-more").click();
   await expect(page.getByRole("menu", { name: "文件操作" })).toBeVisible();
-  await expect(page.locator(".mu-menu-popover").last()).toHaveCSS(
+  await expect(page.locator(".yomni-menu-popover").last()).toHaveCSS(
     "clip-path",
     "none",
   );
@@ -88,7 +88,7 @@ try {
   await page.getByRole("menuitem", { name: "新建文件", exact: true }).click();
   expect(await page.evaluate(() => window.actions)).toEqual(["file"]);
   await page.locator("#file-more").click({ button: "right" });
-  await expect(page.locator(".mu-menu-context")).toBeVisible();
+  await expect(page.locator(".yomni-menu-context")).toBeVisible();
   expect((await appearance()).radius).toBe("7px");
   await page.getByRole("menuitem", { name: "删除", exact: true }).click();
   expect(await page.evaluate(() => window.actions)).toEqual(["file", "delete"]);
@@ -155,7 +155,7 @@ try {
   });
   await actual.goto("http://actual-menu.test/index.html");
   await actual.locator(".tree-row").first().hover();
-  await actual.locator(".tree-row .mu-menu-trigger").first().click();
+  await actual.locator(".tree-row .yomni-menu-trigger").first().click();
   await expect(actual.getByRole("menu", { name: /文件操作/ })).toBeVisible();
   await actual.keyboard.press("Escape");
   await actual.locator(".open-trigger").click();

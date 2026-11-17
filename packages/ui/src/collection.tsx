@@ -28,14 +28,14 @@ export function CollectionToolbar({
   return (
     <div
       className={cx(
-        "mu-collection-toolbar",
-        `mu-collection-toolbar-${layout}`,
+        "yomni-collection-toolbar",
+        `yomni-collection-toolbar-${layout}`,
         className,
       )}
     >
-      <div className="mu-collection-search">{search}</div>
-      {filters && <div className="mu-collection-filters">{filters}</div>}
-      {actions && <div className="mu-collection-actions">{actions}</div>}
+      <div className="yomni-collection-search">{search}</div>
+      {filters && <div className="yomni-collection-filters">{filters}</div>}
+      {actions && <div className="yomni-collection-actions">{actions}</div>}
     </div>
   );
 }
@@ -67,33 +67,33 @@ export function CatalogCard({
   className,
 }: CatalogCardProps) {
   return (
-    <Card className={cx("mu-catalog-card", className)}>
+    <Card className={cx("yomni-catalog-card", className)}>
       <button
         type="button"
-        className="mu-catalog-card-open"
+        className="yomni-catalog-card-open"
         onClick={onOpen}
         aria-label={title}
       >
         {preview && (
           <img
-            className="mu-catalog-card-preview"
+            className="yomni-catalog-card-preview"
             src={preview.src}
             alt={preview.alt}
             loading="lazy"
           />
         )}
         <CardHeader>
-          <span className="mu-catalog-card-icon" aria-hidden="true">
+          <span className="yomni-catalog-card-icon" aria-hidden="true">
             {icon}
           </span>
           <CardTitle>{title}</CardTitle>
-          {badge && <span className="mu-catalog-card-badge">{badge}</span>}
+          {badge && <span className="yomni-catalog-card-badge">{badge}</span>}
         </CardHeader>
         {description && <CardDescription>{description}</CardDescription>}
       </button>
       {children}
       <CardFooter>
-        <span className="mu-catalog-card-metadata">{metadata}</span>
+        <span className="yomni-catalog-card-metadata">{metadata}</span>
         {action}
       </CardFooter>
     </Card>

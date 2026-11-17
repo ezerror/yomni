@@ -383,7 +383,7 @@ function AgentSettings() {
       theme={snapshot?.theme?.mode ?? "system"}
       accent={snapshot?.theme?.accent}
       density="compact"
-      className="agent-settings-ui mu-settings-codex"
+      className="agent-settings-ui yomni-settings-codex"
       locale={locale.startsWith("zh") ? "zh-CN" : "en"}
       style={Object.fromEntries(
         Object.entries(snapshot?.theme?.colors ?? {})
@@ -398,7 +398,7 @@ function AgentSettings() {
               "soft",
             ].includes(key),
           )
-          .map(([key, value]) => [`--mu-${key}`, value]),
+          .map(([key, value]) => [`--yomni-${key}`, value]),
       )}
     >
       {editing && profile ? (
@@ -483,7 +483,7 @@ function AgentSettings() {
             description={t("Give it a clear identity so you know whom to ask.")}
           >
             <div
-              className="mu-editor-icon-choices"
+              className="yomni-editor-icon-choices"
               role="group"
               aria-label={t("Agent icon")}
             >
@@ -547,7 +547,7 @@ function AgentSettings() {
               )}
               onChange={(e) => patch({ prompt: e.target.value })}
             />
-            <p className="mu-editor-hint">
+            <p className="yomni-editor-hint">
               {profile.prompt.length.toLocaleString()}
               {t(
                 "/ 32,000 characters. Project rules and host permissions still apply.",
@@ -668,7 +668,7 @@ function AgentSettings() {
                 onValueChange={(tools) => patch({ tools })}
               />
             )}
-            <p className="mu-editor-hint">
+            <p className="yomni-editor-hint">
               {t(
                 "Tool scope limits capabilities without bypassing approval. Only host-run API models are supported.",
               )}
@@ -688,7 +688,7 @@ function AgentSettings() {
                 options={members}
                 onValueChange={(members) => patch({ members })}
               />
-              <p className="mu-editor-hint">
+              <p className="yomni-editor-hint">
                 {t(
                   "Up to four child tasks run at once. Members share the project directory; define file ownership in their instructions.",
                 )}
@@ -701,7 +701,7 @@ function AgentSettings() {
               "Leave blank for no cumulative limits. Optional limits apply to steps, duration or total input and output tokens across turns. Configuration is fixed when a conversation starts.",
             )}
           >
-            <div className="mu-editor-three-columns">
+            <div className="yomni-editor-three-columns">
               <Input
                 label={t("Maximum steps")}
                 type="number"
@@ -741,7 +741,7 @@ function AgentSettings() {
               "Project overrides affect this project only. Other projects use the personal configuration.",
             )}
           >
-            <div className="mu-editor-note">
+            <div className="yomni-editor-note">
               <Folder size={15} />
               {editing.scope === "project"
                 ? t("Project override")
@@ -764,7 +764,7 @@ function AgentSettings() {
                     : t("Remove project override")}
                 </Button>
                 {dirty && (
-                  <p className="mu-editor-hint">
+                  <p className="yomni-editor-hint">
                     {t("Save changes before changing the scope.")}
                   </p>
                 )}
@@ -842,12 +842,12 @@ function AgentSettings() {
         >
           {errorNotice}
           {notice && (
-            <p className="mu-editor-hint" role="status">
+            <p className="yomni-editor-hint" role="status">
               <Check size={12} /> {t(notice)}
             </p>
           )}
           {!state ? (
-            <div className="mu-records-empty" role="status">
+            <div className="yomni-records-empty" role="status">
               {busy ? t("Loading agents…") : t("Could not load agents. Retry.")}
             </div>
           ) : (
@@ -874,7 +874,7 @@ function AgentSettings() {
                   />
                 ))
               ) : (
-                <div className="mu-records-empty">
+                <div className="yomni-records-empty">
                   {query
                     ? t("No matching agents. Try another search.")
                     : filter === "archived"
@@ -918,7 +918,7 @@ function AgentSettings() {
           </>
         }
       >
-        <p className="mu-editor-hint">
+        <p className="yomni-editor-hint">
           {t("Existing conversations keep their original configuration.")}
         </p>
       </Dialog>
@@ -968,7 +968,7 @@ function AgentSettings() {
           </>
         }
       >
-        <p className="mu-editor-hint">
+        <p className="yomni-editor-hint">
           {t("You can undo this action in settings.")}
         </p>
       </Dialog>

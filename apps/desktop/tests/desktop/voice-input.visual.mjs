@@ -83,8 +83,8 @@ const sheets = await Promise.all(
   ].map((path) => readFile(path, "utf8")),
 );
 const html = `<html><meta charset="utf-8"><style>
-  :root{--surface:#fcfcfc;--surface-hover:#f1f1f1;--text:#252525;--text-muted:#6b6b6b;--border:#dedede;--accent:#444;--mu-card:#fcfcfc;--mu-ink:#252525;--mu-muted:#6b6b6b;--mu-line:#e9e9e9;--mu-control-radius:30px}
-  *{box-sizing:border-box}body{margin:0;padding:70px 24px;font-family:Arial,sans-serif;background:#fafafa}.composer{max-width:1100px;margin:auto;padding:12px;border-radius:30px}.mu-prompt-input-toolbar{min-height:44px}.mu-prompt-input-options{margin-left:auto}
+  :root{--surface:#fcfcfc;--surface-hover:#f1f1f1;--text:#252525;--text-muted:#6b6b6b;--border:#dedede;--accent:#444;--yomni-card:#fcfcfc;--yomni-ink:#252525;--yomni-muted:#6b6b6b;--yomni-line:#e9e9e9;--yomni-control-radius:30px}
+  *{box-sizing:border-box}body{margin:0;padding:70px 24px;font-family:Arial,sans-serif;background:#fafafa}.composer{max-width:1100px;margin:auto;padding:12px;border-radius:30px}.yomni-prompt-input-toolbar{min-height:44px}.yomni-prompt-input-options{margin-left:auto}
   ${sheets.join("\n")}</style><div id="root"></div><script>${bundle.outputFiles[0].text}</script></html>`;
 await writeFile(resolve(artifacts, "preview.html"), html);
 const browser = await chromium.launch({ channel: "msedge", headless: true });

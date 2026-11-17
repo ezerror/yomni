@@ -40,7 +40,7 @@ const paint = (element) => {
     disabled: element.disabled,
     background: style.backgroundColor,
     opacity: style.opacity,
-    thumb: getComputedStyle(element.querySelector(".mu-switch-thumb"))
+    thumb: getComputedStyle(element.querySelector(".yomni-switch-thumb"))
       .transform,
   };
 };
@@ -50,7 +50,7 @@ async function expectAccent(control) {
     .poll(() =>
       control.evaluate((element) => {
         const probe = document.createElement("span");
-        probe.style.background = "var(--mu-accent)";
+        probe.style.background = "var(--yomni-accent)";
         element.append(probe);
         const expected = getComputedStyle(probe).backgroundColor;
         probe.remove();
@@ -86,7 +86,7 @@ try {
     ),
   );
   const targetName = raw.locales?.["zh-CN"]?.name ?? raw.title;
-  const cards = page.locator(".extension-list .mu-extension-catalog-item");
+  const cards = page.locator(".extension-list .yomni-extension-catalog-item");
   const targetCard = cards
     .filter({ has: page.locator("strong", { hasText: targetName }) })
     .first();
@@ -112,7 +112,7 @@ try {
         disabled: element.disabled,
         background: style.backgroundColor,
         opacity: style.opacity,
-        thumb: getComputedStyle(element.querySelector(".mu-switch-thumb"))
+        thumb: getComputedStyle(element.querySelector(".yomni-switch-thumb"))
           .transform,
       };
       sample.frames++;
@@ -142,10 +142,10 @@ try {
     "Toggling WebSearch leaves System prompts unchanged in every sampled frame",
   );
   await targetCard.press("Enter");
-  await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
-  await page.locator(".mu-extension-detail-header").scrollIntoViewIfNeeded();
+  await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
+  await page.locator(".yomni-extension-detail-header").scrollIntoViewIfNeeded();
   await expectAccent(
-    page.locator(".mu-extension-detail-header").getByRole("switch"),
+    page.locator(".yomni-extension-detail-header").getByRole("switch"),
   );
   await page.screenshot({ path: join(artifacts, "02-detail-light.png") });
   await page
@@ -159,10 +159,10 @@ try {
   await page.getByRole("menuitem", { name: /^(深色|Dark)$/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expectAccent(
-    page.locator(".mu-extension-detail-header").getByRole("switch"),
+    page.locator(".yomni-extension-detail-header").getByRole("switch"),
   );
   await page.screenshot({ path: join(artifacts, "03-detail-dark.png") });
-  await page.locator(".mu-extension-back").click();
+  await page.locator(".yomni-extension-back").click();
   await expectAccent(target);
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()

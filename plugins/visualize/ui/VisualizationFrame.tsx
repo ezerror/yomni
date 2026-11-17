@@ -35,8 +35,8 @@ function readTheme(source: Element): VisualizationTheme {
     "success",
     "font",
   ]) {
-    const value = style.getPropertyValue(`--mu-${name}`).trim();
-    if (value) tokens[`--mu-${name}`] = value;
+    const value = style.getPropertyValue(`--yomni-${name}`).trim();
+    if (value) tokens[`--yomni-${name}`] = value;
   }
   const appearance =
     style.colorScheme === "dark" ||

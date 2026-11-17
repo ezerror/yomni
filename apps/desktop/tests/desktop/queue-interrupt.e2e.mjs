@@ -117,7 +117,7 @@ try {
   await expect(page.locator(".queued-inputs")).toContainText(
     "Use this correction instead",
   );
-  await page.locator(".queued-inputs .mu-menu-trigger").click();
+  await page.locator(".queued-inputs .yomni-menu-trigger").click();
   await page
     .getByRole("menuitem", { name: "中断并执行此条", exact: true })
     .click();

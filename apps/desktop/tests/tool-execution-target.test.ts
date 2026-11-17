@@ -23,13 +23,13 @@ it.each([
         open: false,
       }),
     );
-    expect(html).toContain('class="mu-tool-execution-target"');
+    expect(html).toContain('class="yomni-tool-execution-target"');
     expect(html).toContain(
       renderToStaticMarkup(
         createElement(
           "strong",
           {
-            className: "mu-tool-execution-target",
+            className: "yomni-tool-execution-target",
             title: target,
           },
           createElement("span", null, target),
@@ -57,7 +57,7 @@ it("keeps an explicit tool target and lets the tool deliberately leave it blank"
     renderToStaticMarkup(
       createElement(ToolExecution, { ...props, target: " " }),
     ),
-  ).not.toContain('class="mu-tool-execution-target"');
+  ).not.toContain('class="yomni-tool-execution-target"');
 });
 
 it("avoids arbitrary input fields, inherited properties and structured values", () => {

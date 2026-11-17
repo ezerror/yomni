@@ -85,7 +85,7 @@ const appearance = async (locale, mode, width = 1180) => {
 };
 const sharedShell = async () => {
   await expect(page.locator(".application-layout")).toHaveCount(1);
-  await expect(page.locator(".mu-chat-app")).toHaveCount(1);
+  await expect(page.locator(".yomni-chat-app")).toHaveCount(1);
   const sidebar = page.locator(".app-sidebar");
   await expect(sidebar.locator(".app-sidebar-brand")).toHaveText("Yomni");
   await expect(
@@ -148,7 +148,7 @@ try {
       if (!document.querySelector(".application-layout")) audit.emptyFrames++;
       if (
         !document.querySelector(
-          ".mu-chat-app-main .content-slot, .mu-chat-app-main .assistant-plugin-content",
+          ".yomni-chat-app-main .content-slot, .yomni-chat-app-main .assistant-plugin-content",
         )
       )
         audit.emptyContentFrames++;
@@ -173,7 +173,7 @@ try {
   await selected("助理");
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await expect(
-    page.locator(".app-sidebar-work-scroll .mu-assistant-list"),
+    page.locator(".app-sidebar-work-scroll .yomni-assistant-list"),
   ).toBeVisible();
   await expect(page.locator(".project-picker:visible")).toHaveCount(0);
   const sidebar = await sharedShell();
@@ -190,11 +190,11 @@ try {
     .getByRole("button", { name: "个人档案", exact: true })
     .first()
     .click();
-  await expect(page.locator(".mu-assistant-profile")).toBeVisible();
+  await expect(page.locator(".yomni-assistant-profile")).toBeVisible();
   await sharedShell();
   await capture("assistant-profile");
   await sidebar.getByRole("button", { name: "新对话", exact: true }).click();
-  await expect(page.locator(".mu-assistant-profile:visible")).toHaveCount(0);
+  await expect(page.locator(".yomni-assistant-profile:visible")).toHaveCount(0);
   await expect(page.locator(".assistant-plugin-native")).toBeVisible();
   await sidebar.locator(".account-menu button[aria-haspopup]").first().click();
   await expect(
@@ -213,13 +213,13 @@ try {
     await switcher().getByRole("tab", { name: "编程", exact: true }).click();
     await expect(page.locator(".project-picker").first()).toBeVisible();
     await switcher().getByRole("tab", { name: "助理", exact: true }).click();
-    await expect(page.locator(".mu-assistant-list")).toBeVisible();
+    await expect(page.locator(".yomni-assistant-list")).toBeVisible();
   }
   for (let round = 0; round < 4; round++) {
     await switcher().getByRole("tab", { name: "编程", exact: true }).click();
     await switcher().getByRole("tab", { name: "助理", exact: true }).click();
   }
-  await expect(page.locator(".mu-assistant-list")).toBeVisible();
+  await expect(page.locator(".yomni-assistant-list")).toBeVisible();
   result.transition = await page.evaluate(() => {
     const audit = globalThis.__modeTransitionAudit;
     audit.observer.disconnect();
@@ -288,11 +288,11 @@ try {
   ).toBe(false);
   await page.getByRole("button", { name: "切换侧边栏", exact: true }).click();
   await expect(page.locator(".activity-bar:visible")).toHaveCount(1);
-  await expect(page.locator(".mu-assistant-list:visible")).toHaveCount(0);
+  await expect(page.locator(".yomni-assistant-list:visible")).toHaveCount(0);
   await capture("assistant-sidebar-collapsed");
   await page.getByRole("button", { name: "新对话", exact: true }).click();
   await sharedShell();
-  await expect(page.locator(".mu-assistant-list")).toBeVisible();
+  await expect(page.locator(".yomni-assistant-list")).toBeVisible();
   await selected("助理");
   result.checks.push(
     "Shared collapse/restore and new chat keep the assistant mode and sidebar contents",

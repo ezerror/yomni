@@ -41,7 +41,7 @@ const fixture = `
     const root = createRoot(document.getElementById("result"));
     const render = theme => root.render(React.createElement(UiProvider, {
       theme, locale: "en", density: "compact", motion: "reduced",
-      style: { minHeight: "100vh", padding: 24, background: "var(--mu-page)" },
+      style: { minHeight: "100vh", padding: 24, background: "var(--yomni-page)" },
     }, React.createElement("main", { className: "probe-grid" }, React.createElement(FirstPlugin), React.createElement(SecondPlugin))));
     window.setProbeTheme = render;
     render("light");
@@ -86,7 +86,7 @@ const server = await createServer({
                 `<!doctype html><style>
           body { margin: 0; }
           .probe-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-          .probe-grid section { padding: 16px; border: 1px solid var(--mu-line); border-radius: 8px; }
+          .probe-grid section { padding: 16px; border: 1px solid var(--yomni-line); border-radius: 8px; }
           .probe-grid h2 { margin: 0 0 16px; font-size: 14px; }
           @media (max-width: 620px) { .probe-grid { grid-template-columns: 1fr; } }
         </style><div id='result'></div>`,
@@ -177,7 +177,7 @@ try {
   ]) {
     await page.setViewportSize({ width, height: 600 });
     await page.evaluate((theme) => window.setProbeTheme(theme), theme);
-    await expect(page.locator(".mu-scope").first()).toHaveAttribute(
+    await expect(page.locator(".yomni-scope").first()).toHaveAttribute(
       "data-theme",
       theme,
     );

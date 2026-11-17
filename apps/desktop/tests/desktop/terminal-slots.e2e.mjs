@@ -129,14 +129,14 @@ try {
   };
   const revealLast = async (title) => {
     for (const toggle of await page
-      .locator(".mu-agent-activity-toggle")
+      .locator(".yomni-agent-activity-toggle")
       .all()) {
       if ((await toggle.getAttribute("aria-expanded")) === "false")
         await toggle.click();
     }
     // Expanding the activity mounts its virtualized tool asynchronously.
     const summary = page
-      .locator(".terminal-tool-presentation .mu-tool-execution-summary")
+      .locator(".terminal-tool-presentation .yomni-tool-execution-summary")
       .last();
     if (title) await expect(summary).toContainText(title);
     await expect(summary).toBeVisible();
@@ -145,9 +145,9 @@ try {
     await expect(summary).toHaveAttribute("aria-expanded", "true");
   };
   await send("测试插槽交互");
-  const approval = page.locator(".mu-agent-tool-approval");
+  const approval = page.locator(".yomni-agent-tool-approval");
   await expect(approval).toContainText("插槽交互验证");
-  await expect(approval.locator(".mu-agent-terminal")).toHaveCount(1);
+  await expect(approval.locator(".yomni-agent-terminal")).toHaveCount(1);
   await page.screenshot({ path: join(artifacts, "approval.png") });
   assert.equal(count, 1);
   // Old renderer requests must fail rather than silently adapting.
@@ -171,11 +171,11 @@ try {
   await approval
     .getByRole("button", { name: /^(允许|允许本次|Allow|Allow once)$/ })
     .click();
-  const input = page.locator(".mu-agent-terminal").getByRole("textbox");
+  const input = page.locator(".yomni-agent-terminal").getByRole("textbox");
   await expect(input).toBeVisible();
   await input.fill("Chinese_甲");
   await page
-    .locator(".mu-agent-terminal")
+    .locator(".yomni-agent-terminal")
     .getByRole("button", { name: /^(发送|Send)$/ })
     .click();
   await expect.poll(() => count).toBe(2);
@@ -187,15 +187,15 @@ try {
   await revealLast("插槽交互验证");
   await expect(
     page
-      .locator(".terminal-tool-presentation .mu-tool-execution-badge")
+      .locator(".terminal-tool-presentation .yomni-tool-execution-badge")
       .first(),
   ).toHaveText("执行终端命令");
   await expect(
     page
-      .locator(".terminal-tool-presentation .mu-tool-execution-target")
+      .locator(".terminal-tool-presentation .yomni-tool-execution-target")
       .first(),
   ).toHaveText("插槽交互验证");
-  await expect(page.locator(".mu-agent-terminal")).toContainText(
+  await expect(page.locator(".yomni-agent-terminal")).toContainText(
     "SLOT_HELLO_Chinese_甲",
   );
   await page.screenshot({ path: join(artifacts, "result.png") });
@@ -209,13 +209,13 @@ try {
     page.locator(".message-content").filter({ hasText: "任务已处理。" }),
   ).toHaveCount(2);
   await expect(page.locator(".send-button")).toHaveAttribute("title", "发送");
-  const background = page.locator(".mu-agent-terminal").last();
+  const background = page.locator(".yomni-agent-terminal").last();
   await expect(async () => {
     await revealLast("插槽后台验证");
     await expect(background).toContainText("SLOT_BACKGROUND");
   }).toPass({ timeout: 15000 });
   await page
-    .locator(".mu-tool-execution")
+    .locator(".yomni-tool-execution")
     .last()
     .getByRole("button", { name: /终止|Stop/ })
     .click();
@@ -239,15 +239,15 @@ try {
     await revealLast("管理终端任务");
     await expect(
       page
-        .locator(".terminal-tool-presentation .mu-tool-execution-badge")
+        .locator(".terminal-tool-presentation .yomni-tool-execution-badge")
         .last(),
     ).toHaveText("管理终端任务");
     await expect(
       page
-        .locator(".terminal-tool-presentation .mu-tool-execution-target")
+        .locator(".terminal-tool-presentation .yomni-tool-execution-target")
         .last(),
     ).toHaveText("查看任务列表");
-    await expect(page.locator(".mu-agent-terminal").last()).toContainText(
+    await expect(page.locator(".yomni-agent-terminal").last()).toContainText(
       "SLOT_BACKGROUND",
     );
   }).toPass({ timeout: 15000 });
@@ -257,7 +257,7 @@ try {
     .getByRole("button", { name: /^(允许|允许本次|Allow|Allow once)$/ })
     .click();
   await revealLast("前台等待完成");
-  await expect(page.locator(".mu-agent-terminal").last()).toContainText(
+  await expect(page.locator(".yomni-agent-terminal").last()).toContainText(
     "FOREGROUND_STARTED",
   );
   assert.equal(
@@ -282,12 +282,12 @@ try {
     .getByRole("button", { name: /^(允许|允许本次|Allow|Allow once)$/ })
     .click();
   await revealLast("停止前台命令");
-  await expect(page.locator(".mu-agent-terminal").last()).toContainText(
+  await expect(page.locator(".yomni-agent-terminal").last()).toContainText(
     "FOREGROUND_STARTED",
   );
   assert.equal(count, 9);
   await page
-    .locator(".mu-tool-execution")
+    .locator(".yomni-tool-execution")
     .last()
     .getByRole("button", { name: /终止|Stop/ })
     .click();

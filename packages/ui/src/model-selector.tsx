@@ -110,7 +110,7 @@ export function ModelSelector({
   };
   return (
     <div
-      className={cx("mu-model-selector", "model-menu", className)}
+      className={cx("yomni-model-selector", "model-menu", className)}
       ref={root}
     >
       <Tooltip
@@ -121,7 +121,7 @@ export function ModelSelector({
         <button
           ref={trigger}
           type="button"
-          className="mu-model-selector-trigger model-menu-trigger"
+          className="yomni-model-selector-trigger model-menu-trigger"
           disabled={disabled || busy}
           aria-label={
             labels?.dialog ??
@@ -135,27 +135,27 @@ export function ModelSelector({
             setOpen(!open);
           }}
         >
-          <span className="mu-model-selector-icon">
+          <span className="yomni-model-selector-icon">
             {current?.icon ?? <Brain size={15} />}
           </span>
-          <span className="mu-model-selector-name selected-model">
+          <span className="yomni-model-selector-name selected-model">
             {current?.label ?? text.choose}
           </span>
           {!!reasoningOptions.length && (
             <>
-              <span className="mu-model-selector-divider" />
-              <Brain className="mu-model-selector-reasoning-icon" size={14} />
-              <span className="mu-model-selector-reasoning-label">
+              <span className="yomni-model-selector-divider" />
+              <Brain className="yomni-model-selector-reasoning-icon" size={14} />
+              <span className="yomni-model-selector-reasoning-label">
                 {currentReasoning?.label ?? (zh ? "默认" : "Default")}
               </span>
             </>
           )}
-          <ChevronDown className="mu-model-selector-chevron" size={13} />
+          <ChevronDown className="yomni-model-selector-chevron" size={13} />
         </button>
       </Tooltip>
       {open && (
         <MenuSurface
-          className="mu-model-selector-popover model-popover"
+          className="yomni-model-selector-popover model-popover"
           role="dialog"
           aria-label={text.dialog}
         >
@@ -163,11 +163,11 @@ export function ModelSelector({
             <>
               <button
                 type="button"
-                className="mu-model-selector-row model-menu-row"
+                className="yomni-model-selector-row model-menu-row"
                 onClick={() => setView("model")}
               >
                 <span>{text.model}</span>
-                <span className="mu-model-selector-value">
+                <span className="yomni-model-selector-value">
                   {current?.label}
                 </span>
                 <ChevronRight size={14} />
@@ -175,11 +175,11 @@ export function ModelSelector({
               {!!reasoningOptions.length && (
                 <button
                   type="button"
-                  className="mu-model-selector-row model-menu-row"
+                  className="yomni-model-selector-row model-menu-row"
                   onClick={() => setView("reasoning")}
                 >
                   <span>{text.reasoning}</span>
-                  <span className="mu-model-selector-value">
+                  <span className="yomni-model-selector-value">
                     {currentReasoning?.label}
                   </span>
                   <ChevronRight size={14} />
@@ -190,7 +190,7 @@ export function ModelSelector({
             <>
               <button
                 type="button"
-                className="mu-model-selector-back"
+                className="yomni-model-selector-back"
                 onClick={() => setView("root")}
               >
                 <ChevronLeft size={14} />
@@ -199,14 +199,14 @@ export function ModelSelector({
               {view === "model" && (
                 <input
                   autoFocus
-                  className="mu-model-selector-search"
+                  className="yomni-model-selector-search"
                   aria-label={text.search}
                   placeholder={text.search}
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
               )}
-              <div className="mu-model-selector-options model-options">
+              <div className="yomni-model-selector-options model-options">
                 {view === "model"
                   ? models
                       .filter((item) =>
@@ -221,7 +221,7 @@ export function ModelSelector({
                           disabled={busy || item.disabled}
                           onClick={() => void selectModel(item.id)}
                         >
-                          <span className="mu-model-selector-icon">
+                          <span className="yomni-model-selector-icon">
                             {item.icon ?? <Brain size={15} />}
                           </span>
                           <span>
@@ -252,7 +252,7 @@ export function ModelSelector({
           {onSettings && (
             <button
               type="button"
-              className="mu-model-selector-settings"
+              className="yomni-model-selector-settings"
               onClick={() => {
                 close();
                 onSettings();

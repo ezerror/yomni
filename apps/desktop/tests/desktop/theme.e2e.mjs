@@ -99,7 +99,7 @@ try {
       .toBe(mode);
     colors.push(
       await read(
-        "getComputedStyle(document.querySelector('.terminal-settings-ui')).getPropertyValue('--mu-page').trim()",
+        "getComputedStyle(document.querySelector('.terminal-settings-ui')).getPropertyValue('--yomni-page').trim()",
       ),
     );
     expect(await read("window.themeMarker")).toBe("preserved");

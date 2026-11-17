@@ -96,7 +96,7 @@ export function MemorySettingsEditor({
       />
     );
   return (
-    <div className="mu-memory-settings">
+    <div className="yomni-memory-settings">
       <AssistantProfileActions>
         <Button
           size="small"
@@ -119,10 +119,10 @@ export function MemorySettingsEditor({
       )}
       {notice && <DialogNotice>{notice}</DialogNotice>}
       {!settings ? (
-        <p className="mu-memory-empty">{copy.loading}</p>
+        <p className="yomni-memory-empty">{copy.loading}</p>
       ) : (
         <>
-          <div className="mu-memory-form">
+          <div className="yomni-memory-form">
             {onEnabledChange && (
               <ToggleRow
                 label={copy.enabled}
@@ -143,7 +143,7 @@ export function MemorySettingsEditor({
                 setSettings({ ...settings, automatic })
               }
             />
-            <label className="mu-memory-field">
+            <label className="yomni-memory-field">
               <span>{copy.trigger}</span>
               <Select
                 label={copy.trigger}
@@ -160,12 +160,12 @@ export function MemorySettingsEditor({
                 ]}
               />
             </label>
-            <div className="mu-memory-field-grid">
+            <div className="yomni-memory-field-grid">
               {settings.trigger === "idle"
                 ? numeric("idleSeconds", copy.idleSeconds)
                 : numeric("intervalSeconds", copy.intervalSeconds)}
             </div>
-            <label className="mu-memory-field">
+            <label className="yomni-memory-field">
               <span>{copy.model}</span>
               <Select
                 label={copy.model}
@@ -192,7 +192,7 @@ export function MemorySettingsEditor({
                 ]}
               />
             </label>
-            <label className="mu-memory-field">
+            <label className="yomni-memory-field">
               <span>{copy.thinking}</span>
               <Select
                 label={copy.thinking}
@@ -209,7 +209,7 @@ export function MemorySettingsEditor({
                 }))}
               />
             </label>
-            <div className="mu-memory-field-grid">
+            <div className="yomni-memory-field-grid">
               {numeric("maxTokens", copy.maxTokens, 0, 65536)}
               {numeric("lightTimeoutSeconds", copy.lightTimeout, 0, 3600)}
               {numeric("heavyTimeoutSeconds", copy.heavyTimeout, 0, 3600)}
@@ -302,11 +302,11 @@ function MemoryStorage({
   const size = (value: unknown) =>
     `${((Number(value) || 0) / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })} KB`;
   return (
-    <section className="mu-memory-storage mu-memory-section">
+    <section className="yomni-memory-storage yomni-memory-section">
       <h3>{copy.storage}</h3>
       {failed && <DialogNotice tone="error">{copy.actionFailed}</DialogNotice>}
       {notice && <DialogNotice>{notice}</DialogNotice>}
-      <div className="mu-memory-storage-actions">
+      <div className="yomni-memory-storage-actions">
         <Button
           variant="quiet"
           size="small"
@@ -390,7 +390,7 @@ function MemoryStorage({
         </div>
       </div>
       {check && (
-        <dl className="mu-memory-storage-check">
+        <dl className="yomni-memory-storage-check">
           <div>
             <dt>{copy.status}</dt>
             <dd>{check.integrity === "ok" ? copy.healthy : copy.damaged}</dd>
@@ -412,12 +412,12 @@ function MemoryStorage({
           <h3>{copy.backups}</h3>
           <div>
             {backups.map((backup) => (
-              <article className="mu-memory-record" key={text(backup.id)}>
-                <div className="mu-memory-record-heading">
+              <article className="yomni-memory-record" key={text(backup.id)}>
+                <div className="yomni-memory-record-heading">
                   <strong>{localDate(backup.created_at)}</strong>
                   <small>{size(backup.size)}</small>
                 </div>
-                <div className="mu-memory-row-actions">
+                <div className="yomni-memory-row-actions">
                   <Button
                     variant="quiet"
                     size="small"

@@ -62,12 +62,12 @@ async function capture(name, target = page) {
 }
 async function assertFits(target = page) {
   const overflow = await target
-    .locator(".mu-settings-panel")
+    .locator(".yomni-settings-panel")
     .evaluateAll((panels) =>
       panels.flatMap((panel) =>
         [
           ...panel.querySelectorAll(
-            ".mu-settings-panel-body, .mu-form-item-control",
+            ".yomni-settings-panel-body, .yomni-form-item-control",
           ),
         ]
           .filter((element) => element.clientWidth > 0)
@@ -116,7 +116,7 @@ try {
     name: "默认提供者",
     exact: true,
   });
-  await expect(providers.locator(".mu-form-item-copy small")).toHaveCount(0);
+  await expect(providers.locator(".yomni-form-item-copy small")).toHaveCount(0);
   await expect(
     page.getByRole("region", { name: "已允许的提供者委托", exact: true }),
   ).toContainText("没有记住的委托授权");
@@ -150,7 +150,7 @@ try {
   );
 
   await nav("网络").click();
-  await expect(page.locator(".mu-settings-panel").first()).toBeVisible();
+  await expect(page.locator(".yomni-settings-panel").first()).toBeVisible();
   await assertFits();
   await capture("network-light");
 
@@ -215,7 +215,7 @@ try {
     exact: true,
   });
   report.emptyCapabilityLabels = await englishProviders
-    .locator(".mu-form-item-copy strong")
+    .locator(".yomni-form-item-copy strong")
     .evaluateAll(
       (labels) => labels.filter((label) => !label.textContent.trim()).length,
     );

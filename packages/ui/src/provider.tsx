@@ -97,9 +97,9 @@ export function UiProvider({
       : Object.fromEntries(
           [
             ...Object.keys(variables),
-            "--mu-muted",
-            "--mu-success",
-            "--mu-danger",
+            "--yomni-muted",
+            "--yomni-success",
+            "--yomni-danger",
           ].map((key) => [key, "inherit"]),
         );
   return (
@@ -119,7 +119,7 @@ export function UiProvider({
     >
       <div
         ref={portalHost ? undefined : setPortal}
-        className={`mu-scope ${className}`}
+        className={`yomni-scope ${className}`}
         data-theme={theme}
         data-density={effectiveDensity}
         data-motion={effectiveMotion}
@@ -130,7 +130,7 @@ export function UiProvider({
         style={
           {
             ...scopedVariables,
-            "--mu-accent": inheritTheme ? "inherit" : accent,
+            "--yomni-accent": inheritTheme ? "inherit" : accent,
             ...(inheritTheme ? { colorScheme: "inherit" } : {}),
             ...style,
           } as unknown as CSSProperties
@@ -142,7 +142,7 @@ export function UiProvider({
         createPortal(
           <div
             ref={setPortal}
-            className={`mu-scope ${className}`}
+            className={`yomni-scope ${className}`}
             data-ui-portal=""
             data-theme={theme}
             data-density={effectiveDensity}
@@ -154,7 +154,7 @@ export function UiProvider({
             style={
               {
                 ...scopedVariables,
-                "--mu-accent": inheritTheme ? "inherit" : accent,
+                "--yomni-accent": inheritTheme ? "inherit" : accent,
                 ...(inheritTheme ? { colorScheme: "inherit" } : {}),
                 ...Object.fromEntries(
                   Object.entries(style ?? {}).filter(([key]) =>

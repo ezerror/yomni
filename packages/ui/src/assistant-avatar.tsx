@@ -79,14 +79,14 @@ export function AssistantAvatar({
   const selected = resolveAssistantAvatar(identity, avatar);
   return (
     <img
-      className="mu-bird-avatar"
+      className="yomni-bird-avatar"
       src={assistantAvatarArt[selected]}
       alt=""
       aria-hidden="true"
       width={size}
       height={size}
       draggable={false}
-      style={{ "--mu-bird-size": `${size}px` } as CSSProperties}
+      style={{ "--yomni-bird-size": `${size}px` } as CSSProperties}
     />
   );
 }
@@ -125,7 +125,7 @@ export function AssistantAvatarPicker({
           <Button
             ref={trigger}
             variant="quiet"
-            className="mu-bird-picker-trigger"
+            className="yomni-bird-picker-trigger"
             aria-label={title}
             disabled={disabled}
           >
@@ -145,7 +145,7 @@ export function AssistantAvatarPicker({
         }
       >
         <Popover.Content
-          className="mu-bird-picker"
+          className="yomni-bird-picker"
           sideOffset={6}
           align="start"
           collisionPadding={8}
@@ -171,7 +171,7 @@ export function AssistantAvatarPicker({
           }}
         >
           <div
-            className="mu-bird-grid"
+            className="yomni-bird-grid"
             role="radiogroup"
             aria-label={title}
             onPointerLeave={() => setPreview(null)}
@@ -180,7 +180,7 @@ export function AssistantAvatarPicker({
               <Tooltip key={avatar} content={copy[index]}>
                 <Button
                   variant="quiet"
-                  className="mu-bird-choice"
+                  className="yomni-bird-choice"
                   role="radio"
                   aria-checked={selected === avatar}
                   aria-label={copy[index]}

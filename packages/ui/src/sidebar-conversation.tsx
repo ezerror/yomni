@@ -22,7 +22,7 @@ export function SidebarGroupToggle({
   return (
     <button
       type="button"
-      className={cx("mu-sidebar-group-toggle", className)}
+      className={cx("yomni-sidebar-group-toggle", className)}
       aria-expanded={expanded}
       aria-label={label}
       onClick={onToggle}
@@ -59,7 +59,7 @@ export function SidebarConversationRow({
 }) {
   return (
     <Menu
-      className={cx("mu-sidebar-conversation-row", className)}
+      className={cx("yomni-sidebar-conversation-row", className)}
       label={actionsLabel}
       items={items}
       onOpenChange={onOpenChange}

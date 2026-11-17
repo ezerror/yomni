@@ -170,7 +170,7 @@ try {
       .poll(() =>
         page.evaluate(() => {
           const elements = [
-            ...document.querySelectorAll(".mu-popover-morph, .mu-dialog"),
+            ...document.querySelectorAll(".yomni-popover-morph, .yomni-dialog"),
           ].filter((element) => element.getBoundingClientRect().width > 0);
           return elements.every(
             (element) => Number(getComputedStyle(element).opacity) >= 0.999,
@@ -184,7 +184,7 @@ try {
       .poll(
         async () => {
           const positions = await page.evaluate(() =>
-            [...document.querySelectorAll(".mu-popover-morph, .mu-dialog")]
+            [...document.querySelectorAll(".yomni-popover-morph, .yomni-dialog")]
               .filter((element) => element.getBoundingClientRect().width > 0)
               .map((element) => {
                 const rect = element.getBoundingClientRect();
@@ -210,7 +210,7 @@ try {
     const layout = await page.evaluate(() => {
       const scope = document.querySelector(".scheduler-scope");
       const panel = document.querySelector(".scheduler-page");
-      const dialog = document.querySelector(".mu-dialog");
+      const dialog = document.querySelector(".yomni-dialog");
       return {
         font: getComputedStyle(scope).fontFamily,
         pageOverflow: panel.scrollWidth - panel.clientWidth,
@@ -246,10 +246,10 @@ try {
     .locator(".scheduler-toolbar")
     .evaluate((toolbar) => {
       const search = toolbar
-        .querySelector(".mu-input-shell")
+        .querySelector(".yomni-input-shell")
         .getBoundingClientRect();
       const project = toolbar
-        .querySelector(".mu-select-trigger")
+        .querySelector(".yomni-select-trigger")
         .getBoundingClientRect();
       return {
         search: search.y + search.height / 2,
@@ -271,14 +271,14 @@ try {
     "Project scope sits at the right of the toolbar",
   );
   await expect(page.locator(".scheduler-task-tabs")).toHaveClass(
-    /mu-tabs-underline/,
+    /yomni-tabs-underline/,
   );
   await capture("workbench-empty-light");
   await expect(
-    page.locator(".mu-collection-state-fill .mu-collection-state-icon"),
+    page.locator(".yomni-collection-state-fill .yomni-collection-state-icon"),
   ).toBeVisible();
   const newTask = page
-    .locator(".mu-management-header")
+    .locator(".yomni-management-header")
     .getByRole("button", { name: "新建任务", exact: true });
   await newTask.focus();
   await page.keyboard.press("Enter");
@@ -289,7 +289,7 @@ try {
     .evaluate((button) => {
       const style = getComputedStyle(button);
       const probe = document.createElement("span");
-      probe.style.color = "var(--mu-accent)";
+      probe.style.color = "var(--yomni-accent)";
       button.append(probe);
       const accent = getComputedStyle(probe).color;
       probe.remove();
@@ -360,7 +360,7 @@ try {
   await expect(page.getByText("没有匹配的任务", { exact: true })).toBeVisible();
   await capture("workbench-filter-empty");
   await page
-    .locator(".mu-management-header")
+    .locator(".yomni-management-header")
     .getByRole("button", { name: "新建任务", exact: true })
     .click();
   const projectChoice = await page
@@ -387,7 +387,7 @@ try {
   await capture("workbench-menu-light");
   assert.ok(
     (await page
-      .locator(".mu-menu-compact")
+      .locator(".yomni-menu-compact")
       .evaluate((node) => node.getBoundingClientRect().width)) < 184,
     "short action menu uses the compact width",
   );
@@ -408,13 +408,13 @@ try {
   const repeatBounds = await page
     .getByRole("combobox", { name: "重复", exact: true })
     .evaluate((input) => {
-      const rect = input.closest(".mu-choice-trigger").getBoundingClientRect();
+      const rect = input.closest(".yomni-choice-trigger").getBoundingClientRect();
       return { y: rect.y, height: rect.height };
     });
   const timeBounds = await page
     .getByLabel("时间", { exact: true })
     .evaluate((input) => {
-      const rect = input.closest(".mu-input-shell").getBoundingClientRect();
+      const rect = input.closest(".yomni-input-shell").getBoundingClientRect();
       return { y: rect.y, height: rect.height };
     });
   assert(
@@ -520,7 +520,7 @@ try {
   await checkLayout();
   await capture("workbench-narrow-en");
   await page
-    .locator(".mu-management-header")
+    .locator(".yomni-management-header")
     .getByRole("button", { name: "New task", exact: true })
     .click();
   await expect(page.locator(".scheduler-editor")).toBeVisible();

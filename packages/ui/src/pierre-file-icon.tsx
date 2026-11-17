@@ -77,7 +77,7 @@ export function PierreFileIcon({
       : (icon.token ?? (icon.name === videoIconName ? "video" : "default"));
   return (
     <svg
-      className="mu-file-type-icon"
+      className="yomni-file-type-icon"
       width="16"
       height="16"
       viewBox={symbol.viewBox}

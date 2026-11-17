@@ -51,7 +51,7 @@ try {
     )
     .toBe(before + 2048);
   await expect(
-    page.locator(".mu-storage-bar-legend li").filter({ hasText: "缓存" }),
+    page.locator(".yomni-storage-bar-legend li").filter({ hasText: "缓存" }),
   ).toContainText("2 KB", { timeout: 30000 });
   await expect(
     page.getByRole("button", { name: "刷新", exact: true }),
@@ -69,7 +69,7 @@ try {
       "data-theme",
       theme,
     );
-    await expect(page.locator(".mu-storage-bar-track")).toBeVisible();
+    await expect(page.locator(".yomni-storage-bar-track")).toBeVisible();
     await page.waitForTimeout(400);
     await page.screenshot({ path: join(data, `storage-${theme}.png`) });
   }

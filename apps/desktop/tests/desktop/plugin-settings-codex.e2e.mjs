@@ -64,7 +64,7 @@ try {
       .toBe(name);
     await expect
       .poll(() =>
-        guest("!!document.querySelector('.mu-settings-codex .mu-form-item')"),
+        guest("!!document.querySelector('.yomni-settings-codex .yomni-form-item')"),
       )
       .toBe(true);
   };
@@ -96,7 +96,7 @@ try {
   await navigate("浏览器设置");
   expect(
     await guest(
-      "document.querySelectorAll('.mu-settings-summary,.browser-data-grid').length",
+      "document.querySelectorAll('.yomni-settings-summary,.browser-data-grid').length",
     ),
   ).toBe(0);
   await editInput("起始页", "https://example.com/settings-fixture");
@@ -160,12 +160,12 @@ try {
     await navigate(name);
     await expect
       .poll(() =>
-        guest("document.querySelector('.mu-settings-codex')?.dataset.theme"),
+        guest("document.querySelector('.yomni-settings-codex')?.dataset.theme"),
       )
       .toBe("dark");
     expect(
       await guest(
-        "getComputedStyle(document.querySelector('.mu-settings-panel')).boxShadow",
+        "getComputedStyle(document.querySelector('.yomni-settings-panel')).boxShadow",
       ),
     ).toBe("none");
 
@@ -183,7 +183,7 @@ try {
     "https://example.com/settings-fixture",
   );
   await guest(
-    "[...document.querySelectorAll('.mu-form-item')].find(row=>row.textContent.includes('书签')).querySelector('button').click()",
+    "[...document.querySelectorAll('.yomni-form-item')].find(row=>row.textContent.includes('书签')).querySelector('button').click()",
   );
   await expect
     .poll(() => guest("document.querySelector('h1')?.textContent"))
@@ -199,18 +199,18 @@ try {
       .toBe("浏览器设置");
     expect(
       await guest(
-        "document.querySelector('.mu-settings-breadcrumbs') === null",
+        "document.querySelector('.yomni-settings-breadcrumbs') === null",
       ),
     ).toBe(true);
     await guest(
-      `[...document.querySelectorAll('.mu-form-item')].find(row=>row.textContent.includes(${JSON.stringify(button)})).querySelector('button').click()`,
+      `[...document.querySelectorAll('.yomni-form-item')].find(row=>row.textContent.includes(${JSON.stringify(button)})).querySelector('button').click()`,
     );
     await expect
       .poll(() => guest("document.querySelector('h1')?.textContent"))
       .toBe(title);
     expect(
       await guest(
-        "document.querySelector('.mu-settings-breadcrumbs')?.textContent",
+        "document.querySelector('.yomni-settings-breadcrumbs')?.textContent",
       ),
     ).toContain(title);
   }
@@ -218,7 +218,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        "document.querySelector('.mu-settings-breadcrumbs [aria-current=page]')?.textContent",
+        "document.querySelector('.yomni-settings-breadcrumbs [aria-current=page]')?.textContent",
       ),
     )
     .toBe("Cookie 导入");

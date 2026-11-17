@@ -54,7 +54,7 @@ const server = createServer(async (request, response) => {
       );
       response.setHeader("Content-Type", "text/html");
       response.end(
-        `<meta charset="utf-8"><style>${css.replace(/@import[^;]+;/g, "")} *{box-sizing:border-box} body{margin:0} .desktop-settings-ui{height:100vh} .mu-settings-workspace{display:grid;grid-template-columns:240px 1fr} iframe{display:block;width:100%;height:100%;border:0} .host-nav{background:#17191d;color:#ccc;padding:36px}</style><div class="desktop-settings-ui"><div class="mu-settings-workspace"><nav class="host-nav">设置<br><br>系统提示词</nav><div class="mu-settings-workspace-content"><div class="settings-content plugin-settings-content${wide ? " plugin-settings-wide" : ""}"><div class="plugin-settings-layer active"><iframe src="/settings.html"></iframe></div></div></div></div></div>`,
+        `<meta charset="utf-8"><style>${css.replace(/@import[^;]+;/g, "")} *{box-sizing:border-box} body{margin:0} .desktop-settings-ui{height:100vh} .yomni-settings-workspace{display:grid;grid-template-columns:240px 1fr} iframe{display:block;width:100%;height:100%;border:0} .host-nav{background:#17191d;color:#ccc;padding:36px}</style><div class="desktop-settings-ui"><div class="yomni-settings-workspace"><nav class="host-nav">设置<br><br>系统提示词</nav><div class="yomni-settings-workspace-content"><div class="settings-content plugin-settings-content${wide ? " plugin-settings-wide" : ""}"><div class="plugin-settings-layer active"><iframe src="/settings.html"></iframe></div></div></div></div></div>`,
       );
       return;
     }

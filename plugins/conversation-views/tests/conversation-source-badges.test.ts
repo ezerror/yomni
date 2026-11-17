@@ -21,7 +21,7 @@ it("retains executor identity and the task navigation button together", () => {
     expect(html).toContain(sourceLabel);
     expect(html.match(/<button\b/g)).toHaveLength(1);
     expect(html).toContain(`aria-label="Open ${sourceLabel}"`);
-    expect(html).toContain("mu-button");
+    expect(html).toContain("yomni-button");
   }
 });
 

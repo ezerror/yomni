@@ -51,7 +51,7 @@ function Settings() {
     <UiProvider
       theme={s.snapshot?.theme?.mode ?? "system"}
       locale={s.zh ? "zh-CN" : "en"}
-      className="imagegen-settings-ui mu-settings-codex"
+      className="imagegen-settings-ui yomni-settings-codex"
     >
       <SettingsPage
         title={t("图片生成", "Image generation")}

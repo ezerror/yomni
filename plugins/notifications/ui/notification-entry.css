@@ -3,7 +3,7 @@
   align-items: center;
   gap: 8px;
 }
-.sidebar-footer-actions > .mu-animated-sidebar-item {
+.sidebar-footer-actions > .yomni-animated-sidebar-item {
   flex: 1 1 0;
   min-width: 0;
   width: auto;
@@ -18,14 +18,14 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   cursor: pointer;
 }
 .notification-entry > span {
   position: absolute;
   top: 0;
   right: -2px;
-  background: var(--mu-accent);
+  background: var(--yomni-accent);
   color: #fff;
   border-radius: 9px;
   min-width: 15px;
@@ -39,5 +39,5 @@
   padding: 0;
   top: 5px;
   right: 5px;
-  background: var(--mu-muted);
+  background: var(--yomni-muted);
 }

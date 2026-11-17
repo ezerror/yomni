@@ -69,7 +69,7 @@ export function ServiceModelsEditor({
     ).find((el) => el.dataset.modelId === located.id);
     row?.scrollIntoView({ block: "nearest", behavior: "instant" });
     row
-      ?.querySelector<HTMLButtonElement>(".mu-model-card-title")
+      ?.querySelector<HTMLButtonElement>(".yomni-model-card-title")
       ?.focus({ preventScroll: true });
     row?.classList.remove("model-located");
     if (row) {

@@ -185,7 +185,7 @@ try {
     .first()
     .click();
   await expect(
-    page.locator(".mu-settings-workspace,.settings-dialog").first(),
+    page.locator(".yomni-settings-workspace,.settings-dialog").first(),
   ).toBeVisible({ timeout: 30000 });
   result.steps.push("Settings plugin and domain sections mounted");
   await page.screenshot({ path: join(artifacts, "04-settings.png") });
@@ -202,14 +202,14 @@ try {
     .getByRole("button", { name: /^(插件|Plugins)$/ })
     .click();
   await expect(
-    page.locator(".extension-list .mu-extension-catalog-item").first(),
+    page.locator(".extension-list .yomni-extension-catalog-item").first(),
   ).toBeVisible();
   await page.screenshot({ path: join(artifacts, "06-plugins.png") });
   await page
-    .locator(".extension-list .mu-extension-catalog-item")
+    .locator(".extension-list .yomni-extension-catalog-item")
     .first()
     .press("Enter");
-  await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
+  await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
   await page.screenshot({ path: join(artifacts, "07-plugin-details.png") });
   result.steps.push(
     "Plugin manager list and details through its own public service connection",

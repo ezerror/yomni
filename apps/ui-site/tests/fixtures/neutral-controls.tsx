@@ -55,9 +55,9 @@ function Preview() {
         accent={accent}
         density="compact"
         locale="en"
-        className={params.has("settings") ? "mu-settings-codex" : ""}
+        className={params.has("settings") ? "yomni-settings-codex" : ""}
         style={{
-          background: "var(--mu-page)",
+          background: "var(--yomni-page)",
           minHeight: "100vh",
           padding: 16,
         }}
@@ -163,7 +163,7 @@ function Preview() {
               <TabsTrigger value="details">Details</TabsTrigger>
             </TabsList>
           </Tabs>
-          <Card className="mu-card-interactive">Interactive card</Card>
+          <Card className="yomni-card-interactive">Interactive card</Card>
           <CatalogCard
             title="Catalog entry"
             description="Catalog content"

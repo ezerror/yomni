@@ -605,10 +605,10 @@ try {
   await expect(page.locator(".workspace")).toBeVisible();
   await open();
   assert.equal((await state()).data.catalog.length, 10);
-  const emptyState = page.locator(".channels-grid > .mu-collection-state");
+  const emptyState = page.locator(".channels-grid > .yomni-collection-state");
   const assertEmptyState = async () => {
-    await expect(emptyState).toHaveClass(/mu-collection-state-outlined/);
-    await expect(emptyState.locator(".mu-collection-state-icon")).toBeVisible();
+    await expect(emptyState).toHaveClass(/yomni-collection-state-outlined/);
+    await expect(emptyState.locator(".yomni-collection-state-icon")).toBeVisible();
     const button = emptyState.getByRole("button", {
       name: "添加通道",
       exact: true,
@@ -663,7 +663,7 @@ try {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("tab", { name: /所有通道/ }).click();
-  await expect(page.locator(".channels-grid .mu-catalog-card")).toHaveCount(10);
+  await expect(page.locator(".channels-grid .yomni-catalog-card")).toHaveCount(10);
   const channelKinds = await page
     .locator(".channels-grid [data-channel-kind]")
     .evaluateAll((icons) =>
@@ -1448,7 +1448,7 @@ try {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("tab", { name: /所有通道/ }).click();
-  await expect(page.locator(".channels-grid .mu-catalog-card")).toHaveCount(10);
+  await expect(page.locator(".channels-grid .yomni-catalog-card")).toHaveCount(10);
   await capture("desktop-catalog-dark-narrow");
   await page.getByRole("button", { name: "MQTT", exact: true }).focus();
   await page.keyboard.press("Enter");

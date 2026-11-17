@@ -20,24 +20,24 @@ for (const surface of ["plain", "settings", "shadow"])
       await page.goto(
         `/tests/fixtures/neutral-controls.html?theme=${theme}&${surface}=1`,
       );
-      const scope = page.locator(".mu-scope").first();
+      const scope = page.locator(".yomni-scope").first();
       await expect(
         page.getByRole("button", { name: "Normal action", exact: true }),
       ).toBeVisible();
       const selectors = [
-        ".mu-button-default",
-        ".mu-icon-button",
-        ".mu-capsule-button",
-        ".mu-input",
-        ".mu-choice-trigger",
-        ".mu-select-trigger",
-        ".mu-tabs-segment .mu-tabs-indicator",
-        ".mu-card-interactive",
-        ".mu-model-card-title",
-        ".mu-color-picker-trigger",
-        ".mu-reasoning-effort button[aria-pressed=true]",
-        ".mu-conversation-list-item[aria-current=page]",
-        ".mu-prompt-input",
+        ".yomni-button-default",
+        ".yomni-icon-button",
+        ".yomni-capsule-button",
+        ".yomni-input",
+        ".yomni-choice-trigger",
+        ".yomni-select-trigger",
+        ".yomni-tabs-segment .yomni-tabs-indicator",
+        ".yomni-card-interactive",
+        ".yomni-model-card-title",
+        ".yomni-color-picker-trigger",
+        ".yomni-reasoning-effort button[aria-pressed=true]",
+        ".yomni-conversation-list-item[aria-current=page]",
+        ".yomni-prompt-input",
       ];
       for (const selector of selectors) {
         const node = page.locator(selector).first();
@@ -51,14 +51,14 @@ for (const surface of ["plain", "settings", "shadow"])
         await page.waitForTimeout(220);
         const before = await paint(node);
         await scope.evaluate((el) =>
-          (el as HTMLElement).style.setProperty("--mu-accent", "#02d6af"),
+          (el as HTMLElement).style.setProperty("--yomni-accent", "#02d6af"),
         );
         if (!selector.includes("tabs-indicator")) await node.hover();
         await expect
           .poll(() => paint(node), { message: selector })
           .toEqual(before);
         await scope.evaluate((el) =>
-          (el as HTMLElement).style.setProperty("--mu-accent", "#ef6624"),
+          (el as HTMLElement).style.setProperty("--yomni-accent", "#ef6624"),
         );
       }
       const normal = page.getByRole("button", {
@@ -96,7 +96,7 @@ for (const surface of ["plain", "settings", "shadow"])
         exact: true,
       });
       await scope.evaluate((el) =>
-        (el as HTMLElement).style.setProperty("--mu-accent", "#02d6af"),
+        (el as HTMLElement).style.setProperty("--yomni-accent", "#02d6af"),
       );
       await expect(enabled).toHaveCSS("background-color", "rgb(2, 214, 175)");
       await enabled.focus();
@@ -105,7 +105,7 @@ for (const surface of ["plain", "settings", "shadow"])
       await page.waitForTimeout(220);
       const unchecked = await paint(enabled);
       await scope.evaluate((el) =>
-        (el as HTMLElement).style.setProperty("--mu-accent", "#ef6624"),
+        (el as HTMLElement).style.setProperty("--yomni-accent", "#ef6624"),
       );
       await expect.poll(() => paint(enabled)).toEqual(unchecked);
       const tabs = page.getByRole("tablist", { name: "Sections" });
@@ -119,10 +119,10 @@ for (const surface of ["plain", "settings", "shadow"])
         exact: true,
       });
       const initial = await paint(primary);
-      const navigation = page.locator(".mu-tabs-underline .mu-tabs-indicator");
+      const navigation = page.locator(".yomni-tabs-underline .yomni-tabs-indicator");
       const navigationColor = (await paint(navigation)).background;
       await scope.evaluate((el) =>
-        (el as HTMLElement).style.setProperty("--mu-accent", "#2674d9"),
+        (el as HTMLElement).style.setProperty("--yomni-accent", "#2674d9"),
       );
       await page.waitForTimeout(220);
       if (surface === "settings")

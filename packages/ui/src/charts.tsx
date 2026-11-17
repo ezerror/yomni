@@ -16,7 +16,7 @@ const compact = (value: number) =>
       ? `${(value / 1_000).toFixed(1)}K`
       : String(value);
 const palette = [
-  "var(--mu-accent)",
+  "var(--yomni-accent)",
   "#35a782",
   "#db9451",
   "#a775dc",
@@ -43,7 +43,7 @@ export function AreaChart({
   const gradientId = useId().replace(/:/g, "");
   const points = data.slice(-maxPoints);
   if (!points.length)
-    return <div className="mu-usage-chart-empty">{emptyLabel}</div>;
+    return <div className="yomni-usage-chart-empty">{emptyLabel}</div>;
   const max = Math.max(1, ...points.map((point) => point.value));
   const x = (index: number) => (index / Math.max(1, points.length - 1)) * 100;
   const y = (point: ChartPoint) => 44 - (point.value / max) * 38;
@@ -52,7 +52,7 @@ export function AreaChart({
     .join(" ");
   const selected = active === null ? null : points[active];
   return (
-    <div className="mu-token-usage-trend">
+    <div className="yomni-token-usage-trend">
       <svg
         viewBox="0 0 100 48"
         preserveAspectRatio="none"
@@ -62,15 +62,15 @@ export function AreaChart({
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--mu-accent)" stopOpacity=".28" />
-            <stop offset="1" stopColor="var(--mu-accent)" stopOpacity="0" />
+            <stop offset="0" stopColor="var(--yomni-accent)" stopOpacity=".28" />
+            <stop offset="1" stopColor="var(--yomni-accent)" stopOpacity="0" />
           </linearGradient>
         </defs>
         <path d={`${line} L100,48 L0,48 Z`} fill={`url(#${gradientId})`} />
         <path
           d={line}
           fill="none"
-          stroke="var(--mu-accent)"
+          stroke="var(--yomni-accent)"
           strokeWidth="1.5"
           vectorEffect="non-scaling-stroke"
         />
@@ -80,12 +80,12 @@ export function AreaChart({
             cx={x(index)}
             cy={y(point)}
             r={active === index ? 1.8 : 1.2}
-            className="mu-token-usage-trend-point"
+            className="yomni-token-usage-trend-point"
             onPointerEnter={() => setActive(index)}
           />
         ))}
       </svg>
-      <div className="mu-token-usage-trend-axis">
+      <div className="yomni-token-usage-trend-axis">
         <span>{points[0]!.label}</span>
         <b>
           {formatValue(max)} {peakLabel}
@@ -94,7 +94,7 @@ export function AreaChart({
       </div>
       {selected && (
         <div
-          className="mu-token-usage-trend-tooltip"
+          className="yomni-token-usage-trend-tooltip"
           style={{ left: `${Math.min(82, Math.max(4, x(active!)))}%` }}
         >
           <strong>{selected.label}</strong>
@@ -124,18 +124,18 @@ export function DonutChart({
     .filter((item) => item.value > 0)
     .sort((a, b) => b.value - a.value);
   const total = items.reduce((sum, item) => sum + item.value, 0);
-  if (!total) return <div className="mu-usage-chart-empty">{emptyLabel}</div>;
+  if (!total) return <div className="yomni-usage-chart-empty">{emptyLabel}</div>;
   let consumed = 0;
   return (
-    <div className="mu-usage-donut">
-      <div className="mu-usage-donut-plot">
+    <div className="yomni-usage-donut">
+      <div className="yomni-usage-donut-plot">
         <svg viewBox="0 0 140 140" role="img" aria-label={centerLabel}>
           <circle
             cx="70"
             cy="70"
             r="48"
             fill="none"
-            stroke="var(--mu-soft)"
+            stroke="var(--yomni-soft)"
             strokeWidth="17"
           />
           {items.map((item, i) => {
@@ -154,7 +154,7 @@ export function DonutChart({
                 strokeDasharray={`${fraction * 301.6} ${301.6 - fraction * 301.6}`}
                 strokeDashoffset={-offset * 301.6}
                 transform="rotate(-90 70 70)"
-                className={`mu-usage-donut-segment${hover !== null && hover !== i ? " mu-usage-donut-dim" : ""}`}
+                className={`yomni-usage-donut-segment${hover !== null && hover !== i ? " yomni-usage-donut-dim" : ""}`}
                 onMouseEnter={() => setHover(i)}
                 onMouseLeave={() => setHover(null)}
               />
@@ -164,7 +164,7 @@ export function DonutChart({
             x="70"
             y="67"
             textAnchor="middle"
-            className="mu-usage-donut-value"
+            className="yomni-usage-donut-value"
           >
             {formatValue(total)}
           </text>
@@ -172,13 +172,13 @@ export function DonutChart({
             x="70"
             y="83"
             textAnchor="middle"
-            className="mu-usage-donut-label"
+            className="yomni-usage-donut-label"
           >
             {centerLabel}
           </text>
         </svg>
       </div>
-      <div className="mu-usage-donut-legend">
+      <div className="yomni-usage-donut-legend">
         {items.map((item, i) => (
           <div
             key={item.label}
@@ -205,10 +205,10 @@ export function BarChart({
   formatValue?: (value: number) => string;
 }) {
   if (!data.length)
-    return <div className="mu-usage-chart-empty">{emptyLabel}</div>;
+    return <div className="yomni-usage-chart-empty">{emptyLabel}</div>;
   const total = data.reduce((sum, item) => sum + item.value, 0);
   return (
-    <div className="mu-usage-share-bars">
+    <div className="yomni-usage-share-bars">
       {data.map((item) => (
         <div key={item.label}>
           <span>{item.label}</span>
@@ -232,10 +232,10 @@ export function ColumnChart({
   emptyLabel?: string;
 }) {
   if (!data.length)
-    return <div className="mu-usage-chart-empty">{emptyLabel}</div>;
+    return <div className="yomni-usage-chart-empty">{emptyLabel}</div>;
   const total = data.reduce((sum, item) => sum + item.value, 0);
   return (
-    <div className="mu-usage-effort-bars">
+    <div className="yomni-usage-effort-bars">
       {data.map((item, index) => {
         const share = total ? (item.value / total) * 100 : 0;
         return (

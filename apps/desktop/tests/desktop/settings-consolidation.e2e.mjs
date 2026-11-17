@@ -233,7 +233,7 @@ try {
     .getByRole("combobox", { name: "settings.language" })
     .count()
     .catch(() => 0);
-  await page.locator(".mu-settings-page").getByRole("combobox").nth(1).click();
+  await page.locator(".yomni-settings-page").getByRole("combobox").nth(1).click();
   await page.getByRole("option", { name: "English", exact: true }).click();
   // Locale changes rebuild the declared application frontend; reopen after it is ready.
   await expect(page.locator(".composer textarea")).toBeVisible({

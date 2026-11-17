@@ -212,7 +212,7 @@ try {
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("父会话独有信息：请让子智能体 调查任务。");
   await page.getByRole("button", { name: "发送", exact: true }).click();
-  const approval = page.locator(".mu-agent-tool-approval");
+  const approval = page.locator(".yomni-agent-tool-approval");
   await expect(approval).toBeVisible();
   await approval.getByRole("button", { name: "允许", exact: true }).click();
   const openDisclosure = async (locator) => {
@@ -222,7 +222,7 @@ try {
   };
   await openDisclosure(
     page.locator(
-      ".workspace .delegation-tool-card:visible .mu-tool-execution-summary",
+      ".workspace .delegation-tool-card:visible .yomni-tool-execution-summary",
     ),
   );
   await expect(page.locator(".workspace .delegation-tool-row")).toContainText(
@@ -238,7 +238,7 @@ try {
   );
   await page.locator(".workspace .delegation-open").click();
   const childApproval = page.locator(
-    ".child-conversation-panel:visible .mu-agent-tool-approval",
+    ".child-conversation-panel:visible .yomni-agent-tool-approval",
   );
   await expect(childApproval).toBeVisible();
   await childApproval
@@ -277,10 +277,10 @@ try {
   await expect(
     page.getByRole("navigation", { name: "对话列表" }),
   ).not.toContainText("探索智能体");
-  await openDisclosure(page.locator(".workspace .mu-agent-activity-toggle"));
+  await openDisclosure(page.locator(".workspace .yomni-agent-activity-toggle"));
   await openDisclosure(
     page.locator(
-      ".workspace .delegation-tool-card:visible .mu-tool-execution-summary",
+      ".workspace .delegation-tool-card:visible .yomni-tool-execution-summary",
     ),
   );
   await expect(
@@ -303,10 +303,10 @@ try {
   await page
     .getByRole("button", { name: persisted.parent.title, exact: true })
     .click();
-  await openDisclosure(page.locator(".workspace .mu-agent-activity-toggle"));
+  await openDisclosure(page.locator(".workspace .yomni-agent-activity-toggle"));
   await openDisclosure(
     page.locator(
-      ".workspace .delegation-tool-card:visible .mu-tool-execution-summary",
+      ".workspace .delegation-tool-card:visible .yomni-tool-execution-summary",
     ),
   );
   await expect(
@@ -334,7 +334,7 @@ try {
   ).toHaveCount(1);
   await openDisclosure(
     page.locator(
-      ".workspace .delegation-tool-card:visible .mu-tool-execution-summary",
+      ".workspace .delegation-tool-card:visible .yomni-tool-execution-summary",
     ),
   );
   await expect(

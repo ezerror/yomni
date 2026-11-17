@@ -3,7 +3,7 @@
 :root {
   color-scheme: light;
   color: var(--text);
-  background: var(--mu-chrome-under, var(--app-bg));
+  background: var(--yomni-chrome-under, var(--app-bg));
   font-family: var(--font-ui-family);
   font-synthesis-weight: none;
   font-size: var(--font-ui);
@@ -92,8 +92,8 @@ button {
   flex: 1;
   min-height: 0;
 }
-.desktop-dialog-appearance .mu-dialog-overlay,
-.desktop-dialog-appearance .mu-dialog {
+.desktop-dialog-appearance .yomni-dialog-overlay,
+.desktop-dialog-appearance .yomni-dialog {
   pointer-events: auto;
 }
 

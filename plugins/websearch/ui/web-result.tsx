@@ -59,7 +59,7 @@ export default function WebResult({
       onOpenChange={onOpenChange}
     >
       {value ? (
-        <div className="mu-agent-tool-view">
+        <div className="yomni-agent-tool-view">
           {value.message && <p role="status">{value.message}</p>}
           {value.description && <small>{value.description}</small>}
           {value.partial && (
@@ -72,7 +72,7 @@ export default function WebResult({
           )}
           {value.kind === "search" && (
             <>
-              <div className="mu-agent-result-meta">
+              <div className="yomni-agent-result-meta">
                 <span>
                   <Search size={11} />
                   <em>{t("查询", "Query")}</em>
@@ -80,7 +80,7 @@ export default function WebResult({
                 </span>
               </div>
               {(value.engine || value.limit !== undefined) && (
-                <div className="mu-web-search-parameters">
+                <div className="yomni-web-search-parameters">
                   {value.engine && <span>{value.engine}</span>}
                   {value.limit !== undefined && (
                     <span>

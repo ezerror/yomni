@@ -83,12 +83,12 @@ try {
   const modelField = page.getByRole("combobox", { name: "用于整理记忆的模型" });
   await modelField.click();
   await expect(page.getByRole("listbox", { name: "用于整理记忆的模型" })).toBeVisible();
-  await expect(page.getByRole("option", { name: /deepseek-flash/ }).locator(".mu-model-brand-icon")).toBeVisible();
+  await expect(page.getByRole("option", { name: /deepseek-flash/ }).locator(".yomni-model-brand-icon")).toBeVisible();
   await page.screenshot({ path: "artifacts/memory-settings-open.png" });
   await modelField.fill("deepseek");
   await page.getByRole("option", { name: /deepseek-flash/ }).click();
   await expect(modelField).toHaveAttribute("placeholder", "deepseek-flash");
-  await expect(page.locator(".memory-model-choice .mu-choice-leading-icon .mu-model-brand-icon")).toBeVisible();
+  await expect(page.locator(".memory-model-choice .yomni-choice-leading-icon .yomni-model-brand-icon")).toBeVisible();
   await page.screenshot({ path: "artifacts/memory-settings.png" });
   await page.getByRole("button", { name: "取消", exact: true }).click();
   await page.setViewportSize({ width: 400, height: 700 });

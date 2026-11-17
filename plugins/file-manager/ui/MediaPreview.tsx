@@ -415,7 +415,7 @@ export function MediaPreview({
                     <button
                       key={value}
                       type="button"
-                      className="mu-menu-item"
+                      className="yomni-menu-item"
                       role="menuitemradio"
                       aria-checked={rate === value}
                       onClick={() => {
@@ -430,10 +430,10 @@ export function MediaPreview({
                       </span>
                     </button>
                   ))}
-                  <div className="mu-menu-separator" role="separator" />
+                  <div className="yomni-menu-separator" role="separator" />
                   <button
                     type="button"
-                    className="mu-menu-item"
+                    className="yomni-menu-item"
                     role="menuitemcheckbox"
                     aria-checked={loop}
                     onClick={() => {

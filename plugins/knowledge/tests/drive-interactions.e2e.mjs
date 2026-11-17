@@ -65,9 +65,9 @@ try {
   for (const title of ["Delta.md", "Epsilon.md"])
     await h.act("import", { title, content: "Marquee selection content" });
   await page.getByRole("button", { name: "Grid view", exact: true }).click();
-  const bounds = await page.locator(".mu-library-file-items").boundingBox();
+  const bounds = await page.locator(".yomni-library-file-items").boundingBox();
   const cards = await page
-    .locator(".mu-library-file-entry")
+    .locator(".yomni-library-file-entry")
     .evaluateAll((nodes) =>
       nodes.map((node) => {
         const r = node.getBoundingClientRect();
@@ -84,19 +84,19 @@ try {
     { steps: 12 },
   );
   await expect(
-    page.locator(".mu-library-file-entry[aria-selected=true]"),
+    page.locator(".yomni-library-file-entry[aria-selected=true]"),
   ).toHaveCount(3);
   await screenshot("marquee-light");
   await page.mouse.up();
   await expect(
-    page.locator(".mu-library-file-entry[aria-selected=true]"),
+    page.locator(".yomni-library-file-entry[aria-selected=true]"),
   ).toHaveCount(3);
   // Right-clicking an unselected item replaces, rather than reuses, the old selection.
   await page.keyboard.press("Escape");
   await row("Gamma.md").click();
   await row("Delta.md").click({ button: "right" });
   await expect(
-    page.locator(".mu-library-file-entry[aria-selected=true]"),
+    page.locator(".yomni-library-file-entry[aria-selected=true]"),
   ).toHaveCount(1);
   await expect(row("Delta.md")).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");

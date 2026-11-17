@@ -34,9 +34,9 @@ try {
     .click();
   await expect(row("产品说明.md")).toHaveCount(0);
   await page.getByRole("button", { name: "网格视图", exact: true }).click();
-  const bounds = await page.locator(".mu-library-file-items").boundingBox();
+  const bounds = await page.locator(".yomni-library-file-items").boundingBox();
   const cards = await page
-    .locator(".mu-library-file-entry")
+    .locator(".yomni-library-file-entry")
     .evaluateAll((nodes) =>
       nodes.map((node) => {
         const r = node.getBoundingClientRect();
@@ -54,7 +54,7 @@ try {
     { steps: 12 },
   );
   await expect(
-    page.locator(".mu-library-file-entry[aria-selected=true]"),
+    page.locator(".yomni-library-file-entry[aria-selected=true]"),
   ).toHaveCount(2);
   await h.capture("drive-marquee-light");
   await page.mouse.up();

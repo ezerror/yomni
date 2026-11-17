@@ -86,7 +86,7 @@ async function expectHome(name) {
     })
     .toBeLessThanOrEqual(1);
   await expect(
-    page.locator(".mu-welcome-context").getByRole("button", {
+    page.locator(".yomni-welcome-context").getByRole("button", {
       name: /选择智能体或团队|Choose an assistant or team/,
     }),
   ).toHaveCount(0);

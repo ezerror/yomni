@@ -408,7 +408,7 @@
 .tool-streaming-preview {
   padding: 8px 10px;
   font-size: 12px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .tool-streaming-preview p {
   margin: 4px 0;
@@ -425,7 +425,7 @@
     Consolas,
     monospace;
   white-space: pre-wrap;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
 }
 .tool-live-stage strong {
   font-size: 12px;
@@ -742,12 +742,12 @@
 .delegation-identity strong {
   padding: 5px 8px;
   border-radius: 7px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .delegation-identity code,
 .delegation-identity span,
 .delegation-section > span {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   font-size: 12px;
 }
 .delegation-section {
@@ -763,7 +763,7 @@
   max-height: 220px;
   overflow: auto;
   border-radius: 8px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 12px;
@@ -782,7 +782,7 @@
   gap: 8px;
   padding: 7px 9px;
   border-radius: 7px;
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
   font-size: 12px;
 }
 .delegation-tool-row strong {
@@ -792,15 +792,15 @@
   padding: 2px 6px;
   border-radius: 5px;
   flex: none;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .delegation-tool-row small[data-status="completed"] {
   color: #14985b;
   background: #14985b18;
 }
 .delegation-tool-row small[data-status="running"] {
-  color: var(--mu-accent);
-  background: var(--mu-accent-soft);
+  color: var(--yomni-accent);
+  background: var(--yomni-accent-soft);
 }
 .delegation-tool-row small[data-status="failed"] {
   color: #c33;
@@ -813,8 +813,8 @@
   padding: 7px 10px;
   border: 0;
   border-radius: 7px;
-  background: var(--mu-soft);
-  color: var(--mu-ink);
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
   cursor: pointer;
 }
 

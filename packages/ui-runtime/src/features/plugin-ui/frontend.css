@@ -14,7 +14,7 @@
 .plugin-frontend-surface {
   position: relative;
   height: 260px;
-  background: var(--mu-page, var(--surface));
+  background: var(--yomni-page, var(--surface));
 }
 .plugin-frontend.terminal .plugin-frontend-surface {
   background: #101318;

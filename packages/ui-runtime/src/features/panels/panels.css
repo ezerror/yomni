@@ -11,15 +11,15 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 12px;
-  color: var(--mu-ink);
-  background: var(--mu-card);
+  color: var(--yomni-ink);
+  background: var(--yomni-card);
 }
 .panel-catalog-error button {
   min-height: 44px;
   padding: 6px 12px;
-  color: var(--mu-ink);
-  background: var(--mu-control);
-  border: 1px solid var(--mu-line);
+  color: var(--yomni-ink);
+  background: var(--yomni-control);
+  border: 1px solid var(--yomni-line);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -85,7 +85,7 @@
 }
 .panel-region-bottom {
   width: 100%;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
 .panel-region-bottom > .panel-pane {
   border-top: 0;
@@ -105,8 +105,8 @@
   left: 100%;
   width: 8px;
   box-sizing: border-box;
-  border-top: 1px solid var(--mu-line);
-  background: var(--mu-page);
+  border-top: 1px solid var(--yomni-line);
+  background: var(--yomni-page);
   pointer-events: none;
 }
 .panel-workspace-layout[data-right-visible="true"]
@@ -118,7 +118,7 @@
   border-right: 0;
 }
 
-.panel-pane .mu-panel-dock-toolbar {
+.panel-pane .yomni-panel-dock-toolbar {
   flex: none;
 }
 .panel-layout-controls {
@@ -131,7 +131,7 @@
   opacity: 0.35;
   cursor: default;
   background: transparent;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .panel-region-resize {
   flex: 0 0 8px;
@@ -185,7 +185,7 @@
   z-index: 20;
   pointer-events: none;
   content: "";
-  background: color-mix(in srgb, var(--mu-ink) 25%, transparent);
+  background: color-mix(in srgb, var(--yomni-ink) 25%, transparent);
 }
 .panel-split[data-axis="horizontal"][data-dragging="true"]::after {
   left: var(--split-guide);
@@ -206,7 +206,7 @@
 }
 .panel-region > .panel-split {
   box-sizing: border-box;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-top: 0;
 }
 .panel-split-child > .panel-pane {
@@ -223,7 +223,7 @@
 .panel-split-handle {
   position: relative;
   flex: 0 0 7px;
-  background: var(--mu-page);
+  background: var(--yomni-page);
   cursor: col-resize;
   touch-action: none;
 }
@@ -234,12 +234,12 @@
   bottom: 0;
   left: 50%;
   width: 1px;
-  background: var(--mu-line);
+  background: var(--yomni-line);
   pointer-events: none;
 }
 .panel-split-handle:hover::before,
 .panel-split-handle:focus-visible::before {
-  background: color-mix(in srgb, var(--mu-ink) 25%, transparent);
+  background: color-mix(in srgb, var(--yomni-ink) 25%, transparent);
 }
 .panel-split-handle:focus-visible {
   outline: none;
@@ -270,7 +270,7 @@
 .panel-portal-host {
   display: none;
 }
-.panel-pane .mu-panel-dock-header {
+.panel-pane .yomni-panel-dock-header {
   min-width: 0;
 }
 .stage-panel-target {
@@ -367,32 +367,32 @@
   padding: 0;
   min-width: 0;
 }
-.child-conversation-panel > .mu-message-scroller {
+.child-conversation-panel > .yomni-message-scroller {
   flex: 1;
   min-height: 0;
 }
-.child-conversation-panel .mu-message-scroller-content {
+.child-conversation-panel .yomni-message-scroller-content {
   padding: 16px;
 }
 .child-panel-empty {
   padding: 20px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .child-panel-status {
   flex: none;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--mu-line);
+  border-bottom: 1px solid var(--yomni-line);
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   margin-bottom: 0;
 }
 .subagent-record button {
   border: 0;
   background: transparent;
-  color: var(--mu-accent);
+  color: var(--yomni-accent);
   cursor: pointer;
   padding: 8px 0;
 }
@@ -404,10 +404,10 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid var(--mu-line);
+  border: 1px solid var(--yomni-line);
   border-radius: 8px;
-  background: var(--mu-page);
-  color: var(--mu-muted);
+  background: var(--yomni-page);
+  color: var(--yomni-muted);
   cursor: pointer;
   transition:
     background 120ms,
@@ -415,9 +415,9 @@
     border-color 120ms;
 }
 .child-panel-stop:hover:not(:disabled) {
-  background: var(--mu-soft);
-  color: var(--mu-ink);
-  border-color: color-mix(in srgb, var(--mu-muted) 40%, var(--mu-line));
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
+  border-color: color-mix(in srgb, var(--yomni-muted) 40%, var(--yomni-line));
 }
 .child-panel-stop:disabled {
   opacity: 0.55;
@@ -440,7 +440,7 @@
   bottom: 4px;
   width: 2px;
   border-radius: 1px;
-  background: var(--mu-accent);
+  background: var(--yomni-accent);
   pointer-events: none;
 }
 .panel-tab[data-drop-edge="before"]::after {

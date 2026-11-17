@@ -83,7 +83,7 @@ try {
     await expect(
       page.getByRole("heading", { name: "允许访问文件？" }),
     ).toBeVisible();
-    await expect(page.locator(".mu-dialog-icon svg")).toHaveCSS(
+    await expect(page.locator(".yomni-dialog-icon svg")).toHaveCSS(
       "width",
       "16px",
     );
@@ -91,10 +91,10 @@ try {
       page.getByRole("button", { name: "允许", exact: true }),
     ).toHaveCSS("border-radius", "999px");
     const primaryBackground = await page
-      .locator(".mu-dialog")
+      .locator(".yomni-dialog")
       .evaluate((node) => {
         const probe = document.createElement("span");
-        probe.style.background = "var(--mu-ink)";
+        probe.style.background = "var(--yomni-ink)";
         node.append(probe);
         const value = getComputedStyle(probe).backgroundColor;
         probe.remove();

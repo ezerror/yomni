@@ -23,7 +23,7 @@ test("filesystem cut preview shows both files and never labels applied output as
   await expect(
     panel.getByText("src/legacy-theme.ts", { exact: true }).first(),
   ).toBeVisible();
-  await expect(panel.locator(".mu-agent-diff")).toHaveCount(2);
+  await expect(panel.locator(".yomni-agent-diff")).toHaveCount(2);
   await expect(panel).not.toContainText("仅预览，尚未修改文件");
   await panel.screenshot({
     path: "test-results/tool-visuals/filesystem-copy.png",
@@ -48,34 +48,34 @@ test("tool result typography follows theme sizes and code font", async ({
     ),
   );
   await page.goto("/#/components/tools/filesystem_read");
-  await expect(page.locator(".mu-result-compact-output")).toHaveCSS(
+  await expect(page.locator(".yomni-result-compact-output")).toHaveCSS(
     "font-size",
     "16px",
   );
   await page.getByRole("combobox", { name: "结果场景", exact: true }).click();
   await page.getByRole("option", { name: "file-content", exact: true }).click();
-  await expect(page.locator(".mu-result-source-content")).toHaveCSS(
+  await expect(page.locator(".yomni-result-source-content")).toHaveCSS(
     "font-size",
     "17px",
   );
-  await expect(page.locator(".mu-result-source-content")).toHaveCSS(
+  await expect(page.locator(".yomni-result-source-content")).toHaveCSS(
     "font-family",
     "Consolas, monospace",
   );
-  await expect(page.locator(".mu-result-source-content")).toHaveCSS(
+  await expect(page.locator(".yomni-result-source-content")).toHaveCSS(
     "line-height",
     "30.6px",
   );
   await page.goto("/#/components/tools/terminal_execute");
-  await expect(page.locator(".mu-agent-console pre").first()).toHaveCSS(
+  await expect(page.locator(".yomni-agent-console pre").first()).toHaveCSS(
     "font-size",
     "17px",
   );
-  await expect(page.locator(".mu-agent-console pre").first()).toHaveCSS(
+  await expect(page.locator(".yomni-agent-console pre").first()).toHaveCSS(
     "line-height",
     "30.6px",
   );
-  await expect(page.locator(".mu-agent-console small").first()).toHaveCSS(
+  await expect(page.locator(".yomni-agent-console small").first()).toHaveCSS(
     "font-size",
     "15px",
   );
@@ -84,7 +84,7 @@ test("tool result typography follows theme sizes and code font", async ({
   ).toBeEditable();
   await expect
     .poll(() =>
-      page.locator(".mu-agent-terminal-input").evaluate((node) => {
+      page.locator(".yomni-agent-terminal-input").evaluate((node) => {
         const field = node.querySelector("input")!.getBoundingClientRect(),
           row = node.getBoundingClientRect();
         return field.width / row.width;
@@ -93,15 +93,15 @@ test("tool result typography follows theme sizes and code font", async ({
     .toBeGreaterThan(0.7);
 
   await page.goto("/#/components/tools/filesystem_replace_edit");
-  await expect(page.locator(".mu-agent-diff-cell").first()).toHaveCSS(
+  await expect(page.locator(".yomni-agent-diff-cell").first()).toHaveCSS(
     "font-size",
     "16px",
   );
-  await expect(page.locator(".mu-agent-diff-cell").first()).toHaveCSS(
+  await expect(page.locator(".yomni-agent-diff-cell").first()).toHaveCSS(
     "font-family",
     "Consolas, monospace",
   );
-  await expect(page.locator(".mu-agent-diff-cell").first()).toHaveCSS(
+  await expect(page.locator(".yomni-agent-diff-cell").first()).toHaveCSS(
     "line-height",
     "28.8px",
   );
@@ -135,11 +135,11 @@ for (const theme of ["light", "dark"])
           .click();
         await page.getByRole("option", { name: scenario, exact: true }).click();
         const result = page.locator(
-          ".tools-fixture-preview .mu-tool-execution",
+          ".tools-fixture-preview .yomni-tool-execution",
         );
         await expect(result).toHaveAttribute("data-variant", execution);
         await expect(result).toContainText(content);
-        await expect(result.locator(".mu-tool-execution-body")).toBeVisible();
+        await expect(result.locator(".yomni-tool-execution-body")).toBeVisible();
         await expect
           .poll(() =>
             result.evaluate((node) => {
@@ -147,7 +147,7 @@ for (const theme of ["light", "dark"])
               return Math.max(
                 ...Array.from(
                   node.querySelectorAll(
-                    ".mu-tool-execution-detail, .mu-tool-execution-body, .mu-result-output-caption",
+                    ".yomni-tool-execution-detail, .yomni-tool-execution-body, .yomni-result-output-caption",
                   ),
                 ).map((child) => child.getBoundingClientRect().right - edge),
               );
@@ -191,12 +191,12 @@ test("every tool exposes running, failed and interrupted states without stale su
         .click();
       await page.getByRole("option", { name: label, exact: true }).click();
       const execution = page.locator(
-        ".tools-fixture-preview .mu-tool-execution",
+        ".tools-fixture-preview .yomni-tool-execution",
       );
       await expect(execution).toHaveAttribute("data-state", state);
       if (state === "running" && !pluginTools.has(tool.id))
         await expect(
-          execution.locator(".mu-tool-execution-live"),
+          execution.locator(".yomni-tool-execution-live"),
         ).toBeVisible();
       if (state === "failed")
         await expect(execution.getByRole("alert").first()).toContainText(
@@ -220,7 +220,7 @@ test("every registered tool has its own live preview without renderer errors", a
     await page.goto(`/#/components/tools/${definition.id}`);
     const panel = page.locator(".tools-fixture-preview");
     await expect(panel).toHaveCount(1);
-    await expect(panel.locator(".mu-tool-execution")).toBeVisible();
+    await expect(panel.locator(".yomni-tool-execution")).toBeVisible();
     if (definition.id === "ask_user_question")
       await expect(
         panel.getByRole("textbox", { name: "补充回答" }),
@@ -239,32 +239,32 @@ test("file, search and browser results retain source navigation and semantic fie
   await page.goto("/#/components/tools/filesystem_read");
   await expect(
     page
-      .locator(".mu-result-directory-list")
+      .locator(".yomni-result-directory-list")
       .getByRole("link", { name: "App.tsx" }),
   ).toHaveAttribute("href", "./src/App.tsx");
   await expect(
-    page.locator(".mu-result-directory-list").getByText("components"),
+    page.locator(".yomni-result-directory-list").getByText("components"),
   ).toBeVisible();
   await page.goto("/#/components/tools/grep_search");
   await expect(
-    page.locator(".mu-result-match-location").first().getByRole("link"),
+    page.locator(".yomni-result-match-location").first().getByRole("link"),
   ).toHaveAttribute("href", "./src/theme.ts");
-  await expect(page.locator(".mu-result-search-line > span").first()).toHaveText(
+  await expect(page.locator(".yomni-result-search-line > span").first()).toHaveText(
     "1",
   );
   await page.goto("/#/components/tools/browser_list");
   await expect(
-    page.locator(".mu-result-browser-tab-results .mu-result-active"),
+    page.locator(".yomni-result-browser-tab-results .yomni-result-active"),
   ).toHaveCount(1);
   await expect(
-    page.locator(".mu-result-browser-tab-results").getByRole("link").first(),
+    page.locator(".yomni-result-browser-tab-results").getByRole("link").first(),
   ).toHaveAttribute("href", "https://example.com/design");
   await page.goto("/#/components/tools/browser_devtools");
   await expect(
-    page.locator(".mu-result-element-results").getByText("12", { exact: true }),
+    page.locator(".yomni-result-element-results").getByText("12", { exact: true }),
   ).toBeVisible();
   await page.goto("/#/components/tools/browser_press_key");
-  await expect(page.locator(".mu-result-browser-action-result")).toContainText(
+  await expect(page.locator(".yomni-result-browser-action-result")).toContainText(
     "Control+Enter",
   );
 });
@@ -287,7 +287,7 @@ test("tool interaction replay waits for input and reflects cancellation", async 
   await page.goto("/#/components/tools/terminal_execute");
   await panel.getByRole("textbox", { name: "终端输入" }).fill("n");
   await panel.getByRole("button", { name: "发送", exact: true }).click();
-  await expect(panel.locator(".mu-tool-execution")).toHaveAttribute(
+  await expect(panel.locator(".yomni-tool-execution")).toHaveAttribute(
     "data-state",
     "interrupted",
   );
@@ -302,11 +302,11 @@ test("tool surfaces follow dark mode instead of retaining white cards", async ({
     "data-theme",
     "dark",
   );
-  await expect(page.locator(".mu-tool-execution-detail")).toHaveCSS(
+  await expect(page.locator(".yomni-tool-execution-detail")).toHaveCSS(
     "background-color",
     "rgb(23, 25, 29)",
   );
-  await expect(page.locator(".mu-tool-execution")).toHaveCSS(
+  await expect(page.locator(".yomni-tool-execution")).toHaveCSS(
     "color",
     "rgb(236, 237, 240)",
   );
@@ -334,7 +334,7 @@ test("all tool scenarios produce inspectable preview captures", async ({
         .click();
     }
     const result = page.locator(".tools-fixture-preview");
-    await expect(result.locator(".mu-tool-execution")).toBeVisible();
+    await expect(result.locator(".yomni-tool-execution")).toBeVisible();
     await expect
       .poll(() =>
         result.evaluate((node) => node.scrollWidth - node.clientWidth),

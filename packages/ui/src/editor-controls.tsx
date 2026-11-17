@@ -33,7 +33,7 @@ export function EditorCommandMenu({
       ?.scrollIntoView({ block: "nearest" });
   }, [selectedIndex]);
   return (
-    <MenuSurface className="mu-editor-commands">
+    <MenuSurface className="yomni-editor-commands">
       <div
         ref={root}
         role="listbox"
@@ -41,7 +41,7 @@ export function EditorCommandMenu({
         onMouseDown={(event) => event.preventDefault()}
       >
         {!items.length && (
-          <div className="mu-editor-command-empty" role="status">
+          <div className="yomni-editor-command-empty" role="status">
             {loading
               ? t("正在查找…", "Searching…")
               : t("没有匹配的内容", "No matching blocks")}
@@ -50,16 +50,16 @@ export function EditorCommandMenu({
         {items.map((item, index) => (
           <div key={item.id}>
             {item.group && item.group !== items[index - 1]?.group && (
-              <div className="mu-editor-command-group">{item.group}</div>
+              <div className="yomni-editor-command-group">{item.group}</div>
             )}
             <Button
               variant="quiet"
               role="option"
               aria-selected={index === selectedIndex}
-              className="mu-editor-command"
+              className="yomni-editor-command"
               onClick={() => onSelect(index)}
             >
-              <span className="mu-editor-command-icon" aria-hidden="true">
+              <span className="yomni-editor-command-icon" aria-hidden="true">
                 {item.icon}
               </span>
               <span>
@@ -86,7 +86,7 @@ export function EditorToolbar({
     <div
       role="toolbar"
       aria-label={label ?? t("文字格式", "Text formatting")}
-      className="mu-editor-toolbar"
+      className="yomni-editor-toolbar"
       onMouseDown={(event) => {
         if ((event.target as Element).closest("button")) event.preventDefault();
       }}
@@ -113,7 +113,7 @@ export function EditorToolButton({
       <Button
         variant="quiet"
         size="icon"
-        className="mu-editor-tool"
+        className="yomni-editor-tool"
         aria-label={label}
         aria-pressed={active}
         disabled={disabled}
@@ -141,7 +141,7 @@ export function EditorBlockActions({
   const t = useLabel();
   return (
     <div
-      className="mu-editor-block-actions"
+      className="yomni-editor-block-actions"
       role="group"
       aria-label={t("块操作", "Block actions")}
     >
@@ -157,7 +157,7 @@ export function EditorBlockActions({
         </Button>
       </Tooltip>
       <Menu
-        className="mu-editor-block-menu"
+        className="yomni-editor-block-menu"
         label={t("块菜单", "Block menu")}
         items={actions}
         onOpenChange={onOpenChange}
@@ -169,7 +169,7 @@ export function EditorBlockActions({
             )}
           >
             <span
-              className="mu-editor-grip"
+              className="yomni-editor-grip"
               draggable
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}
@@ -200,7 +200,7 @@ export function EditorOutline({
   const t = useLabel();
   return (
     <nav
-      className="mu-editor-outline"
+      className="yomni-editor-outline"
       aria-label={t("文档目录", "Document outline")}
     >
       <strong>{t("目录", "Outline")}</strong>

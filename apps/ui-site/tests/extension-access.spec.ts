@@ -76,7 +76,7 @@ test("supports keyboard disclosure, translated installation review and narrow th
 }) => {
   await page.goto("/extension-access.html");
   const firstRow = page.locator('[data-access-id="yomni.storage.read"]');
-  await expect(firstRow.locator(".mu-extension-access-description")).toHaveText(
+  await expect(firstRow.locator(".yomni-extension-access-description")).toHaveText(
     "Read this plugin's saved values.",
   );
   await expect(

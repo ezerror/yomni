@@ -26,7 +26,7 @@ test("catalog badges and effort controls fit light, dark and narrow layouts", as
     "max",
   );
   const custom = page.locator('[data-model-id="custom"]');
-  await custom.locator(".mu-model-card-title").click();
+  await custom.locator(".yomni-model-card-title").click();
   const medium = custom.getByRole("button", { name: "中", exact: true });
   await expect(medium).toBeEnabled();
   await medium.click();

@@ -4,9 +4,9 @@ test("popover opening focuses its surface, then supports keyboard navigation and
   await page.goto("/tests/fixtures/popover-focus.html");
   const cases = [
     { trigger: "后台任务", surface: ".yomni-task-center", first: "筛选任务" },
-    { trigger: "上下文占用", surface: ".mu-context-popover", first: "上下文窗口" },
-    { trigger: "主题色", surface: ".mu-color-picker-content", first: "#3978F6" },
-    { trigger: "可用变量", surface: ".mu-variable-popover", first: "{{session_id}}" },
+    { trigger: "上下文占用", surface: ".yomni-context-popover", first: "上下文窗口" },
+    { trigger: "主题色", surface: ".yomni-color-picker-content", first: "#3978F6" },
+    { trigger: "可用变量", surface: ".yomni-variable-popover", first: "{{session_id}}" },
   ];
   for (const theme of ["light", "dark"]) {
     if (theme === "dark") await page.getByRole("button", { name: "切换主题" }).click();

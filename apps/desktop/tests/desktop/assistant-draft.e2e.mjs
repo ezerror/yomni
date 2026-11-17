@@ -135,7 +135,7 @@ try {
   ).toHaveText("");
   await expect(assistantHeader.locator('[data-icon="id-card"]')).toHaveCount(1);
   const welcome = page.locator(
-    ".assistant-plugin-native .mu-conversation-welcome",
+    ".assistant-plugin-native .yomni-conversation-welcome",
   );
   await expect(welcome.locator("h2")).toHaveCount(0);
   await expect(welcome.locator("button")).toHaveCount(0);
@@ -156,7 +156,7 @@ try {
   await textbox.press("Enter");
   await expect(
     page
-      .locator(".mu-assistant-conversations .conversation-activity.running")
+      .locator(".yomni-assistant-conversations .conversation-activity.running")
       .first(),
   ).toBeVisible();
   await expect(
@@ -178,14 +178,14 @@ try {
   await expect(welcome).toBeVisible();
   assert.equal((await list()).length, 1);
   await page
-    .locator(".mu-assistant-conversations [data-sidebar-session]")
+    .locator(".yomni-assistant-conversations [data-sidebar-session]")
     .first()
     .click();
   await expect(
     page.locator(".assistant-plugin-native .message-row.user"),
   ).toContainText("First assistant draft message");
   const localNew = page
-    .locator(".mu-assistant-list")
+    .locator(".yomni-assistant-list")
     .getByRole("button", { name: /新聊天:/ });
   await localNew.first().click();
   await expect(welcome).toBeVisible();
@@ -200,9 +200,9 @@ try {
   const firstId = chats[0].id;
   const secondId = (await list()).find((chat) => chat.id !== firstId).id;
   const row = (id) =>
-    page.locator(`.mu-assistant-conversations [data-sidebar-session="${id}"]`);
+    page.locator(`.yomni-assistant-conversations [data-sidebar-session="${id}"]`);
   const group = page
-    .locator(".mu-assistant-contact")
+    .locator(".yomni-assistant-contact")
     .filter({ hasText: "My assistant" })
     .first();
   const action = async (id, name) => {
@@ -271,19 +271,19 @@ try {
   );
   await fresh.click();
   await textbox.fill("Unsent draft belonging to A");
-  await page.locator(".mu-assistant-list-heading button").click();
-  const create = page.locator(".mu-assistant-settings-dialog");
+  await page.locator(".yomni-assistant-list-heading button").click();
+  const create = page.locator(".yomni-assistant-settings-dialog");
   await create.getByLabel("名称", { exact: true }).fill("Assistant B");
   await create.getByRole("button", { name: "保存", exact: true }).click();
   await expect(create).not.toBeVisible();
   await expect(textbox).toHaveValue("");
   await textbox.fill("Unsent draft belonging to B");
-  await group.locator(".mu-assistant-list-item").click();
+  await group.locator(".yomni-assistant-list-item").click();
   await expect(textbox).toHaveValue("Unsent draft belonging to A");
   const groupB = page
-    .locator(".mu-assistant-contact")
+    .locator(".yomni-assistant-contact")
     .filter({ hasText: "Assistant B" });
-  await groupB.locator(".mu-assistant-list-item").click();
+  await groupB.locator(".yomni-assistant-list-item").click();
   await expect(textbox).toHaveValue("Unsent draft belonging to B");
   await groupB
     .getByRole("button", { name: "收起对话: Assistant B", exact: true })
@@ -293,7 +293,7 @@ try {
   await expect(
     groupB.getByRole("button", { name: "展开对话: Assistant B", exact: true }),
   ).toBeVisible();
-  await group.locator(".mu-assistant-list-item").click();
+  await group.locator(".yomni-assistant-list-item").click();
   await expect(textbox).toHaveValue("Unsent draft belonging to A");
   assert.equal((await list()).length, 2);
   record(
@@ -332,9 +332,9 @@ try {
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(artifacts, "assistant-menu-light.png") });
   await page.getByRole("menuitem", { name: "记忆", exact: true }).click();
-  await expect(page.locator(".mu-assistant-profile")).toBeVisible();
+  await expect(page.locator(".yomni-assistant-profile")).toBeVisible();
   await page
-    .locator(".mu-assistant-profile")
+    .locator(".yomni-assistant-profile")
     .getByRole("button", { name: "返回聊天", exact: true })
     .click();
   await expect(textbox).toHaveValue("Unsent draft belonging to A");
@@ -419,7 +419,7 @@ try {
   await expect(row(firstId)).toBeVisible();
   await expect(
     page.locator(
-      `.mu-assistant-conversations [data-sidebar-session="${codingChat.id}"]`,
+      `.yomni-assistant-conversations [data-sidebar-session="${codingChat.id}"]`,
     ),
   ).toHaveCount(0);
   record(
@@ -495,9 +495,9 @@ try {
   await empty
     .getByRole("button", { name: "New assistant", exact: true })
     .click();
-  await expect(page.locator(".mu-assistant-settings-dialog")).toBeVisible();
+  await expect(page.locator(".yomni-assistant-settings-dialog")).toBeVisible();
   await page
-    .locator(".mu-assistant-settings-dialog")
+    .locator(".yomni-assistant-settings-dialog")
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
   assert.equal((await list()).length, 2);

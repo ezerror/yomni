@@ -124,11 +124,11 @@ try {
   await page
     .getByRole("button", { name: "\u6dfb\u52a0\u9644\u4ef6", exact: true })
     .click();
-  await expect(page.locator(".composer .mu-chat-attachment")).toContainText(
+  await expect(page.locator(".composer .yomni-chat-attachment")).toContainText(
     "picked.txt",
   );
-  await page.locator(".composer .mu-chat-attachment button").click();
-  await expect(page.locator(".composer .mu-chat-attachment")).toHaveCount(0);
+  await page.locator(".composer .yomni-chat-attachment button").click();
+  await expect(page.locator(".composer .yomni-chat-attachment")).toHaveCount(0);
   await page.locator(".composer").evaluate((element, base64) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(
@@ -142,7 +142,7 @@ try {
       new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }),
     );
   }, zip);
-  await expect(page.locator(".composer .mu-chat-attachment")).toContainText(
+  await expect(page.locator(".composer .yomni-chat-attachment")).toContainText(
     "demo.zip",
   );
   await page.screenshot({ path: join(artifact, "attachment-ready.png") });
@@ -172,7 +172,7 @@ try {
   assert.equal(requests, 5);
   assert.deepEqual(errors, []);
   await expect(
-    page.locator(".message-row.user .mu-chat-attachment"),
+    page.locator(".message-row.user .yomni-chat-attachment"),
   ).toContainText("demo.zip");
   await page.screenshot({ path: join(artifact, "installed-and-used.png") });
   const saved = await page.evaluate(async () => {

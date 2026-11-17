@@ -100,27 +100,27 @@ try {
   await page.waitForFunction(
     () =>
       document.querySelector(
-        ".mu-agent-tool-approval, .mu-tool-execution[data-state='done']",
+        ".yomni-agent-tool-approval, .yomni-tool-execution[data-state='done']",
       ),
     null,
     { timeout: 30000 },
   );
-  if (await page.locator(".mu-agent-tool-approval").count())
+  if (await page.locator(".yomni-agent-tool-approval").count())
     await page
       .getByRole("region", { name: "工具执行确认" })
       .getByRole("button", { name: "允许", exact: true })
       .click();
-  await expect(page.locator(".mu-agent-activity-toggle")).toHaveAttribute(
+  await expect(page.locator(".yomni-agent-activity-toggle")).toHaveAttribute(
     "aria-expanded",
     "false",
   );
-  await page.locator(".mu-agent-activity-toggle").click();
+  await page.locator(".yomni-agent-activity-toggle").click();
   await page.locator(".process-group-toggle").click();
   await expect(
-    page.locator(".mu-tool-execution[data-state='done']"),
+    page.locator(".yomni-tool-execution[data-state='done']"),
   ).toHaveCount(1);
-  await page.locator(".mu-tool-execution-summary").click();
-  await expect(page.locator(".mu-tool-execution-detail")).toContainText(
+  await page.locator(".yomni-tool-execution-summary").click();
+  await expect(page.locator(".yomni-tool-execution-detail")).toContainText(
     "写日报",
   );
   await expect(
@@ -153,7 +153,7 @@ try {
   await expect(
     page.getByRole("button", { name: "查看完整待办列表" }),
   ).toHaveCount(0);
-  await expect(page.locator(".mu-tool-execution-raw")).toContainText("参数");
+  await expect(page.locator(".yomni-tool-execution-raw")).toContainText("参数");
   assert.deepEqual(errors, []);
   console.log(
     "Plugin UI passed: tool renderer, header slot, shared data, add/cycle/delete, hot disable fallback.",

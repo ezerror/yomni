@@ -13,7 +13,7 @@
   align-items: center;
   gap: 7px;
   padding: 6px 9px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .composer-project-search input {
   width: 100%;
@@ -21,7 +21,7 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--mu-ink);
+  color: var(--yomni-ink);
   font: inherit;
 }
 .scheduled-conversation-badge {
@@ -30,10 +30,10 @@
   gap: 5px;
   margin-left: 10px;
   padding: 3px 8px;
-  border: 1px solid color-mix(in srgb, var(--mu-accent) 20%, var(--mu-line));
+  border: 1px solid color-mix(in srgb, var(--yomni-accent) 20%, var(--yomni-line));
   border-radius: 6px;
-  background: color-mix(in srgb, var(--mu-accent) 7%, var(--mu-card));
-  color: var(--mu-accent);
+  background: color-mix(in srgb, var(--yomni-accent) 7%, var(--yomni-card));
+  color: var(--yomni-accent);
   font: inherit;
   font-size: 11px;
   white-space: nowrap;
@@ -63,11 +63,11 @@
   min-width: 0;
   max-width: min(240px, 30vw);
   margin-left: 0;
-  border-color: var(--mu-line);
-  background: var(--mu-soft);
-  color: var(--mu-muted);
+  border-color: var(--yomni-line);
+  background: var(--yomni-soft);
+  color: var(--yomni-muted);
 }
-.conversation-source-badges .scheduled-conversation-badge.mu-button {
+.conversation-source-badges .scheduled-conversation-badge.yomni-button {
   min-height: 24px;
   padding: 3px 8px;
   font-size: 11px;
@@ -81,9 +81,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.conversation-source-badges .scheduled-conversation-badge.mu-button:hover {
-  background: color-mix(in srgb, var(--mu-ink) 8%, var(--mu-card));
-  color: var(--mu-ink);
+.conversation-source-badges .scheduled-conversation-badge.yomni-button:hover {
+  background: color-mix(in srgb, var(--yomni-ink) 8%, var(--yomni-card));
+  color: var(--yomni-ink);
 }
 .conversation-source-badges .scheduled-conversation-badge-static {
   cursor: default;
@@ -91,7 +91,7 @@
 .composer-project-divider {
   margin: 5px 8px;
   border: 0;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
 .composer-location-option {
   display: flex;
@@ -104,14 +104,14 @@
 }
 .composer-location-option small {
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
   white-space: normal;
   line-height: 1.45;
 }
 .composer-project-option-label {
   padding: 7px 10px 3px;
   font-size: 11px;
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .project-list {
   max-height: 240px;
@@ -126,11 +126,11 @@
   margin: 2px 0;
 }
 .project-row.active {
-  background: color-mix(in srgb, var(--mu-accent) 10%, var(--mu-page));
-  color: var(--mu-accent);
+  background: color-mix(in srgb, var(--yomni-accent) 10%, var(--yomni-page));
+  color: var(--yomni-accent);
 }
 .project-row:hover {
-  background: var(--mu-soft);
+  background: var(--yomni-soft);
 }
 .project-row button {
   border: 0;
@@ -148,7 +148,7 @@
 }
 .project-select svg {
   flex-shrink: 0;
-  color: var(--mu-accent);
+  color: var(--yomni-accent);
 }
 .project-select span {
   overflow: hidden;
@@ -162,11 +162,11 @@
 }
 
 .child-conversation-controls p {
-  color: var(--mu-muted);
+  color: var(--yomni-muted);
 }
 .child-conversation-controls {
   padding: 12px 20px;
-  border-top: 1px solid var(--mu-line);
+  border-top: 1px solid var(--yomni-line);
 }
 .workspace.task-conversation-workspace {
   display: grid;

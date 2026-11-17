@@ -48,7 +48,7 @@ export function Tooltip({
           container={context.externalPortal ? context.portal : undefined}
         >
           <Primitive.Content
-            className="mu-tooltip"
+            className="yomni-tooltip"
             data-theme={theme ?? context.theme}
             data-density={context.density}
             data-align={align}
