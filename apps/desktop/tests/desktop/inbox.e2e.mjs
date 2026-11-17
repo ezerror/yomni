@@ -127,12 +127,133 @@ for (const key of [
   delete env[key];
 let app, page;
 const logs = [];
+const responsive = process.env.YOMNI_INBOX_RESPONSIVE === "1";
 const capture = async (name) => {
   await page.waitForTimeout(400);
-  await page.screenshot({
-    path: join(artifacts, `${name}.png`),
-    animations: "disabled",
+  // Native capture preserves the complete client area at non-default browser zoom.
+  const png = await app.evaluate(async ({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows().find(
+      (window) =>
+        window.webContents.getURL().startsWith("yomni-application:") &&
+        new URL(window.webContents.getURL()).pathname.endsWith("/index.html"),
+    );
+    return (await window.webContents.capturePage()).toPNG().toString("base64");
   });
+  await writeFile(join(artifacts, `${name}.png`), Buffer.from(png, "base64"));
+};
+const inspectLayout = async (name, empty) => {
+  await page.waitForTimeout(450);
+  const metrics = await page.locator(".inbox-workbench").evaluate((root) => {
+    const rect = (selector) => {
+      const element = root.querySelector(selector);
+      if (!element || !element.getClientRects().length) return null;
+      const box = element.getBoundingClientRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height };
+    };
+    const box = root.getBoundingClientRect();
+    return {
+      viewport: [innerWidth, innerHeight],
+      workbench: { x: box.x, y: box.y, width: box.width, height: box.height },
+      overflow: root.scrollWidth - root.clientWidth,
+      title: rect(".yomni-management-header h1"),
+      toolbar: rect(".yomni-collection-toolbar"),
+      body: rect(".inbox-body"),
+      emptyIcon: rect(".yomni-collection-state-icon"),
+      emptyTitle: rect(".yomni-collection-state strong"),
+      list: rect(".yomni-collection-detail-list"),
+      detail: rect(".yomni-collection-detail-pane"),
+      detailTitle: rect(".yomni-inbox-detail-header h2"),
+      back: rect(".yomni-collection-detail-back"),
+    };
+  });
+  result.layouts ??= [];
+  result.layouts.push({ name, ...metrics });
+  assert.ok(metrics.overflow <= 1, `${name}: no horizontal page overflow`);
+  assert.ok(
+    Math.abs(metrics.title.x - metrics.toolbar.x) <= 1,
+    `${name}: shared header/body baseline`,
+  );
+  assert.ok(
+    metrics.toolbar.x - metrics.workbench.x <= 41,
+    `${name}: full-width workspace inset`,
+  );
+  assert.ok(metrics.body.height > 150, `${name}: body uses remaining height`);
+  if (empty) {
+    const center =
+      (metrics.emptyIcon.y + metrics.emptyTitle.y + metrics.emptyTitle.height) /
+      2;
+    assert.ok(
+      Math.abs(center - metrics.body.y - metrics.body.height / 2) <= 4,
+      `${name}: empty state centered in remaining body`,
+    );
+  } else if (metrics.body.width > 760) {
+    assert.ok(
+      metrics.list && metrics.detail,
+      `${name}: list and detail visible together`,
+    );
+    assert.ok(
+      metrics.list.width >= 260 && metrics.list.width <= 384,
+      `${name}: bounded list width`,
+    );
+    assert.ok(
+      metrics.detailTitle.x - metrics.detail.x <= 41,
+      `${name}: reading content stays beside the list`,
+    );
+  } else {
+    assert.ok(
+      !metrics.list && metrics.detail,
+      `${name}: narrow detail replaces the list`,
+    );
+    assert.ok(metrics.back, `${name}: narrow detail has a visible back button`);
+  }
+  await capture(name);
+};
+const layoutMatrix = async (phase) => {
+  for (const [width, height] of [
+    [2560, 1440],
+    [1920, 1080],
+    [1600, 900],
+    [1366, 768],
+    [1280, 720],
+    [1024, 768],
+    [800, 600],
+  ]) {
+    await resizeNativeWorkbench(app, page, width, height);
+    await inspectLayout(`${phase}-${width}x${height}`, phase === "empty");
+  }
+  await resizeNativeWorkbench(app, page, 1280, 900);
+  await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
+  for (const [width, height] of [
+    [1920, 1080],
+    [800, 600],
+  ]) {
+    await resizeNativeWorkbench(app, page, width, height);
+    await inspectLayout(`${phase}-dark-${width}x${height}`, phase === "empty");
+  }
+  await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
+  await resizeNativeWorkbench(app, page, 1280, 900);
+  for (const zoom of [1.25, 0.8]) {
+    await app.evaluate(({ BrowserWindow }, zoom) => {
+      const window = BrowserWindow.getAllWindows().find(
+        (window) =>
+          window.webContents.getURL().startsWith("yomni-application:") &&
+          new URL(window.webContents.getURL()).pathname.endsWith("/index.html"),
+      );
+      window.webContents.setZoomFactor(zoom);
+    }, zoom);
+    await expect
+      .poll(() => page.evaluate(() => innerWidth))
+      .toBe(Math.round(1280 / zoom));
+    await inspectLayout(
+      `${phase}-zoom-${Math.round(zoom * 100)}`,
+      phase === "empty",
+    );
+  }
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const window of BrowserWindow.getAllWindows())
+      window.webContents.setZoomFactor(1);
+  });
+  await resizeNativeWorkbench(app, page, 1280, 900);
 };
 try {
   app = await electron.launch({
@@ -178,7 +299,9 @@ try {
     );
   await call("projectOperations", "importDirectory", {
     path: workspace,
-    displayName: "Inbox acceptance",
+    displayName: responsive
+      ? "Inbox acceptance - Desktop architecture and reporting workspace"
+      : "Inbox acceptance",
   });
   const projects = (await call("projects", "snapshot")).snapshot;
   const project = projects.items.find((item) => item.id === projects.activeId);
@@ -208,6 +331,7 @@ try {
     .click();
   await expect(page.locator(".inbox-workbench")).toBeVisible();
   await capture("empty-light");
+  if (responsive) await layoutMatrix("empty");
   result.checks.push("Inbox opens through its declared workbench contribution");
   const runs = [];
   for (const kind of ["question", "approval", "result"]) {
@@ -236,6 +360,7 @@ try {
   }
   result.runs = runs;
   await expect(page.locator(".yomni-inbox-item")).toHaveCount(3);
+  if (responsive) await layoutMatrix("populated");
   await capture("inbox-light");
   await writeFile(
     join(artifacts, "ready.json"),

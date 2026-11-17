@@ -36,6 +36,7 @@ export function ManagementWorkspace({
   children,
   className,
   variant = "workbench",
+  width = "contained",
 }: {
   title: string;
   navigation?: ReactNode;
@@ -43,6 +44,7 @@ export function ManagementWorkspace({
   children: ReactNode;
   className?: string;
   variant?: "workbench" | "collection" | "canvas";
+  width?: "contained" | "full";
 }) {
   if (variant === "collection")
     return (
@@ -50,6 +52,7 @@ export function ManagementWorkspace({
         className={cx(
           "yomni-management-workspace",
           "yomni-management-collection",
+          width === "full" && "yomni-management-full",
           className,
         )}
       >
@@ -65,6 +68,7 @@ export function ManagementWorkspace({
       className={cx(
         "yomni-management-workspace",
         variant === "canvas" && "yomni-management-canvas",
+        width === "full" && "yomni-management-full",
         className,
       )}
     >

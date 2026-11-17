@@ -204,7 +204,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
       selectedOnce.current = true;
       setSelectedId(shown[0]!.id);
     }
-  }, [wide, shown.length, selectedId]);
+  }, [wide, shown.length, selectedId, tab]);
   useEffect(() => {
     if (selectedId && !shown.some((item) => item.id === selectedId))
       setSelectedId(
@@ -259,6 +259,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
   ];
   const hasFilters = !!query.trim() || project !== "all" || source !== "all";
   const clear = () => {
+    selectedOnce.current = false;
     setQuery("");
     setProject("all");
     setSource("all");
@@ -296,12 +297,14 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
         className="inbox-scope"
       >
         <ManagementWorkspace
+          width="full"
           title={t.title}
           className="inbox-workbench"
           navigation={
             <Tabs
               value={tab}
               onValueChange={(value) => {
+                selectedOnce.current = false;
                 setTab(value as InboxTab);
                 setSelectedId(undefined);
                 setError(false);
@@ -355,7 +358,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
             <DialogNotice tone="error">{t.failure}</DialogNotice>
           )}
           <CollectionToolbar
-            layout="split"
+            layout="workbench"
             search={
               <Input
                 hideLabel
@@ -394,9 +397,14 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
           />
           <div className="inbox-body" ref={body}>
             {!inbox ? (
-              <CollectionState icon={<Inbox size={24} />} title={t.loading} />
+              <CollectionState
+                placement="centered"
+                icon={<Inbox size={24} />}
+                title={t.loading}
+              />
             ) : !shown.length ? (
               <CollectionState
+                placement="centered"
                 icon={<Inbox size={24} />}
                 title={
                   hasFilters

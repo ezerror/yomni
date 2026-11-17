@@ -110,20 +110,20 @@
       }
     },
     {
+      "sha256": "7a46d7e6cee56a36ddb2ce01c0e304d9c3343e28cd6b9b0727845e572df8fb30",
+      "generation": "6c191571bf19c2efc91df39717565cbf2afd01d897d232acd033d439dad1e64c",
       "id": "yomni.app-shell",
       "version": "1.0.0",
-      "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-988d9ce2154b.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-6c191571bf19.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "049c54fac78d573191b8cb1aede8c9bff70dd7885ef37f7efd09ef1423430556",
-      "generation": "988d9ce2154b9c52e452dcd45ccbd0ef4026009ca687d2d8feed2f03be7abd8e",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "app-shell",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "1393f81ba46fb4f21a97797e272001d0f1f4d342",
+        "commit": "258d2e4e7da2ff899d83948d2a10c22b1feecb20",
         "dirty": true
       }
     },
@@ -761,17 +761,17 @@
       "id": "yomni.notifications",
       "version": "0.1.1",
       "directory": "notifications",
-      "package": "yomni.notifications-0.1.1-win32-x64-149-a14d02ec726a.yomni.tgz",
+      "package": "yomni.notifications-0.1.1-win32-x64-149-45d2794f812a.yomni.tgz",
       "packageName": "@yomni/plugin-notifications",
-      "sha256": "32c5ba01783cc077fb2e3265f24d21695527ad983807cec539beb9c0a1395110",
-      "generation": "a14d02ec726a1ddb439f0782f9fd714f113fff84bf47aedca818e7b1ac98ee1a",
+      "sha256": "434d76b78524d38c4c703d9c1d94e6d0cf2d2988511005e7834af5f276e4f3a0",
+      "generation": "45d2794f812ab4a703ff4cbc6277eb4693bdd6095dfe9f45558c2c4f57246776",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/notifications",
-        "commit": "a45f86cff1d3bdee27a79663eb35cbb5809727aa",
+        "commit": "258d2e4e7da2ff899d83948d2a10c22b1feecb20",
         "dirty": true
       }
     },

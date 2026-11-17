@@ -194,6 +194,24 @@
   margin: 0;
   font-size: 12px;
 }
+.yomni-collection-state.yomni-collection-state-centered {
+  flex: 1;
+  min-height: 0;
+  align-content: center;
+  gap: 12px;
+  padding: 24px 16px;
+}
+.yomni-collection-state-centered strong {
+  font-size: 13px;
+}
+.yomni-collection-state-centered .yomni-collection-state-icon {
+  width: 40px;
+  height: 40px;
+}
+.yomni-collection-state-centered .yomni-collection-state-icon svg {
+  width: 32px;
+  height: 32px;
+}
 .yomni-collection-pagination {
   display: flex;
   justify-content: flex-end;

@@ -36,6 +36,45 @@
 .yomni-collection-toolbar .yomni-input {
   min-height: 44px;
 }
+.yomni-collection-toolbar-workbench {
+  display: grid;
+  grid-template-columns: minmax(160px, 360px) minmax(0, 1fr);
+  gap: 12px 24px;
+  margin-bottom: 16px;
+}
+.yomni-collection-toolbar-workbench .yomni-collection-filters {
+  justify-self: end;
+  flex-wrap: nowrap;
+}
+.yomni-collection-toolbar-workbench .yomni-input-shell,
+.yomni-collection-toolbar-workbench .yomni-select-trigger {
+  min-height: 30px;
+  height: 30px;
+  font-size: 12px;
+}
+.yomni-collection-toolbar-workbench input.yomni-input {
+  min-height: 0;
+  height: 28px;
+  font-size: 12px;
+}
+.yomni-collection-toolbar-workbench .yomni-select-trigger {
+  min-width: 108px;
+  max-width: 200px;
+}
+@container yomni-management (max-width: 640px) {
+  .yomni-collection-toolbar-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .yomni-collection-toolbar-workbench .yomni-collection-filters {
+    justify-self: stretch;
+  }
+  .yomni-collection-toolbar-workbench .yomni-collection-filters > * {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+}
 .yomni-scope .yomni-card.yomni-catalog-card {
   display: flex;
   flex-direction: column;

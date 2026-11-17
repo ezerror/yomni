@@ -11,6 +11,11 @@
   --yomni-management-width: var(--yomni-settings-wide-width, 1120px);
   --yomni-management-inset: 32px;
 }
+.yomni-management-full {
+  --yomni-management-width: none;
+  --yomni-management-inset: clamp(16px, 2.4cqi, 40px);
+  container: yomni-management / inline-size;
+}
 .yomni-management-collection > .yomni-management-content {
   padding-top: 28px;
   padding-bottom: 48px;
@@ -167,7 +172,9 @@
   min-height: 0;
   min-width: 0;
 }
-.yomni-management-canvas > .yomni-management-header > .yomni-management-header-content {
+.yomni-management-canvas
+  > .yomni-management-header
+  > .yomni-management-header-content {
   max-width: none;
   min-height: 44px;
   gap: 12px;
@@ -303,7 +310,9 @@
   font-size: 12px;
   line-height: 1.65;
 }
-.yomni-dialog-form .yomni-choice-field[data-size="small"] .yomni-choice-trigger {
+.yomni-dialog-form
+  .yomni-choice-field[data-size="small"]
+  .yomni-choice-trigger {
   min-height: 30px;
   height: 30px;
 }

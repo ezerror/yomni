@@ -60,7 +60,9 @@ export function CollectionWorkspace({
           !!sidebar && "yomni-collection-workspace-split",
         )}
       >
-        {sidebar && <aside className="yomni-collection-sidebar">{sidebar}</aside>}
+        {sidebar && (
+          <aside className="yomni-collection-sidebar">{sidebar}</aside>
+        )}
         <div className="yomni-collection-main">
           {selection && (
             <div className="yomni-collection-selection">{selection}</div>
@@ -130,6 +132,7 @@ export function CollectionState({
   action,
   busy = false,
   error = false,
+  placement = "content",
 }: {
   title: string;
   icon?: ReactNode;
@@ -139,6 +142,7 @@ export function CollectionState({
   action?: ReactNode;
   busy?: boolean;
   error?: boolean;
+  placement?: "content" | "centered";
 }) {
   return (
     <div
@@ -146,6 +150,7 @@ export function CollectionState({
         "yomni-collection-state",
         fill && "yomni-collection-state-fill",
         variant === "outlined" && "yomni-collection-state-outlined",
+        placement === "centered" && "yomni-collection-state-centered",
       )}
       role={error ? "alert" : "status"}
       aria-busy={busy}
