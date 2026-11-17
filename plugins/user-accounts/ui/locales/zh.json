@@ -67,5 +67,8 @@
   "error.avatarTooLarge": "请选择更小的头像图片。",
   "error.signInAgain": "请重新登录后继续。",
   "error.alreadySignedIn": "请先退出当前账户。",
-  "error.unavailable": "请启用账户提供方后重试。"
+  "error.unavailable": "请启用账户提供方后重试。",
+  "or": "或",
+  "comingSoon": "待开放",
+  "providerComingSoon": "此登录方式尚未开放，请先使用邮箱登录。"
 }

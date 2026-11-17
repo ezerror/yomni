@@ -1082,20 +1082,20 @@
       }
     },
     {
+      "sha256": "92050a68f4783789a948818490b3db011968b8774b70b7b66c19d447fee4d089",
+      "generation": "260d570f317882a674f0aa8fb1b57bef4f9f5b01db117faea5fa1a0f6248d124",
       "id": "yomni.user-accounts",
       "version": "1.0.0",
-      "directory": "user-accounts",
-      "package": "yomni.user-accounts-1.0.0-win32-x64-149-9cb2302e6ef1.yomni.tgz",
+      "package": "yomni.user-accounts-1.0.0-win32-x64-149-260d570f3178.yomni.tgz",
       "packageName": "@yomni/plugin-user-accounts",
-      "sha256": "2ba7b3cec579e878013a5928c5b25a7eaf771afb61a9e0b5a0a3a61d1bb93c0d",
-      "generation": "9cb2302e6ef172f5b059407cd46c0707d03ad39647d3b59f67b7b2f8c2832337",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "user-accounts",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/user-accounts",
-        "commit": "a45f86cff1d3bdee27a79663eb35cbb5809727aa",
+        "commit": "8841b2d4fd4ca159423e49af7871e9e22f814817",
         "dirty": true
       }
     },

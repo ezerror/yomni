@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { Button, IconButton } from "@yomni/ui/primitives";
 import { X } from "@yomni/ui/icons";
+import { Tooltip } from "@yomni/ui/tooltip";
 import type {
   AccountSession,
   AccountLoginProvider,
@@ -16,7 +17,10 @@ import {
   type LoginFieldName,
   type LoginValues,
 } from "./login-validation";
-import illustration from "./assets/login-quiet-forest.webp";
+import illustration from "./assets/login-doorway-light.webp";
+import darkIllustration from "./assets/login-doorway-dark.webp";
+import googleLogo from "./assets/google.svg";
+import githubLogo from "./assets/github.svg";
 
 export function LoginCard({
   session,
@@ -174,7 +178,25 @@ export function LoginCard({
         className="account-login-card"
         aria-labelledby="account-login-title"
       >
+        <div className="account-login-illustration" aria-hidden="true">
+          <img
+            className="account-login-art-light"
+            src={illustration}
+            alt=""
+            draggable={false}
+          />
+          <img
+            className="account-login-art-dark"
+            src={darkIllustration}
+            alt=""
+            draggable={false}
+          />
+        </div>
         <div className="account-login-drag-region" aria-hidden="true" />
+        <div className="account-login-brand">
+          <YomniLogo />
+          <span>Yomni</span>
+        </div>
         <IconButton
           className="account-login-close"
           aria-label={text("closeSignIn")}
@@ -189,207 +211,243 @@ export function LoginCard({
           <X size={15} />
         </IconButton>
         <div className="account-login-content">
-          <div className="account-login-brand">
-            <YomniLogo />
-          </div>
-          <h1 id="account-login-title">{text(heading[mode])}</h1>
-          {!session?.configured ? (
-            <p role="alert" className="account-error">
-              {loadError || text("notConfigured")}
-            </p>
-          ) : (
-            <>
-              {["login", "register"].includes(mode) &&
-                session.providers.length > 0 && (
-                  <div className="account-login-providers">
-                    {session.providers.map((provider) => (
+          <div className="account-login-form-content">
+            <h1 id="account-login-title">{text(heading[mode])}</h1>
+            {!session?.configured ? (
+              <p role="alert" className="account-error">
+                {loadError || text("notConfigured")}
+              </p>
+            ) : (
+              <>
+                {["login", "register"].includes(mode) && (
+                  <>
+                    <div className="account-login-providers">
+                      {(["google", "github"] as const).map((provider) => (
+                        <Tooltip
+                          key={provider}
+                          content={
+                            session.providers.includes(provider)
+                              ? undefined
+                              : text("providerComingSoon")
+                          }
+                        >
+                          <span className="account-login-provider">
+                            <Button
+                              variant="outline"
+                              aria-label={text(
+                                provider === "google"
+                                  ? "continueGoogle"
+                                  : "continueGithub",
+                              )}
+                              disabled={
+                                waiting || !session.providers.includes(provider)
+                              }
+                              onClick={() => signInWith(provider)}
+                            >
+                              <img
+                                className={
+                                  provider === "github"
+                                    ? "account-provider-github"
+                                    : undefined
+                                }
+                                src={
+                                  provider === "google"
+                                    ? googleLogo
+                                    : githubLogo
+                                }
+                                alt=""
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {provider === "google" ? "Google" : "GitHub"}
+                              </span>
+                              {!session.providers.includes(provider) && (
+                                <span className="account-login-provider-status">
+                                  {text("comingSoon")}
+                                </span>
+                              )}
+                            </Button>
+                          </span>
+                        </Tooltip>
+                      ))}
+                    </div>
+                    <div className="account-login-divider">
+                      <span>{text("or")}</span>
+                    </div>
+                  </>
+                )}
+                <form
+                  className="account-login-form"
+                  noValidate
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void submit();
+                  }}
+                >
+                  <fieldset disabled={waiting}>
+                    <div className="account-login-fields">
+                      <LoginField
+                        {...field("email")}
+                        label={text("email")}
+                        type="email"
+                        autoComplete="email"
+                        autoFocus
+                        required
+                        maxLength={254}
+                        spellCheck={false}
+                        autoCapitalize="none"
+                        readOnly={["verify", "reset"].includes(mode)}
+                      />
+                      {mode === "register" && (
+                        <LoginField
+                          {...field("displayName")}
+                          label={text("displayNameOptional")}
+                          autoComplete="nickname"
+                          maxLength={80}
+                        />
+                      )}
+                      {["verify", "reset"].includes(mode) && (
+                        <LoginField
+                          {...field("token")}
+                          label={text("verificationCode")}
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          required
+                          maxLength={10}
+                        />
+                      )}
+                      {["login", "register", "reset"].includes(mode) && (
+                        <LoginField
+                          {...field("password")}
+                          label={text(
+                            mode === "reset" ? "newPassword" : "password",
+                          )}
+                          password
+                          required
+                          maxLength={200}
+                          autoComplete={
+                            mode === "login"
+                              ? "current-password"
+                              : "new-password"
+                          }
+                        />
+                      )}
+                      {["register", "reset"].includes(mode) && (
+                        <LoginField
+                          {...field("confirmation")}
+                          label={text("confirmPassword")}
+                          password
+                          required
+                          autoComplete="new-password"
+                          maxLength={200}
+                        />
+                      )}
+                    </div>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      className="account-login-submit"
+                      loading={busy && !oauth}
+                    >
+                      {text(submitLabel[mode])}
+                    </Button>
+                  </fieldset>
+                </form>
+                <div className="account-login-feedback" aria-live="polite">
+                  {(error || loadError) && (
+                    <p role="alert" className="account-error">
+                      {error || loadError}
+                    </p>
+                  )}
+                  {message && <p role="status">{message}</p>}
+                  {oauth && (
+                    <>
+                      <p role="status">{text("waitingBrowser")}</p>
                       <Button
-                        key={provider}
-                        variant="outline"
-                        disabled={waiting}
-                        onClick={() => signInWith(provider)}
+                        size="small"
+                        variant="quiet"
+                        onClick={() => request.current?.abort()}
                       >
-                        {text(
-                          provider === "google"
-                            ? "continueGoogle"
-                            : "continueGithub",
-                        )}
+                        {text("cancel")}
                       </Button>
-                    ))}
-                  </div>
-                )}
-              <form
-                className="account-login-form"
-                noValidate
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void submit();
-                }}
-              >
-                <fieldset disabled={waiting}>
-                  <div className="account-login-fields">
-                    <LoginField
-                      {...field("email")}
-                      label={text("email")}
-                      type="email"
-                      autoComplete="email"
-                      autoFocus
-                      required
-                      maxLength={254}
-                      spellCheck={false}
-                      autoCapitalize="none"
-                      readOnly={["verify", "reset"].includes(mode)}
-                    />
-                    {mode === "register" && (
-                      <LoginField
-                        {...field("displayName")}
-                        label={text("displayNameOptional")}
-                        autoComplete="nickname"
-                        maxLength={80}
-                      />
-                    )}
-                    {["verify", "reset"].includes(mode) && (
-                      <LoginField
-                        {...field("token")}
-                        label={text("verificationCode")}
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        required
-                        maxLength={10}
-                      />
-                    )}
-                    {["login", "register", "reset"].includes(mode) && (
-                      <LoginField
-                        {...field("password")}
-                        label={text(
-                          mode === "reset" ? "newPassword" : "password",
-                        )}
-                        password
-                        required
-                        maxLength={200}
-                        autoComplete={
-                          mode === "login" ? "current-password" : "new-password"
-                        }
-                      />
-                    )}
-                    {["register", "reset"].includes(mode) && (
-                      <LoginField
-                        {...field("confirmation")}
-                        label={text("confirmPassword")}
-                        password
-                        required
-                        autoComplete="new-password"
-                        maxLength={200}
-                      />
-                    )}
-                  </div>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    className="account-login-submit"
-                    loading={busy && !oauth}
-                  >
-                    {text(submitLabel[mode])}
-                  </Button>
-                </fieldset>
-              </form>
-              <div className="account-login-feedback" aria-live="polite">
-                {(error || loadError) && (
-                  <p role="alert" className="account-error">
-                    {error || loadError}
-                  </p>
-                )}
-                {message && <p role="status">{message}</p>}
-                {oauth && (
-                  <>
-                    <p role="status">{text("waitingBrowser")}</p>
-                    <Button
-                      size="small"
-                      variant="quiet"
-                      onClick={() => request.current?.abort()}
-                    >
-                      {text("cancel")}
-                    </Button>
-                  </>
-                )}
-              </div>
-              <div className="account-login-links">
-                {mode === "login" ? (
-                  <>
-                    <Button
-                      variant="quiet"
-                      size="small"
-                      disabled={waiting}
-                      onClick={() => switchMode("register")}
-                    >
-                      {text("createAccount")}
-                    </Button>
-                    <Button
-                      variant="quiet"
-                      size="small"
-                      disabled={waiting}
-                      onClick={() => switchMode("forgot")}
-                    >
-                      {text("forgotPassword")}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      variant="quiet"
-                      size="small"
-                      disabled={waiting}
-                      onClick={() => switchMode("login")}
-                    >
-                      {text("back")}
-                    </Button>
-                    {["verify", "reset"].includes(mode) && (
+                    </>
+                  )}
+                </div>
+                <div className="account-login-links">
+                  {mode === "login" ? (
+                    <>
                       <Button
                         variant="quiet"
                         size="small"
                         disabled={waiting}
-                        onClick={() =>
-                          void run(async (signal) => {
-                            if (mode === "verify")
-                              await userAccounts.resendVerification(
-                                values.email.trim(),
-                                { signal },
-                              );
-                            else
-                              await userAccounts.requestPasswordReset(
-                                values.email.trim(),
-                                { signal },
-                              );
-                            setMessage(text("codeSent"));
-                          })
-                        }
+                        onClick={() => switchMode("register")}
                       >
-                        {text("resendCode")}
+                        {text("createAccount")}
                       </Button>
-                    )}
-                  </>
+                      <Button
+                        variant="quiet"
+                        size="small"
+                        disabled={waiting}
+                        onClick={() => switchMode("forgot")}
+                      >
+                        {text("forgotPassword")}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        variant="quiet"
+                        size="small"
+                        disabled={waiting}
+                        onClick={() => switchMode("login")}
+                      >
+                        {text("back")}
+                      </Button>
+                      {["verify", "reset"].includes(mode) && (
+                        <Button
+                          variant="quiet"
+                          size="small"
+                          disabled={waiting}
+                          onClick={() =>
+                            void run(async (signal) => {
+                              if (mode === "verify")
+                                await userAccounts.resendVerification(
+                                  values.email.trim(),
+                                  { signal },
+                                );
+                              else
+                                await userAccounts.requestPasswordReset(
+                                  values.email.trim(),
+                                  { signal },
+                                );
+                              setMessage(text("codeSent"));
+                            })
+                          }
+                        >
+                          {text("resendCode")}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </div>
+                {mode === "login" && (
+                  <Button
+                    variant="quiet"
+                    size="small"
+                    className="account-login-refresh"
+                    disabled={waiting}
+                    onClick={() =>
+                      void run(async (signal) =>
+                        onAuthenticated(await userAccounts.session({ signal })),
+                      )
+                    }
+                  >
+                    {text("refresh")}
+                  </Button>
                 )}
-              </div>
-              {mode === "login" && (
-                <Button
-                  variant="quiet"
-                  size="small"
-                  className="account-login-refresh"
-                  disabled={waiting}
-                  onClick={() =>
-                    void run(async (signal) =>
-                      onAuthenticated(await userAccounts.session({ signal })),
-                    )
-                  }
-                >
-                  {text("refresh")}
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-        <div className="account-login-illustration" aria-hidden="true">
-          <img src={illustration} alt="" draggable={false} />
+              </>
+            )}
+          </div>
         </div>
       </section>
     </main>

@@ -242,7 +242,23 @@ try {
     0,
   );
   if (hosted) {
-    expect((await readSession()).providers).toEqual([]);
+    const { providers } = await readSession();
+    for (const [provider, name] of [
+      ["google", "Continue with Google"],
+      ["github", "Continue with GitHub"],
+    ]) {
+      const button = page.getByRole("button", { name, exact: true });
+      await expect(button).toBeVisible();
+      if (providers.includes(provider)) await expect(button).toBeEnabled();
+      else {
+        await expect(button).toBeDisabled();
+        await button.locator("..").hover();
+        await expect(page.getByRole("tooltip")).toContainText(
+          "not available yet",
+        );
+        await page.keyboard.press("Escape");
+      }
+    }
     await capture("hosted-email-light-en");
     await page
       .getByLabel("Email", { exact: true })
@@ -260,6 +276,23 @@ try {
     );
     await appearance("zh-CN", "dark", 560);
     await capture("hosted-email-dark-zh-narrow");
+    await page.getByRole("button", { name: "创建账户", exact: true }).click();
+    await capture("doorway-register-dark-zh-narrow");
+    await appearance("zh-CN", "light", 780);
+    await resizeNativeWorkbench(application, page, 780, 600);
+    await capture("doorway-light-zh");
+    await page.getByRole("button", { name: "创建账户", exact: true }).click();
+    await capture("doorway-register-light-zh");
+    await page.getByRole("button", { name: "返回登录", exact: true }).click();
+    await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
+    await capture("doorway-dark-zh");
+    await page.getByRole("button", { name: "创建账户", exact: true }).click();
+    await capture("doorway-register-dark-zh");
+    expect(
+      await page
+        .locator(".account-login-card")
+        .evaluate((element) => element.scrollWidth <= element.clientWidth),
+    ).toBe(true);
     report.checks.push(
       "Hosted sign-in, English/Chinese, light/dark and narrow layout",
     );
@@ -299,6 +332,7 @@ try {
     await page
       .getByRole("button", { name: "Create account", exact: true })
       .click();
+    await capture("registration-light-en");
     await fillEmailPassword();
     await page
       .getByLabel("Display name (optional)", { exact: true })
@@ -415,6 +449,7 @@ try {
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
     await expect(page.locator(".account-login-card")).toBeVisible();
     await page.getByRole("button", { name: "Forgot password?" }).click();
+    await capture("forgot-password-light-en");
     await page
       .getByLabel("Email", { exact: true })
       .fill("personal@example.com");

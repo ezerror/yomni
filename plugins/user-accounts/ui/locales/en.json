@@ -67,5 +67,8 @@
   "error.avatarTooLarge": "Choose a smaller avatar image.",
   "error.signInAgain": "Sign in again to continue.",
   "error.alreadySignedIn": "Sign out before using a different account.",
-  "error.unavailable": "Enable the account provider and try again."
+  "error.unavailable": "Enable the account provider and try again.",
+  "or": "or",
+  "comingSoon": "Soon",
+  "providerComingSoon": "This sign-in option is not available yet. Use email to continue."
 }
