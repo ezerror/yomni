@@ -9,6 +9,7 @@ import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contra
 import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
+import { ConversationBackgroundMenu } from "./ConversationBackgroundMenu";
 import { ConversationExecutorPicker } from "./ConversationExecutorPicker";
 import { ConversationSourceBadges } from "./ConversationSourceBadges";
 import { useStableEvent } from "./useStableEvent";
@@ -2148,6 +2149,7 @@ export function ChatWorkspace({
       }
     >
       <PluginOverlaySlot />
+      {centered && <ConversationBackgroundMenu />}
       <ChatTopbar
         className="topbar"
         titleIcon={

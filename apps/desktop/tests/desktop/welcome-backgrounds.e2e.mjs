@@ -207,6 +207,20 @@ async function checkSidebar(name, drag = true) {
     .poll(async () => Math.abs((await boundary()).gap))
     .toBeLessThanOrEqual(1);
   await capture(name);
+  const backgroundButton = page.getByRole("button", {
+    name: /^(切换背景|Change background)$/,
+  });
+  await backgroundButton.click();
+  const backgroundMenu = page.getByRole("menu", {
+    name: /^(切换背景|Change background)$/,
+  });
+  await expect(backgroundMenu).toBeVisible();
+  const popup = await backgroundMenu.boundingBox();
+  assert.ok(popup.x >= 0 && popup.y >= 0);
+  assert.ok(popup.x + popup.width <= (await page.evaluate(() => innerWidth)));
+  await capture(`${name}-background-menu`);
+  await page.keyboard.press("Escape");
+  await expect(backgroundMenu).toHaveCount(0);
   await toggle().click();
   await expect(right).toHaveCount(0);
   result.checks.push(
@@ -220,6 +234,43 @@ try {
   await page.reload();
   await resizeNativeWorkbench(app, page, 1280, 900);
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
+  const backgroundButton = () =>
+    page.getByRole("button", { name: /^(切换背景|Change background)$/ });
+  const backgroundMenu = () =>
+    page.getByRole("menu", { name: /^(切换背景|Change background)$/ });
+  await expect(backgroundButton()).toBeVisible();
+  const corner = await backgroundButton().boundingBox();
+  const workspace = await page
+    .locator(".workspace.new-conversation")
+    .boundingBox();
+  assert.ok(corner.width <= 28 && corner.height <= 28);
+  assert.ok(corner.x - workspace.x <= 16);
+  assert.ok(workspace.y + workspace.height - corner.y - corner.height <= 16);
+  await backgroundButton().focus();
+  await page.keyboard.press("Enter");
+  await expect(backgroundMenu().getByRole("menuitem")).toHaveCount(7);
+  await capture("quick-menu-light");
+  await backgroundMenu()
+    .getByRole("menuitem", { name: "暖杏水彩", exact: true })
+    .click();
+  await expectBackground(true);
+  await settings();
+  await expect(
+    group().getByRole("button", { name: "暖杏水彩", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await home();
+  await backgroundButton().click();
+  await page.keyboard.press("Escape");
+  await expect(backgroundMenu()).toHaveCount(0);
+  await expect(backgroundButton()).toBeFocused();
+  await backgroundButton().focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await expectBackground(false);
+  result.checks.push(
+    "bottom-left compact menu supports seven choices, keyboard, Escape and settings synchronization",
+  );
   await settings();
   await expect(group().getByRole("button")).toHaveCount(7);
   await expect(
@@ -342,6 +393,7 @@ try {
     "Background visibility fixture",
   );
   await expect(page.locator(".workspace.new-conversation")).toHaveCount(0);
+  await expect(backgroundButton()).toHaveCount(0);
   await capture("populated-conversation");
   result.checks.push("populated conversations exclude welcome background");
   await settings();

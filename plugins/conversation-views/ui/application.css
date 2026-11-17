@@ -656,6 +656,30 @@ body:has(.native-workbench) {
 .workspace.new-conversation > .topbar {
   flex: 0 0 var(--workspace-header-height, 52px);
 }
+.conversation-background-menu {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+}
+.conversation-background-menu .mu-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: 1px solid var(--mu-line);
+  border-radius: 6px;
+  color: var(--mu-muted);
+  background: color-mix(in srgb, var(--mu-page) 94%, transparent);
+}
+.conversation-background-menu .mu-menu-trigger:hover {
+  color: var(--mu-ink);
+  background: var(--mu-soft);
+}
 .workspace.new-conversation > .messages {
   display: none;
 }
