@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
@@ -33,6 +33,9 @@ export function SkillMarketPage({
   const [query, setQuery] = useState("");
   const [catalog, setCatalog] = useState<SkillMarketSnapshot>();
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [featuredOnly, setFeaturedOnly] = useState(false);
+  const request = useRef<AbortController | null>(null);
   const [failure, setFailure] = useState<unknown>();
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<SkillMarketEntry>();
@@ -40,7 +43,9 @@ export function SkillMarketPage({
   const [installing, setInstalling] = useState<string>();
   useEffect(() => {
     const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
+    setLoadingMore(false);
     setFailure(undefined);
     // Clear the previous query immediately: results must never be installed under a different search.
     setCatalog(undefined);
@@ -49,7 +54,7 @@ export function SkillMarketPage({
       () => {
         void client
           .withScope({ signal: controller.signal })
-          .market(search)
+          .market(search, !search && !featuredOnly ? 0 : undefined)
           .then((value) => {
             if (!controller.signal.aborted) setCatalog(value);
           })
@@ -69,7 +74,33 @@ export function SkillMarketPage({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [client, query, revision]);
+  }, [client, query, revision, featuredOnly]);
+  const loadMore = async () => {
+    const controller = request.current;
+    if (loadingMore || !controller || catalog?.nextPage === undefined) return;
+    setLoadingMore(true);
+    setFailure(undefined);
+    try {
+      const next = await client
+        .withScope({ signal: controller.signal })
+        .market("", catalog.nextPage);
+      if (!controller.signal.aborted)
+        setCatalog((previous) => {
+          const seen = new Set(previous?.entries.map((item) => item.id));
+          return {
+            ...next,
+            entries: [
+              ...(previous?.entries ?? []),
+              ...next.entries.filter((item) => !seen.has(item.id)),
+            ],
+          };
+        });
+    } catch (cause) {
+      if (!controller.signal.aborted) setFailure(cause);
+    } finally {
+      if (!controller.signal.aborted) setLoadingMore(false);
+    }
+  };
   const existing = (entry: SkillMarketEntry) =>
     library.skills.find((item) => item.installSource === entry.source);
   const install = (entry: SkillMarketEntry) =>
@@ -149,8 +180,9 @@ export function SkillMarketPage({
               variant="quiet"
               size="icon"
               aria-label={zh ? "刷新目录" : "Refresh catalog"}
-              disabled={loading || busy}
+              disabled={loading || loadingMore || busy}
               onClick={() => {
+                setFeaturedOnly(false);
                 setRevision((value) => value + 1);
                 void perform(library.refresh);
               }}
@@ -168,6 +200,7 @@ export function SkillMarketPage({
             variant="quiet"
             disabled={busy}
             onClick={() => {
+              setFeaturedOnly(false);
               setRevision((value) => value + 1);
               void perform(library.refresh);
             }}
@@ -175,7 +208,14 @@ export function SkillMarketPage({
             {zh ? "重试" : "Retry"}
           </Button>
           {query && (
-            <Button size="small" variant="quiet" onClick={() => setQuery("")}>
+            <Button
+              size="small"
+              variant="quiet"
+              onClick={() => {
+                setFeaturedOnly(true);
+                setQuery("");
+              }}
+            >
               {zh ? "浏览精选" : "Browse featured"}
             </Button>
           )}
@@ -265,11 +305,31 @@ export function SkillMarketPage({
                   zh ? "搜索技能名称或功能" : "Search skills or features"
                 }
                 value={query}
-                onChange={setQuery}
+                onChange={(value) => {
+                  setFeaturedOnly(false);
+                  setQuery(value);
+                }}
                 maxLength={200}
               />
             }
           />
+          {!loading &&
+            catalog?.source === "featured" &&
+            !featuredOnly &&
+            query.trim().length < 2 && (
+              <DialogNotice>
+                {zh
+                  ? "在线目录暂不可用，当前显示精选技能。"
+                  : "The online directory is unavailable. Showing featured skills."}{" "}
+                <Button
+                  size="small"
+                  variant="quiet"
+                  onClick={() => setRevision((value) => value + 1)}
+                >
+                  {zh ? "重试" : "Retry"}
+                </Button>
+              </DialogNotice>
+            )}
           {loading && (
             <div role="status" className="skill-market-loading">
               {zh ? "正在加载技能…" : "Loading skills…"}
@@ -294,6 +354,24 @@ export function SkillMarketPage({
               );
             })}
           </CardGrid>
+          {catalog?.nextPage !== undefined && (
+            <div className="skill-market-more">
+              <Button
+                size="small"
+                variant="outline"
+                disabled={loadingMore || busy}
+                onClick={() => void loadMore()}
+              >
+                {loadingMore
+                  ? zh
+                    ? "正在加载…"
+                    : "Loading…"
+                  : zh
+                    ? "加载更多"
+                    : "Load more"}
+              </Button>
+            </div>
+          )}
           {!loading && !error && !entries.length && (
             <DialogNotice>
               {zh

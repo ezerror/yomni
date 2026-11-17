@@ -64,11 +64,20 @@ import { readFile } from "node:fs/promises";
 app.setPath("userData", process.env.YOMNI_TEST_DATA);
 const nativeFetch = net.fetch.bind(net);
 if (${JSON.stringify(!live)}) {
+  let browseFailures = 0;
   net.fetch = async (input, options) => {
     const url = new URL(typeof input === "string" ? input : input.url ?? input.href);
+    if (url.hostname === "skills.sh" && url.pathname.startsWith("/api/skills/all-time/")) {
+      const page = Number(url.pathname.split("/").at(-1));
+      if (browseFailures > 0) { browseFailures--; return new Response("Unavailable", { status: 503 }); }
+      const start = page === 0 ? 0 : 23;
+      const count = page === 0 ? 24 : 13;
+      return Response.json({ skills: Array.from({ length: count }, (_, index) => ({ source: "example/skills", skillId: "fixture-" + (start + index), name: "fixture-" + (start + index), installs: 1000 - start - index })), hasMore: page === 0 });
+    }
     if (url.hostname === "skills.sh" && url.pathname === "/api/search") {
       const q = url.searchParams.get("q");
       if (q === "broken") return new Response("Unavailable", { status: 503 });
+      if (q === "offline-fixture") { browseFailures = 1; return Response.json({ skills: [] }); }
       return Response.json({ skills: q === "no-match" ? [] : q === "linked-fixture" ? [{ id: "example/linked/rejected", source: "example/linked", name: "rejected" }] : [{ id: "vercel-labs/agent-skills/web-design-guidelines", source: "vercel-labs/agent-skills", name: "web-design-guidelines", installs: 42 }] });
     }
     if (url.hostname === "codeload.github.com") return new Response(await readFile(url.pathname.startsWith("/example/linked/") ? ${JSON.stringify(linkedFixture)} : ${JSON.stringify(fixtureZip)}));
@@ -164,15 +173,48 @@ const card = () =>
 async function market() {
   await page.getByRole("tab", { name: /^(发现|Discover)$/ }).click();
   await page.getByRole("tab", { name: /^(技能|Skills)$/ }).click();
-  await expect(
-    page.locator(".skill-market-grid .yomni-catalog-card"),
-  ).toHaveCount(6);
+  await expectOnlineCatalog();
+}
+async function expectOnlineCatalog() {
+  const cards = page.locator(".skill-market-grid .yomni-catalog-card");
+  if (!live) await expect(cards).toHaveCount(30);
+  else
+    await expect
+      .poll(() => cards.count(), { timeout: 25000 })
+      .toBeGreaterThan(6);
 }
 try {
   await launch();
   await market();
-  result.checks.push("featured-browsing");
-  await capture("featured-light");
+  result.checks.push("online-default-browsing");
+  const initialCount = await page
+    .locator(".skill-market-grid .yomni-catalog-card")
+    .count();
+  result.catalogCounts = { initial: initialCount };
+  await page.getByRole("button", { name: "加载更多", exact: true }).click();
+  if (!live)
+    await expect(
+      page.locator(".skill-market-grid .yomni-catalog-card"),
+    ).toHaveCount(42);
+  else
+    await expect
+      .poll(
+        () => page.locator(".skill-market-grid .yomni-catalog-card").count(),
+        { timeout: 25000 },
+      )
+      .toBeGreaterThan(initialCount);
+  result.checks.push("paged-browsing-and-deduplication");
+  result.catalogCounts.loaded = await page
+    .locator(".skill-market-grid .yomni-catalog-card")
+    .count();
+  await capture("loaded-more");
+  await page.getByRole("button", { name: "刷新目录", exact: true }).click();
+  await expectOnlineCatalog();
+  await page
+    .locator(".skill-market-grid .yomni-catalog-card")
+    .first()
+    .scrollIntoViewIfNeeded();
+  await capture("online-market-light");
   await card()
     .getByRole("button", { name: "web-design-guidelines", exact: true })
     .press("Enter");
@@ -224,9 +266,23 @@ try {
     await page.getByRole("button", { name: "重试", exact: true }).click();
     await expect(page.getByRole("alert")).toHaveCount(0);
     await search.fill("");
+    await expectOnlineCatalog();
+    await search.fill("offline-fixture");
+    await expect(
+      page.getByText("没有匹配的技能，请调整搜索或浏览精选。", { exact: true }),
+    ).toBeVisible();
+    await search.fill("");
+    await expect(page.getByRole("status")).toContainText(
+      "在线目录暂不可用，当前显示精选技能。",
+    );
     await expect(
       page.locator(".skill-market-grid .yomni-catalog-card"),
     ).toHaveCount(6);
+    await capture("offline-featured");
+    await page.getByRole("button", { name: "重试", exact: true }).click();
+    await expectOnlineCatalog();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    result.checks.push("offline-fallback-and-recovery");
     result.checks.push("selected-skill-link-rejection");
   }
   await card()
@@ -245,9 +301,7 @@ try {
   result.checks.push("download-install-enable", "installed-detection");
   if (live) {
     await search.fill("");
-    await expect(
-      page.locator(".skill-market-grid .yomni-catalog-card"),
-    ).toHaveCount(6);
+    await expectOnlineCatalog();
     const presentation = page
       .locator(".skill-market-grid .yomni-catalog-card")
       .filter({ has: page.getByRole("button", { name: "pptx", exact: true }) });

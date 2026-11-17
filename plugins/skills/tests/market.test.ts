@@ -65,3 +65,66 @@ it("reports directory failures and rejects cancelled discovery instead of return
   controller.abort();
   await expect(skillMarket("", controller.signal)).rejects.toThrow();
 });
+
+it("browses the online directory by page and preserves the stable installer slug", async () => {
+  const fetch = vi.fn().mockImplementation(async () =>
+    Response.json({
+      skills: [
+        {
+          source: "example/skills",
+          skillId: "popular-skill",
+          name: "Popular skill",
+          installs: 100,
+        },
+        {
+          source: "example/skills",
+          skillId: "popular-skill",
+          name: "Popular skill",
+          installs: 100,
+        },
+        { source: "website.test", skillId: "web-only", name: "Web only" },
+      ],
+      hasMore: true,
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const first = await skillMarket("", new AbortController().signal, 0);
+  expect(fetch.mock.calls[0]?.[0]).toBe(
+    "https://skills.sh/api/skills/all-time/0",
+  );
+  expect(first.entries).toHaveLength(FEATURED_SKILLS.length + 1);
+  expect(first.entries[0]).toMatchObject({
+    name: "Popular skill",
+    source: "example/skills@popular-skill",
+  });
+  expect(first.nextPage).toBe(1);
+  const next = await skillMarket("", new AbortController().signal, 1);
+  expect(next.entries).toHaveLength(1);
+  expect(next.nextPage).toBe(2);
+});
+
+it("falls back to featured skills only for an unavailable first page and reports a later-page failure", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(async () => new Response("", { status: 503 })),
+  );
+  expect(await skillMarket("", new AbortController().signal, 0)).toEqual({
+    entries: FEATURED_SKILLS,
+    source: "featured",
+  });
+  await expect(
+    skillMarket("", new AbortController().signal, 1),
+  ).rejects.toThrow(/unavailable/);
+});
+
+it("never disguises a cancelled online request as an offline result", async () => {
+  const controller = new AbortController();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(async () => {
+      controller.abort();
+      throw controller.signal.reason;
+    }),
+  );
+  await expect(skillMarket("", controller.signal, 0)).rejects.toThrow();
+});

@@ -73,14 +73,94 @@ const responseSchema = z.object({
     )
     .max(200),
 });
+const browseSchema = z.object({
+  skills: z
+    .array(
+      z.object({
+        source: z.string(),
+        skillId: z.string(),
+        name: z.string(),
+        installs: z.number().nonnegative().optional(),
+      }),
+    )
+    .max(200),
+  hasMore: z.boolean(),
+});
+
+function mapEntries(
+  items: readonly {
+    source: string;
+    name: string;
+    skillId?: string | undefined;
+    installs?: number | undefined;
+  }[],
+): SkillMarketEntry[] {
+  const seen = new Set<string>();
+  return items.flatMap((item): SkillMarketEntry[] => {
+    const slug = item.skillId ?? item.name;
+    // The current installer supports GitHub packages; well-known web sources need a separate adapter.
+    if (!repository.test(item.source) || !name.test(slug)) return [];
+    const id = `${item.source}/${slug}`;
+    if (seen.has(id)) return [];
+    seen.add(id);
+    const existing = FEATURED_SKILLS.find((entry) => entry.id === id);
+    return [
+      {
+        ...existing,
+        id,
+        name: item.name,
+        repository: item.source,
+        source: `${item.source}@${slug}`,
+        url: `https://skills.sh/${id}`,
+        ...(item.installs !== undefined ? { installs: item.installs } : {}),
+      },
+    ];
+  });
+}
 
 export async function skillMarket(
   query: string,
   signal: AbortSignal,
+  page?: number,
 ): Promise<SkillMarketSnapshot> {
   query = query.trim();
   signal.throwIfAborted();
-  if (!query) return { entries: FEATURED_SKILLS, source: "featured" };
+  if (!query) {
+    if (page === undefined)
+      return { entries: FEATURED_SKILLS, source: "featured" };
+    try {
+      const response = await fetch(
+        `https://skills.sh/api/skills/all-time/${page}`,
+        {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+          headers: { Accept: "application/json" },
+        },
+      );
+      if (!response.ok)
+        throw new Error("Skill directory unavailable; retry later");
+      const data = browseSchema.parse(await response.json());
+      const entries = mapEntries(data.skills);
+      const merged =
+        page === 0
+          ? [
+              ...entries,
+              ...FEATURED_SKILLS.filter(
+                (item) => !entries.some((entry) => entry.id === item.id),
+              ),
+            ]
+          : entries;
+      signal.throwIfAborted();
+      return {
+        entries: merged,
+        source: "skills.sh",
+        ...(data.hasMore ? { nextPage: page + 1 } : {}),
+      };
+    } catch (error) {
+      signal.throwIfAborted();
+      if (page !== 0) throw error;
+      return { entries: FEATURED_SKILLS, source: "featured" };
+    }
+  }
   const url = new URL("https://skills.sh/api/search");
   url.searchParams.set("q", query);
   url.searchParams.set("limit", "50");
@@ -93,26 +173,7 @@ export async function skillMarket(
       "Skill search unavailable; retry or browse featured skills",
     );
   const data = responseSchema.parse(await response.json());
-  const seen = new Set<string>();
-  const entries = data.skills.flatMap((item): SkillMarketEntry[] => {
-    // The current installer supports GitHub packages; well-known web sources need a separate adapter.
-    if (!repository.test(item.source) || !name.test(item.name)) return [];
-    const id = `${item.source}/${item.name}`;
-    if (seen.has(id)) return [];
-    seen.add(id);
-    const existing = FEATURED_SKILLS.find((entry) => entry.id === id);
-    return [
-      {
-        ...existing,
-        id,
-        name: item.name,
-        repository: item.source,
-        source: `${item.source}@${item.name}`,
-        url: `https://skills.sh/${id}`,
-        ...(item.installs !== undefined ? { installs: item.installs } : {}),
-      },
-    ];
-  });
+  const entries = mapEntries(data.skills);
   signal.throwIfAborted();
   return { entries, source: "skills.sh" };
 }

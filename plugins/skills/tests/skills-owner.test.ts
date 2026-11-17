@@ -589,6 +589,9 @@ it("loads a document larger than 20 KB such as the featured presentation skill",
 it("checks network authority before a download and cannot widen a narrowed read budget", async () => {
   const h = await fixture();
   expect((await h.client.market()).entries.length).toBeGreaterThan(0);
+  await expect(h.client.market("", 0)).rejects.toThrow(
+    /permission|Permission|authorized/,
+  );
   await expect(h.client.market("pdf")).rejects.toThrow(
     /permission|Permission|authorized/,
   );
@@ -617,8 +620,14 @@ it("searches through the public catalog with network authority while preserving 
   const search = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
     Response.json({
       skills: [
-        { id: "example/skills/pdf", source: "example/skills", name: "pdf" },
+        {
+          id: "example/skills/pdf",
+          source: "example/skills",
+          skillId: "pdf",
+          name: "pdf",
+        },
       ],
+      hasMore: true,
     }),
   );
   expect((await h.client.market("pdf")).entries[0]?.source).toBe(
@@ -637,6 +646,16 @@ it("searches through the public catalog with network authority while preserving 
       )
     ).entries,
   ).toHaveLength(1);
+  const page = await h.host.withCallPolicy!({ readOnly: true }, () =>
+    h.client.market("", 0),
+  );
+  expect(page.source).toBe("skills.sh");
+  expect(page.nextPage).toBe(1);
+  await expect(
+    h.host.withCallPolicy!({ permissionBudget: ["yomni.skills.read"] }, () =>
+      h.client.market("", 1),
+    ),
+  ).rejects.toThrow(/permission|Permission|authorized/);
 });
 
 it("validates local source references through an ordinary provider before advertising and reading them", async () => {

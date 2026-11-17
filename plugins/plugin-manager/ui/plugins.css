@@ -1544,6 +1544,11 @@
   color: var(--yomni-muted);
   font-size: 12px;
 }
+.skill-market-more {
+  display: flex;
+  justify-content: center;
+  padding-block: 16px;
+}
 @media (max-width: 640px) {
   .plugin-settings-view {
     --plugin-content-inset: 14px;

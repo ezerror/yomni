@@ -98,6 +98,7 @@ export interface SkillMarketEntry {
 export interface SkillMarketSnapshot {
   readonly entries: readonly SkillMarketEntry[];
   readonly source: "featured" | "skills.sh";
+  readonly nextPage?: number;
 }
 export interface SkillInstallPlan {
   readonly id: string;
@@ -132,7 +133,8 @@ export interface SkillRoot {
   readonly path: string;
 }
 export interface SkillsOperations {
-  market(query?: string): Promise<SkillMarketSnapshot>;
+  /** For an empty query, pass a page (starting at 0) to browse online; omit it for offline featured skills. */
+  market(query?: string, page?: number): Promise<SkillMarketSnapshot>;
   list(discovery?: SkillDiscovery): Promise<readonly SkillView[]>;
   refresh(discovery?: SkillDiscovery): Promise<readonly SkillView[]>;
   read(
