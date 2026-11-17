@@ -210,6 +210,9 @@ async function checkSidebar(name, drag = true) {
   const backgroundButton = page.getByRole("button", {
     name: /^(切换背景|Change background)$/,
   });
+  await page
+    .locator(".workspace.new-conversation")
+    .hover({ position: { x: 100, y: 100 } });
   await backgroundButton.click();
   const backgroundMenu = page.getByRole("menu", {
     name: /^(切换背景|Change background)$/,
@@ -239,6 +242,39 @@ try {
   const backgroundMenu = () =>
     page.getByRole("menu", { name: /^(切换背景|Change background)$/ });
   await expect(backgroundButton()).toBeVisible();
+  const backgroundControl = page.locator(".conversation-background-menu");
+  await page.locator(".window-titlebar").hover();
+  await expect(backgroundControl).toHaveCSS("opacity", "0");
+  await capture("background-button-hidden");
+  await page
+    .locator(".workspace.new-conversation")
+    .hover({ position: { x: 200, y: 150 } });
+  await expect(backgroundControl).toHaveCSS("opacity", "1");
+  await backgroundButton().hover();
+  await expect(backgroundButton()).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(backgroundButton()).toHaveCSS("border-top-width", "0px");
+  await capture("background-button-transparent");
+  await page
+    .locator(".workspace.new-conversation")
+    .hover({ position: { x: 100, y: 100 } });
+  await backgroundButton().click();
+  await expect(backgroundMenu()).toBeVisible();
+  await page.locator(".window-titlebar").hover();
+  await expect(backgroundControl).toHaveCSS("opacity", "1");
+  await page.keyboard.press("Escape");
+  await expect(backgroundMenu()).toHaveCount(0);
+  await expect(backgroundButton()).toBeFocused();
+  await page
+    .locator(".workspace.new-conversation")
+    .click({ position: { x: 200, y: 150 } });
+  await page.locator(".window-titlebar").hover();
+  await expect(backgroundControl).toHaveCSS("opacity", "0");
+  result.checks.push(
+    "transparent button reveals on conversation hover, hides on leave, and remains available while its menu is open",
+  );
   const corner = await backgroundButton().boundingBox();
   const workspace = await page
     .locator(".workspace.new-conversation")
@@ -259,6 +295,9 @@ try {
     group().getByRole("button", { name: "暖杏水彩", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await home();
+  await page
+    .locator(".workspace.new-conversation")
+    .hover({ position: { x: 100, y: 100 } });
   await backgroundButton().click();
   await page.keyboard.press("Escape");
   await expect(backgroundMenu()).toHaveCount(0);

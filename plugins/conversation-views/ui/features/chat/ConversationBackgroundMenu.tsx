@@ -34,7 +34,7 @@ export function ConversationBackgroundMenu() {
       platform,
     );
   return (
-    <div className="conversation-background-menu">
+    <div className="conversation-background-menu" data-open={open || undefined}>
       <Tooltip content={label} open={open ? false : undefined}>
         <span>
           <Menu
