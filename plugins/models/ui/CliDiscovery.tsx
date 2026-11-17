@@ -2,6 +2,7 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useState } from "react";
 import { RefreshCw } from "@yomni/ui/icons";
+import { Button } from "@yomni/ui/primitives";
 import type { CliInstallation } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 export function CliDiscovery({
@@ -19,19 +20,21 @@ export function CliDiscovery({
   const selected = items.find((item) => item.adapterId === adapterId);
   return (
     <div className="cli-discovery">
-      <button
-        type="button"
+      <Button
+        variant="outline"
         disabled={busy}
         onClick={async () => {
           setBusy(true);
           setError("");
+          setItems([]);
           try {
             const found = await services.connections.discover();
             setItems(found);
             const match = found.find((item) => item.adapterId === adapterId);
             if (match?.executable) onFound(match.executable);
-          } catch (error) {
-            setError(String(error));
+          } catch (cause) {
+            console.warn("Local CLI discovery failed", cause);
+            setError(t("connections.scanFailed"));
           } finally {
             setBusy(false);
           }
@@ -39,10 +42,12 @@ export function CliDiscovery({
       >
         <RefreshCw size={14} className={busy ? "spin" : ""} />
         {t(busy ? "connections.scanning" : "connections.scan")}
-      </button>
+      </Button>
       {selected && (
         <small role="status">
-          {selected.version || selected.error || t("connections.notFound")}
+          {selected.executable
+            ? selected.version || t("connections.found")
+            : t("connections.notFound")}
         </small>
       )}
       {error && <small role="alert">{error}</small>}

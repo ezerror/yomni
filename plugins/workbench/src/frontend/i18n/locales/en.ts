@@ -784,6 +784,9 @@ export const en: Record<keyof typeof zhCN, string> = {
   "connections.followCli": "Follow CLI",
   "connections.scan": "Detect local CLIs",
   "connections.scanning": "Detecting…",
+  "connections.scanFailed":
+    "Could not detect local CLIs. Check the CLI installation and the Models plugin’s process permission, then retry.",
+  "connections.found": "CLI detected",
   "connections.notFound": "CLI not found; enter its executable path",
   "connections.launchArgs": "Launch arguments (one per line)",
   "connections.imagesOnly":

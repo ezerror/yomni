@@ -966,7 +966,8 @@
     "yomni.model-accounts.read",
     "yomni.model-accounts.write",
     "yomni.model-cli.read",
-    "yomni.model-cli.write"
+    "yomni.model-cli.write",
+    "yomni.process.spawn"
   ],
   "hostRenderers": {
     "settings": {
@@ -978,7 +979,8 @@
     "yomni.model-accounts.read",
     "yomni.model-accounts.write",
     "yomni.model-cli.read",
-    "yomni.model-cli.write"
+    "yomni.model-cli.write",
+    "yomni.process.spawn"
   ],
   "requiresHost": {
     "yomni.ui.workbench.hostRenderer": 2,

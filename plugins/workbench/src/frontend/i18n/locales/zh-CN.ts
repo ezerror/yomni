@@ -731,6 +731,9 @@ export const zhCN = {
   "connections.followCli": "跟随 CLI",
   "connections.scan": "检测本机 CLI",
   "connections.scanning": "正在检测…",
+  "connections.scanFailed":
+    "无法检测本机 CLI。请检查 CLI 是否已安装，以及模型插件的进程执行权限，然后重试。",
+  "connections.found": "已检测到 CLI",
   "connections.notFound": "未找到当前 CLI，可手动填写路径",
   "connections.launchArgs": "启动参数（每行一个参数）",
   "connections.imagesOnly":

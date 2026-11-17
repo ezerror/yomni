@@ -709,14 +709,13 @@
 }
 .cli-discovery {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   min-width: 0;
 }
 .cli-discovery button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  flex-shrink: 0;
   white-space: nowrap;
 }
 .cli-discovery small {
