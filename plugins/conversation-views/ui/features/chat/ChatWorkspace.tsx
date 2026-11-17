@@ -2564,7 +2564,10 @@ export function ChatWorkspace({
                 {!centered && showWelcome && (
                   <ConversationWelcome
                     className="empty-state"
-                    icon={presentation.welcomeIcon ?? <AppMark />}
+                    icon={presentation.welcomeIcon}
+                    brand={
+                      presentation.welcomeIcon == null ? <AppMark /> : undefined
+                    }
                     title={
                       presentation.welcomeTitle === null
                         ? undefined
@@ -2839,7 +2842,10 @@ export function ChatWorkspace({
               <>
                 <ConversationWelcome
                   className="empty-state"
-                  icon={presentation.welcomeIcon ?? <AppMark />}
+                  icon={presentation.welcomeIcon}
+                  brand={
+                    presentation.welcomeIcon == null ? <AppMark /> : undefined
+                  }
                   title={
                     presentation.welcomeTitle === null
                       ? undefined

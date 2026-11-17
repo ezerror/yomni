@@ -102,6 +102,10 @@
       "types": "./dist/dialog.d.ts",
       "import": "./dist/dialog.js"
     },
+    "./yomni-brand": {
+      "types": "./dist/yomni-brand.d.ts",
+      "import": "./dist/yomni-brand.js"
+    },
     "./yomni-logo": {
       "types": "./dist/yomni-logo.d.ts",
       "import": "./dist/yomni-logo.js"

@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ConversationWelcome as Welcome } from "@yomni/ui/conversation-welcome";
+import {
+  ConversationWelcome as Welcome,
+  ConversationWelcomeIdentity,
+} from "@yomni/ui/conversation-welcome";
 import type { PluginUiDescriptor } from "@yomni/contracts";
 import { useUiPosition } from "@yomni/ui-runtime";
 import { usePluginView } from "@yomni/ui-runtime";
@@ -36,6 +39,7 @@ function WelcomeContribution({
 }
 export function ConversationWelcome({
   icon,
+  brand,
   title,
   projectSelector,
   projectId,
@@ -52,6 +56,7 @@ export function ConversationWelcome({
   contributionsEnabled?: boolean;
   className?: string;
   icon: ReactNode;
+  brand?: ReactNode;
   title?: string | undefined;
   projectSelector?: ((variant: "inline" | "composer") => ReactNode) | undefined;
   projectId: string;
@@ -82,6 +87,7 @@ export function ConversationWelcome({
     <Welcome
       className={className ?? "empty-state"}
       icon={icon}
+      brand={brand}
       title={title}
       hero={
         heroItems.length ? (
@@ -89,7 +95,7 @@ export function ConversationWelcome({
             key={`${draftId}:${heroItems[0]!.id}`}
             item={heroItems[0]!}
             draftId={draftId}
-            fallback={<span className="yomni-chat-empty-icon">{icon}</span>}
+            fallback={<ConversationWelcomeIdentity icon={icon} brand={brand} />}
           />
         ) : undefined
       }

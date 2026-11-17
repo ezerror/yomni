@@ -1,0 +1,26 @@
+.yomni-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  color: var(--yomni-ink);
+  line-height: 1;
+  vertical-align: middle;
+}
+.yomni-brand-icon {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.yomni-brand-wordmark {
+  display: block;
+  flex: none;
+  width: 117px;
+  height: auto;
+}
+.yomni-welcome-brand {
+  display: flex;
+  max-width: 100%;
+  margin-bottom: 20px;
+}

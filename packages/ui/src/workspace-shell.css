@@ -1,6 +1,8 @@
 /* Desktop workspace presentation shared by every ChatApp workspace mode. */
 .yomni-chat-app[data-variant="workspace"] {
-  --yomni-sidebar-font-size: calc(var(--font-ui, var(--yomni-ui-size, 14px)) - 1px);
+  --yomni-sidebar-font-size: calc(
+    var(--font-ui, var(--yomni-ui-size, 14px)) - 1px
+  );
   --yomni-sidebar-font-weight: var(
     --font-ui-weight,
     var(--yomni-font-ui-weight, 430)
@@ -57,9 +59,14 @@
   background: transparent;
   box-shadow: none;
 }
-.yomni-chat-app[data-variant="workspace"] .yomni-chat-empty-icon > :is(svg, img) {
+.yomni-chat-app[data-variant="workspace"]
+  .yomni-chat-empty-icon
+  > :is(svg, img) {
   width: 40px;
   height: 40px;
+}
+.yomni-chat-app[data-variant="workspace"] .yomni-welcome-brand {
+  margin-bottom: 23px;
 }
 .yomni-chat-app[data-variant="workspace"] .yomni-conversation-welcome h2 {
   font-size: calc(var(--yomni-ui-size, 14px) + 16px);
@@ -100,7 +107,10 @@
 .yomni-chat-app[data-variant="workspace"] > .yomni-chat-app-sidebar {
   background: var(
     --yomni-theme-sidebar,
-    var(--yomni-chrome-under, var(--navigation-sidebar-surface, var(--yomni-page)))
+    var(
+      --yomni-chrome-under,
+      var(--navigation-sidebar-surface, var(--yomni-page))
+    )
   );
   transition: width 500ms cubic-bezier(0.22, 1.12, 0.28, 1);
 }

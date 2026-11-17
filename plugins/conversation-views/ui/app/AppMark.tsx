@@ -1,6 +1,6 @@
-import { YomniLogo } from "@yomni/ui/yomni-logo";
+import { YomniBrand } from "@yomni/ui/yomni-brand";
 
-/** Shared Yomni brand mark. */
+/** Welcome identity uses the shared product artwork. */
 export function AppMark(): React.JSX.Element {
-  return <YomniLogo className="app-mark" />;
+  return <YomniBrand />;
 }

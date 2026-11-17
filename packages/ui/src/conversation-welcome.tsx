@@ -9,6 +9,7 @@ import { cx } from "./provider.js";
 /** Slots stay ordinary React nodes; product data and plugin routing live in consumers. */
 export function ConversationWelcome({
   icon,
+  brand,
   title,
   context,
   hero,
@@ -16,6 +17,7 @@ export function ConversationWelcome({
   className,
 }: {
   icon: ReactNode;
+  brand?: ReactNode;
   title?: ReactNode;
   context?: ReactNode;
   hero?: ReactNode;
@@ -23,12 +25,28 @@ export function ConversationWelcome({
   className?: string;
 }) {
   return (
-    <section className={cx("yomni-chat-empty yomni-conversation-welcome", className)}>
-      {hero ?? <span className="yomni-chat-empty-icon">{icon}</span>}
+    <section
+      className={cx("yomni-chat-empty yomni-conversation-welcome", className)}
+    >
+      {hero ?? <ConversationWelcomeIdentity icon={icon} brand={brand} />}
       {title != null && title !== "" && <h2>{title}</h2>}
       {context && <div className="yomni-welcome-context">{context}</div>}
       {body && <div className="yomni-welcome-body">{body}</div>}
     </section>
+  );
+}
+/** Shared identity wrapper also used while a contributed hero is loading. */
+export function ConversationWelcomeIdentity({
+  icon,
+  brand,
+}: {
+  icon: ReactNode;
+  brand?: ReactNode;
+}) {
+  return brand != null ? (
+    <span className="yomni-welcome-brand">{brand}</span>
+  ) : (
+    <span className="yomni-chat-empty-icon">{icon}</span>
   );
 }
 export interface InlineChoiceOption {

@@ -1,6 +1,7 @@
 "use client";
 export * from "./provider.js";
 export * from "./yomni-logo.js";
+export * from "./yomni-brand.js";
 export * from "./appearance.js";
 export * from "./appearance-settings.js";
 export * from "./primitives.js";
