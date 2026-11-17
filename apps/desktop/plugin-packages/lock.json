@@ -797,17 +797,17 @@
       "id": "yomni.pi-agent",
       "version": "0.1.0",
       "directory": "pi-agent",
-      "package": "yomni.pi-agent-0.1.0-win32-x64-149-c64be72dd451.yomni.tgz",
+      "package": "yomni.pi-agent-0.1.0-win32-x64-149-46fbbec80091.yomni.tgz",
       "packageName": "@yomni/plugin-pi-agent",
-      "sha256": "3af8b76d39bffdc19d222ae7c294cded8a95c4517ad8d7b418f79bd2d75c3d0f",
-      "generation": "c64be72dd451bad31cdde72a6c5689b4a6fc5d68986d1ead8b3a5204168958d5",
+      "sha256": "a1731028dbc4a9764be228303264d13e69fd8aa2b6c9b86b4cd9338deea11226",
+      "generation": "46fbbec80091c67fb64018901a2541eb1cbb766d3c5ad7a18cff516c14215499",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/pi-agent",
-        "commit": "06779bc498db49107b76d057fdf1294b393f5903",
+        "commit": "818f1c2e9a8f80131487972f32db8b92a5a1c290",
         "dirty": true
       }
     },
@@ -884,20 +884,20 @@
       }
     },
     {
-      "sha256": "3440a484db1c140303f30288ff3089901743ada7bf8d26fdee8b2fc300fb5842",
-      "generation": "7d74f2760d560c87b917dbb061dfd728b90b9cf0b3b8fecb93d3174c31fde226",
       "id": "yomni.runs",
       "version": "1.0.0",
-      "package": "yomni.runs-1.0.0-win32-x64-149-7d74f2760d56.yomni.tgz",
+      "directory": "runs",
+      "package": "yomni.runs-1.0.0-win32-x64-149-184fb087f996.yomni.tgz",
       "packageName": "@yomni/plugin-runs",
+      "sha256": "3a192ce68c0f3b4be5c7494bef20fcf3a0efdbc926a2a7b7fbd373d6d22613b3",
+      "generation": "184fb087f996025c3b1d5c4c2fc29bc3543501d4342bace1a4a12ad602d0af33",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "runs",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/runs",
-        "commit": "06779bc498db49107b76d057fdf1294b393f5903",
+        "commit": "44016567608e24a388cadd6a6ba34984781ea4e8",
         "dirty": true
       }
     },

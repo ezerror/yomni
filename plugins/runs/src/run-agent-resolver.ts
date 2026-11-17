@@ -174,6 +174,7 @@ export class RunAgentResolver {
           this.createAgent(dependencies, input.selection.harness)
       : this.createAgent;
     return createAgent({
+      externalToolsAllowed: !delegate,
       ...(this.collectContext ? { collectContext: this.collectContext } : {}),
       ...(this.collectPromptSections || delegate || modeInstructions()
         ? {

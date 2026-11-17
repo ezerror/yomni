@@ -1,9 +1,23 @@
 {
   "title": "Pi Harness",
   "category": "system",
-  "permissions": [],
+  "permissions": [
+    "yomni.agent-tools.execute",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.process.spawn",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.notifications.show"
+  ],
   "contributions": ["services"],
-  "requiresHost": { "yomni.context.lifetime": 2 },
+  "requiresHost": {
+    "yomni.context.lifetime": 2,
+    "yomni.context.public": 1,
+    "yomni.tasks.start": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.plugin.process.commands": 2
+  },
   "provides": {
     "yomni.pi-agent.runtime": {
       "contract": "yomni.agent.runtime",
@@ -54,7 +68,84 @@
             }
           }
         }
+      ],
+      "commands": [
+        {
+          "id": "yomni.pi-agent.packages.read",
+          "title": "Read Pi extensions",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["yomni.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.pi-agent.packages.mutate",
+          "title": "Manage Pi extensions",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.storage.write", "yomni.process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "action": {
+                "enum": ["install", "update", "remove", "enable", "disable"]
+              },
+              "source": {
+                "type": "string",
+                "maxLength": 2048
+              }
+            },
+            "required": ["action"],
+            "additionalProperties": false
+          }
+        }
       ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.dialog.confirm",
+          "reason": "Present native Pi extension confirmations"
+        },
+        {
+          "id": "yomni.dialog.prompt",
+          "reason": "Present native Pi extension inputs and choices"
+        },
+        {
+          "id": "yomni.message.show",
+          "reason": "Present native Pi extension notifications"
+        }
+      ]
+    }
+  },
+  "consumes": {
+    "approvals": {
+      "contract": "yomni.agent-tools.approvals",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "settings": {
+    "title": "Pi extensions",
+    "frontend": "settings",
+    "width": "wide",
+    "waitForReady": true,
+    "locales": {
+      "zh-CN": {
+        "title": "Pi 扩展"
+      }
+    }
+  },
+  "frontends": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.html"
     }
   }
 }

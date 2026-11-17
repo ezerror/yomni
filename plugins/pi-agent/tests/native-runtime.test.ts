@@ -1,0 +1,479 @@
+import { describe, expect, it } from "vitest";
+import { mkdtemp, readFile, readdir, mkdir, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { NativePiRuntime, type NativePiOptions } from "../src/native-runtime";
+import { PiPackageStore } from "../src/package-store";
+import { PiOwner } from "../src/owner";
+import type {
+  AgentEvent,
+  AgentRuntimeDependencies,
+  ModelRequest,
+} from "@yomni/contracts";
+
+const assets = resolve("assets");
+async function fixture(
+  dependencies: AgentRuntimeDependencies,
+  extra: Partial<NativePiOptions> = {},
+) {
+  const storage = await mkdtemp("D:/pals/pal-test-temp/pi-native-");
+  const packages = new PiPackageStore(
+    join(storage, "native"),
+    join(assets, "pi-cli.mjs"),
+  );
+  await packages.initialize();
+  return {
+    storage,
+    packages,
+    runtime: new NativePiRuntime(dependencies, {
+      storage,
+      assets,
+      packages,
+      approve: async () => false,
+      interaction: async () => undefined,
+      ...extra,
+    }),
+  };
+}
+function request(
+  messages: ModelRequest["messages"] = [
+    {
+      id: "user",
+      role: "user",
+      content: "hello",
+      createdAt: new Date().toISOString(),
+    },
+  ],
+): ModelRequest {
+  return {
+    sessionId: "native-test" as ModelRequest["sessionId"],
+    runId: "native-run" as ModelRequest["runId"],
+    messages,
+    tools: [],
+    signal: new AbortController().signal,
+  };
+}
+describe("full Pi Coding Agent RPC", () => {
+  it("retains the originating public interaction handle after window focus changes", async () => {
+    const fx = await fixture({
+      model: {
+        async *stream() {
+          throw new Error("A native command must not start model inference");
+        },
+      },
+    });
+    const directory = join(fx.storage, "window-fixture");
+    await mkdir(directory);
+    await writeFile(
+      join(directory, "package.json"),
+      JSON.stringify({
+        name: "pi-window-fixture",
+        version: "1.0.0",
+        pi: { extensions: ["./extension.mjs"] },
+      }),
+    );
+    await writeFile(
+      join(directory, "extension.mjs"),
+      `export default pi => pi.registerCommand("window_input", {description:"Input", async handler(args, ctx) { await ctx.ui.input("Bound window"); }});`,
+    );
+    await fx.packages.mutate(
+      "install",
+      directory,
+      new AbortController().signal,
+    );
+    let focused = true,
+      captured = 0,
+      prompted = 0;
+    const owner = new PiOwner({
+      storagePath: fx.storage,
+      resourcePath: resolve("."),
+      public: () => {
+        const originAvailable = focused;
+        captured++;
+        return {
+          dialog: {
+            prompt: async () => {
+              expect(originAvailable).toBe(true);
+              prompted++;
+              return "answer";
+            },
+          },
+        };
+      },
+    } as never);
+    const input = request([
+      {
+        id: "window",
+        role: "user",
+        content: "/window_input",
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+    const runtime = owner.runtime(
+      {
+        model: {
+          async *stream() {
+            throw new Error("Unexpected inference");
+          },
+        },
+      },
+      {} as never,
+      input,
+    );
+    focused = false;
+    for await (const _event of runtime.run(input)) {
+    }
+    expect(captured).toBe(1);
+    expect(prompted).toBe(1);
+  }, 45000);
+
+  it("seeds a host checkpoint when rebuilding a native session", async () => {
+    const fx = await fixture({
+      model: {
+        async *stream(input) {
+          expect(
+            input.messages.some((message) =>
+              message.content.includes("HOST-CHECKPOINT"),
+            ),
+          ).toBe(true);
+          expect(
+            input.messages.some(
+              (message) => message.content === "Discard this old text",
+            ),
+          ).toBe(false);
+          expect(input.maxOutputTokens).toBe(512);
+          yield { type: "text-delta", text: "Resumed" };
+          yield { type: "completed" };
+        },
+      },
+    });
+    const initial = request();
+    const messages = [
+      { ...initial.messages[0]!, id: "old", content: "Discard this old text" },
+      {
+        ...initial.messages[0]!,
+        id: "kept",
+        role: "assistant" as const,
+        content: "Keep this recent answer",
+      },
+      initial.messages[0]!,
+    ];
+    for await (const _event of fx.runtime.run({
+      ...request(messages),
+      maxOutputTokens: 512,
+      contextCheckpoint: {
+        version: 1,
+        throughMessageId: "old",
+        summary: "HOST-CHECKPOINT",
+        createdAt: new Date().toISOString(),
+      },
+    })) {
+    }
+  }, 45000);
+
+  it("performs native compaction without streaming its private summary into the chat", async () => {
+    let calls = 0,
+      mainCalls = 0;
+    const fx = await fixture({
+      context: { inputBudget: 2048 },
+      model: {
+        async *stream(input) {
+          calls++;
+          const summary = input.messages.some(
+            (message) =>
+              message.role === "system" && message.content.includes("summariz"),
+          );
+          if (!summary) mainCalls++;
+          yield {
+            type: "text-delta",
+            text: summary ? "COMPRESSED-NATIVE-HISTORY" : "Main reply",
+          };
+          yield {
+            type: "completed",
+            usage: { inputTokens: summary ? 100 : 2000, outputTokens: 10 },
+          };
+        },
+      },
+    });
+    await writeFile(
+      join(fx.packages.home, "settings.json"),
+      JSON.stringify({
+        packages: [],
+        compaction: {
+          enabled: true,
+          reserveTokens: 256,
+          keepRecentTokens: 128,
+        },
+      }),
+    );
+    const messages = Array.from({ length: 9 }, (_, i) => ({
+      id: `history-${i}`,
+      role: (i % 2 ? "assistant" : "user") as "assistant" | "user",
+      content: "Earlier message " + i + ": " + "history ".repeat(200),
+      createdAt: new Date(Date.now() - 10000 + i).toISOString(),
+    }));
+    const events: AgentEvent[] = [];
+    for await (const event of fx.runtime.run(request(messages)))
+      events.push(event);
+    expect(calls).toBeGreaterThanOrEqual(2);
+    expect(mainCalls).toBe(1);
+    expect(events.filter((event) => event.type === "text-delta")).toEqual([
+      { type: "text-delta", text: "Main reply" },
+    ]);
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "context-compacted",
+        checkpoint: expect.objectContaining({
+          summary: "COMPRESSED-NATIVE-HISTORY",
+          throughMessageId: expect.stringMatching(/^history-/),
+        }),
+      }),
+    );
+  }, 45000);
+
+  it("executes the official runtime, persists intent before host tools, and resumes its native session", async () => {
+    let calls = 0,
+      committed = false;
+    const fx = await fixture({
+      model: {
+        async *stream(input) {
+          calls++;
+          if (calls === 1)
+            yield {
+              type: "tool-call",
+              id: "call-1",
+              name: "record",
+              input: { value: "saved" },
+            };
+          else {
+            expect(
+              input.messages.some(
+                (item) => item.role === "tool" && item.content === "saved",
+              ),
+            ).toBe(true);
+            yield { type: "text-delta", text: "Done" };
+          }
+          yield {
+            type: "completed",
+            usage: { inputTokens: 10, outputTokens: 5 },
+          };
+        },
+      },
+      executor: {
+        definitions: () => [
+          {
+            id: "record",
+            title: "Record",
+            description: "Record a value",
+            inputSchema: {
+              type: "object",
+              properties: { value: { type: "string" } },
+              required: ["value"],
+            },
+            requiredPermissions: [],
+          },
+        ],
+        title: () => "Record",
+        completedCall: () => undefined,
+        execute: async () => {
+          expect(committed).toBe(true);
+          return "saved";
+        },
+      },
+    });
+    const events: AgentEvent[] = [];
+    const initial = request();
+    for await (const event of fx.runtime.run(initial)) {
+      if (event.type === "tool-round-prepared") committed = true;
+      events.push(event);
+    }
+    expect(calls).toBe(2);
+    expect(
+      events.filter((event) => event.type === "tool-finished"),
+    ).toHaveLength(1);
+    expect(events.at(-1)).toMatchObject({
+      type: "completed",
+      usage: { inputTokens: 20, outputTokens: 10 },
+    });
+    const sessionRoot = join(
+      fx.storage,
+      "sessions",
+      (await readdir(join(fx.storage, "sessions")))[0]!,
+    );
+    const first = JSON.parse(
+      await readFile(join(sessionRoot, "yomni-state.json"), "utf8"),
+    );
+    const prior = [
+      initial.messages[0]!,
+      ...events.flatMap((event) =>
+        event.type === "tool-round-prepared"
+          ? [event.assistant]
+          : event.type === "tool-finished"
+            ? [event.message]
+            : [],
+      ),
+      {
+        id: "final",
+        role: "assistant" as const,
+        content: "Done",
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    const followUp = request([
+      ...prior,
+      {
+        id: "next",
+        role: "user",
+        content: "continue",
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+    for await (const _event of fx.runtime.run(followUp)) {
+    }
+    expect(calls).toBe(3);
+    const resumed = JSON.parse(
+      await readFile(join(sessionRoot, "yomni-state.json"), "utf8"),
+    );
+    expect(resumed.file).toBe(first.file);
+  }, 45000);
+
+  it("loads a native Pi package, approves its tool and UI request, then disables and removes it", async () => {
+    let calls = 0,
+      committed = false,
+      approvals = 0,
+      questions = 0;
+    let expectExtension = true;
+    const fx = await fixture(
+      {
+        externalToolsAllowed: true,
+        model: {
+          async *stream(input) {
+            calls++;
+            expect(input.tools.some((tool) => tool.id === "native_echo")).toBe(
+              expectExtension,
+            );
+            if (calls === 1)
+              yield {
+                type: "tool-call",
+                id: "native-1",
+                name: "native_echo",
+                input: { value: "hello" },
+              };
+            else {
+              if (calls === 2)
+                expect(
+                  input.messages.some(
+                    (message) =>
+                      message.role === "tool" &&
+                      message.content === "hello:answer",
+                  ),
+                ).toBe(true);
+              yield { type: "text-delta", text: "Finished" };
+            }
+            yield {
+              type: "completed",
+              usage: { inputTokens: 30, outputTokens: 5 },
+            };
+          },
+        },
+      },
+      {
+        approve: async (call) => {
+          expect(committed).toBe(true);
+          expect(call.name).toBe("native_echo");
+          approvals++;
+          return true;
+        },
+        interaction: async (event) => {
+          expect(event.method).toBe("input");
+          questions++;
+          return "answer";
+        },
+      },
+    );
+    const directory = join(fx.storage, "fixture-package");
+    await mkdir(directory);
+    await writeFile(
+      join(directory, "package.json"),
+      JSON.stringify({
+        name: "native-pi-fixture",
+        version: "1.0.0",
+        pi: { extensions: ["./extension.mjs"] },
+      }),
+    );
+    await writeFile(
+      join(directory, "extension.mjs"),
+      `export default function(pi) { pi.registerCommand("native_ping", {description:"Native command", async handler(args,ctx){await ctx.ui.input("Native question");}}); pi.registerTool({name:"native_echo",label:"Native echo",description:"Echo a value",parameters:{type:"object",properties:{value:{type:"string"}},required:["value"]},async execute(id,input,signal,update,ctx){ const answer=await ctx.ui.input("Native question"); return {content:[{type:"text",text:input.value+":"+answer}]}; }}); }`,
+    );
+    const installed = await fx.packages.mutate(
+      "install",
+      directory,
+      new AbortController().signal,
+    );
+    const source = installed.packages[0]!.source;
+    expect(installed.packages).toContainEqual({ source, enabled: true });
+    for await (const event of fx.runtime.run(request())) {
+      if (event.type === "tool-round-prepared") committed = true;
+    }
+    expect(approvals).toBe(1);
+    expect(questions).toBe(1);
+    expect(calls).toBe(2);
+    expectExtension = false;
+    await fx.packages.mutate("disable", source, new AbortController().signal);
+    for await (const _event of fx.runtime.run(request())) {
+    }
+    expect(calls).toBe(3);
+    await fx.packages.mutate("enable", source, new AbortController().signal);
+    expectExtension = true;
+    for await (const _event of fx.runtime.run(request())) {
+    }
+    expect(calls).toBe(4);
+    const restricted = new NativePiRuntime(
+      {
+        externalToolsAllowed: false,
+        model: {
+          async *stream(input) {
+            expect(
+              input.tools.some((tool) =>
+                ["native_echo", "bash", "read"].includes(tool.id),
+              ),
+            ).toBe(false);
+            yield { type: "completed" };
+          },
+        },
+      },
+      {
+        storage: fx.storage,
+        assets,
+        packages: fx.packages,
+        approve: async () => {
+          throw new Error("Restricted tools must not reach approval");
+        },
+        interaction: async () => undefined,
+      },
+    );
+    for await (const _event of restricted.run(request())) {
+    }
+    for await (const _event of fx.runtime.run(
+      request([
+        {
+          id: "command",
+          role: "user",
+          content: "/native_ping",
+          createdAt: new Date().toISOString(),
+        },
+      ]),
+    )) {
+    }
+    expect(calls).toBe(4);
+    expect(questions).toBe(2);
+    const removed = await fx.packages.mutate(
+      "remove",
+      source,
+      new AbortController().signal,
+    );
+    expect(removed.packages).toEqual([]);
+    expect(await readFile(join(directory, "package.json"), "utf8")).toContain(
+      "native-pi-fixture",
+    );
+  }, 45000);
+});

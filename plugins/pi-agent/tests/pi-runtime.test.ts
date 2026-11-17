@@ -6,7 +6,7 @@ import type {
   ModelRequest,
   ToolDefinition,
 } from "@yomni/contracts";
-import { PiRuntime } from "../src/pi-runtime";
+import { nativeRuntime } from "./native-fixture";
 
 const user = (content: string): ChatMessage => ({
   id: content,
@@ -44,7 +44,7 @@ describe("Pi harness integration", () => {
     }) => {
       scopes.push(structuredClone(data));
     };
-    const runtime = new PiRuntime({
+    const runtime = await nativeRuntime({
       collectPromptSections: async (scope) => {
         cloneScope(scope);
         return [];
@@ -120,7 +120,7 @@ describe("Pi harness integration", () => {
       },
     };
     const events: AgentEvent[] = [];
-    const runtime = new PiRuntime({
+    const runtime = await nativeRuntime({
       model,
       executor: {
         definitions: () => [tool],
@@ -154,7 +154,7 @@ describe("Pi harness integration", () => {
 
   it("does not execute a tool from an incomplete model response", async () => {
     let executed = false;
-    const runtime = new PiRuntime({
+    const runtime = await nativeRuntime({
       model: {
         async *stream() {
           yield {
@@ -185,53 +185,78 @@ describe("Pi harness integration", () => {
     expect(executed).toBe(false);
   });
 
-  it("executes model-visible routing tools absent from the raw tool catalog", async () => {
-    let calls = 0;
-    let executed = false;
-    const runtime = new PiRuntime({
-      model: {
-        async *stream(input) {
-          calls++;
-          expect(input.tools.map((item) => item.id)).toEqual([
-            "yomni_tool_call",
-          ]);
-          if (calls === 1)
-            yield {
-              type: "tool-call",
-              id: "route",
-              name: "yomni_tool_call",
-              input: { value: "saved" },
-            };
-          else
-            expect(input.messages.at(-1)).toMatchObject({
-              role: "tool",
-              content: "saved",
-            });
-          yield { type: "completed" };
+  it.each([false, true])(
+    "executes routing tools, including transport-restored real names (%s)",
+    async (restored) => {
+      let calls = 0;
+      let executed = false;
+      const runtime = await nativeRuntime({
+        model: {
+          async *stream(input) {
+            calls++;
+            expect(input.tools.map((item) => item.id)).toEqual([
+              "yomni_tool_call",
+            ]);
+            if (calls === 1)
+              yield {
+                type: "tool-call",
+                id: "route",
+                name: restored ? "record" : "yomni_tool_call",
+                input: { value: "saved" },
+              };
+            else
+              expect(input.messages.at(-1)).toMatchObject({
+                role: "tool",
+                content: "saved",
+              });
+            yield { type: "completed" };
+          },
         },
-      },
-      executor: {
-        catalog: () => [tool],
-        definitions: () => [{ ...tool, id: "yomni_tool_call" }],
-        title: () => "Call a tool",
-        completedCall: () => undefined,
-        async execute(call) {
-          expect(call.name).toBe("yomni_tool_call");
-          executed = true;
-          return "saved";
+        executor: {
+          catalog: () => [tool],
+          definitions: () => [
+            {
+              ...tool,
+              id: "yomni_tool_call",
+              inputSchema: restored
+                ? {
+                    type: "object",
+                    properties: {
+                      tool: { type: "string" },
+                      input: { type: "object" },
+                    },
+                    required: ["tool", "input"],
+                  }
+                : tool.inputSchema,
+            },
+          ],
+          title: () => "Call a tool",
+          completedCall: () => undefined,
+          async execute(call) {
+            expect(call.name).toBe("yomni_tool_call");
+            if (restored)
+              expect(call.input).toEqual({
+                tool: "record",
+                input: { value: "saved" },
+              });
+            executed = true;
+            return "saved";
+          },
         },
-      },
-    });
-    for await (const _event of runtime.run(request())) {
-    }
-    expect(calls).toBe(2);
-    expect(executed).toBe(true);
-  });
+      });
+      for await (const event of runtime.run(request())) {
+        if (restored && event.type === "tool-round-prepared")
+          expect(event.assistant.toolCalls?.[0]?.name).toBe("record");
+      }
+      expect(calls).toBe(2);
+      expect(executed).toBe(true);
+    },
+  );
 
   it("honors cancellation before a prepared tool can execute", async () => {
     const controller = new AbortController();
     let executed = false;
-    const runtime = new PiRuntime({
+    const runtime = await nativeRuntime({
       model: {
         async *stream() {
           yield {
@@ -267,7 +292,7 @@ describe("Pi harness integration", () => {
     let calls = 0;
     let queued = false;
     const events: AgentEvent[] = [];
-    const runtime = new PiRuntime({
+    const runtime = await nativeRuntime({
       model: {
         async *stream(input) {
           calls++;
@@ -293,7 +318,7 @@ describe("Pi harness integration", () => {
   });
 
   it("enforces an explicit step budget instead of starting another request", async () => {
-    const runtime = new PiRuntime({
+    const runtime = await nativeRuntime({
       model: {
         async *stream() {
           throw new Error("must not request");

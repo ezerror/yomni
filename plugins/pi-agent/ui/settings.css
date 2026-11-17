@@ -1,0 +1,42 @@
+.pi-settings main {
+  padding: 12px 16px;
+}
+.pi-settings .pi-install-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.pi-settings .pi-install-row .yomni-field {
+  flex: 1;
+  min-width: 0;
+}
+.pi-settings .pi-package-row .yomni-form-item-copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pi-settings .pi-package-row .yomni-field-row {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+.pi-settings .pi-package-row .yomni-field-row > .yomni-button {
+  width: auto;
+}
+.pi-settings .yomni-settings-panel-actions .yomni-field-row {
+  flex-wrap: nowrap;
+}
+.pi-settings .yomni-settings-panel-actions .yomni-button {
+  width: auto;
+}
+.pi-settings .yomni-dialog-notice {
+  margin-top: 8px;
+}
+@media (max-width: 480px) {
+  .pi-settings main {
+    padding: 8px;
+  }
+  .pi-settings .yomni-settings-panel-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}

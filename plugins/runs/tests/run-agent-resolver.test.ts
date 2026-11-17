@@ -40,6 +40,7 @@ describe("RunAgentResolver", () => {
     );
     expect(createAgent.mock.calls[0]).toHaveLength(2);
     expect(createAgent.mock.calls[0]![1]).toBe("example.pi.runtime");
+    expect(createAgent.mock.calls[0]![0].externalToolsAllowed).toBe(true);
   });
   it.each(["default", "goal"] as const)(
     "preserves selected tool execution and discovery in %s mode",
@@ -86,6 +87,7 @@ describe("RunAgentResolver", () => {
         },
       );
       const dependencies = createAgent.mock.calls[0]![0];
+      expect(dependencies.externalToolsAllowed).toBe(false);
       const context = {
         projectId: input.projectId,
         sessionId: input.sessionId,

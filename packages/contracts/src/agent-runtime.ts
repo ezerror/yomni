@@ -72,6 +72,8 @@ export interface ModelAdapter {
 }
 
 export interface AgentRuntimeDependencies {
+  /** External/native tools are disabled for host-controlled role/delegation runs. */
+  readonly externalToolsAllowed?: boolean;
   readonly transformPromptDocument?: (
     blocks: readonly import("./prompt-document").PromptDocumentBlock[],
     request: PromptSectionRequest,
