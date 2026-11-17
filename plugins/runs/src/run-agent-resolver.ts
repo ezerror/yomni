@@ -58,7 +58,8 @@ export class RunAgentResolver {
     return (
       tool.requiredPermissions.some(
         (permission) =>
-          permission === "yomni.fs.write" || permission === "yomni.process.spawn",
+          permission === "yomni.fs.write" ||
+          permission === "yomni.process.spawn",
       ) && !this.isReadOnlyTool(name, context, input)
     );
   }
@@ -83,7 +84,8 @@ export class RunAgentResolver {
         tool.concurrency === "independent-read") &&
       !tool.requiredPermissions.some(
         (permission) =>
-          permission === "yomni.fs.write" || permission === "yomni.process.spawn",
+          permission === "yomni.fs.write" ||
+          permission === "yomni.process.spawn",
       )
     );
   }
@@ -101,6 +103,13 @@ export class RunAgentResolver {
       team?: boolean;
     },
   ): Promise<AgentRuntime> {
+    if (input.selection.harness && profile.connection?.kind === "agent")
+      throw new HostError(
+        "INVALID_STATE",
+        "run-agent",
+        "This CLI connection uses its own harness. Choose an API or account model to change harness.",
+        false,
+      );
     if (delegate && profile.connection?.kind === "agent")
       throw new HostError(
         "INVALID_STATE",
@@ -160,7 +169,11 @@ export class RunAgentResolver {
     const executor = delegate?.executor ?? this.executor;
     const modeInstructions = () =>
       executionModeInstructions(input.executionMode);
-    return this.createAgent({
+    const createAgent: AgentRuntimeFactory = input.selection.harness
+      ? (dependencies) =>
+          this.createAgent(dependencies, input.selection.harness)
+      : this.createAgent;
+    return createAgent({
       ...(this.collectContext ? { collectContext: this.collectContext } : {}),
       ...(this.collectPromptSections || delegate || modeInstructions()
         ? {

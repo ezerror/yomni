@@ -1,5 +1,8 @@
 import { modelEfforts, modelDefaultEffort } from "@yomni/model-catalog";
-import { preferenceKey, readPreference } from "@yomni/ui-runtime/preference-storage";
+import {
+  preferenceKey,
+  readPreference,
+} from "@yomni/ui-runtime/preference-storage";
 import { useEffect, useState } from "react";
 import type { ModelProfile, ModelSelection } from "@yomni/contracts";
 const key = preferenceKey("modelSelection");
@@ -58,6 +61,7 @@ export function reconcileModel(
     cliReasoning === value.cliReasoning
     ? value
     : {
+        ...(retained && value.harness ? { harness: value.harness } : {}),
         profileId: profile.id,
         model,
         reasoningEffort,

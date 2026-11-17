@@ -5,9 +5,18 @@ profile: default
 profiles:
   default:
     services:
+      yomni.runs:
+        agentRuntime:
+          {
+            provider: yomni.default-agent,
+            service: yomni.default-agent.runtime,
+          }
       host:
         agent:
-          { provider: yomni.default-agent, service: yomni.default-agent.runtime }
+          {
+            provider: yomni.default-agent,
+            service: yomni.default-agent.runtime,
+          }
     plugins:
       yomni.system-components: { enabled: true }
       yomni.development-tools: { enabled: true }
@@ -52,6 +61,7 @@ profiles:
       yomni.agents: { enabled: true }
       yomni.app-assistants: { enabled: true }
       yomni.default-agent: { enabled: true }
+      yomni.pi-agent: { enabled: true }
       yomni.interaction: { enabled: true }
       yomni.memory: { enabled: true }
       yomni.knowledge: { enabled: true }

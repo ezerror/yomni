@@ -61,6 +61,8 @@ export interface ModelRuntimeBudget {
 }
 
 export interface ModelProfile {
+  /** Available in-process harnesses. Metadata only; runtime authority is resolved per run. */
+  readonly harnesses?: readonly AgentHarnessOption[];
   /** Optional durable binding; a provider need not be running to edit configuration. */
   readonly runtimeProvider?: ModelProviderKey;
   /** Defaults to chat when the caller does not select another purpose. */
@@ -129,11 +131,19 @@ export interface DiscoverModelsInput {
 }
 
 export interface ModelSelection {
+  /** Public runtime service ID. Omitted preserves the configured default harness. */
+  readonly harness?: string | undefined;
   /** CLI-native option identifier. API requests continue to use reasoningEffort. */
   readonly cliReasoning?: string | undefined;
   readonly profileId: string;
   readonly model: string;
   readonly reasoningEffort: ReasoningEffort;
+}
+
+export interface AgentHarnessOption {
+  readonly id: string;
+  readonly name: string;
+  readonly provider: string;
 }
 
 export type {

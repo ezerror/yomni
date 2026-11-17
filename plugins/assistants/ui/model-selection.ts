@@ -19,6 +19,7 @@ export function reconcileModel(
       ? profile.defaultModel
       : (profile.models[0] ?? "");
   return {
+    ...(retained && value.harness ? { harness: value.harness } : {}),
     profileId: profile.id,
     model,
     reasoningEffort:

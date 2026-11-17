@@ -1,0 +1,82 @@
+import { z } from "zod";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import {
+  AGENT_HARNESS_CONTRACT,
+  AGENT_RUNTIME_CONTRACT,
+} from "@yomni/contracts";
+import type { AgentHarnessOption } from "@yomni/contracts/model-profiles";
+
+const descriptor = z
+  .object({ id: z.string().min(1).max(200), name: z.string().min(1).max(80) })
+  .strict();
+
+export function harnessCatalogKey(host: PluginContext): string {
+  return JSON.stringify(
+    (host.catalog?.list() ?? [])
+      .filter((entry) =>
+        Object.values(entry.manifest.provides ?? {}).some(
+          (offer) => offer.contract === AGENT_HARNESS_CONTRACT.contract,
+        ),
+      )
+      .map((entry) => [
+        entry.manifest.id,
+        entry.generation,
+        entry.enabled,
+        entry.available,
+        entry.demandable,
+      ]),
+  );
+}
+
+/** Discover enabled runtime plugins through public declarations, never a built-in ID list. */
+export async function availableHarnesses(
+  host: PluginContext,
+): Promise<AgentHarnessOption[]> {
+  if (!host.catalog || !host.selectService) return [];
+  const options = await Promise.all(
+    host.catalog.list().flatMap((entry) => {
+      if (!entry.enabled || (!entry.available && !entry.demandable)) return [];
+      return Object.entries(entry.manifest.provides ?? {}).flatMap(
+        ([service, offer]) => {
+          if (
+            offer.contract !== AGENT_HARNESS_CONTRACT.contract ||
+            offer.apiVersion !== 1 ||
+            (offer.transport ?? "clone") !== "clone"
+          )
+            return [];
+          return [
+            (async () => {
+              try {
+                const handle = await host.selectService!("harnessMetadata", {
+                  provider: entry.manifest.id,
+                  service,
+                });
+                const value = descriptor.parse(
+                  await handle.call("describe", {}),
+                );
+                const runtime = entry.manifest.provides?.[value.id];
+                if (
+                  !value.id.startsWith(entry.manifest.id + ".") ||
+                  runtime?.contract !== AGENT_RUNTIME_CONTRACT.contract ||
+                  runtime.apiVersion !== 1 ||
+                  runtime.transport !== "reference"
+                )
+                  return undefined;
+                return { ...value, provider: entry.manifest.id };
+              } catch (error) {
+                host.signal.throwIfAborted();
+                console.warn(
+                  "Harness metadata unavailable",
+                  entry.manifest.id,
+                  error,
+                );
+                return undefined;
+              }
+            })(),
+          ];
+        },
+      );
+    }),
+  );
+  return options.filter((option): option is AgentHarnessOption => !!option);
+}

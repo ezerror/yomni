@@ -20,6 +20,10 @@
     "yomni.default-agent.executors": {
       "contract": "yomni.executors.source",
       "apiVersion": 1
+    },
+    "yomni.default-agent.harness": {
+      "contract": "yomni.agent.harness",
+      "apiVersion": 1
     }
   },
   "contributions": ["services"],
@@ -193,6 +197,18 @@
             "kind": "service-method",
             "contract": "yomni.executors.source",
             "operation": "resolve"
+          }
+        },
+        {
+          "id": "yomni.default-agent.harness.describe",
+          "title": "Read Yomni harness",
+          "description": "Read Yomni harness metadata.",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent.harness",
+            "operation": "describe"
           }
         }
       ],

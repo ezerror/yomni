@@ -384,9 +384,40 @@ export const activate: PluginModule["activate"] = async (host) => {
       ? "retry"
       : "done";
   }
-  const createAgent = (dependencies: AgentRuntimeDependencies) => ({
+  const createAgent = (
+    dependencies: AgentRuntimeDependencies,
+    harness?: string,
+  ) => ({
     async *run(request: import("@yomni/contracts").ModelRequest) {
-      const handle = service("agentRuntime");
+      let handle: ServiceHandle;
+      if (harness) {
+        const provider = host.catalog
+          ?.list()
+          .find(
+            (entry) =>
+              entry.enabled &&
+              (entry.available || entry.demandable) &&
+              harness.startsWith(entry.manifest.id + ".") &&
+              entry.manifest.provides?.[harness]?.contract ===
+                "yomni.agent.runtime" &&
+              entry.manifest.provides[harness]?.apiVersion === 1 &&
+              entry.manifest.provides[harness]?.transport === "reference",
+          );
+        if (!provider || !host.selectService)
+          throw new Error(
+            "The selected harness is unavailable. Enable it or choose another harness.",
+          );
+        handle = await host.selectService(
+          "agentRuntime",
+          { provider: provider.manifest.id, service: harness },
+          {
+            ...scopes.getStore(),
+            signal: request.signal,
+            sessionId: request.sessionId,
+            ...(request.projectId ? { projectId: request.projectId } : {}),
+          },
+        );
+      } else handle = service("agentRuntime");
       const composed = {
         ...dependencies,
         transformPromptDocument: async (

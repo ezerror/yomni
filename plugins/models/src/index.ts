@@ -22,6 +22,7 @@ import manifest from "../yomni-manifest.json";
 import { ModelProfileRepository, type SecretCodec } from "./profile-repository";
 import { ModelCatalog } from "./catalog";
 import { ModelsOwner } from "./owner";
+import { availableHarnesses, harnessCatalogKey } from "./harness-catalog";
 import * as schema from "./schemas";
 import {
   MODEL_ENDPOINT_SELECTION_CONTRACT,
@@ -75,6 +76,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     ),
     new ModelCatalog(join(host.storagePath, "catalog.json"), host.signal),
     join(host.storagePath, "selection.json"),
+    () => availableHarnesses(host),
   );
   const calls = new Set<Promise<unknown>>();
   let closed = false;
@@ -83,6 +85,23 @@ export const activate: PluginModule["activate"] = async (host) => {
     await owner.flush();
   };
   host.lifetime.finalize(flush);
+  if (host.catalog) {
+    let directoryKey = harnessCatalogKey(host);
+    void (async () => {
+      try {
+        for await (const _revision of host.catalog!.changes(host.signal)) {
+          const next = harnessCatalogKey(host);
+          if (next !== directoryKey) {
+            directoryKey = next;
+            owner.changed();
+          }
+        }
+      } catch (error) {
+        if (!host.signal.aborted)
+          console.warn("Harness catalog subscription failed", error);
+      }
+    })();
+  }
   host.lifetime.defer(async () => {
     closed = true;
     await flush();
@@ -113,7 +132,8 @@ export const activate: PluginModule["activate"] = async (host) => {
   await owner.profiles.list();
   host.signal.throwIfAborted();
   return {
-    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
+    slotContributions: manifest.declarations.consumes
+      .slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {

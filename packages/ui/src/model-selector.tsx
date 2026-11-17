@@ -27,6 +27,9 @@ export interface ModelSelectorProps {
   reasoningOptions?: readonly { value: string; label: string }[];
   reasoningValue?: string;
   onReasoningChange?: (value: string) => void;
+  harnessOptions?: readonly { value: string; label: string }[];
+  harnessValue?: string;
+  onHarnessChange?: ((value: string) => void) | undefined;
   onSettings?: () => void;
   disabled?: boolean;
   locale?: "zh" | "en";
@@ -35,6 +38,7 @@ export interface ModelSelectorProps {
     dialog: string;
     model: string;
     reasoning: string;
+    harness: string;
     search: string;
     settings: string;
     choose: string;
@@ -48,6 +52,9 @@ export function ModelSelector({
   reasoningOptions = [],
   reasoningValue,
   onReasoningChange,
+  harnessOptions = [],
+  harnessValue,
+  onHarnessChange,
   onSettings,
   disabled,
   locale = "zh",
@@ -58,10 +65,15 @@ export function ModelSelector({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<"root" | "model" | "reasoning">("root");
+  const [view, setView] = useState<"root" | "model" | "reasoning" | "harness">(
+    "root",
+  );
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const current = models.find((item) => item.id === value);
+  const currentHarness = harnessOptions.find(
+    (item) => item.value === (harnessValue ?? ""),
+  );
   const currentReasoning = reasoningOptions.find(
     (item) => item.value === reasoningValue,
   );
@@ -70,6 +82,7 @@ export function ModelSelector({
     dialog: zh ? "模型配置" : "Model configuration",
     model: zh ? "模型" : "Model",
     reasoning: zh ? "思考等级" : "Reasoning",
+    harness: "Harness",
     search: zh ? "搜索模型" : "Search models",
     settings: zh ? "设置" : "Settings",
     choose: zh ? "选择模型" : "Choose model",
@@ -114,7 +127,11 @@ export function ModelSelector({
       ref={root}
     >
       <Tooltip
-        content={[current?.label ?? text.choose, currentReasoning?.label]
+        content={[
+          current?.label ?? text.choose,
+          currentHarness?.label,
+          currentReasoning?.label,
+        ]
           .filter(Boolean)
           .join(" · ")}
       >
@@ -141,10 +158,19 @@ export function ModelSelector({
           <span className="yomni-model-selector-name selected-model">
             {current?.label ?? text.choose}
           </span>
+          {harnessValue && currentHarness && (
+            <>
+              <span className="yomni-model-selector-divider" />
+              <span>{currentHarness.label}</span>
+            </>
+          )}
           {!!reasoningOptions.length && (
             <>
               <span className="yomni-model-selector-divider" />
-              <Brain className="yomni-model-selector-reasoning-icon" size={14} />
+              <Brain
+                className="yomni-model-selector-reasoning-icon"
+                size={14}
+              />
               <span className="yomni-model-selector-reasoning-label">
                 {currentReasoning?.label ?? (zh ? "默认" : "Default")}
               </span>
@@ -185,6 +211,20 @@ export function ModelSelector({
                   <ChevronRight size={14} />
                 </button>
               )}
+              {!!harnessOptions.length && (
+                <button
+                  type="button"
+                  className="yomni-model-selector-row model-menu-row"
+                  disabled={!onHarnessChange || harnessOptions.length < 2}
+                  onClick={() => setView("harness")}
+                >
+                  <span>{text.harness}</span>
+                  <span className="yomni-model-selector-value">
+                    {currentHarness?.label}
+                  </span>
+                  {harnessOptions.length > 1 && <ChevronRight size={14} />}
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -194,7 +234,11 @@ export function ModelSelector({
                 onClick={() => setView("root")}
               >
                 <ChevronLeft size={14} />
-                {view === "model" ? text.model : text.reasoning}
+                {view === "model"
+                  ? text.model
+                  : view === "harness"
+                    ? text.harness
+                    : text.reasoning}
               </button>
               {view === "model" && (
                 <input
@@ -231,20 +275,36 @@ export function ModelSelector({
                           {value === item.id && <Check size={14} />}
                         </button>
                       ))
-                  : reasoningOptions.map((item) => (
-                      <button
-                        type="button"
-                        key={item.value}
-                        onClick={() => {
-                          onReasoningChange?.(item.value);
-                          close();
-                        }}
-                      >
-                        <Brain size={14} />
-                        <span>{item.label}</span>
-                        {reasoningValue === item.value && <Check size={14} />}
-                      </button>
-                    ))}
+                  : view === "harness"
+                    ? harnessOptions.map((item) => (
+                        <button
+                          type="button"
+                          key={item.value}
+                          onClick={() => {
+                            onHarnessChange?.(item.value);
+                            close();
+                          }}
+                        >
+                          <span>{item.label}</span>
+                          {(harnessValue ?? "") === item.value && (
+                            <Check size={14} />
+                          )}
+                        </button>
+                      ))
+                    : reasoningOptions.map((item) => (
+                        <button
+                          type="button"
+                          key={item.value}
+                          onClick={() => {
+                            onReasoningChange?.(item.value);
+                            close();
+                          }}
+                        >
+                          <Brain size={14} />
+                          <span>{item.label}</span>
+                          {reasoningValue === item.value && <Check size={14} />}
+                        </button>
+                      ))}
               </div>
             </>
           )}

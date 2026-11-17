@@ -33,6 +33,9 @@ export class ModelsOwner {
     readonly profiles: ModelProfileRepository,
     readonly catalog: ModelCatalog,
     private readonly selectionPath: string,
+    private readonly harnessCatalog?: () => Promise<
+      readonly import("@yomni/contracts/model-profiles").AgentHarnessOption[]
+    >,
   ) {}
   changed(): void {
     const value = { revision: ++this.revision };
@@ -44,12 +47,19 @@ export class ModelsOwner {
   }
   async list(): Promise<readonly ModelProfile[]> {
     const catalog = await this.catalog.list();
+    const harnesses = await this.harnessCatalog?.();
     return [
       ...(await this.profiles.list()).map((profile) =>
         withCatalogModels(profile, catalog.models),
       ),
       ...this.providers.profiles(),
-    ];
+    ].map((profile) =>
+      harnesses &&
+      profile.connection?.kind !== "agent" &&
+      profile.purpose !== "embedding"
+        ? { ...profile, harnesses }
+        : profile,
+    );
   }
   async conversationOptions(): Promise<readonly ModelConversationOption[]> {
     return (await this.list())
@@ -130,6 +140,15 @@ export class ModelsOwner {
     return profile;
   }
   async resolve(selection: ModelSelection): Promise<ResolvedModelSelection> {
+    if (selection.harness) {
+      const profile = (await this.list()).find(
+        (item) => item.id === selection.profileId,
+      );
+      if (!profile?.harnesses?.some((item) => item.id === selection.harness))
+        throw new Error(
+          "The selected harness is unavailable. Enable it or choose another harness.",
+        );
+    }
     const local = (await this.profiles.list()).find(
       (item) => item.id === selection.profileId,
     );

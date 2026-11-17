@@ -41,6 +41,7 @@ const selection = z
       "max",
       "default",
     ]),
+    harness: z.string().min(1).max(200).optional(),
     cliReasoning: z.string().optional(),
   })
   .strict();

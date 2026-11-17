@@ -95,6 +95,35 @@ export function ModelMenu({
     <ModelSelector
       models={models}
       value={`${selection.profileId}/${selection.model}`}
+      harnessOptions={
+        isCli
+          ? [
+              {
+                value: "",
+                label:
+                  profile?.connection?.kind === "agent"
+                    ? profile.connection.adapterId
+                    : "",
+              },
+            ]
+          : [
+              {
+                value: "",
+                label: i18n.language.startsWith("zh") ? "默认" : "Default",
+              },
+              ...(profile?.harnesses ?? []).map((item) => ({
+                value: item.id,
+                label: item.name,
+              })),
+            ]
+      }
+      harnessValue={isCli ? "" : (selection.harness ?? "")}
+      onHarnessChange={
+        isCli
+          ? undefined
+          : (harness) =>
+              onChange({ ...selection, harness: harness || undefined })
+      }
       reasoningOptions={reasoningOptions}
       reasoningValue={
         isCli ? (selection.cliReasoning ?? "") : selection.reasoningEffort
@@ -132,6 +161,12 @@ export function ModelMenu({
             }));
           }
           onChange({
+            ...(next.profile.connection?.kind !== "agent" &&
+            next.profile.harnesses?.some(
+              (item) => item.id === selection.harness,
+            )
+              ? { harness: selection.harness }
+              : {}),
             profileId: next.profile.id,
             model: next.model,
             reasoningEffort: modelDefaultEffort(next.profile, next.model),

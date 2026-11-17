@@ -1,5 +1,6 @@
 import {
   AGENT_RUNTIME_CONTRACT,
+  AGENT_HARNESS_CONTRACT,
   type AgentRunInvocation,
   type PluginModule,
 } from "@yomni/contracts";
@@ -14,6 +15,17 @@ const activateContributions: PluginModule["activate"] = async (host) => ({
     text: BASE_SYSTEM_POLICY,
   },
   services: {
+    "yomni.default-agent.harness": {
+      ...AGENT_HARNESS_CONTRACT,
+      methods: {
+        describe: {
+          call: async () => ({
+            id: "yomni.default-agent.runtime",
+            name: "Yomni",
+          }),
+        },
+      },
+    },
     "yomni.default-agent.executors": createExecutorSource(host, {
       list: async () => ({
         title: "Yomni",

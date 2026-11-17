@@ -129,7 +129,14 @@ export interface AgentRuntime {
 
 export type AgentRuntimeFactory = (
   dependencies: AgentRuntimeDependencies,
+  harness?: string,
 ) => AgentRuntime;
+
+/** Discoverable metadata for any plugin implementing the public agent runtime contract. */
+export const AGENT_HARNESS_CONTRACT = {
+  contract: "yomni.agent.harness",
+  apiVersion: 1,
+} as const;
 
 /** Shared recovery accounting, with no dependency on the default Agent implementation. */
 export interface RecoveryBudgetPort {

@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AgentRuntime, RunId, StartRunInput } from "@yomni/contracts";
+import type {
+  AgentRuntime,
+  AgentRuntimeFactory,
+  RunId,
+  StartRunInput,
+} from "@yomni/contracts";
 import { RunAgentResolver } from "../src/run-agent-resolver";
 import { HostError } from "../src/host-error";
 
@@ -17,6 +22,25 @@ const input = {
 const runtime = { async *run() {} } satisfies AgentRuntime;
 
 describe("RunAgentResolver", () => {
+  it("passes the selected public harness to the runtime factory", async () => {
+    const createAgent = vi.fn<AgentRuntimeFactory>(() => runtime);
+    const resolver = new RunAgentResolver(
+      undefined,
+      createAgent,
+      vi.fn() as never,
+    );
+    await resolver.resolve(
+      { id: "profile", models: ["model"] } as never,
+      {
+        ...input,
+        selection: { ...input.selection, harness: "example.pi.runtime" },
+      },
+      runId,
+      async () => [],
+    );
+    expect(createAgent.mock.calls[0]).toHaveLength(2);
+    expect(createAgent.mock.calls[0]![1]).toBe("example.pi.runtime");
+  });
   it.each(["default", "goal"] as const)(
     "preserves selected tool execution and discovery in %s mode",
     async (mode) => {

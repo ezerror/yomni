@@ -12,6 +12,7 @@ const ticketSchema = z
     endMessageId: identifier,
     selection: z
       .object({
+        harness: identifier.optional(),
         profileId: identifier,
         model: identifier,
         reasoningEffort: z.enum([

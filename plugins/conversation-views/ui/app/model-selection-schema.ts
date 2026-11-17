@@ -14,6 +14,7 @@ export const workbenchSelectionSchema = z
       "max",
       "default",
     ]),
+    harness: z.string().min(1).max(200).optional(),
     cliReasoning: z.string().max(200).optional(),
   })
   .strict();

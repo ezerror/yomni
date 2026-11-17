@@ -198,6 +198,12 @@
       "directory": "worktrees",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/worktrees"
+    },
+    {
+      "id": "yomni.pi-agent",
+      "directory": "pi-agent",
+      "repository": "ezerror/yomni",
+      "sourceDirectory": "plugins/pi-agent"
     }
   ]
 }

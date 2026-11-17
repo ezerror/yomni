@@ -107,7 +107,12 @@ it("replays durable metadata after restart, delays failures and removes delivere
     runId: "r",
     startMessageId: "u",
     endMessageId: "a",
-    selection: { profileId: "profile", model: "test", reasoningEffort: "none" },
+    selection: {
+      profileId: "profile",
+      model: "test",
+      reasoningEffort: "none",
+      harness: "yomni.pi-agent.runtime",
+    },
   } as Omit<ObservationTicket, "createdAt" | "nextAt" | "attempts">;
   const first = new ObservationReplay(path, async () => "retry");
   await first.initialize();
@@ -117,6 +122,7 @@ it("replays durable metadata after restart, delays failures and removes delivere
   let calls = 0;
   const resumed = new ObservationReplay(path, async (received) => {
     expect(received.startMessageId).toBe("u");
+    expect(received.selection.harness).toBe("yomni.pi-agent.runtime");
     return ++calls === 1 ? "retry" : "done";
   });
   try {

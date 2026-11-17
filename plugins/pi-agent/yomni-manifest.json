@@ -1,0 +1,60 @@
+{
+  "title": "Pi Harness",
+  "category": "system",
+  "permissions": [],
+  "contributions": ["services"],
+  "requiresHost": { "yomni.context.lifetime": 2 },
+  "provides": {
+    "yomni.pi-agent.runtime": {
+      "contract": "yomni.agent.runtime",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.pi-agent.harness": {
+      "contract": "yomni.agent.harness",
+      "apiVersion": 1
+    }
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.pi-agent.run",
+          "title": "Run Pi harness",
+          "description": "Run Pi with the selected model connection and Yomni-authorized tools.",
+          "effect": "execute",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent.runtime",
+            "operation": "run"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "运行 Pi 引擎",
+              "description": "使用所选模型连接及 Yomni 已授权工具运行 Pi。"
+            }
+          }
+        },
+        {
+          "id": "yomni.pi-agent.describe",
+          "title": "Read Pi harness",
+          "description": "Read Pi harness metadata.",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent.harness",
+            "operation": "describe"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取 Pi 引擎",
+              "description": "读取 Pi 引擎信息。"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

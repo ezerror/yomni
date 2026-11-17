@@ -937,6 +937,13 @@
       "autoBind": true,
       "optional": true,
       "bindingMode": "dynamic"
+    },
+    "harnessMetadata": {
+      "contract": "yomni.agent.harness",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
     }
   },
   "title": "Models",
@@ -974,6 +981,8 @@
     "yomni.model-cli.write"
   ],
   "requiresHost": {
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.context.catalog": 1,
+    "yomni.context.selectService": 1
   }
 }

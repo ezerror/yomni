@@ -15,6 +15,7 @@ export type {
   SaveModelProfileInput,
   DiscoverModelsInput,
   ModelSelection,
+  AgentHarnessOption,
 } from "./model-profiles";
 import type { ModelSelection } from "./model-profiles";
 

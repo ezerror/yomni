@@ -150,6 +150,7 @@ export const selection = z
     profileId: id,
     model: id,
     reasoningEffort: effort,
+    harness: z.string().min(1).max(200).optional(),
     cliReasoning: id.optional(),
   })
   .strict();
