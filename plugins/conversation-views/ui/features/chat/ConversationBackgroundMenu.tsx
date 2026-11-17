@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
-import { ImageIcon, Square } from "@yomni/ui/icons";
+import { ImageIcon } from "@yomni/ui/icons";
 import { Menu } from "@yomni/ui/menu";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
@@ -47,7 +47,9 @@ export function ConversationBackgroundMenu() {
             items={[
               {
                 label: zh ? "无背景" : "None",
-                icon: Square,
+                icon: () => (
+                  <span className="conversation-background-preview conversation-background-preview-none" />
+                ),
                 checked: (preferences.welcomeBackgroundId ?? "none") === "none",
                 onSelect: () => choose("none"),
               },
@@ -57,9 +59,9 @@ export function ConversationBackgroundMenu() {
                   <img
                     src={background.image}
                     alt=""
-                    width={16}
-                    height={16}
-                    style={{ objectFit: "cover", borderRadius: 3 }}
+                    width={64}
+                    height={36}
+                    className="conversation-background-preview"
                   />
                 ),
                 checked: preferences.welcomeBackgroundId === background.id,

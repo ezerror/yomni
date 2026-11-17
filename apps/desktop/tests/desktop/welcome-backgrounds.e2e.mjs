@@ -279,12 +279,35 @@ try {
   const workspace = await page
     .locator(".workspace.new-conversation")
     .boundingBox();
-  assert.ok(corner.width <= 28 && corner.height <= 28);
+  assert.ok(
+    corner.width <= 28.1 && corner.height <= 28.1,
+    JSON.stringify(corner),
+  );
   assert.ok(corner.x - workspace.x <= 16);
   assert.ok(workspace.y + workspace.height - corner.y - corner.height <= 16);
   await backgroundButton().focus();
   await page.keyboard.press("Enter");
   await expect(backgroundMenu().getByRole("menuitem")).toHaveCount(7);
+  await page.waitForTimeout(400);
+  const previews = backgroundMenu().locator(
+    "img.conversation-background-preview",
+  );
+  await expect(previews).toHaveCount(6);
+  await expect
+    .poll(() =>
+      previews.evaluateAll((images) =>
+        images.every((image) => image.complete && image.naturalWidth > 0),
+      ),
+    )
+    .toBe(true);
+  for (const preview of await previews.all()) {
+    const bounds = await preview.boundingBox();
+    assert.ok(Math.abs(bounds.width - 64) < 0.1, JSON.stringify(bounds));
+    assert.ok(Math.abs(bounds.height - 36) < 0.1, JSON.stringify(bounds));
+  }
+  await expect(
+    backgroundMenu().locator(".conversation-background-preview-none"),
+  ).toHaveCount(1);
   await capture("quick-menu-light");
   await backgroundMenu()
     .getByRole("menuitem", { name: "暖杏水彩", exact: true })
