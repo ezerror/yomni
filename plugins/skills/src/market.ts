@@ -1,8 +1,10 @@
 import type {
   SkillMarketEntry,
   SkillMarketSnapshot,
+  SkillMarketSource,
 } from "@yomni/contracts/skills";
 import { z } from "zod";
+import { skillhubMarket } from "./market-skillhub";
 
 const featured = (
   repository: string,
@@ -15,6 +17,7 @@ const featured = (
   description,
   locales: { zh: { description: chinese } },
   repository,
+  repositoryUrl: `https://github.com/${repository}`,
   source: `${repository}@${name}`,
   url: `https://skills.sh/${repository}/${name}`,
 });
@@ -110,6 +113,7 @@ function mapEntries(
         id,
         name: item.name,
         repository: item.source,
+        repositoryUrl: `https://github.com/${item.source}`,
         source: `${item.source}@${slug}`,
         url: `https://skills.sh/${id}`,
         ...(item.installs !== undefined ? { installs: item.installs } : {}),
@@ -122,9 +126,23 @@ export async function skillMarket(
   query: string,
   signal: AbortSignal,
   page?: number,
+  market: SkillMarketSource = "skills.sh",
 ): Promise<SkillMarketSnapshot> {
   query = query.trim();
   signal.throwIfAborted();
+  if (market === "skillhub" && (query || page !== undefined)) {
+    try {
+      return await skillhubMarket(query, signal, page ?? 0);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (query || page !== 0) throw error;
+      console.warn(
+        "SkillHub directory request failed",
+        error instanceof Error ? error.message : String(error),
+      );
+      return { entries: FEATURED_SKILLS, source: "featured" };
+    }
+  }
   if (!query) {
     if (page === undefined)
       return { entries: FEATURED_SKILLS, source: "featured" };
@@ -158,6 +176,10 @@ export async function skillMarket(
     } catch (error) {
       signal.throwIfAborted();
       if (page !== 0) throw error;
+      console.warn(
+        "Skills.sh directory request failed",
+        error instanceof Error ? error.message : String(error),
+      );
       return { entries: FEATURED_SKILLS, source: "featured" };
     }
   }

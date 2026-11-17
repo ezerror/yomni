@@ -592,6 +592,9 @@ it("checks network authority before a download and cannot widen a narrowed read 
   await expect(h.client.market("", 0)).rejects.toThrow(
     /permission|Permission|authorized/,
   );
+  await expect(h.client.market("", 0, "skillhub")).rejects.toThrow(
+    /permission|Permission|authorized/,
+  );
   await expect(h.client.market("pdf")).rejects.toThrow(
     /permission|Permission|authorized/,
   );
@@ -651,6 +654,24 @@ it("searches through the public catalog with network authority while preserving 
   );
   expect(page.source).toBe("skills.sh");
   expect(page.nextPage).toBe(1);
+  search.mockResolvedValueOnce(
+    Response.json({
+      code: 0,
+      data: { skills: [{ slug: "pdf", name: "PDF" }], total: 1 },
+    }),
+  );
+  const hub = await h.host.withCallPolicy!({ readOnly: true }, () =>
+    h.client.market("pdf", 0, "skillhub"),
+  );
+  expect(hub.source).toBe("skillhub");
+  expect(hub.entries[0]?.source).toBe(
+    "https://api.skillhub.cn/api/v1/download?slug=pdf",
+  );
+  await expect(
+    h.host.withCallPolicy!({ permissionBudget: ["yomni.skills.read"] }, () =>
+      h.client.market("pdf", 0, "skillhub"),
+    ),
+  ).rejects.toThrow(/permission|Permission|authorized/);
   await expect(
     h.host.withCallPolicy!({ permissionBudget: ["yomni.skills.read"] }, () =>
       h.client.market("", 1),

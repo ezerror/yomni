@@ -1,0 +1,93 @@
+import type {
+  SkillMarketEntry,
+  SkillMarketSnapshot,
+} from "@yomni/contracts/skills";
+import { z } from "zod";
+
+const pageSize = 50;
+const coordinate = /^[A-Za-z0-9_.-]{1,200}$/;
+const responseSchema = z.object({
+  code: z.literal(0),
+  data: z.object({
+    skills: z
+      .array(
+        z.object({
+          slug: z.string(),
+          name: z.string(),
+          description: z.string().nullish(),
+          description_zh: z.string().nullish(),
+          installs: z.number().nonnegative().nullish(),
+          ownerName: z.string().nullish(),
+          publisher: z.object({ name: z.string() }).nullish(),
+          namespace: z
+            .object({
+              handle: z.string(),
+              publicSlug: z.string().optional(),
+              displayName: z.string().optional(),
+            })
+            .nullish(),
+        }),
+      )
+      .max(200),
+    total: z.number().int().nonnegative(),
+  }),
+});
+
+/** SkillHub's own catalog and ZIP endpoint; no GitHub download is substituted. */
+export async function skillhubMarket(
+  query: string,
+  signal: AbortSignal,
+  page: number,
+): Promise<SkillMarketSnapshot> {
+  const url = new URL("https://api.skillhub.cn/api/skills");
+  url.searchParams.set("page", String(page + 1));
+  url.searchParams.set("pageSize", String(pageSize));
+  url.searchParams.set("sortBy", "score");
+  url.searchParams.set("order", "desc");
+  if (query) url.searchParams.set("keyword", query);
+  const response = await fetch(url, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok)
+    throw new Error("SkillHub directory unavailable; retry later");
+  const { data } = responseSchema.parse(await response.json());
+  signal.throwIfAborted();
+  const seen = new Set<string>();
+  const entries = data.skills.flatMap((item): SkillMarketEntry[] => {
+    const slug = item.namespace?.publicSlug ?? item.slug;
+    const namespace = item.namespace?.handle;
+    if (!coordinate.test(slug) || (namespace && !coordinate.test(namespace)))
+      return [];
+    const path = namespace ? `${namespace}/${slug}` : slug;
+    const id = `skillhub:${path}`;
+    if (seen.has(id)) return [];
+    seen.add(id);
+    const download = new URL("https://api.skillhub.cn/api/v1/download");
+    download.searchParams.set("slug", slug);
+    if (namespace) download.searchParams.set("namespace", namespace);
+    return [
+      {
+        id,
+        name: item.name,
+        repository:
+          item.publisher?.name ||
+          item.namespace?.displayName ||
+          item.ownerName ||
+          "SkillHub",
+        source: download.href,
+        url: `https://www.skillhub.cn/skills/${path}`,
+        ...(item.description ? { description: item.description } : {}),
+        ...(item.description_zh
+          ? { locales: { zh: { description: item.description_zh } } }
+          : {}),
+        ...(item.installs != null ? { installs: item.installs } : {}),
+      },
+    ];
+  });
+  return {
+    entries,
+    source: "skillhub",
+    ...((page + 1) * pageSize < data.total ? { nextPage: page + 1 } : {}),
+  };
+}

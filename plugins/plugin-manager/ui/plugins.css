@@ -1549,6 +1549,26 @@
   justify-content: center;
   padding-block: 16px;
 }
+.skill-market .yomni-collection-search {
+  max-width: 436px;
+}
+.skill-market-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skill-market-search > .yomni-field {
+  flex: 1;
+  min-width: 0;
+}
+.skill-market.yomni-settings-page
+  .skill-market-search
+  > .yomni-select-trigger.yomni-select-trigger-compact {
+  flex-shrink: 0;
+  width: auto;
+  min-width: 100px;
+  max-width: 112px;
+}
 @media (max-width: 640px) {
   .plugin-settings-view {
     --plugin-content-inset: 14px;

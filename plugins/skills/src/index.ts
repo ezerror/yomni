@@ -209,10 +209,13 @@ export const activate: PluginModule["activate"] = async (host) => {
           market: method(
             ["yomni.skills.read"],
             async (input, context) => {
-              const { query, page } = z
+              const { query, page, source } = z
                 .object({
                   query: z.string().trim().max(200).default(""),
                   page: z.number().int().nonnegative().optional(),
+                  source: z
+                    .enum(["skills.sh", "skillhub"])
+                    .default("skills.sh"),
                 })
                 .strict()
                 .parse(input);
@@ -220,7 +223,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 assertServiceCallPermissions(context, ["yomni.network.fetch"], {
                   readOnly: true,
                 });
-              return skillMarket(query, context.signal, page);
+              return skillMarket(query, context.signal, page, source);
             },
             20000,
           ),

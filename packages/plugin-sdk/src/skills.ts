@@ -29,10 +29,11 @@ export class SkillsClient implements SkillsOperations {
   }
   list: SkillsOperations["list"] = (discovery = {}) =>
     this.call("catalog", "list", discovery);
-  market: SkillsOperations["market"] = (query = "", page) =>
+  market: SkillsOperations["market"] = (query = "", page, source) =>
     this.call("catalog", "market", {
       query,
       ...(page !== undefined ? { page } : {}),
+      ...(source !== undefined ? { source } : {}),
     });
   refresh: SkillsOperations["refresh"] = (discovery = {}) =>
     this.call("catalog", "refresh", discovery);

@@ -40,6 +40,14 @@ await writeFile(
   fixtureZip,
   await zip.generateAsync({ type: "nodebuffer", platform: "UNIX" }),
 );
+const hubZip = new JSZip();
+hubZip.file(
+  "SKILL.md",
+  "---\nname: skillhub-design\ndescription: SkillHub design fixture\n---\nReview the interface.\n",
+);
+hubZip.file("references/checks.md", "Check keyboard access.");
+const hubFixture = join(artifacts, "skillhub.zip");
+await writeFile(hubFixture, await hubZip.generateAsync({ type: "nodebuffer" }));
 const linkedZip = new JSZip();
 linkedZip.file(
   "linked-main/skills/rejected/SKILL.md",
@@ -67,6 +75,13 @@ if (${JSON.stringify(!live)}) {
   let browseFailures = 0;
   net.fetch = async (input, options) => {
     const url = new URL(typeof input === "string" ? input : input.url ?? input.href);
+    if (url.hostname === "api.skillhub.cn" && url.pathname === "/api/skills") {
+      const keyword = url.searchParams.get("keyword");
+      const page = Number(url.searchParams.get("page"));
+      const indices = keyword ? [0] : page === 1 ? Array.from({ length: 50 }, (_, i) => i) : [49, 50];
+      return Response.json({ code: 0, data: { skills: indices.map(i => ({ slug: "hub-" + i, name: i === 0 ? "SkillHub design" : "hub-fixture-" + i, description: "Design skill from SkillHub", description_zh: "SkillHub 设计技能", namespace: { handle: "fixture", publicSlug: "hub-" + i }, publisher: { name: "SkillHub fixture" } })), total: keyword ? 1 : 51 } });
+    }
+    if (url.hostname === "api.skillhub.cn" && url.pathname === "/api/v1/download") return new Response(await readFile(${JSON.stringify(hubFixture)}));
     if (url.hostname === "skills.sh" && url.pathname.startsWith("/api/skills/all-time/")) {
       const page = Number(url.pathname.split("/").at(-1));
       if (browseFailures > 0) { browseFailures--; return new Response("Unavailable", { status: 503 }); }
@@ -395,6 +410,104 @@ try {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
   result.checks.push("english-locale", "escape-menu");
+  await market();
+  const sourceControl = () =>
+    page.getByRole("combobox", { name: "Skill market source", exact: true });
+  if (!live) {
+    await page.getByRole("textbox").fill("offline-fixture");
+    await expect(
+      page.locator(".skill-market-grid .yomni-catalog-card"),
+    ).toHaveCount(0);
+    await expect(page.locator(".skill-market-loading")).toHaveCount(0);
+    await page.getByRole("textbox").fill("");
+    await expect(page.getByRole("status")).toContainText(
+      "The online directory is unavailable",
+    );
+  }
+  await sourceControl().click();
+  await capture("market-source-menu-light");
+  await page.getByRole("option", { name: "SkillHub", exact: true }).click();
+  const hubCards = () => page.locator(".skill-market-grid .yomni-catalog-card");
+  await expect(hubCards()).toHaveCount(50, { timeout: 25000 });
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await capture("skillhub-market-light");
+  result.catalogCounts.skillhubInitial = await hubCards().count();
+  await page.getByRole("button", { name: "Load more", exact: true }).click();
+  if (live)
+    await expect
+      .poll(() => hubCards().count(), { timeout: 25000 })
+      .toBeGreaterThan(50);
+  else await expect(hubCards()).toHaveCount(51);
+  result.catalogCounts.skillhubLoaded = await hubCards().count();
+  await page.getByRole("textbox").fill(live ? "dev-god" : "hub design");
+  const hubResult = live
+    ? hubCards().filter({ hasText: "阿客实验室" }).first()
+    : hubCards().first();
+  await expect(
+    hubResult.getByRole("button", { name: "Install", exact: true }),
+  ).toBeVisible({ timeout: 25000 });
+  const hubName = await hubResult.getByRole("heading").innerText();
+  const hubCard = () =>
+    hubCards()
+      .filter({
+        has: page.getByRole("heading", { name: hubName, exact: true }),
+      })
+      .first();
+  await hubCard()
+    .getByRole("button", { name: hubName, exact: true })
+    .press("Enter");
+  await expect(
+    page.getByRole("link", { name: "View in market" }),
+  ).toHaveAttribute("href", /www\.skillhub\.cn\/skills\//);
+  await expect(
+    page.locator('.skill-market-detail a[href^="https://github.com/"]'),
+  ).toHaveCount(0);
+  await capture("skillhub-detail");
+  await page.locator(".yomni-extension-back").click();
+  await hubCard().getByRole("button", { name: "Install", exact: true }).click();
+  await waitForInstall();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Enable now", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    hubCard().getByRole("button", { name: "Installed", exact: true }),
+  ).toBeVisible();
+  result.checks.push(
+    "market-source-switch",
+    "skillhub-search-and-pagination",
+    "skillhub-download-install-enable",
+  );
+  await quit();
+  await launch();
+  await page.getByRole("tab", { name: "Discover", exact: true }).click();
+  await page.getByRole("tab", { name: "Skills", exact: true }).click();
+  await expect(sourceControl()).toHaveText("SkillHub");
+  await expect(hubCards()).toHaveCount(50, { timeout: 25000 });
+  await page.getByRole("textbox").fill(live ? "dev-god" : "hub design");
+  await expect(
+    hubCard().getByRole("button", { name: "Installed", exact: true }),
+  ).toBeVisible({ timeout: 25000 });
+  await capture("skillhub-restart");
+  for (const dark of [true, false]) {
+    await call("appearance", "setMode", { mode: dark ? "dark" : "light" });
+    await resizeNativeWorkbench(app, page, 760, 850);
+    await sourceControl().press("Enter");
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await capture(`market-source-menu-${dark ? "dark" : "light"}-760`);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(sourceControl()).toHaveText("SkillHub");
+  }
+  await page.getByRole("textbox").fill("");
+  await sourceControl().press("Enter");
+  await page.getByRole("option", { name: "Skills.sh", exact: true }).click();
+  await expectOnlineCatalog();
+  result.checks.push(
+    "market-source-persistence",
+    "market-source-theme-and-keyboard",
+  );
   assert.deepEqual(result.pageErrors, []);
   result.passed = true;
 } catch (error) {

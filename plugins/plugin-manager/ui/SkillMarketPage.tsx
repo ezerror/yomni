@@ -4,9 +4,10 @@ import { useTranslation } from "react-i18next";
 import type {
   SkillMarketEntry,
   SkillMarketSnapshot,
+  SkillMarketSource,
 } from "@yomni/contracts/skills";
 import { localizeMetadata } from "@yomni/contracts";
-import { Button, Input } from "@yomni/ui/primitives";
+import { Button, Input, Select } from "@yomni/ui/primitives";
 import { CollectionToolbar, CatalogCard } from "@yomni/ui/collection";
 import { CardGrid } from "@yomni/ui/card";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
@@ -16,6 +17,17 @@ import { Tooltip } from "@yomni/ui/tooltip";
 import { Download, ExternalLink, RefreshCw, Search } from "@yomni/ui/icons";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { skillOperationMessage, useSkillLibrary } from "./useSkillLibrary";
+
+const sourcePreference = "yomni.plugin-manager.skill-market-source";
+function savedMarketSource(): SkillMarketSource {
+  try {
+    return localStorage.getItem(sourcePreference) === "skillhub"
+      ? "skillhub"
+      : "skills.sh";
+  } catch {
+    return "skills.sh";
+  }
+}
 
 export function SkillMarketPage({
   filters,
@@ -31,6 +43,8 @@ export function SkillMarketPage({
   const library = useSkillLibrary();
   const { client, perform, busy } = library;
   const [query, setQuery] = useState("");
+  const [marketSource, setMarketSource] =
+    useState<SkillMarketSource>(savedMarketSource);
   const [catalog, setCatalog] = useState<SkillMarketSnapshot>();
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -41,6 +55,13 @@ export function SkillMarketPage({
   const [selected, setSelected] = useState<SkillMarketEntry>();
   const [installed, setInstalled] = useState<{ id: string; name: string }>();
   const [installing, setInstalling] = useState<string>();
+  useEffect(() => {
+    try {
+      localStorage.setItem(sourcePreference, marketSource);
+    } catch (cause) {
+      console.warn("Could not remember the skill market source", cause);
+    }
+  }, [marketSource]);
   useEffect(() => {
     const controller = new AbortController();
     request.current = controller;
@@ -54,7 +75,11 @@ export function SkillMarketPage({
       () => {
         void client
           .withScope({ signal: controller.signal })
-          .market(search, !search && !featuredOnly ? 0 : undefined)
+          .market(
+            search,
+            !search && !featuredOnly ? 0 : undefined,
+            marketSource,
+          )
           .then((value) => {
             if (!controller.signal.aborted) setCatalog(value);
           })
@@ -74,7 +99,7 @@ export function SkillMarketPage({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [client, query, revision, featuredOnly]);
+  }, [client, query, revision, featuredOnly, marketSource]);
   const loadMore = async () => {
     const controller = request.current;
     if (loadingMore || !controller || catalog?.nextPage === undefined) return;
@@ -83,7 +108,11 @@ export function SkillMarketPage({
     try {
       const next = await client
         .withScope({ signal: controller.signal })
-        .market("", catalog.nextPage);
+        .market(
+          query.trim().length >= 2 ? query.trim() : "",
+          catalog.nextPage,
+          marketSource,
+        );
       if (!controller.signal.aborted)
         setCatalog((previous) => {
           const seen = new Set(previous?.entries.map((item) => item.id));
@@ -268,19 +297,23 @@ export function SkillMarketPage({
             onBack={() => setSelected(undefined)}
             backLabel={zh ? "返回目录" : "Back"}
             metadata={
-              <a
-                href={`https://github.com/${selected.repository}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {selected.repository} <ExternalLink size={12} />
-              </a>
+              selected.repositoryUrl ? (
+                <a
+                  href={selected.repositoryUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {selected.repository} <ExternalLink size={12} />
+                </a>
+              ) : (
+                selected.repository
+              )
             }
             actions={action(selected)}
           />
           <div className="skill-market-detail-actions">
             <a href={selected.url} target="_blank" rel="noreferrer">
-              {zh ? "在 skills.sh 查看" : "View on skills.sh"}{" "}
+              {zh ? "查看市场详情" : "View in market"}{" "}
               <ExternalLink size={12} />
             </a>
             {existing(selected) && (
@@ -297,20 +330,40 @@ export function SkillMarketPage({
             className="extension-collection-toolbar"
             filters={filters}
             search={
-              <Input
-                label={zh ? "搜索技能" : "Search skills"}
-                hideLabel
-                leftIcon={<Search size={14} />}
-                placeholder={
-                  zh ? "搜索技能名称或功能" : "Search skills or features"
-                }
-                value={query}
-                onChange={(value) => {
-                  setFeaturedOnly(false);
-                  setQuery(value);
-                }}
-                maxLength={200}
-              />
+              <div className="skill-market-search">
+                <Input
+                  label={zh ? "搜索技能" : "Search skills"}
+                  hideLabel
+                  leftIcon={<Search size={14} />}
+                  placeholder={
+                    zh ? "搜索技能名称或功能" : "Search skills or features"
+                  }
+                  value={query}
+                  onChange={(value) => {
+                    setFeaturedOnly(false);
+                    setQuery(value);
+                  }}
+                  maxLength={200}
+                />
+                <Select
+                  label={zh ? "技能市场源" : "Skill market source"}
+                  width="compact"
+                  value={marketSource}
+                  disabled={busy}
+                  options={[
+                    { value: "skills.sh", label: "Skills.sh" },
+                    { value: "skillhub", label: "SkillHub" },
+                  ]}
+                  onValueChange={(value) => {
+                    if (value !== "skills.sh" && value !== "skillhub") return;
+                    request.current?.abort();
+                    setCatalog(undefined);
+                    setSelected(undefined);
+                    setFeaturedOnly(false);
+                    setMarketSource(value);
+                  }}
+                />
+              </div>
             }
           />
           {!loading &&
