@@ -6,6 +6,8 @@ import { useEffect, useState, useRef } from "react";
 import { Select } from "@yomni/ui/primitives";
 import { Form, FormItem, SettingsPanel } from "@yomni/ui/settings";
 import { usePluginUi } from "@yomni/ui-runtime";
+import { localizeMetadata } from "@yomni/contracts";
+import { useTranslation } from "react-i18next";
 
 type Snapshot = Awaited<
   ReturnType<
@@ -17,6 +19,7 @@ export function DefaultProviderSettings({
 }: {
   zh: boolean;
 }): React.JSX.Element {
+  const { i18n } = useTranslation();
   const platform = useApplicationPlatform();
   const { projectId, sessionId } = usePluginUi();
   const [items, setItems] = useState<Snapshot>([]);
@@ -55,6 +58,9 @@ export function DefaultProviderSettings({
       stop();
     };
   }, [projectId, sessionId, zh]);
+  const localizedItems = items.map((item) =>
+    localizeMetadata(item, i18n.language),
+  );
   return (
     <>
       <SettingsPanel
@@ -66,7 +72,7 @@ export function DefaultProviderSettings({
         }
       >
         <Form>
-          {items.map((item) => {
+          {localizedItems.map((item) => {
             const missing =
               item.selected &&
               !item.providers.some((provider) => provider.id === item.selected);
@@ -74,14 +80,7 @@ export function DefaultProviderSettings({
               <FormItem
                 key={`${item.id}@${item.version}`}
                 variant="inline"
-                label={
-                  zh
-                    ? ({
-                        "yomni.files.open": "打开文件",
-                        "yomni.host.browser.open": "打开网页",
-                      }[item.id] ?? item.title)
-                    : item.title
-                }
+                label={item.title}
               >
                 <Select
                   label={item.title}
@@ -157,7 +156,7 @@ export function DefaultProviderSettings({
             {zh ? "没有已注册的能力" : "No capabilities registered"}
           </p>
         )}
-        {items
+        {localizedItems
           .filter((item) => !item.providers.length)
           .map((item) => (
             <p

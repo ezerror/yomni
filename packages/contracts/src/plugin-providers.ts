@@ -36,6 +36,7 @@ export interface PluginProviderContribution {
 }
 export interface PluginProviderSnapshot extends PluginCapabilityReference {
   readonly title: string;
+  readonly locales?: PluginCapabilityDefinition["locales"];
   readonly selected?: string | undefined;
   readonly providers: readonly { id: string; title: string }[];
 }

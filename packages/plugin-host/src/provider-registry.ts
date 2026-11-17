@@ -241,6 +241,9 @@ export class ProviderRegistry {
         id: entry.value.id,
         version: entry.value.version,
         title: entry.value.title,
+        ...(entry.value.locales
+          ? { locales: structuredClone(entry.value.locales) }
+          : {}),
         selected: this.preferences?.get(entry.value.id, entry.value.version),
         providers: [...this.implementations.values()]
           .filter(

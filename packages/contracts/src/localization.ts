@@ -1,11 +1,17 @@
 /** Static metadata is localizable even before a plugin is enabled. IDs/schema never change. */
 export type MetadataLocales = Readonly<
-  Record<string, { name?: string; title?: string; description?: string }>
+  Record<
+    string,
+    {
+      name?: string | undefined;
+      title?: string | undefined;
+      description?: string | undefined;
+    }
+  >
 >;
-export function localizeMetadata<T extends { locales?: MetadataLocales }>(
-  value: T,
-  locale: string,
-): T {
+export function localizeMetadata<
+  T extends { locales?: MetadataLocales | undefined },
+>(value: T, locale: string): T {
   const entries = new Map(
     Object.entries(value.locales ?? {}).map(([key, messages]) => [
       normalizeLocale(key),

@@ -12,6 +12,7 @@ import { CommandRegistry } from "../../../packages/plugin-host/src/command-regis
 import { ProviderRegistry } from "../../../packages/plugin-host/src/provider-registry";
 import { DefaultProviderStore } from "../src/main/plugins/providers/default-provider-store";
 import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
+import { localizeMetadata } from "@yomni/contracts";
 let directory: string;
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "yomni-providers-"));
@@ -135,6 +136,41 @@ async function fixture() {
   };
 }
 describe("generic capability providers", () => {
+  it("preserves capability translations in isolated provider catalog snapshots", async () => {
+    const f = await fixture();
+    const translated = {
+      ...definition,
+      id: "example.translated",
+      locales: {
+        zh: { title: "文档预览" },
+        "zh-CN": { title: "预览文档" },
+      },
+    };
+    f.providers.register(
+      "example",
+      [translated],
+      [],
+      new AbortController().signal,
+    );
+    const catalog = f.providers.catalog(context());
+    const item = catalog.find((entry) => entry.id === translated.id)!;
+    expect(localizeMetadata(structuredClone(item), "zh-CN").title).toBe(
+      "预览文档",
+    );
+    expect(localizeMetadata(item, "zh-TW").title).toBe("文档预览");
+    expect(localizeMetadata(item, "en").title).toBe("Document preview");
+    expect(localizeMetadata(item, "fr").title).toBe("Document preview");
+    expect(localizeMetadata(catalog[0]!, "zh-CN").title).toBe(
+      "Document preview",
+    );
+
+    Object.assign(item.locales!["zh-CN"]!, { title: "Changed snapshot" });
+    expect(
+      f.providers.catalog(context()).find((entry) => entry.id === translated.id)
+        ?.locales,
+    ).toEqual(translated.locales);
+  });
+
   it("routes a plugin-defined capability through commands and validates the shared contract", async () => {
     const f = await fixture();
     const called = vi.fn(async (input) => input);
@@ -485,6 +521,11 @@ it("rejects plugin registrations in trusted host namespaces", async () => {
     ),
   ).toThrow("reserved");
   expect(() =>
-    f.providers.register("yomni.host.fake", [], [], new AbortController().signal),
+    f.providers.register(
+      "yomni.host.fake",
+      [],
+      [],
+      new AbortController().signal,
+    ),
   ).toThrow("reserved");
 });
