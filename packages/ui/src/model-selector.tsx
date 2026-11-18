@@ -9,6 +9,7 @@ import {
   Settings,
 } from "./icons.js";
 import { Popover } from "radix-ui";
+import { ModelCapabilityDetails } from "./model-capabilities.js";
 import { ModelBrandIcon } from "./model-brand-icon.js";
 import { Switch } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
@@ -190,7 +191,9 @@ export function ModelSelector({
           </span>
           {!!reasoningOptions.length && (
             <>
-              <span className="picker-trigger-dot" aria-hidden>·</span>
+              <span className="picker-trigger-dot" aria-hidden>
+                ·
+              </span>
               <span className="yomni-model-selector-reasoning-label">
                 {currentReasoning?.label ?? (zh ? "默认" : "Default")}
               </span>
@@ -255,22 +258,35 @@ export function ModelSelector({
                     ) : (
                       <ChevronRight size={12} />
                     )}{" "}
-                    <ModelBrandIcon model={name} size={14} />{name}
+                    <ModelBrandIcon model={name} size={14} />
+                    {name}
                   </button>
                   {expanded &&
                     items.map((item) => (
-                      <button
-                        type="button"
+                      <Tooltip
                         key={item.id}
-                        className="picker-model"
-                        aria-pressed={value === item.id}
-                        disabled={busy || item.disabled}
-                        onClick={() => void selectModel(item.id)}
+                        side="right"
+                        align="start"
+                        content={
+                          <div className="picker-model-details">
+                            <strong>{item.label}</strong>
+                            <ModelCapabilityDetails.Provider value={true}>
+                              {item.badges}
+                            </ModelCapabilityDetails.Provider>
+                          </div>
+                        }
                       >
-                        <span>{item.label}</span>
-                        {item.badges}
-                        {value === item.id && <Check size={14} />}
-                      </button>
+                        <button
+                          type="button"
+                          className="picker-model"
+                          aria-pressed={value === item.id}
+                          disabled={busy || item.disabled}
+                          onClick={() => void selectModel(item.id)}
+                        >
+                          <span>{item.label}</span>
+                          {value === item.id && <Check size={14} />}
+                        </button>
+                      </Tooltip>
                     ))}
                 </section>
               );

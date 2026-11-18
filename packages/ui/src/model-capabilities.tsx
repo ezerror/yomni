@@ -1,7 +1,10 @@
 "use client";
+import { createContext, useContext } from "react";
 import { Brain, Wrench } from "./icons.js";
 import { Tooltip } from "./tooltip.js";
 import { cx, useUi } from "./provider.js";
+
+export const ModelCapabilityDetails = createContext(false);
 
 export interface ModelCapabilitiesProps {
   input?: readonly string[] | undefined;
@@ -41,6 +44,25 @@ export function ModelCapabilities({
       ? `${Number((contextWindow / 1_000_000).toFixed(1))}M`
       : `${Math.round(contextWindow / 1000)}K`
     : undefined;
+  if (useContext(ModelCapabilityDetails)) {
+    const details = [
+      reasoning && (zh ? "推理" : "Reasoning"),
+      ...modes.map((mode) => names[mode] ?? mode),
+      !input && (zh ? "输入未知" : "Input unknown"),
+      tools && (zh ? "工具调用" : "Tool calls"),
+    ].filter(Boolean);
+    return (
+      <span className="picker-capability-details">
+        {details.join(" · ")}
+        {context && (
+          <span>
+            {zh ? "上下文窗口" : "Context window"} ·{" "}
+            {contextWindow!.toLocaleString()} tokens
+          </span>
+        )}
+      </span>
+    );
+  }
   return (
     <span
       className={cx("yomni-model-capabilities", className)}
