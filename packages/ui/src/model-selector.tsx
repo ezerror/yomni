@@ -456,20 +456,13 @@ export function ModelSelector({
                   <span className="picker-engine-heading">
                     {zh ? "执行引擎" : "Execution engine"}
                   </span>
-                  {harnessOptions.map((option) => (
-                    <button
-                      type="button"
-                      key={option.value}
-                      aria-pressed={option.value === (harnessValue ?? "")}
-                      onClick={() => onHarnessChange?.(option.value)}
-                      disabled={!onHarnessChange && harnessOptions.length > 1}
-                    >
-                      {option.label}
-                      {option.value === (harnessValue ?? "") && (
-                        <Check size={13} />
-                      )}
-                    </button>
-                  ))}
+                  <PickerChoice
+                    label={zh ? "执行引擎" : "Execution engine"}
+                    options={harnessOptions}
+                    value={harnessValue ?? ""}
+                    onChange={onHarnessChange}
+                    side="bottom"
+                  />
                 </div>
               )}
             </section>
