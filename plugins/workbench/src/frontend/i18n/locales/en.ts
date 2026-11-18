@@ -871,6 +871,11 @@ export const en: Record<keyof typeof zhCN, string> = {
   "models.candidates": "Search model name or ID",
 
   "titlebar.toggleSidebar": "Toggle sidebar",
+  "titlebar.windowControls": "Window controls",
+  "titlebar.minimizeWindow": "Minimize window",
+  "titlebar.maximizeWindow": "Maximize window",
+  "titlebar.restoreWindow": "Restore window",
+  "titlebar.closeWindow": "Close window",
   "titlebar.back": "Back",
   "titlebar.forward": "Forward",
   "titlebar.appMenu": "Application menu",

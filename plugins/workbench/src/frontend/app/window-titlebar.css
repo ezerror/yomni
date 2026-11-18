@@ -15,6 +15,37 @@
   gap: 6px;
   -webkit-app-region: no-drag;
 }
+.window-caption-controls {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  display: flex;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+.window-caption-controls > .yomni-icon-button {
+  width: 46px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--yomni-chrome-muted);
+  background: transparent;
+}
+.window-caption-controls > .yomni-icon-button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--yomni-chrome-ink) 10%, transparent);
+  color: var(--yomni-chrome-ink);
+}
+/* Full-window surfaces own this area, including pointer and keyboard input. */
+body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
+  .window-caption-controls {
+  visibility: hidden;
+}
+body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
+  .window-titlebar {
+  -webkit-app-region: no-drag;
+}
 .window-titlebar-menu > button {
   display: grid;
   place-items: center;

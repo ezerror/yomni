@@ -207,6 +207,7 @@ app.on("second-instance", (_event, args, cwd) => {
 function createWindow(): BrowserWindow {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
   const restored = restoredWindow();
+  const nativeTitleBarOverlay = process.platform === "linux";
   const window = new BrowserWindow({
     width: Math.min(1400, width),
     height: Math.min(900, height),
@@ -217,7 +218,10 @@ function createWindow(): BrowserWindow {
     backgroundColor: "#edf1f6",
     icon: appIcon(),
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#00000000", symbolColor: "#536178", height: 36 },
+    ...(process.platform === "win32" ? { frame: false } : {}),
+    titleBarOverlay: nativeTitleBarOverlay
+      ? { color: "#00000000", symbolColor: "#536178", height: 36 }
+      : false,
     webPreferences: {
       preload: join(__dirname, "../preload/application.cjs"),
       contextIsolation: true,
@@ -241,7 +245,9 @@ function createWindow(): BrowserWindow {
     return { action: "deny" };
   });
 
-  applicationWindows!.attach(window, PLATFORM_MAIN_WINDOW_SLOT);
+  applicationWindows!.attach(window, PLATFORM_MAIN_WINDOW_SLOT, {
+    nativeTitleBarOverlay,
+  });
   applicationWindows!.setInput(window, pendingApplicationInput);
   return window;
 }

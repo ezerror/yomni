@@ -69,6 +69,7 @@ export class PluginWindowHost {
   private readonly pages = new Map<number, Page>();
   private readonly releasedPages = new WeakMap<WebContents, AbortSignal>();
   private readonly windows = new Map<BrowserWindow, string>();
+  private readonly nativeTitleBarOverlays = new WeakSet<BrowserWindow>();
   private readonly windowInputs = new WeakMap<BrowserWindow, unknown>();
   private readonly overlays = new Map<
     string,
@@ -230,6 +231,14 @@ export class PluginWindowHost {
         window.focus();
         return;
       }
+      if (
+        operation === "restore" &&
+        !window.isMinimized() &&
+        window.isMaximized()
+      ) {
+        window.unmaximize();
+        return;
+      }
       window[operation]();
     });
     ipcMain.handle("yomni.application.close-listen", (event, raw) => {
@@ -355,13 +364,13 @@ export class PluginWindowHost {
         .strict()
         .parse(raw);
       window.setBackgroundColor(input.backgroundColor);
-      window.setTitleBarOverlay({
-        color: input.titleBar.color,
-        symbolColor: input.titleBar.symbolColor,
-        ...(input.titleBar.height === undefined
-          ? {}
-          : { height: input.titleBar.height }),
-      });
+      if (this.nativeTitleBarOverlays.has(window)) {
+        const { height, ...colors } = input.titleBar;
+        window.setTitleBarOverlay({
+          ...colors,
+          ...(height === undefined ? {} : { height }),
+        });
+      }
     });
     ipcMain.handle("yomni.application.system-theme", (event) => {
       this.page(event);
@@ -461,8 +470,13 @@ export class PluginWindowHost {
     window.once("closed", () => this.release(id));
     await this.mount(window, frontend, page.signal);
   }
-  attach(window: BrowserWindow, slot: string): void {
+  attach(
+    window: BrowserWindow,
+    slot: string,
+    { nativeTitleBarOverlay = false } = {},
+  ): void {
     this.windows.set(window, slot);
+    if (nativeTitleBarOverlay) this.nativeTitleBarOverlays.add(window);
     const notify = () => {
       if (!window.isDestroyed())
         window.webContents.send(

@@ -809,6 +809,11 @@ export const zhCN = {
   "models.candidates": "搜索模型名称或 ID",
 
   "titlebar.toggleSidebar": "切换侧边栏",
+  "titlebar.windowControls": "窗口控制",
+  "titlebar.minimizeWindow": "最小化窗口",
+  "titlebar.maximizeWindow": "最大化窗口",
+  "titlebar.restoreWindow": "还原窗口",
+  "titlebar.closeWindow": "关闭窗口",
   "titlebar.back": "返回",
   "titlebar.forward": "前进",
   "titlebar.appMenu": "应用菜单",

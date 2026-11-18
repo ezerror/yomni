@@ -78,7 +78,7 @@ afterEach(async () => {
 });
 
 it.each([false, true])(
-  "reveals a hidden window without restoring its maximized=%s state, and restores only when minimized",
+  "reveals and restores a window with maximized=%s using the appropriate native action",
   async (maximized) => {
     const signal = new AbortController().signal;
     const host = new PluginWindowHost({
@@ -110,6 +110,7 @@ it.each([false, true])(
       isFocused: () => false,
       isVisible: () => false,
       restore: vi.fn(),
+      unmaximize: vi.fn(),
       show: vi.fn(),
       focus: vi.fn(),
       loadURL: vi.fn(async () => {}),
@@ -130,6 +131,15 @@ it.each([false, true])(
     expect(window.restore.mock.invocationCallOrder[0]).toBeLessThan(
       window.show.mock.invocationCallOrder[1]!,
     );
+
+    await invoke(event, { operation: "restore" });
+    expect(window.restore).toHaveBeenCalledTimes(2);
+    expect(window.unmaximize).not.toHaveBeenCalled();
+
+    window.isMinimized.mockReturnValue(false);
+    await invoke(event, { operation: "restore" });
+    expect(window.restore).toHaveBeenCalledTimes(maximized ? 2 : 3);
+    expect(window.unmaximize).toHaveBeenCalledTimes(maximized ? 1 : 0);
   },
 );
 

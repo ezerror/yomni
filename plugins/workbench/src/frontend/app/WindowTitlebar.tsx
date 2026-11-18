@@ -5,7 +5,6 @@ import { IconButton } from "@yomni/ui/primitives";
 import { windowShortcut } from "./window-shortcuts";
 import "./window-titlebar.css";
 
-/** Window controls use Electron's native overlay (snap layouts, accessibility, OS shortcuts). */
 export function WindowTitlebar(): React.JSX.Element {
   const { t } = useTranslation("core");
   const [menu, setMenu] = useState("");

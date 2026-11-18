@@ -12,6 +12,7 @@ import { ApplicationPlatformProvider } from "@yomni/plugin-sdk/application-react
 import { ApplicationContribution, mountBrowserGuests } from "@yomni/ui-runtime";
 import { i18n } from "./i18n";
 import WorkspaceRoot from "./app/WorkspaceRoot";
+import { WindowCaptionControls } from "./app/WindowCaptionControls";
 import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";
 import "@yomni/ui-runtime/styles.css";
 import "@yomni/ui/scroll-area.css";
@@ -79,6 +80,7 @@ function Application() {
         fallback={workspace}
       />
       <DesktopAppearanceProvider overlay>
+        <WindowCaptionControls />
         <ApplicationContribution
           slot="yomni.app-shell.effects"
           ownerProps={{ workspaceAvailable }}
