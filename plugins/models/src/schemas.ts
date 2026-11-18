@@ -25,6 +25,7 @@ const configuration = z
     supportsImages: z.boolean().optional(),
     cliImages: z.boolean().optional(),
     cliFiles: z.boolean().optional(),
+    supportsFastMode: z.boolean().optional(),
     cliReasoningOptions: z
       .array(z.object({ id, label: id }).strict())
       .max(32)
@@ -151,6 +152,7 @@ export const selection = z
     model: id,
     reasoningEffort: effort,
     harness: z.string().min(1).max(200).optional(),
+    fastMode: z.boolean().optional(),
     cliReasoning: id.optional(),
   })
   .strict();

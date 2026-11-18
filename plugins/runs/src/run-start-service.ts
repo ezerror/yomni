@@ -195,6 +195,7 @@ export class RunStartService {
         input.selection.model !== current.delegateExecution.selection.model ||
         input.selection.reasoningEffort !==
           current.delegateExecution.selection.reasoningEffort ||
+        input.selection.fastMode !== current.delegateExecution.selection.fastMode ||
         input.selection.cliReasoning !==
           current.delegateExecution.selection.cliReasoning)
     )

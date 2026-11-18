@@ -29,6 +29,7 @@ it("separates CLI account ownership, persists model capabilities and isolates ma
                 {
                   model: "fixture",
                   displayName: "Fixture",
+                  serviceTiers: [{ id: "priority", name: "Fast" }],
                   supportedReasoningEfforts: [
                     { reasoningEffort: "low" },
                     { reasoningEffort: "high" },
@@ -83,6 +84,7 @@ it("separates CLI account ownership, persists model capabilities and isolates ma
     expect(profiles[0]?.modelConfigurations?.fixture?.reasoningEfforts).toEqual(
       ["low", "high"],
     );
+    expect(profiles[0]?.modelConfigurations?.fixture?.supportsFastMode).toBe(true);
     expect(JSON.stringify(profiles)).not.toContain("accessToken");
     await expect(
       store.save({ ...cli, authentication: "isolated-cli" }),

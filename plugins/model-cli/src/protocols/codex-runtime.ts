@@ -153,6 +153,9 @@ export class CodexRuntime implements AgentRuntime {
         {
           threadId,
           model: this.selection.model,
+          ...(this.selection.fastMode !== undefined
+            ? { serviceTier: this.selection.fastMode ? "priority" : "default" }
+            : {}),
           ...(this.selection.cliReasoning
             ? { effort: this.selection.cliReasoning, summary: "auto" }
             : {}),

@@ -4,10 +4,13 @@ import {
   Brain,
   Check,
   ChevronDown,
-  ChevronLeft,
+  Search,
   ChevronRight,
   Settings,
 } from "./icons.js";
+import { Popover } from "radix-ui";
+import { ModelBrandIcon } from "./model-brand-icon.js";
+import { Switch } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
 import { MenuSurface } from "./menu.js";
 import { cx } from "./provider.js";
@@ -30,6 +33,8 @@ export interface ModelSelectorProps {
   harnessOptions?: readonly { value: string; label: string }[];
   harnessValue?: string;
   onHarnessChange?: ((value: string) => void) | undefined;
+  fastMode?: boolean | undefined;
+  onFastModeChange?: (enabled: boolean) => void;
   onSettings?: () => void;
   disabled?: boolean;
   locale?: "zh" | "en";
@@ -55,6 +60,8 @@ export function ModelSelector({
   harnessOptions = [],
   harnessValue,
   onHarnessChange,
+  fastMode,
+  onFastModeChange,
   onSettings,
   disabled,
   locale = "zh",
@@ -65,11 +72,26 @@ export function ModelSelector({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<"root" | "model" | "reasoning" | "harness">(
-    "root",
-  );
+  const [provider, setProvider] = useState("");
+  const [collapsed, setCollapsed] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  const providers = [...new Set(models.map((item) => item.provider))];
+  const groups = new Map<string, ChatModelOption[]>();
+  const search = query.trim().toLowerCase();
+  for (const model of models) {
+    if (provider && model.provider !== provider) continue;
+    if (
+      ![model.label, model.id, model.provider]
+        .join(" ")
+        .toLowerCase()
+        .includes(search)
+    )
+      continue;
+    const group = groups.get(model.provider);
+    if (group) group.push(model);
+    else groups.set(model.provider, [model]);
+  }
   const current = models.find((item) => item.id === value);
   const currentHarness = harnessOptions.find(
     (item) => item.value === (harnessValue ?? ""),
@@ -82,19 +104,26 @@ export function ModelSelector({
     dialog: zh ? "模型配置" : "Model configuration",
     model: zh ? "模型" : "Model",
     reasoning: zh ? "思考等级" : "Reasoning",
-    harness: "Harness",
+    harness: zh ? "运行方式" : "Runtime",
     search: zh ? "搜索模型" : "Search models",
-    settings: zh ? "设置" : "Settings",
+    settings: zh ? "模型设置" : "Model settings",
     choose: zh ? "选择模型" : "Choose model",
     ...labels,
   };
   useEffect(() => {
     if (!open) return;
+    root.current
+      ?.querySelector(".picker-model[aria-pressed=true]")
+      ?.scrollIntoView({ block: "nearest" });
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !root.current?.querySelector(".picker-choices")
+      ) {
         setOpen(false);
         trigger.current?.focus();
       }
@@ -131,6 +160,7 @@ export function ModelSelector({
           current?.label ?? text.choose,
           currentHarness?.label,
           currentReasoning?.label,
+          fastMode && (zh ? "快速模式" : "Fast mode"),
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -147,7 +177,7 @@ export function ModelSelector({
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => {
-            setView("root");
+            setProvider("");
             setQuery("");
             setOpen(!open);
           }}
@@ -158,23 +188,16 @@ export function ModelSelector({
           <span className="yomni-model-selector-name selected-model">
             {current?.label ?? text.choose}
           </span>
-          {harnessValue && currentHarness && (
-            <>
-              <span className="yomni-model-selector-divider" />
-              <span>{currentHarness.label}</span>
-            </>
-          )}
           {!!reasoningOptions.length && (
             <>
-              <span className="yomni-model-selector-divider" />
-              <Brain
-                className="yomni-model-selector-reasoning-icon"
-                size={14}
-              />
+              <span className="picker-trigger-dot" aria-hidden>·</span>
               <span className="yomni-model-selector-reasoning-label">
                 {currentReasoning?.label ?? (zh ? "默认" : "Default")}
               </span>
             </>
+          )}
+          {fastMode && (
+            <span aria-label={zh ? "快速模式" : "Fast mode"}>ϟ</span>
           )}
           <ChevronDown className="yomni-model-selector-chevron" size={13} />
         </button>
@@ -185,128 +208,129 @@ export function ModelSelector({
           role="dialog"
           aria-label={text.dialog}
         >
-          {view === "root" ? (
-            <>
-              <button
-                type="button"
-                className="yomni-model-selector-row model-menu-row"
-                onClick={() => setView("model")}
-              >
-                <span>{text.model}</span>
-                <span className="yomni-model-selector-value">
-                  {current?.label}
-                </span>
-                <ChevronRight size={14} />
-              </button>
-              {!!reasoningOptions.length && (
-                <button
-                  type="button"
-                  className="yomni-model-selector-row model-menu-row"
-                  onClick={() => setView("reasoning")}
-                >
-                  <span>{text.reasoning}</span>
-                  <span className="yomni-model-selector-value">
-                    {currentReasoning?.label}
-                  </span>
-                  <ChevronRight size={14} />
-                </button>
+          <div className="picker-toolbar">
+            <Search size={14} />
+            <input
+              autoFocus
+              className="yomni-model-selector-search"
+              aria-label={text.search}
+              placeholder={text.search}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {providers.length > 1 && (
+              <PickerChoice
+                label={zh ? "供应商" : "Provider"}
+                value={provider}
+                options={[
+                  { value: "", label: zh ? "全部供应商" : "All providers" },
+                  ...providers.map((value) => ({ value, label: value })),
+                ]}
+                onChange={setProvider}
+                side="bottom"
+              />
+            )}
+          </div>
+          <div className="picker-list">
+            {[...groups].map(([name, items]) => {
+              const expanded =
+                !!search || !!provider || !collapsed.includes(name);
+              return (
+                <section key={name}>
+                  <button
+                    type="button"
+                    className="picker-group"
+                    aria-expanded={expanded}
+                    disabled={!!search || !!provider}
+                    onClick={() =>
+                      setCollapsed((old) =>
+                        old.includes(name)
+                          ? old.filter((key) => key !== name)
+                          : [...old, name],
+                      )
+                    }
+                  >
+                    {expanded ? (
+                      <ChevronDown size={12} />
+                    ) : (
+                      <ChevronRight size={12} />
+                    )}{" "}
+                    <ModelBrandIcon model={name} size={14} />{name}
+                  </button>
+                  {expanded &&
+                    items.map((item) => (
+                      <button
+                        type="button"
+                        key={item.id}
+                        className="picker-model"
+                        aria-pressed={value === item.id}
+                        disabled={busy || item.disabled}
+                        onClick={() => void selectModel(item.id)}
+                      >
+                        <span>{item.label}</span>
+                        {item.badges}
+                        {value === item.id && <Check size={14} />}
+                      </button>
+                    ))}
+                </section>
+              );
+            })}
+            {!groups.size && (
+              <p>{zh ? "没有匹配的模型" : "No matching models"}</p>
+            )}
+          </div>
+          {!!harnessOptions.length && (
+            <div className="picker-setting">
+              <span>{text.harness}</span>
+              {harnessOptions.length > 1 && onHarnessChange ? (
+                <PickerChoice
+                  label={text.harness}
+                  options={harnessOptions}
+                  value={harnessValue ?? ""}
+                  onChange={onHarnessChange}
+                />
+              ) : (
+                <span>{currentHarness?.label}</span>
               )}
-              {!!harnessOptions.length && (
-                <button
-                  type="button"
-                  className="yomni-model-selector-row model-menu-row"
-                  disabled={!onHarnessChange || harnessOptions.length < 2}
-                  onClick={() => setView("harness")}
-                >
-                  <span>{text.harness}</span>
-                  <span className="yomni-model-selector-value">
-                    {currentHarness?.label}
-                  </span>
-                  {harnessOptions.length > 1 && <ChevronRight size={14} />}
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="yomni-model-selector-back"
-                onClick={() => setView("root")}
-              >
-                <ChevronLeft size={14} />
-                {view === "model"
-                  ? text.model
-                  : view === "harness"
-                    ? text.harness
-                    : text.reasoning}
-              </button>
-              {view === "model" && (
-                <input
-                  autoFocus
-                  className="yomni-model-selector-search"
-                  aria-label={text.search}
-                  placeholder={text.search}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+            </div>
+          )}
+          {!!reasoningOptions.length && (
+            <div className="picker-setting">
+              <span>{text.reasoning}</span>
+              {reasoningOptions.length <= 3 &&
+              reasoningOptions.every((item) => item.label.length <= 6) ? (
+                <div className="picker-segments">
+                  {reasoningOptions.map((item) => (
+                    <button
+                      type="button"
+                      key={item.value}
+                      aria-pressed={item.value === reasoningValue}
+                      disabled={!onReasoningChange}
+                      onClick={() => onReasoningChange?.(item.value)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <PickerChoice
+                  label={text.reasoning}
+                  options={reasoningOptions}
+                  value={reasoningValue ?? ""}
+                  onChange={onReasoningChange}
                 />
               )}
-              <div className="yomni-model-selector-options model-options">
-                {view === "model"
-                  ? models
-                      .filter((item) =>
-                        `${item.label} ${item.id} ${item.provider}`
-                          .toLowerCase()
-                          .includes(query.toLowerCase()),
-                      )
-                      .map((item) => (
-                        <button
-                          type="button"
-                          key={item.id}
-                          disabled={busy || item.disabled}
-                          onClick={() => void selectModel(item.id)}
-                        >
-                          <span className="yomni-model-selector-icon">
-                            {item.icon ?? <Brain size={15} />}
-                          </span>
-                          <span>
-                            {item.label} · {item.provider}
-                          </span>
-                          {item.badges}
-                          {value === item.id && <Check size={14} />}
-                        </button>
-                      ))
-                  : view === "harness"
-                    ? harnessOptions.map((item) => (
-                        <button
-                          type="button"
-                          key={item.value}
-                          onClick={() => {
-                            onHarnessChange?.(item.value);
-                            close();
-                          }}
-                        >
-                          <span>{item.label}</span>
-                          {(harnessValue ?? "") === item.value && (
-                            <Check size={14} />
-                          )}
-                        </button>
-                      ))
-                    : reasoningOptions.map((item) => (
-                        <button
-                          type="button"
-                          key={item.value}
-                          onClick={() => {
-                            onReasoningChange?.(item.value);
-                            close();
-                          }}
-                        >
-                          <Brain size={14} />
-                          <span>{item.label}</span>
-                          {reasoningValue === item.value && <Check size={14} />}
-                        </button>
-                      ))}
-              </div>
-            </>
+            </div>
+          )}
+          {fastMode !== undefined && onFastModeChange && (
+            <div className="picker-setting">
+              <span>{zh ? "快速模式" : "Fast mode"}</span>
+              <Switch
+                label={zh ? "快速模式" : "Fast mode"}
+                checked={fastMode}
+                onCheckedChange={onFastModeChange}
+              />
+            </div>
           )}
           {status}
           {onSettings && (
@@ -325,5 +349,58 @@ export function ModelSelector({
         </MenuSurface>
       )}
     </div>
+  );
+}
+
+function PickerChoice({
+  label,
+  value,
+  options,
+  onChange,
+  side = "right",
+}: {
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange?: ((value: string) => void) | undefined;
+  side?: "bottom" | "right";
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button type="button" aria-label={label} disabled={!onChange}>
+          {options.find((item) => item.value === value)?.label ?? label}
+          {side === "bottom" ? (
+            <ChevronDown size={13} />
+          ) : (
+            <ChevronRight size={13} />
+          )}
+        </button>
+      </Popover.Trigger>
+      <Popover.Content
+        className="picker-choices"
+        aria-label={label}
+        side={side}
+        align="end"
+        sideOffset={6}
+        collisionPadding={8}
+      >
+        {options.map((item) => (
+          <button
+            type="button"
+            aria-pressed={item.value === value}
+            key={item.value}
+            onClick={() => {
+              onChange?.(item.value);
+              setOpen(false);
+            }}
+          >
+            {item.label}
+            {item.value === value && <Check size={13} />}
+          </button>
+        ))}
+      </Popover.Content>
+    </Popover.Root>
   );
 }

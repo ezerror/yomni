@@ -148,18 +148,18 @@ try {
     .click();
   const trigger = page.locator(".model-menu-trigger").last();
   await trigger.click();
-  await page.locator(".model-menu-row").filter({ hasText: /^模型/ }).click();
   await page
-    .locator(".model-options button")
+    .locator(".picker-model")
     .filter({ hasText: "harness-fixture" })
     .click();
   await trigger.click();
-  await page.getByRole("button", { name: /^Harness/ }).click();
+  await page.getByRole("button", { name: "运行方式", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Pi", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Pi", exact: true }).click();
-  await expect(trigger).toContainText("Pi");
+  await expect(page.getByRole("button", { name: "运行方式" })).toContainText("Pi");
+  await trigger.click();
   for (const [mode, width] of [
     ["dark", 1100],
     ["light", 1100],
@@ -168,13 +168,14 @@ try {
     await nativeServiceCall(page, "appearance", "setMode", { mode });
     await resizeNativeWorkbench(app, page, width, 800);
     await trigger.click();
-    await page.getByRole("button", { name: /^Harness/ }).click();
+    await page.getByRole("button", { name: "运行方式", exact: true }).click();
     await page.waitForTimeout(500);
     await page.screenshot({
       path: join(artifacts, `${mode}-${width}.png`),
       animations: "disabled",
     });
     await page.keyboard.press("Escape");
+    await trigger.click();
   }
   await page
     .getByRole("textbox", { name: "消息", exact: true })
@@ -210,16 +211,12 @@ try {
   await app.close();
   app = undefined;
   page = await launch();
-  await expect(page.locator(".model-menu-trigger").last()).toContainText("Pi", {
-    timeout: 15000,
-  });
   await page.locator(".model-menu-trigger").last().click();
-  await page.getByRole("button", { name: /^Harness/ }).click();
+  await page.getByRole("button", { name: "运行方式", exact: true }).click();
   await page.getByRole("button", { name: "Yomni", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.locator(".model-menu-trigger").last()).toContainText(
-    "Yomni",
-  );
+  await expect(page.getByRole("button", { name: "运行方式" })).toContainText("Yomni");
+  await page.keyboard.press("Escape");
   await page
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("Continue with Yomni.");

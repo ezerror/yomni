@@ -134,6 +134,7 @@ export interface ModelSelection {
   /** Public runtime service ID. Omitted preserves the configured default harness. */
   readonly harness?: string | undefined;
   /** CLI-native option identifier. API requests continue to use reasoningEffort. */
+  readonly fastMode?: boolean | undefined;
   readonly cliReasoning?: string | undefined;
   readonly profileId: string;
   readonly model: string;

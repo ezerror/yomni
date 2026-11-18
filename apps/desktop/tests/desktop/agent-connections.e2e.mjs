@@ -51,10 +51,9 @@ try {
   await page
     .getByRole("button", { name: "模型与思考设置", exact: true })
     .click();
-  await page.locator(".model-menu-row").first().click();
   await expect(
     page.getByRole("button", {
-      name: `${connections[0].models[0]} · Codex CLI`,
+      name: `${connections[0].models[0]}`,
       exact: true,
     }),
   ).toBeVisible();

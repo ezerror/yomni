@@ -42,8 +42,7 @@ try {
   const trigger = page.locator(".model-menu-trigger");
   await expect(trigger).toContainText("model-a");
   await trigger.click();
-  await page.locator(".model-menu-row").first().click();
-  await page.getByRole("button", { name: /^model-b ·/ }).click();
+  await page.getByRole("button", { name: /^model-b/ }).click();
   await expect(trigger).toContainText("model-b");
   await trigger.click();
   await page.getByRole("button", { name: /^思考强度/ }).click();

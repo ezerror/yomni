@@ -77,6 +77,11 @@ export class CodexAdapter implements ConnectionAdapter {
             id: item.model,
             name: item.displayName,
             images: item.inputModalities?.includes("image") === true,
+            supportsFastMode: Array.isArray(item.serviceTiers)
+              ? item.serviceTiers.some(
+                  (tier: { id: string }) => tier.id === "priority",
+                )
+              : item.additionalSpeedTiers?.includes("fast") === true,
             reasoningOptions: (item.supportedReasoningEfforts ?? []).map(
               (r: { reasoningEffort: string; description?: string }) => ({
                 id: r.reasoningEffort,

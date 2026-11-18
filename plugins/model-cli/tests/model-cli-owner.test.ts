@@ -364,6 +364,7 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
       model: "fixture",
       reasoningEffort: "high" as const,
       cliReasoning: "high",
+      fastMode: true,
     };
     const selected = await models.resolveSelection(selection);
     expect(selected.provider.kind).toBe("cli");
@@ -809,6 +810,7 @@ describe("native CLI owner", () => {
     const f = await fixture();
     const connection = await f.save("image");
     const events = await drain((await f.open(connection.id)).stream);
+    expect((await f.logs("image")).find(row => row.method === "turn/start")?.params).toMatchObject({ serviceTier: "priority", effort: "high" });
     expect(f.decoder).toHaveBeenCalledOnce();
     expect(events).toEqual(
       expect.arrayContaining([

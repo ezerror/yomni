@@ -124,7 +124,7 @@ async function openComposerModels() {
     .getByRole("button", { name: "模型与思考设置", exact: true });
   await trigger.click();
   const menu = page.getByRole("dialog", { name: "模型与思考设置" });
-  await menu.getByRole("button", { name: /^模型/ }).first().click();
+  await expect(menu.locator(".picker-list")).toBeVisible();
   return { trigger, menu };
 }
 try {
@@ -229,17 +229,25 @@ try {
   const { trigger, menu } = await openComposerModels();
   await expect(trigger).toContainText("deepseek-flash");
   await capture("composer-light-models");
-  const codex = menu.getByRole("button", { name: /^fixture · Codex CLI$/i });
+  const codex = menu.getByRole("button", { name: /^fixture$/i });
   await codex.click();
   await expect(menu).toBeHidden();
   await expect(trigger).toContainText("Fixture", { ignoreCase: true });
   await expect(trigger).toContainText("跟随 CLI");
+  await openComposerModels();
+  const fast = menu.getByRole("switch", { name: "快速模式" });
+  await fast.click();
+  await expect(fast).toBeChecked();
+  await menu.getByRole("button", {name:"供应商"}).click();
+  await menu.locator(".picker-choices").getByRole("button", {name:"Codex CLI"}).click();
+  await expect(menu.locator(".picker-group")).toHaveCount(1);
   await capture("composer-light-codex-selected");
+  await page.keyboard.press("Escape");
   await workspaceCall("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 760, 740);
   await openComposerModels();
   await menu
-    .getByRole("button", { name: /^deepseek-flash · DeepSeek/ })
+    .getByRole("button", { name: /^deepseek-flash/ })
     .click();
   await expect(trigger).toContainText("deepseek-flash");
   await openComposerModels();

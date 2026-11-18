@@ -158,6 +158,7 @@ export const dataSchema = z
                 "default",
               ]),
               harness: z.string().min(1).max(200).optional(),
+              fastMode: z.boolean().optional(),
               cliReasoning: z.string().optional(),
             })
             .strict(),

@@ -8,7 +8,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
-  CliReasoningOption,
+  AgentModel,
   ModelProfile,
   ModelSelection,
 } from "@yomni/contracts";
@@ -35,24 +35,32 @@ export function ModelMenu({
   const services = useApplicationServices();
 
   const [optionError, setOptionError] = useState("");
-  const [nativeCache, setNativeCache] = useState<
-    Record<string, readonly CliReasoningOption[]>
-  >({});
+  const [nativeCache, setNativeCache] = useState<Record<string, AgentModel>>(
+    {},
+  );
   const profile = profiles.find((item) => item.id === selection.profileId);
   const isCli = profile?.connection?.kind === "agent";
+  const nativeModel = nativeCache[`${selection.profileId}/${selection.model}`];
   const nativeOptions =
-    nativeCache[`${selection.profileId}/${selection.model}`] ??
+    nativeModel?.reasoningOptions ??
     profile?.modelConfigurations?.[selection.model]?.cliReasoningOptions ??
     [];
   const efforts = modelEfforts(profile, selection.model);
   const reasoningOptions = isCli
-    ? [
-        { value: "", label: t("connections.followCli") },
-        ...nativeOptions.map((option) => ({
-          value: option.id,
-          label: option.label,
-        })),
-      ]
+    ? nativeOptions.length
+      ? [
+          { value: "", label: t("connections.followCli") },
+          ...nativeOptions.map((option) => ({
+            value: option.id,
+            label:
+              option.label === option.id
+                ? t(`model.reasoning.${option.id}`, {
+                    defaultValue: option.label,
+                  })
+                : option.label,
+          })),
+        ]
+      : []
     : (efforts.length === 1 && efforts[0] === "none" ? [] : efforts).map(
         (id) => ({
           value: id,
@@ -102,7 +110,9 @@ export function ModelMenu({
                 value: "",
                 label:
                   profile?.connection?.kind === "agent"
-                    ? profile.connection.adapterId
+                    ? profile.connection.adapterId === "codex"
+                      ? "Codex CLI"
+                      : profile.connection.adapterId
                     : "",
               },
             ]
@@ -124,6 +134,14 @@ export function ModelMenu({
           : (harness) =>
               onChange({ ...selection, harness: harness || undefined })
       }
+      fastMode={
+        isCli &&
+        (nativeModel?.supportsFastMode ??
+          profile?.modelConfigurations?.[selection.model]?.supportsFastMode)
+          ? (selection.fastMode ?? false)
+          : undefined
+      }
+      onFastModeChange={(fastMode) => onChange({ ...selection, fastMode })}
       reasoningOptions={reasoningOptions}
       reasoningValue={
         isCli ? (selection.cliReasoning ?? "") : selection.reasoningEffort
@@ -135,7 +153,7 @@ export function ModelMenu({
         model: t("model.model"),
         reasoning: t("model.reasoning"),
         search: t("model.search"),
-        settings: t("settings.title"),
+
       }}
       status={
         optionError ? (
@@ -157,7 +175,7 @@ export function ModelMenu({
             );
             setNativeCache((values) => ({
               ...values,
-              [`${next.profile.id}/${next.model}`]: info.reasoningOptions ?? [],
+              [`${next.profile.id}/${next.model}`]: info,
             }));
           }
           onChange({
@@ -172,7 +190,11 @@ export function ModelMenu({
             reasoningEffort: modelDefaultEffort(next.profile, next.model),
           });
         } catch (error) {
-          setOptionError(String(error));
+          setOptionError(
+            i18n.language.startsWith("zh")
+              ? "无法读取模型选项，请检查连接后重试。"
+              : "Check the connection and try loading model options again.",
+          );
           throw error;
         }
       }}

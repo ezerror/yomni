@@ -56,7 +56,12 @@ export function reconcileModel(
     )
       ? value.cliReasoning
       : undefined;
+  const fastMode =
+    retained && profile.modelConfigurations?.[model]?.supportsFastMode
+      ? value.fastMode
+      : undefined;
   return retained &&
+    fastMode === value.fastMode &&
     reasoningEffort === value.reasoningEffort &&
     cliReasoning === value.cliReasoning
     ? value
@@ -65,6 +70,7 @@ export function reconcileModel(
         profileId: profile.id,
         model,
         reasoningEffort,
+        ...(fastMode !== undefined ? { fastMode } : {}),
         ...(cliReasoning ? { cliReasoning } : {}),
       };
 }

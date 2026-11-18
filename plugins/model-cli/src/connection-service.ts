@@ -75,7 +75,12 @@ export class ConnectionService {
     const cached = (await this.store.metadata(id))?.models.find(
       (item) => item.id === model,
     );
-    if (cached?.reasoningOptions) return cached;
+    if (
+      cached?.reasoningOptions &&
+      (connection.adapterId !== "codex" ||
+        cached.supportsFastMode !== undefined)
+    )
+      return cached;
     const info = await this.adapter(connection.adapterId).inspect({
       ...connection,
       models: [model],
@@ -128,6 +133,9 @@ export class ConnectionService {
                 {
                   reasoningEfforts: metadata?.reasoningEfforts ?? [],
                   cliReasoningOptions: metadata?.reasoningOptions ?? [],
+                  ...(metadata?.supportsFastMode
+                    ? { supportsFastMode: true }
+                    : {}),
                   cliImages: metadata?.images ?? false,
                   cliFiles: true,
                 },

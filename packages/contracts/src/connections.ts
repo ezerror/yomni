@@ -24,6 +24,7 @@ export interface AgentModel {
   id: string;
   name: string;
   reasoningEfforts: readonly ReasoningEffort[];
+  supportsFastMode?: boolean;
   reasoningOptions?: readonly CliReasoningOption[];
 }
 export interface ConnectionInspection {

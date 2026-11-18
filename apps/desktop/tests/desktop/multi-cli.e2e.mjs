@@ -86,14 +86,13 @@ try {
   await page
     .getByRole("button", { name: "模型与思考设置", exact: true })
     .click();
-  await page.locator(".model-menu-row").first().click();
   await page
-    .getByRole("button", { name: "fixture-model · Kimi CLI", exact: true })
+    .getByRole("button", { name: "fixture-model", exact: true })
     .click();
   await page
     .getByRole("button", { name: "模型与思考设置", exact: true })
     .click();
-  await page.locator(".model-menu-row").nth(1).click();
+  await page.getByRole("button", {name:"思考强度", exact:true}).click();
   await page.getByRole("button", { name: "Deep mode", exact: true }).click();
   await page.reload();
   await expect(

@@ -624,6 +624,7 @@
                           "default"
                         ]
                       },
+                      "fastMode": { "type": "boolean" },
                       "cliReasoning": {
                         "type": "string"
                       }

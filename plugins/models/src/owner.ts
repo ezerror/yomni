@@ -168,6 +168,11 @@ export class ModelsOwner {
           catalog.models,
         )
       : profile;
+    if (
+      selection.fastMode !== undefined &&
+      !resolved.modelConfigurations?.[selection.model]?.supportsFastMode
+    )
+      throw new Error("Fast mode is unavailable for this model");
     if (resolved.connection?.kind === "agent") {
       const options =
         resolved.modelConfigurations?.[selection.model]?.cliReasoningOptions;
