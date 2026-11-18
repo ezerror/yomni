@@ -414,3 +414,11 @@
 .yomni-model-selector-popover .picker-choices button { width:100%; justify-content:space-between; }
 .picker-segments { display:flex; align-items:center; gap:2px; }
 .picker-segments button[aria-pressed=true] { background:var(--yomni-soft); }
+
+.picker-check-slot { display:inline-flex; align-items:center; justify-content:center; flex:0 0 14px; }
+.picker-inline-config { margin:1px 4px 5px 24px; padding:3px 5px 4px 8px; border-inline-start:1px solid var(--yomni-line); }
+.picker-inline-config .picker-setting { padding:2px 4px; gap:8px; }
+.picker-inline-config .picker-setting > span:first-child { flex:none; color:var(--yomni-muted); }
+.picker-inline-config .picker-segments { flex-wrap:wrap; justify-content:flex-end; }
+.yomni-model-selector-popover .picker-inline-config .picker-segments button { min-height:23px; padding:2px 6px; font-size:12px; }
+.picker-list:has(.picker-inline-config) { max-height:clamp(180px,calc(50vh - 35px),385px); }

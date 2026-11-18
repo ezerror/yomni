@@ -155,8 +155,7 @@ export function ModelSelector({
   const selectModel = async (next: string) => {
     setBusy(true);
     try {
-      await onValueChange(next);
-      close();
+      if (next !== value) await onValueChange(next);
     } catch {
       /* The caller supplies a localized status message. */
     } finally {
@@ -278,40 +277,102 @@ export function ModelSelector({
                   </button>
                   {expanded &&
                     items.map((item) => (
-                      <Tooltip
-                        key={item.id}
-                        side="right"
-                        align="start"
-                        content={
-                          <div className="picker-model-details">
-                            <strong>{item.label}</strong>
-                            <ModelCapabilityDetails.Provider value={true}>
-                              {item.capabilities && (
-                                <ModelCapabilities {...item.capabilities} />
-                              )}
-                              {item.badges}
-                            </ModelCapabilityDetails.Provider>
-                          </div>
-                        }
-                      >
-                        <button
-                          type="button"
-                          className="picker-model"
-                          aria-pressed={value === item.id}
-                          disabled={busy || item.disabled}
-                          onClick={() => void selectModel(item.id)}
+                      <div key={item.id} className="picker-entry">
+                        <Tooltip
+                          side="right"
+                          align="start"
+                          content={
+                            <div className="picker-model-details">
+                              <strong>{item.label}</strong>
+                              <ModelCapabilityDetails.Provider value={true}>
+                                {item.capabilities && (
+                                  <ModelCapabilities {...item.capabilities} />
+                                )}
+                                {item.badges}
+                              </ModelCapabilityDetails.Provider>
+                            </div>
+                          }
                         >
-                          <span className="picker-model-name">
-                            {item.label}
-                          </span>
-                          <CapabilitySummary
-                            capabilities={item.capabilities}
-                            showReasoning={groupsWithOtherModels.has(name)}
-                            zh={zh}
-                          />
-                          {value === item.id && <Check size={14} />}
-                        </button>
-                      </Tooltip>
+                          <button
+                            type="button"
+                            className="picker-model"
+                            aria-pressed={value === item.id}
+                            disabled={busy || item.disabled}
+                            onClick={() => void selectModel(item.id)}
+                          >
+                            <span className="picker-model-name">
+                              {item.label}
+                            </span>
+                            <CapabilitySummary
+                              capabilities={item.capabilities}
+                              showReasoning={groupsWithOtherModels.has(name)}
+                              zh={zh}
+                            />
+                            <span
+                              className="picker-check-slot"
+                              aria-hidden="true"
+                            >
+                              {value === item.id && <Check size={14} />}
+                            </span>
+                          </button>
+                        </Tooltip>
+                        {value === item.id &&
+                          (harnessOptions.length > 0 ||
+                            reasoningOptions.length > 0 ||
+                            fastMode !== undefined) && (
+                            <div className="picker-inline-config">
+                              {" "}
+                              {!!harnessOptions.length && (
+                                <div className="picker-setting">
+                                  <span>{text.harness}</span>
+                                  {harnessOptions.length > 1 &&
+                                  onHarnessChange ? (
+                                    <PickerChoice
+                                      label={text.harness}
+                                      options={harnessOptions}
+                                      value={harnessValue ?? ""}
+                                      onChange={onHarnessChange}
+                                    />
+                                  ) : (
+                                    <span>{currentHarness?.label}</span>
+                                  )}
+                                </div>
+                              )}
+                              {!!reasoningOptions.length && (
+                                <div className="picker-setting">
+                                  <span>{text.reasoning}</span>
+                                  <div className="picker-segments">
+                                    {reasoningOptions.map((item) => (
+                                      <button
+                                        type="button"
+                                        key={item.value}
+                                        aria-pressed={
+                                          item.value === reasoningValue
+                                        }
+                                        disabled={!onReasoningChange}
+                                        onClick={() =>
+                                          onReasoningChange?.(item.value)
+                                        }
+                                      >
+                                        {item.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                              {fastMode !== undefined && onFastModeChange && (
+                                <div className="picker-setting">
+                                  <span>{zh ? "快速模式" : "Fast mode"}</span>
+                                  <Switch
+                                    label={zh ? "快速模式" : "Fast mode"}
+                                    checked={fastMode}
+                                    onCheckedChange={onFastModeChange}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                      </div>
                     ))}
                 </section>
               );
@@ -320,59 +381,6 @@ export function ModelSelector({
               <p>{zh ? "没有匹配的模型" : "No matching models"}</p>
             )}
           </div>
-          {!!harnessOptions.length && (
-            <div className="picker-setting">
-              <span>{text.harness}</span>
-              {harnessOptions.length > 1 && onHarnessChange ? (
-                <PickerChoice
-                  label={text.harness}
-                  options={harnessOptions}
-                  value={harnessValue ?? ""}
-                  onChange={onHarnessChange}
-                />
-              ) : (
-                <span>{currentHarness?.label}</span>
-              )}
-            </div>
-          )}
-          {!!reasoningOptions.length && (
-            <div className="picker-setting">
-              <span>{text.reasoning}</span>
-              {reasoningOptions.length <= 3 &&
-              reasoningOptions.every((item) => item.label.length <= 6) ? (
-                <div className="picker-segments">
-                  {reasoningOptions.map((item) => (
-                    <button
-                      type="button"
-                      key={item.value}
-                      aria-pressed={item.value === reasoningValue}
-                      disabled={!onReasoningChange}
-                      onClick={() => onReasoningChange?.(item.value)}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <PickerChoice
-                  label={text.reasoning}
-                  options={reasoningOptions}
-                  value={reasoningValue ?? ""}
-                  onChange={onReasoningChange}
-                />
-              )}
-            </div>
-          )}
-          {fastMode !== undefined && onFastModeChange && (
-            <div className="picker-setting">
-              <span>{zh ? "快速模式" : "Fast mode"}</span>
-              <Switch
-                label={zh ? "快速模式" : "Fast mode"}
-                checked={fastMode}
-                onCheckedChange={onFastModeChange}
-              />
-            </div>
-          )}
           {status}
           {onSettings && (
             <button

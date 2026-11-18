@@ -231,10 +231,9 @@ try {
   await capture("composer-light-models");
   const codex = menu.getByRole("button", { name: /^fixture$/i });
   await codex.click();
-  await expect(menu).toBeHidden();
+  await expect(menu).toBeVisible();
   await expect(trigger).toContainText("Fixture", { ignoreCase: true });
   await expect(trigger).toContainText("跟随 CLI");
-  await openComposerModels();
   const fast = menu.getByRole("switch", { name: "快速模式" });
   await fast.click();
   await expect(fast).toBeChecked();
@@ -250,14 +249,14 @@ try {
     .getByRole("button", { name: /^deepseek-flash/ })
     .click();
   await expect(trigger).toContainText("deepseek-flash");
-  await openComposerModels();
   await capture("composer-dark-narrow-models");
   await codex.press("Enter");
-  await expect(menu).toBeHidden();
+  await expect(menu).toBeVisible();
   await expect(trigger).toContainText("Fixture", { ignoreCase: true });
   report.checks.push(
     "The chat composer switches from DeepSeek to a Codex CLI model through the actual slot, then switches back and selects Codex again by keyboard in the narrow dark window",
   );
+  await page.keyboard.press("Escape");
   await openModels(true);
   await openEditor(true, true);
   await scan(true);
