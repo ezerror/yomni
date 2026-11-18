@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   Brain,
   Check,
@@ -80,6 +86,33 @@ export function ModelSelector({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [placement, setPlacement] = useState<"left" | "right" | "inset">(
+    "left",
+  );
+  useLayoutEffect(() => {
+    if (!open || !configOpen || !panel.current) return;
+    const element = panel.current;
+    const layout = () => {
+      const bounds = element.getBoundingClientRect();
+      setPlacement(
+        bounds.left >= 254
+          ? "left"
+          : window.innerWidth - bounds.right >= 254
+            ? "right"
+            : "inset",
+      );
+    };
+    layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(element);
+    window.addEventListener("resize", layout);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", layout);
+    };
+  }, [open, configOpen]);
   const [provider, setProvider] = useState("");
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [query, setQuery] = useState("");
@@ -156,6 +189,7 @@ export function ModelSelector({
     setBusy(true);
     try {
       if (next !== value) await onValueChange(next);
+      setConfigOpen(true);
     } catch {
       /* The caller supplies a localized status message. */
     } finally {
@@ -189,6 +223,7 @@ export function ModelSelector({
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => {
+            setConfigOpen(false);
             setProvider("");
             setQuery("");
             setOpen(!open);
@@ -218,6 +253,7 @@ export function ModelSelector({
       </Tooltip>
       {open && (
         <MenuSurface
+          ref={panel}
           className="yomni-model-selector-popover model-popover"
           role="dialog"
           aria-label={text.dialog}
@@ -316,62 +352,6 @@ export function ModelSelector({
                             </span>
                           </button>
                         </Tooltip>
-                        {value === item.id &&
-                          (harnessOptions.length > 0 ||
-                            reasoningOptions.length > 0 ||
-                            fastMode !== undefined) && (
-                            <div className="picker-inline-config">
-                              {" "}
-                              {!!harnessOptions.length && (
-                                <div className="picker-setting">
-                                  <span>{text.harness}</span>
-                                  {harnessOptions.length > 1 &&
-                                  onHarnessChange ? (
-                                    <PickerChoice
-                                      label={text.harness}
-                                      options={harnessOptions}
-                                      value={harnessValue ?? ""}
-                                      onChange={onHarnessChange}
-                                    />
-                                  ) : (
-                                    <span>{currentHarness?.label}</span>
-                                  )}
-                                </div>
-                              )}
-                              {!!reasoningOptions.length && (
-                                <div className="picker-setting">
-                                  <span>{text.reasoning}</span>
-                                  <div className="picker-segments">
-                                    {reasoningOptions.map((item) => (
-                                      <button
-                                        type="button"
-                                        key={item.value}
-                                        aria-pressed={
-                                          item.value === reasoningValue
-                                        }
-                                        disabled={!onReasoningChange}
-                                        onClick={() =>
-                                          onReasoningChange?.(item.value)
-                                        }
-                                      >
-                                        {item.label}
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                              {fastMode !== undefined && onFastModeChange && (
-                                <div className="picker-setting">
-                                  <span>{zh ? "快速模式" : "Fast mode"}</span>
-                                  <Switch
-                                    label={zh ? "快速模式" : "Fast mode"}
-                                    checked={fastMode}
-                                    onCheckedChange={onFastModeChange}
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          )}
                       </div>
                     ))}
                 </section>
@@ -382,6 +362,91 @@ export function ModelSelector({
             )}
           </div>
           {status}
+          {configOpen && current && (
+            <section
+              className="picker-config-flyout"
+              data-side={placement}
+              aria-label={current.label}
+            >
+              <header>
+                <strong>{current.label}</strong>
+                <button
+                  type="button"
+                  aria-label={zh ? "关闭模型配置" : "Close model configuration"}
+                  onClick={() => setConfigOpen(false)}
+                >
+                  ×
+                </button>
+              </header>
+              <div className="picker-config-meta">
+                {[
+                  current.provider,
+                  current.capabilities?.contextWindow &&
+                    (zh
+                      ? `上下文 ${current.capabilities.contextWindow.toLocaleString()}`
+                      : `${current.capabilities.contextWindow.toLocaleString()} context`),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+              {!!reasoningOptions.length && (
+                <div className="picker-config-effort">
+                  <div>
+                    <span>{text.reasoning}</span>
+                    <strong>{currentReasoning?.label}</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={Math.max(0, reasoningOptions.length - 1)}
+                    step={1}
+                    value={Math.max(
+                      0,
+                      reasoningOptions.findIndex(
+                        (option) => option.value === reasoningValue,
+                      ),
+                    )}
+                    disabled={reasoningOptions.length < 2 || !onReasoningChange}
+                    aria-label={text.reasoning}
+                    aria-valuetext={currentReasoning?.label}
+                    onChange={(event) => {
+                      const option =
+                        reasoningOptions[Number(event.target.value)];
+                      if (option) onReasoningChange?.(option.value);
+                    }}
+                  />
+                </div>
+              )}
+              {fastMode !== undefined && onFastModeChange && (
+                <div className="picker-config-line">
+                  <span>{zh ? "快速模式" : "Fast mode"}</span>
+                  <Switch
+                    label={zh ? "快速模式" : "Fast mode"}
+                    checked={fastMode}
+                    onCheckedChange={onFastModeChange}
+                  />
+                </div>
+              )}
+              {!!harnessOptions.length && (
+                <div className="picker-config-engines">
+                  {harnessOptions.map((option) => (
+                    <button
+                      type="button"
+                      key={option.value}
+                      aria-pressed={option.value === (harnessValue ?? "")}
+                      onClick={() => onHarnessChange?.(option.value)}
+                      disabled={!onHarnessChange && harnessOptions.length > 1}
+                    >
+                      {option.label}
+                      {option.value === (harnessValue ?? "") && (
+                        <Check size={13} />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
           {onSettings && (
             <button
               type="button"
@@ -406,21 +471,24 @@ function PickerChoice({
   value,
   options,
   onChange,
+  prefix,
   side = "right",
 }: {
   label: string;
   value: string;
   options: readonly { value: string; label: string }[];
   onChange?: ((value: string) => void) | undefined;
-  side?: "bottom" | "right";
+  prefix?: string;
+  side?: "bottom" | "right" | "top";
 }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
         <button type="button" aria-label={label} disabled={!onChange}>
+          {prefix && <span className="picker-control-label">{prefix}</span>}
           {options.find((item) => item.value === value)?.label ?? label}
-          {side === "bottom" ? (
+          {side !== "right" ? (
             <ChevronDown size={13} />
           ) : (
             <ChevronRight size={13} />

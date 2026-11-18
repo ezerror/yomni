@@ -416,9 +416,20 @@
 .picker-segments button[aria-pressed=true] { background:var(--yomni-soft); }
 
 .picker-check-slot { display:inline-flex; align-items:center; justify-content:center; flex:0 0 14px; }
-.picker-inline-config { margin:1px 4px 5px 24px; padding:3px 5px 4px 8px; border-inline-start:1px solid var(--yomni-line); }
-.picker-inline-config .picker-setting { padding:2px 4px; gap:8px; }
-.picker-inline-config .picker-setting > span:first-child { flex:none; color:var(--yomni-muted); }
-.picker-inline-config .picker-segments { flex-wrap:wrap; justify-content:flex-end; }
-.yomni-model-selector-popover .picker-inline-config .picker-segments button { min-height:23px; padding:2px 6px; font-size:12px; }
-.picker-list:has(.picker-inline-config) { max-height:clamp(180px,calc(50vh - 35px),385px); }
+
+
+.picker-config-flyout { position:absolute; bottom:-1px; right:calc(100% + 7px); z-index:2; box-sizing:border-box; width:240px; max-width:100%; background:var(--yomni-popup-surface); color:var(--yomni-ink); border:1px solid var(--yomni-line); border-radius:10px; padding:12px; box-shadow:0 6px 22px #0002; font-size:12px; }
+.picker-config-flyout[data-side=right] { right:auto; left:calc(100% + 7px); }
+.picker-config-flyout[data-side=inset] { right:4px; bottom:4px; }
+.picker-config-flyout header,.picker-config-line,.picker-config-effort > div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.picker-config-flyout header strong { font-size:14px; overflow-wrap:anywhere; }
+.yomni-model-selector-popover .picker-config-flyout header button { width:24px; min-height:24px; padding:0; justify-content:center; color:var(--yomni-muted); }
+.picker-config-meta { margin:2px 0 9px; color:var(--yomni-muted); }
+.picker-config-effort { padding:9px 0 3px; border-top:1px solid var(--yomni-line); }
+.picker-config-effort input { display:block; width:100%; margin:8px 0; height:16px; accent-color:var(--yomni-accent); }
+.picker-config-line { min-height:28px; }
+.yomni-model-selector-popover .picker-config-line button.yomni-switch { width:34px; min-height:18px; padding:0; background:var(--yomni-line); }
+.yomni-model-selector-popover .picker-config-line button.yomni-switch[data-state=checked] { background:var(--yomni-accent); }
+.picker-config-engines { margin-top:7px; padding-top:7px; border-top:1px solid var(--yomni-line); }
+.yomni-model-selector-popover .picker-config-engines button { justify-content:space-between; }
+.picker-config-engines button[aria-pressed=true] { background:var(--yomni-soft); }
