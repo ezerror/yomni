@@ -46,11 +46,51 @@ export function parseGithubPluginRelease(input: unknown) {
   };
 }
 
+class GithubRequestError extends Error {
+  constructor(
+    readonly status: number,
+    readonly retryAt: number,
+  ) {
+    super(`GitHub plugin request failed (${status})`);
+  }
+}
+
+function githubPath(url: URL): string {
+  return url.pathname.replace(
+    /^\/([^/]+)\/([^/]+)\//,
+    (_match, owner: string, repository: string) =>
+      `/${owner.toLowerCase()}/${repository.toLowerCase()}/`,
+  );
+}
+
+function marketEntry(
+  repository: string,
+  registry: string,
+  tag: string,
+  metadata: ReturnType<typeof parseGithubPluginRelease>,
+  notes = "",
+): PluginMarketEntry {
+  return {
+    packageName: metadata.package.name,
+    registry,
+    integrity: metadata.asset.integrity,
+    manifest: metadata.manifest,
+    url: `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(metadata.asset.name)}`,
+    sha256: metadata.asset.sha256,
+    bytes: metadata.asset.bytes,
+    minHostVersion: minimumHostVersion(metadata.manifest.requiresHost ?? {}),
+    platforms: metadata.asset.platforms,
+    notes,
+    github: { repository, tag, asset: metadata.asset.name },
+  };
+}
+
 /** GitHub assets redirect to signed CDN URLs; no cookies or registry credentials are sent. */
 async function download(
   url: string,
   signal: AbortSignal,
   request: typeof fetch,
+  onRedirect?: (target: URL) => void,
 ): Promise<Buffer> {
   for (let redirects = 0; redirects <= 8; redirects++) {
     signal.throwIfAborted();
@@ -69,12 +109,22 @@ async function download(
       const location = response.headers.get("location");
       if (!location)
         throw new Error("GitHub download redirect is missing its destination");
-      url = new URL(location, target).href;
+      const redirected = new URL(location, target);
+      onRedirect?.(redirected);
+      url = redirected.href;
       continue;
     }
     if (!response.ok) {
       await response.body?.cancel();
-      throw new Error(`GitHub plugin request failed (${response.status})`);
+      const reset = Number(response.headers.get("x-ratelimit-reset")) * 1000;
+      const retry = Number(response.headers.get("retry-after")) * 1000;
+      throw new GithubRequestError(
+        response.status,
+        Math.max(
+          Number.isFinite(reset) ? reset : 0,
+          Date.now() + Math.max(Number.isFinite(retry) ? retry : 0, 60_000),
+        ),
+      );
     }
     return Buffer.from(await response.arrayBuffer());
   }
@@ -82,6 +132,7 @@ async function download(
 }
 
 export class GithubPluginCatalog {
+  private apiRetryAt = 0;
   constructor(
     private readonly root: string,
     private readonly request: typeof fetch = fetch,
@@ -93,15 +144,28 @@ export class GithubPluginCatalog {
     signal: AbortSignal,
   ): Promise<PluginMarketEntry> {
     const repository = githubRepository(repositoryInput);
-    const release = JSON.parse(
-      (
-        await download(
-          `https://api.github.com/repos/${repository}/releases/latest`,
-          signal,
-          this.request,
-        )
-      ).toString("utf8"),
-    );
+    if (Date.now() < this.apiRetryAt)
+      return this.resolveDirect(repository, registry, signal);
+    let release;
+    try {
+      release = JSON.parse(
+        (
+          await download(
+            `https://api.github.com/repos/${repository}/releases/latest`,
+            signal,
+            this.request,
+          )
+        ).toString("utf8"),
+      );
+    } catch (cause) {
+      if (
+        !(cause instanceof GithubRequestError) ||
+        ![403, 429].includes(cause.status)
+      )
+        throw cause;
+      this.apiRetryAt = Math.max(this.apiRetryAt, cause.retryAt);
+      return this.resolveDirect(repository, registry, signal);
+    }
     if (
       release.draft ||
       release.prerelease ||
@@ -118,12 +182,7 @@ export class GithubPluginCatalog {
         matches.length === 1
           ? new URL(matches[0].browser_download_url)
           : undefined;
-      if (canonical)
-        canonical.pathname = canonical.pathname.replace(
-          /^\/([^/]+)\/([^/]+)\//,
-          (_match, owner: string, repo: string) =>
-            `/${owner.toLowerCase()}/${repo.toLowerCase()}/`,
-        );
+      if (canonical) canonical.pathname = githubPath(canonical);
       if (
         matches.length !== 1 ||
         canonical?.href !== base + encodeURIComponent(name)
@@ -151,19 +210,47 @@ export class GithubPluginCatalog {
         "GitHub plugin archive size differs from its release metadata",
       );
     signal.throwIfAborted();
-    return {
-      packageName: metadata.package.name,
+    return marketEntry(
+      repository,
       registry,
-      integrity: metadata.asset.integrity,
-      manifest: metadata.manifest,
-      url: tarball.browser_download_url,
-      sha256: metadata.asset.sha256,
-      bytes: metadata.asset.bytes,
-      minHostVersion: minimumHostVersion(metadata.manifest.requiresHost ?? {}),
-      platforms: metadata.asset.platforms,
-      notes: typeof release.body === "string" ? release.body : "",
-      github: { repository, tag: release.tag_name, asset: metadata.asset.name },
-    };
+      release.tag_name,
+      metadata,
+      typeof release.body === "string" ? release.body : "",
+    );
+  }
+
+  /** The existing static manifest remains readable when the REST API is rate limited. */
+  private async resolveDirect(
+    repository: string,
+    registry: string,
+    signal: AbortSignal,
+  ) {
+    let tag: string | undefined;
+    const prefix = `/${repository}/releases/download/`;
+    const suffix = "/plugin-release.json";
+    const bytes = await download(
+      `https://github.com/${repository}/releases/latest/download/plugin-release.json`,
+      signal,
+      this.request,
+      (target) => {
+        const path = githubPath(target);
+        if (
+          target.origin === "https://github.com" &&
+          path.startsWith(prefix) &&
+          path.endsWith(suffix)
+        )
+          tag ??= decodeURIComponent(path.slice(prefix.length, -suffix.length));
+      },
+    );
+    if (!tag)
+      throw new Error(
+        "GitHub latest plugin metadata did not resolve to this repository's release",
+      );
+    const metadata = parseGithubPluginRelease(
+      JSON.parse(bytes.toString("utf8")),
+    );
+    signal.throwIfAborted();
+    return marketEntry(repository, registry, tag, metadata);
   }
 
   async archive(

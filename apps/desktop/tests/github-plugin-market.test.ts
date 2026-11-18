@@ -29,6 +29,7 @@ async function temporary() {
 function githubFixture() {
   let plugin = npmFixture("example.github");
   let corrupt = false;
+  let apiStatus = 200;
   const requests: string[] = [];
   const repository = "publisher/example-plugin";
   const base = () =>
@@ -58,7 +59,14 @@ function githubFixture() {
   const request = (async (input) => {
     const url = String(input);
     requests.push(url);
-    if (url === `https://api.github.com/repos/${repository}/releases/latest`)
+    if (url === `https://api.github.com/repos/${repository}/releases/latest`) {
+      if (apiStatus !== 200)
+        return new Response("Rate limited", {
+          status: apiStatus,
+          headers: {
+            "x-ratelimit-reset": String(Math.ceil(Date.now() / 1000) + 300),
+          },
+        });
       return Response.json({
         tag_name: `v${plugin.pkg.version}`,
         draft: false,
@@ -75,6 +83,15 @@ function githubFixture() {
             size: plugin.bytes.length,
           },
         ],
+      });
+    }
+    if (
+      url ===
+      `https://github.com/${repository}/releases/latest/download/plugin-release.json`
+    )
+      return new Response(null, {
+        status: 302,
+        headers: { location: base() + "plugin-release.json" },
       });
     if (url === base() + "plugin-release.json")
       return Response.json(metadata());
@@ -99,6 +116,9 @@ function githubFixture() {
     requests,
     request,
     metadata,
+    rateLimit(status: number) {
+      apiStatus = status;
+    },
     get plugin() {
       return plugin;
     },
@@ -110,6 +130,66 @@ function githubFixture() {
     },
   };
 }
+
+it.each([403, 429])(
+  "discovers and pins the static release when the API returns %s, backs off and still verifies archive integrity",
+  async (status) => {
+    const f = githubFixture();
+    f.rateLimit(status);
+    const catalog = new GithubPluginCatalog(await temporary(), f.request);
+    const signal = new AbortController().signal;
+    const entry = await catalog.resolve(
+      f.repository,
+      "https://registry.npmjs.org/",
+      signal,
+    );
+    expect(entry.github?.tag).toBe("v1.0.0");
+    expect(entry.url).toBe(
+      `https://github.com/${f.repository}/releases/download/v1.0.0/plugin.tgz`,
+    );
+    expect(entry.sha256).toBe(f.plugin.sha256);
+    f.update();
+    const updated = await catalog.resolve(
+      f.repository,
+      "https://registry.npmjs.org/",
+      signal,
+    );
+    expect(updated.github?.tag).toBe("v2.0.0");
+    expect(
+      f.requests.filter((url) => url.includes("api.github.com")),
+    ).toHaveLength(1);
+    f.corrupt();
+    await expect(catalog.archive(updated, signal)).rejects.toThrow(
+      "integrity mismatch",
+    );
+  },
+);
+
+it("does not accept a different repository's release as the fallback metadata source", async () => {
+  const f = githubFixture();
+  f.rateLimit(403);
+  const request = (async (input, init) => {
+    const url = String(input);
+    if (url.includes("/releases/latest/download/"))
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location:
+            "https://github.com/another/plugin/releases/download/v1.0.0/plugin-release.json",
+        },
+      });
+    if (url.includes("/another/plugin/")) return Response.json(f.metadata());
+    return f.request(input, init);
+  }) as typeof fetch;
+  const catalog = new GithubPluginCatalog(await temporary(), request);
+  await expect(
+    catalog.resolve(
+      f.repository,
+      "https://registry.npmjs.org/",
+      new AbortController().signal,
+    ),
+  ).rejects.toThrow("this repository's release");
+});
 
 it("discovers GitHub release metadata without downloading the plugin, then verifies redirected archive bytes", async () => {
   const root = await temporary(),
