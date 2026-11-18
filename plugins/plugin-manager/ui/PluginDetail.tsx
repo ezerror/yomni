@@ -11,6 +11,8 @@ import { PluginFileAccess } from "./PluginFileAccess";
 import { ExtensionList } from "./ExtensionList";
 import { bundleMembers, bundleEnabled, bundleComplete } from "./plugin-bundles";
 
+const packageSourceLabels = { github: "GitHub", npm: "npm", local: undefined };
+
 interface Props {
   projectId: string;
   sessionId?: string | undefined;
@@ -42,11 +44,15 @@ export function PluginDetail({
   onToggleMember,
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
+  const source =
+    (item.package && packageSourceLabels[item.package.source]) ??
+    t(`plugins.${item.origin}`);
   return (
     <div className="extension-detail yomni-extension-detail">
       <PluginPresentation
         manifest={item.manifest}
         status={item}
+        source={source}
         installed={installed}
         onBack={onBack}
         actions={
@@ -107,7 +113,7 @@ export function PluginDetail({
           manifest={item.manifest}
           tools={item.toolDefinitions}
           skills={item.skills}
-          source={t(`plugins.${item.origin}`)}
+          source={source}
         />
       )}
       {projectId &&

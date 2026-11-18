@@ -21,6 +21,7 @@ export function PluginPresentation({
   actions,
   installed,
   status,
+  source,
 }: {
   manifest: PluginManifest;
   onBack(): void;
@@ -28,6 +29,7 @@ export function PluginPresentation({
   actions?: ReactNode;
   installed?: readonly PluginStatus[] | undefined;
   status?: PluginStatus | undefined;
+  source?: string;
 }) {
   const { t } = useTranslation("core");
   return (
@@ -49,7 +51,7 @@ export function PluginPresentation({
           <>
             <span>v{manifest.version}</span>
             {manifest.author && <span>{manifest.author}</span>}
-            {status && <span>{t(`plugins.${status.origin}`)}</span>}
+            {source && <span>{source}</span>}
           </>
         }
         actions={actions}
