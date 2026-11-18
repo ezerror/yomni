@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Brain,
   Check,
-  ImageIcon,
   ChevronDown,
   Search,
   ChevronRight,
@@ -26,6 +25,7 @@ export interface ChatModelOption {
   label: string;
   provider: string;
   icon?: ReactNode;
+  providerBrand?: string;
   badges?: ReactNode;
   capabilities?: ModelCapabilitiesProps;
   disabled?: boolean;
@@ -85,6 +85,11 @@ export function ModelSelector({
   const [busy, setBusy] = useState(false);
   const providers = [...new Set(models.map((item) => item.provider))];
   const groups = new Map<string, ChatModelOption[]>();
+  const groupsWithOtherModels = new Set(
+    models
+      .filter((item) => !item.capabilities?.reasoning)
+      .map((item) => item.provider),
+  );
   const search = query.trim().toLowerCase();
   for (const model of models) {
     if (provider && model.provider !== provider) continue;
@@ -264,7 +269,10 @@ export function ModelSelector({
                     ) : (
                       <ChevronRight size={12} />
                     )}{" "}
-                    <ModelBrandIcon model={name} size={14} />
+                    <ModelBrandIcon
+                      model={items[0]?.providerBrand ?? name}
+                      size={14}
+                    />
                     {name}
                   </button>
                   {expanded &&
@@ -294,8 +302,12 @@ export function ModelSelector({
                         >
                           <span className="picker-model-name">
                             {item.label}
-                            <CapabilityIcons capabilities={item.capabilities} />
                           </span>
+                          <CapabilitySummary
+                            capabilities={item.capabilities}
+                            showReasoning={groupsWithOtherModels.has(name)}
+                            zh={zh}
+                          />
                           {value === item.id && <Check size={14} />}
                         </button>
                       </Tooltip>
@@ -433,19 +445,26 @@ function PickerChoice({
   );
 }
 
-function CapabilityIcons({
+function CapabilitySummary({
   capabilities,
+  showReasoning,
+  zh,
 }: {
   capabilities: ModelCapabilitiesProps | undefined;
+  showReasoning: boolean;
+  zh: boolean;
 }) {
-  const image = capabilities?.input?.some(
+  const vision = capabilities?.input?.some(
     (mode) => mode === "image" || mode.startsWith("image/"),
   );
-  if (!capabilities?.reasoning && !image) return null;
+  const reasoning = showReasoning && capabilities?.reasoning;
+  if (!vision && !reasoning) return null;
   return (
-    <span className="picker-capability-icons" aria-hidden="true">
-      {capabilities?.reasoning && <Brain size={12} />}
-      {image && <ImageIcon size={12} />}
+    <span className="picker-capability-summary" aria-hidden="true">
+      <span className="picker-capability-copy">
+        {reasoning && <span>{zh ? "推理" : "Reasoning"}</span>}
+        {vision && <span>{zh ? "识图" : "Vision"}</span>}
+      </span>
     </span>
   );
 }

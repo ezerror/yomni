@@ -1,4 +1,5 @@
 import type {
+  AgentModel,
   CatalogModel,
   ModelProfile,
   ReasoningEffort,
@@ -124,4 +125,38 @@ export function validateModelHeaders(
     )
       throw new Error(`Invalid or reserved header: ${name}`);
   }
+}
+
+/** The catalog for the active connection owns both the row summary and its controls. */
+export function modelPickerCapabilities(
+  profile: ModelProfile | undefined,
+  model: string,
+  discovered?: AgentModel,
+) {
+  const config = profile?.modelConfigurations?.[model];
+  const cli = profile?.connection?.kind === "agent";
+  const catalog = profile?.modelCatalog?.[model];
+  const nativeOptions = cli
+    ? (discovered?.reasoningOptions ?? config?.cliReasoningOptions)
+    : undefined;
+  const images = discovered?.images ?? config?.cliImages;
+  return {
+    nativeOptions,
+    fastMode:
+      cli &&
+      (discovered?.supportsFastMode ?? config?.supportsFastMode ?? false),
+    input: cli
+      ? images
+        ? ["image"]
+        : undefined
+      : modelInputModalities(catalog, config?.supportsImages),
+    reasoning: cli
+      ? nativeOptions?.some((option) => option.id !== "none")
+      : (catalog?.reasoning ??
+        config?.reasoningEfforts?.some((effort) => effort !== "none")),
+    tools: catalog?.tools,
+    contextWindow:
+      profile?.modelBudgets?.[model]?.contextWindowTokens ??
+      catalog?.contextWindow,
+  };
 }

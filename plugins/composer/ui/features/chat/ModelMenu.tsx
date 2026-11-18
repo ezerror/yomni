@@ -3,7 +3,7 @@ import {
   modelLabel,
   modelEfforts,
   modelDefaultEffort,
-  modelInputModalities,
+  modelPickerCapabilities,
 } from "@yomni/model-catalog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -40,10 +40,12 @@ export function ModelMenu({
   const profile = profiles.find((item) => item.id === selection.profileId);
   const isCli = profile?.connection?.kind === "agent";
   const nativeModel = nativeCache[`${selection.profileId}/${selection.model}`];
-  const nativeOptions =
-    nativeModel?.reasoningOptions ??
-    profile?.modelConfigurations?.[selection.model]?.cliReasoningOptions ??
-    [];
+  const currentCapabilities = modelPickerCapabilities(
+    profile,
+    selection.model,
+    nativeModel,
+  );
+  const nativeOptions = currentCapabilities.nativeOptions ?? [];
   const efforts = modelEfforts(profile, selection.model);
   const reasoningOptions = isCli
     ? nativeOptions.length
@@ -74,31 +76,12 @@ export function ModelMenu({
         label: modelLabel(item, model),
         provider: item.name,
         icon: <ModelBrandIcon model={model} size={16} />,
-        capabilities:
-          item.connection?.kind === "agent"
-            ? {
-                input: item.modelConfigurations?.[model]?.cliImages
-                  ? ["image"]
-                  : undefined,
-                reasoning: item.modelConfigurations?.[
-                  model
-                ]?.cliReasoningOptions?.some((option) => option.id !== "none"),
-              }
-            : {
-                input: modelInputModalities(
-                  item.modelCatalog?.[model],
-                  item.modelConfigurations?.[model]?.supportsImages,
-                ),
-                reasoning:
-                  item.modelCatalog?.[model]?.reasoning ??
-                  item.modelConfigurations?.[model]?.reasoningEfforts?.some(
-                    (e) => e !== "none",
-                  ),
-                tools: item.modelCatalog?.[model]?.tools,
-                contextWindow:
-                  item.modelBudgets?.[model]?.contextWindowTokens ??
-                  item.modelCatalog?.[model]?.contextWindow,
-              },
+        providerBrand: item.providerId ?? item.name,
+        capabilities: modelPickerCapabilities(
+          item,
+          model,
+          nativeCache[`${item.id}/${model}`],
+        ),
         profile: item,
         model,
       })),
@@ -139,11 +122,7 @@ export function ModelMenu({
               onChange({ ...selection, harness: harness || undefined })
       }
       fastMode={
-        isCli &&
-        (nativeModel?.supportsFastMode ??
-          profile?.modelConfigurations?.[selection.model]?.supportsFastMode)
-          ? (selection.fastMode ?? false)
-          : undefined
+        currentCapabilities.fastMode ? (selection.fastMode ?? false) : undefined
       }
       onFastModeChange={(fastMode) => onChange({ ...selection, fastMode })}
       reasoningOptions={reasoningOptions}
