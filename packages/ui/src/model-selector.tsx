@@ -3,13 +3,18 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Brain,
   Check,
+  ImageIcon,
   ChevronDown,
   Search,
   ChevronRight,
   Settings,
 } from "./icons.js";
 import { Popover } from "radix-ui";
-import { ModelCapabilityDetails } from "./model-capabilities.js";
+import {
+  ModelCapabilities,
+  type ModelCapabilitiesProps,
+  ModelCapabilityDetails,
+} from "./model-capabilities.js";
 import { ModelBrandIcon } from "./model-brand-icon.js";
 import { Switch } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
@@ -22,6 +27,7 @@ export interface ChatModelOption {
   provider: string;
   icon?: ReactNode;
   badges?: ReactNode;
+  capabilities?: ModelCapabilitiesProps;
   disabled?: boolean;
 }
 export interface ModelSelectorProps {
@@ -271,6 +277,9 @@ export function ModelSelector({
                           <div className="picker-model-details">
                             <strong>{item.label}</strong>
                             <ModelCapabilityDetails.Provider value={true}>
+                              {item.capabilities && (
+                                <ModelCapabilities {...item.capabilities} />
+                              )}
                               {item.badges}
                             </ModelCapabilityDetails.Provider>
                           </div>
@@ -283,7 +292,10 @@ export function ModelSelector({
                           disabled={busy || item.disabled}
                           onClick={() => void selectModel(item.id)}
                         >
-                          <span>{item.label}</span>
+                          <span className="picker-model-name">
+                            {item.label}
+                            <CapabilityIcons capabilities={item.capabilities} />
+                          </span>
                           {value === item.id && <Check size={14} />}
                         </button>
                       </Tooltip>
@@ -418,5 +430,22 @@ function PickerChoice({
         ))}
       </Popover.Content>
     </Popover.Root>
+  );
+}
+
+function CapabilityIcons({
+  capabilities,
+}: {
+  capabilities: ModelCapabilitiesProps | undefined;
+}) {
+  const image = capabilities?.input?.some(
+    (mode) => mode === "image" || mode.startsWith("image/"),
+  );
+  if (!capabilities?.reasoning && !image) return null;
+  return (
+    <span className="picker-capability-icons" aria-hidden="true">
+      {capabilities?.reasoning && <Brain size={12} />}
+      {image && <ImageIcon size={12} />}
+    </span>
   );
 }

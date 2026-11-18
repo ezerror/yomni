@@ -13,7 +13,6 @@ import type {
   ModelSelection,
 } from "@yomni/contracts";
 import { ModelSelector } from "@yomni/ui/model-selector";
-import { ModelCapabilities } from "@yomni/ui/model-capabilities";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 
 interface Props {
@@ -75,26 +74,31 @@ export function ModelMenu({
         label: modelLabel(item, model),
         provider: item.name,
         icon: <ModelBrandIcon model={model} size={16} />,
-        badges:
-          item.connection?.kind === "agent" ? undefined : (
-            <ModelCapabilities
-              input={modelInputModalities(
-                item.modelCatalog?.[model],
-                item.modelConfigurations?.[model]?.supportsImages,
-              )}
-              reasoning={
-                item.modelCatalog?.[model]?.reasoning ??
-                item.modelConfigurations?.[model]?.reasoningEfforts?.some(
-                  (e) => e !== "none",
-                )
+        capabilities:
+          item.connection?.kind === "agent"
+            ? {
+                input: item.modelConfigurations?.[model]?.cliImages
+                  ? ["image"]
+                  : undefined,
+                reasoning: item.modelConfigurations?.[
+                  model
+                ]?.cliReasoningOptions?.some((option) => option.id !== "none"),
               }
-              tools={item.modelCatalog?.[model]?.tools}
-              contextWindow={
-                item.modelBudgets?.[model]?.contextWindowTokens ??
-                item.modelCatalog?.[model]?.contextWindow
-              }
-            />
-          ),
+            : {
+                input: modelInputModalities(
+                  item.modelCatalog?.[model],
+                  item.modelConfigurations?.[model]?.supportsImages,
+                ),
+                reasoning:
+                  item.modelCatalog?.[model]?.reasoning ??
+                  item.modelConfigurations?.[model]?.reasoningEfforts?.some(
+                    (e) => e !== "none",
+                  ),
+                tools: item.modelCatalog?.[model]?.tools,
+                contextWindow:
+                  item.modelBudgets?.[model]?.contextWindowTokens ??
+                  item.modelCatalog?.[model]?.contextWindow,
+              },
         profile: item,
         model,
       })),
@@ -153,7 +157,6 @@ export function ModelMenu({
         model: t("model.model"),
         reasoning: t("model.reasoning"),
         search: t("model.search"),
-
       }}
       status={
         optionError ? (

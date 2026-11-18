@@ -397,6 +397,7 @@
 .yomni-model-selector-popover button.picker-group:disabled { opacity:1; cursor:default; }
 .yomni-model-selector-popover button.picker-model { padding-inline-start:27px; }
 .picker-model > span:first-child { margin-right:auto; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.picker-capability-icons { display:inline-flex; align-items:center; gap:4px; margin-inline-start:6px; vertical-align:-1px; color:var(--yomni-muted); }
 .picker-model-details { display:grid; gap:3px; max-width:min(310px,70vw); text-align:start; white-space:normal; overflow-wrap:anywhere; }
 .picker-capability-details > span { display:block; }
 .picker-model > svg,.picker-choices button > svg { flex:none; }
