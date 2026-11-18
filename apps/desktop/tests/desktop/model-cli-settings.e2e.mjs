@@ -118,6 +118,15 @@ async function assertFits() {
     false,
   );
 }
+async function openComposerModels() {
+  const trigger = page
+    .locator(".composer")
+    .getByRole("button", { name: "模型与思考设置", exact: true });
+  await trigger.click();
+  const menu = page.getByRole("dialog", { name: "模型与思考设置" });
+  await menu.getByRole("button", { name: /^模型/ }).first().click();
+  return { trigger, menu };
+}
 try {
   app = await electron.launch({
     args: [join(host, "tests/desktop/model-cli-settings-bootstrap.mjs")],
@@ -144,6 +153,29 @@ try {
     timeout: 45000,
   });
   await resizeNativeWorkbench(app, page, 1240, 900);
+  const workspaceCall = (alias, method, input) =>
+    nativeContributionCall(
+      page,
+      ["yomni.app-shell.workspace"],
+      alias,
+      method,
+      input,
+    );
+  const apiModel = await workspaceCall("modelOperations", "save", {
+    name: "DeepSeek",
+    protocol: "openai-chat",
+    baseUrl: "http://127.0.0.1:1/v1",
+    models: ["deepseek-flash"],
+    defaultModel: "deepseek-flash",
+    enabled: true,
+  });
+  await workspaceCall("modelOperations", "setDefault", {
+    selection: {
+      profileId: apiModel.id,
+      model: "deepseek-flash",
+      reasoningEffort: "none",
+    },
+  });
   await openModels(true);
   await openEditor(true);
   await scan(true);
@@ -189,17 +221,36 @@ try {
     globalThis.cliDiscoveryFault = undefined;
   });
   await scan(true);
+  await page.getByRole("checkbox", { name: /fixture/i }).check();
   await page.getByRole("button", { name: "保存服务", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await capture("chinese-light-list");
-  await nativeContributionCall(
-    page,
-    ["yomni.app-shell.workspace"],
-    "appearance",
-    "setMode",
-    { mode: "dark" },
-  );
+  await page.reload();
+  const { trigger, menu } = await openComposerModels();
+  await expect(trigger).toContainText("deepseek-flash");
+  await capture("composer-light-models");
+  const codex = menu.getByRole("button", { name: /^fixture · Codex CLI$/i });
+  await codex.click();
+  await expect(menu).toBeHidden();
+  await expect(trigger).toContainText("Fixture", { ignoreCase: true });
+  await expect(trigger).toContainText("跟随 CLI");
+  await capture("composer-light-codex-selected");
+  await workspaceCall("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 760, 740);
+  await openComposerModels();
+  await menu
+    .getByRole("button", { name: /^deepseek-flash · DeepSeek/ })
+    .click();
+  await expect(trigger).toContainText("deepseek-flash");
+  await openComposerModels();
+  await capture("composer-dark-narrow-models");
+  await codex.press("Enter");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toContainText("Fixture", { ignoreCase: true });
+  report.checks.push(
+    "The chat composer switches from DeepSeek to a Codex CLI model through the actual slot, then switches back and selects Codex again by keyboard in the narrow dark window",
+  );
+  await openModels(true);
   await openEditor(true, true);
   await scan(true);
   await assertFits();

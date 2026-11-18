@@ -239,17 +239,17 @@
       "id": "yomni.composer",
       "version": "1.0.0",
       "directory": "composer",
-      "package": "yomni.composer-1.0.0-win32-x64-149-b2aaf09579e4.yomni.tgz",
+      "package": "yomni.composer-1.0.0-win32-x64-149-ed4d28d077f8.yomni.tgz",
       "packageName": "@yomni/plugin-composer",
-      "sha256": "b6edb528f3699fcd7d3155b4bec390dfb004dcd286e60a6a55cd1b921d2406d6",
-      "generation": "b2aaf09579e46b30f2356442f4c763e9366f666a59d9f3642f2eaa2734dcce8e",
+      "sha256": "5a318f9d8b1033f54ea2a3f9027d034343c884e65aa8b1b9f15e05a502e9ccf7",
+      "generation": "ed4d28d077f80cce9f0084b74fe041435f41fa9fcd1628afb6c92693d43e01fa",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/composer",
-        "commit": "06779bc498db49107b76d057fdf1294b393f5903",
+        "commit": "923e4fbb2855e986af5c8c7d9b4189b6f44ec609",
         "dirty": true
       }
     },

@@ -18,6 +18,7 @@
     "yomni.plugins.read",
     "yomni.app-projects.read",
     "yomni.model-cli.read",
+    "yomni.process.spawn",
     "yomni.browser.control"
   ],
   "requiresHost": {
@@ -624,6 +625,7 @@
     "yomni.plugins.read",
     "yomni.app-projects.read",
     "yomni.model-cli.read",
+    "yomni.process.spawn",
     "yomni.browser.control",
     "yomni.fs.write"
   ],
