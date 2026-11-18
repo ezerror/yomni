@@ -1499,10 +1499,10 @@
           }
         },
         {
-          "id": "yomni.app-conversations.account-menu",
+          "id": "yomni.app-conversations.sidebar-footer",
           "version": 1,
           "kind": {
-            "id": "yomni.app-shell.account-menu-view",
+            "id": "yomni.app-shell.sidebar-footer-view",
             "version": 1
           }
         },
@@ -1527,22 +1527,6 @@
           "version": 1,
           "kind": {
             "id": "yomni.app-shell.connectors-view",
-            "version": 1
-          }
-        },
-        {
-          "id": "yomni.app-conversations.tasks-entry",
-          "version": 1,
-          "kind": {
-            "id": "yomni.app-shell.tasks-entry-view",
-            "version": 1
-          }
-        },
-        {
-          "id": "yomni.app-conversations.updates-entry",
-          "version": 1,
-          "kind": {
-            "id": "yomni.app-shell.updates-entry-view",
             "version": 1
           }
         },

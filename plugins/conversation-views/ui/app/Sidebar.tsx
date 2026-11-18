@@ -22,7 +22,6 @@ const NotificationEntry = (props: Record<string, unknown>) => (
     ownerProps={props}
   />
 );
-import { PluginSidebarFooterMount } from "@yomni/ui-runtime";
 import { YomniBrand } from "./YomniBrand";
 import {
   ConversationList,
@@ -239,16 +238,6 @@ export function Sidebar({
       />
       <div className="app-sidebar-bottom-row">
         {footer}
-        <PluginSidebarFooterMount
-          projectId={projectId}
-          resolveProjectId={domainProjectId}
-          sessionId={sessionId}
-          openConversation={async (id) => {
-            if (!items.some((item) => item.id === id)) return false;
-            onSelect(id as import("@yomni/contracts").SessionId);
-            return true;
-          }}
-        />
         <div className="app-sidebar-plugin-footer" data-plugin-sidebar-footer />
       </div>
     </>

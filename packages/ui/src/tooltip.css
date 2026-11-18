@@ -20,6 +20,9 @@
   text-align: center;
   animation: yomni-tooltip-enter 100ms ease-out;
 }
+[data-radix-popper-content-wrapper]:has(> .yomni-tooltip) {
+  pointer-events: none;
+}
 .yomni-tooltip[data-align="start"] { text-align: start; }
 .yomni-tooltip[data-density="compact"] { padding: 4px 8px; }
 .yomni-tooltip[data-theme="light"] { color-scheme: light; }

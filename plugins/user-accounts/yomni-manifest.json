@@ -25,10 +25,7 @@
     "yomni.services.callerAuthority": 1,
     "yomni.ui.workbench.hostRenderer": 2
   },
-  "contributions": [
-    "permissions",
-    "services"
-  ],
+  "contributions": ["permissions", "services"],
   "declarations": {
     "provides": {
       "permissions": [
@@ -533,7 +530,7 @@
         {
           "id": "yomni.user-accounts.account-menu",
           "target": {
-            "kind": "yomni.app-shell.account-menu-view",
+            "kind": "yomni.app-shell.sidebar-footer-view",
             "version": 1
           },
           "content": {
@@ -541,7 +538,9 @@
               "module": "account-menu",
               "export": "default"
             },
-            "props": {}
+            "props": {},
+            "order": 10,
+            "grow": 1
           },
           "commands": []
         }

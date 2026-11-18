@@ -21,10 +21,7 @@
     "yomni.tasks.start": 1,
     "yomni.ui.workbench.hostRenderer": 2
   },
-  "contributions": [
-    "permissions",
-    "services"
-  ],
+  "contributions": ["permissions", "services"],
   "provides": {
     "yomni.updates.query": {
       "contract": "yomni.updates.query",
@@ -317,7 +314,7 @@
         {
           "id": "yomni.updates.entry",
           "target": {
-            "kind": "yomni.app-shell.updates-entry-view",
+            "kind": "yomni.app-shell.sidebar-footer-view",
             "version": 1
           },
           "content": {
@@ -325,7 +322,9 @@
               "module": "entry",
               "export": "default"
             },
-            "props": {}
+            "props": {},
+            "order": 30,
+            "grow": 0
           },
           "commands": []
         }

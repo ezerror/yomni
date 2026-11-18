@@ -20,7 +20,7 @@ export function PluginSidebarFooterSlot() {
   );
 }
 
-/** The sidebar lives outside the conversation content provider in the app shell. */
+/** Compatibility adapter for legacy UI declarations; new entries use sidebar-footer slots. */
 export function PluginSidebarFooterMount({
   projectId,
   sessionId,

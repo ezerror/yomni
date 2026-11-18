@@ -118,7 +118,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "yomni.app-shell.account-menu-view",
+    "id": "yomni.app-shell.sidebar-footer-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -168,6 +168,10 @@ export const applicationKinds = [
         "props": {
           "type": "object",
           "additionalProperties": true
+        },
+        "grow": {
+          "type": "number",
+          "minimum": 0
         }
       },
       "required": [
@@ -472,125 +476,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "yomni.app-shell.updates-entry-view",
-    "version": 1,
-    "mode": "ui",
-    "contextSchema": {
-      "type": "object",
-      "properties": {
-        "projectId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        },
-        "locale": {
-          "type": "string"
-        },
-        "accountKey": {
-          "type": "string"
-        }
-      }
-    },
-    "contentSchema": {
-      "type": "object",
-      "properties": {
-        "title": {
-          "type": "string"
-        },
-        "icon": {
-          "type": "string"
-        },
-        "order": {
-          "type": "number"
-        },
-        "component": {
-          "type": "object",
-          "properties": {
-            "module": {
-              "type": "string"
-            },
-            "export": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "module",
-            "export"
-          ]
-        },
-        "props": {
-          "type": "object",
-          "additionalProperties": true
-        }
-      },
-      "required": [
-        "component",
-        "props"
-      ]
-    }
-  },
-  {
     "id": "yomni.app-shell.notification-entry-view",
-    "version": 1,
-    "mode": "ui",
-    "contextSchema": {
-      "type": "object",
-      "properties": {
-        "projectId": {
-          "type": "string"
-        },
-        "sessionId": {
-          "type": "string"
-        },
-        "locale": {
-          "type": "string"
-        },
-        "accountKey": {
-          "type": "string"
-        }
-      }
-    },
-    "contentSchema": {
-      "type": "object",
-      "properties": {
-        "title": {
-          "type": "string"
-        },
-        "icon": {
-          "type": "string"
-        },
-        "order": {
-          "type": "number"
-        },
-        "component": {
-          "type": "object",
-          "properties": {
-            "module": {
-              "type": "string"
-            },
-            "export": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "module",
-            "export"
-          ]
-        },
-        "props": {
-          "type": "object",
-          "additionalProperties": true
-        }
-      },
-      "required": [
-        "component",
-        "props"
-      ]
-    }
-  },
-  {
-    "id": "yomni.app-shell.tasks-entry-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -726,14 +612,6 @@ export const applicationSlots = [
     }
   },
   {
-    "id": "yomni.app-shell.account-menu",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.account-menu-view",
-      "version": 1
-    }
-  },
-  {
     "id": "yomni.app-shell.settings",
     "version": 1,
     "kind": {
@@ -774,26 +652,10 @@ export const applicationSlots = [
     }
   },
   {
-    "id": "yomni.app-shell.updates-entry",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.updates-entry-view",
-      "version": 1
-    }
-  },
-  {
     "id": "yomni.app-shell.notification-entry",
     "version": 1,
     "kind": {
       "id": "yomni.app-shell.notification-entry-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-shell.tasks-entry",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.tasks-entry-view",
       "version": 1
     }
   },

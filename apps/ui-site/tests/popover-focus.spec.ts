@@ -1,5 +1,21 @@
 import { expect, test } from "@playwright/test";
 
+test("a footer tooltip does not intercept clicks on its neighboring entry", async ({ page }) => {
+  await page.goto("/tests/fixtures/popover-focus.html");
+  const hint = page.getByRole("tooltip", { name: "Footer task hint" });
+  const updates = page.getByRole("button", { name: "Footer updates" });
+  await expect(hint).toBeVisible();
+  const hintBox = (await hint.boundingBox())!;
+  const buttonBox = (await updates.boundingBox())!;
+  const center = { x: buttonBox.x + buttonBox.width / 2, y: buttonBox.y + buttonBox.height / 2 };
+  expect(center.x).toBeGreaterThan(hintBox.x);
+  expect(center.x).toBeLessThan(hintBox.x + hintBox.width);
+  expect(center.y).toBeGreaterThan(hintBox.y);
+  expect(center.y).toBeLessThan(hintBox.y + hintBox.height);
+  await updates.click();
+  await expect(page.getByLabel("Footer clicks")).toHaveText("1");
+});
+
 test("popover opening focuses its surface, then supports keyboard navigation and return", async ({ page }) => {
   await page.goto("/tests/fixtures/popover-focus.html");
   const cases = [

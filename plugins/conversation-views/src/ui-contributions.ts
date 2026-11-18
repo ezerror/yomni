@@ -271,10 +271,10 @@ export const uiSlots: readonly PluginSlotDefinition[] = [
     }
   },
   {
-    "id": "yomni.app-conversations.account-menu",
+    "id": "yomni.app-conversations.sidebar-footer",
     "version": 1,
     "kind": {
-      "id": "yomni.app-shell.account-menu-view",
+      "id": "yomni.app-shell.sidebar-footer-view",
       "version": 1
     }
   },
@@ -303,22 +303,6 @@ export const uiSlots: readonly PluginSlotDefinition[] = [
     }
   },
   {
-    "id": "yomni.app-conversations.tasks-entry",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.tasks-entry-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-conversations.updates-entry",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.updates-entry-view",
-      "version": 1
-    }
-  },
-  {
     "id": "yomni.app-conversations.notification-entry",
     "version": 1,
     "kind": {
@@ -335,6 +319,7 @@ export const uiSlots: readonly PluginSlotDefinition[] = [
     }
   }
 ];
+
 export const uiContributions: readonly PluginSlotContribution[] = [
   {
     "id": "yomni.app-conversations.application",

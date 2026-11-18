@@ -348,6 +348,25 @@ export function ChatComposerAccessoryDock({
     </div>
   );
 }
+export function ChatSidebarFooter({
+  children,
+  className,
+  orientation = "horizontal",
+  ...props
+}: HTMLAttributes<HTMLDivElement> & {
+  orientation?: "horizontal" | "vertical";
+}) {
+  return (
+    <div
+      {...props}
+      className={cx("yomni-chat-sidebar-footer", className)}
+      data-orientation={orientation}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function ChatSidebarFooterExtensions({
   children,
   className,

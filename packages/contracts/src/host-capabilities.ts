@@ -163,6 +163,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.extension.conversation.composer": 1,
   "yomni.extension.conversation.composer.dock": 1,
   "yomni.extension.sidebar.footer.action": 1,
+  "yomni.ui.sidebar.footer": 1,
   "yomni.extension.settings.general.item": 1,
   "yomni.extension.settings.theme.item": 1,
   "yomni.extension.composer.environment": 1,

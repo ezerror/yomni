@@ -170,7 +170,7 @@
         {
           "id": "yomni.plugin-manager.tasks-entry",
           "target": {
-            "kind": "yomni.app-shell.tasks-entry-view",
+            "kind": "yomni.app-shell.sidebar-footer-view",
             "version": 1
           },
           "content": {
@@ -178,7 +178,9 @@
               "module": "tasks-entry",
               "export": "default"
             },
-            "props": {}
+            "props": {},
+            "order": 20,
+            "grow": 0
           },
           "commands": []
         },

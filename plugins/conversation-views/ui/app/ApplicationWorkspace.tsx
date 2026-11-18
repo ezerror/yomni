@@ -48,7 +48,7 @@ import type {
 } from "@yomni/contracts";
 import { WorkspaceModePicker, WorkspaceModeRenderer } from "@yomni/ui-runtime";
 import { reportOperationError } from "../features/errors/operation-error-events";
-import { ActivityBar } from "@yomni/ui-runtime";
+import { ActivityBar, SidebarFooter } from "@yomni/ui-runtime";
 import {
   useNavigationLayout,
   workbenchIcon,
@@ -125,9 +125,6 @@ const PluginSettingsPage = region("plugins");
 const SettingsPage = region("settings");
 // Persistent chrome receives the current location through props without
 // replacing its application-scoped contribution mount on each navigation.
-const AccountMenu = region("account-menu", "application");
-const PublicTasks = region("tasks-entry", "application");
-const AppUpdateEntry = region("updates-entry", "application");
 const NotificationEntry = region("notification-entry", "application");
 export interface ApplicationWorkspaceProps {
   readonly accountKey?: string;
@@ -797,6 +794,12 @@ function ProjectApp({
     conversations.active,
   );
   const api = useModelProfiles();
+  const openFooterConversation = (id: string, messageId?: string) => {
+    const item = conversations.items.find((item) => item.id === id);
+    return item
+      ? onOpenConversation(item, false, messageId)
+      : Promise.resolve(false);
+  };
   const streamStore = useRunStreamStore(conversations.refresh);
   const runningSessions = useRunningSessions(streamStore);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
@@ -1589,14 +1592,12 @@ function ProjectApp({
     accountFooter: nativeContent(
       <ApplicationPlatformProvider platform={platform}>
         <div className="app-sidebar-navigation-footer">
-          <AccountMenu
-            expanded
-            projectId={projectId}
+          <SidebarFooter
+            openConversation={openFooterConversation}
+            projectId={domainProjectId(projectId)}
             sessionId={uiSessionId}
             onSettings={setSettings}
           />
-          <PublicTasks />
-          <AppUpdateEntry />
         </div>
       </ApplicationPlatformProvider>,
     ),
@@ -2002,9 +2003,11 @@ function ProjectApp({
         <>
           {showActivityBar && (
             <ActivityBar
-              accountMenu={
-                <AccountMenu
-                  projectId={projectId}
+              footer={
+                <SidebarFooter
+                  openConversation={openFooterConversation}
+                  expanded={false}
+                  projectId={domainProjectId(projectId)}
                   sessionId={uiSessionId}
                   onSettings={setSettings}
                 />
@@ -2043,8 +2046,6 @@ function ProjectApp({
                     ]
                   : []),
               ]}
-              tasksEntry={<PublicTasks />}
-              updatesEntry={<AppUpdateEntry />}
               notificationEntry={
                 <NotificationEntry clientId={notificationClientId} />
               }
@@ -2082,14 +2083,12 @@ function ProjectApp({
           footer={
             sidebarVisible ? (
               <div className="app-sidebar-navigation-footer">
-                <AccountMenu
-                  expanded
-                  projectId={projectId}
+                <SidebarFooter
+                  openConversation={openFooterConversation}
+                  projectId={domainProjectId(projectId)}
                   sessionId={uiSessionId}
                   onSettings={setSettings}
                 />
-                <PublicTasks />
-                <AppUpdateEntry />
               </div>
             ) : undefined
           }

@@ -19,20 +19,16 @@ export function ActivityBar({
   onWorkbench,
   showNotifications = true,
   entries = [],
-  tasksEntry,
+  footer,
   notificationEntry,
-  updatesEntry,
   onMove,
-  accountMenu,
   order,
 }: {
   hasUnread?: boolean;
-  accountMenu?: React.ReactNode;
+  footer?: React.ReactNode;
   entries?: readonly WorkbenchNavigationItem[];
   order?: readonly string[];
-  tasksEntry?: React.ReactNode;
   notificationEntry?: React.ReactNode;
-  updatesEntry?: React.ReactNode;
   onMove?: ((id: string, sidebar: boolean) => void) | undefined;
   showNotifications?: boolean;
   items: readonly PluginUiDescriptor[];
@@ -91,10 +87,8 @@ export function ActivityBar({
         })}
       </WorkbenchDropZone>
       <div className="activity-bar-footer">
-        {tasksEntry}
-        {updatesEntry}
         {showNotifications && notificationEntry}
-        {accountMenu ?? (
+        {footer ?? (
           <Tooltip content={t("navigation.settings")} side="right">
             <button
               type="button"

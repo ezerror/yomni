@@ -57,6 +57,7 @@ export * from "./page-transition";
 export * from "./latest-refresh";
 
 export * from "./application/ActivityBar";
+export * from "./application/SidebarFooter";
 export * from "./application/WorkbenchNavigation";
 export * from "./application/workbench-placement";
 export * from "./application/navigation-layout";

@@ -45,7 +45,7 @@
   width: 18px;
   height: 18px;
 }
-.app-sidebar-navigation-footer > .account-menu-expanded {
+.account-menu-expanded {
   flex: 1;
   min-width: 0;
 }
