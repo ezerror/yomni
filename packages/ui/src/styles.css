@@ -398,10 +398,10 @@
 .yomni-model-selector-popover button.picker-model { padding-inline-start:27px; }
 .picker-model > span:first-child { margin-right:auto; min-width:0; white-space:normal; overflow-wrap:anywhere; }
 .picker-model > .picker-capability-summary { flex:1 1 0; min-width:0; container-type:inline-size; text-align:end; color:var(--yomni-muted); font-size:11px; font-weight:400; }
-.picker-capability-copy { display:inline-flex; gap:5px; white-space:nowrap; }
-.picker-capability-copy > span + span::before { content:"·"; margin-inline-end:5px; }
-@container (max-width: 100px) { .picker-capability-copy > span:has(+ span) { display:none; } .picker-capability-copy > span + span::before { display:none; } }
-@container (max-width: 52px) { .picker-capability-copy { display:none; } }
+.picker-capability-copy { display:inline-flex; align-items:center; vertical-align:middle; gap:5px; white-space:nowrap; }
+@container (max-width: 76px) { .picker-capability-copy > span:has(+ svg) { display:none; } }
+@container (max-width: 52px) { .picker-capability-copy > span { display:none; } }
+@container (max-width: 14px) { .picker-capability-copy { display:none; } }
 .picker-model-details { display:grid; gap:3px; max-width:min(310px,70vw); text-align:start; white-space:normal; overflow-wrap:anywhere; }
 .picker-capability-details > span { display:block; }
 .picker-model > svg,.picker-choices button > svg { flex:none; }

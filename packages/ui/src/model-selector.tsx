@@ -4,6 +4,7 @@ import {
   Brain,
   Check,
   ChevronDown,
+  ImageIcon,
   Search,
   ChevronRight,
   Settings,
@@ -463,7 +464,7 @@ function CapabilitySummary({
     <span className="picker-capability-summary" aria-hidden="true">
       <span className="picker-capability-copy">
         {reasoning && <span>{zh ? "推理" : "Reasoning"}</span>}
-        {vision && <span>{zh ? "识图" : "Vision"}</span>}
+        {vision && <ImageIcon size={14} aria-hidden="true" />}
       </span>
     </span>
   );
