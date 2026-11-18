@@ -22,7 +22,7 @@ import {
   ModelCapabilityDetails,
 } from "./model-capabilities.js";
 import { ModelBrandIcon } from "./model-brand-icon.js";
-import { Switch } from "./primitives.js";
+import { Zap } from "lucide-react";
 import { Tooltip } from "./tooltip.js";
 import { MenuSurface } from "./menu.js";
 import { cx } from "./provider.js";
@@ -389,46 +389,73 @@ export function ModelSelector({
                   .filter(Boolean)
                   .join(" · ")}
               </div>
-              {!!reasoningOptions.length && (
+              {(reasoningOptions.length > 0 ||
+                (fastMode !== undefined && onFastModeChange)) && (
                 <div className="picker-config-effort">
-                  <div>
-                    <span>{text.reasoning}</span>
-                    <strong>{currentReasoning?.label}</strong>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={Math.max(0, reasoningOptions.length - 1)}
-                    step={1}
-                    value={Math.max(
-                      0,
-                      reasoningOptions.findIndex(
-                        (option) => option.value === reasoningValue,
-                      ),
+                  {!!reasoningOptions.length && (
+                    <div>
+                      <span>{text.reasoning}</span>
+                      <strong>{currentReasoning?.label}</strong>
+                    </div>
+                  )}
+                  <div className="picker-effort-line">
+                    {!!reasoningOptions.length && (
+                      <span className="picker-scale">
+                        <span className="picker-scale-track" aria-hidden="true">
+                          {reasoningOptions.map((option) => (
+                            <i key={option.value} />
+                          ))}
+                        </span>
+                        <input
+                          type="range"
+                          min={0}
+                          max={Math.max(0, reasoningOptions.length - 1)}
+                          step={1}
+                          value={Math.max(
+                            0,
+                            reasoningOptions.findIndex(
+                              (option) => option.value === reasoningValue,
+                            ),
+                          )}
+                          disabled={
+                            reasoningOptions.length < 2 || !onReasoningChange
+                          }
+                          aria-label={text.reasoning}
+                          aria-valuetext={currentReasoning?.label}
+                          onChange={(event) => {
+                            const option =
+                              reasoningOptions[Number(event.target.value)];
+                            if (option) onReasoningChange?.(option.value);
+                          }}
+                        />
+                      </span>
                     )}
-                    disabled={reasoningOptions.length < 2 || !onReasoningChange}
-                    aria-label={text.reasoning}
-                    aria-valuetext={currentReasoning?.label}
-                    onChange={(event) => {
-                      const option =
-                        reasoningOptions[Number(event.target.value)];
-                      if (option) onReasoningChange?.(option.value);
-                    }}
-                  />
+                    {fastMode !== undefined && onFastModeChange && (
+                      <Tooltip content={zh ? "快速模式" : "Fast mode"}>
+                        <button
+                          type="button"
+                          className="picker-fast-bolt"
+                          role="switch"
+                          aria-label={zh ? "快速模式" : "Fast mode"}
+                          aria-checked={fastMode}
+                          onClick={() => onFastModeChange(!fastMode)}
+                        >
+                          <Zap size={15} />
+                        </button>
+                      </Tooltip>
+                    )}
+                  </div>
                 </div>
               )}
-              {fastMode !== undefined && onFastModeChange && (
-                <div className="picker-config-line">
-                  <span>{zh ? "快速模式" : "Fast mode"}</span>
-                  <Switch
-                    label={zh ? "快速模式" : "Fast mode"}
-                    checked={fastMode}
-                    onCheckedChange={onFastModeChange}
-                  />
-                </div>
-              )}
-              {!!harnessOptions.length && (
-                <div className="picker-config-engines">
+              {harnessOptions.length > 1 && (
+                <div
+                  className="picker-config-engines"
+                  role="group"
+                  aria-label={zh ? "执行引擎" : "Execution engine"}
+                >
+                  <span className="picker-engine-heading">
+                    {zh ? "执行引擎" : "Execution engine"}
+                  </span>
                   {harnessOptions.map((option) => (
                     <button
                       type="button"
