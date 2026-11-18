@@ -9,6 +9,7 @@ import type { ModelProtocol } from "@yomni/contracts";
 import { Button, Input, Select, ToggleRow } from "@yomni/ui/primitives";
 import { DialogInset } from "@yomni/ui/dialog";
 import { Form, FormItem } from "@yomni/ui/settings";
+import { HarnessField } from "./HarnessField";
 import { ServiceHeadersEditor } from "./ServiceHeadersEditor";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import type { useServiceProfileForm } from "./useServiceProfileForm";
@@ -91,6 +92,13 @@ export function ServiceProfileFields({
               }
             />
           </FormItem>
+        )}
+        {form.purpose === "chat" && (
+          <HarnessField
+            options={editor.harnesses}
+            value={form.defaultHarness}
+            onChange={(id) => update("defaultHarness", id)}
+          />
         )}
       </Form>
       {!localMode && (advanced || form.providerId === "custom") && (

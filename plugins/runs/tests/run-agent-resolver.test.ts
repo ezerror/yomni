@@ -42,6 +42,33 @@ describe("RunAgentResolver", () => {
     expect(createAgent.mock.calls[0]![1]).toBe("example.pi.runtime");
     expect(createAgent.mock.calls[0]![0].externalToolsAllowed).toBe(true);
   });
+  it.each([
+    [undefined, undefined, "example.service.run"],
+    [undefined, "example.model.run", "example.model.run"],
+    ["example.session.run", "example.model.run", "example.session.run"],
+  ])(
+    "uses the session, model and service engine in priority order",
+    async (session, model, expected) => {
+      const createAgent = vi.fn<AgentRuntimeFactory>(() => runtime);
+      const resolver = new RunAgentResolver(
+        undefined,
+        createAgent,
+        vi.fn() as never,
+      );
+      await resolver.resolve(
+        {
+          id: "profile",
+          models: ["model"],
+          defaultHarness: "example.service.run",
+          modelConfigurations: { model: { defaultHarness: model } },
+        } as never,
+        { ...input, selection: { ...input.selection, harness: session } },
+        runId,
+        async () => [],
+      );
+      expect(createAgent.mock.calls[0]?.[1]).toBe(expected);
+    },
+  );
   it.each(["default", "goal"] as const)(
     "preserves selected tool execution and discovery in %s mode",
     async (mode) => {

@@ -394,6 +394,7 @@
 .picker-list section + section { margin-top:5px; }
 .picker-list p { padding:4px 12px; color:var(--yomni-muted); }
 .yomni-model-selector-popover button.picker-group { color:var(--yomni-muted); font-size:11px; font-weight:600; }
+.picker-group-quota { margin-inline-start:auto; font-weight:400; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .yomni-model-selector-popover button.picker-group:disabled { opacity:1; cursor:default; }
 .yomni-model-selector-popover button.picker-model { padding-inline-start:27px; }
 .picker-model > span:first-child { margin-right:auto; min-width:0; white-space:normal; overflow-wrap:anywhere; }
@@ -420,7 +421,7 @@
 
 .picker-config-flyout { position:absolute; bottom:-1px; right:calc(100% + 7px); z-index:2; box-sizing:border-box; width:240px; max-width:100%; background:var(--yomni-popup-surface); color:var(--yomni-ink); border:1px solid var(--yomni-line); border-radius:10px; padding:10px 12px; box-shadow:0 3px 12px #00000012; font-size:12px; }
 .picker-config-flyout[data-side=right] { right:auto; left:calc(100% + 7px); }
-.picker-config-flyout[data-side=inset] { right:4px; bottom:4px; }
+.picker-config-flyout[data-side=inset] { position:static; width:100%; margin-block:3px; border:0; border-bottom:1px solid var(--yomni-line); border-radius:0; box-shadow:none; }
 .picker-config-flyout header,.picker-config-line,.picker-config-effort > div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .picker-config-flyout header strong { font-size:13px; font-weight:600; overflow-wrap:anywhere; }
 .yomni-model-selector-popover .picker-config-flyout header button { width:24px; min-height:24px; padding:0; justify-content:center; color:var(--yomni-muted); }

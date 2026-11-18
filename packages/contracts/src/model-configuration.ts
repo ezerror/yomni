@@ -26,6 +26,7 @@ export interface ModelCatalogSnapshot {
 
 /** Sparse overrides; absence follows catalog/adapter defaults. */
 export interface ModelConfiguration {
+  readonly defaultHarness?: string;
   /** Undefined follows the exact provider/model catalog entry. */
   readonly supportsImages?: boolean;
   readonly cliImages?: boolean;

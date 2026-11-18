@@ -5,6 +5,7 @@ import { ModelCapabilities } from "@yomni/ui/model-capabilities";
 import type { CatalogModel } from "@yomni/contracts";
 import { modelInputModalities } from "@yomni/model-catalog";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
+import { HarnessField } from "./HarnessField";
 import { ModelBudgetFields } from "./ModelBudgetFields";
 import { ModelConfigurationFields } from "./ModelConfigurationFields";
 import type { useServiceProfileForm } from "./useServiceProfileForm";
@@ -135,6 +136,20 @@ export function ServiceModelRow({
                 [id]: value,
               })
             }
+          />
+        )}
+        {form.purpose === "chat" && (
+          <HarnessField
+            inherit
+            options={editor.harnesses}
+            value={configuration?.defaultHarness ?? ""}
+            onChange={(harness) => {
+              const { defaultHarness: _default, ...rest } = configuration ?? {};
+              update("modelConfigurations", {
+                ...form.modelConfigurations,
+                [id]: harness ? { ...rest, defaultHarness: harness } : rest,
+              });
+            }}
           />
         )}
       </ModelCardSection>

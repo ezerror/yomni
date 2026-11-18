@@ -70,7 +70,12 @@ export class ModelProfileRepository {
         input.runtimeProvider === undefined
           ? existing?.runtimeProvider
           : input.runtimeProvider;
+      const defaultHarness =
+        input.defaultHarness === undefined
+          ? existing?.defaultHarness
+          : input.defaultHarness;
       const stored: StoredModelProfile = {
+        ...(purpose === "chat" && defaultHarness ? { defaultHarness } : {}),
         ...(runtimeProvider ? { runtimeProvider } : {}),
         purpose,
         providerId: input.providerId ?? "custom",

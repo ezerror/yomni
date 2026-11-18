@@ -144,6 +144,7 @@ export function modelPickerCapabilities(
     nativeOptions,
     fastMode:
       cli &&
+      config?.supportsFastMode !== false &&
       (discovered?.supportsFastMode ?? config?.supportsFastMode ?? false),
     input: cli
       ? images

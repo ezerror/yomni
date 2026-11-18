@@ -46,6 +46,8 @@ export class ConnectionStore {
         id: input.id ?? randomUUID(),
         updatedAt: new Date().toISOString(),
       };
+      if (existing && existing.executable !== item.executable)
+        await this.clearMetadata(item.id);
       await writeJson(join(this.root, "connections.json"), [
         ...rows.filter((c) => c.id !== item.id),
         item,
@@ -66,6 +68,9 @@ export class ConnectionStore {
       join(this.root, "metadata", `${id}.json`),
       undefined,
     );
+  }
+  clearMetadata(id: string) {
+    return writeJson(join(this.root, "metadata", `${id}.json`), null);
   }
   saveMetadata(id: string, value: ConnectionInspection) {
     return writeJson(join(this.root, "metadata", `${id}.json`), value);

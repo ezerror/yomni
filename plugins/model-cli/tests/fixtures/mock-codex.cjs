@@ -76,6 +76,23 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       authUrl: "https://auth.openai.com/fixture",
       loginId: "fixture-login",
     };
+  if (input.method === "account/rateLimits/read")
+    result = {
+      rateLimits: {
+        primary: {
+          usedPercent: 58,
+          windowDurationMins: 300,
+          resetsAt: Math.floor(Date.now() / 1000) + 18000,
+        },
+        secondary: {
+          usedPercent: 25,
+          windowDurationMins: 10080,
+          resetsAt: Math.floor(Date.now() / 1000) + 345600,
+        },
+        credits: { balance: "0.00", unlimited: false },
+      },
+      rateLimitResetCredits: { availableCount: 3 },
+    };
   if (input.method === "model/list")
     result = {
       data: [

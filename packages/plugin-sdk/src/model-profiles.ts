@@ -76,6 +76,11 @@ export class ModelProfilesClient {
         ) as Promise<ModelCatalogSnapshot>,
     };
   }
+  harnesses(scope?: ServiceCallScope) {
+    return this.ports.profiles.call("harnesses", {}, scope) as Promise<
+      readonly import("@yomni/contracts/model-profiles").AgentHarnessOption[]
+    >;
+  }
   list(scope?: ServiceCallScope): Promise<readonly ModelProfile[]> {
     return this.ports.profiles.call("list", {}, scope) as Promise<
       readonly ModelProfile[]

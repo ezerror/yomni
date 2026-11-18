@@ -74,20 +74,20 @@
       }
     },
     {
-      "sha256": "80b0c9bc53ba5f15f41bbceb7458e9834fd8fcacca112ff6834a5f51516845c0",
-      "generation": "ef0f1d1299aa7bb2769b7c169e1b43767e8183d260a556ff019092edfbadafe7",
       "id": "yomni.app-conversations",
       "version": "1.0.0",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-ef0f1d1299aa.yomni.tgz",
+      "directory": "app-conversations",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-9045df928953.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
+      "sha256": "1d013a47f2fe5fc58c5ef10edb8b90299f048bac052fb4d5dd0a5588611a3637",
+      "generation": "9045df928953ab2527b7dd85f570b59c1d414934e8b044b323f4433c85efbedb",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-conversations",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "a7a4469ada17ef7771d5794fd87826b3029e1595",
+        "commit": "cd4b9a8538cedefc5d979110db2f0b3f9d230c28",
         "dirty": true
       }
     },
@@ -110,11 +110,11 @@
       }
     },
     {
-      "sha256": "b4bba14e329f8d58405c399cc8bb3a7d2b0a4b56945338567bd9cde6a737d62e",
-      "generation": "b5c0cf8dbf75c30b2d26e460db822d840866815f0022511fbf6ebc9220343145",
+      "sha256": "25f5d48d076a5666d06229e7a79a624deac254dcd83febf13a4dbfb87a815e94",
+      "generation": "fb1ba3c4948ebe0f42bd56ab27ec4590b229034ba58808feb22f57943d9944b6",
       "id": "yomni.app-shell",
       "version": "1.0.0",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-b5c0cf8dbf75.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-fb1ba3c4948e.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
       "platform": "win32",
       "arch": "x64",
@@ -123,7 +123,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "7959a3778da2ae25ce0296a00998a9f69b57af64",
+        "commit": "cd4b9a8538cedefc5d979110db2f0b3f9d230c28",
         "dirty": true
       }
     },
@@ -239,17 +239,17 @@
       "id": "yomni.composer",
       "version": "1.0.0",
       "directory": "composer",
-      "package": "yomni.composer-1.0.0-win32-x64-149-bb4d53d8b6e6.yomni.tgz",
+      "package": "yomni.composer-1.0.0-win32-x64-149-c47adf0c2a59.yomni.tgz",
       "packageName": "@yomni/plugin-composer",
-      "sha256": "5f1502a3b329ea0b4434e36f5a72fb05436ceee81137f1623b5063cb541e27ea",
-      "generation": "bb4d53d8b6e66e23efa082a293834c67b930de367748927165d388019de660c9",
+      "sha256": "6065c2eb2c6f9e6288ca814089923ba20a8e967d1963c3878da12e66f7fe7166",
+      "generation": "c47adf0c2a598af9f815ea2b4022827baf7a3d9c2884ce2de1fd8a8fd6958779",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/composer",
-        "commit": "a7a4469ada17ef7771d5794fd87826b3029e1595",
+        "commit": "cd4b9a8538cedefc5d979110db2f0b3f9d230c28",
         "dirty": true
       }
     },
@@ -689,17 +689,17 @@
       "id": "yomni.model-cli",
       "version": "1.0.0",
       "directory": "model-cli",
-      "package": "yomni.model-cli-1.0.0-win32-x64-149-1b4a92229d38.yomni.tgz",
+      "package": "yomni.model-cli-1.0.0-win32-x64-149-3efb97fc069d.yomni.tgz",
       "packageName": "@yomni/plugin-model-cli",
-      "sha256": "30c4401ca9e8e5d503945ea3f0aec10f79aba7c47f314b928bc3e1e3da21ade4",
-      "generation": "1b4a92229d380adca5be1f43372d84113bc560252f886cdbf8e0481b863338e6",
+      "sha256": "4cfd29ae8a2f3af96514d1546c724442f42f3ea6e71a203e1ba20c6e1f5478c3",
+      "generation": "3efb97fc069dc637c3a41ef2702d72f9d4e9500da5da007cee7aa0564bb737e6",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/model-cli",
-        "commit": "2f108631532d0cad6e2163452ea9ba6518b5f2b2",
+        "commit": "cd4b9a8538cedefc5d979110db2f0b3f9d230c28",
         "dirty": true
       }
     },
@@ -725,17 +725,17 @@
       "id": "yomni.models",
       "version": "1.0.0",
       "directory": "models",
-      "package": "yomni.models-1.0.0-win32-x64-149-530bfc43a6bd.yomni.tgz",
+      "package": "yomni.models-1.0.0-win32-x64-149-c72b03dd4ce1.yomni.tgz",
       "packageName": "@yomni/plugin-models",
-      "sha256": "050ebdce17848ecd794ebd8a2dcb33657d46a4e115886f799441fa6e490b37c3",
-      "generation": "530bfc43a6bdd2c250d439106e3e107b945a21e2dec192d6221c38f8317dbad3",
+      "sha256": "1ce12e474b9c7ce267c8ddb0bceeb78a077fe44647f212ccfdec14990507795b",
+      "generation": "c72b03dd4ce1cf1aac99a6b2152ad9afeccacf3cb3c939d83b087e81139cf843",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/models",
-        "commit": "2f108631532d0cad6e2163452ea9ba6518b5f2b2",
+        "commit": "cd4b9a8538cedefc5d979110db2f0b3f9d230c28",
         "dirty": true
       }
     },
@@ -887,17 +887,17 @@
       "id": "yomni.runs",
       "version": "1.0.0",
       "directory": "runs",
-      "package": "yomni.runs-1.0.0-win32-x64-149-241e526d29d8.yomni.tgz",
+      "package": "yomni.runs-1.0.0-win32-x64-149-9b65a99f2d51.yomni.tgz",
       "packageName": "@yomni/plugin-runs",
-      "sha256": "1984846245d6facfa0749c02a6e0e8b1e7e3551b3071cd00680e262e3fdb7b4b",
-      "generation": "241e526d29d8695303ac3dfeda4237233235e5763ac566e41b0371981bbbfb47",
+      "sha256": "2d80ed161aeb044552df26c408dd2cd5569f90e4b9d101305038c42edb1a496e",
+      "generation": "9b65a99f2d515f5b68fb3e311d8aa6baa635a8de97d63ba501d01b785fa0feff",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/runs",
-        "commit": "2f108631532d0cad6e2163452ea9ba6518b5f2b2",
+        "commit": "cd4b9a8538cedefc5d979110db2f0b3f9d230c28",
         "dirty": true
       }
     },

@@ -60,7 +60,18 @@ export interface ModelRuntimeBudget {
   readonly maxOutputTokens?: number;
 }
 
+/** Time-bounded remaining capacity reported by this connection. */
+export interface ModelQuotaWindow {
+  readonly minutes: number;
+  readonly remainingPercent: number;
+  readonly resetsAt?: number;
+}
+export interface ModelQuotaSummary extends ModelQuotaWindow {
+  readonly observedAt: number;
+}
 export interface ModelProfile {
+  readonly quota?: ModelQuotaSummary;
+  readonly defaultHarness?: string;
   /** Available in-process harnesses. Metadata only; runtime authority is resolved per run. */
   readonly harnesses?: readonly AgentHarnessOption[];
   /** Optional durable binding; a provider need not be running to edit configuration. */
@@ -95,6 +106,7 @@ export interface ModelProfile {
 }
 
 export interface SaveModelProfileInput {
+  readonly defaultHarness?: string | null;
   /** null clears a saved binding and restores automatic provider resolution. */
   readonly runtimeProvider?: ModelProviderKey | null;
   readonly purpose?: "chat" | "embedding";

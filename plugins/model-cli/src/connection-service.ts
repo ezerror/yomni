@@ -58,7 +58,7 @@ export class ConnectionService {
   async inspect(id: string) {
     const connection = await this.store.get(id);
     const result = await this.adapter(connection.adapterId).inspect(connection);
-    await this.store.saveMetadata(id, result);
+    await this.store.saveMetadata(id, { ...result, checkedAt: Date.now() });
     return result;
   }
   async login(id: string) {
@@ -66,26 +66,27 @@ export class ConnectionService {
     const adapter = this.adapter(connection.adapterId);
     if (connection.authentication !== "isolated-cli" || !adapter.login)
       throw new Error("CLI account is managed externally");
+    await this.store.clearMetadata(id);
     await adapter.login(connection);
   }
   async modelOptions(id: string, model: string) {
     const connection = await this.store.get(id);
     if (!connection.models.includes(model))
       throw new Error("CLI model is disabled");
-    const cached = (await this.store.metadata(id))?.models.find(
-      (item) => item.id === model,
-    );
+    const inspection = await this.store.metadata(id);
+    const cached = inspection?.models.find((item) => item.id === model);
     if (
       cached?.reasoningOptions &&
       (connection.adapterId !== "codex" ||
-        cached.supportsFastMode !== undefined)
+        (cached.supportsFastMode !== undefined &&
+          Date.now() - (inspection?.checkedAt ?? 0) < 15 * 60_000))
     )
       return cached;
     const info = await this.adapter(connection.adapterId).inspect({
       ...connection,
       models: [model],
     });
-    await this.store.saveMetadata(id, info);
+    await this.store.saveMetadata(id, { ...info, checkedAt: Date.now() });
     return (
       info.models.find((item) => item.id === model) ?? {
         id: model,
@@ -100,6 +101,7 @@ export class ConnectionService {
     if (connection.authentication !== "isolated-cli" || !adapter.logout)
       throw new Error("CLI account is managed externally");
     await adapter.logout(connection);
+    await this.store.clearMetadata(id);
   }
   async cancelLogin(id: string) {
     const connection = await this.store.get(id);
@@ -109,7 +111,13 @@ export class ConnectionService {
     return Promise.all(
       (await this.store.list()).map(async (c) => {
         const info = await this.store.metadata(c.id);
+        const windows = info?.quota?.windows ?? [];
+        const summary =
+          windows.find((item) => item.minutes === 7 * 24 * 60) ?? windows[0];
         return {
+          ...(summary && info?.quota
+            ? { quota: { ...summary, observedAt: info.quota.observedAt } }
+            : {}),
           id: c.id,
           name: c.name,
           enabled: c.enabled,
@@ -133,9 +141,11 @@ export class ConnectionService {
                 {
                   reasoningEfforts: metadata?.reasoningEfforts ?? [],
                   cliReasoningOptions: metadata?.reasoningOptions ?? [],
-                  ...(metadata?.supportsFastMode
-                    ? { supportsFastMode: true }
-                    : {}),
+                  ...(c.allowFastMode === false
+                    ? { supportsFastMode: false }
+                    : metadata?.supportsFastMode
+                      ? { supportsFastMode: true }
+                      : {}),
                   cliImages: metadata?.images ?? false,
                   cliFiles: true,
                 },
@@ -157,7 +167,9 @@ export class ConnectionService {
       throw new Error("CLI model is disabled");
     const runtime = this.adapter(connection.adapterId).runtime(
       connection,
-      input,
+      connection.allowFastMode === false
+        ? { ...input, selection: { ...input.selection, fastMode: false } }
+        : input,
       {
         ...(this.image ? { image: this.image } : {}),
         ...(this.file ? { file: this.file } : {}),

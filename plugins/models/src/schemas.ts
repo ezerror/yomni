@@ -22,6 +22,7 @@ const budget = z
   .strict();
 const configuration = z
   .object({
+    defaultHarness: id.optional(),
     supportsImages: z.boolean().optional(),
     cliImages: z.boolean().optional(),
     cliFiles: z.boolean().optional(),
@@ -37,6 +38,7 @@ const configuration = z
   .strict();
 export const saveProfile = z
   .object({
+    defaultHarness: id.nullable().optional(),
     runtimeProvider: z.object({ owner: id, id }).strict().nullable().optional(),
     id: id.optional(),
     purpose: z.enum(["chat", "embedding"]).optional(),
@@ -79,6 +81,16 @@ export const publicProfile = saveProfile
   .omit({ apiKey: true })
   .extend({
     id,
+    defaultHarness: id.optional(),
+    quota: z
+      .object({
+        observedAt: z.number().int().positive(),
+        minutes: z.number().int().positive(),
+        remainingPercent: z.number().min(0).max(100),
+        resetsAt: z.number().int().positive().optional(),
+      })
+      .strict()
+      .optional(),
     runtimeProvider: z.object({ owner: id, id }).strict().optional(),
     baseUrl: z.string().max(4096),
     modelConfigurations: z

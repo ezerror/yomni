@@ -140,15 +140,6 @@ export class ModelsOwner {
     return profile;
   }
   async resolve(selection: ModelSelection): Promise<ResolvedModelSelection> {
-    if (selection.harness) {
-      const profile = (await this.list()).find(
-        (item) => item.id === selection.profileId,
-      );
-      if (!profile?.harnesses?.some((item) => item.id === selection.harness))
-        throw new Error(
-          "The selected harness is unavailable. Enable it or choose another harness.",
-        );
-    }
     const local = (await this.profiles.list()).find(
       (item) => item.id === selection.profileId,
     );
@@ -161,6 +152,20 @@ export class ModelsOwner {
       !profile.models.includes(selection.model)
     )
       throw new Error("Selected model is unavailable");
+    const harness =
+      selection.harness ??
+      profile.modelConfigurations?.[selection.model]?.defaultHarness ??
+      profile.defaultHarness;
+    if (
+      harness &&
+      (profile.connection?.kind === "agent" ||
+        !(await this.harnessCatalog?.())?.some(
+          (option) => option.id === harness,
+        ))
+    )
+      throw new Error(
+        "The selected harness is unavailable. Enable it or choose another harness.",
+      );
     const catalog = await this.catalog.list();
     const resolved = local
       ? withCatalogModels(
@@ -193,7 +198,7 @@ export class ModelsOwner {
     }
     return {
       profile: resolved,
-      selection,
+      selection: harness ? { ...selection, harness } : selection,
       provider: this.providers.resolve(resolved, Boolean(local)),
     };
   }

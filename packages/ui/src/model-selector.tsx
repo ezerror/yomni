@@ -31,6 +31,10 @@ export interface ChatModelOption {
   id: string;
   label: string;
   provider: string;
+  sourceId?: string;
+  quota?:
+    | import("@yomni/contracts/model-profiles").ModelQuotaSummary
+    | undefined;
   icon?: ReactNode;
   providerBrand?: string;
   badges?: ReactNode;
@@ -94,12 +98,31 @@ export function ModelSelector({
   useLayoutEffect(() => {
     if (!open || !configOpen || !panel.current) return;
     const element = panel.current;
+    const clippingParents: Element[] = [];
+    for (let node: Element | null = element; node; ) {
+      const tree = node.getRootNode();
+      node =
+        node.parentElement ?? (tree instanceof ShadowRoot ? tree.host : null);
+      if (
+        node &&
+        /hidden|clip|auto|scroll/.test(getComputedStyle(node).overflowX)
+      )
+        clippingParents.push(node);
+    }
     const layout = () => {
       const bounds = element.getBoundingClientRect();
+      const clips = clippingParents.map((parent) =>
+        parent.getBoundingClientRect(),
+      );
+      const left = Math.max(0, ...clips.map((clip) => clip.left));
+      const right = Math.min(
+        window.innerWidth,
+        ...clips.map((clip) => clip.right),
+      );
       setPlacement(
-        bounds.left >= 254
+        bounds.left - left >= 254
           ? "left"
-          : window.innerWidth - bounds.right >= 254
+          : right - bounds.right >= 254
             ? "right"
             : "inset",
       );
@@ -107,6 +130,7 @@ export function ModelSelector({
     layout();
     const observer = new ResizeObserver(layout);
     observer.observe(element);
+    for (const parent of clippingParents) observer.observe(parent);
     window.addEventListener("resize", layout);
     return () => {
       observer.disconnect();
@@ -117,16 +141,19 @@ export function ModelSelector({
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
-  const providers = [...new Set(models.map((item) => item.provider))];
+  const providers = new Map(
+    models.map((item) => [item.sourceId ?? item.provider, item.provider]),
+  );
   const groups = new Map<string, ChatModelOption[]>();
   const groupsWithOtherModels = new Set(
     models
       .filter((item) => !item.capabilities?.reasoning)
-      .map((item) => item.provider),
+      .map((item) => item.sourceId ?? item.provider),
   );
   const search = query.trim().toLowerCase();
   for (const model of models) {
-    if (provider && model.provider !== provider) continue;
+    const key = model.sourceId ?? model.provider;
+    if (provider && key !== provider) continue;
     if (
       ![model.label, model.id, model.provider]
         .join(" ")
@@ -134,9 +161,9 @@ export function ModelSelector({
         .includes(search)
     )
       continue;
-    const group = groups.get(model.provider);
+    const group = groups.get(key);
     if (group) group.push(model);
-    else groups.set(model.provider, [model]);
+    else groups.set(key, [model]);
   }
   const current = models.find((item) => item.id === value);
   const currentHarness = harnessOptions.find(
@@ -268,13 +295,16 @@ export function ModelSelector({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            {providers.length > 1 && (
+            {providers.size > 1 && (
               <PickerChoice
                 label={zh ? "供应商" : "Provider"}
                 value={provider}
                 options={[
                   { value: "", label: zh ? "全部供应商" : "All providers" },
-                  ...providers.map((value) => ({ value, label: value })),
+                  ...Array.from(providers, ([value, label]) => ({
+                    value,
+                    label,
+                  })),
                 ]}
                 onChange={setProvider}
                 side="bottom"
@@ -283,6 +313,11 @@ export function ModelSelector({
           </div>
           <div className="picker-list">
             {[...groups].map(([name, items]) => {
+              const quota = items[0]?.quota;
+              const fresh =
+                quota &&
+                Date.now() - quota.observedAt < 15 * 60_000 &&
+                (!quota.resetsAt || quota.resetsAt > Date.now());
               const expanded =
                 !!search || !!provider || !collapsed.includes(name);
               return (
@@ -306,10 +341,24 @@ export function ModelSelector({
                       <ChevronRight size={12} />
                     )}{" "}
                     <ModelBrandIcon
-                      model={items[0]?.providerBrand ?? name}
+                      model={
+                        items[0]?.providerBrand ?? items[0]?.provider ?? ""
+                      }
                       size={14}
                     />
-                    {name}
+                    {items[0]?.provider}
+                    {fresh && (
+                      <span className="picker-group-quota">
+                        {quota.minutes === 10080
+                          ? zh
+                            ? "周剩余"
+                            : "Weekly remaining"
+                          : zh
+                            ? "剩余"
+                            : "Remaining"}{" "}
+                        {Math.round(quota.remainingPercent)}%
+                      </span>
+                    )}
                   </button>
                   {expanded &&
                     items.map((item) => (

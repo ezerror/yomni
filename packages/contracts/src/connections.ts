@@ -11,11 +11,14 @@ export interface AgentConnectionInput {
   executable: string;
   launchArgs?: readonly string[] | undefined;
   authentication: "cli" | "isolated-cli";
+  allowFastMode?: boolean | undefined;
   enabled: boolean;
   models: readonly string[];
   availableModels?: readonly string[] | undefined;
 }
 export interface AgentConnection extends AgentConnectionInput {
+  /** Last inspection for settings, without starting the CLI. */
+  inspection?: ConnectionInspection;
   id: string;
   updatedAt: string;
 }
@@ -28,6 +31,13 @@ export interface AgentModel {
   reasoningOptions?: readonly CliReasoningOption[];
 }
 export interface ConnectionInspection {
+  checkedAt?: number;
+  quota?: {
+    observedAt: number;
+    windows: readonly import("./model-profiles").ModelQuotaWindow[];
+    balance?: string;
+    resetCredits?: number;
+  };
   connected: boolean;
   account: {
     state: "connected" | "sign-in-required";

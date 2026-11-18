@@ -721,3 +721,17 @@
 .cli-discovery small {
   overflow-wrap: anywhere;
 }
+
+.model-quota-details { display:grid; margin:0 0 8px; }
+.model-quota-details > div { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:5px 0; }
+.model-quota-details dd { display:flex; align-items:baseline; gap:10px; margin:0; font-variant-numeric:tabular-nums; }
+.model-quota-details small { color:var(--yomni-muted); }
+
+.cli-account-status { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px; color:var(--yomni-muted); }
+.cli-account-status:empty { display:none; }
+.model-quota { border-block:1px solid var(--yomni-line); font-size:13px; }
+.model-quota > summary { display:flex; align-items:center; gap:8px; min-height:36px; cursor:pointer; list-style:none; }
+.model-quota > summary strong { font-weight:600; }
+.model-quota > summary span { margin-inline-start:auto; color:var(--yomni-muted); font-variant-numeric:tabular-nums; }
+.model-quota[open] > summary svg { transform:rotate(90deg); }
+.model-quota[open] { padding-bottom:8px; }

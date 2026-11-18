@@ -86,7 +86,16 @@ async function openEditor(zh, existing = false) {
       .click();
   await expect(page.getByRole("dialog")).toBeVisible();
 }
+async function advancedFields(zh, show) {
+  const toggle = page.getByRole("button", {
+    name: zh ? "高级设置" : "Advanced settings",
+    exact: true,
+  });
+  if (((await toggle.getAttribute("aria-expanded")) === "true") !== show)
+    await toggle.click();
+}
 async function scan(zh) {
+  await advancedFields(zh, true);
   await page
     .getByRole("button", {
       name: zh ? "检测本机 CLI" : "Detect local CLIs",
@@ -162,6 +171,7 @@ try {
       input,
     );
   const apiModel = await workspaceCall("modelOperations", "save", {
+    providerId: "deepseek",
     name: "DeepSeek",
     protocol: "openai-chat",
     baseUrl: "http://127.0.0.1:1/v1",
@@ -177,16 +187,64 @@ try {
     },
   });
   await openModels(true);
+  const settings = page.locator(".model-settings-view");
+  await settings.getByRole("tab", { name: "模型", exact: true }).click();
+  await settings
+    .getByRole("button", { name: "添加 AI 服务", exact: true })
+    .first()
+    .click();
+  await page.getByRole("combobox", { name: "默认执行引擎" }).click();
+  await expect(
+    page.getByRole("option", { name: "Pi", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await settings
+    .locator(".api-profile-list")
+    .getByRole("button", { name: /编辑/ })
+    .first()
+    .click();
+  const engine = page.getByRole("combobox", { name: "默认执行引擎" }).first();
+  await engine.click();
+  await page.getByRole("option", { name: "Pi", exact: true }).click();
+  await capture("api-default-runtime");
+  const modelRow = page.locator(
+    ".service-model-list [data-model-id='deepseek-flash']",
+  );
+  await modelRow.locator(".yomni-model-card-title").click();
+  await modelRow.getByRole("combobox", { name: "默认执行引擎" }).click();
+  await page.getByRole("option", { name: "Yomni", exact: true }).click();
+  await page.getByRole("button", { name: "保存服务", exact: true }).click();
+  await settings
+    .locator(".api-profile-list")
+    .getByRole("button", { name: /编辑/ })
+    .first()
+    .click();
+  await expect(engine).toHaveText(/Pi/);
+  await modelRow.locator(".yomni-model-card-title").click();
+  await expect(
+    modelRow.getByRole("combobox", { name: "默认执行引擎" }),
+  ).toHaveText(/Yomni/);
+  await page.keyboard.press("Escape");
+  await settings.getByRole("tab", { name: "本地 CLI", exact: true }).click();
+  report.checks.push("The API runtime selection saves and reopens as Pi");
   await openEditor(true);
   await scan(true);
   report.checks.push(
     "Real settings contributor discovers and fills the fixture executable through process permission checks",
   );
-  await page
-    .getByRole("button", { name: "检测连接并获取模型", exact: true })
-    .click();
-  await expect(page.getByRole("checkbox", { name: /fixture/i })).toBeVisible();
+  await page.getByRole("button", { name: "获取列表", exact: true }).click();
+  await expect(page.getByRole("switch", { name: /fixture/i })).toBeVisible();
+  await advancedFields(true, false);
+  const quota = page.locator(".model-quota");
+  await expect(quota.locator("summary")).toContainText("75%");
+  await page.getByRole("switch", { name: /fixture/i }).check();
+  await capture("cli-shared-model-list");
+  await quota.locator("summary").click();
+  await expect(page.locator(".model-quota-details")).toContainText("75%");
   await capture("chinese-light-connected");
+  await quota.locator("summary").click();
+  await advancedFields(true, true);
   report.checks.push(
     "CLI account inspection and model discovery run the fixture stdio process",
   );
@@ -221,13 +279,14 @@ try {
     globalThis.cliDiscoveryFault = undefined;
   });
   await scan(true);
-  await page.getByRole("checkbox", { name: /fixture/i }).check();
+  await page.getByRole("switch", { name: /fixture/i }).check();
   await page.getByRole("button", { name: "保存服务", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await capture("chinese-light-list");
   await page.reload();
   const { trigger, menu } = await openComposerModels();
   await expect(trigger).toContainText("deepseek-flash");
+  await expect(menu.locator(".picker-group-quota")).toHaveText("周剩余 75%");
   await capture("composer-light-models");
   const codex = menu.getByRole("button", { name: /^fixture$/i });
   await codex.click();
@@ -237,18 +296,22 @@ try {
   const fast = menu.getByRole("switch", { name: "快速模式" });
   await fast.click();
   await expect(fast).toBeChecked();
-  await menu.getByRole("button", {name:"供应商"}).click();
-  await menu.locator(".picker-choices").getByRole("button", {name:"Codex CLI"}).click();
+  await menu.getByRole("button", { name: "供应商" }).click();
+  await menu
+    .locator(".picker-choices")
+    .getByRole("button", { name: "Codex CLI" })
+    .click();
   await expect(menu.locator(".picker-group")).toHaveCount(1);
   await capture("composer-light-codex-selected");
   await page.keyboard.press("Escape");
   await workspaceCall("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 760, 740);
   await openComposerModels();
-  await menu
-    .getByRole("button", { name: /^deepseek-flash/ })
-    .click();
+  await menu.getByRole("button", { name: /^deepseek-flash/ }).click();
   await expect(trigger).toContainText("deepseek-flash");
+  const narrowPanel = menu.locator(".picker-config-flyout");
+  await expect(narrowPanel).toBeVisible();
+  await expect(narrowPanel).toHaveAttribute("data-side", "inset");
   await capture("composer-dark-narrow-models");
   await codex.press("Enter");
   await expect(menu).toBeVisible();
@@ -283,6 +346,7 @@ try {
   });
   await openModels(false);
   await openEditor(false, true);
+  await advancedFields(false, true);
   await app.evaluate(() => {
     globalThis.cliDiscoveryFault = "throw";
   });

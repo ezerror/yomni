@@ -672,6 +672,33 @@
           }
         },
         {
+          "id": "yomni.models.api.profiles.harnesses",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "yomni.models",
+            "title": "Models"
+          },
+          "title": "List available execution engines",
+          "description": "List available execution engines",
+          "locales": {
+            "zh": {
+              "title": "读取可用执行引擎",
+              "description": "读取已安装的执行引擎"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.profiles",
+            "operation": "harnesses"
+          }
+        },
+        {
           "id": "yomni.models.api.profiles.conversation-options",
           "group": {
             "locales": {

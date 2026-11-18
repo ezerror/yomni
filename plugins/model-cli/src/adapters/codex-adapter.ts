@@ -7,6 +7,7 @@ import type {
   StartRunInput,
 } from "@yomni/contracts";
 import { REASONING_EFFORTS } from "@yomni/model-catalog";
+import { codexQuota } from "./codex-quota";
 import { CodexRpc, type AgentRpc } from "./codex-rpc";
 import { CodexRuntime } from "../protocols/codex-runtime";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";
@@ -94,7 +95,15 @@ export class CodexAdapter implements ConnectionAdapter {
           });
         cursor = page.nextCursor ?? null;
       } while (cursor && models.length < 1000);
+      // Older app-servers and API-key logins may have no subscription quota.
+      const quota = account.account?.type?.toLowerCase().startsWith("chatgpt")
+        ? await rpc
+            .request<unknown>("account/rateLimits/read", {}, 3500)
+            .then((raw) => codexQuota(raw))
+            .catch(() => undefined)
+        : undefined;
       const result: ConnectionInspection = {
+        ...(quota ? { quota } : {}),
         connected: true,
         models,
         account: {

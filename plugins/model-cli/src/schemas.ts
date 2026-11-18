@@ -15,6 +15,7 @@ export const connectionInput = z.object({
     .max(32)
     .optional(),
   authentication: z.enum(["cli", "isolated-cli"]),
+  allowFastMode: z.boolean().optional(),
   enabled: z.boolean(),
   models: z.array(z.string().min(1).max(200)).max(500),
   availableModels: z.array(z.string().min(1).max(200)).max(1000).optional(),

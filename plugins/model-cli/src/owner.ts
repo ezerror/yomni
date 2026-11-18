@@ -311,7 +311,14 @@ export class ModelCliOwner {
     return this.invoke(context, async () => {
       if (method === "adapters") return this.connections.adapters();
       if (method === "discover") return this.connections.discover();
-      if (method === "list") return this.store.list();
+      if (method === "list") {
+        return Promise.all(
+          (await this.store.list()).map(async (connection) => {
+            const inspection = await this.store.metadata(connection.id);
+            return inspection ? { ...connection, inspection } : connection;
+          }),
+        );
+      }
       if (method === "profiles") return this.connections.profiles();
       const { id, model } = raw as { id: string; model: string };
       identifier.parse(id);
