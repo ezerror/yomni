@@ -109,17 +109,6 @@ html.account-window,
   -webkit-app-region: drag;
   user-select: none;
 }
-.account-login-card .account-login-close {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  z-index: 3;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-  padding: 0;
-  -webkit-app-region: no-drag;
-}
 .account-login-content {
   position: relative;
   z-index: 1;

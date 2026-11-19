@@ -33,7 +33,6 @@
   "defaultAvatar": "恢复默认头像",
   "showPassword": "显示密码",
   "hidePassword": "隐藏密码",
-  "closeSignIn": "关闭登录窗口",
   "waitingBrowser": "请在浏览器中完成登录。",
   "notConfigured": "登录尚未配置，请在插件设置中配置账户提供方。",
   "refresh": "刷新登录方式",

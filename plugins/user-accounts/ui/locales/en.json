@@ -33,7 +33,6 @@
   "defaultAvatar": "Use default avatar",
   "showPassword": "Show password",
   "hidePassword": "Hide password",
-  "closeSignIn": "Close sign-in window",
   "waitingBrowser": "Complete sign-in in your browser.",
   "notConfigured": "Sign-in is not configured. Open plugin settings to configure the account provider.",
   "refresh": "Refresh sign-in options",

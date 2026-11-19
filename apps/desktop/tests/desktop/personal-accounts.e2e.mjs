@@ -189,6 +189,9 @@ const appearance = async (locale, mode, width = 1100) => {
   );
   await page.reload();
   await expect(page.locator(".account-login-card")).toBeVisible();
+  await expect(page.locator(".account-login-close")).toHaveCount(0);
+  await expect(page.locator(".window-caption-controls").getByRole("button")).toHaveCount(3);
+  await expect(page.locator(".window-caption-controls").getByRole("button", { name: /^(Close window|关闭窗口)$/ })).toHaveCount(1);
   await expect
     .poll(async () =>
       page.locator(".account-login-card").evaluate((element) => {

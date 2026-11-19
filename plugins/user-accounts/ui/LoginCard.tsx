@@ -1,9 +1,7 @@
-import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useId, useRef, useState } from "react";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
-import { Button, IconButton } from "@yomni/ui/primitives";
-import { X } from "@yomni/ui/icons";
+import { Button } from "@yomni/ui/primitives";
 import { Tooltip } from "@yomni/ui/tooltip";
 import type {
   AccountSession,
@@ -31,7 +29,6 @@ export function LoginCard({
   loadError: string;
   onAuthenticated: (session: AccountSession) => void;
 }) {
-  const platform = useApplicationPlatform();
   const { userAccounts } = useApplicationServices();
   const text = useAccountText();
   const accountError = useAccountError();
@@ -197,19 +194,6 @@ export function LoginCard({
           <YomniLogo />
           <span>Yomni</span>
         </div>
-        <IconButton
-          className="account-login-close"
-          aria-label={text("closeSignIn")}
-          title={text("closeSignIn")}
-          onClick={() => {
-            request.current?.abort();
-            void platform.window
-              .close()
-              .catch((cause) => setError(accountError(cause)));
-          }}
-        >
-          <X size={15} />
-        </IconButton>
         <div className="account-login-content">
           <div className="account-login-form-content">
             <h1 id="account-login-title">{text(heading[mode])}</h1>
