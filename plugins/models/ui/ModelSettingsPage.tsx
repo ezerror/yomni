@@ -13,7 +13,6 @@ import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
 import { Input } from "@yomni/ui/primitives";
 import { ModelButton as Button } from "@yomni/ui/model-controls";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
 import { SettingsPage } from "@yomni/ui/settings";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { Menu } from "@yomni/ui/menu";
@@ -32,7 +31,8 @@ import {
   Cpu,
   Power,
 } from "@yomni/ui/icons";
-import { EmbeddingServiceSettingsPage } from "./EmbeddingServiceSettingsPage";
+import { LocalEmbeddingModels } from "./LocalEmbeddingModels";
+import { useLocalEmbeddingControls } from "./use-local-embedding-controls";
 import { ConnectionDetails } from "./ConnectionDetails";
 import { ProviderDirectory, type ProviderChoice } from "./ProviderDirectory";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
@@ -55,18 +55,21 @@ type ConnectionRow = {
   category: string;
   enabled: boolean;
   count: number;
+  purpose: "chat" | "embedding";
 } & (
   | { kind: "api"; profile: ModelProfile }
   | { kind: "cli"; connection: AgentConnection }
   | { kind: "account"; account: VendorAccount }
+  | { kind: "local" }
 );
+type EditableConnectionRow = Exclude<ConnectionRow, { kind: "local" }>;
 
 export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
   const services = useApplicationServices();
   const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
-  const [page, setPage] = useState(
-    initialPage === "embedding" ? "embedding" : "connections",
+  const [filter, setFilter] = useState<"all" | "chat" | "embedding">(
+    initialPage === "embedding" ? "embedding" : "all",
   );
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState("");
@@ -80,10 +83,10 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
   const [adding, setAdding] = useState(false);
   const [choice, setChoice] = useState<ProviderChoice>();
   const [editingApi, setEditingApi] = useState<ModelProfile>();
-  const [renaming, setRenaming] = useState<ConnectionRow>();
+  const [renaming, setRenaming] = useState<EditableConnectionRow>();
   const [newName, setNewName] = useState("");
   const [editingCli, setEditingCli] = useState<AgentConnection>();
-  const [removing, setRemoving] = useState<ConnectionRow>();
+  const [removing, setRemoving] = useState<EditableConnectionRow>();
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [dirty, setDirty] = useState(false);
@@ -93,6 +96,9 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
+  const local = useLocalEmbeddingControls(
+    selection === "local:embeddings" || filter === "embedding",
+  );
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -152,14 +158,13 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
   const rows: ConnectionRow[] = [
     ...profiles
       .filter(
-        (profile) =>
-          profile.purpose !== "embedding" &&
-          (!profile.connection || profile.connection.kind === "api"),
+        (profile) => !profile.connection || profile.connection.kind === "api",
       )
       .map((profile) => ({
         kind: "api" as const,
         key: `api:${profile.id}`,
         profile,
+        purpose: profile.purpose ?? "chat",
         name: profile.name,
         brand: profile.providerId ?? "custom",
         enabled: profile.enabled,
@@ -175,6 +180,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
         kind: "account" as const,
         key: `account:${account.id}`,
         account,
+        purpose: "chat" as const,
         name: account.label,
         brand: vendor.id,
         enabled: account.enabled,
@@ -186,6 +192,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
       kind: "cli" as const,
       key: `cli:${connection.id}`,
       connection,
+      purpose: "chat" as const,
       name: connection.name,
       brand:
         adapters.find((item) => item.id === connection.adapterId)?.providerId ??
@@ -194,129 +201,174 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
       count: connection.models.length,
       category: "cli",
     })),
+    {
+      kind: "local",
+      key: "local:embeddings",
+      name: t("embeddingModels.onnx"),
+      brand: "local",
+      category: "local",
+      purpose: "embedding",
+      enabled: true,
+      count: local.models.filter((model) => model.enabled).length,
+    },
   ];
-  const current = rows.find((row) => row.key === selection) ?? rows[0];
-  const visible = rows.filter((row) =>
-    `${row.name} ${row.brand}`.toLowerCase().includes(query.toLowerCase()),
+  const filtered = rows.filter(
+    (row) => filter === "all" || row.purpose === filter,
   );
-  const nav = (
-    <Tabs
-      value={page}
-      variant="underline"
-      onValueChange={(next) => navigate(() => setPage(next))}
-    >
-      <TabsList aria-label={zh ? "模型页面" : "Model pages"}>
-        <TabsTrigger value="connections">
-          {zh ? "模型连接" : "Connections"}
-        </TabsTrigger>
-        <TabsTrigger value="embedding">
-          {zh ? "向量模型" : "Embeddings"}
-        </TabsTrigger>
-      </TabsList>
-    </Tabs>
+  const current = filtered.find((row) => row.key === selection) ?? filtered[0];
+  const visible = filtered.filter((row) =>
+    `${row.name} ${row.brand}`.toLowerCase().includes(query.toLowerCase()),
   );
   return (
     <div className="model-connections-v2">
-      {page === "embedding" ? (
-        <EmbeddingServiceSettingsPage
-          profiles={profiles}
-          onChanged={onChanged}
-          navigation={nav}
-        />
-      ) : (
-        <SettingsPage title={zh ? "模型" : "Models"} width="wide">
-          {nav}
-          {error && (
-            <DialogNotice tone="error">
-              {error}
+      <SettingsPage title={zh ? "模型" : "Models"} width="wide">
+        {error && (
+          <DialogNotice tone="error">
+            {error}
+            <Button
+              variant="quiet"
+              size="small"
+              onClick={() => setReload((value) => value + 1)}
+            >
+              {zh ? "重试" : "Retry"}
+            </Button>
+          </DialogNotice>
+        )}
+        <div className="model-connections-layout">
+          <aside
+            className="model-connections-sidebar"
+            aria-label={zh ? "供应商" : "Providers"}
+          >
+            <header className="model-connections-sidebar-heading">
+              <strong>{zh ? "供应商" : "Providers"}</strong>
               <Button
                 variant="quiet"
                 size="small"
-                onClick={() => setReload((value) => value + 1)}
+                disabled={busy || editorBusy}
+                onClick={() => navigate(() => setAdding(true))}
               >
-                {zh ? "重试" : "Retry"}
+                <Plus size={14} />
+                {zh ? "新增供应商" : "Add provider"}
               </Button>
-            </DialogNotice>
-          )}
-          <div className="model-connections-layout">
-            <aside
-              className="model-connections-sidebar"
-              aria-label={zh ? "供应商" : "Providers"}
+            </header>
+            <Input
+              label={zh ? "搜索供应商" : "Search providers"}
+              hideLabel
+              leftIcon={<Search size={14} />}
+              placeholder={zh ? "搜索供应商" : "Search providers"}
+              value={query}
+              onChange={setQuery}
+            />
+            <div
+              className="model-connections-filters"
+              role="group"
+              aria-label={zh ? "模型用途" : "Model purpose"}
             >
-              <Input
-                label={zh ? "搜索供应商" : "Search providers"}
-                hideLabel
-                leftIcon={<Search size={14} />}
-                placeholder={zh ? "搜索供应商" : "Search providers"}
-                value={query}
-                onChange={setQuery}
-              />
-              <div
-                className="model-connection-list"
-                aria-label={zh ? "供应商" : "Providers"}
-              >
-                {visible.map((row) => (
-                  <ModelConnectionItem
-                    key={row.key}
-                    name={row.name}
-                    icon={<ModelBrandIcon model={row.brand} size={18} />}
-                    count={row.count}
-                    selected={current?.key === row.key}
-                    disabled={busy || editorBusy}
-                    locale={zh ? "zh" : "en"}
-                    status={
-                      !row.enabled
-                        ? "disabled"
-                        : row.kind === "account"
-                          ? row.account.connected
-                            ? "connected"
-                            : "signed-out"
-                          : row.kind === "cli"
-                            ? row.connection.inspection?.account.state ===
-                              "connected"
-                              ? "connected"
-                              : "configured"
-                            : "configured"
-                    }
-                    onSelect={() => navigate(() => setSelection(row.key))}
-                  />
-                ))}
-                {!loading && !visible.length && (
-                  <div className="model-connections-empty">
-                    {zh ? "没有匹配的供应商" : "No matching providers"}
-                  </div>
-                )}
-              </div>
-              <footer className="model-connections-sidebar-footer">
+              {(["all", "chat", "embedding"] as const).map((value) => (
                 <Button
+                  key={value}
                   variant="quiet"
                   size="small"
+                  aria-pressed={filter === value}
                   disabled={busy || editorBusy}
-                  onClick={() => navigate(() => setAdding(true))}
+                  onClick={() =>
+                    navigate(() => {
+                      setFilter(value);
+                      setSelection("");
+                    })
+                  }
                 >
-                  <Plus size={14} />
-                  {zh ? "新增供应商" : "Add provider"}
+                  {value === "all"
+                    ? zh
+                      ? "全部"
+                      : "All"
+                    : value === "chat"
+                      ? zh
+                        ? "对话"
+                        : "Chat"
+                      : zh
+                        ? "向量"
+                        : "Embeddings"}
                 </Button>
-              </footer>
-            </aside>
-            <main className="model-connection-detail">
-              {current ? (
-                <>
-                  <header className="model-connection-detail-heading">
+              ))}
+            </div>
+            <div
+              className="model-connection-list"
+              aria-label={zh ? "供应商" : "Providers"}
+            >
+              {visible.map((row) => (
+                <ModelConnectionItem
+                  key={row.key}
+                  name={row.name}
+                  badge={
+                    row.purpose === "embedding"
+                      ? zh
+                        ? "向量"
+                        : "Vector"
+                      : undefined
+                  }
+                  icon={
+                    row.kind === "local" ? (
+                      <Cpu size={18} />
+                    ) : (
+                      <ModelBrandIcon model={row.brand} size={18} />
+                    )
+                  }
+                  count={row.count}
+                  selected={current?.key === row.key}
+                  disabled={busy || editorBusy}
+                  locale={zh ? "zh" : "en"}
+                  status={
+                    !row.enabled
+                      ? "disabled"
+                      : row.kind === "account"
+                        ? row.account.connected
+                          ? "connected"
+                          : "signed-out"
+                        : row.kind === "cli"
+                          ? row.connection.inspection?.account.state ===
+                            "connected"
+                            ? "connected"
+                            : "configured"
+                          : "configured"
+                  }
+                  onSelect={() => navigate(() => setSelection(row.key))}
+                />
+              ))}
+              {!loading && !visible.length && (
+                <div className="model-connections-empty">
+                  {zh ? "没有匹配的供应商" : "No matching providers"}
+                </div>
+              )}
+            </div>
+          </aside>
+          <main className="model-connection-detail">
+            {current ? (
+              <>
+                <header className="model-connection-detail-heading">
+                  {current.kind === "local" ? (
+                    <Cpu size={26} />
+                  ) : (
                     <ModelBrandIcon model={current.brand} size={29} />
-                    <div>
-                      <h2>{current.name}</h2>
-                      <span>
-                        {current.kind === "api"
-                          ? new URL(current.profile.baseUrl).host
+                  )}
+                  <div>
+                    <h2>{current.name}</h2>
+                    <span>
+                      {current.kind === "api"
+                        ? new URL(current.profile.baseUrl).host
+                        : current.kind === "local"
+                          ? zh
+                            ? "向量模型"
+                            : "Embedding models"
                           : current.kind === "account"
                             ? ""
                             : (adapters.find(
                                 (adapter) =>
                                   adapter.id === current.connection.adapterId,
                               )?.name ?? "CLI")}
-                      </span>
-                    </div>
+                    </span>
+                  </div>
+                  {current.kind !== "local" && (
                     <div className="model-connection-actions">
                       <span className="model-connection-state-label">
                         {!current.enabled
@@ -411,56 +463,67 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                         ]}
                       />
                     </div>
-                  </header>
-                  {current.kind === "api" ? (
-                    <ConnectionDetails
-                      key={`${current.key}:${editorRevision}`}
-                      profile={current.profile}
-                      onChanged={onChanged}
-                      onDirtyChange={setDirty}
-                      onBusyChange={setEditorBusy}
-                    />
-                  ) : (
-                    <ManagedDetails
-                      key={`${current.key}:${editorRevision}`}
-                      row={current}
-                      busy={busy}
-                      onPerform={perform}
-                      onDirtyChange={setDirty}
-                      onNavigate={navigate}
-                      onConfigure={() => {
-                        if (current.kind === "cli")
-                          setEditingCli(current.connection);
-                      }}
-                    />
                   )}
-                </>
-              ) : (
-                <div className="model-connections-empty">
-                  <Cpu size={25} />
-                  <span>
-                    {loading
-                      ? zh
-                        ? "正在加载…"
-                        : "Loading…"
-                      : zh
-                        ? "尚未添加供应商"
-                        : "No providers yet"}
-                  </span>
-                </div>
-              )}
-            </main>
-          </div>
-        </SettingsPage>
-      )}
+                </header>
+                {current.kind === "local" ? (
+                  <LocalEmbeddingModels {...local} />
+                ) : current.kind === "api" ? (
+                  <ConnectionDetails
+                    key={`${current.key}:${editorRevision}`}
+                    profile={current.profile}
+                    onChanged={onChanged}
+                    onDirtyChange={setDirty}
+                    onBusyChange={setEditorBusy}
+                  />
+                ) : (
+                  <ManagedDetails
+                    key={`${current.key}:${editorRevision}`}
+                    row={current}
+                    busy={busy}
+                    onPerform={perform}
+                    onDirtyChange={setDirty}
+                    onNavigate={navigate}
+                    onConfigure={() => {
+                      if (current.kind === "cli")
+                        setEditingCli(current.connection);
+                    }}
+                  />
+                )}
+              </>
+            ) : (
+              <div className="model-connections-empty">
+                <Cpu size={25} />
+                <span>
+                  {loading
+                    ? zh
+                      ? "正在加载…"
+                      : "Loading…"
+                    : zh
+                      ? "尚未添加供应商"
+                      : "No providers yet"}
+                </span>
+              </div>
+            )}
+          </main>
+        </div>
+      </SettingsPage>
       {adding && (
         <ProviderDirectory
           vendors={vendors}
           adapters={adapters}
+          initialPurpose={filter === "embedding" ? "embedding" : "chat"}
           onClose={() => setAdding(false)}
           onChoose={(next) => {
             setAdding(false);
-            setChoice(next);
+            setFilter(
+              next.kind === "api"
+                ? next.purpose
+                : next.kind === "local"
+                  ? "embedding"
+                  : "chat",
+            );
+            setSelection(next.kind === "local" ? "local:embeddings" : "");
+            if (next.kind !== "local") setChoice(next);
           }}
         />
       )}
@@ -550,7 +613,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
       {choice?.kind === "api" && (
         <ServiceProfileDialog
           profile={null}
-          purpose="chat"
+          purpose={choice.purpose}
           initialPreset={choice.id}
           onClose={() => setChoice(undefined)}
           onSaved={async (close) => {

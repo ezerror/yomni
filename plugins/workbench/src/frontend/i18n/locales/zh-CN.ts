@@ -756,7 +756,7 @@ export const zhCN = {
   "connections.modelsHint": "检测连接后选择允许在对话中使用的模型。",
   "connections.runtimeHint":
     "CLI 使用自己的工具与上下文；模型和附件能力以检测结果为准。",
-  "models.alias": "显示别名（不改变请求中的模型 ID）",
+  "models.alias": "显示名称",
   "models.reasoningLevels": "可用思考等级",
   "models.defaultReasoning": "默认思考等级",
   "models.resetOverrides": "重置模型配置",

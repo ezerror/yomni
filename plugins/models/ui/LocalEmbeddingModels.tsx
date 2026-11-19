@@ -118,7 +118,7 @@ export function LocalEmbeddingModels({
         ))}
         {!visible.length && (
           <div className="service-empty">
-            !loading && <p>{t("models.noCandidates")}</p>
+            {!loading && <p>{t("models.noCandidates")}</p>}
           </div>
         )}
       </div>

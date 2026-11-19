@@ -106,8 +106,7 @@ async function expectProviderAlignment() {
     return {
       navigation: rect(".settings-nav"),
       heading: rect(".model-connections-v2 .yomni-settings-heading"),
-      tabs: rect(".model-connections-v2 .yomni-settings-page > .yomni-tabs"),
-      search: rect(".model-connections-sidebar > .yomni-field"),
+      search: rect(".model-connections-sidebar"),
       page: rect(".model-connections-v2 > .yomni-settings-page"),
     };
   });
@@ -117,7 +116,6 @@ async function expectProviderAlignment() {
     "Provider workspace stays next to settings navigation as the window grows",
   );
   assert.ok(Math.abs(bounds.heading.x - bounds.search.x) <= 1);
-  assert.ok(Math.abs(bounds.tabs.x - bounds.search.x) <= 1);
   assert.ok(
     bounds.page.width <= 1280,
     "Model details keep a readable maximum width",
@@ -181,6 +179,18 @@ try {
     modelBudgets: {
       "deepseek-chat": { contextWindowTokens: 128000, maxOutputTokens: 8192 },
     },
+  });
+  const vectorProfile = await call("modelOperations", "save", {
+    name: "OpenAI · 向量",
+    purpose: "embedding",
+    providerId: "openai",
+    protocol: "openai-chat",
+    baseUrl: "http://127.0.0.1:1/v1",
+    apiKey: "fixture-vector-key",
+    models: ["text-embedding-3-small"],
+    manualModels: ["text-embedding-3-small"],
+    defaultModel: "text-embedding-3-small",
+    enabled: true,
   });
   await app.evaluate((_, id) => {
     globalThis.providerUsageFixtures = {
@@ -389,38 +399,29 @@ try {
   await resizeNativeWorkbench(app, page, 1320, 900);
   await expectProviderAlignment();
   report.checks.push(
-    "Provider workspace aligns with settings navigation in ordinary and maximized windows; heading, tabs and search share a baseline and detail width stays bounded",
+    "Provider workspace stays beside settings navigation with a bounded detail width in ordinary and maximized windows",
   );
   await expect(
     page
       .locator(".yomni-settings-heading")
       .getByRole("button", { name: "新增供应商", exact: true }),
   ).toHaveCount(0);
-  const panelBounds = await page
-    .locator(".model-connections-layout")
+  const headingBounds = await page
+    .locator(".model-connections-sidebar-heading")
     .boundingBox();
-  const contentBounds = await page.locator(".settings-content").boundingBox();
+  const searchBounds = await page
+    .locator(".model-connections-sidebar > .yomni-field")
+    .boundingBox();
   assert.ok(
-    contentBounds.y +
-      contentBounds.height -
-      panelBounds.y -
-      panelBounds.height >=
-      0 &&
-      contentBounds.y +
-        contentBounds.height -
-        panelBounds.y -
-        panelBounds.height <=
-        24,
-    "Supplier panel reaches the bottom of the available page",
+    (await addProvider.boundingBox()).y < searchBounds.y &&
+      searchBounds.y - headingBounds.y < 48,
+    "Add provider stays with search at the top of the sidebar",
   );
-  const footerBounds = await page
-    .locator(".model-connections-sidebar-footer")
-    .boundingBox();
   assert.ok(
-    Math.abs(
-      footerBounds.y + footerBounds.height - panelBounds.y - panelBounds.height,
-    ) <= 2,
-    "Add provider is anchored in the sidebar footer",
+    (await page.locator(".model-connections-sidebar").boundingBox()).height <
+      (await page.locator(".model-connections-layout").boundingBox()).height -
+        30,
+    "Short provider lists do not stretch the sidebar to the bottom",
   );
   const originalProviderCount = await page
     .locator(".model-connection-list > button")
@@ -469,9 +470,9 @@ try {
   });
   await expect(addProvider).toBeInViewport();
   assert.deepEqual(
-    await page.locator(".model-connections-sidebar-footer").boundingBox(),
-    footerBounds,
-    "Scrolling suppliers does not move the footer",
+    await page.locator(".model-connections-sidebar-heading").boundingBox(),
+    headingBounds,
+    "Scrolling suppliers does not move the add action or search",
   );
   await capture("supplier-sidebar-scroll-light");
   const providerSearch = page.getByRole("textbox", {
@@ -496,12 +497,96 @@ try {
   await providerList.evaluate((el) => {
     el.scrollTop = 0;
   });
-  await page.getByRole("tab", { name: "向量模型", exact: true }).click();
-  await expect(addProvider).toHaveCount(0);
-  await page.getByRole("tab", { name: "模型连接", exact: true }).click();
+  const purposeFilters = page.locator(".model-connections-filters");
+  await purposeFilters
+    .getByRole("button", { name: "向量", exact: true })
+    .click();
+  await expect(providerList).toContainText("OpenAI · 向量");
+  await expect(providerList).not.toContainText("DeepSeek");
+  await expect(page.locator(".model-connection-detail")).toContainText(
+    "text-embedding-3-small",
+  );
+  await page.getByRole("button", { name: "编辑模型", exact: true }).click();
+  const vectorEdit = page.getByRole("region", {
+    name: "编辑模型",
+    exact: true,
+  });
+  await expect(vectorEdit.getByRole("textbox")).toHaveCount(1);
+  await expect(vectorEdit.getByRole("combobox")).toHaveCount(0);
+  await vectorEdit
+    .getByLabel("显示名称", { exact: true })
+    .fill("Search embedding");
+  await purposeFilters
+    .getByRole("button", { name: "对话", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "放弃未保存的更改？", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "继续编辑", exact: true }).click();
+  await page
+    .locator(".model-connection-save")
+    .getByRole("button", { name: "保存服务", exact: true })
+    .click();
+  await expect(page.locator(".model-connection-save")).toHaveCount(0);
+  const savedVector = (await call("profiles", "list")).find(
+    (value) => value.id === vectorProfile.id,
+  );
+  assert.equal(savedVector.purpose, "embedding");
+  assert.equal(
+    savedVector.modelConfigurations["text-embedding-3-small"].alias,
+    "Search embedding",
+  );
+  await capture("embedding-details-light");
+  await addProvider.click();
+  const embeddingDirectory = page.getByRole("dialog", {
+    name: "新增供应商",
+    exact: true,
+  });
+  await expect(
+    embeddingDirectory.getByRole("button", { name: "向量模型", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    embeddingDirectory.locator(".model-provider-grid"),
+  ).not.toContainText("ChatGPT");
+  await capture("embedding-directory-light");
+  await embeddingDirectory
+    .locator(".model-provider-grid")
+    .getByRole("button", { name: /OpenAI.*API key/ })
+    .click();
+  const newVector = page.getByRole("dialog");
+  await newVector
+    .getByLabel("API 密钥", { exact: true })
+    .fill("fixture-new-vector");
+  await newVector
+    .getByRole("button", { name: "添加模型", exact: true })
+    .click();
+  await newVector
+    .locator(".service-custom-model input")
+    .fill("text-embedding-3-large");
+  await newVector
+    .locator(".service-custom-model")
+    .getByRole("button", { name: "添加模型", exact: true })
+    .click();
+  await newVector
+    .getByRole("button", { name: "保存服务", exact: true })
+    .click();
+  await expect(newVector).toHaveCount(0);
+  const addedVector = (await call("profiles", "list")).find(
+    (value) => value.id !== vectorProfile.id && value.purpose === "embedding",
+  );
+  assert.ok(addedVector?.hasApiKey);
+  assert.deepEqual(addedVector.models, ["text-embedding-3-large"]);
+  await call("modelOperations", "delete", { id: addedVector.id });
+  await providerList.getByRole("button", { name: /ONNX/ }).click();
+  await expect(page.locator(".local-embedding-models")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "连接操作", exact: true }),
+  ).toHaveCount(0);
+  await capture("local-embedding-details-light");
+  await reloadProviderSettings();
   await expect(addProvider).toBeVisible();
   report.checks.push(
-    "Full-height supplier panel keeps Add provider visible at bottom-left through overflow, empty search and tab changes",
+    "Compact supplier sidebar keeps add and search together through overflow and empty search; chat, remote embeddings and local ONNX share the workspace, preserve purpose, inline edits and dirty navigation",
   );
   await page.getByRole("button", { name: "连接操作", exact: true }).click();
   await capture("connection-actions-light");
@@ -738,7 +823,7 @@ try {
   await page.locator(".model-connection-save").getByRole("button").click();
   await expect(
     page.locator(".model-connection-save").getByRole("button"),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect
     .poll(
       async () =>
@@ -1037,6 +1122,8 @@ try {
   await expect(page.locator(".yomni-model-card-model")).toHaveCount(0);
   await expect(page.locator(".yomni-model-choice-capabilities")).toHaveCount(0);
   const picker = page.locator(".yomni-model-picker-v2");
+  await expect(picker).not.toContainText("OpenAI · 向量");
+  await expect(picker).not.toContainText("Search embedding");
   await expect(picker.getByRole("combobox")).toHaveCount(0);
   await picker
     .getByRole("navigation")
@@ -1086,7 +1173,9 @@ try {
     .getByRole("button", { name: "Models", exact: true })
     .click();
   await expect(
-    page.getByRole("tab", { name: "Connections", exact: true }),
+    page
+      .locator(".model-connections-filters")
+      .getByRole("button", { name: "Embeddings", exact: true }),
   ).toBeVisible();
   await capture("connections-english-dark");
   assert.deepEqual(report.errors, []);

@@ -42,7 +42,14 @@ export function ServiceModelRow({
       <ModelManagementRow
         id={id}
         name={configuration?.alias || catalogModel?.name || id}
-        icon={<ModelBrandIcon model={id} size={18} />}
+        icon={
+          <ModelBrandIcon
+            model={
+              editor.form.purpose === "embedding" ? editor.form.providerId : id
+            }
+            size={18}
+          />
+        }
         disabled={editor.busy}
         enabled={enabled}
         onEnabledChange={onToggle}

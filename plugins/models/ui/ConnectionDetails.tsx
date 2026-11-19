@@ -37,7 +37,9 @@ export function ConnectionDetails({
   );
   return (
     <div className="model-connection-editor-v2">
-      <ProviderAccountUsage profile={profile} />
+      {profile.purpose !== "embedding" && (
+        <ProviderAccountUsage profile={profile} />
+      )}
       <fieldset disabled={editor.busy} className="model-connection-editor-body">
         <ServiceModelsEditor editor={editor} />
       </fieldset>
@@ -46,17 +48,19 @@ export function ConnectionDetails({
           {editor.status}
         </DialogNotice>
       )}
-      <footer className="model-connection-save">
-        <Button
-          variant={editor.dirty ? "primary" : "outline"}
-          size="small"
-          disabled={!editor.dirty || editor.busy}
-          loading={editor.busy}
-          onClick={() => void editor.save(false)}
-        >
-          {t("models.saveService")}
-        </Button>
-      </footer>
+      {editor.dirty && (
+        <footer className="model-connection-save">
+          <Button
+            variant={editor.dirty ? "primary" : "outline"}
+            size="small"
+            disabled={!editor.dirty || editor.busy}
+            loading={editor.busy}
+            onClick={() => void editor.save(false)}
+          >
+            {t("models.saveService")}
+          </Button>
+        </footer>
+      )}
     </div>
   );
 }

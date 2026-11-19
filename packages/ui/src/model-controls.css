@@ -921,6 +921,15 @@
   .yomni-model-connection-label {
   color: var(--yomni-muted);
 }
+.yomni-model-connection-badge {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 4px;
+  color: var(--yomni-muted);
+  font-size: 9px;
+  line-height: 16px;
+}
 .yomni-provider-usage {
   container: yomni-quota-card / inline-size;
   padding: 10px 14px 12px;

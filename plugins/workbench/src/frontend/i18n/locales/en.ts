@@ -812,7 +812,7 @@ export const en: Record<keyof typeof zhCN, string> = {
     "Check the connection, then enable models for chat.",
   "connections.runtimeHint":
     "CLI owns tools and context. Model and attachment capabilities follow inspection.",
-  "models.alias": "Display alias (keeps the request model ID)",
+  "models.alias": "Display name",
   "models.reasoningLevels": "Allowed reasoning levels",
   "models.defaultReasoning": "Default reasoning level",
   "models.resetOverrides": "Reset model configuration",

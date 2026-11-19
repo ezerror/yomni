@@ -12,10 +12,11 @@ import { Input } from "@yomni/ui/primitives";
 import { ModelButton as Button } from "@yomni/ui/model-controls";
 import { Dialog } from "@yomni/ui/dialog";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
-import { Search, ChevronRight } from "@yomni/ui/icons";
+import { Search, ChevronRight, Cpu } from "@yomni/ui/icons";
 
 export type ProviderChoice =
-  | { kind: "api"; id: string }
+  | { kind: "api"; id: string; purpose: "chat" | "embedding" }
+  | { kind: "local" }
   | { kind: "account"; vendor: VendorAccountProvider }
   | { kind: "cli"; adapter: ConnectionAdapterDescriptor };
 export function ProviderDirectory({
@@ -23,16 +24,19 @@ export function ProviderDirectory({
   adapters,
   onChoose,
   onClose,
+  initialPurpose = "chat",
 }: {
   vendors: readonly VendorAccountProvider[];
   adapters: readonly ConnectionAdapterDescriptor[];
   onChoose(choice: ProviderChoice): void;
   onClose(): void;
+  initialPurpose?: "chat" | "embedding";
 }) {
   const { i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
+  const [purpose, setPurpose] = useState(initialPurpose);
   const categories = [
     ["all", zh ? "全部" : "All"],
     ["account", zh ? "订阅账户" : "Subscriptions"],
@@ -43,7 +47,7 @@ export function ProviderDirectory({
     ["custom", zh ? "自定义" : "Custom"],
   ];
   const choices = [
-    ...vendors.map((vendor) => ({
+    ...(purpose === "chat" ? vendors : []).map((vendor) => ({
       key: `account:${vendor.id}`,
       name: vendor.name,
       brand: vendor.id,
@@ -52,7 +56,7 @@ export function ProviderDirectory({
       choice: { kind: "account", vendor } as ProviderChoice,
     })),
     ...MODEL_PROVIDER_PRESETS.filter((preset) =>
-      providerSupportsPurpose(preset, "chat"),
+      providerSupportsPurpose(preset, purpose),
     ).map((preset) => ({
       key: `api:${preset.id}`,
       name: preset.name,
@@ -65,9 +69,9 @@ export function ProviderDirectory({
             ? "coding"
             : "api",
       method: preset.local ? (zh ? "服务地址" : "Endpoint") : "API key",
-      choice: { kind: "api", id: preset.id } as ProviderChoice,
+      choice: { kind: "api", id: preset.id, purpose } as ProviderChoice,
     })),
-    ...adapters.map((adapter) => ({
+    ...(purpose === "chat" ? adapters : []).map((adapter) => ({
       key: `cli:${adapter.id}`,
       name: adapter.name,
       brand: adapter.providerId,
@@ -75,6 +79,18 @@ export function ProviderDirectory({
       method: "CLI",
       choice: { kind: "cli", adapter } as ProviderChoice,
     })),
+    ...(purpose === "embedding"
+      ? [
+          {
+            key: "local:embeddings",
+            name: zh ? "本地向量模型" : "Local embeddings",
+            brand: "local",
+            category: "local",
+            method: "ONNX",
+            choice: { kind: "local" } as ProviderChoice,
+          },
+        ]
+      : []),
   ].filter(
     (item) =>
       (category === "all" || item.category === category) &&
@@ -90,18 +106,51 @@ export function ProviderDirectory({
         if (!open) onClose();
       }}
     >
+      <div
+        className="model-provider-purpose"
+        role="group"
+        aria-label={zh ? "模型用途" : "Model purpose"}
+      >
+        {(["chat", "embedding"] as const).map((value) => (
+          <Button
+            key={value}
+            variant="quiet"
+            size="small"
+            aria-pressed={purpose === value}
+            onClick={() => {
+              setPurpose(value);
+              setCategory("all");
+              setQuery("");
+            }}
+          >
+            {value === "chat"
+              ? zh
+                ? "对话模型"
+                : "Chat models"
+              : zh
+                ? "向量模型"
+                : "Embedding models"}
+          </Button>
+        ))}
+      </div>
       <div className="model-provider-directory">
         <nav aria-label={zh ? "类别" : "Categories"}>
-          {categories.map(([value, label]) => (
-            <Button
-              key={value}
-              variant="quiet"
-              aria-pressed={category === value}
-              onClick={() => setCategory(value!)}
-            >
-              {label}
-            </Button>
-          ))}
+          {categories
+            .filter(
+              ([value]) =>
+                purpose === "chat" ||
+                !["account", "coding", "cli"].includes(value!),
+            )
+            .map(([value, label]) => (
+              <Button
+                key={value}
+                variant="quiet"
+                aria-pressed={category === value}
+                onClick={() => setCategory(value!)}
+              >
+                {label}
+              </Button>
+            ))}
         </nav>
         <section>
           <Input
@@ -120,7 +169,11 @@ export function ProviderDirectory({
                 key={item.key}
                 onClick={() => onChoose(item.choice)}
               >
-                <ModelBrandIcon model={item.brand} size={22} />
+                {item.choice.kind === "local" ? (
+                  <Cpu size={22} />
+                ) : (
+                  <ModelBrandIcon model={item.brand} size={22} />
+                )}
                 <span className="model-provider-choice-name">
                   <strong>{item.name}</strong>
                   <small>{item.method}</small>

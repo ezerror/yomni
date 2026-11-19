@@ -65,13 +65,26 @@ export function ModelOptionGroup({
           getComputedStyle(event.currentTarget).direction === "rtl" ? -1 : 1;
         let next: number;
         switch (event.key) {
-          case "Home": next = 0; break;
-          case "End": next = buttons.length - 1; break;
-          case "ArrowRight": next = index + direction; break;
-          case "ArrowLeft": next = index - direction; break;
-          case "ArrowDown": next = index + 1; break;
-          case "ArrowUp": next = index - 1; break;
-          default: return;
+          case "Home":
+            next = 0;
+            break;
+          case "End":
+            next = buttons.length - 1;
+            break;
+          case "ArrowRight":
+            next = index + direction;
+            break;
+          case "ArrowLeft":
+            next = index - direction;
+            break;
+          case "ArrowDown":
+            next = index + 1;
+            break;
+          case "ArrowUp":
+            next = index - 1;
+            break;
+          default:
+            return;
         }
         event.preventDefault();
         buttons[(next + buttons.length) % buttons.length]?.focus();
@@ -89,7 +102,10 @@ export function ModelOptionGroup({
           disabled={disabled}
           tabIndex={option.value === tabValue ? 0 : -1}
           onFocus={(event) => {
-            const buttons = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button");
+            const buttons =
+              event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                "button",
+              );
             for (const button of buttons ?? [])
               button.tabIndex = button === event.currentTarget ? 0 : -1;
           }}
@@ -174,6 +190,7 @@ export function ModelManagementRow({
 /** A compact connection item shared by model directories and provider settings. */
 export function ModelConnectionItem({
   name,
+  badge,
   icon,
   count,
   selected,
@@ -183,6 +200,7 @@ export function ModelConnectionItem({
   disabled,
 }: {
   name: string;
+  badge?: ReactNode;
   icon: ReactNode;
   count: number;
   selected: boolean;
@@ -219,7 +237,10 @@ export function ModelConnectionItem({
           {icon}
         </span>
         <span className="yomni-model-connection-label">{name}</span>
-        <small aria-label={locale === "zh" ? `${count} 个模型` : `${count} models`}>
+        {badge && <span className="yomni-model-connection-badge">{badge}</span>}
+        <small
+          aria-label={locale === "zh" ? `${count} 个模型` : `${count} models`}
+        >
           {count}
         </small>
         <Tooltip content={state[status]}>
