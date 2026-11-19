@@ -722,16 +722,126 @@
   overflow-wrap: anywhere;
 }
 
-.model-quota-details { display:grid; margin:0 0 8px; }
-.model-quota-details > div { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:5px 0; }
-.model-quota-details dd { display:flex; align-items:baseline; gap:10px; margin:0; font-variant-numeric:tabular-nums; }
-.model-quota-details small { color:var(--yomni-muted); }
+.model-service-connection-dialog.yomni-dialog-wide {
+  --editor-gutter: clamp(14px, 3vw, 22px);
+  width: min(720px, calc(100vw - 32px));
+  max-height: min(800px, calc(100dvh - 32px));
+}
+.model-service-connection-dialog .yomni-dialog-header {
+  align-items: center;
+  gap: 12px;
+  padding: 18px var(--editor-gutter);
+  border-bottom: 1px solid var(--yomni-line);
+}
+.model-service-connection-dialog .yomni-dialog-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 1px solid var(--yomni-line);
+  border-radius: 10px;
+  background: var(--yomni-card);
+  color: var(--yomni-ink);
+}
+.model-service-connection-dialog .yomni-dialog-heading { min-width: 0; overflow-wrap: anywhere; }
+.model-service-connection-dialog .yomni-dialog-header h2 { font-size: 18px; }
+.model-service-connection-dialog .yomni-dialog-header p { font-size: 12px; }
+.model-service-connection-dialog .yomni-dialog-body { padding: 14px var(--editor-gutter) 18px; }
+.model-service-connection-dialog .model-service-editor-fields { gap: 20px; }
+.model-service-connection-dialog .yomni-dialog-section {
+  padding: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--yomni-line);
+  border-radius: 0;
+  background: transparent;
+}
+.model-service-connection-dialog .yomni-dialog-section-heading,
+.model-service-connection-dialog .service-model-section > .service-section-heading {
+  align-items: center;
+  margin-bottom: 9px;
+}
+.model-service-connection-dialog .yomni-form { gap: 12px 16px; }
+.model-service-connection-dialog .service-endpoint {
+  display: block;
+  margin-top: 5px;
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+.model-service-connection-dialog .service-model-toolbar { margin-bottom: 8px; gap: 8px; }
+.model-service-connection-dialog .service-model-list {
+  border: 0;
+  border-block: 1px solid var(--yomni-line);
+  border-radius: 0;
+}
+.model-service-connection-dialog .yomni-model-card-header {
+  gap: 8px;
+  min-height: 42px;
+  padding: 5px 3px;
+  background: var(--yomni-page);
+}
+.model-service-connection-dialog .yomni-model-card-header > .yomni-icon {
+  width: 24px;
+  height: 24px;
+  background: transparent;
+  border: 0;
+  color: var(--yomni-ink);
+}
+.model-service-connection-dialog .yomni-model-card-title-static { padding-inline: 0; }
+.model-service-connection-dialog .yomni-model-card-title strong { font-size: 13px; }
+.model-service-connection-dialog .yomni-model-card-actions { gap: 2px; }
+.model-service-connection-dialog .yomni-model-card-details {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 260px),1fr));
+  gap: 16px;
+  padding: 15px;
+}
 
-.cli-account-status { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px; color:var(--yomni-muted); }
-.cli-account-status:empty { display:none; }
-.model-quota { border-block:1px solid var(--yomni-line); font-size:13px; }
-.model-quota > summary { display:flex; align-items:center; gap:8px; min-height:36px; cursor:pointer; list-style:none; }
-.model-quota > summary strong { font-weight:600; }
-.model-quota > summary span { margin-inline-start:auto; color:var(--yomni-muted); font-variant-numeric:tabular-nums; }
-.model-quota[open] > summary svg { transform:rotate(90deg); }
-.model-quota[open] { padding-bottom:8px; }
+.model-service-connection-dialog .yomni-dialog-footer {
+  padding: 10px var(--editor-gutter);
+  border-top: 1px solid var(--yomni-line);
+}
+
+.cli-connection { display: grid; gap: 10px; min-width: 0; }
+.cli-connection-toolbar, .cli-identity, .cli-account-controls, .model-quota > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cli-connection-toolbar { justify-content: space-between; }
+.cli-connection-toolbar > h3 { margin: 0; font-size: 13px; }
+.cli-identity { min-width: 0; flex-wrap: wrap; column-gap: 10px; row-gap: 2px; font-size: 12px; }
+.cli-state { display: inline-flex; align-items: center; gap: 6px; color: var(--yomni-ink); }
+.cli-state::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--yomni-muted);
+}
+.cli-identity[data-state="connected"] .cli-state::before { background: var(--yomni-success); }
+.cli-account-label { overflow-wrap: anywhere; color: var(--yomni-muted); }
+.cli-account-controls {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--yomni-control);
+}
+.cli-account-controls .yomni-switch-with-label {
+  flex-direction: row-reverse;
+  min-height: 26px;
+  margin-inline-start: auto;
+}
+.cli-connection .yomni-dialog-inset { margin: 0; padding: 14px; }
+.cli-connection > .yomni-button { justify-self: start; }
+.model-quota { min-width: 0; flex: 1 1 220px; font-size: 12px; }
+.model-quota > summary { width: fit-content; max-width: 100%; flex-wrap: wrap; min-height: 26px; cursor: pointer; list-style: none; }
+.model-quota > summary strong { font-weight: 550; }
+.model-quota > summary svg { color: var(--yomni-muted); }
+.model-quota[open] > summary svg { transform: rotate(90deg); }
+.model-quota-meter { display: inline-flex; width: 52px; height: 4px; overflow: hidden; border-radius: 8px; background: var(--yomni-line); }
+.model-quota-meter i { height: 100%; border-radius: inherit; background: var(--yomni-muted); }
+.model-quota-amount { color: var(--yomni-muted); font-variant-numeric: tabular-nums; }
+.model-quota-details { display: grid; margin: 7px 0; padding-top: 4px; border-top: 1px solid var(--yomni-line); }
+.model-quota-details > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 4px 0; }
+.model-quota-details dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 0; font-variant-numeric: tabular-nums; }
+.model-quota-details small, .model-quota > small { color: var(--yomni-muted); }

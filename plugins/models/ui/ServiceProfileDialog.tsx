@@ -4,13 +4,11 @@ import { SlidersHorizontal, Plug } from "@yomni/ui/icons";
 import { Button } from "@yomni/ui/primitives";
 import { DialogNotice, DialogSection } from "@yomni/ui/dialog";
 import type { ModelProfile } from "@yomni/contracts";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { ServiceModelsEditor } from "./ServiceModelsEditor";
 import { ModelServiceDialog } from "./ModelServiceDialog";
 import { ServiceProfileFields } from "./ServiceProfileFields";
-import {
-  selectedModelIds,
-  useServiceProfileForm,
-} from "./useServiceProfileForm";
+import { useServiceProfileForm } from "./useServiceProfileForm";
 
 export function ServiceProfileDialog({
   profile,
@@ -28,10 +26,14 @@ export function ServiceProfileDialog({
   const [advanced, setAdvanced] = useState(false);
   return (
     <ModelServiceDialog
-      title={t(profile ? "api.editTitle" : "api.add")}
-      description={t("models.editorHelp")}
-      icon={<Plug size={21} />}
-      enabledCount={selectedModelIds(editor.form.models).length}
+      title={profile?.name || t(profile ? "api.editTitle" : "api.add")}
+      icon={
+        profile ? (
+          <ModelBrandIcon model={editor.form.providerId} size={24} />
+        ) : (
+          <Plug size={20} />
+        )
+      }
       busy={editor.busy}
       onClose={onClose}
       onSave={() => void editor.save()}

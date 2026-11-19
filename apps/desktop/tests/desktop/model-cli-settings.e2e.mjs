@@ -28,6 +28,32 @@ await writeFile(
     fixture,
 );
 await writeFile(join(bin, "codex.cmd"), '@"%~dp0\\codex.cjs" %*\r\n');
+await writeFile(
+  join(bin, "models.json"),
+  JSON.stringify([
+    {
+      model: "gpt-6.1-sol",
+      displayName: "GPT-6.1-Sol",
+      inputModalities: ["text", "image"],
+      supportedReasoningEfforts: ["low", "medium", "high"].map(
+        (reasoningEffort) => ({ reasoningEffort }),
+      ),
+      serviceTiers: [{ id: "priority", name: "Fast" }],
+    },
+    {
+      model: "gpt-6.1-terra",
+      displayName: "GPT-6.1-Terra",
+      inputModalities: ["text", "image"],
+      supportedReasoningEfforts: [{ reasoningEffort: "high" }],
+    },
+    {
+      model: "gpt-6-sol",
+      displayName: "GPT-6-Sol",
+      inputModalities: ["text"],
+      supportedReasoningEfforts: [{ reasoningEffort: "low" }],
+    },
+  ]),
+);
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
 config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
 const configFile = join(artifacts, "fixture.yml");
@@ -54,10 +80,10 @@ for (const key of Object.keys(env))
   if (key !== "PATH" && key.toLowerCase() === "path") delete env[key];
 const report = { artifacts, checks: [], screenshots: [], errors: [] };
 let app, page, nativePid;
-async function capture(name) {
+async function capture(name, target = page) {
   await page.waitForTimeout(500);
   const path = join(artifacts, `${name}.png`);
-  await page.screenshot({ path, animations: "disabled" });
+  await target.screenshot({ path, animations: "disabled" });
   report.screenshots.push(path);
 }
 async function openModels(zh) {
@@ -207,7 +233,10 @@ try {
   const engine = page.getByRole("combobox", { name: "默认执行引擎" }).first();
   await engine.click();
   await page.getByRole("option", { name: "Pi", exact: true }).click();
-  await capture("api-default-runtime");
+  await capture(
+    "api-default-runtime",
+    page.locator(".model-service-ui-dialog"),
+  );
   const modelRow = page.locator(
     ".service-model-list [data-model-id='deepseek-flash']",
   );
@@ -234,12 +263,34 @@ try {
     "Real settings contributor discovers and fills the fixture executable through process permission checks",
   );
   await page.getByRole("button", { name: "获取列表", exact: true }).click();
-  await expect(page.getByRole("switch", { name: /fixture/i })).toBeVisible();
+  await expect(
+    page.getByRole("switch", { name: "GPT-6.1-Sol", exact: true }),
+  ).toBeVisible();
   await advancedFields(true, false);
   const quota = page.locator(".model-quota");
   await expect(quota.locator("summary")).toContainText("75%");
-  await page.getByRole("switch", { name: /fixture/i }).check();
-  await capture("cli-shared-model-list");
+  await page.getByRole("switch", { name: "GPT-6.1-Sol", exact: true }).check();
+  const editorDialog = page.getByRole("dialog");
+  await expect(
+    editorDialog.getByRole("combobox", { name: "认证方式" }),
+  ).toHaveCount(0);
+  const capabilities = editorDialog.locator(
+    '[data-model-id="gpt-6.1-sol"] [role="img"][tabindex]',
+  );
+  await capabilities.focus();
+  await expect(page.getByRole("tooltip")).toContainText("低 / 中 / 高");
+  await expect(page.getByRole("tooltip")).toContainText("快速模式");
+  await expect(
+    editorDialog.locator(
+      '[data-model-id="gpt-6.1-terra"] [role="img"][tabindex]',
+    ),
+  ).not.toHaveAttribute("aria-label", /快速模式/);
+  await editorDialog.getByRole("textbox").first().focus();
+  await page.mouse.move(1, 1);
+  await capture(
+    "cli-shared-model-list",
+    page.locator(".model-service-ui-dialog"),
+  );
   await quota.locator("summary").click();
   await expect(page.locator(".model-quota-details")).toContainText("75%");
   await capture("chinese-light-connected");
@@ -279,7 +330,7 @@ try {
     globalThis.cliDiscoveryFault = undefined;
   });
   await scan(true);
-  await page.getByRole("switch", { name: /fixture/i }).check();
+  await page.getByRole("switch", { name: "GPT-6.1-Sol", exact: true }).check();
   await page.getByRole("button", { name: "保存服务", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await capture("chinese-light-list");
@@ -288,10 +339,10 @@ try {
   await expect(trigger).toContainText("deepseek-flash");
   await expect(menu.locator(".picker-group-quota")).toHaveText("周剩余 75%");
   await capture("composer-light-models");
-  const codex = menu.getByRole("button", { name: /^fixture$/i });
+  const codex = menu.getByRole("button", { name: /^gpt-6\.1-sol$/i });
   await codex.click();
   await expect(menu).toBeVisible();
-  await expect(trigger).toContainText("Fixture", { ignoreCase: true });
+  await expect(trigger).toContainText("GPT-6.1-Sol", { ignoreCase: true });
   await expect(trigger).toContainText("跟随 CLI");
   const fast = menu.getByRole("switch", { name: "快速模式" });
   await fast.click();
@@ -315,13 +366,14 @@ try {
   await capture("composer-dark-narrow-models");
   await codex.press("Enter");
   await expect(menu).toBeVisible();
-  await expect(trigger).toContainText("Fixture", { ignoreCase: true });
+  await expect(trigger).toContainText("GPT-6.1-Sol", { ignoreCase: true });
   report.checks.push(
     "The chat composer switches from DeepSeek to a Codex CLI model through the actual slot, then switches back and selects Codex again by keyboard in the narrow dark window",
   );
   await page.keyboard.press("Escape");
   await openModels(true);
   await openEditor(true, true);
+  await capture("cli-dark", page.locator(".model-service-ui-dialog"));
   await scan(true);
   await assertFits();
   await capture("chinese-dark-narrow");

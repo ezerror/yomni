@@ -28,16 +28,23 @@ export function ConnectionQuota({
   return (
     <details className="model-quota">
       <summary>
-        <ChevronRight aria-hidden size={14} />
         <strong>{t("models.accountQuota")}</strong>
         {current && (
-          <span>
-            {window.minutes === 10080
-              ? t("models.weekRemaining")
-              : t("models.remaining")}{" "}
-            {percent.format(window.remainingPercent / 100)}
-          </span>
+          <>
+            <span className="model-quota-meter" aria-hidden>
+              <i style={{ width: window.remainingPercent + "%" }} />
+            </span>
+            <span className="model-quota-amount">
+              {t(
+                window.minutes === 10080
+                  ? "models.weekRemaining"
+                  : "models.remaining",
+              )}{" "}
+              {percent.format(window.remainingPercent / 100)}
+            </span>
+          </>
         )}
+        <ChevronRight aria-hidden size={13} />
       </summary>
       <dl className="model-quota-details">
         {quota.windows.map((window, index) => (

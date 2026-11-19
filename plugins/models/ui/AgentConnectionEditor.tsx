@@ -9,13 +9,13 @@ import type {
 } from "@yomni/contracts";
 import { ModelServiceDialog } from "./ModelServiceDialog";
 import { ConnectionQuota } from "./ConnectionQuota";
-import { Switch } from "@yomni/ui/primitives";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { ConnectionModels } from "./ConnectionModels";
 import { ConnectionFields } from "./ConnectionFields";
 import { Terminal, RefreshCw, SlidersHorizontal } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import { Button } from "@yomni/ui/primitives";
-import { DialogSection, DialogNotice } from "@yomni/ui/dialog";
+import { Button, Switch } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
 
 export function AgentConnectionEditor({
   connection,
@@ -92,11 +92,33 @@ export function AgentConnectionEditor({
   }
   return (
     <ModelServiceDialog
-      title={t("connections.title")}
-      description={t("connections.description")}
-      icon={<Terminal size={21} />}
+      title={
+        form.id
+          ? form.name || descriptor?.name || t("connections.title")
+          : t("connections.title")
+      }
+      description={
+        form.id
+          ? [
+              descriptor?.name !== form.name ? descriptor?.name : undefined,
+              t(
+                form.authentication === "cli"
+                  ? "connections.cliAuth"
+                  : "connections.managedAuth",
+              ),
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : undefined
+      }
+      icon={
+        form.id && descriptor ? (
+          <ModelBrandIcon model={descriptor.providerId} size={24} />
+        ) : (
+          <Terminal size={20} />
+        )
+      }
       busy={busy}
-      enabledCount={form.models.length}
       onClose={onClose}
       onSave={() =>
         void perform(async () => {
@@ -105,9 +127,28 @@ export function AgentConnectionEditor({
         })
       }
     >
-      <DialogSection
-        title={t("models.connection")}
-        actions={
+      <section className="cli-connection" aria-label={t("models.connection")}>
+        <div className="cli-connection-toolbar">
+          {info ? (
+            <div
+              className="cli-identity"
+              role="status"
+              data-state={info.account.state}
+            >
+              <span className="cli-state">
+                {t(
+                  info.account.state === "connected"
+                    ? "connections.connected"
+                    : "connections.signInRequired",
+                )}
+              </span>
+              {info.account.label && (
+                <span className="cli-account-label">{info.account.label}</span>
+              )}
+            </div>
+          ) : (
+            <h3>{t("models.connection")}</h3>
+          )}
           <Button
             size="small"
             variant="quiet"
@@ -117,8 +158,7 @@ export function AgentConnectionEditor({
             <SlidersHorizontal size={14} />
             {t("models.advanced")}
           </Button>
-        }
-      >
+        </div>
         <ConnectionFields
           advanced={advanced}
           form={form}
@@ -170,30 +210,23 @@ export function AgentConnectionEditor({
             </Button>
           </div>
         )}
-        <div className="cli-account-status">
-          {info && (
-            <span role="status">
-              {t(
-                info.account.state === "connected"
-                  ? "connections.connected"
-                  : "connections.signInRequired",
-              )}{" "}
-              · {info.account.label}
-            </span>
-          )}
-          {info?.models.some((model) => model.supportsFastMode) && (
-            <Switch
-              showLabel
-              label={t("models.allowFast")}
-              checked={form.allowFastMode !== false}
-              onCheckedChange={(allowFastMode) =>
-                setForm((current) => ({ ...current, allowFastMode }))
-              }
-            />
-          )}
-        </div>
-      </DialogSection>
-      {info?.quota && <ConnectionQuota quota={info.quota} />}
+        {(info?.quota ||
+          info?.models.some((model) => model.supportsFastMode)) && (
+          <div className="cli-account-controls">
+            {info.quota && <ConnectionQuota quota={info.quota} />}
+            {info.models.some((model) => model.supportsFastMode) && (
+              <Switch
+                showLabel
+                label={t("models.allowFast")}
+                checked={form.allowFastMode !== false}
+                onCheckedChange={(allowFastMode) =>
+                  setForm((current) => ({ ...current, allowFastMode }))
+                }
+              />
+            )}
+          </div>
+        )}
+      </section>
       {error && <DialogNotice tone="error">{error}</DialogNotice>}
       <ConnectionModels
         key={form.adapterId}

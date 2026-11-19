@@ -93,22 +93,26 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       },
       rateLimitResetCredits: { availableCount: 3 },
     };
-  if (input.method === "model/list")
+  if (input.method === "model/list") {
+    const catalog = path.join(__dirname, "models.json");
     result = {
-      data: [
-        {
-          model: "fixture",
-          displayName: "Fixture",
-          inputModalities: ["text", "image"],
-          serviceTiers: [{ id: "priority", name: "Fast" }],
-          supportedReasoningEfforts: [
-            { reasoningEffort: "low" },
-            { reasoningEffort: "high" },
+      data: fs.existsSync(catalog)
+        ? JSON.parse(fs.readFileSync(catalog, "utf8"))
+        : [
+            {
+              model: "fixture",
+              displayName: "Fixture",
+              inputModalities: ["text", "image"],
+              serviceTiers: [{ id: "priority", name: "Fast" }],
+              supportedReasoningEfforts: [
+                { reasoningEffort: "low" },
+                { reasoningEffort: "high" },
+              ],
+            },
           ],
-        },
-      ],
       nextCursor: null,
     };
+  }
   if (input.method === "thread/start" || input.method === "thread/resume")
     result = { thread: { id: "fixture-thread", turns: [] } };
   if (input.method === "turn/start") result = { turn: { id: "fixture-turn" } };

@@ -75,6 +75,7 @@ export function ServiceModelRow({
       badges={
         form.purpose === "chat" ? (
           <ModelCapabilities
+            compact
             input={modelInputModalities(
               catalogModel,
               configuration?.supportsImages,

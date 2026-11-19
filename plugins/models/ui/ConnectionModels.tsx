@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { AgentModel } from "@yomni/contracts";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { ModelCapabilities } from "@yomni/ui/model-capabilities";
-import { ModelCard, ModelCardSection } from "@yomni/ui/model-card";
+import { ModelCard } from "@yomni/ui/model-card";
 import { ModelListEditor } from "./ModelListEditor";
 import { useModelCatalog } from "./useModelCatalog";
 
@@ -44,7 +44,7 @@ export function ConnectionModels({
       onAdd={manual ? onAdd : undefined}
       onChange={onChange}
       searchName={(id) => native.get(id)?.name ?? known.get(id)?.name ?? id}
-      row={(id, { enabled, expanded, onToggle, onExpand }) => {
+      row={(id, { enabled, onToggle }) => {
         const model = native.get(id);
         const fact = known.get(id);
         const name = model?.name || fact?.name || id;
@@ -57,18 +57,21 @@ export function ConnectionModels({
             key={id}
             id={id}
             title={name}
-            subtitle={name !== id ? id : ""}
+            subtitle={name.toLowerCase() !== id.toLowerCase() ? id : ""}
             density="compact"
-            icon={<ModelBrandIcon model={providerId || id} size={20} />}
+            icon={<ModelBrandIcon model={providerId || id} size={17} />}
             enabled={enabled}
             onEnabledChange={onToggle}
             disabled={busy}
-            expanded={expanded}
-            {...(levels.length || model?.supportsFastMode
-              ? { onExpandedChange: onExpand }
-              : {})}
             badges={
               <ModelCapabilities
+                compact
+                fastMode={model?.supportsFastMode}
+                reasoningLabels={levels.map((level) =>
+                  t("model.reasoning." + level.id, {
+                    defaultValue: level.label,
+                  }),
+                )}
                 input={
                   model?.images === undefined
                     ? fact?.input
@@ -85,23 +88,7 @@ export function ConnectionModels({
                 tools={fact?.tools}
               />
             }
-          >
-            <ModelCardSection title={t("models.runtimeCapabilities")}>
-              {levels.length > 0 && (
-                <p>
-                  {t("model.reasoning")} ·{" "}
-                  {levels
-                    .map((level) =>
-                      t("model.reasoning." + level.id, {
-                        defaultValue: level.label,
-                      }),
-                    )
-                    .join(" / ")}
-                </p>
-              )}
-              {model?.supportsFastMode && <p>{t("models.fastSupported")}</p>}
-            </ModelCardSection>
-          </ModelCard>
+          />
         );
       }}
     />

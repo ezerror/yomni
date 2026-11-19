@@ -25,62 +25,60 @@ export function ConnectionFields({
   const descriptor = adapters.find((a) => a.id === form.adapterId);
   return (
     <>
-      <Form columns={2}>
-        <FormItem label={t("connections.cliType")} labelTone="muted">
-          {" "}
-          <Select
-            label={t("connections.cliType")}
-            disabled={Boolean(form.id)}
-            value={form.adapterId}
-            options={adapters.map((a) => ({
-              value: a.id,
-              label: a.name,
-              icon: <ModelBrandIcon model={a.providerId} size={16} />,
-            }))}
-            onValueChange={(id) => {
-              const next = adapters.find((a) => a.id === id);
-              if (!next) return;
-              setForm({
-                ...form,
-                adapterId: id,
-                name: next.name,
-                executable: next.executable,
-                launchArgs: [],
-                authentication: "cli",
-                models: [],
-                availableModels: [],
-              });
-              onIdentityChange();
-            }}
-          />
-        </FormItem>
-        <FormItem label={t("connections.authentication")} labelTone="muted">
-          {" "}
-          <Select
-            label={t("connections.authentication")}
-            disabled={Boolean(form.id)}
-            value={form.authentication}
-            options={[
-              { value: "cli", label: t("connections.cliAuth") },
-              ...(descriptor?.capabilities.isolatedLogin
-                ? [
-                    {
-                      value: "isolated-cli",
-                      label: t("connections.managedAuth"),
-                    },
-                  ]
-                : []),
-            ]}
-            onValueChange={(v) =>
-              setForm({
-                ...form,
-                authentication: v as AgentConnectionInput["authentication"],
-              })
-            }
-          />
-        </FormItem>
-      </Form>
-      {(advanced || form.adapterId === "custom-acp") && (
+      {!form.id && (
+        <Form columns={2}>
+          <FormItem label={t("connections.cliType")} labelTone="muted">
+            <Select
+              label={t("connections.cliType")}
+              value={form.adapterId}
+              options={adapters.map((a) => ({
+                value: a.id,
+                label: a.name,
+                icon: <ModelBrandIcon model={a.providerId} size={16} />,
+              }))}
+              onValueChange={(id) => {
+                const next = adapters.find((a) => a.id === id);
+                if (!next) return;
+                setForm({
+                  ...form,
+                  adapterId: id,
+                  name: next.name,
+                  executable: next.executable,
+                  launchArgs: [],
+                  authentication: "cli",
+                  models: [],
+                  availableModels: [],
+                });
+                onIdentityChange();
+              }}
+            />
+          </FormItem>
+          <FormItem label={t("connections.authentication")} labelTone="muted">
+            <Select
+              label={t("connections.authentication")}
+              value={form.authentication}
+              options={[
+                { value: "cli", label: t("connections.cliAuth") },
+                ...(descriptor?.capabilities.isolatedLogin
+                  ? [
+                      {
+                        value: "isolated-cli",
+                        label: t("connections.managedAuth"),
+                      },
+                    ]
+                  : []),
+              ]}
+              onValueChange={(v) =>
+                setForm({
+                  ...form,
+                  authentication: v as AgentConnectionInput["authentication"],
+                })
+              }
+            />
+          </FormItem>
+        </Form>
+      )}
+      {(advanced || (!form.id && form.adapterId === "custom-acp")) && (
         <DialogInset>
           <Form columns={2}>
             <Input
