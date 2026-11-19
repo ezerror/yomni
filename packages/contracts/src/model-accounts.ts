@@ -41,28 +41,7 @@ export interface VendorAccount {
   readonly connected: boolean;
   readonly models: readonly VendorModel[];
   readonly selectedModelIds: readonly string[];
-  readonly defaultHarness?: string;
-  readonly modelConfigurations?: Readonly<
-    Record<string, import("./model-configuration").ModelConfiguration>
-  >;
-  readonly modelBudgets?: Readonly<
-    Record<string, import("./model-profiles").ModelRuntimeBudget>
-  >;
   readonly updatedAt: string;
-}
-
-/** Sparse account settings; record values replace the prior overrides. */
-export interface VendorAccountSettings {
-  readonly label?: string;
-  readonly enabled?: boolean;
-  readonly selectedModelIds?: readonly string[];
-  readonly defaultHarness?: string | null;
-  readonly modelConfigurations?: Readonly<
-    Record<string, import("./model-configuration").ModelConfiguration>
-  >;
-  readonly modelBudgets?: Readonly<
-    Record<string, import("./model-profiles").ModelRuntimeBudget>
-  >;
 }
 
 export interface VendorAccountProvider {

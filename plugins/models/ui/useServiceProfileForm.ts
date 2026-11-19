@@ -12,7 +12,6 @@ import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
 import { refreshedModelCandidates } from "./model-candidates";
 
 export interface ServiceProfileForm {
-  readonly defaultHarness: string;
   readonly purpose: "chat" | "embedding";
   readonly providerId: string;
   readonly headers: Readonly<Record<string, string>>;
@@ -29,7 +28,6 @@ export interface ServiceProfileForm {
   readonly manualModels: readonly string[];
 }
 const initialForm: ServiceProfileForm = {
-  defaultHarness: "",
   purpose: "chat",
   providerId: "openai",
   headers: {},
@@ -64,7 +62,6 @@ export function useServiceProfileForm(
   const [form, setForm] = useState<ServiceProfileForm>(() =>
     profile
       ? {
-          defaultHarness: profile.defaultHarness ?? "",
           purpose: profile.purpose ?? "chat",
           providerId: profile.providerId ?? "custom",
           headers: profile.headers ?? {},
@@ -92,22 +89,6 @@ export function useServiceProfileForm(
         }
       : { ...initialForm, purpose },
   );
-  const [harnesses, setHarnesses] = useState<
-    readonly import("@yomni/contracts/model-profiles").AgentHarnessOption[]
-  >(profile?.harnesses ?? []);
-  useEffect(() => {
-    if (purpose !== "chat") return;
-    let active = true;
-    void services.models
-      .harnesses()
-      .then((items) => {
-        if (active) setHarnesses(items);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [services.models, purpose]);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [status, setStatus] = useState("");
@@ -194,7 +175,6 @@ export function useServiceProfileForm(
         );
       await services.models.save({
         ...form,
-        defaultHarness: form.defaultHarness || null,
         modelConfigurations: selected(form.modelConfigurations),
         modelBudgets: selected(form.modelBudgets),
         contextInputBudget: Number(form.contextInputBudget),
@@ -244,7 +224,6 @@ export function useServiceProfileForm(
     });
   return {
     dirty,
-    harnesses,
     form,
     update,
     presetId: form.providerId,

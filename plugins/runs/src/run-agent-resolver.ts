@@ -169,12 +169,9 @@ export class RunAgentResolver {
     const executor = delegate?.executor ?? this.executor;
     const modeInstructions = () =>
       executionModeInstructions(input.executionMode);
-    const harness =
-      input.selection.harness ??
-      profile.modelConfigurations?.[input.selection.model]?.defaultHarness ??
-      profile.defaultHarness;
-    const createAgent: AgentRuntimeFactory = harness
-      ? (dependencies) => this.createAgent(dependencies, harness)
+    const createAgent: AgentRuntimeFactory = input.selection.harness
+      ? (dependencies) =>
+          this.createAgent(dependencies, input.selection.harness)
       : this.createAgent;
     return createAgent({
       externalToolsAllowed: !delegate,

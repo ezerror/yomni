@@ -1,15 +1,18 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SlidersHorizontal, Plug, ArrowLeft } from "@yomni/ui/icons";
+import { SlidersHorizontal, Plug, Check } from "@yomni/ui/icons";
 import { Button } from "@yomni/ui/primitives";
-import { DialogNotice, DialogSection } from "@yomni/ui/dialog";
+import { Dialog, DialogNotice, DialogSection } from "@yomni/ui/dialog";
 import type { ModelProfile } from "@yomni/contracts";
-import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
-import { ServiceModelDetail } from "./ServiceModelDetail";
-import { ServiceModelsEditor } from "./ServiceModelsEditor";
-import { ModelServiceDialog } from "./ModelServiceDialog";
+import {
+  ServiceModelsEditor,
+  preserveModelInputEscape,
+} from "./ServiceModelsEditor";
 import { ServiceProfileFields } from "./ServiceProfileFields";
-import { useServiceProfileForm } from "./useServiceProfileForm";
+import {
+  selectedModelIds,
+  useServiceProfileForm,
+} from "./useServiceProfileForm";
 
 export function ServiceProfileDialog({
   profile,
@@ -25,68 +28,65 @@ export function ServiceProfileDialog({
   const { t } = useTranslation("core");
   const editor = useServiceProfileForm(profile, onSaved, purpose);
   const [advanced, setAdvanced] = useState(false);
-  const [model, setModel] = useState("");
   return (
-    <ModelServiceDialog
-      viewKey={model}
-      className={`yomni-dialog-editor model-profile-editor ${model ? "model-profile-detail" : ""}`}
-      title={
-        model
-          ? editor.form.modelConfigurations[model]?.alias || model
-          : profile?.name || t(profile ? "api.editTitle" : "api.add")
-      }
-      description={model ? profile?.name || editor.form.providerId : undefined}
+    <Dialog
+      open
+      onEscapeKeyDown={preserveModelInputEscape}
+      onOpenChange={(open) => {
+        if (!open && !editor.busy) onClose();
+      }}
+      size="wide"
+      className="model-service-ui-dialog"
+      icon={<Plug size={21} />}
+      title={t(profile ? "api.editTitle" : "api.add")}
+      description={t("models.editorHelp")}
       footerStart={
-        model ? (
-          <Button
-            variant="quiet"
-            disabled={editor.busy}
-            onClick={() => setModel("")}
-          >
-            <ArrowLeft size={14} />
-            {t("models.backToService")}
-          </Button>
-        ) : undefined
+        <span className="service-selection-count">
+          <Check size={14} />
+          {t("models.enabledCount", {
+            count: selectedModelIds(editor.form.models).length,
+          })}
+        </span>
       }
-      icon={
-        profile ? (
-          <ModelBrandIcon model={editor.form.providerId} size={24} />
-        ) : (
-          <Plug size={20} />
-        )
-      }
-      busy={editor.busy}
-      onClose={onClose}
-      onSave={() => void editor.save()}
-    >
-      {model ? (
-        <ServiceModelDetail key={model} id={model} editor={editor} />
-      ) : (
+      footer={
         <>
-          <DialogSection
-            title={t("models.connection")}
-            actions={
-              <Button
-                variant="quiet"
-                size="small"
-                aria-expanded={advanced}
-                onClick={() => setAdvanced(!advanced)}
-              >
-                <SlidersHorizontal size={14} />
-                {t("models.advanced")}
-              </Button>
-            }
+          <Button variant="quiet" disabled={editor.busy} onClick={onClose}>
+            {t("settings.cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={editor.busy}
+            onClick={() => void editor.save()}
           >
-            <ServiceProfileFields editor={editor} advanced={advanced} />
-          </DialogSection>
-          <ServiceModelsEditor editor={editor} onConfigure={setModel} />
+            {t("models.saveService")}
+          </Button>
         </>
-      )}
-      {editor.status && (
-        <DialogNotice tone={editor.error ? "error" : "default"}>
-          {editor.status}
-        </DialogNotice>
-      )}
-    </ModelServiceDialog>
+      }
+    >
+      <fieldset className="model-service-editor-fields" disabled={editor.busy}>
+        <DialogSection
+          title={t("models.connection")}
+          actions={
+            <Button
+              variant="quiet"
+              size="small"
+              aria-expanded={advanced}
+              onClick={() => setAdvanced(!advanced)}
+            >
+              <SlidersHorizontal size={14} />
+              {t("models.advanced")}
+            </Button>
+          }
+        >
+          <ServiceProfileFields editor={editor} advanced={advanced} />
+        </DialogSection>
+        {editor.status && (
+          <DialogNotice tone={editor.error ? "error" : "default"}>
+            {editor.status}
+          </DialogNotice>
+        )}
+        <ServiceModelsEditor editor={editor} />
+      </fieldset>
+    </Dialog>
   );
 }

@@ -38,12 +38,6 @@ export function ModelMenu({
     {},
   );
   const profile = profiles.find((item) => item.id === selection.profileId);
-  const defaultHarness =
-    profile?.modelConfigurations?.[selection.model]?.defaultHarness ??
-    profile?.defaultHarness;
-  const defaultEngine = profile?.harnesses?.find(
-    (option) => option.id === defaultHarness,
-  )?.name;
   const isCli = profile?.connection?.kind === "agent";
   const nativeModel = nativeCache[`${selection.profileId}/${selection.model}`];
   const currentCapabilities = modelPickerCapabilities(
@@ -81,8 +75,6 @@ export function ModelMenu({
         id: `${item.id}/${model}`,
         label: modelLabel(item, model),
         provider: item.name,
-        sourceId: item.id,
-        quota: item.quota,
         icon: <ModelBrandIcon model={model} size={16} />,
         providerBrand: item.providerId ?? item.name,
         capabilities: modelPickerCapabilities(
@@ -114,9 +106,7 @@ export function ModelMenu({
           : [
               {
                 value: "",
-                label: defaultEngine
-                  ? t("models.followEngine", { engine: defaultEngine })
-                  : t("models.systemDefault"),
+                label: i18n.language.startsWith("zh") ? "默认" : "Default",
               },
               ...(profile?.harnesses ?? []).map((item) => ({
                 value: item.id,

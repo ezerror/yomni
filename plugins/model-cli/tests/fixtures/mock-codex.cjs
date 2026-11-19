@@ -76,43 +76,22 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       authUrl: "https://auth.openai.com/fixture",
       loginId: "fixture-login",
     };
-  if (input.method === "account/rateLimits/read")
+  if (input.method === "model/list")
     result = {
-      rateLimits: {
-        primary: {
-          usedPercent: 58,
-          windowDurationMins: 300,
-          resetsAt: Math.floor(Date.now() / 1000) + 18000,
-        },
-        secondary: {
-          usedPercent: 25,
-          windowDurationMins: 10080,
-          resetsAt: Math.floor(Date.now() / 1000) + 345600,
-        },
-        credits: { balance: "0.00", unlimited: false },
-      },
-      rateLimitResetCredits: { availableCount: 3 },
-    };
-  if (input.method === "model/list") {
-    const catalog = path.join(__dirname, "models.json");
-    result = {
-      data: fs.existsSync(catalog)
-        ? JSON.parse(fs.readFileSync(catalog, "utf8"))
-        : [
-            {
-              model: "fixture",
-              displayName: "Fixture",
-              inputModalities: ["text", "image"],
-              serviceTiers: [{ id: "priority", name: "Fast" }],
-              supportedReasoningEfforts: [
-                { reasoningEffort: "low" },
-                { reasoningEffort: "high" },
-              ],
-            },
+      data: [
+        {
+          model: "fixture",
+          displayName: "Fixture",
+          inputModalities: ["text", "image"],
+          serviceTiers: [{ id: "priority", name: "Fast" }],
+          supportedReasoningEfforts: [
+            { reasoningEffort: "low" },
+            { reasoningEffort: "high" },
           ],
+        },
+      ],
       nextCursor: null,
     };
-  }
   if (input.method === "thread/start" || input.method === "thread/resume")
     result = { thread: { id: "fixture-thread", turns: [] } };
   if (input.method === "turn/start") result = { turn: { id: "fixture-turn" } };

@@ -7,15 +7,12 @@ import type {
   ConnectionAdapterDescriptor,
   ConnectionInspection,
 } from "@yomni/contracts";
-import { ModelServiceDialog } from "./ModelServiceDialog";
-import { ConnectionQuota } from "./ConnectionQuota";
-import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { ConnectionModels } from "./ConnectionModels";
 import { ConnectionFields } from "./ConnectionFields";
-import { Terminal, RefreshCw, SlidersHorizontal } from "@yomni/ui/icons";
+import { Terminal, RefreshCw } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import { Button, Switch } from "@yomni/ui/primitives";
-import { DialogNotice } from "@yomni/ui/dialog";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog, DialogInset, DialogNotice } from "@yomni/ui/dialog";
 
 export function AgentConnectionEditor({
   connection,
@@ -42,10 +39,7 @@ export function AgentConnectionEditor({
     readonly ConnectionAdapterDescriptor[]
   >([]);
   const descriptor = adapters.find((a) => a.id === form.adapterId);
-  const [info, setInfo] = useState<ConnectionInspection | null>(
-    connection?.inspection ?? null,
-  );
-  const [advanced, setAdvanced] = useState(false);
+  const [info, setInfo] = useState<ConnectionInspection | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -91,171 +85,129 @@ export function AgentConnectionEditor({
     await onSaved();
   }
   return (
-    <ModelServiceDialog
-      title={
-        form.id
-          ? form.name || descriptor?.name || t("connections.title")
-          : t("connections.title")
+    <Dialog
+      open
+      className="model-service-dialog"
+      size="wide"
+      icon={<Terminal size={20} />}
+      title={t("connections.title")}
+      description={t("connections.description")}
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+      footerStart={
+        <span className="muted">{t("connections.runtimeHint")}</span>
       }
-      description={
-        form.id
-          ? [
-              descriptor?.name !== form.name ? descriptor?.name : undefined,
-              t(
-                form.authentication === "cli"
-                  ? "connections.cliAuth"
-                  : "connections.managedAuth",
-              ),
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : undefined
-      }
-      icon={
-        form.id && descriptor ? (
-          <ModelBrandIcon model={descriptor.providerId} size={24} />
-        ) : (
-          <Terminal size={20} />
-        )
-      }
-      busy={busy}
-      onClose={onClose}
-      onSave={() =>
-        void perform(async () => {
-          await persist();
-          onClose();
-        })
+      footer={
+        <Button
+          variant="primary"
+          disabled={busy}
+          onClick={() =>
+            void perform(async () => {
+              await persist();
+              onClose();
+            })
+          }
+        >
+          {t("models.saveService")}
+        </Button>
       }
     >
-      <section className="cli-connection" aria-label={t("models.connection")}>
-        <div className="cli-connection-toolbar">
-          {info ? (
-            <div
-              className="cli-identity"
-              role="status"
-              data-state={info.account.state}
-            >
-              <span className="cli-state">
-                {t(
-                  info.account.state === "connected"
-                    ? "connections.connected"
-                    : "connections.signInRequired",
-                )}
-              </span>
-              {info.account.label && (
-                <span className="cli-account-label">{info.account.label}</span>
-              )}
-            </div>
-          ) : (
-            <h3>{t("models.connection")}</h3>
-          )}
-          <Button
-            size="small"
-            variant="quiet"
-            aria-expanded={advanced}
-            onClick={() => setAdvanced(!advanced)}
-          >
-            <SlidersHorizontal size={14} />
-            {t("models.advanced")}
-          </Button>
-        </div>
-        <ConnectionFields
-          advanced={advanced}
-          form={form}
-          setForm={setForm}
-          adapters={adapters}
-          onIdentityChange={() => setInfo(null)}
-        />
-        {!descriptor?.capabilities.modelDiscovery && (
+      <fieldset className="service-dialog-body" disabled={busy}>
+        <DialogInset className="service-connection-card">
+          <ConnectionFields
+            form={form}
+            setForm={setForm}
+            adapters={adapters}
+            onIdentityChange={() => setInfo(null)}
+          />
+          <p className="settings-description">
+            {t(
+              form.authentication === "cli"
+                ? "connections.cliHint"
+                : "connections.managedHint",
+            )}
+          </p>
           <Button variant="outline" onClick={() => void perform(inspect)}>
             <RefreshCw size={14} />
-            {t("connections.inspectOnly")}
-          </Button>
-        )}
-        {form.authentication === "isolated-cli" && (
-          <div className="service-header-tools">
-            <Button
-              variant="outline"
-              onClick={() =>
-                void perform(async () => {
-                  const saved = await persist();
-                  await services.connections.login(saved.id);
-                })
-              }
-            >
-              {t("connections.login")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!form.id}
-              onClick={() =>
-                void perform(async () => {
-                  await services.connections.cancelLogin(form.id!);
-                })
-              }
-            >
-              {t("connections.cancelLogin")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!form.id}
-              onClick={() =>
-                void perform(async () => {
-                  await services.connections.logout(form.id!);
-                  await inspect();
-                })
-              }
-            >
-              {t("connections.logout")}
-            </Button>
-          </div>
-        )}
-        {(info?.quota ||
-          info?.models.some((model) => model.supportsFastMode)) && (
-          <div className="cli-account-controls">
-            {info.quota && <ConnectionQuota quota={info.quota} />}
-            {info.models.some((model) => model.supportsFastMode) && (
-              <Switch
-                showLabel
-                label={t("models.allowFast")}
-                checked={form.allowFastMode !== false}
-                onCheckedChange={(allowFastMode) =>
-                  setForm((current) => ({ ...current, allowFastMode }))
-                }
-              />
+            {t(
+              descriptor?.capabilities.modelDiscovery
+                ? "connections.inspect"
+                : "connections.inspectOnly",
             )}
-          </div>
+          </Button>
+          {form.authentication === "isolated-cli" && (
+            <div className="service-header-tools">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void perform(async () => {
+                    const saved = await persist();
+                    await services.connections.login(saved.id);
+                  })
+                }
+              >
+                {t("connections.login")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!form.id}
+                onClick={() =>
+                  void perform(async () => {
+                    await services.connections.cancelLogin(form.id!);
+                  })
+                }
+              >
+                {t("connections.cancelLogin")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!form.id}
+                onClick={() =>
+                  void perform(async () => {
+                    await services.connections.logout(form.id!);
+                    await inspect();
+                  })
+                }
+              >
+                {t("connections.logout")}
+              </Button>
+            </div>
+          )}
+          {info && (
+            <p role="status">
+              {t(
+                info.account.state === "connected"
+                  ? "connections.connected"
+                  : "connections.signInRequired",
+              )}{" "}
+              · {info.account.label}
+            </p>
+          )}
+        </DialogInset>
+        {error && <DialogNotice tone="error">{error}</DialogNotice>}
+        <ConnectionModels
+          key={form.adapterId}
+          models={info?.models ?? []}
+          available={form.availableModels ?? []}
+          onAdd={(id) =>
+            setForm({
+              ...form,
+              availableModels: [
+                ...new Set([...(form.availableModels ?? []), id]),
+              ],
+            })
+          }
+          selected={form.models}
+          manual={descriptor?.capabilities.manualModels ?? false}
+          onChange={(models) => setForm({ ...form, models })}
+        />
+        {descriptor && !descriptor.capabilities.approvals && (
+          <p className="settings-description">
+            {t("connections.externalPermissions")}
+          </p>
         )}
-      </section>
-      {error && <DialogNotice tone="error">{error}</DialogNotice>}
-      <ConnectionModels
-        key={form.adapterId}
-        models={info?.models ?? []}
-        available={form.availableModels ?? []}
-        onAdd={(id) =>
-          setForm((current) => ({
-            ...current,
-            availableModels: [
-              ...new Set([...(current.availableModels ?? []), id]),
-            ],
-          }))
-        }
-        selected={form.models}
-        providerId={descriptor?.providerId}
-        busy={busy}
-        onFetch={
-          descriptor?.capabilities.modelDiscovery
-            ? () => void perform(inspect)
-            : undefined
-        }
-        manual={descriptor?.capabilities.manualModels ?? false}
-        onChange={(models) => setForm((current) => ({ ...current, models }))}
-      />
-      {descriptor && !descriptor.capabilities.approvals && (
-        <p className="settings-description">
-          {t("connections.externalPermissions")}
-        </p>
-      )}
-    </ModelServiceDialog>
+      </fieldset>
+    </Dialog>
   );
 }

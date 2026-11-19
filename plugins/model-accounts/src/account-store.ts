@@ -61,16 +61,7 @@ export class AccountStore {
   async update(
     id: string,
     patch: Partial<
-      Pick<
-        StoredAccount,
-        | "models"
-        | "selectedModelIds"
-        | "enabled"
-        | "label"
-        | "modelConfigurations"
-        | "modelBudgets"
-        | "defaultHarness"
-      >
+      Pick<StoredAccount, "models" | "selectedModelIds" | "enabled" | "label">
     >,
   ): Promise<VendorAccount> {
     return this.mutate(async (rows) => {
@@ -81,7 +72,6 @@ export class AccountStore {
         ...patch,
         updatedAt: new Date().toISOString(),
       };
-      if (updated.defaultHarness === "") delete updated.defaultHarness;
       await writeJson(
         this.path,
         rows.map((row) => (row.id === id ? updated : row)),

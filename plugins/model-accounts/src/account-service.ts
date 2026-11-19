@@ -6,7 +6,6 @@ import type {
 } from "@earendil-works/pi-ai";
 import type {
   VendorAccount,
-  VendorAccountSettings,
   VendorAccountProvider,
   VendorLoginEvent,
   VendorModel,
@@ -222,9 +221,6 @@ export class AccountService {
             ),
           }
         : {}),
-      ...(account.defaultHarness
-        ? { defaultHarness: account.defaultHarness }
-        : {}),
       id: account.id,
       name: account.label,
       providerId: account.vendorId,
@@ -249,7 +245,6 @@ export class AccountService {
             ...(model.maxTokens > 0
               ? { maxOutputTokens: model.maxTokens }
               : {}),
-            ...account.modelBudgets?.[model.id],
           },
         ]),
       ),
@@ -261,7 +256,6 @@ export class AccountService {
             ...(model.supportsImages === undefined
               ? {}
               : { supportsImages: model.supportsImages }),
-            ...account.modelConfigurations?.[model.id],
           },
         ]),
       ),
@@ -296,35 +290,11 @@ export class AccountService {
     if (!model)
       throw new Error("Refresh the account model list before trying again");
     active.throwIfAborted();
-    const config = account.modelConfigurations?.[modelId];
-    const budget = account.modelBudgets?.[modelId];
-    const configured = {
-      ...model,
-      ...(config?.supportsImages === undefined
-        ? {}
-        : {
-            input: config.supportsImages
-              ? (["text", "image"] as ("text" | "image")[])
-              : (["text"] as ("text" | "image")[]),
-          }),
-      ...(budget?.contextWindowTokens === undefined
-        ? {}
-        : { contextWindow: budget.contextWindowTokens }),
-      ...(budget?.maxOutputTokens === undefined
-        ? {}
-        : { maxTokens: budget.maxOutputTokens }),
-    };
-    const adapter = new PiModelAdapter(models, configured, reasoning);
+    const adapter = new PiModelAdapter(models, model, reasoning);
     return {
       async *stream(request) {
-        const cap = budget?.maxOutputTokens;
         yield* adapter.stream({
           ...request,
-          ...(cap === undefined
-            ? {}
-            : {
-                maxOutputTokens: Math.min(request.maxOutputTokens ?? cap, cap),
-              }),
           signal: AbortSignal.any([request.signal, active]),
         });
       },
@@ -387,39 +357,6 @@ export class AccountService {
       models: available,
       selectedModelIds,
     });
-  }
-  async configure(
-    accountId: string,
-    settings: VendorAccountSettings,
-  ): Promise<VendorAccount> {
-    const account = (await this.store.list()).find(
-      (item) => item.id === accountId,
-    );
-    if (!account) throw new Error("Model account not found");
-    const available = new Set(account.models.map((model) => model.id));
-    const configured = [
-      ...Object.keys(settings.modelConfigurations ?? {}),
-      ...Object.keys(settings.modelBudgets ?? {}),
-    ];
-    if (
-      configured.some((id) => !available.has(id)) ||
-      settings.selectedModelIds?.some((id) => !available.has(id))
-    )
-      throw new Error("The model does not belong to this account");
-    const { defaultHarness, ...rest } = settings;
-    const patch = {
-      ...Object.fromEntries(
-        Object.entries(rest).filter(([, value]) => value !== undefined),
-      ),
-      ...(defaultHarness === undefined
-        ? {}
-        : { defaultHarness: defaultHarness ?? "" }),
-      ...(settings.selectedModelIds
-        ? { selectedModelIds: [...new Set(settings.selectedModelIds)] }
-        : {}),
-    };
-    this.revoke(accountId);
-    return this.store.update(accountId, patch);
   }
   async setModels(
     accountId: string,

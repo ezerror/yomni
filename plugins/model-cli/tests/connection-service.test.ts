@@ -20,11 +20,7 @@ it("separates CLI account ownership, persists model capabilities and isolates ma
           methods.push(method);
           if (method === "account/read")
             return {
-              account: {
-                type: "chatgpt",
-                email: "fixture@example.test",
-                planType: "pro",
-              },
+              account: { type: "chatgpt", email: "fixture@example.test" },
               requiresOpenaiAuth: true,
             } as T;
           if (method === "model/list")
@@ -65,35 +61,7 @@ it("separates CLI account ownership, persists model capabilities and isolates ma
       models: ["fixture"],
       enabled: true,
     });
-    const inspection = await service.inspect(cli.id);
-    expect(inspection.account.plan).toBe("pro");
-    expect(inspection.account.product).toBe("ChatGPT");
-    await service.save({
-      ...cli,
-      subscription: {
-        enabled: true,
-        models: [],
-        defaultHarness: "example.runtime",
-        modelConfigurations: {
-          fixture: {
-            alias: "My fixture",
-            supportsImages: false,
-            defaultReasoningEffort: "high",
-          },
-        },
-        modelBudgets: { fixture: { maxOutputTokens: 321 } },
-      },
-    });
-    const subscription = (await service.subscriptionProfiles())[0]!;
-    expect(subscription.models).toEqual([]);
-    expect(subscription.availableModels).toEqual(["fixture"]);
-    expect(subscription.defaultHarness).toBe("example.runtime");
-    expect(subscription.modelConfigurations?.fixture).toMatchObject({
-      alias: "My fixture",
-      supportsImages: false,
-      defaultReasoningEffort: "high",
-    });
-    expect(subscription.modelBudgets?.fixture?.maxOutputTokens).toBe(321);
+    await service.inspect(cli.id);
     expect(homes[0]).toBeUndefined();
     await expect(service.logout(cli.id)).rejects.toThrow("externally");
     expect(methods).not.toContain("account/logout");
@@ -116,9 +84,7 @@ it("separates CLI account ownership, persists model capabilities and isolates ma
     expect(profiles[0]?.modelConfigurations?.fixture?.reasoningEfforts).toEqual(
       ["low", "high"],
     );
-    expect(profiles[0]?.modelConfigurations?.fixture?.supportsFastMode).toBe(
-      true,
-    );
+    expect(profiles[0]?.modelConfigurations?.fixture?.supportsFastMode).toBe(true);
     expect(JSON.stringify(profiles)).not.toContain("accessToken");
     await expect(
       store.save({ ...cli, authentication: "isolated-cli" }),

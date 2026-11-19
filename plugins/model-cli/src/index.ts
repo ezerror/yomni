@@ -1,4 +1,3 @@
-import { modelInferenceService } from "@yomni/model-transport";
 import type {
   PluginModule,
   PluginPermissionDefinition,
@@ -20,9 +19,6 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
-      [`${host.pluginId}.inference`]: modelInferenceService((input, context) =>
-        owner.inference(input, context),
-      ),
       [`${host.pluginId}.catalog`]: {
         ...MODEL_CLI_CATALOG_CONTRACT,
         methods: Object.fromEntries(
@@ -61,10 +57,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...MODEL_CLI_RUNTIME_CONTRACT,
         methods: {
           run: {
-            requiredPermissions: [
-              "yomni.models.generate",
-              "yomni.process.spawn",
-            ],
+            requiredPermissions: ["yomni.models.generate", "yomni.process.spawn"],
             call: async () => {
               throw new Error("Use the native CLI event stream");
             },
@@ -80,10 +73,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             call: (_input, context) => owner.taskList(context),
           },
           run: {
-            requiredPermissions: [
-              "yomni.models.generate",
-              "yomni.process.spawn",
-            ],
+            requiredPermissions: ["yomni.models.generate", "yomni.process.spawn"],
             call: (input, context) => owner.task(input, context),
           },
         },

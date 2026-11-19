@@ -9,7 +9,6 @@ import type { ModelProtocol } from "@yomni/contracts";
 import { Button, Input, Select, ToggleRow } from "@yomni/ui/primitives";
 import { DialogInset } from "@yomni/ui/dialog";
 import { Form, FormItem } from "@yomni/ui/settings";
-import { HarnessField } from "./HarnessField";
 import { ServiceHeadersEditor } from "./ServiceHeadersEditor";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import type { useServiceProfileForm } from "./useServiceProfileForm";
@@ -19,13 +18,11 @@ export function ServiceProfileFields({
   advanced,
   localMode = false,
   onServiceChange,
-  lockProvider = false,
 }: {
   editor: ReturnType<typeof useServiceProfileForm>;
   advanced: boolean;
   localMode?: boolean;
   onServiceChange?: (value: string) => void;
-  lockProvider?: boolean;
 }) {
   const { t } = useTranslation("core");
   const { form, update } = editor;
@@ -58,20 +55,17 @@ export function ServiceProfileFields({
     <>
       <Form columns={localMode ? 1 : 2}>
         <FormItem label={t("models.service")} labelTone="muted">
-          <div className="service-provider-control">
-            <Select
-              label={t("models.service")}
-              disabled={lockProvider}
-              value={localMode ? "onnx" : form.providerId}
-              options={options}
-              onValueChange={onServiceChange ?? editor.applyPreset}
-            />
-            {!localMode && (
-              <small className="service-endpoint">
-                {form.baseUrl || t("models.setEndpoint")}
-              </small>
-            )}
-          </div>
+          <Select
+            label={t("models.service")}
+            value={localMode ? "onnx" : form.providerId}
+            options={options}
+            onValueChange={onServiceChange ?? editor.applyPreset}
+          />
+          {!localMode && (
+            <small className="service-endpoint">
+              {form.baseUrl || t("models.setEndpoint")}
+            </small>
+          )}
         </FormItem>
         {!localMode && (
           <FormItem label={t("settings.apiKey")} labelTone="muted">
@@ -97,13 +91,6 @@ export function ServiceProfileFields({
               }
             />
           </FormItem>
-        )}
-        {form.purpose === "chat" && (
-          <HarnessField
-            options={editor.harnesses}
-            value={form.defaultHarness}
-            onChange={(id) => update("defaultHarness", id)}
-          />
         )}
       </Form>
       {!localMode && (advanced || form.providerId === "custom") && (

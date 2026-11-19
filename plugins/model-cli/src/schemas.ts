@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { modelConfiguration, modelBudget } from "./model-settings-schema";
 export const identifier = z.string().uuid();
 export const connectionInput = z.object({
   id: identifier.optional(),
@@ -16,17 +15,6 @@ export const connectionInput = z.object({
     .max(32)
     .optional(),
   authentication: z.enum(["cli", "isolated-cli"]),
-  allowFastMode: z.boolean().optional(),
-  subscription: z
-    .object({
-      enabled: z.boolean(),
-      defaultHarness: z.string().trim().min(1).max(200).optional(),
-      modelConfigurations: z.record(modelConfiguration).optional(),
-      modelBudgets: z.record(modelBudget).optional(),
-      models: z.array(z.string().min(1).max(200)).max(500),
-    })
-    .strict()
-    .optional(),
   enabled: z.boolean(),
   models: z.array(z.string().min(1).max(200)).max(500),
   availableModels: z.array(z.string().min(1).max(200)).max(1000).optional(),

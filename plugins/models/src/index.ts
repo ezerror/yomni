@@ -140,10 +140,6 @@ export const activate: PluginModule["activate"] = async (host) => {
       "yomni.models.profiles": {
         ...MODEL_PROFILES_CONTRACT,
         methods: {
-          harnesses: method(READ, async (input) => {
-            schema.empty.parse(input);
-            return availableHarnesses(host);
-          }),
           conversationOptions: method(READ, async (input) => {
             schema.empty.parse(input);
             return owner.conversationOptions();

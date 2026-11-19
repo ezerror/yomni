@@ -1,10 +1,8 @@
+import { useState } from "react";
+import { Plus } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { AgentModel } from "@yomni/contracts";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
-import { ModelCapabilities } from "@yomni/ui/model-capabilities";
-import { ModelCard } from "@yomni/ui/model-card";
-import { ModelListEditor } from "./ModelListEditor";
-import { useModelCatalog } from "./useModelCatalog";
 
 export function ConnectionModels({
   models,
@@ -13,9 +11,6 @@ export function ConnectionModels({
   onChange,
   available,
   onAdd,
-  onFetch,
-  busy,
-  providerId,
 }: {
   models: readonly AgentModel[];
   selected: readonly string[];
@@ -23,74 +18,82 @@ export function ConnectionModels({
   available: readonly string[];
   onAdd(id: string): void;
   onChange(models: string[]): void;
-  onFetch?: (() => void) | undefined;
-  busy: boolean;
-  providerId?: string | undefined;
 }) {
   const { t } = useTranslation("core");
-  const { catalog } = useModelCatalog(true);
-  const native = new Map(models.map((model) => [model.id, model]));
-  const known = new Map(
-    catalog?.models
-      .filter((model) => model.providerId === providerId)
-      .map((model) => [model.id, model]),
-  );
+  const [draft, setDraft] = useState("");
+  const [adding, setAdding] = useState(false);
+  const options = new Map(models.map((m) => [m.id, m.name]));
+  for (const id of [...selected, ...available])
+    if (!options.has(id)) options.set(id, id);
+  function add() {
+    const id = draft.trim();
+    if (!id) return;
+    onAdd(id);
+    setDraft("");
+  }
   return (
-    <ModelListEditor
-      models={selected}
-      available={[...available, ...native.keys()]}
-      busy={busy}
-      onFetch={onFetch}
-      onAdd={manual ? onAdd : undefined}
-      onChange={onChange}
-      searchName={(id) => native.get(id)?.name ?? known.get(id)?.name ?? id}
-      row={(id, { enabled, onToggle }) => {
-        const model = native.get(id);
-        const fact = known.get(id);
-        const name = model?.name || fact?.name || id;
-        const levels =
-          model?.reasoningOptions ??
-          model?.reasoningEfforts.map((id) => ({ id, label: id })) ??
-          [];
-        return (
-          <ModelCard
-            key={id}
-            id={id}
-            title={name}
-            subtitle={name.toLowerCase() !== id.toLowerCase() ? id : ""}
-            density="compact"
-            icon={<ModelBrandIcon model={providerId || id} size={17} />}
-            enabled={enabled}
-            onEnabledChange={onToggle}
-            disabled={busy}
-            badges={
-              <ModelCapabilities
-                compact
-                fastMode={model?.supportsFastMode}
-                reasoningLabels={levels.map((level) =>
-                  t("model.reasoning." + level.id, {
-                    defaultValue: level.label,
-                  }),
-                )}
-                input={
-                  model?.images === undefined
-                    ? fact?.input
-                    : model.images
-                      ? ["text", "image"]
-                      : ["text"]
-                }
-                reasoning={
-                  model
-                    ? levels.some((option) => option.id !== "none")
-                    : fact?.reasoning
-                }
-                contextWindow={fact?.contextWindow}
-                tools={fact?.tools}
-              />
+    <section>
+      <header className="service-section-heading">
+        <h3>{t("api.models")}</h3>
+        {manual && (
+          <button
+            type="button"
+            aria-expanded={adding}
+            onClick={() => setAdding((value) => !value)}
+          >
+            <Plus size={14} />
+            {t("models.addModel")}
+          </button>
+        )}
+      </header>
+      <p className="settings-description">
+        {t(manual ? "connections.manualHint" : "connections.modelsHint")}
+      </p>
+      {manual && adding && (
+        <div className="connection-model-entry">
+          <input
+            autoFocus
+            aria-label={t("connections.modelId")}
+            placeholder={t("connections.modelId")}
+            value={draft}
+            maxLength={200}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setAdding(false);
+              }
+              if (e.key === "Enter") {
+                e.preventDefault();
+                add();
+              }
+            }}
+          />
+          <button type="button" disabled={!draft.trim()} onClick={add}>
+            <Plus size={14} />
+            {t("models.addModel")}
+          </button>
+        </div>
+      )}
+      {[...options].map(([id, name]) => (
+        <label className="service-check connection-model-option" key={id}>
+          <input
+            type="checkbox"
+            checked={selected.includes(id)}
+            onChange={(e) =>
+              onChange(
+                e.target.checked
+                  ? [...selected, id]
+                  : selected.filter((value) => value !== id),
+              )
             }
           />
-        );
-      }}
-    />
+          <ModelBrandIcon model={id} size={16} />
+          {name}
+          {name !== id && <small>{id}</small>}
+        </label>
+      ))}
+    </section>
   );
 }

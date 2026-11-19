@@ -1,4 +1,3 @@
-import "./vendor-accounts.css";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { observeVendorLogin } from "@yomni/plugin-sdk/application-clients";
@@ -7,7 +6,10 @@ import { useTranslation } from "react-i18next";
 import { Check, ExternalLink, LoaderCircle } from "@yomni/ui/icons";
 import { Button, Input, Select } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import type { VendorAccountProvider, VendorLoginEvent } from "@yomni/contracts";
+import type {
+  VendorAccountProvider,
+  VendorLoginEvent,
+} from "@yomni/contracts";
 
 export function VendorLoginDialog({
   vendor,
@@ -18,36 +20,6 @@ export function VendorLoginDialog({
   vendor: VendorAccountProvider;
   onClose(): void;
   onDone(): Promise<void>;
-  zh: boolean;
-}) {
-  const { t } = useTranslation("core");
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      title={vendor.name}
-      className="vendor-login-dialog"
-      footer={
-        <Button variant="quiet" onClick={onClose}>
-          {t("settings.cancel")}
-        </Button>
-      }
-    >
-      <VendorLoginContent vendor={vendor} onDone={onDone} zh={zh} />
-    </Dialog>
-  );
-}
-
-/** Embeddable sign-in step; the caller owns its surrounding dialog and navigation. */
-export function VendorLoginContent({
-  vendor,
-  onDone,
-  zh,
-}: {
-  vendor: VendorAccountProvider;
-  onDone(accountId: string): Promise<void>;
   zh: boolean;
 }) {
   const platform = useApplicationPlatform();
@@ -68,8 +40,8 @@ export function VendorLoginContent({
         return;
       setEvents((current) => [...current, event]);
       if (event.type === "promptCancelled") setAnswer("");
-      if (event.type === "error") setError(t("modelAccounts.loginFailed"));
-      if (event.type === "done") void onDone(event.accountId);
+      if (event.type === "error") setError(event.message);
+      if (event.type === "done") void onDone();
     }, platform);
     void services.accounts
       .start(vendor.id)
@@ -128,96 +100,119 @@ export function VendorLoginContent({
     }
   }
   return (
-    <div className="vendor-login-body">
-      {done ? (
-        <div className="vendor-login-success">
-          <Check size={22} />
-          {t("suppliers.accountConnected")}
-        </div>
-      ) : (
-        <div className="vendor-login-progress">
-          <LoaderCircle size={16} className="tool-spinner" />
-          {t("suppliers.waitingAuthorization", {
-            defaultValue: "Waiting for provider authorization",
-          })}
-        </div>
-      )}
-      {authUrl && (
-        <a
-          className="vendor-auth-link"
-          href={authUrl.url}
-          target="_blank"
-          rel="noreferrer"
-        >
-          <ExternalLink size={15} />
-          {t(
-            authUrl.opened
-              ? "suppliers.reopenAuthorization"
-              : "suppliers.openAuthorization",
-          )}
-        </a>
-      )}
-      {deviceCode && (
-        <div className="vendor-device-code">
-          <span>{t("suppliers.enterDeviceCode")}</span>
-          <strong>{deviceCode.userCode}</strong>
-        </div>
-      )}
-      {latestPrompt && !promptCancelled && !done && (
-        <div className="vendor-prompt">
-          <label htmlFor="vendor-login-answer">{latestPrompt.message}</label>
-          {latestPrompt.promptType === "select" ? (
-            <Select
-              label={latestPrompt.message}
-              value={answer}
-              placeholder={t("suppliers.select", { defaultValue: "Select" })}
-              onValueChange={setAnswer}
-              options={(latestPrompt.options ?? []).map((option) => ({
-                value: option.id,
-                label: option.label,
-              }))}
-            />
-          ) : (
-            <Input
-              id="vendor-login-answer"
-              label={latestPrompt.message}
-              hideLabel
-              type={latestPrompt.promptType === "secret" ? "password" : "text"}
-              value={answer}
-              onChange={setAnswer}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  void submit();
-                }
-              }}
-            />
-          )}
-          <Button
-            variant="primary"
-            disabled={!answer.trim() || busy}
-            onClick={() => void submit()}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={vendor.name}
+      description={zh ? "厂商账户" : "Vendor account"}
+      className="vendor-login-dialog"
+      footer={
+        <Button variant="outline" onClick={onClose}>
+          {done ? (zh ? "完成" : "Done") : zh ? "取消" : "Cancel"}
+        </Button>
+      }
+    >
+      <div className="vendor-login-body">
+        {done ? (
+          <div className="vendor-login-success">
+            <Check size={22} />
+            {zh
+              ? "账户已连接，可以在下方选择模型"
+              : "Account connected. Choose models below."}
+          </div>
+        ) : (
+          <div className="vendor-login-progress">
+            <LoaderCircle size={16} className="tool-spinner" />
+            {zh ? "等待厂商授权" : "Waiting for provider authorization"}
+          </div>
+        )}
+        {authUrl && (
+          <a
+            className="vendor-auth-link"
+            href={authUrl.url}
+            target="_blank"
+            rel="noreferrer"
           >
-            {t("suppliers.continue", { defaultValue: "Continue" })}
-          </Button>
-        </div>
-      )}
-      {events
-        .filter(
-          (
-            event,
-          ): event is Extract<
-            VendorLoginEvent,
-            { type: "info" | "progress" }
-          > => event.type === "info" || event.type === "progress",
-        )
-        .slice(-3)
-        .map((event, index) => (
-          <p className="vendor-login-note" key={index}>
-            {event.message}
-          </p>
-        ))}
-      {error && <DialogNotice tone="error">{error}</DialogNotice>}
-    </div>
+            <ExternalLink size={15} />
+            {authUrl.opened
+              ? zh
+                ? "重新打开授权页面"
+                : "Reopen authorization page"
+              : zh
+                ? "打开授权页面"
+                : "Open authorization page"}
+          </a>
+        )}
+        {deviceCode && (
+          <div className="vendor-device-code">
+            <span>
+              {zh
+                ? "在授权页面输入验证码"
+                : "Enter this code on the authorization page"}
+            </span>
+            <strong>{deviceCode.userCode}</strong>
+          </div>
+        )}
+        {latestPrompt && !promptCancelled && !done && (
+          <div className="vendor-prompt">
+            <label htmlFor="vendor-login-answer">{latestPrompt.message}</label>
+            {latestPrompt.promptType === "select" ? (
+              <Select
+                label={latestPrompt.message}
+                value={answer}
+                placeholder={zh ? "请选择" : "Select"}
+                onValueChange={setAnswer}
+                options={(latestPrompt.options ?? []).map((option) => ({
+                  value: option.id,
+                  label: option.label,
+                }))}
+              />
+            ) : (
+              <Input
+                id="vendor-login-answer"
+                label={latestPrompt.message}
+                hideLabel
+                type={
+                  latestPrompt.promptType === "secret" ? "password" : "text"
+                }
+                value={answer}
+                onChange={setAnswer}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void submit();
+                  }
+                }}
+              />
+            )}
+            <Button
+              variant="primary"
+              disabled={!answer.trim() || busy}
+              onClick={() => void submit()}
+            >
+              {zh ? "继续" : "Continue"}
+            </Button>
+          </div>
+        )}
+        {events
+          .filter(
+            (
+              event,
+            ): event is Extract<
+              VendorLoginEvent,
+              { type: "info" | "progress" }
+            > => event.type === "info" || event.type === "progress",
+          )
+          .slice(-3)
+          .map((event, index) => (
+            <p className="vendor-login-note" key={index}>
+              {event.message}
+            </p>
+          ))}
+        {error && <DialogNotice tone="error">{error}</DialogNotice>}
+      </div>
+    </Dialog>
   );
 }

@@ -13,8 +13,7 @@
     "yomni.storage.read",
     "yomni.storage.write",
     "yomni.process.spawn",
-    "yomni.connectors.configurations.read",
-    "yomni.network.fetch"
+    "yomni.connectors.configurations.read"
   ],
   "provides": {
     "yomni.model-cli.catalog": {
@@ -31,10 +30,6 @@
     },
     "yomni.model-cli.image-tasks": {
       "contract": "yomni.models.connection-tasks",
-      "apiVersion": 1
-    },
-    "yomni.model-cli.inference": {
-      "contract": "yomni.models.inference",
       "apiVersion": 1
     }
   },
@@ -203,10 +198,7 @@
               }
             }
           },
-          "effects": [
-            "read",
-            "execute"
-          ]
+          "effects": ["read", "execute"]
         },
         {
           "id": "yomni.model-cli.list",
@@ -288,10 +280,7 @@
               }
             }
           },
-          "effects": [
-            "read",
-            "execute"
-          ]
+          "effects": ["read", "execute"]
         },
         {
           "id": "yomni.model-cli.save",
@@ -346,10 +335,7 @@
               }
             }
           },
-          "effects": [
-            "read",
-            "execute"
-          ]
+          "effects": ["read", "execute"]
         },
         {
           "id": "yomni.model-cli.login",

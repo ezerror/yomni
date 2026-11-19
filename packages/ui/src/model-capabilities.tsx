@@ -1,7 +1,6 @@
 "use client";
 import { createContext, useContext } from "react";
-import { Zap } from "lucide-react";
-import { Brain, ImageIcon, Info, Wrench } from "./icons.js";
+import { Brain, Wrench } from "./icons.js";
 import { Tooltip } from "./tooltip.js";
 import { cx, useUi } from "./provider.js";
 
@@ -13,9 +12,6 @@ export interface ModelCapabilitiesProps {
   tools?: boolean | undefined;
   contextWindow?: number | undefined;
   className?: string;
-  compact?: boolean;
-  fastMode?: boolean | undefined;
-  reasoningLabels?: readonly string[];
 }
 
 /** Describes model capabilities, independently of the host's attachment UI. */
@@ -25,9 +21,6 @@ export function ModelCapabilities({
   tools,
   contextWindow,
   className,
-  compact,
-  fastMode,
-  reasoningLabels,
 }: ModelCapabilitiesProps) {
   const { locale } = useUi();
   const zh = locale !== "en";
@@ -51,19 +44,14 @@ export function ModelCapabilities({
       ? `${Number((contextWindow / 1_000_000).toFixed(1))}M`
       : `${Math.round(contextWindow / 1000)}K`
     : undefined;
-  const inDetails = useContext(ModelCapabilityDetails);
-  if (inDetails || compact) {
+  if (useContext(ModelCapabilityDetails)) {
     const details = [
-      reasoning &&
-        [zh ? "推理" : "Reasoning", reasoningLabels?.join(" / ")]
-          .filter(Boolean)
-          .join(" · "),
-      fastMode && (zh ? "快速模式" : "Fast mode"),
+      reasoning && (zh ? "推理" : "Reasoning"),
       ...modes.map((mode) => names[mode] ?? mode),
       !input && (zh ? "输入未知" : "Input unknown"),
       tools && (zh ? "工具调用" : "Tool calls"),
     ].filter(Boolean);
-    const description = (
+    return (
       <span className="picker-capability-details">
         {details.join(" · ")}
         {context && (
@@ -73,31 +61,6 @@ export function ModelCapabilities({
           </span>
         )}
       </span>
-    );
-    if (inDetails) return description;
-    const vision = modes.includes("image");
-    const other = !reasoning && !vision && !fastMode;
-    return (
-      <Tooltip content={description}>
-        <span
-          tabIndex={0}
-          className={cx("yomni-model-capabilities-compact", className)}
-          role="img"
-          aria-label={[
-            ...details,
-            context && (zh ? "上下文 " : "Context ") + context,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        >
-          {reasoning && (
-            <Brain size={14} data-feature="reasoning" aria-hidden />
-          )}
-          {vision && <ImageIcon size={14} data-feature="image" aria-hidden />}
-          {fastMode && <Zap size={14} data-feature="fast" aria-hidden />}
-          {other && <Info size={14} aria-hidden />}
-        </span>
-      </Tooltip>
     );
   }
   return (

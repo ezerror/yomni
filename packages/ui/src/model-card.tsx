@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Download, Pencil, Plug, RotateCcw, Trash2 } from "./icons.js";
 import { Button, Switch } from "./primitives.js";
 import { cx } from "./provider.js";
@@ -15,7 +15,6 @@ export interface ModelCardProps {
   badges?: ReactNode;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
-  onConfigure?: () => void;
   enabled: boolean;
   onEnabledChange: (enabled: boolean) => void;
   onReset?: () => void;
@@ -46,7 +45,6 @@ export function ModelCard({
   badges,
   expanded = false,
   onExpandedChange,
-  onConfigure,
   enabled,
   onEnabledChange,
   onReset,
@@ -103,15 +101,13 @@ export function ModelCard({
         <Icon size="small" tint="soft" aria-hidden="true">
           {icon}
         </Icon>
-        {onConfigure || onExpandedChange ? (
+        {onExpandedChange ? (
           <button
             className="yomni-model-card-title"
             type="button"
             disabled={disabled}
-            aria-expanded={onConfigure ? undefined : expanded}
-            onClick={() =>
-              onConfigure ? onConfigure() : onExpandedChange?.(!expanded)
-            }
+            aria-expanded={expanded}
+            onClick={() => onExpandedChange(!expanded)}
           >
             {heading}
             <Pencil size={15} aria-hidden />
@@ -199,76 +195,5 @@ export function ModelCardSection({
       <h4>{title}</h4>
       {children}
     </section>
-  );
-}
-
-/** Shared two-column configuration surface: editable controls and published facts. */
-export function ModelDetailLayout({
-  controls,
-  facts,
-}: {
-  controls: ReactNode;
-  facts: ReactNode;
-}) {
-  return (
-    <div className="yomni-model-detail-layout">
-      <div>{controls}</div>
-      <div>{facts}</div>
-    </div>
-  );
-}
-
-export function ModelFact({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="yomni-model-fact">
-      <dt>{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
-}
-
-/** Native radio semantics, including arrow keys; selection never shares hover state. */
-export function ModelOptionGroup({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: readonly { value: string; label: string }[];
-  onChange(value: string): void;
-}) {
-  const name = useId();
-  const columns =
-    options.length <= 4 ? options.length : Math.ceil(options.length / 2);
-  return (
-    <div
-      className="yomni-model-options"
-      role="radiogroup"
-      aria-label={label}
-      style={{
-        gridTemplateColumns: `repeat(${Math.max(1, columns)}, minmax(0, 1fr))`,
-      }}
-    >
-      {options.map((option) => (
-        <label key={option.value} data-selected={option.value === value}>
-          <input
-            type="radio"
-            name={name}
-            value={option.value}
-            checked={option.value === value}
-            onChange={() => onChange(option.value)}
-          />
-          <span>{option.label}</span>
-        </label>
-      ))}
-    </div>
   );
 }

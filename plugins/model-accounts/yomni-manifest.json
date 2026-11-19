@@ -510,33 +510,6 @@
               "description": "订阅账户登录"
             }
           }
-        },
-        {
-          "id": "yomni.model-accounts.api.account-operations.configure",
-          "title": "Configure model account",
-          "description": "Configure model account",
-          "group": {
-            "id": "yomni.models",
-            "title": "Models",
-            "locales": {
-              "zh": {
-                "title": "模型"
-              }
-            }
-          },
-          "effect": "write",
-          "scope": "global",
-          "target": {
-            "kind": "service-method",
-            "contract": "yomni.models.account-operations",
-            "operation": "configure"
-          },
-          "locales": {
-            "zh": {
-              "title": "配置模型账户",
-              "description": "配置模型账户"
-            }
-          }
         }
       ]
     }

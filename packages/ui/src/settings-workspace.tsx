@@ -1,11 +1,5 @@
 "use client";
-import {
-  useLayoutEffect,
-  useRef,
-  useState,
-  type HTMLAttributes,
-  type ReactNode,
-} from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { X } from "./icons.js";
 import { Card } from "./card.js";
 import {
@@ -32,18 +26,6 @@ export function SettingsWorkspace({
   className,
   ...props
 }: SettingsWorkspaceProps) {
-  const layout = useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = useState(false);
-  useLayoutEffect(() => {
-    const element = layout.current;
-    if (!element) return;
-    const update = () =>
-      setCompact(element.getBoundingClientRect().width <= 620);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
   return (
     <Card
       variant="frame"
@@ -60,8 +42,8 @@ export function SettingsWorkspace({
           )}
         </header>
       )}
-      <div ref={layout} className="yomni-settings-workspace-layout">
-        <AnimatedSidebarProvider open={compact ? false : undefined}>
+      <div className="yomni-settings-workspace-layout">
+        <AnimatedSidebarProvider>
           {sidebar}
           <AnimatedSidebarInset className="yomni-settings-workspace-content">
             {children}

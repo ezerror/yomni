@@ -10,8 +10,6 @@ export interface ModelProviderPreset {
   readonly keyUrl?: string;
   readonly local?: boolean;
   readonly purposes?: readonly ModelPurpose[];
-  /** Account sign-in routes belonging to this supplier brand. */
-  readonly accountProviderIds?: readonly string[];
 }
 
 export function providerSupportsPurpose(
@@ -126,7 +124,6 @@ export const MODEL_PROVIDER_PRESETS: readonly ModelProviderPreset[] = (
   ] satisfies readonly ModelProviderPreset[]
 ).map((preset) => ({
   ...preset,
-  ...(preset.id === "openai" ? { accountProviderIds: ["openai-codex"] } : {}),
   purposes:
     preset.id === "custom" || Object.hasOwn(EMBEDDING_PROVIDER_DOCS, preset.id)
       ? (["chat", "embedding"] as const)

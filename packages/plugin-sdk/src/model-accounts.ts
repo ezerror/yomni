@@ -2,7 +2,6 @@ import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type { ModelProfile } from "@yomni/contracts/model-profiles";
 import type {
   VendorAccount,
-  VendorAccountSettings,
   VendorAccountProvider,
   VendorLoginEvent,
   VendorLoginStatus,
@@ -75,17 +74,6 @@ export class ModelAccountsClient {
     return this.ports.operations.call(
       "refresh",
       { accountId },
-      scope,
-    ) as Promise<VendorAccount>;
-  }
-  configure(
-    accountId: string,
-    settings: VendorAccountSettings,
-    scope?: ServiceCallScope,
-  ): Promise<VendorAccount> {
-    return this.ports.operations.call(
-      "configure",
-      { accountId, settings },
       scope,
     ) as Promise<VendorAccount>;
   }

@@ -5,7 +5,6 @@ import { ModelCapabilities } from "@yomni/ui/model-capabilities";
 import type { CatalogModel } from "@yomni/contracts";
 import { modelInputModalities } from "@yomni/model-catalog";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
-import { HarnessField } from "./HarnessField";
 import { ModelBudgetFields } from "./ModelBudgetFields";
 import { ModelConfigurationFields } from "./ModelConfigurationFields";
 import type { useServiceProfileForm } from "./useServiceProfileForm";
@@ -20,7 +19,6 @@ interface Props {
   onToggle(enabled: boolean): void;
   onExpand(): void;
   onRemove(): void;
-  onConfigure?: (() => void) | undefined;
 }
 
 export function ServiceModelRow({
@@ -33,7 +31,6 @@ export function ServiceModelRow({
   onToggle,
   onExpand,
   onRemove,
-  onConfigure,
 }: Props) {
   const { t, i18n } = useTranslation("core");
   const { form, update } = editor;
@@ -77,7 +74,6 @@ export function ServiceModelRow({
       badges={
         form.purpose === "chat" ? (
           <ModelCapabilities
-            compact
             input={modelInputModalities(
               catalogModel,
               configuration?.supportsImages,
@@ -94,8 +90,7 @@ export function ServiceModelRow({
           />
         ) : undefined
       }
-      expanded={onConfigure ? false : expanded}
-      {...(onConfigure ? { onConfigure } : {})}
+      expanded={expanded}
       onExpandedChange={onExpand}
       enabled={enabled}
       onEnabledChange={onToggle}
@@ -140,20 +135,6 @@ export function ServiceModelRow({
                 [id]: value,
               })
             }
-          />
-        )}
-        {form.purpose === "chat" && (
-          <HarnessField
-            inherit
-            options={editor.harnesses}
-            value={configuration?.defaultHarness ?? ""}
-            onChange={(harness) => {
-              const { defaultHarness: _default, ...rest } = configuration ?? {};
-              update("modelConfigurations", {
-                ...form.modelConfigurations,
-                [id]: harness ? { ...rest, defaultHarness: harness } : rest,
-              });
-            }}
           />
         )}
       </ModelCardSection>

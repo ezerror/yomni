@@ -47,11 +47,6 @@ export interface ConnectionAdapter {
     input: StartRunInput,
     ports: RuntimePorts,
   ): AgentRuntime;
-  subscription?(
-    connection: AgentConnection,
-    model: string,
-    reasoning: import("@yomni/contracts").ReasoningEffort,
-  ): Promise<import("@yomni/model-transport").ModelAdapter>;
   login?(connection: AgentConnection): Promise<void>;
   logout?(connection: AgentConnection): Promise<void>;
   cancelLogin?(id: string): Promise<void>;
