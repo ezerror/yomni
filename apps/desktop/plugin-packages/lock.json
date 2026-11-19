@@ -779,17 +779,17 @@
       "id": "yomni.pets",
       "version": "0.3.6",
       "directory": "pets",
-      "package": "yomni.pets-0.3.6-win32-x64-149-28b2a4269585.yomni.tgz",
+      "package": "yomni.pets-0.3.6-win32-x64-149-9af4bec0620a.yomni.tgz",
       "packageName": "@yomni/plugin-pets",
-      "sha256": "ec5c247b99c1c0d7006a04f7119f2588587764176b054cc981b8411997baff5e",
-      "generation": "28b2a4269585cfdd020f98eef5919640f91f5dea63d962b9e22ea3df7536ae6b",
+      "sha256": "b7b6e35bba8cc15e4ec2c26262a426cbf298084979958557eeb966dae89fe231",
+      "generation": "9af4bec0620aa3e963ef52d0211efaac7f16a2690bcad533d538377f1ef621e9",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/pets",
-        "commit": "a45f86cff1d3bdee27a79663eb35cbb5809727aa",
+        "commit": "277bb6940afde5588b79496939626e1b0097ce4f",
         "dirty": true
       }
     },

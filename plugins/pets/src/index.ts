@@ -27,6 +27,12 @@ const plugin = definePlugin<DomainPluginContext>(
         "小橘",
         ["Yomni · MiniMax H3 追视动作包"],
       )
+      .then(() =>
+        store.ensureBuiltin(
+          path.resolve(__dirname, "../builtin/blackbird.yomnipet"),
+          "Yomni Bird",
+        ),
+      )
       .catch(() => {
         failure = "内置宠物安装失败，请重新安装宠物插件。";
       });
@@ -143,20 +149,17 @@ const plugin = definePlugin<DomainPluginContext>(
         signal.removeEventListener("abort", abort);
       }
     };
-    const restoration = setTimeout(() => {
-      void enqueue(async () => {
-        await builtinReady;
-        const saved = await store.readSelection();
-        if (saved.enabled && saved.selectedId) await show(saved.selectedId);
-      }).catch((error) => {
-        if (!yomni.signal.aborted)
-          failure = "宠物恢复未完成，请在设置中重新显示。";
-      });
-    }, 0);
+    void enqueue(async () => {
+      await builtinReady;
+      const saved = await store.readSelection();
+      if (saved.enabled && saved.selectedId) await show(saved.selectedId);
+    }).catch((error) => {
+      if (!yomni.signal.aborted)
+        failure = "宠物恢复未完成，请在设置中重新显示。";
+    });
     yomni.signal.addEventListener(
       "abort",
       () => {
-        clearTimeout(restoration);
         void petWindow?.close().catch(() => {});
         petWindow = undefined;
       },

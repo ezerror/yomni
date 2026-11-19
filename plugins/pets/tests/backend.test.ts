@@ -78,8 +78,11 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
       } as any,
     ) as Promise<any>;
   const imported = await act("import", file);
-  assert.equal(imported.pets.length, 2);
-  assert.equal(imported.pets.filter((pet: any) => pet.builtin).length, 1);
+  assert.equal(imported.pets.length, 3);
+  assert.equal(imported.pets.filter((pet: any) => pet.builtin).length, 2);
+  const bird = imported.pets.find((pet: any) => pet.name === "Yomni Bird");
+  assert.ok(bird?.builtin);
+  assert.equal(bird.version, 3);
   const id = imported.pets.find((pet: any) => !pet.builtin)!.id;
   const preview = await act("preview", id);
   assert.equal(preview.kind, "spritesheet");
@@ -130,11 +133,26 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
     /文字参数/,
   );
   await act("remove", id);
-  assert.equal((await act("snapshot")).pets.length, 1);
+  assert.equal((await act("snapshot")).pets.length, 2);
   await assert.rejects(
     act("remove", imported.pets.find((pet: any) => pet.builtin)!.id),
     /内置/,
   );
+  await act("select", bird.id);
+  assert.deepEqual(Object.keys(received.animationSet).sort(), [
+    "failed",
+    "idle",
+    "jumping",
+    "review",
+    "running",
+    "waiting",
+    "waving",
+  ]);
+  for (const entry of Object.values(received.animationSet) as any[]) {
+    assert.match(entry.animatedSrc, /^data:image\/webp;base64,/);
+    assert.match(entry.stillSrc, /^data:image\/webp;base64,/);
+  }
+  await act("hide");
   // Drain deferred restoration before removing this isolated store.
   await new Promise((resolve) => setTimeout(resolve, 5));
 });
