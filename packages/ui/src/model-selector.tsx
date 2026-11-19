@@ -243,6 +243,7 @@ export function ModelSelector({
                       aria-label={
                         zh ? "返回模型配置" : "Back to model controls"
                       }
+                      title={zh ? "返回模型配置" : "Back to model controls"}
                       onClick={() => {
                         setModelsOpen(false);
                         setQuery("");
@@ -482,6 +483,7 @@ export function ModelSelector({
                         variant="quiet"
                         size="icon"
                         aria-label={zh ? "恢复默认思考强度" : "Reset reasoning"}
+                        title={zh ? "恢复默认思考强度" : "Reset reasoning"}
                         disabled={
                           disabled || busy || reasoningValue === resetValue
                         }

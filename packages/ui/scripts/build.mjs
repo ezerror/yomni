@@ -118,5 +118,8 @@ await copyFile(
 // Remove the obsolete generated document from pre-migration builds.
 await rm(new URL("../dist/guides.json", import.meta.url), { force: true });
 
-await mkdir("dist/third-party/shadcn", { recursive: true });
-await copyFile("src/shadcn/LICENSE.txt", "dist/third-party/shadcn/LICENSE.txt");
+// Remove files left by the retired model-control adapters from incremental builds.
+for (const name of ["button", "toggle-group"])
+  for (const extension of ["js", "js.map", "d.ts", "d.ts.map"])
+    await rm(`dist/shadcn/${name}.${extension}`, { force: true });
+await rm("dist/third-party/shadcn/LICENSE.txt", { force: true });

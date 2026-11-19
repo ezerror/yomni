@@ -471,6 +471,27 @@ try {
   );
   await page.mouse.move(1, 1);
   await page.mouse.up();
+  const reasoningButtons = edit
+    .locator(".yomni-model-option-group")
+    .first()
+    .getByRole("button");
+  await reasoningButtons.first().focus();
+  await page.keyboard.press("End");
+  await expect(reasoningButtons.last()).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(reasoningButtons.first()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(reasoningButtons.nth(1)).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(reasoningButtons.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Space");
+  await expect(reasoningButtons.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(reasoningButtons.first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(reasoningButtons.first()).toHaveAttribute("aria-pressed", "true");
+  await reasoningButtons.last().click();
+  report.checks.push("Yomni choice buttons support Home/End, arrows, Enter and Space without clearing the selected choice");
   await capture("model-edit-light");
   const alias = edit.getByRole("textbox", { name: /显示名称|Display name/ });
   const images = edit.getByRole("combobox", { name: "图像输入", exact: true });

@@ -170,6 +170,7 @@ export function AccountUsage({
           variant="quiet"
           size="icon"
           aria-label={zh ? "刷新账户信息" : "Refresh account"}
+          title={zh ? "刷新账户信息" : "Refresh account"}
           disabled={busy}
           loading={busy}
           onClick={onRefresh}
@@ -322,6 +323,7 @@ export function ProviderUsageCard({
           size="icon"
           loading={busy}
           aria-label={zh ? "刷新用量" : "Refresh usage"}
+          title={zh ? "刷新用量" : "Refresh usage"}
           onClick={onRefresh}
         >
           {!busy && <RefreshCw size={14} />}

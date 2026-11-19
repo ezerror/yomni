@@ -254,7 +254,7 @@
   align-items: center;
   gap: 8px;
 }
-.yomni-model-card-top > .yomni-model-button {
+.yomni-model-card-top > .yomni-control-button {
   color: var(--yomni-muted);
   width: 24px;
   min-width: 24px;
@@ -584,7 +584,7 @@
 .yomni-account-plan {
   text-transform: capitalize;
 }
-.yomni-account-usage > header > .yomni-model-button {
+.yomni-account-usage > header > .yomni-control-button {
   margin-left: auto;
 }
 .yomni-account-quota {

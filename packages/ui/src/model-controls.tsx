@@ -1,9 +1,8 @@
 "use client";
-import { ToggleGroup, ToggleGroupItem } from "./shadcn/toggle-group.js";
 import { useId, type ReactNode } from "react";
-import { Select, Switch, type SelectProps } from "./primitives.js";
-import { ModelButton as Button } from "./shadcn/button.js";
-export { ModelButton } from "./shadcn/button.js";
+import { Button, Select, Switch, type SelectProps } from "./primitives.js";
+// Keep the existing public export as an alias of the shared Yomni button.
+export { Button as ModelButton } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
 import { Pencil } from "./icons.js";
 
@@ -32,7 +31,7 @@ export function ModelParameterSelect({
   );
 }
 
-/** shadcn/ui ToggleGroup composition, adapted to Yomni's scoped theme tokens. */
+/** A single choice composed from shared Yomni buttons, with roving keyboard focus. */
 export function ModelOptionGroup({
   label,
   value,
@@ -46,26 +45,62 @@ export function ModelOptionGroup({
   onValueChange(value: string): void;
   disabled?: boolean | undefined;
 }) {
+  const tabValue = options.some((option) => option.value === value)
+    ? value
+    : options[0]?.value;
   return (
-    <ToggleGroup
-      type="single"
+    <div
+      className="yomni-model-option-group"
+      role="group"
       aria-label={label}
-      value={value}
-      disabled={disabled}
-      onValueChange={(next) => {
-        if (next) onValueChange(next);
+      onKeyDown={(event) => {
+        const buttons = Array.from(
+          event.currentTarget.querySelectorAll<HTMLButtonElement>(
+            "button:not(:disabled)",
+          ),
+        );
+        const index = buttons.indexOf(event.target as HTMLButtonElement);
+        if (index < 0) return;
+        const direction =
+          getComputedStyle(event.currentTarget).direction === "rtl" ? -1 : 1;
+        let next: number;
+        switch (event.key) {
+          case "Home": next = 0; break;
+          case "End": next = buttons.length - 1; break;
+          case "ArrowRight": next = index + direction; break;
+          case "ArrowLeft": next = index - direction; break;
+          case "ArrowDown": next = index + 1; break;
+          case "ArrowUp": next = index - 1; break;
+          default: return;
+        }
+        event.preventDefault();
+        buttons[(next + buttons.length) % buttons.length]?.focus();
       }}
     >
       {options.map((option) => (
-        <ToggleGroupItem
+        <Button
           key={option.value}
-          value={option.value}
+          variant="quiet"
+          size="small"
+          className="yomni-model-option"
           aria-label={option.label}
+          aria-pressed={option.value === value}
+          data-state={option.value === value ? "on" : "off"}
+          disabled={disabled}
+          tabIndex={option.value === tabValue ? 0 : -1}
+          onFocus={(event) => {
+            const buttons = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button");
+            for (const button of buttons ?? [])
+              button.tabIndex = button === event.currentTarget ? 0 : -1;
+          }}
+          onClick={() => {
+            if (option.value !== value) onValueChange(option.value);
+          }}
         >
           {option.label}
-        </ToggleGroupItem>
+        </Button>
       ))}
-    </ToggleGroup>
+    </div>
   );
 }
 
@@ -123,6 +158,7 @@ export function ModelManagementRow({
             variant="quiet"
             size="icon"
             aria-label={editLabel ?? name}
+            title={editLabel ?? name}
             aria-expanded={expanded}
             disabled={disabled}
             onClick={onEdit}

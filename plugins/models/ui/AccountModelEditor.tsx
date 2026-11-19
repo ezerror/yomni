@@ -66,6 +66,7 @@ export function AccountModelEditor({
         size="icon"
         disabled={busy}
         aria-label={zh ? "取消" : "Cancel"}
+        title={zh ? "取消" : "Cancel"}
         onClick={onClose}
       >
         <X size={14} />
