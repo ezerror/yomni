@@ -289,7 +289,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
               </div>
               <footer className="model-connections-sidebar-footer">
                 <Button
-                  variant="outline"
+                  variant="quiet"
                   size="small"
                   disabled={busy || editorBusy}
                   onClick={() => navigate(() => setAdding(true))}

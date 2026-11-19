@@ -31,24 +31,22 @@
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   margin-top: 16px;
-  border: 1px solid var(--yomni-line);
-  border-radius: 10px;
-  background: var(--yomni-card);
-  overflow: clip;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
 }
 .model-connections-sidebar {
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  padding: 12px 8px 0;
-  border-right: 1px solid var(--yomni-line);
+  padding: 12px 12px 0 0;
   min-width: 0;
-  background: color-mix(in srgb, var(--yomni-ink) 1%, var(--yomni-card));
+  background: transparent;
 }
 .model-connections-sidebar > .yomni-field {
   flex: none;
-  margin-inline: 2px;
+  margin-inline: 0;
 }
 .model-connection-list {
   display: flex;
@@ -66,20 +64,29 @@
 }
 .model-connections-sidebar-footer {
   flex: none;
-  border-top: 1px solid var(--yomni-line);
-  margin-inline: -8px;
-  padding: 10px;
+  padding: 10px 0 0;
 }
 .model-connections-sidebar-footer > .yomni-button {
   width: 100%;
+}
+.yomni-scope .model-connections-sidebar-footer > .yomni-button.yomni-control-button[type] {
+  justify-content: flex-start;
+  color: var(--yomni-muted);
+}
+.yomni-scope .model-connections-sidebar-footer > .yomni-button.yomni-control-button[type]:hover {
+  color: var(--yomni-ink);
 }
 .model-connection-detail {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 18px 20px 16px;
+  padding: 12px 0 16px 24px;
   container-type: inline-size;
+}
+.model-connection-detail .yomni-model-management-row,
+.model-connection-detail .model-edit-inline {
+  border-bottom-color: color-mix(in srgb, var(--yomni-line) 60%, transparent);
 }
 .model-connection-detail-heading {
   display: flex;
@@ -516,7 +523,7 @@
     grid-template-columns: 185px minmax(0, 1fr);
   }
   .model-connection-detail {
-    padding: 16px;
+    padding: 12px 0 12px 16px;
   }
   .model-connection-detail-heading {
     gap: 9px;
@@ -533,7 +540,7 @@
     padding-right: 7px;
   }
   .model-connection-detail {
-    padding: 12px;
+    padding: 10px 0 12px 12px;
   }
   .model-connection-list > button {
     padding: 8px 5px;
