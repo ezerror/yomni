@@ -15,8 +15,6 @@ export interface SettingsWorkspaceProps extends HTMLAttributes<HTMLDivElement> {
   onClose?: () => void;
   closeLabel?: string;
   showHeader?: boolean;
-  /** Center navigation and content together while keeping forms readable. */
-  layout?: "fill" | "bounded";
 }
 export function SettingsWorkspace({
   title,
@@ -25,7 +23,6 @@ export function SettingsWorkspace({
   onClose,
   closeLabel = "Close settings",
   showHeader = true,
-  layout = "fill",
   className,
   ...props
 }: SettingsWorkspaceProps) {
@@ -33,7 +30,6 @@ export function SettingsWorkspace({
     <Card
       variant="frame"
       className={cx("yomni-settings-workspace", className)}
-      data-layout={layout}
       {...props}
     >
       {showHeader && (

@@ -287,7 +287,6 @@ function InstalledPluginsPage({
   return (
     <SettingsPage
       className="extension-manager"
-      width="wide"
       title={i18n.language.startsWith("zh") ? "已安装" : "Installed"}
     >
       {actionsHost &&

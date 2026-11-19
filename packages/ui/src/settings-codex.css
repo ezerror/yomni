@@ -60,11 +60,11 @@
   box-sizing: border-box;
   width: 100%;
   max-width: var(--yomni-settings-content-width);
-  margin-inline: var(--yomni-settings-page-margin, auto);
+  margin-inline: auto;
   padding: 24px 24px 64px;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-page-wide {
-  max-width: var(--yomni-settings-page-wide-max, var(--yomni-settings-wide-width));
+  max-width: var(--yomni-settings-wide-width);
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-heading {
   flex-wrap: wrap;

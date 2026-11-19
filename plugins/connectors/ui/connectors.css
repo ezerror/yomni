@@ -3,8 +3,8 @@
   --connector-muted-base: var(--yomni-muted);
 }
 .yomni-scope.yomni-settings-codex .connector-settings.yomni-settings-page {
-  max-width: var(--yomni-settings-page-wide-max, var(--yomni-settings-wide-width));
-  padding: 24px 24px 48px;
+  max-width: 1120px;
+  padding: 28px 32px 48px;
 }
 .connector-settings {
   min-width: 0;

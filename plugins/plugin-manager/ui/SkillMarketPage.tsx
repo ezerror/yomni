@@ -258,7 +258,6 @@ export function SkillMarketPage({
   const detail = selected && localizeMetadata(selected, i18n.language);
   return (
     <SettingsPage
-      width="wide"
       className="extension-manager skill-market"
       title={zh ? "技能市场" : "Skill market"}
     >
