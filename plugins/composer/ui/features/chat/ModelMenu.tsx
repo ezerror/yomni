@@ -13,6 +13,7 @@ import type {
   ModelSelection,
 } from "@yomni/contracts";
 import { ModelSelector } from "@yomni/ui/model-selector";
+import "@yomni/ui/model-controls.css";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 
 interface Props {
@@ -75,6 +76,7 @@ export function ModelMenu({
         id: `${item.id}/${model}`,
         label: modelLabel(item, model),
         provider: item.name,
+        providerId: item.id,
         icon: <ModelBrandIcon model={model} size={16} />,
         providerBrand: item.providerId ?? item.name,
         capabilities: modelPickerCapabilities(

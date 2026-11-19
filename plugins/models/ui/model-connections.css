@@ -1,0 +1,492 @@
+.model-connections-v2 {
+  height: 100%;
+  min-height: 0;
+  color: var(--yomni-ink);
+}
+.model-connections-v2 > .yomni-settings-page {
+  width: 100%;
+  max-width: 1180px;
+  padding-top: 18px;
+}
+.model-connections-v2 .yomni-settings-heading {
+  margin-bottom: 14px;
+}
+.model-connections-v2 .yomni-settings-heading h1 {
+  font-size: 16px;
+}
+.model-connections-v2 .yomni-button,
+.model-provider-directory-dialog .yomni-button,
+.model-edit-dialog-v2 .yomni-button {
+  border-radius: 6px;
+  min-height: 28px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.model-connections-v2 .yomni-field input,
+.model-provider-directory-dialog input,
+.model-edit-dialog-v2 input {
+  border-radius: 6px;
+  min-height: 30px;
+  font-size: 12px;
+}
+.model-connections-layout {
+  display: grid;
+  grid-template-columns: 222px minmax(0, 1fr);
+  min-height: 480px;
+  margin-top: 16px;
+  border-top: 1px solid var(--yomni-line);
+}
+.model-connections-sidebar {
+  padding: 14px 12px 14px 0;
+  border-right: 1px solid var(--yomni-line);
+  min-width: 0;
+}
+.model-connection-filters {
+  display: flex;
+  gap: 1px;
+  flex-wrap: wrap;
+  margin: 8px 0 12px;
+}
+.model-connection-filters button {
+  border: 0;
+  background: none;
+  color: var(--yomni-muted);
+  font: inherit;
+  font-size: 10px;
+  padding: 3px 5px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.model-connection-filters button[aria-pressed="true"] {
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
+}
+.model-connection-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.model-connection-list > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 9px;
+  min-height: 54px;
+  border: 0;
+  background: none;
+  border-radius: 6px;
+  color: var(--yomni-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+.model-connection-list > button:hover,
+.model-connection-list > button[aria-pressed="true"] {
+  background: var(--yomni-soft);
+}
+.model-connection-list > button > .model-connection-name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.model-connection-list strong {
+  font-size: 12px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-connection-list small {
+  font-size: 10px;
+  color: var(--yomni-muted);
+}
+.model-connection-count {
+  color: var(--yomni-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.model-connection-detail {
+  min-width: 0;
+  padding: 22px 0 18px 28px;
+}
+.model-connection-detail-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin-bottom: 24px;
+}
+.model-connection-detail-heading > div:not(.model-connection-actions) {
+  flex: 1;
+  min-width: 0;
+}
+.model-connection-detail-heading h2 {
+  margin: 0 0 4px;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-connection-detail-heading > div > span {
+  font-size: 11px;
+  color: var(--yomni-muted);
+}
+.model-connection-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.model-connection-actions .yomni-button {
+  width: 26px;
+  min-height: 26px;
+  height: 26px;
+  padding: 4px;
+}
+.model-connection-editor-body {
+  border: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.model-connection-editor-v2 .service-section-heading {
+  margin: 0 0 12px;
+}
+.model-connection-editor-v2 .service-section-heading h3 {
+  display: none;
+}
+.model-connection-editor-v2 .service-model-heading-actions {
+  width: 100%;
+  justify-content: flex-end;
+}
+.model-connection-editor-v2 .service-model-toolbar {
+  margin-bottom: 6px;
+}
+.model-connection-editor-v2 .service-model-list {
+  gap: 0;
+  display: block;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  padding: 0;
+}
+.model-connection-editor-v2 .service-models-editor {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.model-connection-editor-v2 .service-endpoint {
+  display: none;
+}
+.model-connection-editor-v2 .yomni-dialog-inset {
+  background: none;
+  padding: 16px 0;
+  border: 0;
+}
+.model-connection-save {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--yomni-line);
+}
+.model-connections-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 200px;
+  font-size: 12px;
+  color: var(--yomni-muted);
+}
+.model-connections-sidebar .model-connections-empty {
+  min-height: 80px;
+}
+.model-provider-directory {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  min-height: 380px;
+  gap: 20px;
+}
+.model-provider-directory nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-right: 1px solid var(--yomni-line);
+  padding-right: 12px;
+}
+.model-provider-directory nav .yomni-button {
+  justify-content: flex-start;
+}
+.model-provider-directory nav .yomni-button[aria-pressed="true"] {
+  background: var(--yomni-soft);
+}
+.model-provider-directory > section {
+  min-width: 0;
+}
+.model-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 1px;
+}
+.model-provider-grid > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 11px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 7px;
+  background: var(--yomni-card);
+  color: var(--yomni-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+.model-provider-grid > button:hover {
+  background: var(--yomni-soft);
+}
+.model-provider-grid > button > .model-provider-choice-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.model-provider-grid strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.model-provider-grid small {
+  font-size: 10px;
+  color: var(--yomni-muted);
+}
+.model-provider-grid > button > svg:last-child {
+  color: var(--yomni-muted);
+  flex-shrink: 0;
+}
+.model-edit-dialog-v2 .model-detail-fields {
+  gap: 14px;
+}
+.model-edit-dialog-v2 .model-parameter-section {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--yomni-line);
+}
+.model-edit-dialog-v2 .model-budget-fields {
+  margin-top: 16px;
+}
+.model-edit-utilities {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+  border-top: 1px solid var(--yomni-line);
+  padding-top: 10px;
+}
+.model-edit-dialog-v2 .model-detail-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 14px;
+}
+.model-edit-dialog-v2 .model-parameter-section {
+  grid-column: 1/-1;
+}
+.model-reasoning-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 14px;
+}
+.model-reasoning-levels .yomni-button[aria-pressed="true"] {
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
+  border-color: var(--yomni-line);
+}
+.model-reasoning-levels .yomni-button:disabled {
+  opacity: 1;
+}
+.model-edit-dialog-v2 .model-fields-title {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--yomni-muted);
+  margin: 8px 0;
+}
+.model-image-input {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.model-image-input > label {
+  font-size: 11px;
+  color: var(--yomni-muted);
+}
+.model-image-input .yomni-select {
+  min-height: 30px;
+  height: 30px;
+}
+.model-budget-advanced {
+  margin-top: 14px;
+  font-size: 11px;
+  color: var(--yomni-muted);
+}
+.model-budget-advanced > summary {
+  cursor: pointer;
+}
+.model-budget-advanced .yomni-field {
+  margin-top: 12px;
+}
+.model-connections-v2 .yomni-switch,
+.yomni-model-management-row .yomni-switch {
+  width: 30px;
+  height: 16px;
+  min-height: 16px;
+  padding: 2px;
+}
+.model-connections-v2 .yomni-switch-thumb,
+.yomni-model-management-row .yomni-switch-thumb {
+  width: 10px;
+  height: 10px;
+  background: var(--yomni-page);
+}
+.model-connections-v2 .yomni-switch[data-state="checked"],
+.yomni-model-management-row .yomni-switch[data-state="checked"] {
+  background: var(--yomni-ink);
+}
+.model-managed-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0 8px;
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
+.model-managed-connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding-top: 20px;
+}
+.model-managed-connection > .yomni-field {
+  flex: 1;
+  min-width: 160px;
+}
+.model-runtime-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 20px;
+}
+.model-runtime-panel {
+  border: 1px solid var(--yomni-line);
+  border-radius: 8px;
+  padding: 16px;
+}
+.model-runtime-panel > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.model-runtime-panel strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.model-runtime-panel .model-state {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--yomni-muted);
+}
+.model-runtime-panel .muted {
+  font-size: 11px;
+}
+.model-runtime-configuration {
+  padding-top: 18px;
+}
+.model-runtime-configuration fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.model-runtime-field {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+}
+.model-runtime-configuration > span {
+  margin-left: 10px;
+  font-size: 11px;
+  color: var(--yomni-muted);
+}
+@media (max-width: 850px) {
+  .model-connections-layout {
+    grid-template-columns: 185px minmax(0, 1fr);
+  }
+  .model-connection-detail {
+    padding-left: 18px;
+  }
+  .model-connection-detail-heading {
+    gap: 9px;
+  }
+  .model-connection-detail-heading h2 {
+    font-size: 17px;
+  }
+}
+@media (max-width: 620px) {
+  .model-connections-layout {
+    grid-template-columns: 145px minmax(0, 1fr);
+  }
+  .model-connections-sidebar {
+    padding-right: 7px;
+  }
+  .model-connection-detail {
+    padding-left: 12px;
+  }
+  .model-connection-list > button {
+    padding: 8px 5px;
+    gap: 6px;
+  }
+  .model-connection-filters {
+    gap: 0;
+  }
+  .model-connection-filters button {
+    padding: 3px 4px;
+  }
+  .model-connection-count {
+    display: none;
+  }
+  .model-provider-directory {
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .model-provider-grid {
+    grid-template-columns: 1fr;
+  }
+  .model-runtime-field {
+    grid-template-columns: 1fr;
+  }
+  .model-runtime-panel {
+    padding: 12px;
+  }
+  .model-runtime-panel > header {
+    flex-wrap: wrap;
+  }
+}

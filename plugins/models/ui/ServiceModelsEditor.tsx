@@ -60,7 +60,6 @@ export function ServiceModelsEditor({
       "models",
       (enabled ? [...models, id] : models.filter((m) => m !== id)).join("\n"),
     );
-    setExpanded(enabled ? id : "");
   }
   useEffect(() => {
     if (!located) return;

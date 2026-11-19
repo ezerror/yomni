@@ -19,14 +19,21 @@ export function ServiceProfileDialog({
   purpose,
   onClose,
   onSaved,
+  initialPreset,
 }: {
   profile: ModelProfile | null;
   purpose: "chat" | "embedding";
   onClose(): void;
   onSaved(close: boolean): Promise<void>;
+  initialPreset?: string;
 }) {
   const { t } = useTranslation("core");
-  const editor = useServiceProfileForm(profile, onSaved, purpose);
+  const editor = useServiceProfileForm(
+    profile,
+    onSaved,
+    purpose,
+    initialPreset,
+  );
   const [advanced, setAdvanced] = useState(false);
   return (
     <Dialog
@@ -39,7 +46,6 @@ export function ServiceProfileDialog({
       className="model-service-ui-dialog"
       icon={<Plug size={21} />}
       title={t(profile ? "api.editTitle" : "api.add")}
-      description={t("models.editorHelp")}
       footerStart={
         <span className="service-selection-count">
           <Check size={14} />

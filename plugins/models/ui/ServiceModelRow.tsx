@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@yomni/ui/primitives";
-import { ModelCard, ModelCardSection } from "@yomni/ui/model-card";
-import { ModelCapabilities } from "@yomni/ui/model-capabilities";
+import { ModelButton as Button } from "@yomni/ui/model-controls";
+import { ModelManagementRow } from "@yomni/ui/model-controls";
+import { Dialog } from "@yomni/ui/dialog";
 import type { CatalogModel } from "@yomni/contracts";
-import { modelInputModalities } from "@yomni/model-catalog";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { ModelBudgetFields } from "./ModelBudgetFields";
 import { ModelConfigurationFields } from "./ModelConfigurationFields";
@@ -20,7 +21,6 @@ interface Props {
   onExpand(): void;
   onRemove(): void;
 }
-
 export function ServiceModelRow({
   id,
   catalogSupportsImages,
@@ -33,120 +33,146 @@ export function ServiceModelRow({
   onRemove,
 }: Props) {
   const { t, i18n } = useTranslation("core");
-  const { form, update } = editor;
-  const configuration = form.modelConfigurations[id];
   const zh = i18n.language.startsWith("zh");
-  // Custom endpoints never resolve through the model catalog, so the image
-  // capability stays "auto (unknown)" until the user decides. Surface that
-  // state on the collapsed row: otherwise image attachments are rejected at
-  // send time with no visible hint about where to change it.
-  const vision = (() => {
-    const override = configuration?.supportsImages;
-    if (override !== undefined)
-      return zh
-        ? override
-          ? "支持"
-          : "不支持"
-        : override
-          ? "supported"
-          : "unsupported";
-    if (catalogSupportsImages === undefined)
-      return zh ? "自动（目录未知）" : "auto (catalog unknown)";
-    if (catalogSupportsImages) return zh ? "自动（支持）" : "auto (supported)";
-    return zh ? "自动（不支持）" : "auto (unsupported)";
-  })();
-  const subtitle = [
-    configuration?.alias ? id : undefined,
-    form.purpose === "chat"
-      ? `${zh ? "图像输入：" : "image input: "}${vision}`
-      : undefined,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const configuration = editor.form.modelConfigurations[id];
+  const context =
+    editor.form.modelBudgets[id]?.contextWindowTokens ??
+    catalogModel?.contextWindow;
   return (
-    <ModelCard
-      id={id}
-      density="compact"
-      disabled={editor.busy}
-      title={configuration?.alias || id}
-      subtitle={subtitle}
-      icon={<ModelBrandIcon model={id} size={20} />}
-      badges={
-        form.purpose === "chat" ? (
-          <ModelCapabilities
-            input={modelInputModalities(
-              catalogModel,
-              configuration?.supportsImages,
+    <>
+      <ModelManagementRow
+        id={id}
+        name={configuration?.alias || catalogModel?.name || id}
+        icon={<ModelBrandIcon model={id} size={18} />}
+        disabled={editor.busy}
+        enabled={enabled}
+        onEnabledChange={onToggle}
+        onEdit={onExpand}
+        editLabel={zh ? "编辑模型" : "Edit model"}
+        metadata={
+          <>
+            {context ? (
+              <span>
+                {new Intl.NumberFormat("en", {
+                  notation: "compact",
+                  maximumFractionDigits: 1,
+                }).format(context)}
+              </span>
+            ) : null}
+            {configuration?.defaultReasoningEffort && (
+              <span>
+                {t(`model.reasoning.${configuration.defaultReasoningEffort}`)}
+              </span>
             )}
-            reasoning={
-              catalogModel?.reasoning ??
-              configuration?.reasoningEfforts?.some((e) => e !== "none")
-            }
-            tools={catalogModel?.tools}
-            contextWindow={
-              form.modelBudgets[id]?.contextWindowTokens ??
-              catalogModel?.contextWindow
-            }
-          />
-        ) : undefined
+          </>
+        }
+      />
+      {expanded && (
+        <ModelEditor
+          {...{
+            id,
+            catalogSupportsImages,
+            catalogModel,
+            editor,
+            onExpand,
+            onRemove,
+          }}
+        />
+      )}
+    </>
+  );
+}
+function ModelEditor({
+  id,
+  catalogSupportsImages,
+  catalogModel,
+  editor,
+  onExpand,
+  onRemove,
+}: Omit<Props, "expanded" | "enabled" | "onToggle">) {
+  const { t, i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
+  const [configuration, setConfiguration] = useState(
+    editor.form.modelConfigurations[id] ?? {},
+  );
+  const [budgets, setBudgets] = useState(editor.form.modelBudgets);
+  return (
+    <Dialog
+      open
+      size="form"
+      className="model-edit-dialog-v2"
+      title={zh ? "编辑模型" : "Edit model"}
+      onOpenChange={(open) => {
+        if (!open) onExpand();
+      }}
+      footerStart={
+        <Button
+          variant="quiet"
+          onClick={() => {
+            setConfiguration({});
+            const next = { ...budgets };
+            delete next[id];
+            setBudgets(next);
+          }}
+        >
+          {t("models.resetOverrides")}
+        </Button>
       }
-      expanded={expanded}
-      onExpandedChange={onExpand}
-      enabled={enabled}
-      onEnabledChange={onToggle}
-      onReset={() => {
-        const configurations = { ...form.modelConfigurations };
-        const budgets = { ...form.modelBudgets };
-        delete configurations[id];
-        delete budgets[id];
-        update("modelConfigurations", configurations);
-        update("modelBudgets", budgets);
-      }}
-      onTest={() => void editor.test(id)}
-      onRemove={onRemove}
-      labels={{
-        reset: t("models.resetOverrides"),
-        test: t("models.test"),
-        remove: t("models.remove", { model: id }),
-        enabled: id,
-      }}
+      footer={
+        <>
+          <Button variant="quiet" onClick={onExpand}>
+            {t("settings.cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              editor.update("modelConfigurations", {
+                ...editor.form.modelConfigurations,
+                [id]: configuration,
+              });
+              editor.update("modelBudgets", budgets);
+              onExpand();
+            }}
+          >
+            {zh ? "应用" : "Apply"}
+          </Button>
+        </>
+      }
     >
-      <ModelCardSection title={t("models.basicSettings")}>
-        {form.purpose === "embedding" ? (
-          <Input
-            label={t("models.alias")}
-            value={configuration?.alias ?? ""}
-            maxLength={100}
-            onChange={(alias) =>
-              update("modelConfigurations", {
-                ...form.modelConfigurations,
-                [id]: { ...configuration, alias },
-              })
-            }
-          />
-        ) : (
+      <Input label="Model ID" value={id} readOnly />
+      {editor.form.purpose === "embedding" ? (
+        <Input
+          label={t("models.alias")}
+          value={configuration.alias ?? ""}
+          onChange={(alias) => setConfiguration({ ...configuration, alias })}
+        />
+      ) : (
+        <>
           <ModelConfigurationFields
-            value={configuration ?? {}}
+            value={configuration}
             catalogSupportsImages={catalogSupportsImages}
             catalogModel={catalogModel}
-            onChange={(value) =>
-              update("modelConfigurations", {
-                ...form.modelConfigurations,
-                [id]: value,
-              })
-            }
+            onChange={setConfiguration}
           />
-        )}
-      </ModelCardSection>
-      {form.purpose === "chat" && (
-        <ModelCardSection title={t("settings.modelBudgets")}>
           <ModelBudgetFields
-            form={form}
+            form={{ ...editor.form, modelBudgets: budgets }}
             model={id}
-            onChange={(value) => update("modelBudgets", value)}
+            onChange={setBudgets}
           />
-        </ModelCardSection>
+        </>
       )}
-    </ModelCard>
+      <div className="model-edit-utilities">
+        <Button
+          variant="quiet"
+          disabled={editor.busy}
+          onClick={() => void editor.test(id)}
+        >
+          {t("models.test")}
+        </Button>
+        <Button variant="quiet" onClick={onRemove}>
+          {t("models.remove", { model: id })}
+        </Button>
+      </div>
+    </Dialog>
   );
 }

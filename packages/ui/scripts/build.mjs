@@ -32,6 +32,7 @@ for (const file of [
   "editor-controls.css",
   "indexing-status.css",
   "model-card.css",
+  "model-controls.css",
   "tokens.css",
   "styles.css",
   "chat.css",
@@ -115,3 +116,6 @@ await copyFile(
 );
 // Remove the obsolete generated document from pre-migration builds.
 await rm(new URL("../dist/guides.json", import.meta.url), { force: true });
+
+await mkdir("dist/third-party/shadcn", { recursive: true });
+await copyFile("src/shadcn/LICENSE.txt", "dist/third-party/shadcn/LICENSE.txt");

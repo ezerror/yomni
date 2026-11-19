@@ -250,6 +250,7 @@ export function SettingsPage(props: SettingsProps) {
               sessionId,
               initialPage,
               onClose: close,
+              onNavigateSettings: choose,
             })}
           {pages
             .filter(

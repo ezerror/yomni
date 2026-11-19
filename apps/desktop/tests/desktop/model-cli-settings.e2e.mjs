@@ -68,22 +68,40 @@ async function openModels(zh) {
     .locator(".settings-nav")
     .getByRole("button", { name: zh ? "模型" : "Models", exact: true })
     .click();
-  await page
-    .getByRole("tab", { name: zh ? "本地 CLI" : "Local CLI", exact: true })
-    .click();
 }
 async function openEditor(zh, existing = false) {
-  if (existing)
+  if (existing) {
     await page
-      .locator(".agent-connections-section")
-      .getByRole("button", { name: zh ? "编辑" : "Edit", exact: true })
+      .locator(".model-connection-list")
+      .getByRole("button", { name: /Codex CLI/ })
+      .click();
+    await page
+      .locator(".model-connection-detail")
+      .getByRole("tab", { name: zh ? "连接" : "Connection", exact: true })
+      .click();
+    await page
+      .getByRole("button", {
+        name: zh ? "配置 CLI" : "Configure CLI",
+        exact: true,
+      })
+      .click();
+  } else {
+    await page
+      .getByRole("button", {
+        name: zh ? "添加连接" : "Add connection",
+        exact: true,
+      })
       .first()
       .click();
-  else
     await page
-      .getByRole("button", { name: zh ? "添加 CLI" : "Add CLI", exact: true })
-      .first()
+      .getByRole("dialog")
+      .getByRole("button", { name: "CLI", exact: true })
       .click();
+    await page
+      .locator(".model-provider-grid")
+      .getByRole("button", { name: /Codex/ })
+      .click();
+  }
   await expect(page.getByRole("dialog")).toBeVisible();
 }
 async function scan(zh) {
@@ -119,12 +137,10 @@ async function assertFits() {
   );
 }
 async function openComposerModels() {
-  const trigger = page
-    .locator(".composer")
-    .getByRole("button", { name: "模型与思考设置", exact: true });
+  const trigger = page.locator(".composer .yomni-model-trigger");
   await trigger.click();
-  const menu = page.getByRole("dialog", { name: "模型与思考设置" });
-  await expect(menu.locator(".picker-list")).toBeVisible();
+  const menu = page.locator(".yomni-model-picker-v2");
+  await expect(menu.locator(".yomni-model-picker-list")).toBeVisible();
   return { trigger, menu };
 }
 try {
@@ -229,29 +245,31 @@ try {
   const { trigger, menu } = await openComposerModels();
   await expect(trigger).toContainText("deepseek-flash");
   await capture("composer-light-models");
-  const codex = menu.getByRole("button", { name: /^fixture$/i });
+  const codex = menu.getByRole("button", { name: /^fixture/i });
   await codex.click();
-  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCount(0);
   await expect(trigger).toContainText("Fixture", { ignoreCase: true });
-  await expect(trigger).toContainText("跟随 CLI");
-  const fast = menu.getByRole("switch", { name: "快速模式" });
+  await expect(
+    page.locator(".composer .yomni-model-parameters-trigger"),
+  ).toContainText("跟随 CLI");
+  const fast = page.locator(".composer .yomni-model-fast-trigger");
   await fast.click();
-  await expect(fast).toBeChecked();
-  await menu.getByRole("button", {name:"供应商"}).click();
-  await menu.locator(".picker-choices").getByRole("button", {name:"Codex CLI"}).click();
-  await expect(menu.locator(".picker-group")).toHaveCount(1);
+  await expect(fast).toHaveAttribute("aria-pressed", "true");
+  await trigger.click();
+  await menu.getByRole("combobox", { name: "连接", exact: true }).click();
+  await page.getByRole("option", { name: "Codex CLI", exact: true }).click();
+  await expect(menu.locator(".yomni-model-picker-list section")).toHaveCount(1);
   await capture("composer-light-codex-selected");
   await page.keyboard.press("Escape");
   await workspaceCall("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 760, 740);
   await openComposerModels();
-  await menu
-    .getByRole("button", { name: /^deepseek-flash/ })
-    .click();
+  await menu.getByRole("button", { name: /^deepseek-flash/ }).click();
   await expect(trigger).toContainText("deepseek-flash");
   await capture("composer-dark-narrow-models");
+  await trigger.click();
   await codex.press("Enter");
-  await expect(menu).toBeVisible();
+  await expect(menu).toHaveCount(0);
   await expect(trigger).toContainText("Fixture", { ignoreCase: true });
   report.checks.push(
     "The chat composer switches from DeepSeek to a Codex CLI model through the actual slot, then switches back and selects Codex again by keyboard in the narrow dark window",

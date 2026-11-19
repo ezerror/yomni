@@ -18,18 +18,20 @@ export function AgentConnectionEditor({
   connection,
   onClose,
   onSaved,
+  initialAdapter,
 }: {
   connection: AgentConnection | null;
   onClose(): void;
   onSaved(): Promise<void>;
+  initialAdapter?: ConnectionAdapterDescriptor | undefined;
 }) {
   const services = useApplicationServices();
   const { t } = useTranslation("core");
   const [form, setForm] = useState<AgentConnectionInput>(
     connection ?? {
-      name: "Codex CLI",
-      adapterId: "codex",
-      executable: "codex",
+      name: initialAdapter?.name ?? "Codex CLI",
+      adapterId: initialAdapter?.id ?? "codex",
+      executable: initialAdapter?.executable ?? "codex",
       authentication: "cli",
       enabled: true,
       models: [],
@@ -91,13 +93,9 @@ export function AgentConnectionEditor({
       size="wide"
       icon={<Terminal size={20} />}
       title={t("connections.title")}
-      description={t("connections.description")}
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
       }}
-      footerStart={
-        <span className="muted">{t("connections.runtimeHint")}</span>
-      }
       footer={
         <Button
           variant="primary"
@@ -121,13 +119,6 @@ export function AgentConnectionEditor({
             adapters={adapters}
             onIdentityChange={() => setInfo(null)}
           />
-          <p className="settings-description">
-            {t(
-              form.authentication === "cli"
-                ? "connections.cliHint"
-                : "connections.managedHint",
-            )}
-          </p>
           <Button variant="outline" onClick={() => void perform(inspect)}>
             <RefreshCw size={14} />
             {t(

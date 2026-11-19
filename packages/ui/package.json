@@ -257,7 +257,12 @@
     "./icon-appearance": {
       "types": "./dist/icon-appearance.d.ts",
       "import": "./dist/icon-appearance.js"
-    }
+    },
+    "./model-controls": {
+      "types": "./dist/model-controls.d.ts",
+      "import": "./dist/model-controls.js"
+    },
+    "./model-controls.css": "./dist/model-controls.css"
   },
   "scripts": {
     "icons:build": "node scripts/build-file-icons.mjs",

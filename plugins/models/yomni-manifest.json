@@ -944,6 +944,22 @@
       "optional": true,
       "autoBind": true,
       "bindingMode": "dynamic"
+    },
+    "pluginCatalog": {
+      "contract": "yomni.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginConfiguration": {
+      "contract": "yomni.plugins.configuration",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
   "title": "Models",
@@ -967,7 +983,9 @@
     "yomni.model-accounts.write",
     "yomni.model-cli.read",
     "yomni.model-cli.write",
-    "yomni.process.spawn"
+    "yomni.process.spawn",
+    "yomni.plugins.read",
+    "yomni.plugins.manage"
   ],
   "hostRenderers": {
     "settings": {
@@ -980,7 +998,9 @@
     "yomni.model-accounts.write",
     "yomni.model-cli.read",
     "yomni.model-cli.write",
-    "yomni.process.spawn"
+    "yomni.process.spawn",
+    "yomni.plugins.read",
+    "yomni.plugins.manage"
   ],
   "requiresHost": {
     "yomni.ui.workbench.hostRenderer": 2,

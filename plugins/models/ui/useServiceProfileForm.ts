@@ -56,9 +56,10 @@ export function useServiceProfileForm(
   profile: ModelProfile | null,
   onSaved: (close: boolean) => Promise<void>,
   purpose: "chat" | "embedding" = "chat",
+  initialPreset?: string,
 ) {
   const services = useApplicationServices();
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
   const [form, setForm] = useState<ServiceProfileForm>(() =>
     profile
       ? {
@@ -87,10 +88,33 @@ export function useServiceProfileForm(
             profile.manualModels ??
             (profile.purpose === "embedding" ? profile.models : []),
         }
-      : { ...initialForm, purpose },
+      : (() => {
+          const preset = MODEL_PROVIDER_PRESETS.find(
+            (item) => item.id === initialPreset,
+          );
+          return {
+            ...initialForm,
+            purpose,
+            ...(preset
+              ? {
+                  providerId: preset.id,
+                  name: preset.name,
+                  baseUrl: preset.baseUrl,
+                  protocol: preset.protocol,
+                }
+              : {}),
+          };
+        })(),
   );
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const revision = useRef(0);
+  useEffect(
+    () => () => {
+      revision.current++;
+    },
+    [],
+  );
   const [status, setStatus] = useState("");
   const [error, setError] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -103,9 +127,13 @@ export function useServiceProfileForm(
     setDirty(true);
     setError(false);
     setStatus("");
-    if (["baseUrl", "apiKey", "protocol"].includes(key)) setDiscovered([]);
+    if (["baseUrl", "apiKey", "protocol"].includes(key)) {
+      revision.current++;
+      setDiscovered([]);
+    }
   }
   function applyPreset(value: string): void {
+    revision.current++;
     const preset = MODEL_PROVIDER_PRESETS.find((item) => item.id === value);
     if (!preset) return;
     setForm({
@@ -132,12 +160,11 @@ export function useServiceProfileForm(
       return true;
     } catch (cause) {
       setError(true);
-      const message = cause instanceof Error ? cause.message : String(cause);
+      console.warn("Model service operation failed", cause);
       setStatus(
-        message.replace(
-          /^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/,
-          "",
-        ),
+        i18n.language.startsWith("zh")
+          ? "未能完成操作，请检查连接配置后重试。"
+          : "Could not complete this operation. Check the connection settings and retry.",
       );
       return false;
     } finally {
@@ -189,7 +216,9 @@ export function useServiceProfileForm(
   const fetchModels = () =>
     perform(async () => {
       validateConnection();
+      const request = revision.current;
       const values = await services.models.discover(connection());
+      if (request !== revision.current) return;
       setDiscovered(values);
       update(
         "availableModels",

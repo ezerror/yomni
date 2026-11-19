@@ -101,3 +101,4 @@ export * from "./sidebar-conversation.js";
 export * from "./sidebar-navigation.js";
 export * from "./identity-badge.js";
 export * from "./inbox.js";
+export * from "./model-controls.js";
