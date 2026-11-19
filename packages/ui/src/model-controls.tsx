@@ -183,9 +183,8 @@ export function ModelConnectionItem({
           {icon}
         </span>
         <span className="yomni-model-connection-label">{name}</span>
-        <small>
+        <small aria-label={locale === "zh" ? `${count} 个模型` : `${count} models`}>
           {count}
-          {locale === "zh" ? " 个模型" : count === 1 ? " model" : " models"}
         </small>
         <Tooltip content={state[status]}>
           <span

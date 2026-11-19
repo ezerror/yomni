@@ -48,7 +48,7 @@ export function ConnectionDetails({
       )}
       <footer className="model-connection-save">
         <Button
-          variant="primary"
+          variant={editor.dirty ? "primary" : "outline"}
           size="small"
           disabled={!editor.dirty || editor.busy}
           loading={editor.busy}

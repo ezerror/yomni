@@ -296,6 +296,7 @@ export function ProviderUsageCard({
   return (
     <section
       className="yomni-provider-usage"
+      data-kind={value.balances?.length ? "balance" : "allowance"}
       aria-label={zh ? "提供商用量" : "Provider usage"}
       aria-busy={busy}
     >

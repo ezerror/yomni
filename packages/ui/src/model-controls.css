@@ -686,6 +686,7 @@
 .yomni-account-usage {
   padding: 12px 14px;
   margin-bottom: 14px;
+  background: color-mix(in srgb, var(--yomni-ink) 1%, var(--yomni-card));
 }
 .yomni-account-quota {
   margin-top: 13px;
@@ -840,6 +841,7 @@
 }
 .yomni-model-connection-item[aria-pressed="true"] {
   background: var(--yomni-soft);
+  font-weight: 500;
 }
 .yomni-model-connection-icon {
   display: flex;
@@ -858,8 +860,11 @@
 }
 .yomni-model-connection-item small {
   flex: none;
+  min-width: 14px;
   color: var(--yomni-muted);
   font-size: 10px;
+  font-weight: 400;
+  text-align: center;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -886,17 +891,26 @@
   color: var(--yomni-muted);
 }
 .yomni-provider-usage {
-  padding: 12px 0;
+  padding: 10px 14px 12px;
   margin-bottom: 14px;
-  border-block: 1px solid var(--yomni-line);
+  border: 1px solid var(--yomni-line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--yomni-ink) 1%, var(--yomni-card));
   font: 400 12px/18px var(--yomni-font);
 }
+.yomni-provider-usage[data-kind="balance"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
 .yomni-provider-usage > header {
+  grid-column: 1/-1;
   display: flex;
   align-items: center;
   gap: 8px;
   color: var(--yomni-muted);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
+  font-size: 11px;
 }
 .yomni-provider-usage > header .yomni-control-button {
   margin-left: auto;
@@ -905,11 +919,10 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 8px 14px;
-  padding-bottom: 10px;
+  gap: 2px 12px;
 }
 .yomni-provider-balance > strong {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 500;
   line-height: 28px;
   font-variant-numeric: tabular-nums;
@@ -928,13 +941,32 @@
   font-size: 11px;
 }
 .yomni-provider-usage .yomni-provider-dashboard {
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   justify-content: flex-start;
   margin-top: 6px;
 }
+.yomni-provider-usage[data-kind="balance"] .yomni-provider-dashboard {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: end;
+  margin-top: 0;
+}
+.yomni-provider-usage > .yomni-account-quota-row + .yomni-account-quota-row {
+  margin-top: 10px;
+}
 .yomni-provider-dashboard > span {
-  flex: 1;
   text-align: left;
+}
+@container (max-width: 480px) {
+  .yomni-provider-usage[data-kind="balance"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .yomni-provider-usage[data-kind="balance"] .yomni-provider-dashboard {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 8px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .yomni-model-connection-item {
