@@ -16,6 +16,7 @@ export * from "./tool-settings";
 export * from "./models";
 export * from "./plugin-models";
 export * from "./model-configuration";
+export * from "./model-account-status";
 export * from "./vendor-accounts";
 export * from "./plugins";
 export * from "./plugin-service-connections";

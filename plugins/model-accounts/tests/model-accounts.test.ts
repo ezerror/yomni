@@ -545,6 +545,7 @@ describe("model account owner", () => {
       "https://fixture.invalid/login",
       "https://fixture.invalid/login",
     ]);
+    expect(await f.client.usage(first)).toMatchObject({ state: "unsupported", windows: [] });
     await f.client.rename(first, "Renamed");
     expect((await f.client.profiles())[0]?.name).toBe("Renamed");
     await f.client.remove(first);

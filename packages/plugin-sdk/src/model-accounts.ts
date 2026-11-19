@@ -17,6 +17,17 @@ export interface ModelAccountsClientPorts {
 /** Public account operations never expose tokens or encrypted credential records. */
 export class ModelAccountsClient {
   constructor(private readonly ports: ModelAccountsClientPorts) {}
+  usage(
+    accountId: string,
+    refresh = false,
+    scope?: ServiceCallScope,
+  ): Promise<import("@yomni/contracts").ModelAccountStatus> {
+    return this.ports.catalog.call(
+      "usage",
+      { accountId, refresh },
+      scope,
+    ) as Promise<import("@yomni/contracts").ModelAccountStatus>;
+  }
   list(scope?: ServiceCallScope): Promise<readonly VendorAccountProvider[]> {
     return this.ports.catalog.call("list", {}, scope) as Promise<
       readonly VendorAccountProvider[]

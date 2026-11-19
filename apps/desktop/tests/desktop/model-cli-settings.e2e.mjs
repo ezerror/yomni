@@ -138,7 +138,9 @@ async function assertFits() {
 }
 async function openComposerModels() {
   const trigger = page.locator(".composer .yomni-model-trigger");
-  await trigger.click();
+  if (!(await page.locator(".yomni-model-selector-card").count()))
+    await trigger.click();
+  await page.locator(".yomni-model-card-model").click();
   const menu = page.locator(".yomni-model-picker-v2");
   await expect(menu.locator(".yomni-model-picker-list")).toBeVisible();
   return { trigger, menu };
@@ -249,17 +251,16 @@ try {
   await codex.click();
   await expect(menu).toHaveCount(0);
   await expect(trigger).toContainText("Fixture", { ignoreCase: true });
-  await expect(
-    page.locator(".composer .yomni-model-parameters-trigger"),
-  ).toContainText("跟随 CLI");
-  const fast = page.locator(".composer .yomni-model-fast-trigger");
+  await expect(page.locator(".yomni-model-card-model")).toContainText(
+    "跟随 CLI",
+  );
+  const fast = page.locator(".yomni-model-card-fast");
   await fast.click();
   await expect(fast).toHaveAttribute("aria-pressed", "true");
-  await trigger.click();
-  await menu.getByRole("combobox", { name: "连接", exact: true }).click();
-  await page.getByRole("option", { name: "Codex CLI", exact: true }).click();
-  await expect(menu.locator(".yomni-model-picker-list section")).toHaveCount(1);
+  await page.locator(".yomni-model-card-model").click();
+  await expect(menu.locator(".yomni-model-picker-list section")).toHaveCount(2);
   await capture("composer-light-codex-selected");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await workspaceCall("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 760, 740);
@@ -267,7 +268,7 @@ try {
   await menu.getByRole("button", { name: /^deepseek-flash/ }).click();
   await expect(trigger).toContainText("deepseek-flash");
   await capture("composer-dark-narrow-models");
-  await trigger.click();
+  await page.locator(".yomni-model-card-model").click();
   await codex.press("Enter");
   await expect(menu).toHaveCount(0);
   await expect(trigger).toContainText("Fixture", { ignoreCase: true });

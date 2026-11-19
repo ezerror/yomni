@@ -16,6 +16,7 @@ export interface AgentConnectionInput {
   availableModels?: readonly string[] | undefined;
 }
 export interface AgentConnection extends AgentConnectionInput {
+  readonly inspection?: ConnectionInspection;
   id: string;
   updatedAt: string;
 }
@@ -28,6 +29,7 @@ export interface AgentModel {
   reasoningOptions?: readonly CliReasoningOption[];
 }
 export interface ConnectionInspection {
+  status?: import("./model-account-status").ModelAccountStatus;
   connected: boolean;
   account: {
     state: "connected" | "sign-in-required";

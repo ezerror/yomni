@@ -206,6 +206,16 @@ export const activate: PluginModule["activate"] = async (host) => {
             empty.parse(input);
             return accounts.profiles();
           }),
+          usage: method(READ, async (input) => {
+            const value = z
+              .object({
+                accountId: z.string().min(1).max(200),
+                refresh: z.boolean().optional(),
+              })
+              .strict()
+              .parse(input);
+            return accounts.usage(value.accountId, value.refresh);
+          }),
         },
         events: {
           changed: {

@@ -1,6 +1,7 @@
 import type { ModelProtocol } from "@yomni/contracts";
 export * from "./catalog-parser";
 export * from "./model-configuration";
+export * from "./account-status";
 export * from "./catalog-budget";
 export { resolveModelBudget, validateModelBudget } from "./runtime-budget";
 export { modelBudgetPreset } from "./budget-presets";

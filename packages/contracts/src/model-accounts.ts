@@ -33,6 +33,7 @@ export interface VendorLoginStatus {
 }
 
 export interface VendorAccount {
+  readonly status?: import("./model-account-status").ModelAccountStatus;
   readonly id: string;
   readonly vendorId: string;
   readonly vendorName: string;

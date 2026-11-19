@@ -262,7 +262,11 @@
       "types": "./dist/model-controls.d.ts",
       "import": "./dist/model-controls.js"
     },
-    "./model-controls.css": "./dist/model-controls.css"
+    "./model-controls.css": "./dist/model-controls.css",
+    "./account-usage": {
+      "types": "./dist/account-usage.d.ts",
+      "import": "./dist/account-usage.js"
+    }
   },
   "scripts": {
     "icons:build": "node scripts/build-file-icons.mjs",

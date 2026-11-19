@@ -128,6 +128,13 @@ export function ModelMenu({
       }
       onFastModeChange={(fastMode) => onChange({ ...selection, fastMode })}
       reasoningOptions={reasoningOptions}
+      defaultReasoningValue={
+        isCli
+          ? ""
+          : profile
+            ? modelDefaultEffort(profile, selection.model)
+            : undefined
+      }
       reasoningValue={
         isCli ? (selection.cliReasoning ?? "") : selection.reasoningEffort
       }

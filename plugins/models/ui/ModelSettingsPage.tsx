@@ -16,6 +16,8 @@ import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
 import { SettingsPage } from "@yomni/ui/settings";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { ModelManagementRow } from "@yomni/ui/model-controls";
+import { AccountUsage } from "@yomni/ui/account-usage";
+import type { ModelAccountStatus } from "@yomni/contracts";
 import { Plus, Search, Pencil, Trash2, RefreshCw, Cpu } from "@yomni/ui/icons";
 import { EmbeddingServiceSettingsPage } from "./EmbeddingServiceSettingsPage";
 import { ConnectionDetails } from "./ConnectionDetails";
@@ -562,6 +564,49 @@ function ManagedDetails({
   const zh = i18n.language.startsWith("zh");
   const [name, setName] = useState(row.name);
   const [tab, setTab] = useState("models");
+  const [accountStatus, setAccountStatus] = useState<
+    ModelAccountStatus | undefined
+  >(
+    row.kind === "account"
+      ? row.account.status
+      : row.connection.inspection?.status,
+  );
+  const [statusBusy, setStatusBusy] = useState(false);
+  const [nativeConnected, setNativeConnected] = useState(
+    row.kind === "cli" &&
+      row.connection.inspection?.account.state === "connected",
+  );
+  async function readStatus(refresh: boolean) {
+    if (row.kind === "account")
+      return services.accounts.usage(row.account.id, refresh);
+    const inspection = await services.connections.inspect(row.connection.id);
+    setNativeConnected(inspection.account.state === "connected");
+    return inspection.status;
+  }
+  useEffect(() => {
+    let active = true;
+    if (row.kind === "cli" && row.connection.inspection?.status) return;
+    setStatusBusy(true);
+    void readStatus(false)
+      .then((value) => {
+        if (active) setAccountStatus(value);
+      })
+      .catch(() => {
+        if (active)
+          setAccountStatus((value) => ({
+            ...value,
+            state: "unavailable",
+            observedAt: value?.observedAt ?? 0,
+            windows: value?.windows ?? [],
+          }));
+      })
+      .finally(() => {
+        if (active) setStatusBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [row.key]);
   const account = row.kind === "account" ? row.account : undefined;
   const models = account
     ? account.models
@@ -577,6 +622,28 @@ function ManagedDetails({
     (row.kind === "cli" ? row.connection.models : []);
   return (
     <>
+      <AccountUsage
+        status={accountStatus}
+        connected={
+          row.kind === "account" ? row.account.connected : nativeConnected
+        }
+        busy={statusBusy}
+        locale={zh ? "zh" : "en"}
+        onRefresh={() => {
+          setStatusBusy(true);
+          void readStatus(true)
+            .then(setAccountStatus)
+            .catch(() =>
+              setAccountStatus((value) => ({
+                ...value,
+                state: "unavailable",
+                observedAt: value?.observedAt ?? 0,
+                windows: value?.windows ?? [],
+              })),
+            )
+            .finally(() => setStatusBusy(false));
+        }}
+      />
       <Tabs value={tab} onValueChange={setTab} variant="underline">
         <TabsList aria-label={zh ? "连接详情" : "Connection details"}>
           <TabsTrigger value="models">{zh ? "模型" : "Models"}</TabsTrigger>

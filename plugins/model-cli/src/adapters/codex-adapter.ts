@@ -6,7 +6,7 @@ import type {
   ConnectionInspection,
   StartRunInput,
 } from "@yomni/contracts";
-import { REASONING_EFFORTS } from "@yomni/model-catalog";
+import { REASONING_EFFORTS, codexAccountStatus } from "@yomni/model-catalog";
 import { CodexRpc, type AgentRpc } from "./codex-rpc";
 import { CodexRuntime } from "../protocols/codex-runtime";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";
@@ -95,6 +95,7 @@ export class CodexAdapter implements ConnectionAdapter {
         cursor = page.nextCursor ?? null;
       } while (cursor && models.length < 1000);
       const result: ConnectionInspection = {
+        status: codexAccountStatus(account, await rpc.request("account/rateLimits/read", {}).catch(() => undefined)),
         connected: true,
         models,
         account: {

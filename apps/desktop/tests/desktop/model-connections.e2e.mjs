@@ -269,6 +269,29 @@ try {
     "Unified provider directory filters local services and chooses a real CLI adapter; fixture inspection and model save succeed",
   );
   await page
+    .locator(".model-connection-list")
+    .getByRole("button", { name: /Codex CLI/ })
+    .click();
+  await expect(page.locator(".yomni-account-usage")).toContainText(
+    "fixture@example.test",
+  );
+  await expect(page.locator(".yomni-account-usage")).toContainText("pro lite");
+  await expect(
+    page.getByRole("progressbar", { name: "周限额剩余", exact: true }),
+  ).toHaveAttribute("aria-valuenow", "61");
+  await expect(page.locator(".yomni-account-credits")).toContainText("0.00");
+  await capture("subscription-light");
+  await page.locator(".yomni-account-pools summary").click();
+  await capture("subscription-pools-light");
+  await page.getByRole("button", { name: "刷新账户信息", exact: true }).click();
+  await expect(
+    page.getByRole("progressbar", { name: "周限额剩余", exact: true }).first(),
+  ).toHaveAttribute("aria-valuenow", "61");
+  report.checks.push(
+    "Provider-reported identity, plan, 61% weekly quota, zero credits and separate model pools survive refresh",
+  );
+
+  await page
     .getByRole("tab", { name: "运行引擎", exact: true })
     .first()
     .click();
@@ -329,33 +352,46 @@ try {
   await expect(page.locator(".composer textarea")).toBeVisible({
     timeout: 45000,
   });
-  await page.locator(".composer .yomni-model-parameters-trigger").click();
-  await expect(page.locator(".yomni-model-parameters")).toBeVisible();
+  await expect(page.locator(".composer .yomni-model-trigger")).toHaveCount(1);
+  await expect(
+    page.locator(
+      ".composer .yomni-model-parameters-trigger, .composer .yomni-model-fast-trigger",
+    ),
+  ).toHaveCount(0);
+  await page.locator(".composer .yomni-model-trigger").click();
+  const compact = page.locator(".yomni-model-selector-card");
+  await expect(compact).toBeVisible();
+  await capture("reasoning-dark");
+  const reasoning = compact.getByRole("slider");
+  await reasoning.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(reasoning).toHaveAttribute("aria-valuetext", "中");
+  await expect(
+    compact.getByRole("button", { name: "快速模式", exact: true }),
+  ).toHaveCount(0);
+  await compact
+    .getByRole("button", { name: "恢复默认思考强度", exact: true })
+    .click();
+  await expect(reasoning).toHaveAttribute("aria-valuetext", "高");
+  await compact.getByRole("button", { name: "更换模型", exact: true }).click();
+  await expect(page.locator(".yomni-model-picker-v2")).toBeVisible();
+  await expect(page.locator(".yomni-model-choice-capabilities")).toHaveCount(0);
   const engine = page
-    .locator(".yomni-model-parameters")
+    .locator(".yomni-model-picker-v2")
     .getByRole("combobox", { name: "运行引擎", exact: true });
   await expect(engine).toContainText("默认");
   await engine.click();
   await page.getByRole("option", { name: "默认", exact: true }).click();
-  await capture("reasoning-dark");
-  await page
-    .locator(".yomni-model-parameters")
-    .getByRole("radio", { name: /中|Medium/, exact: true })
-    .click();
-  await page
-    .locator(".yomni-model-parameters")
-    .getByRole("radio", { name: "快速", exact: true })
-    .click();
-  await page.keyboard.press("Escape");
-  await page.locator(".composer .yomni-model-trigger").click();
-  await expect(page.locator(".yomni-model-picker-v2")).toBeVisible();
   await capture("model-picker-dark");
-  await page.locator(".yomni-model-picker-v2 input").focus();
+  await page.locator(".yomni-model-picker-v2").focus();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.locator(".yomni-model-picker-v2")).toHaveCount(0);
+  await expect(compact).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(compact).toHaveCount(0);
   report.checks.push(
-    "Dark and narrow windows have no horizontal overflow; reasoning and speed segments, model picker ArrowDown/Enter/Escape work",
+    "One compact toolbar control; slider, reset, nested model selection and Enter/Escape work; unsupported fast mode is hidden",
   );
   await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
   await page.reload();
@@ -379,14 +415,25 @@ try {
     await call("appearance", "setMode", { mode: "light" });
     await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
     await page.reload();
-    await expect(page.locator(".composer textarea")).toBeVisible({ timeout: 45000 });
+    await expect(page.locator(".composer textarea")).toBeVisible({
+      timeout: 45000,
+    });
     await resizeNativeWorkbench(app, page, 1320, 900);
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent("yomni.open-settings")));
-    await page.locator(".settings-nav").getByRole("button", { name: "模型", exact: true }).click();
+    await page.evaluate(() =>
+      window.dispatchEvent(new CustomEvent("yomni.open-settings")),
+    );
+    await page
+      .locator(".settings-nav")
+      .getByRole("button", { name: "模型", exact: true })
+      .click();
     await expect(page.locator(".model-connections-v2")).toBeVisible();
     await app.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows().find((item) => item.webContents.getURL().startsWith("yomni-application:"));
-      window?.setTitle("Yomni · 模型连接预览"); window?.show(); window?.focus();
+      const window = BrowserWindow.getAllWindows().find((item) =>
+        item.webContents.getURL().startsWith("yomni-application:"),
+      );
+      window?.setTitle("Yomni · 模型连接预览");
+      window?.show();
+      window?.focus();
     });
     await capture("product-preview-light");
   }

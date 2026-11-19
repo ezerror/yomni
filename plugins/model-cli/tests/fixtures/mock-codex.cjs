@@ -68,9 +68,16 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   let result = {};
   if (input.method === "account/read")
     result = {
-      account: { email: "fixture@example.test", type: "chatgpt" },
+      account: { email: "fixture@example.test", type: "chatgpt", planType: "pro_lite" },
       requiresOpenaiAuth: true,
     };
+  if (input.method === "account/rateLimits/read") {
+    const reset = Math.floor(Date.now() / 1000) + 3 * 86400 + 21 * 3600;
+    result = {
+      rateLimits: { limitId: "codex", secondary: { usedPercent: 39, windowDurationMins: 10080, resetsAt: reset }, primary: { usedPercent: 18, windowDurationMins: 300, resetsAt: reset }, credits: { balance: "0.00", hasCredits: false } },
+      rateLimitsByLimitId: { premium: { limitName: "Premium models", secondary: { usedPercent: 65, windowDurationMins: 10080, resetsAt: reset } } },
+    };
+  }
   if (input.method === "account/login/start")
     result = {
       authUrl: "https://auth.openai.com/fixture",

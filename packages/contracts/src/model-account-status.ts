@@ -1,0 +1,22 @@
+/** Public account facts. Tokens, endpoints and internal account identifiers stay with the provider. */
+export interface ModelQuotaWindow {
+  id: string;
+  minutes?: number;
+  remainingPercent: number;
+  resetsAt?: number;
+}
+export interface ModelAccountStatus {
+  identity?: string;
+  product?: string;
+  plan?: string;
+  observedAt: number;
+  state: "ready" | "signed-out" | "unsupported" | "unavailable";
+  error?: "auth" | "network" | "rate-limited" | "invalid-response";
+  windows: readonly ModelQuotaWindow[];
+  pools?: readonly {
+    id: string;
+    label?: string;
+    windows: readonly ModelQuotaWindow[];
+  }[];
+  credits?: { balance?: string; unlimited?: boolean; hasCredits?: boolean };
+}

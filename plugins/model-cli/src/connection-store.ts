@@ -17,8 +17,17 @@ export class ConnectionStore {
   flush(): Promise<unknown> {
     return this.writes;
   }
-  list() {
-    return readJson<AgentConnection[]>(join(this.root, "connections.json"), []);
+  async list(): Promise<AgentConnection[]> {
+    const rows = await readJson<AgentConnection[]>(
+      join(this.root, "connections.json"),
+      [],
+    );
+    return Promise.all(
+      rows.map(async (row) => {
+        const inspection = await this.metadata(row.id);
+        return inspection ? { ...row, inspection } : row;
+      }),
+    );
   }
   async get(id: string) {
     const item = (await this.list()).find((c) => c.id === id);
@@ -41,8 +50,10 @@ export class ConnectionStore {
         throw new Error(
           "Create a new connection to change executable or account ownership",
         );
+      const { inspection: _inspection, ...configuration } =
+        input as AgentConnection;
       const item = {
-        ...input,
+        ...configuration,
         id: input.id ?? randomUUID(),
         updatedAt: new Date().toISOString(),
       };

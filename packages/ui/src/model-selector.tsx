@@ -1,16 +1,24 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
 import { Popover } from "radix-ui";
-import { Brain, Check, ChevronDown, Search, Settings, Cpu } from "./icons.js";
-import { Zap } from "lucide-react";
 import {
-  ModelCapabilities,
-  type ModelCapabilitiesProps,
-} from "./model-capabilities.js";
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Search,
+  Settings,
+  RotateCcw,
+} from "./icons.js";
+import { Zap } from "lucide-react";
+import { type ModelCapabilitiesProps } from "./model-capabilities.js";
 import { ModelBrandIcon } from "./model-brand-icon.js";
+import { Tooltip } from "./tooltip.js";
 import { cx, useUi } from "./provider.js";
 import { Input } from "./primitives.js";
-import { ModelOptionGroup, ModelParameterSelect as Select, ModelButton as Button } from "./model-controls.js";
+import {
+  ModelParameterSelect,
+  ModelButton as Button,
+} from "./model-controls.js";
 
 export interface ChatModelOption {
   id: string;
@@ -29,6 +37,7 @@ export interface ModelSelectorProps {
   onValueChange: (value: string) => void | Promise<void>;
   reasoningOptions?: readonly { value: string; label: string }[];
   reasoningValue?: string;
+  defaultReasoningValue?: string | undefined;
   onReasoningChange?: (value: string) => void;
   harnessOptions?: readonly { value: string; label: string }[];
   harnessValue?: string;
@@ -53,13 +62,13 @@ export interface ModelSelectorProps {
   >;
   status?: ReactNode;
 }
-
 export function ModelSelector({
   models,
   value,
   onValueChange,
   reasoningOptions = [],
   reasoningValue,
+  defaultReasoningValue,
   onReasoningChange,
   harnessOptions = [],
   harnessValue,
@@ -74,37 +83,44 @@ export function ModelSelector({
   status,
 }: ModelSelectorProps) {
   const { portal } = useUi();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [provider, setProvider] = useState("");
-  const [busy, setBusy] = useState(false);
-  const pending = useRef(false);
-  const list = useRef<HTMLDivElement>(null);
   const zh = locale === "zh";
   const text = {
-    model: zh ? "模型" : "Model",
-    choose: zh ? "选择模型" : "Choose model",
+    choose: zh ? "模型与思考" : "Model and reasoning",
     search: zh ? "搜索模型" : "Search models",
-    reasoning: zh ? "思考" : "Reasoning",
+    reasoning: zh ? "思考强度" : "Reasoning",
     harness: zh ? "运行引擎" : "Runtime",
     settings: zh ? "模型设置" : "Model settings",
     ...labels,
   };
-  const current = models.find((item) => item.id === value);
-  const providers = new Map(
-    models.map((item) => [item.providerId ?? item.provider, item.provider]),
+  const [open, setOpen] = useState(false);
+  const [modelsOpen, setModelsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
+  const current = models.find((model) => model.id === value);
+  const levels = reasoningOptions.filter((option) => option.value !== "");
+  const reasoning = reasoningOptions.find(
+    (option) => option.value === reasoningValue,
   );
+  const selected = levels.findIndex(
+    (option) => option.value === reasoningValue,
+  );
+  const resetValue =
+    defaultReasoningValue ??
+    (reasoningOptions.some((option) => option.value === "")
+      ? ""
+      : (levels[0]?.value ?? ""));
   const groups = new Map<string, ChatModelOption[]>();
-  for (const item of models) {
-    const key = item.providerId ?? item.provider;
-    if (provider && key !== provider) continue;
+  for (const model of models) {
     if (
-      !`${item.label} ${item.id} ${item.provider}`
+      !`${model.label} ${model.provider} ${model.id}`
         .toLowerCase()
         .includes(query.trim().toLowerCase())
     )
       continue;
-    groups.set(key, [...(groups.get(key) ?? []), item]);
+    const key = model.providerId ?? model.provider;
+    groups.set(key, [...(groups.get(key) ?? []), model]);
   }
   async function choose(next: string) {
     if (pending.current) return;
@@ -112,28 +128,28 @@ export function ModelSelector({
     setBusy(true);
     try {
       if (next !== value) await onValueChange(next);
-      setOpen(false);
+      setModelsOpen(false);
     } catch {
-      /* The caller supplies a localized, actionable status. */
+      /* The owner provides the localized status. */
     } finally {
       pending.current = false;
       setBusy(false);
     }
   }
-  const reasoning = reasoningOptions.find(
-    (option) => option.value === reasoningValue,
-  );
-  const defaults = reasoningOptions.filter((option) => option.value === "");
-  const levels = reasoningOptions.filter((option) => option.value !== "");
   return (
-    <div className={cx("yomni-model-controls", className)}>
+    <div
+      className={cx(
+        "yomni-model-controls yomni-model-controls-compact",
+        className,
+      )}
+    >
       <Popover.Root
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
           if (!next) {
+            setModelsOpen(false);
             setQuery("");
-            setProvider("");
           }
         }}
       >
@@ -146,243 +162,255 @@ export function ModelSelector({
             aria-label={text.choose}
           >
             {current?.icon ?? (
-              <ModelBrandIcon model={current?.label ?? ""} size={15} />
+              <ModelBrandIcon model={current?.label ?? ""} size={14} />
             )}
-            <span>{current?.label ?? text.choose}</span>
-            <ChevronDown size={12} />
+            <span>{current?.label ?? (zh ? "选择模型" : "Choose model")}</span>
+            {fastMode && <Zap size={12} />}
+            <ChevronDown size={11} />
           </Button>
         </Popover.Trigger>
         <Popover.Portal container={portal ?? undefined}>
           <Popover.Content
-            className="yomni-model-picker-v2"
+            className="yomni-model-selector-card"
             side="top"
-            align="start"
+            align="end"
             sideOffset={8}
             collisionPadding={12}
             aria-label={text.choose}
-            onKeyDown={(event) => {
-              if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
-              event.preventDefault();
-              const rows = Array.from(
-                list.current?.querySelectorAll<HTMLButtonElement>(
-                  ".picker-model:not(:disabled)",
-                ) ?? [],
-              );
-              const index = rows.indexOf(
-                document.activeElement as HTMLButtonElement,
-              );
-              rows[
-                (index + (event.key === "ArrowDown" ? 1 : -1) + rows.length) %
-                  rows.length
-              ]?.focus();
-            }}
           >
-            <Input
-              label={text.search}
-              hideLabel
-              autoFocus
-              leftIcon={<Search size={14} />}
-              placeholder={text.search}
-              value={query}
-              onChange={setQuery}
-            />
-            {providers.size > 1 && (
-              <div className="yomni-model-provider-filter">
-                <Select
-                  label={zh ? "连接" : "Connection"}
-                  value={provider}
-                  onValueChange={setProvider}
-                  options={[
-                    { value: "", label: zh ? "全部连接" : "All connections" },
-                    ...Array.from(providers, ([value, label]) => ({
-                      value,
-                      label,
-                    })),
-                  ]}
+            <div className="yomni-model-card-top">
+              {onFastModeChange && fastMode !== undefined ? (
+                <Button
+                  variant="quiet"
+                  size="icon"
+                  disabled={disabled || busy}
+                  aria-label={zh ? "快速模式" : "Fast mode"}
+                  aria-pressed={!!fastMode}
+                  className="yomni-model-card-fast"
+                  onClick={() => onFastModeChange(!fastMode)}
+                >
+                  <Zap size={14} />
+                </Button>
+              ) : (
+                <span className="yomni-model-card-spacer" />
+              )}
+              <Popover.Root
+                open={modelsOpen}
+                onOpenChange={(next) => {
+                  setModelsOpen(next);
+                  if (!next) setQuery("");
+                }}
+              >
+                <Popover.Trigger asChild>
+                  <button
+                    type="button"
+                    className="yomni-model-card-model"
+                    disabled={disabled || busy}
+                    aria-label={zh ? "更换模型" : "Change model"}
+                  >
+                    {reasoningOptions.length > 0 && (
+                      <strong>{reasoning?.label ?? text.reasoning}</strong>
+                    )}
+                    <span>
+                      {current?.label ?? (zh ? "选择模型" : "Choose model")}
+                      <ChevronRight size={11} />
+                    </span>
+                  </button>
+                </Popover.Trigger>
+                <Popover.Portal container={portal ?? undefined}>
+                  <Popover.Content
+                    className="yomni-model-picker-v2 yomni-model-picker-compact"
+                    side="right"
+                    align="start"
+                    sideOffset={10}
+                    collisionPadding={12}
+                    aria-label={zh ? "选择模型" : "Choose model"}
+                    onKeyDown={(event) => {
+                      if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
+                      event.preventDefault();
+                      const rows = Array.from(
+                        list.current?.querySelectorAll<HTMLButtonElement>(
+                          ".picker-model:not(:disabled)",
+                        ) ?? [],
+                      );
+                      const index = rows.indexOf(
+                        document.activeElement as HTMLButtonElement,
+                      );
+                      rows[
+                        (index +
+                          (event.key === "ArrowDown" ? 1 : -1) +
+                          rows.length) %
+                          rows.length
+                      ]?.focus();
+                    }}
+                  >
+                    {models.length > 6 && (
+                      <Input
+                        label={text.search}
+                        hideLabel
+                        autoFocus
+                        leftIcon={<Search size={14} />}
+                        value={query}
+                        placeholder={text.search}
+                        onChange={setQuery}
+                      />
+                    )}
+                    <div
+                      className="yomni-model-picker-list"
+                      ref={list}
+                      aria-busy={busy}
+                    >
+                      {Array.from(groups, ([key, options]) => (
+                        <section key={key} aria-label={options[0]?.provider}>
+                          <h4>{options[0]?.provider}</h4>
+                          {options.map((model) => {
+                            const button = (
+                              <button
+                                type="button"
+                                key={model.id}
+                                className="picker-model"
+                                aria-pressed={model.id === value}
+                                disabled={disabled || busy || model.disabled}
+                                onClick={() => void choose(model.id)}
+                              >
+                                {model.icon ?? (
+                                  <ModelBrandIcon
+                                    model={model.label}
+                                    size={15}
+                                  />
+                                )}
+                                <span className="yomni-model-choice-name">
+                                  {model.label}
+                                </span>
+                                <span className="yomni-model-check">
+                                  {model.id === value && <Check size={13} />}
+                                </span>
+                              </button>
+                            );
+                            return model.capabilities ? (
+                              <Tooltip
+                                key={model.id}
+                                content={[
+                                  model.capabilities.reasoning &&
+                                    (zh ? "推理" : "Reasoning"),
+                                  ...(model.capabilities.input ?? []).map(
+                                    (input) => {
+                                      const mode = input.split("/")[0]!;
+                                      return (
+                                        (
+                                          {
+                                            text: zh ? "文本" : "Text",
+                                            image: zh ? "图片" : "Image",
+                                            audio: zh ? "音频" : "Audio",
+                                            video: zh ? "视频" : "Video",
+                                          } as Record<string, string>
+                                        )[mode] ?? input
+                                      );
+                                    },
+                                  ),
+                                  model.capabilities.tools &&
+                                    (zh ? "工具调用" : "Tool calls"),
+                                  model.capabilities.contextWindow &&
+                                    `${zh ? "上下文" : "Context"} ${model.capabilities.contextWindow.toLocaleString()} tokens`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              >
+                                {button}
+                              </Tooltip>
+                            ) : (
+                              button
+                            );
+                          })}
+                        </section>
+                      ))}
+                      {!groups.size && (
+                        <div className="yomni-model-empty">
+                          {zh ? "没有匹配的模型" : "No matching models"}
+                        </div>
+                      )}
+                    </div>
+                    {onHarnessChange && harnessOptions.length > 1 && (
+                      <div className="yomni-model-runtime-choice">
+                        <ModelParameterSelect
+                          label={text.harness}
+                          value={harnessValue ?? ""}
+                          options={harnessOptions}
+                          onValueChange={onHarnessChange}
+                        />
+                      </div>
+                    )}
+                    {onSettings && (
+                      <Button
+                        variant="quiet"
+                        size="small"
+                        className="yomni-model-settings-link"
+                        onClick={() => {
+                          setOpen(false);
+                          onSettings();
+                        }}
+                      >
+                        <Settings size={13} />
+                        {text.settings}
+                      </Button>
+                    )}
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+              {reasoningOptions.length > 0 ? (
+                <Button
+                  variant="quiet"
+                  size="icon"
+                  aria-label={zh ? "恢复默认思考强度" : "Reset reasoning"}
+                  disabled={disabled || busy || reasoningValue === resetValue}
+                  onClick={() => onReasoningChange?.(resetValue)}
+                >
+                  <RotateCcw size={13} />
+                </Button>
+              ) : (
+                <span className="yomni-model-card-spacer" />
+              )}
+            </div>
+            {levels.length > 1 && (
+              <div
+                className="yomni-model-reasoning-track"
+                data-following={selected < 0 || undefined}
+                style={
+                  {
+                    "--model-reasoning-progress": `${selected < 0 ? 0 : (selected / (levels.length - 1)) * 100}%`,
+                  } as React.CSSProperties
+                }
+              >
+                <span className="yomni-model-reasoning-fill" />
+                <div className="yomni-model-reasoning-ticks" aria-hidden>
+                  {levels.map((option) => (
+                    <i key={option.value} />
+                  ))}
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={levels.length - 1}
+                  step={1}
+                  value={Math.max(0, selected)}
+                  aria-label={text.reasoning}
+                  aria-valuetext={reasoning?.label ?? text.reasoning}
+                  disabled={disabled || busy || !onReasoningChange}
+                  onChange={(event) => {
+                    const next = levels[Number(event.currentTarget.value)];
+                    if (next) onReasoningChange?.(next.value);
+                  }}
                 />
               </div>
             )}
-            <div
-              className="yomni-model-picker-list"
-              ref={list}
-              aria-busy={busy}
-            >
-              {Array.from(groups, ([key, items]) => (
-                <section key={key} aria-label={items[0]?.provider}>
-                  <h4>{items[0]?.provider}</h4>
-                  {items.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className="picker-model"
-                      disabled={disabled || busy || item.disabled}
-                      aria-pressed={item.id === value}
-                      onClick={() => void choose(item.id)}
-                    >
-                      {item.icon ?? (
-                        <ModelBrandIcon model={item.label} size={16} />
-                      )}
-                      <span className="yomni-model-choice-name">
-                        {item.label}
-                      </span>
-                      <span className="yomni-model-choice-capabilities">
-                        {item.badges ??
-                          (item.capabilities && (
-                            <ModelCapabilities {...item.capabilities} />
-                          ))}
-                      </span>
-                      <span className="yomni-model-check">
-                        {item.id === value && <Check size={14} />}
-                      </span>
-                    </button>
-                  ))}
-                </section>
-              ))}
-              {!groups.size && (
-                <div className="yomni-model-empty">
-                  {zh ? "没有匹配的模型" : "No matching models"}
-                </div>
-              )}
-            </div>
             {status && (
               <div role="status" className="yomni-model-status">
                 {status}
               </div>
             )}
-            {onSettings && (
-              <Button
-                variant="quiet"
-                size="small"
-                className="yomni-model-settings-link"
-                onClick={() => {
-                  setOpen(false);
-                  onSettings();
-                }}
-              >
-                <Settings size={14} />
-                {text.settings}
-              </Button>
-            )}
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      {(reasoningOptions.length > 0 ||
-        onFastModeChange ||
-        harnessOptions.length > 0) && (
-        <Popover.Root>
-          <Popover.Trigger asChild>
-            <Button
-              variant="quiet"
-              size="small"
-              disabled={disabled || busy}
-              className="yomni-model-parameters-trigger"
-              aria-label={
-                reasoningOptions.length ? text.reasoning : text.harness
-              }
-            >
-              {reasoningOptions.length ? (
-                <Brain size={14} />
-              ) : (
-                <Cpu size={14} />
-              )}
-              <span>
-                {reasoningOptions.length
-                  ? (reasoning?.label ?? text.reasoning)
-                  : text.harness}
-              </span>
-              <ChevronDown size={12} />
-            </Button>
-          </Popover.Trigger>
-          <Popover.Portal container={portal ?? undefined}>
-            <Popover.Content
-              className="yomni-model-parameters"
-              side="top"
-              align="start"
-              sideOffset={8}
-              collisionPadding={12}
-            >
-              {!!reasoningOptions.length && (
-                <section>
-                  <header>
-                    <span>{text.reasoning}</span>
-                    {defaults.map((option) => (
-                      <Button
-                        key={option.value}
-                        size="small"
-                        variant="quiet"
-                        aria-pressed={reasoningValue === ""}
-                        onClick={() => onReasoningChange?.("")}
-                      >
-                        {option.label}
-                      </Button>
-                    ))}
-                  </header>
-                  <ModelOptionGroup
-                    label={text.reasoning}
-                    value={reasoningValue ?? ""}
-                    options={levels}
-                    disabled={disabled}
-                    onValueChange={(next) => onReasoningChange?.(next)}
-                  />
-                </section>
-              )}
-              {onFastModeChange && (
-                <section>
-                  <header>
-                    <span>
-                      <Zap size={14} />
-                      {zh ? "速度" : "Speed"}
-                    </span>
-                  </header>
-                  <ModelOptionGroup
-                    label={zh ? "速度" : "Speed"}
-                    value={fastMode ? "fast" : "standard"}
-                    disabled={disabled}
-                    options={[
-                      { value: "standard", label: zh ? "标准" : "Standard" },
-                      { value: "fast", label: zh ? "快速" : "Fast" },
-                    ]}
-                    onValueChange={(next) => onFastModeChange(next === "fast")}
-                  />
-                </section>
-              )}
-              {!!harnessOptions.length && (
-                <section>
-                  <header>
-                    <span>
-                      <Cpu size={14} />
-                      {text.harness}
-                    </span>
-                  </header>
-                  <Select
-                    label={text.harness}
-                    value={harnessValue ?? ""}
-                    options={[...harnessOptions]}
-                    disabled={disabled || !onHarnessChange}
-                    onValueChange={(next) => onHarnessChange?.(next)}
-                  />
-                </section>
-              )}
-            </Popover.Content>
-          </Popover.Portal>
-        </Popover.Root>
-      )}
-      {onFastModeChange && (
-        <Button
-          variant="quiet"
-          size="small"
-          disabled={disabled}
-          aria-pressed={!!fastMode}
-          aria-label={zh ? "快速模式" : "Fast mode"}
-          className="yomni-model-fast-trigger"
-          onClick={() => onFastModeChange(!fastMode)}
-        >
-          <Zap size={13} />
-          <span>
-            {fastMode ? (zh ? "快速" : "Fast") : zh ? "标准" : "Standard"}
-          </span>
-        </Button>
-      )}
       {!open && status && (
         <span role="status" className="yomni-model-status">
           {status}

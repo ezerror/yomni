@@ -28,7 +28,8 @@
     "@types/node": "^24.3.0",
     "zod": "^3.24.1",
     "typescript": "^5.9.2",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "@yomni/model-catalog": "0.1.0"
   },
   "yomni": {
     "id": "yomni.model-accounts",

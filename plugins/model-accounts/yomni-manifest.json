@@ -510,6 +510,33 @@
               "description": "订阅账户登录"
             }
           }
+        },
+        {
+          "id": "yomni.model-accounts.api.accounts.usage",
+          "title": "Read subscription account usage",
+          "description": "Read account identity, plan and quota without exposing credentials",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.accounts",
+            "operation": "usage"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取订阅账户额度",
+              "description": "读取账户身份、套餐及额度"
+            }
+          }
         }
       ]
     }

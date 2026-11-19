@@ -14,6 +14,8 @@ import { AccountStore } from "./account-store";
 import { PiModelAdapter, type ModelAdapter } from "@yomni/model-transport";
 import { AccountLogin } from "./account-login";
 import { accountCatalogEntry } from "./vendor-account-catalog";
+import { readAccountUsage } from "./account-usage";
+import type { ModelAccountStatus } from "@yomni/contracts";
 import type {
   CatalogModel,
   ModelProfile,
@@ -92,6 +94,8 @@ export class AccountService {
   private readonly chains = new Map<string, Promise<unknown>>();
   private readonly inferences = new Map<string, AbortController>();
   private closed = false;
+  private readonly usageCache = new Map<string, ModelAccountStatus>();
+  private readonly usageReads = new Map<string, Promise<ModelAccountStatus>>();
   constructor(
     private readonly store: AccountStore,
     private readonly emit: (event: VendorLoginEvent) => void,
@@ -171,7 +175,10 @@ export class AccountService {
   }
   async list(): Promise<readonly VendorAccountProvider[]> {
     await this.initialize();
-    const accounts = await this.store.list();
+    const accounts = (await this.store.list()).map((account) => {
+      const status = this.usageCache.get(account.id);
+      return status ? { ...account, status } : account;
+    });
     return this.catalog
       .getProviders()
       .filter((provider) => provider.auth.oauth)
@@ -309,6 +316,7 @@ export class AccountService {
     return controller.signal;
   }
   private revoke(accountId: string): void {
+    this.usageCache.delete(accountId);
     this.inferences.get(accountId)?.abort(new Error("Account is unavailable"));
     this.inferences.delete(accountId);
     this.collections.delete(accountId);
@@ -317,6 +325,48 @@ export class AccountService {
     this.login?.cancelAccount(accountId);
     this.revoke(accountId);
     await this.store.remove(accountId);
+  }
+  async usage(accountId: string, refresh = false): Promise<ModelAccountStatus> {
+    this.signal.throwIfAborted();
+    const account = (await this.store.list()).find(
+      (item) => item.id === accountId,
+    );
+    if (!account) throw new Error("Account not found");
+    const cached = this.usageCache.get(accountId);
+    if (cached && !refresh && Date.now() - cached.observedAt < 180000)
+      return cached;
+    const pending = this.usageReads.get(accountId);
+    if (pending) return pending;
+    const signal = AbortSignal.any([
+      this.signal,
+      this.inferenceSignal(accountId),
+    ]);
+    const reading = this.store
+      .credential(accountId)
+      .then((credential) =>
+        readAccountUsage(account.vendorId, credential, signal),
+      )
+      .then((status) => {
+        signal.throwIfAborted();
+        const next =
+          status.state === "unavailable" &&
+          cached &&
+          (cached.windows.length || cached.pools?.length || cached.credits)
+            ? {
+                ...cached,
+                state: "unavailable" as const,
+                ...(status.error ? { error: status.error } : {}),
+              }
+            : status;
+        this.usageCache.set(accountId, next);
+        return next;
+      })
+      .finally(() => {
+        if (this.usageReads.get(accountId) === reading)
+          this.usageReads.delete(accountId);
+      });
+    this.usageReads.set(accountId, reading);
+    return reading;
   }
   async refresh(
     accountId: string,
@@ -387,6 +437,7 @@ export class AccountService {
     await this.initialization?.catch(() => {});
     await this.login?.close();
     await Promise.allSettled([...this.chains.values()]);
+    await Promise.allSettled([...this.usageReads.values()]);
     await this.store.flush();
     this.inferences.clear();
     this.collections.clear();
