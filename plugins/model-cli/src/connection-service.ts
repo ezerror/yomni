@@ -53,6 +53,13 @@ export class ConnectionService {
     const { capabilities } = this.adapter(input.adapterId).descriptor;
     if (input.authentication === "isolated-cli" && !capabilities.isolatedLogin)
       throw new Error("This CLI manages its own account");
+    if (
+      input.subscription?.enabled &&
+      !this.adapter(input.adapterId).subscription
+    )
+      throw new Error(
+        "This connection does not provide subscription inference",
+      );
     return this.store.save(input);
   }
   async inspect(id: string) {
@@ -154,6 +161,68 @@ export class ConnectionService {
           ),
         };
       }),
+    );
+  }
+  async subscriptionProfiles(): Promise<ModelProfile[]> {
+    const profiles: ModelProfile[] = [];
+    for (const connection of await this.store.list()) {
+      const adapter = this.adapter(connection.adapterId);
+      if (!connection.subscription?.enabled || !adapter.subscription) continue;
+      const info = await this.store.metadata(connection.id);
+      if (info?.account.state !== "connected" || !info.account.subscription)
+        continue;
+      const models = connection.subscription.models.filter((id) =>
+        info.models.some((m) => m.id === id),
+      );
+      profiles.push({
+        id: `subscription:${connection.id}`,
+        name: connection.name,
+        connection: { kind: "account", accountId: connection.id },
+        providerId: adapter.descriptor.providerId,
+        protocol: "openai-chat",
+        baseUrl: "",
+        hasApiKey: false,
+        enabled: true,
+        models,
+        defaultModel: models[0] ?? "",
+        modelConfigurations: Object.fromEntries(
+          models.map((id) => {
+            const model = info.models.find((m) => m.id === id)!;
+            return [
+              id,
+              {
+                supportsImages: model.images ?? false,
+                reasoningEfforts: model.reasoningEfforts,
+              },
+            ];
+          }),
+        ),
+        updatedAt: connection.updatedAt,
+      });
+    }
+    return profiles;
+  }
+  async subscriptionAdapter(
+    profileId: string,
+    model: string,
+    reasoning: import("@yomni/contracts").ReasoningEffort,
+  ) {
+    const profile = (await this.subscriptionProfiles()).find(
+      (item) => item.id === profileId,
+    );
+    if (
+      !profile ||
+      !profile.models.includes(model) ||
+      profile.connection?.kind !== "account"
+    )
+      throw new Error(
+        "This subscription model is unavailable. Refresh its model source.",
+      );
+    const connection = await this.store.get(profile.connection.accountId);
+    return this.adapter(connection.adapterId).subscription!(
+      connection,
+      model,
+      reasoning,
     );
   }
   async runtime(id: string, input: StartRunInput): Promise<AgentRuntime> {

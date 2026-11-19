@@ -12,6 +12,8 @@ export interface AgentConnectionInput {
   launchArgs?: readonly string[] | undefined;
   authentication: "cli" | "isolated-cli";
   allowFastMode?: boolean | undefined;
+  /** Optional model-only source; independent of native CLI execution. */
+  subscription?: { enabled: boolean; models: readonly string[] } | undefined;
   enabled: boolean;
   models: readonly string[];
   availableModels?: readonly string[] | undefined;
@@ -43,6 +45,7 @@ export interface ConnectionInspection {
     state: "connected" | "sign-in-required";
     label: string;
     managed: boolean;
+    subscription?: boolean;
   };
   models: readonly AgentModel[];
 }
@@ -71,6 +74,7 @@ export interface ConnectionAdapterDescriptor {
   providerId: string;
   protocol: "codex-app-server" | "claude-json" | "acp";
   capabilities: {
+    subscriptionInference?: boolean;
     isolatedLogin: boolean;
     modelDiscovery: boolean;
     manualModels: boolean;

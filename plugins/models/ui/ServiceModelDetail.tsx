@@ -46,7 +46,7 @@ export function ServiceModelDetail({
       controls={
         <>
           {form.purpose === "chat" && (
-            <ModelCardSection title={t("models.execution")}>
+            <ModelCardSection title="">
               <HarnessField
                 inherit
                 options={editor.harnesses}
@@ -61,7 +61,7 @@ export function ServiceModelDetail({
               />
             </ModelCardSection>
           )}
-          <ModelCardSection title={t("models.basicSettings")}>
+          <ModelCardSection title="">
             {form.purpose === "chat" ? (
               <ModelConfigurationFields
                 detail

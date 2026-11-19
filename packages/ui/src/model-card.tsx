@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Download, Pencil, Plug, RotateCcw, Trash2 } from "./icons.js";
 import { Button, Switch } from "./primitives.js";
 import { cx } from "./provider.js";
@@ -229,6 +229,46 @@ export function ModelFact({
     <div className="yomni-model-fact">
       <dt>{label}</dt>
       <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** Native radio semantics, including arrow keys; selection never shares hover state. */
+export function ModelOptionGroup({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange(value: string): void;
+}) {
+  const name = useId();
+  const columns =
+    options.length <= 4 ? options.length : Math.ceil(options.length / 2);
+  return (
+    <div
+      className="yomni-model-options"
+      role="radiogroup"
+      aria-label={label}
+      style={{
+        gridTemplateColumns: `repeat(${Math.max(1, columns)}, minmax(0, 1fr))`,
+      }}
+    >
+      {options.map((option) => (
+        <label key={option.value} data-selected={option.value === value}>
+          <input
+            type="radio"
+            name={name}
+            value={option.value}
+            checked={option.value === value}
+            onChange={() => onChange(option.value)}
+          />
+          <span>{option.label}</span>
+        </label>
+      ))}
     </div>
   );
 }

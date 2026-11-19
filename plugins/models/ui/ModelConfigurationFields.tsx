@@ -1,3 +1,4 @@
+import { ModelOptionGroup } from "@yomni/ui/model-card";
 import { useTranslation } from "react-i18next";
 import type { CatalogModel, ModelConfiguration } from "@yomni/contracts";
 import { REASONING_EFFORTS, catalogEfforts } from "@yomni/model-catalog";
@@ -38,36 +39,43 @@ export function ModelConfigurationFields({
         maxLength={100}
         onChange={(alias) => onChange({ ...value, alias })}
       />
-      <Select
-        label={label("图像输入", "Image input")}
-        value={
-          value.supportsImages === undefined
-            ? "auto"
-            : value.supportsImages
-              ? "yes"
-              : "no"
-        }
-        onValueChange={(choice) => {
-          const next = { ...value };
-          delete next.supportsImages;
-          onChange(
-            choice === "auto"
-              ? next
-              : { ...next, supportsImages: choice === "yes" },
-          );
-        }}
-        options={[
-          {
-            value: "auto",
-            label: label(
-              `自动（模型目录：${catalogSupportsImages === undefined ? "未知" : catalogSupportsImages ? "支持" : "不支持"}）`,
-              `Auto (catalog: ${catalogSupportsImages === undefined ? "unknown" : catalogSupportsImages ? "supported" : "unsupported"})`,
-            ),
-          },
-          { value: "yes", label: label("支持视觉", "Supports images") },
-          { value: "no", label: label("不支持视觉", "No image input") },
-        ]}
-      />
+      <div className="model-image-control">
+        {detail && (
+          <h4 className="model-fields-title">
+            {label("图像输入", "Image input")}
+          </h4>
+        )}
+        <Select
+          label={label("图像输入", "Image input")}
+          value={
+            value.supportsImages === undefined
+              ? "auto"
+              : value.supportsImages
+                ? "yes"
+                : "no"
+          }
+          onValueChange={(choice) => {
+            const next = { ...value };
+            delete next.supportsImages;
+            onChange(
+              choice === "auto"
+                ? next
+                : { ...next, supportsImages: choice === "yes" },
+            );
+          }}
+          options={[
+            {
+              value: "auto",
+              label: label(
+                `自动（模型目录：${catalogSupportsImages === undefined ? "未知" : catalogSupportsImages ? "支持" : "不支持"}）`,
+                `Auto (catalog: ${catalogSupportsImages === undefined ? "unknown" : catalogSupportsImages ? "supported" : "unsupported"})`,
+              ),
+            },
+            { value: "yes", label: label("支持视觉", "Supports images") },
+            { value: "no", label: label("不支持视觉", "No image input") },
+          ]}
+        />
+      </div>
       <section className="model-parameter-section">
         {!detail && (
           <>
@@ -97,25 +105,22 @@ export function ModelConfigurationFields({
             <h4 className="model-fields-title">
               {label("默认思考强度", "Default reasoning effort")}
             </h4>
-            <div
-              className="yomni-model-option-grid"
-              role="group"
-              aria-label={label("默认思考强度", "Default reasoning effort")}
-            >
-              {levels.map((level) => (
-                <Button
-                  key={level}
-                  size="small"
-                  variant="quiet"
-                  aria-pressed={defaultLevel === level}
-                  onClick={() =>
-                    onChange({ ...value, defaultReasoningEffort: level })
-                  }
-                >
-                  {t(`model.reasoning.${level}`)}
-                </Button>
-              ))}
-            </div>
+            <ModelOptionGroup
+              label={label("默认思考强度", "Default reasoning effort")}
+              value={defaultLevel ?? "none"}
+              options={levels.map((level) => ({
+                value: level,
+                label: t(`model.reasoning.${level}`),
+              }))}
+              onChange={(level) =>
+                onChange({
+                  ...value,
+                  defaultReasoningEffort: level as NonNullable<
+                    ModelConfiguration["defaultReasoningEffort"]
+                  >,
+                })
+              }
+            />
           </div>
         ) : (
           <Select

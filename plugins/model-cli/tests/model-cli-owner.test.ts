@@ -1,3 +1,5 @@
+import { CodexAdapter } from "../src/adapters/codex-adapter";
+import { MODEL_INFERENCE_CONTRACT } from "@yomni/contracts/model-inference";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   copyFile,
@@ -276,6 +278,12 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
           autoBind: true,
           optional: true,
         },
+        inference: {
+          ...MODEL_INFERENCE_CONTRACT,
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
         runtime: {
           ...MODEL_CLI_RUNTIME_CONTRACT,
           optional: true,
@@ -428,6 +436,87 @@ async function drain(stream: AsyncIterable<unknown>) {
   return events;
 }
 describe("native CLI owner", () => {
+  it("publishes model-only subscription inference independently of native CLI execution", async () => {
+    const adapter = vi
+      .spyOn(CodexAdapter.prototype, "subscription")
+      .mockResolvedValue({
+        async *stream() {
+          yield { type: "text-delta", text: "subscription-only" };
+          yield { type: "completed" };
+        },
+      });
+    try {
+      const f = await fixture();
+      const connection = await f.save();
+      await f.client.inspect(connection.id);
+      await f.client.save({
+        ...connection,
+        enabled: false,
+        subscription: { enabled: true, models: ["fixture"] },
+      });
+      const selection = {
+        profileId: `subscription:${connection.id}`,
+        model: "fixture",
+        reasoningEffort: "high" as const,
+      };
+      const selected = await f.models.resolveSelection(selection);
+      expect(selected.profile.connection?.kind).toBe("account");
+      expect(selected.provider.kind).toBe("account");
+      const handle = await f.consumer.selectService!("inference", {
+        provider: selected.provider.owner,
+        service: selected.provider.service.id,
+      });
+      const result = await handle.call("generate", {
+        ...selection,
+        messages: [],
+        tools: [],
+      });
+      expect(JSON.stringify(result)).toContain("subscription-only");
+      expect(JSON.stringify(result)).not.toContain("access_token");
+      expect(adapter).toHaveBeenCalledOnce();
+      let activeSignal: AbortSignal | undefined;
+      adapter.mockResolvedValueOnce({
+        async *stream(request) {
+          activeSignal = request.signal;
+          yield { type: "text-delta", text: "waiting" };
+          await new Promise<void>((resolve) =>
+            request.signal.addEventListener("abort", () => resolve(), {
+              once: true,
+            }),
+          );
+          request.signal.throwIfAborted();
+        },
+      });
+      const pending = handle.call("generate", {
+        ...selection,
+        messages: [],
+        tools: [],
+      });
+      const cancelled = expect(pending).rejects.toThrow();
+      await vi.waitFor(() => expect(activeSignal).toBeDefined());
+      await f.client.save({
+        ...connection,
+        subscription: { enabled: false, models: ["fixture"] },
+      });
+      await cancelled;
+      expect(activeSignal!.aborted).toBe(true);
+      await expect(f.models.resolveSelection(selection)).rejects.toThrow();
+      const rejected = (await handle.call("generate", {
+        ...selection,
+        messages: [],
+        tools: [],
+      })) as { error?: unknown };
+      expect(rejected.error).toBeTruthy();
+      const native = await f.models.resolveSelection({
+        ...selection,
+        profileId: connection.id,
+      });
+      expect(native.profile.connection?.kind).toBe("agent");
+    } finally {
+      adapter.mockRestore();
+    }
+  });
+
   it("lets the model settings contributor discover CLIs and inspect their models", async () => {
     const f = await fixture();
     const settings = new ModelCliClient({
@@ -810,7 +899,10 @@ describe("native CLI owner", () => {
     const f = await fixture();
     const connection = await f.save("image");
     const events = await drain((await f.open(connection.id)).stream);
-    expect((await f.logs("image")).find(row => row.method === "turn/start")?.params).toMatchObject({ serviceTier: "priority", effort: "high" });
+    expect(
+      (await f.logs("image")).find((row) => row.method === "turn/start")
+        ?.params,
+    ).toMatchObject({ serviceTier: "priority", effort: "high" });
     expect(f.decoder).toHaveBeenCalledOnce();
     expect(events).toEqual(
       expect.arrayContaining([

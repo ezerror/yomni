@@ -933,3 +933,20 @@
 .model-detail-disclosure .yomni-model-card-section > h4:empty { display: none; }
 
 .model-detail-enabled { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
+
+.yomni-dialog.yomni-dialog-wide.model-profile-detail { width: min(700px, calc(100vw - 32px)); }
+.model-profile-detail .yomni-model-detail-layout { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; }
+.model-profile-detail .yomni-model-detail-layout > div { gap: 18px; }
+.model-profile-detail .yomni-model-detail-layout > div + div { padding-left: 22px; }
+.model-profile-detail .yomni-model-fact { padding-block: 7px; border: 0; }
+.model-profile-detail .model-image-control { display: grid; gap: 7px; }
+.model-profile-detail .model-detail-actions { padding-top: 12px; gap: 12px; }
+@container yomni-editor (max-width: 580px) {
+ .model-profile-detail .yomni-model-detail-layout { grid-template-columns: minmax(0, 1fr); }
+ .model-profile-detail .yomni-model-detail-layout > div + div { padding-left: 0; }
+}
+
+.subscription-picker { display: grid; gap: 8px; }
+.subscription-source { margin-top: 12px; }
+.subscription-model-list { padding: 8px 14px; border: 1px solid var(--yomni-line); border-radius: 10px; margin-top: 8px; max-height: 320px; overflow: auto; }
+.api-profile-list:empty { display: none; }

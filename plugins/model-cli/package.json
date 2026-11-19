@@ -25,7 +25,8 @@
     "@types/node": "^24.3.0",
     "typescript": "^5.9.2",
     "vitest": "^3.2.7",
-    "zod": "^3.24.1"
+    "zod": "^3.24.1",
+    "@yomni/model-transport": "0.1.0"
   },
   "yomni": {
     "id": "yomni.model-cli",
@@ -37,5 +38,8 @@
     "type": "git",
     "url": "git+https://github.com/ezerror/yomni.git",
     "directory": "plugins/model-cli"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "^1.1.0"
   }
 }

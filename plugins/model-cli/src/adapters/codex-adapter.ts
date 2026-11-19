@@ -1,4 +1,9 @@
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import { homedir } from "node:os";
+import {
+  codexSubscriptionAdapter,
+  codexSubscriptionToken,
+} from "./codex-subscription";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type {
@@ -19,6 +24,7 @@ export class CodexAdapter implements ConnectionAdapter {
     providerId: "openai",
     protocol: "codex-app-server" as const,
     capabilities: {
+      subscriptionInference: true,
       isolatedLogin: true,
       modelDiscovery: true,
       manualModels: false,
@@ -113,6 +119,8 @@ export class CodexAdapter implements ConnectionAdapter {
               : "sign-in-required",
           label: account.account?.email ?? account.account?.type ?? "Codex",
           managed: connection.authentication === "isolated-cli",
+          subscription:
+            account.account?.type?.toLowerCase().startsWith("chatgpt") === true,
         },
       };
       return result;
@@ -188,6 +196,48 @@ export class CodexAdapter implements ConnectionAdapter {
     } finally {
       rpc.close();
     }
+  }
+  private readonly refreshes = new Map<string, Promise<void>>();
+  async subscription(
+    connection: AgentConnection,
+    model: string,
+    reasoning: import("@yomni/contracts").ReasoningEffort,
+  ) {
+    const info = await this.inspect(connection);
+    if (!info.account.subscription || info.account.state !== "connected")
+      throw new Error(
+        "Sign in with a ChatGPT subscription and refresh the model source.",
+      );
+    const metadata = info.models.find((item) => item.id === model);
+    if (!metadata)
+      throw new Error(
+        "This model is no longer available. Refresh the model source.",
+      );
+    const home =
+      connection.authentication === "isolated-cli"
+        ? join(this.root, "cli-homes", connection.id)
+        : process.env.CODEX_HOME || join(homedir(), ".codex");
+    return codexSubscriptionAdapter(metadata, reasoning, () =>
+      codexSubscriptionToken(home, async () => {
+        let pending = this.refreshes.get(home);
+        if (!pending) {
+          pending = (async () => {
+            const rpc = await this.connect(connection);
+            try {
+              await rpc.request("account/read", { refreshToken: true });
+            } finally {
+              rpc.close();
+            }
+          })();
+          this.refreshes.set(home, pending);
+        }
+        try {
+          await pending;
+        } finally {
+          if (this.refreshes.get(home) === pending) this.refreshes.delete(home);
+        }
+      }),
+    );
   }
   runtime(
     connection: AgentConnection,

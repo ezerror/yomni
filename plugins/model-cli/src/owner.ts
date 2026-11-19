@@ -1,3 +1,13 @@
+import {
+  MODEL_INFERENCE_CONTRACT,
+  type ModelInferenceEvent,
+  type ModelInferenceRequest,
+} from "@yomni/contracts/model-inference";
+import {
+  modelInferenceRequestSchema,
+  modelInferenceFailure,
+  streamModelInference,
+} from "@yomni/model-transport";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
@@ -185,17 +195,28 @@ export class ModelCliOwner {
     );
   }
   async publish(): Promise<void> {
-    this.publication = this.publication.then(async () => {
-      await this.host.services!.registry!.call("publish", {
-        id: "connections",
-        kind: "cli",
-        profiles: await this.connections.profiles(),
-        service: {
-          id: `${this.host.pluginId}.runtime`,
-          ...MODEL_CLI_RUNTIME_CONTRACT,
-        },
+    this.publication = this.publication
+      .catch(() => {})
+      .then(async () => {
+        await this.host.services!.registry!.call("publish", {
+          id: "connections",
+          kind: "cli",
+          profiles: await this.connections.profiles(),
+          service: {
+            id: `${this.host.pluginId}.runtime`,
+            ...MODEL_CLI_RUNTIME_CONTRACT,
+          },
+        });
+        await this.host.services!.registry!.call("publish", {
+          id: "subscriptions",
+          kind: "account",
+          profiles: await this.connections.subscriptionProfiles(),
+          service: {
+            id: `${this.host.pluginId}.inference`,
+            ...MODEL_INFERENCE_CONTRACT,
+          },
+        });
       });
-    });
     await this.publication;
   }
   private async invoke<T>(
@@ -391,7 +412,16 @@ export class ModelCliOwner {
     return this.invoke(context, async () => {
       if (method === "save") {
         const input = connectionInput.parse(raw) as AgentConnectionInput;
+        const previous = input.id ? await this.store.get(input.id) : undefined;
         const result = await this.connections.save(input);
+        if (
+          previous &&
+          (JSON.stringify(previous.subscription) !==
+            JSON.stringify(result.subscription) ||
+            previous.executable !== result.executable ||
+            previous.authentication !== result.authentication)
+        )
+          this.revoke(`subscription:${result.id}`);
         if (!result.enabled) {
           this.revoke(result.id);
           await this.endLogin(result.id);
@@ -403,6 +433,7 @@ export class ModelCliOwner {
       if (method === "cancelLogin") return this.endLogin(id);
       if (method === "remove") {
         this.revoke(id);
+        this.revoke(`subscription:${id}`);
         await this.endLogin(id);
         await this.store.remove(id);
         await this.publish();
@@ -415,11 +446,73 @@ export class ModelCliOwner {
       }
       if (method === "logout") {
         this.revoke(id);
+        this.revoke(`subscription:${id}`);
         await this.endLogin(id);
         await this.connections.logout(id);
       } else throw new Error("Unknown CLI operation");
       await this.publish();
     });
+  }
+  async *inference(
+    raw: unknown,
+    context: ServiceCallContext,
+  ): AsyncIterable<ModelInferenceEvent> {
+    assertServiceCallPermissions(context, ["yomni.models.generate"]);
+    const input = modelInferenceRequestSchema.parse(
+      raw,
+    ) as ModelInferenceRequest;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([
+      this.host.signal,
+      context.signal,
+      controller.signal,
+      ...(context.ownerSignal ? [context.ownerSignal] : []),
+      ...(context.authorizationSignal ? [context.authorizationSignal] : []),
+    ]);
+    const processScope = new CliProcessScope(signal);
+    this.calls.add(processScope);
+    let active = this.active.get(input.profileId);
+    if (!active) this.active.set(input.profileId, (active = new Set()));
+    active.add(controller);
+    const operation: Operation = {
+      context: { ...context, signal },
+      scope: { signal },
+      mode: "ask",
+    };
+    const within = <T>(callback: () => T) =>
+      processScope.run(() => this.operation.run(operation, callback));
+    let iterator: AsyncIterator<ModelInferenceEvent> | undefined;
+    try {
+      const adapter = await within(() =>
+        this.connections.subscriptionAdapter(
+          input.profileId,
+          input.model,
+          input.reasoningEffort,
+        ),
+      );
+      iterator = streamModelInference(adapter, input, signal)[
+        Symbol.asyncIterator
+      ]();
+      while (true) {
+        const next = await within(() => iterator!.next());
+        signal.throwIfAborted();
+        if (next.done) break;
+        yield next.value;
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+      yield { type: "error", error: modelInferenceFailure(error) };
+    } finally {
+      controller.abort();
+      try {
+        await iterator?.return?.();
+      } finally {
+        await processScope.close();
+        this.calls.delete(processScope);
+        active.delete(controller);
+        if (!active.size) this.active.delete(input.profileId);
+      }
+    }
   }
   async *run(
     raw: unknown,

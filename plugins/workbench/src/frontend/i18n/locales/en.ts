@@ -754,6 +754,13 @@ export const en: Record<keyof typeof zhCN, string> = {
   "models.detailContext": "Context window",
   "models.detailOutput": "Max output",
   "models.detailId": "Model ID",
+  "models.addSource": "Add model source",
+  "models.apiSource": "API service",
+  "models.accountSource": "Provider account",
+  "models.useCliSubscription": "Use CLI subscription",
+  "models.useLocalLogin": "Use {{name}} login",
+  "models.subscriptionSource": "Subscription · CLI sign-in",
+  "models.subscriptionFailed": "Could not use this subscription. Sign in to the CLI with a subscription account, then refresh and retry.",
   "models.basicSettings": "Basic settings",
   "models.fetchHint":
     "Enter your API key and fetch available models, or add a model ID manually.",

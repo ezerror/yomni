@@ -1,10 +1,12 @@
+import { CliSubscriptionSources } from "./CliSubscriptionSources";
+import { ActionTile } from "@yomni/ui/action-tile";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { LocalEmbeddingsClient } from "@yomni/plugin-sdk/local-embeddings";
 
 import "./models.css";
 import { AgentConnectionsSection } from "./AgentConnectionsSection";
 import { useEffect, useState } from "react";
-import { Plus, Search } from "@yomni/ui/icons";
+import { Plus, Search, Plug, UserRound, Terminal } from "@yomni/ui/icons";
 import { Button, Input } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
@@ -31,9 +33,11 @@ export function ModelSettingsPage({
   const services = useApplicationServices();
   const { t, i18n } = useTranslation("core");
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState<"models" | "embedding" | "cli" | "accounts">(
+  const [page, setPage] = useState<"models" | "embedding" | "cli">(
     initialPage === "embedding" ? "embedding" : "models",
   );
+  const [sourcePicker, setSourcePicker] = useState(false);
+  const [addSubscriptionRequest, setAddSubscriptionRequest] = useState(0);
   const [addCliRequest, setAddCliRequest] = useState(0);
   const [addAccountRequest, setAddAccountRequest] = useState(0);
   const label = (zh: string, en: string) =>
@@ -183,13 +187,14 @@ export function ModelSettingsPage({
               disabled={busy}
               onClick={() => {
                 setEditingLocal(false);
-                setEditing(null);
+                if (page === "models") setSourcePicker(true);
+                else setEditing(null);
               }}
             >
               <Plus size={16} />
               {page === "embedding"
                 ? label("添加向量服务", "Add embedding service")
-                : t("api.add")}
+                : t("models.addSource")}
             </Button>
           ) : page === "cli" ? (
             <Button
@@ -222,9 +227,6 @@ export function ModelSettingsPage({
             </TabsTrigger>
             <TabsTrigger value="cli">
               {label("本地 CLI", "Local CLI")}
-            </TabsTrigger>
-            <TabsTrigger value="accounts">
-              {label("厂商账户", "Provider accounts")}
             </TabsTrigger>
           </TabsList>
         </Tabs>
@@ -283,9 +285,17 @@ export function ModelSettingsPage({
                   />
                   <span className="muted">
                     {t("api.count", {
-                      count: apiProfiles.length,
-                      enabled: apiProfiles.filter((item) => item.enabled)
-                        .length,
+                      count: profiles.filter(
+                        (p) =>
+                          p.connection?.kind !== "agent" &&
+                          p.purpose !== "embedding",
+                      ).length,
+                      enabled: profiles.filter(
+                        (item) =>
+                          item.enabled &&
+                          item.connection?.kind !== "agent" &&
+                          item.purpose !== "embedding",
+                      ).length,
                     })}
                   </span>
                 </div>
@@ -327,11 +337,12 @@ export function ModelSettingsPage({
                       }
                     />
                   ))}
-                  {filtered.length === 0 && (
-                    <div className="api-empty">
-                      {t(apiProfiles.length ? "api.noResults" : "api.empty")}
-                    </div>
-                  )}
+                  {filtered.length === 0 &&
+                    !profiles.some((p) => p.connection?.kind === "account") && (
+                      <div className="api-empty">
+                        {t(apiProfiles.length ? "api.noResults" : "api.empty")}
+                      </div>
+                    )}
                 </div>
               </>
             )}
@@ -343,11 +354,54 @@ export function ModelSettingsPage({
             addRequest={addCliRequest}
           />
         )}
-        {page === "accounts" && (
-          <VendorAccountsSection
-            onChanged={onChanged}
-            addRequest={addAccountRequest}
-          />
+        {page === "models" && (
+          <>
+            <VendorAccountsSection
+              onChanged={onChanged}
+              addRequest={addAccountRequest}
+              query={query}
+              hideEmpty
+            />
+            <CliSubscriptionSources
+              onChanged={onChanged}
+              addRequest={addSubscriptionRequest}
+              query={query}
+            />
+          </>
+        )}
+        {sourcePicker && (
+          <Dialog
+            open
+            title={t("models.addSource")}
+            onOpenChange={setSourcePicker}
+          >
+            <div className="subscription-picker">
+              <ActionTile
+                icon={<Plug size={18} />}
+                title={t("models.apiSource")}
+                onClick={() => {
+                  setSourcePicker(false);
+                  setEditing(null);
+                }}
+              />
+              <ActionTile
+                icon={<UserRound size={18} />}
+                title={t("models.accountSource")}
+                onClick={() => {
+                  setSourcePicker(false);
+                  setAddAccountRequest((n) => n + 1);
+                }}
+              />
+              <ActionTile
+                icon={<Terminal size={18} />}
+                title={t("models.useCliSubscription")}
+                onClick={() => {
+                  setSourcePicker(false);
+                  setAddSubscriptionRequest((n) => n + 1);
+                }}
+              />
+            </div>
+          </Dialog>
         )}
         {(editing !== undefined || editingLocal) &&
           (page === "embedding" ? (
