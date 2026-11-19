@@ -119,6 +119,13 @@ export class CodexAdapter implements ConnectionAdapter {
               : "sign-in-required",
           label: account.account?.email ?? account.account?.type ?? "Codex",
           managed: connection.authentication === "isolated-cli",
+          ...(typeof account.account?.planType === "string"
+            ? { plan: account.account.planType }
+            : {}),
+          ...(account.account?.type?.toLowerCase().startsWith("chatgpt") ===
+          true
+            ? { product: "ChatGPT" }
+            : {}),
           subscription:
             account.account?.type?.toLowerCase().startsWith("chatgpt") === true,
         },
@@ -217,7 +224,17 @@ export class CodexAdapter implements ConnectionAdapter {
       connection.authentication === "isolated-cli"
         ? join(this.root, "cli-homes", connection.id)
         : process.env.CODEX_HOME || join(homedir(), ".codex");
-    return codexSubscriptionAdapter(metadata, reasoning, () =>
+    const config = connection.subscription?.modelConfigurations?.[model];
+    const configured = {
+      ...metadata,
+      ...(config?.supportsImages === undefined
+        ? {}
+        : { images: config.supportsImages }),
+      ...(config?.reasoningEfforts
+        ? { reasoningEfforts: config.reasoningEfforts }
+        : {}),
+    };
+    return codexSubscriptionAdapter(configured, reasoning, () =>
       codexSubscriptionToken(home, async () => {
         let pending = this.refreshes.get(home);
         if (!pending) {

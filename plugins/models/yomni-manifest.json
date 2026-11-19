@@ -801,12 +801,12 @@
             "version": 1
           },
           "content": {
-            "title": "Models",
+            "title": "Model suppliers",
             "icon": "cpu",
             "order": 30,
             "locales": {
               "zh-CN": {
-                "title": "模型"
+                "title": "模型供应商"
               }
             },
             "component": {

@@ -1,3 +1,4 @@
+import { modelConfiguration, modelBudget } from "./model-settings-schema";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { join } from "node:path";
 import { z } from "zod";
@@ -222,6 +223,30 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.operations`]: {
         ...MODEL_ACCOUNT_OPERATIONS_CONTRACT,
         methods: {
+          configure: write(async (input) => {
+            const value = z
+              .object({
+                accountId: id,
+                settings: z
+                  .object({
+                    label: z.string().trim().min(1).max(200).optional(),
+                    enabled: z.boolean().optional(),
+                    selectedModelIds: z.array(id).max(2000).optional(),
+                    defaultHarness: id.nullable().optional(),
+                    modelConfigurations: z
+                      .record(modelConfiguration)
+                      .optional(),
+                    modelBudgets: z.record(modelBudget).optional(),
+                  })
+                  .strict(),
+              })
+              .strict()
+              .parse(input);
+            return accounts.configure(
+              value.accountId,
+              value.settings as import("@yomni/contracts/model-accounts").VendorAccountSettings,
+            );
+          }),
           remove: write(async (input) =>
             accounts.remove(target.parse(input).accountId),
           ),

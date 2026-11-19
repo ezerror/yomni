@@ -276,6 +276,34 @@
   .yomni-animated-sidebar {
   width: 64px !important;
 }
+.yomni-scope.yomni-settings-codex .yomni-settings-workspace
+  .yomni-animated-sidebar-provider[data-sidebar-state="collapsed"]
+  .yomni-animated-sidebar-content {
+  padding: 12px 8px 8px;
+}
+.yomni-scope.yomni-settings-codex .yomni-settings-workspace
+  .yomni-animated-sidebar-provider[data-sidebar-state="collapsed"]
+  .settings-nav-title,
+.yomni-scope.yomni-settings-codex .yomni-settings-workspace
+  .yomni-animated-sidebar-provider[data-sidebar-state="collapsed"]
+  .settings-nav-create-label {
+  display: none;
+}
+.yomni-scope.yomni-settings-codex .yomni-settings-workspace
+  .yomni-animated-sidebar-provider[data-sidebar-state="collapsed"]
+  .settings-nav-footer {
+  flex-direction: column;
+  padding: 8px;
+}
+.yomni-scope.yomni-settings-codex .yomni-settings-workspace
+  .yomni-animated-sidebar-provider[data-sidebar-state="collapsed"]
+  .settings-nav-create {
+  flex: none;
+  justify-content: center;
+  width: 28px;
+  min-height: 28px;
+  padding: 4px;
+}
 @media (max-width: 760px) {
   .yomni-scope.yomni-settings-codex .yomni-settings-page {
     padding-inline: 16px;

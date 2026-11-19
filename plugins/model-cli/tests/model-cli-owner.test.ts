@@ -437,10 +437,12 @@ async function drain(stream: AsyncIterable<unknown>) {
 }
 describe("native CLI owner", () => {
   it("publishes model-only subscription inference independently of native CLI execution", async () => {
+    let maximum: number | undefined;
     const adapter = vi
       .spyOn(CodexAdapter.prototype, "subscription")
       .mockResolvedValue({
-        async *stream() {
+        async *stream(request) {
+          maximum = request.maxOutputTokens;
           yield { type: "text-delta", text: "subscription-only" };
           yield { type: "completed" };
         },
@@ -452,7 +454,17 @@ describe("native CLI owner", () => {
       await f.client.save({
         ...connection,
         enabled: false,
-        subscription: { enabled: true, models: ["fixture"] },
+        subscription: {
+          enabled: true,
+          models: ["fixture"],
+          modelConfigurations: {
+            fixture: {
+              alias: "Configured subscription",
+              defaultReasoningEffort: "high",
+            },
+          },
+          modelBudgets: { fixture: { maxOutputTokens: 321 } },
+        },
       });
       const selection = {
         profileId: `subscription:${connection.id}`,
@@ -462,6 +474,11 @@ describe("native CLI owner", () => {
       const selected = await f.models.resolveSelection(selection);
       expect(selected.profile.connection?.kind).toBe("account");
       expect(selected.provider.kind).toBe("account");
+      expect(selected.profile.availableModels).toContain("fixture");
+      expect(selected.profile.modelConfigurations?.fixture).toMatchObject({
+        alias: "Configured subscription",
+        defaultReasoningEffort: "high",
+      });
       const handle = await f.consumer.selectService!("inference", {
         provider: selected.provider.owner,
         service: selected.provider.service.id,
@@ -474,6 +491,7 @@ describe("native CLI owner", () => {
       expect(JSON.stringify(result)).toContain("subscription-only");
       expect(JSON.stringify(result)).not.toContain("access_token");
       expect(adapter).toHaveBeenCalledOnce();
+      expect(maximum).toBe(321);
       let activeSignal: AbortSignal | undefined;
       adapter.mockResolvedValueOnce({
         async *stream(request) {

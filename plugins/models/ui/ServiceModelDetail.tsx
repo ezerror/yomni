@@ -1,3 +1,5 @@
+import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
+import { supplierBrandId } from "./supplier-directory";
 import { useTranslation } from "react-i18next";
 import { Button, Input, Switch } from "@yomni/ui/primitives";
 import {
@@ -17,16 +19,24 @@ import {
 export function ServiceModelDetail({
   id,
   editor,
+  catalogModel,
+  showProtocol = true,
 }: {
   id: string;
-  editor: ReturnType<typeof useServiceProfileForm>;
+  editor: Pick<
+    ReturnType<typeof useServiceProfileForm>,
+    "form" | "update" | "harnesses"
+  >;
+  catalogModel?: import("@yomni/contracts").CatalogModel | undefined;
+  showProtocol?: boolean;
 }) {
   const { t, i18n } = useTranslation("core");
   const { form, update } = editor;
   const { catalog } = useModelCatalog();
-  const model = catalog?.models.find(
+  const reference = catalog?.models.find(
     (item) => item.providerId === form.providerId && item.id === id,
   );
+  const model = catalogModel ? { ...reference, ...catalogModel } : reference;
   const configuration = form.modelConfigurations[id] ?? {};
   const selected = selectedModelIds(form.models);
   const capability = (value: boolean | undefined) =>
@@ -95,6 +105,7 @@ export function ServiceModelDetail({
                 compact
                 form={form}
                 model={id}
+                catalogModel={model}
                 onChange={(value) => update("modelBudgets", value)}
               />
             </ModelCardSection>
@@ -130,11 +141,17 @@ export function ServiceModelDetail({
             <dl>
               <ModelFact label={t("models.detailId")}>{id}</ModelFact>
               <ModelFact label={t("models.provider")}>
-                {model?.providerName || form.providerId}
+                {MODEL_PROVIDER_PRESETS.find(
+                  (p) => p.id === supplierBrandId(form.providerId),
+                )?.name ||
+                  model?.providerName ||
+                  form.providerId}
               </ModelFact>
-              <ModelFact label={t("models.protocol")}>
-                {form.protocol}
-              </ModelFact>
+              {showProtocol && (
+                <ModelFact label={t("models.protocol")}>
+                  {form.protocol}
+                </ModelFact>
+              )}
             </dl>
           </ModelCardSection>
           <div className="model-detail-actions">

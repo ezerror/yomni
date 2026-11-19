@@ -19,11 +19,13 @@ export function ServiceProfileFields({
   advanced,
   localMode = false,
   onServiceChange,
+  lockProvider = false,
 }: {
   editor: ReturnType<typeof useServiceProfileForm>;
   advanced: boolean;
   localMode?: boolean;
   onServiceChange?: (value: string) => void;
+  lockProvider?: boolean;
 }) {
   const { t } = useTranslation("core");
   const { form, update } = editor;
@@ -59,6 +61,7 @@ export function ServiceProfileFields({
           <div className="service-provider-control">
             <Select
               label={t("models.service")}
+              disabled={lockProvider}
               value={localMode ? "onnx" : form.providerId}
               options={options}
               onValueChange={onServiceChange ?? editor.applyPreset}

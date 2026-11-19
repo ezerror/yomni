@@ -15,6 +15,7 @@ export function ModelServiceDialog({
   children,
   footerStart,
   viewKey = "",
+  saveLabel,
 }: {
   className?: string;
   title: string;
@@ -26,6 +27,7 @@ export function ModelServiceDialog({
   children: ReactNode;
   footerStart?: ReactNode;
   viewKey?: string;
+  saveLabel?: string | undefined;
 }) {
   const { t } = useTranslation("core");
   const fields = useRef<HTMLFieldSetElement>(null);
@@ -64,7 +66,7 @@ export function ModelServiceDialog({
             {t("settings.cancel")}
           </Button>
           <Button variant="primary" disabled={busy} onClick={onSave}>
-            {t("models.saveService")}
+            {saveLabel ?? t("models.saveService")}
           </Button>
         </>
       }

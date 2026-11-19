@@ -30,6 +30,7 @@ export function ModelListEditor({
   searchName,
   onChange,
   onAdd,
+  onCreate,
   onFetch,
   busy = false,
   embedding,
@@ -40,6 +41,7 @@ export function ModelListEditor({
   searchName(id: string): string;
   onChange(models: string[]): void;
   onAdd?: ((id: string) => void) | undefined;
+  onCreate?: ((id: string) => void) | undefined;
   onFetch?: (() => void) | undefined;
   busy?: boolean;
   embedding?: boolean;
@@ -97,7 +99,8 @@ export function ModelListEditor({
     onAdd?.(id);
     // Finding an existing model must not change its enabled state.
     if (!available.includes(id) && !models.includes(id)) {
-      onChange([...models, id]);
+      if (onCreate) onCreate(id);
+      else onChange([...models, id]);
     }
     setExpanded(id);
     setEnabledOnly(false);
@@ -116,7 +119,7 @@ export function ModelListEditor({
           <h3>{t(embedding ? "embeddingModels.models" : "api.models")}</h3>
         </div>
         <div className="service-model-heading-actions">
-          {onAdd && (
+          {(onAdd || onCreate) && (
             <Button
               variant="quiet"
               size="small"
@@ -220,7 +223,7 @@ export function ModelListEditor({
                     : "models.fetchHint",
               )}
             </p>
-            {onAdd &&
+            {(onAdd || onCreate) &&
               (query.trim() && query.trim().length <= 200 ? (
                 <Button variant="outline" onClick={() => addCustom(query)}>
                   <Plus size={14} />

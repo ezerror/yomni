@@ -1,3 +1,4 @@
+import { subscriptionModelProfileId } from "@yomni/contracts";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { writeJson } from "./atomic-json";
@@ -175,7 +176,7 @@ export class ConnectionService {
         info.models.some((m) => m.id === id),
       );
       profiles.push({
-        id: `subscription:${connection.id}`,
+        id: subscriptionModelProfileId(connection.id),
         name: connection.name,
         connection: { kind: "account", accountId: connection.id },
         providerId: adapter.descriptor.providerId,
@@ -184,15 +185,21 @@ export class ConnectionService {
         hasApiKey: false,
         enabled: true,
         models,
+        availableModels: info.models.map((model) => model.id),
+        ...(connection.subscription.defaultHarness
+          ? { defaultHarness: connection.subscription.defaultHarness }
+          : {}),
+        modelBudgets: connection.subscription.modelBudgets ?? {},
         defaultModel: models[0] ?? "",
         modelConfigurations: Object.fromEntries(
-          models.map((id) => {
-            const model = info.models.find((m) => m.id === id)!;
+          info.models.map((model) => {
+            const id = model.id;
             return [
               id,
               {
                 supportsImages: model.images ?? false,
                 reasoningEfforts: model.reasoningEfforts,
+                ...connection.subscription?.modelConfigurations?.[id],
               },
             ];
           }),
@@ -219,11 +226,27 @@ export class ConnectionService {
         "This subscription model is unavailable. Refresh its model source.",
       );
     const connection = await this.store.get(profile.connection.accountId);
-    return this.adapter(connection.adapterId).subscription!(
+    const adapter = await this.adapter(connection.adapterId).subscription!(
       connection,
       model,
       reasoning,
     );
+    const maximum = profile.modelBudgets?.[model]?.maxOutputTokens;
+    return {
+      async *stream(request: import("@yomni/model-transport").ModelRequest) {
+        yield* adapter.stream({
+          ...request,
+          ...(maximum === undefined
+            ? {}
+            : {
+                maxOutputTokens: Math.min(
+                  request.maxOutputTokens ?? maximum,
+                  maximum,
+                ),
+              }),
+        });
+      },
+    };
   }
   async runtime(id: string, input: StartRunInput): Promise<AgentRuntime> {
     if (isRemotePath(input.workspacePath))

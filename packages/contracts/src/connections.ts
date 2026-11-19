@@ -13,7 +13,19 @@ export interface AgentConnectionInput {
   authentication: "cli" | "isolated-cli";
   allowFastMode?: boolean | undefined;
   /** Optional model-only source; independent of native CLI execution. */
-  subscription?: { enabled: boolean; models: readonly string[] } | undefined;
+  subscription?:
+    | {
+        enabled: boolean;
+        models: readonly string[];
+        defaultHarness?: string;
+        modelConfigurations?: Readonly<
+          Record<string, import("./model-configuration").ModelConfiguration>
+        >;
+        modelBudgets?: Readonly<
+          Record<string, import("./model-profiles").ModelRuntimeBudget>
+        >;
+      }
+    | undefined;
   enabled: boolean;
   models: readonly string[];
   availableModels?: readonly string[] | undefined;
@@ -39,6 +51,12 @@ export interface ConnectionInspection {
     windows: readonly import("./model-profiles").ModelQuotaWindow[];
     balance?: string;
     resetCredits?: number;
+    /** Separate provider-reported pools. Never merge model pools into account totals. */
+    buckets?: readonly {
+      id: string;
+      label?: string;
+      windows: readonly import("./model-profiles").ModelQuotaWindow[];
+    }[];
   };
   connected: boolean;
   account: {
@@ -46,6 +64,8 @@ export interface ConnectionInspection {
     label: string;
     managed: boolean;
     subscription?: boolean;
+    plan?: string;
+    product?: string;
   };
   models: readonly AgentModel[];
 }
@@ -85,3 +105,8 @@ export interface ConnectionAdapterDescriptor {
 export type ConnectedModelProfile = ModelProfile & {
   connection: { kind: "agent"; adapterId: string; instanceId: string };
 };
+
+/** Stable published model-only profile identity for a CLI-owned subscription. */
+export function subscriptionModelProfileId(connectionId: string): string {
+  return `subscription:${connectionId}`;
+}

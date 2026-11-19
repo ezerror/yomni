@@ -1,3 +1,4 @@
+import { subscriptionModelProfileId } from "@yomni/contracts";
 import {
   MODEL_INFERENCE_CONTRACT,
   type ModelInferenceEvent,
@@ -421,7 +422,7 @@ export class ModelCliOwner {
             previous.executable !== result.executable ||
             previous.authentication !== result.authentication)
         )
-          this.revoke(`subscription:${result.id}`);
+          this.revoke(subscriptionModelProfileId(result.id));
         if (!result.enabled) {
           this.revoke(result.id);
           await this.endLogin(result.id);
@@ -433,7 +434,7 @@ export class ModelCliOwner {
       if (method === "cancelLogin") return this.endLogin(id);
       if (method === "remove") {
         this.revoke(id);
-        this.revoke(`subscription:${id}`);
+        this.revoke(subscriptionModelProfileId(id));
         await this.endLogin(id);
         await this.store.remove(id);
         await this.publish();
@@ -446,7 +447,7 @@ export class ModelCliOwner {
       }
       if (method === "logout") {
         this.revoke(id);
-        this.revoke(`subscription:${id}`);
+        this.revoke(subscriptionModelProfileId(id));
         await this.endLogin(id);
         await this.connections.logout(id);
       } else throw new Error("Unknown CLI operation");

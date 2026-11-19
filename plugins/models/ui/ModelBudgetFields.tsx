@@ -13,16 +13,18 @@ export function ModelBudgetFields({
   form,
   model,
   onChange,
+  catalogModel,
 }: {
   compact?: boolean;
   form: ServiceProfileForm;
   model: string;
   onChange(value: ServiceProfileForm["modelBudgets"]): void;
+  catalogModel?: import("@yomni/contracts").CatalogModel | undefined;
 }) {
   const { t } = useTranslation("core");
   const { catalog } = useModelCatalog();
   const published = catalogBudget(
-    catalog?.models ?? [],
+    catalogModel ? [catalogModel] : (catalog?.models ?? []),
     form.providerId,
     model,
   );

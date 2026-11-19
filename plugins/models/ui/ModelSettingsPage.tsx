@@ -1,24 +1,21 @@
-import { CliSubscriptionSources } from "./CliSubscriptionSources";
-import { ActionTile } from "@yomni/ui/action-tile";
+import { SupplierSettings } from "./SupplierSettings";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { LocalEmbeddingsClient } from "@yomni/plugin-sdk/local-embeddings";
 
 import "./models.css";
 import { AgentConnectionsSection } from "./AgentConnectionsSection";
 import { useEffect, useState } from "react";
-import { Plus, Search, Plug, UserRound, Terminal } from "@yomni/ui/icons";
-import { Button, Input } from "@yomni/ui/primitives";
+import { Plus } from "@yomni/ui/icons";
+import { Button } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
 import { SettingsPage } from "@yomni/ui/settings";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile } from "@yomni/contracts";
-import { ServiceProfileCard } from "./ServiceProfileCard";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
 import { EmbeddingServiceDialog } from "./EmbeddingServiceDialog";
 import { EmbeddingSettings } from "./EmbeddingSettings";
 import { isModelTaskCancelled } from "./model-operation-errors";
-import { VendorAccountsSection } from "./VendorAccountsSection";
 
 interface Props {
   readonly initialPage?: string | undefined;
@@ -32,14 +29,11 @@ export function ModelSettingsPage({
 }: Props): React.JSX.Element {
   const services = useApplicationServices();
   const { t, i18n } = useTranslation("core");
-  const [query, setQuery] = useState("");
   const [page, setPage] = useState<"models" | "embedding" | "cli">(
     initialPage === "embedding" ? "embedding" : "models",
   );
-  const [sourcePicker, setSourcePicker] = useState(false);
-  const [addSubscriptionRequest, setAddSubscriptionRequest] = useState(0);
+  const [addSupplierRequest, setAddSupplierRequest] = useState(0);
   const [addCliRequest, setAddCliRequest] = useState(0);
-  const [addAccountRequest, setAddAccountRequest] = useState(0);
   const label = (zh: string, en: string) =>
     i18n.language.startsWith("zh") ? zh : en;
   const [editing, setEditing] = useState<ModelProfile | null | undefined>();
@@ -120,19 +114,6 @@ export function ModelSettingsPage({
         ? p.purpose === "embedding"
         : p.purpose !== "embedding"),
   );
-  const filtered = apiProfiles.filter((profile) =>
-    [
-      profile.name,
-      profile.baseUrl,
-      ...profile.models,
-      ...Object.values(profile.modelConfigurations ?? {}).map(
-        (config) => config.alias ?? "",
-      ),
-    ]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.toLowerCase().trim()),
-  );
   async function perform(
     action: () => Promise<unknown>,
     message: string,
@@ -164,22 +145,7 @@ export function ModelSettingsPage({
     <div className="model-settings-view">
       <SettingsPage
         className="api-settings"
-        title={label("模型", "Models")}
-        description={
-          page === "embedding"
-            ? label(
-                "配置供知识库和插件使用的向量服务。",
-                "Configure embedding services for knowledge and plugins.",
-              )
-            : page === "models"
-              ? t("settings.apiDescription")
-              : page === "cli"
-                ? t("connections.description")
-                : label(
-                    "使用厂商账户额度，由 Yomni 执行对话和工具。",
-                    "Use your provider account with Yomni's conversation and tools.",
-                  )
-        }
+        title={t("suppliers.title")}
         actions={
           page === "models" || page === "embedding" ? (
             <Button
@@ -187,16 +153,16 @@ export function ModelSettingsPage({
               disabled={busy}
               onClick={() => {
                 setEditingLocal(false);
-                if (page === "models") setSourcePicker(true);
+                if (page === "models") setAddSupplierRequest((n) => n + 1);
                 else setEditing(null);
               }}
             >
               <Plus size={16} />
               {page === "embedding"
                 ? label("添加向量服务", "Add embedding service")
-                : t("models.addSource")}
+                : t("suppliers.add")}
             </Button>
-          ) : page === "cli" ? (
+          ) : (
             <Button
               variant="primary"
               onClick={() => setAddCliRequest((value) => value + 1)}
@@ -204,24 +170,16 @@ export function ModelSettingsPage({
               <Plus size={16} />
               {t("connections.add")}
             </Button>
-          ) : (
-            <Button
-              variant="primary"
-              onClick={() => setAddAccountRequest((value) => value + 1)}
-            >
-              <Plus size={16} />
-              {label("连接账户", "Connect account")}
-            </Button>
           )
         }
       >
         <Tabs
-          variant="quiet"
+          variant="underline"
           value={page}
           onValueChange={(value) => setPage(value as typeof page)}
         >
           <TabsList aria-label={label("模型页面", "Model pages")}>
-            <TabsTrigger value="models">{label("模型", "Models")}</TabsTrigger>
+            <TabsTrigger value="models">{t("suppliers.title")}</TabsTrigger>
             <TabsTrigger value="embedding">
               {label("向量模型", "Embedding models")}
             </TabsTrigger>
@@ -272,80 +230,6 @@ export function ModelSettingsPage({
                 }
               />
             )}
-            {page === "models" && (
-              <>
-                <div className="api-list-toolbar">
-                  <Input
-                    label={t("api.search")}
-                    hideLabel
-                    leftIcon={<Search size={16} />}
-                    placeholder={t("api.search")}
-                    value={query}
-                    onChange={setQuery}
-                  />
-                  <span className="muted">
-                    {t("api.count", {
-                      count: profiles.filter(
-                        (p) =>
-                          p.connection?.kind !== "agent" &&
-                          p.purpose !== "embedding",
-                      ).length,
-                      enabled: profiles.filter(
-                        (item) =>
-                          item.enabled &&
-                          item.connection?.kind !== "agent" &&
-                          item.purpose !== "embedding",
-                      ).length,
-                    })}
-                  </span>
-                </div>
-
-                <div className="api-profile-list">
-                  {filtered.map((profile) => (
-                    <ServiceProfileCard
-                      key={profile.id}
-                      profile={profile}
-                      busy={busy}
-                      onEdit={() => setEditing(profile)}
-                      onDelete={() => setDeleting(profile)}
-                      onToggle={() =>
-                        void perform(
-                          () =>
-                            services.models.setEnabled(
-                              profile.id,
-                              !profile.enabled,
-                            ),
-                          t(
-                            profile.enabled
-                              ? "api.disabledNotice"
-                              : "api.enabledNotice",
-                          ),
-                        )
-                      }
-                      onCopy={() =>
-                        void perform(
-                          () =>
-                            services.models.duplicate(
-                              profile.id,
-                              t("api.copyName", { name: profile.name }).slice(
-                                0,
-                                80,
-                              ),
-                            ),
-                          t("api.copied"),
-                        )
-                      }
-                    />
-                  ))}
-                  {filtered.length === 0 &&
-                    !profiles.some((p) => p.connection?.kind === "account") && (
-                      <div className="api-empty">
-                        {t(apiProfiles.length ? "api.noResults" : "api.empty")}
-                      </div>
-                    )}
-                </div>
-              </>
-            )}
           </>
         )}
         {page === "cli" && (
@@ -355,53 +239,11 @@ export function ModelSettingsPage({
           />
         )}
         {page === "models" && (
-          <>
-            <VendorAccountsSection
-              onChanged={onChanged}
-              addRequest={addAccountRequest}
-              query={query}
-              hideEmpty
-            />
-            <CliSubscriptionSources
-              onChanged={onChanged}
-              addRequest={addSubscriptionRequest}
-              query={query}
-            />
-          </>
-        )}
-        {sourcePicker && (
-          <Dialog
-            open
-            title={t("models.addSource")}
-            onOpenChange={setSourcePicker}
-          >
-            <div className="subscription-picker">
-              <ActionTile
-                icon={<Plug size={18} />}
-                title={t("models.apiSource")}
-                onClick={() => {
-                  setSourcePicker(false);
-                  setEditing(null);
-                }}
-              />
-              <ActionTile
-                icon={<UserRound size={18} />}
-                title={t("models.accountSource")}
-                onClick={() => {
-                  setSourcePicker(false);
-                  setAddAccountRequest((n) => n + 1);
-                }}
-              />
-              <ActionTile
-                icon={<Terminal size={18} />}
-                title={t("models.useCliSubscription")}
-                onClick={() => {
-                  setSourcePicker(false);
-                  setAddSubscriptionRequest((n) => n + 1);
-                }}
-              />
-            </div>
-          </Dialog>
+          <SupplierSettings
+            profiles={profiles}
+            addRequest={addSupplierRequest}
+            onChanged={onChanged}
+          />
         )}
         {(editing !== undefined || editingLocal) &&
           (page === "embedding" ? (

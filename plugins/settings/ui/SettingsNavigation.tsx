@@ -239,16 +239,19 @@ export function SettingsNavigation({
           )}
         </AnimatedSidebarContent>
         <AnimatedSidebarFooter className="settings-nav-footer">
-          <Button
-            ref={createButton}
-            variant="quiet"
-            size="small"
-            className="settings-nav-create"
-            onClick={() => openName("create")}
-          >
-            <Plus size={14} aria-hidden />
-            {labels.create}
-          </Button>
+          <Tooltip content={labels.create} open={editor ? false : undefined}>
+            <Button
+              ref={createButton}
+              variant="quiet"
+              size="small"
+              className="settings-nav-create"
+              aria-label={labels.create}
+              onClick={() => openName("create")}
+            >
+              <Plus size={14} aria-hidden />
+              <span className="settings-nav-create-label">{labels.create}</span>
+            </Button>
+          </Tooltip>
           <Tooltip
             content={labels.organize}
             open={openMenu === "navigation" || !!editor ? false : undefined}

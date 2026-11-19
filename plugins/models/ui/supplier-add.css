@@ -1,0 +1,74 @@
+.yomni-dialog.supplier-add-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+.supplier-directory,
+.supplier-connect-choices,
+.supplier-api-fields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.supplier-directory-list {
+  display: grid;
+  gap: 2px;
+  max-height: min(420px, 55dvh);
+  overflow-y: auto;
+  margin-inline: -4px;
+}
+.supplier-directory-list > p {
+  margin: 16px 10px;
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+.supplier-connect-choices {
+  gap: 6px;
+}
+.supplier-add-model-toolbar,
+.supplier-manual-model,
+.supplier-add-models > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.supplier-add-model-toolbar strong {
+  font-size: 12px;
+  font-weight: 550;
+}
+.supplier-manual-model {
+  align-items: flex-end;
+}
+.supplier-manual-model > .yomni-field {
+  flex: 1;
+  min-width: 0;
+}
+.supplier-manual-model > button {
+  flex: none;
+  min-height: 32px;
+}
+.supplier-add-models {
+  display: grid;
+  gap: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  border-block: 1px solid var(--yomni-line);
+}
+.supplier-add-models > div {
+  min-height: 38px;
+  padding-block: 7px;
+  font-size: 12px;
+}
+.supplier-add-models > div + div {
+  border-top: 1px solid var(--yomni-line);
+}
+.supplier-add-models > div > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.supplier-model-count {
+  color: var(--yomni-muted);
+  font-size: 11px;
+}

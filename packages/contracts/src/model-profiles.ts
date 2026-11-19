@@ -236,3 +236,29 @@ export interface ModelCredentialsInput {
   /** Configuration can inspect a disabled profile; inference always requires enabled selection. */
   readonly purpose?: "inference" | "configuration";
 }
+
+/** Unified, credential-free management projection. The source keeps its own lifecycle. */
+export interface ModelSupplierSnapshot {
+  readonly id: string;
+  readonly kind: "api" | "account" | "subscription";
+  readonly sourceId: string;
+  readonly profile: ModelProfile;
+  readonly connected: boolean | null;
+  readonly identity?: string;
+  readonly plan?: string;
+  readonly product?: string;
+  readonly quota?: import("./connections").ConnectionInspection["quota"];
+}
+
+export interface ModelSupplierSettings {
+  readonly name?: string;
+  readonly enabled?: boolean;
+  readonly models?: readonly string[];
+  readonly availableModels?: readonly string[];
+  readonly manualModels?: readonly string[];
+  readonly modelConfigurations?: NonNullable<
+    ModelProfile["modelConfigurations"]
+  >;
+  readonly modelBudgets?: NonNullable<ModelProfile["modelBudgets"]>;
+  readonly defaultHarness?: string | null;
+}
