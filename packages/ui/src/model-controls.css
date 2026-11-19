@@ -528,6 +528,7 @@
   }
 }
 .yomni-account-usage {
+  container: yomni-quota-card / inline-size;
   border: 1px solid var(--yomni-line);
   border-radius: 8px;
   padding: 16px;
@@ -588,43 +589,80 @@
   margin-left: auto;
 }
 .yomni-account-quota {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+  margin-top: 16px;
+  min-width: 0;
 }
 .yomni-account-quota-row {
+  --quota-color: color-mix(in srgb, var(--yomni-accent) 78%, var(--yomni-ink));
   display: grid;
-  grid-template-columns: 54px minmax(50px, 1fr) 38px 92px;
-  align-items: center;
-  gap: 10px;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
   font-size: 11px;
 }
-.yomni-account-quota-row strong {
-  font-weight: 400;
-  text-align: right;
+.yomni-account-quota-row:only-child {
+  grid-column: 1 / -1;
+}
+.yomni-account-quota-row[data-low="true"] {
+  --quota-color: var(--yomni-settings-warning-ink, light-dark(#a75c24, #eda66c));
+}
+.yomni-account-quota-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--yomni-muted);
+}
+.yomni-account-quota-remaining {
+  white-space: nowrap;
+}
+.yomni-account-quota-remaining strong {
+  color: var(--yomni-ink);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .yomni-account-quota-track {
-  height: 6px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--yomni-soft);
+  height: 16px;
+  min-width: 0;
 }
-.yomni-account-quota-track > span {
+.yomni-account-quota-track > svg {
   display: block;
-  height: 100%;
-  background: color-mix(in srgb, var(--yomni-ink) 65%, var(--yomni-muted));
-  border-radius: inherit;
+  overflow: hidden;
+}
+.yomni-account-quota-empty {
+  fill: color-mix(in srgb, var(--quota-color) 18%, transparent);
+}
+.yomni-account-quota-fill {
+  fill: var(--quota-color);
+  transition: width 180ms ease-out;
 }
 .yomni-account-quota-track[data-expired="true"] {
-  opacity: 0.4;
+  opacity: 0.45;
 }
 .yomni-account-reset {
-  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
   font-size: 10px;
   color: var(--yomni-muted);
-  text-align: right;
+}
+.yomni-account-reset svg {
+  flex-shrink: 0;
+}
+@container yomni-quota-card (max-width: 520px) {
+  .yomni-account-quota {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yomni-account-quota-fill {
+    transition: none;
+  }
 }
 .yomni-account-credits {
   display: flex;
@@ -667,10 +705,6 @@
   .yomni-account-usage {
     padding: 12px;
   }
-  .yomni-account-quota-row {
-    grid-template-columns: 42px minmax(40px, 1fr) 32px 74px;
-    gap: 6px;
-  }
   .yomni-account-product {
     display: none;
   }
@@ -687,9 +721,6 @@
   padding: 12px 14px;
   margin-bottom: 14px;
   background: color-mix(in srgb, var(--yomni-ink) 1%, var(--yomni-card));
-}
-.yomni-account-quota {
-  margin-top: 13px;
 }
 .yomni-model-picker-view {
   outline: none;
@@ -891,6 +922,7 @@
   color: var(--yomni-muted);
 }
 .yomni-provider-usage {
+  container: yomni-quota-card / inline-size;
   padding: 10px 14px 12px;
   margin-bottom: 14px;
   border: 1px solid var(--yomni-line);
@@ -952,8 +984,8 @@
   align-self: end;
   margin-top: 0;
 }
-.yomni-provider-usage > .yomni-account-quota-row + .yomni-account-quota-row {
-  margin-top: 10px;
+.yomni-account-pools .yomni-account-quota {
+  margin-top: 8px;
 }
 .yomni-provider-dashboard > span {
   text-align: left;

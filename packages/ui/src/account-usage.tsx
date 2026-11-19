@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { ModelAccountStatus, ModelQuotaWindow } from "@yomni/contracts";
 import type { ModelProviderUsage } from "@yomni/contracts/model-endpoint";
 import { BarChart3, ArrowUpRight } from "lucide-react";
-import { RefreshCw } from "./icons.js";
+import { History, RefreshCw } from "./icons.js";
 import { ModelButton } from "./model-controls.js";
 import { Tooltip } from "./tooltip.js";
 
@@ -34,6 +34,9 @@ function QuotaRow({
   now: number;
   zh: boolean;
 }) {
+  const id = useId().replaceAll(":", "");
+  const patternId = `quota-stripes-${id}`;
+  const maskId = `quota-mask-${id}`;
   const label =
     value.id === "limit_month_code"
       ? zh
@@ -57,38 +60,78 @@ function QuotaRow({
                 ? "额度"
                 : "Quota";
   const expired = value.resetsAt !== undefined && value.resetsAt <= now;
+  const remaining = Number.isFinite(value.remainingPercent)
+    ? Math.max(0, Math.min(100, value.remainingPercent))
+    : undefined;
   return (
-    <div className="yomni-account-quota-row">
-      <span>{label}</span>
+    <div
+      className="yomni-account-quota-row"
+      data-low={(remaining !== undefined && remaining <= 20) || undefined}
+    >
+      <div className="yomni-account-quota-heading">
+        <span>{label}</span>
+        <span className="yomni-account-quota-remaining">
+          {zh ? "剩余" : "Left"}{" "}
+          <strong>
+            {remaining === undefined ? "—" : `${Math.round(remaining)}%`}
+          </strong>
+        </span>
+      </div>
       <div
         role="progressbar"
         aria-label={zh ? `${label}剩余` : `${label} remaining`}
-        aria-valuenow={value.remainingPercent}
+        aria-valuenow={remaining}
         aria-valuemin={0}
         aria-valuemax={100}
         className="yomni-account-quota-track"
         data-expired={expired || undefined}
       >
-        <span
-          style={{
-            width: `${Math.max(0, Math.min(100, value.remainingPercent))}%`,
-          }}
-        />
+        <svg width="100%" height="16" aria-hidden="true">
+          <defs>
+            <pattern
+              id={patternId}
+              width="6"
+              height="16"
+              patternUnits="userSpaceOnUse"
+            >
+              <rect width="3" height="16" rx="1.5" fill="white" />
+            </pattern>
+            <mask id={maskId}>
+              <rect width="100%" height="16" fill={`url(#${patternId})`} />
+            </mask>
+          </defs>
+          <g mask={`url(#${maskId})`}>
+            <rect
+              width="100%"
+              height="16"
+              className="yomni-account-quota-empty"
+            />
+            <rect
+              width={`${remaining ?? 0}%`}
+              height="16"
+              className="yomni-account-quota-fill"
+            />
+          </g>
+        </svg>
       </div>
-      <strong>{Math.round(value.remainingPercent)}%</strong>
-      <Tooltip
-        content={
-          value.resetsAt
-            ? new Date(value.resetsAt).toLocaleString(zh ? "zh-CN" : "en")
-            : zh
-              ? "未返回重置时间"
-              : "Reset time unavailable"
-        }
-      >
-        <span className="yomni-account-reset">
-          {resetLabel(value.resetsAt, now, zh)}
-        </span>
-      </Tooltip>
+      {value.resetsAt !== undefined && (
+        <Tooltip
+          content={new Date(value.resetsAt).toLocaleString(zh ? "zh-CN" : "en")}
+        >
+          <time
+            className="yomni-account-reset"
+            dateTime={new Date(value.resetsAt).toISOString()}
+            tabIndex={0}
+          >
+            <History size={12} aria-hidden="true" />
+            {expired
+              ? resetLabel(value.resetsAt, now, zh)
+              : zh
+                ? `${resetLabel(value.resetsAt, now, zh)}后重置`
+                : `Resets in ${resetLabel(value.resetsAt, now, zh)}`}
+          </time>
+        </Tooltip>
+      )}
     </div>
   );
 }
@@ -210,9 +253,11 @@ export function AccountUsage({
           {status.pools.map((pool) => (
             <div key={pool.id}>
               <h4>{pool.label ?? (zh ? "独立额度" : "Separate quota")}</h4>
-              {pool.windows.map((value) => (
-                <QuotaRow key={value.id} {...{ value, now, zh }} />
-              ))}
+              <div className="yomni-account-quota">
+                {pool.windows.map((value) => (
+                  <QuotaRow key={value.id} {...{ value, now, zh }} />
+                ))}
+              </div>
             </div>
           ))}
         </details>
@@ -341,9 +386,13 @@ export function ProviderUsageCard({
             </span>
           </div>
         ))}
-      {value.account?.windows.map((window) => (
-        <QuotaRow key={window.id} value={window} now={now} zh={zh} />
-      ))}
+      {!!value.account?.windows.length && (
+        <div className="yomni-account-quota">
+          {value.account.windows.map((window) => (
+            <QuotaRow key={window.id} value={window} now={now} zh={zh} />
+          ))}
+        </div>
+      )}
       {value.state === "ready" &&
         !value.balances?.length &&
         !value.account?.windows.length && (

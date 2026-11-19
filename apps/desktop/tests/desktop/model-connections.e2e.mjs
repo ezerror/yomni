@@ -216,7 +216,7 @@ try {
           remainingPercent: 55,
           resetsAt: Date.now() + 259200000,
         },
-        { id: "limit_month_code", remainingPercent: 90 },
+        { id: "limit_month_code", remainingPercent: 0 },
       ],
     },
     {
@@ -229,14 +229,14 @@ try {
         {
           id: "five-hour",
           minutes: 300,
-          remainingPercent: 82,
+          remainingPercent: 17,
           resetsAt: Date.now() + 3600000,
         },
         {
           id: "weekly",
           minutes: 10080,
           remainingPercent: 66,
-          resetsAt: Date.now() + 172800000,
+          resetsAt: Date.now() - 60000,
         },
       ],
     },
@@ -247,7 +247,7 @@ try {
       model: "opencode-go",
       plan: "Go",
       windows: [
-        { id: "rolling", minutes: 300, remainingPercent: 60 },
+        { id: "rolling", minutes: 300, remainingPercent: 100 },
         { id: "weekly", minutes: 10080, remainingPercent: 42 },
         { id: "monthly", remainingPercent: 75 },
       ],
@@ -562,8 +562,45 @@ try {
         .getByRole("region", { name: "提供商用量", exact: true })
         .getByRole("progressbar"),
     ).toHaveCount(fixture.windows.length);
+    const usage = page.getByRole("region", { name: "提供商用量", exact: true });
+    for (const [index, window] of fixture.windows.entries()) {
+      const row = usage.locator(".yomni-account-quota-row").nth(index);
+      const meter = row.getByRole("progressbar");
+      await expect(meter).toHaveAttribute(
+        "aria-valuenow",
+        String(window.remainingPercent),
+      );
+      await expect(row.locator(".yomni-account-quota-remaining")).toHaveText(
+        `剩余 ${window.remainingPercent}%`,
+      );
+      const geometry = await meter.evaluate((el) => ({
+        track: el.getBoundingClientRect().width,
+        filled: el
+          .querySelector(".yomni-account-quota-fill")
+          .getBoundingClientRect().width,
+      }));
+      assert.ok(
+        Math.abs(
+          geometry.filled / geometry.track - window.remainingPercent / 100,
+        ) < 0.01,
+        "Striped fill reflects remaining quota, including zero and full allowance",
+      );
+      await expect(row.locator("time")).toHaveCount(
+        window.resetsAt === undefined ? 0 : 1,
+      );
+      if (window.resetsAt !== undefined && window.resetsAt < Date.now()) {
+        await expect(row.locator("time")).toHaveText("待刷新");
+        await expect(meter).toHaveAttribute("data-expired", "true");
+      }
+      if (window.remainingPercent <= 20) {
+        await expect(row).toHaveAttribute("data-low", "true");
+      }
+    }
     await capture(`provider-${fixture.providerId}-light`);
   }
+  report.checks.push(
+    "Segmented quota meters preserve remaining percentages, zero/full/low allowance, expired reset state and absent reset timestamps",
+  );
   await page
     .locator(".model-connection-list")
     .getByRole("button", { name: /DeepSeek/ })
@@ -813,8 +850,20 @@ try {
     page.getByRole("progressbar", { name: "周限额剩余", exact: true }),
   ).toHaveAttribute("aria-valuenow", "61");
   await expect(page.locator(".yomni-account-credits")).toContainText("0.00");
+  await page.locator(".yomni-account-usage time").first().focus();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await capture("subscription-light");
   await page.locator(".yomni-account-pools summary").click();
+  const quotaIds = await page
+    .locator(".yomni-account-usage svg [id]")
+    .evaluateAll((elements) => elements.map((el) => el.id));
+  assert.equal(
+    new Set(quotaIds).size,
+    quotaIds.length,
+    "Account and independent pool masks have unique IDs",
+  );
   await capture("subscription-pools-light");
   await page.getByRole("button", { name: "刷新账户信息", exact: true }).click();
   await expect(
@@ -830,6 +879,31 @@ try {
   await call("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 920, 760);
   await expectProviderAlignment();
+  const quotaRows = page.locator(
+    ".yomni-account-usage > .yomni-account-quota > .yomni-account-quota-row",
+  );
+  const firstQuota = await quotaRows.nth(0).boundingBox();
+  const secondQuota = await quotaRows.nth(1).boundingBox();
+  assert.ok(
+    secondQuota.y >= firstQuota.y + firstQuota.height,
+    "Quota windows stack in a narrow detail panel",
+  );
+  assert.equal(
+    await page
+      .locator(".yomni-account-usage")
+      .evaluate((el) => el.scrollWidth > el.clientWidth + 1),
+    false,
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.ok(
+    parseFloat(
+      await quotaRows
+        .first()
+        .locator(".yomni-account-quota-fill")
+        .evaluate((el) => getComputedStyle(el).transitionDuration),
+    ) <= 0.001,
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await capture("connections-dark-narrow");
   await page
     .locator(".model-connection-list")
@@ -1034,11 +1108,7 @@ try {
       .click();
     await page
       .locator(".model-connection-list")
-      .getByRole("button", { name: /DeepSeek/ })
-      .click();
-    await page
-      .getByRole("button", { name: "编辑模型", exact: true })
-      .first()
+      .getByRole("button", { name: /Codex CLI/ })
       .click();
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find(
