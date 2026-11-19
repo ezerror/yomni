@@ -845,3 +845,74 @@
 .model-quota-details > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 4px 0; }
 .model-quota-details dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 0; font-variant-numeric: tabular-nums; }
 .model-quota-details small, .model-quota > small { color: var(--yomni-muted); }
+
+/* Preserve the service dialog's connection + model list structure. */
+.model-profile-editor .model-service-editor-fields {
+  gap: 18px;
+}
+.model-profile-editor .service-provider-control {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+.model-profile-editor .service-provider-control .service-endpoint {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.model-profile-editor .yomni-dialog-section {
+  padding-bottom: 18px;
+}
+.model-profile-editor .service-model-toolbar {
+  flex-wrap: wrap;
+}
+.model-profile-editor .service-model-toolbar > .yomni-field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.model-profile-editor .service-model-list {
+  max-height: min(40dvh, 340px);
+  overflow: auto;
+  border-top: 0;
+}
+.model-profile-editor .yomni-model-card-header {
+  padding: 8px 2px;
+  min-height: 48px;
+}
+.model-profile-editor .yomni-model-card-header > .yomni-icon {
+  width: 22px;
+  height: 22px;
+}
+.model-profile-editor .yomni-model-card-title strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.model-profile-editor .yomni-model-card-title small {
+  font-size: 11px;
+}
+.model-profile-editor .yomni-model-card-actions .yomni-button {
+  width: 25px;
+  min-width: 25px;
+  min-height: 25px;
+  height: 25px;
+  padding: 0;
+}
+.model-profile-editor .yomni-model-card-actions .yomni-button svg {
+  width: 14px;
+  height: 14px;
+}
+.model-profile-editor .yomni-model-card-details {
+  padding: 12px;
+  background: var(--yomni-soft);
+}
+.model-profile-editor
+  .yomni-model-card-actions
+  .yomni-switch[data-state="checked"] {
+  background: var(--yomni-ink);
+}
+
+.model-profile-editor .service-model-list:has(.yomni-model-card-expanded) {
+  max-height: none;
+  overflow: visible;
+}

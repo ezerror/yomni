@@ -56,17 +56,19 @@ export function ServiceProfileFields({
     <>
       <Form columns={localMode ? 1 : 2}>
         <FormItem label={t("models.service")} labelTone="muted">
-          <Select
-            label={t("models.service")}
-            value={localMode ? "onnx" : form.providerId}
-            options={options}
-            onValueChange={onServiceChange ?? editor.applyPreset}
-          />
-          {!localMode && (
-            <small className="service-endpoint">
-              {form.baseUrl || t("models.setEndpoint")}
-            </small>
-          )}
+          <div className="service-provider-control">
+            <Select
+              label={t("models.service")}
+              value={localMode ? "onnx" : form.providerId}
+              options={options}
+              onValueChange={onServiceChange ?? editor.applyPreset}
+            />
+            {!localMode && (
+              <small className="service-endpoint">
+                {form.baseUrl || t("models.setEndpoint")}
+              </small>
+            )}
+          </div>
         </FormItem>
         {!localMode && (
           <FormItem label={t("settings.apiKey")} labelTone="muted">

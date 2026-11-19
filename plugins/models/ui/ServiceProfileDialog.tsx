@@ -26,6 +26,7 @@ export function ServiceProfileDialog({
   const [advanced, setAdvanced] = useState(false);
   return (
     <ModelServiceDialog
+      className="yomni-dialog-editor model-profile-editor"
       title={profile?.name || t(profile ? "api.editTitle" : "api.add")}
       icon={
         profile ? (

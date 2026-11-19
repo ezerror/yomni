@@ -5,6 +5,7 @@ import { Dialog } from "@yomni/ui/dialog";
 import { preserveModelInputEscape } from "./ModelListEditor";
 
 export function ModelServiceDialog({
+  className = "",
   title,
   description,
   icon,
@@ -13,6 +14,7 @@ export function ModelServiceDialog({
   onSave,
   children,
 }: {
+  className?: string;
   title: string;
   description?: string | undefined;
   icon: ReactNode;
@@ -26,7 +28,7 @@ export function ModelServiceDialog({
     <Dialog
       open
       size="wide"
-      className="model-service-ui-dialog model-service-connection-dialog"
+      className={`model-service-ui-dialog model-service-connection-dialog ${className}`}
       icon={icon}
       title={title}
       {...(description ? { description } : {})}

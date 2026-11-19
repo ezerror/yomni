@@ -388,3 +388,86 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Opt-in editor shell. Uses the same Dialog lifecycle and theme as other dialogs. */
+.yomni-dialog.yomni-dialog-wide.yomni-dialog-editor {
+  width: min(680px, calc(100vw - 32px));
+  max-height: min(780px, calc(100dvh - 40px));
+  border-radius: 14px;
+  container: yomni-editor / inline-size;
+}
+.yomni-dialog.yomni-dialog-editor > .yomni-dialog-header {
+  padding: 16px 20px;
+  gap: 10px;
+}
+.yomni-dialog.yomni-dialog-editor > .yomni-dialog-header h2 {
+  font-size: 16px;
+  font-weight: 550;
+}
+.yomni-dialog.yomni-dialog-editor > .yomni-dialog-body {
+  padding: 18px 20px 20px;
+}
+.yomni-dialog.yomni-dialog-editor > .yomni-dialog-footer {
+  padding: 12px 20px;
+}
+.yomni-dialog.yomni-dialog-editor .yomni-dialog-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.yomni-dialog.yomni-dialog-editor .yomni-dialog-icon img {
+  width: 20px;
+  height: 20px;
+}
+.yomni-dialog.yomni-dialog-editor .yomni-dialog-inset {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--yomni-soft);
+}
+.yomni-dialog-layer[data-state="open"] .yomni-dialog-editor {
+  animation: yomni-editor-enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.yomni-dialog-layer[data-state="closed"]:has(.yomni-dialog-editor) {
+  animation: yomni-editor-exit 120ms ease-in;
+}
+@keyframes yomni-editor-enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+    scale: 0.985;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+@keyframes yomni-editor-exit {
+  to {
+    opacity: 0;
+    translate: 0 3px;
+    scale: 0.99;
+  }
+}
+@container yomni-editor (max-width: 520px) {
+  .yomni-dialog-editor .yomni-form-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .yomni-dialog-editor .yomni-model-card-header {
+    flex-wrap: wrap;
+  }
+  .yomni-dialog-editor .yomni-model-card-actions {
+    margin-left: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yomni-dialog-layer[data-state] .yomni-dialog-editor,
+  .yomni-dialog-layer[data-state]:has(.yomni-dialog-editor) {
+    animation: none;
+  }
+}
+[data-motion="reduced"] .yomni-dialog-editor,
+.yomni-dialog-layer:has([data-motion="reduced"] .yomni-dialog-editor) {
+  animation: none;
+}
