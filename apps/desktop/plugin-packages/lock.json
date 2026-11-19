@@ -725,17 +725,17 @@
       "id": "yomni.models",
       "version": "1.0.0",
       "directory": "models",
-      "package": "yomni.models-1.0.0-win32-x64-149-a49fbf384a90.yomni.tgz",
+      "package": "yomni.models-1.0.0-win32-x64-149-d480e5a5fbf4.yomni.tgz",
       "packageName": "@yomni/plugin-models",
-      "sha256": "7ca9be2470c6c1f55a1c5f72be847e993263f7e2ccc1322e73955f4cbbd53e44",
-      "generation": "a49fbf384a903e072fb71e4f6161c50ef96a0f58b30b62e0a76aab2d4de93d51",
+      "sha256": "ab40c1acf5ba872aef592569e2c23b13f9fd536d52872276913eebe059e8eb2d",
+      "generation": "d480e5a5fbf44ee6941bba371cc97e99375210b5637a261a051e44dc55513f25",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/models",
-        "commit": "4bdff4b04443c34616524d15a2ded0d0a1415f7a",
+        "commit": "f15aa7a321f96225e47ad9a7c85fcc6ea23d403d",
         "dirty": true
       }
     },

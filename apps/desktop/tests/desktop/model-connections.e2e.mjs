@@ -95,6 +95,34 @@ async function capture(name) {
   await page.screenshot({ path, animations: "disabled" });
   report.screenshots.push(path);
 }
+async function expectProviderAlignment() {
+  const bounds = await page.evaluate(() => {
+    const rect = (selector) => {
+      const { x, right, width } = document
+        .querySelector(selector)
+        .getBoundingClientRect();
+      return { x, right, width };
+    };
+    return {
+      navigation: rect(".settings-nav"),
+      heading: rect(".model-connections-v2 .yomni-settings-heading"),
+      tabs: rect(".model-connections-v2 .yomni-settings-page > .yomni-tabs"),
+      search: rect(".model-connections-sidebar > .yomni-field"),
+      page: rect(".model-connections-v2 > .yomni-settings-page"),
+    };
+  });
+  assert.ok(
+    bounds.search.x - bounds.navigation.right >= 0 &&
+      bounds.search.x - bounds.navigation.right <= 32,
+    "Provider workspace stays next to settings navigation as the window grows",
+  );
+  assert.ok(Math.abs(bounds.heading.x - bounds.search.x) <= 1);
+  assert.ok(Math.abs(bounds.tabs.x - bounds.search.x) <= 1);
+  assert.ok(
+    bounds.page.width <= 1280,
+    "Model details keep a readable maximum width",
+  );
+}
 try {
   app = await electron.launch({
     args: [join(host, "tests/desktop/model-connections-bootstrap.mjs")],
@@ -342,6 +370,27 @@ try {
     exact: true,
   });
   await expect(addProvider).toHaveCount(1);
+  await expectProviderAlignment();
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()
+      .find((window) => {
+        const url = window.webContents.getURL();
+        return (
+          url.startsWith("yomni-application:") &&
+          new URL(url).pathname.endsWith("/index.html")
+        );
+      })
+      ?.maximize();
+  });
+  await expectNativeWorkbenchViewport(app, page);
+  await expectProviderAlignment();
+  await expect(addProvider).toBeInViewport();
+  await capture("connections-maximized-light");
+  await resizeNativeWorkbench(app, page, 1320, 900);
+  await expectProviderAlignment();
+  report.checks.push(
+    "Provider workspace aligns with settings navigation in ordinary and maximized windows; heading, tabs and search share a baseline and detail width stays bounded",
+  );
   await expect(
     page
       .locator(".yomni-settings-heading")
@@ -780,6 +829,7 @@ try {
   ).toHaveCount(0);
   await call("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 920, 760);
+  await expectProviderAlignment();
   await capture("connections-dark-narrow");
   await page
     .locator(".model-connection-list")
