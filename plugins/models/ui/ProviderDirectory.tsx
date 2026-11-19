@@ -85,7 +85,7 @@ export function ProviderDirectory({
       open
       size="wide"
       className="model-provider-directory-dialog"
-      title={zh ? "添加连接" : "Add connection"}
+      title={zh ? "新增供应商" : "Add provider"}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -121,7 +121,7 @@ export function ProviderDirectory({
                 onClick={() => onChoose(item.choice)}
               >
                 <ModelBrandIcon model={item.brand} size={22} />
-                  <span className="model-provider-choice-name">
+                <span className="model-provider-choice-name">
                   <strong>{item.name}</strong>
                   <small>{item.method}</small>
                 </span>

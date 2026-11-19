@@ -4,9 +4,19 @@
   color: var(--yomni-ink);
 }
 .model-connections-v2 > .yomni-settings-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
   width: 100%;
   max-width: 1180px;
   padding-top: 18px;
+}
+.yomni-scope.yomni-settings-codex .model-connections-v2 > .yomni-settings-page {
+  padding-bottom: 12px;
+}
+.model-connections-v2 > .yomni-settings-page > :is(.yomni-settings-heading, .yomni-tabs, .yomni-dialog-notice) {
+  flex: none;
 }
 .model-connections-v2 .yomni-settings-heading {
   margin-bottom: 14px;
@@ -16,8 +26,10 @@
 }
 .model-connections-layout {
   display: grid;
-  grid-template-columns: 214px minmax(0, 1fr);
-  min-height: 480px;
+  flex: 1;
+  grid-template-columns: clamp(176px, 22%, 232px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
   margin-top: 16px;
   border: 1px solid var(--yomni-line);
   border-radius: 10px;
@@ -25,19 +37,47 @@
   overflow: clip;
 }
 .model-connections-sidebar {
-  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px 8px 0;
   border-right: 1px solid var(--yomni-line);
   min-width: 0;
-  background: color-mix(in srgb, var(--yomni-ink) 2%, var(--yomni-card));
+  background: color-mix(in srgb, var(--yomni-ink) 1%, var(--yomni-card));
+}
+.model-connections-sidebar > .yomni-field {
+  flex: none;
+  margin-inline: 2px;
 }
 .model-connection-list {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding-top: 10px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 0;
+  align-items: stretch;
+}
+.model-connection-list > .yomni-model-connection-item {
+  flex-shrink: 0;
+}
+.model-connections-sidebar-footer {
+  flex: none;
+  border-top: 1px solid var(--yomni-line);
+  margin-inline: -8px;
+  padding: 10px;
+}
+.model-connections-sidebar-footer > .yomni-button {
+  width: 100%;
 }
 .model-connection-detail {
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 18px 20px 16px;
   container-type: inline-size;
 }

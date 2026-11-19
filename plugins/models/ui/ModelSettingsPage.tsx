@@ -224,23 +224,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
           navigation={nav}
         />
       ) : (
-        <SettingsPage
-          title={zh ? "模型" : "Models"}
-          width="wide"
-          actions={
-            page === "connections" ? (
-              <Button
-                variant="primary"
-                size="small"
-                disabled={busy || editorBusy}
-                onClick={() => navigate(() => setAdding(true))}
-              >
-                <Plus size={14} />
-                {zh ? "添加连接" : "Add connection"}
-              </Button>
-            ) : undefined
-          }
-        >
+        <SettingsPage title={zh ? "模型" : "Models"} width="wide">
           {nav}
           {error && (
             <DialogNotice tone="error">
@@ -255,18 +239,21 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
             </DialogNotice>
           )}
           <div className="model-connections-layout">
-            <aside className="model-connections-sidebar">
+            <aside
+              className="model-connections-sidebar"
+              aria-label={zh ? "供应商" : "Providers"}
+            >
               <Input
-                label={zh ? "搜索连接" : "Search connections"}
+                label={zh ? "搜索供应商" : "Search providers"}
                 hideLabel
                 leftIcon={<Search size={14} />}
-                placeholder={zh ? "搜索连接" : "Search connections"}
+                placeholder={zh ? "搜索供应商" : "Search providers"}
                 value={query}
                 onChange={setQuery}
               />
               <div
                 className="model-connection-list"
-                aria-label={zh ? "模型连接" : "Model connections"}
+                aria-label={zh ? "供应商" : "Providers"}
               >
                 {visible.map((row) => (
                   <ModelConnectionItem
@@ -294,12 +281,23 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                     onSelect={() => navigate(() => setSelection(row.key))}
                   />
                 ))}
+                {!loading && !visible.length && (
+                  <div className="model-connections-empty">
+                    {zh ? "没有匹配的供应商" : "No matching providers"}
+                  </div>
+                )}
               </div>
-              {!loading && !visible.length && (
-                <div className="model-connections-empty">
-                  {zh ? "没有连接" : "No connections"}
-                </div>
-              )}
+              <footer className="model-connections-sidebar-footer">
+                <Button
+                  variant="outline"
+                  size="small"
+                  disabled={busy || editorBusy}
+                  onClick={() => navigate(() => setAdding(true))}
+                >
+                  <Plus size={14} />
+                  {zh ? "新增供应商" : "Add provider"}
+                </Button>
+              </footer>
             </aside>
             <main className="model-connection-detail">
               {current ? (
@@ -446,19 +444,9 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                         ? "正在加载…"
                         : "Loading…"
                       : zh
-                        ? "添加第一个模型连接"
-                        : "Add your first connection"}
+                        ? "尚未添加供应商"
+                        : "No providers yet"}
                   </span>
-                  {!loading && (
-                    <Button
-                      variant="outline"
-                      size="small"
-                      onClick={() => setAdding(true)}
-                    >
-                      <Plus size={14} />
-                      {zh ? "添加连接" : "Add connection"}
-                    </Button>
-                  )}
                 </div>
               )}
             </main>

@@ -337,6 +337,123 @@ try {
   );
   const firstConnection = page.locator(".yomni-model-connection-item").first();
   assert.ok((await firstConnection.boundingBox()).height <= 38);
+  const addProvider = page.getByRole("button", {
+    name: "新增供应商",
+    exact: true,
+  });
+  await expect(addProvider).toHaveCount(1);
+  await expect(
+    page
+      .locator(".yomni-settings-heading")
+      .getByRole("button", { name: "新增供应商", exact: true }),
+  ).toHaveCount(0);
+  const panelBounds = await page
+    .locator(".model-connections-layout")
+    .boundingBox();
+  const contentBounds = await page.locator(".settings-content").boundingBox();
+  assert.ok(
+    contentBounds.y +
+      contentBounds.height -
+      panelBounds.y -
+      panelBounds.height >=
+      0 &&
+      contentBounds.y +
+        contentBounds.height -
+        panelBounds.y -
+        panelBounds.height <=
+        24,
+    "Supplier panel reaches the bottom of the available page",
+  );
+  const footerBounds = await page
+    .locator(".model-connections-sidebar-footer")
+    .boundingBox();
+  assert.ok(
+    Math.abs(
+      footerBounds.y + footerBounds.height - panelBounds.y - panelBounds.height,
+    ) <= 2,
+    "Add provider is anchored in the sidebar footer",
+  );
+  const originalProviderCount = await page
+    .locator(".model-connection-list > button")
+    .count();
+  async function reloadProviderSettings() {
+    await page.reload();
+    await expect(page.locator(".composer textarea")).toBeVisible({
+      timeout: 45000,
+    });
+    await page.evaluate(() =>
+      window.dispatchEvent(new CustomEvent("yomni.open-settings")),
+    );
+    await page
+      .locator(".settings-nav")
+      .getByRole("button", { name: "模型", exact: true })
+      .click();
+    await expect(page.locator(".model-connection-list")).toContainText(
+      "DeepSeek",
+    );
+  }
+  const overflowProfiles = [];
+  for (let index = 0; index < 18; index++) {
+    overflowProfiles.push(
+      await call("modelOperations", "save", {
+        name: `Layout fixture ${index + 1}`,
+        providerId: "custom",
+        protocol: "openai-chat",
+        baseUrl: "http://127.0.0.1:1/layout-fixture",
+        models: ["fixture-model"],
+        defaultModel: "fixture-model",
+      }),
+    );
+  }
+  const providerList = page.locator(".model-connection-list");
+  // External fixture writes use the normal initial load; UI edits refresh through their save handler.
+  await reloadProviderSettings();
+  await expect(providerList.locator(":scope > button")).toHaveCount(
+    originalProviderCount + overflowProfiles.length,
+  );
+  assert.ok(
+    await providerList.evaluate((el) => el.scrollHeight > el.clientHeight),
+    "Long supplier lists scroll inside the sidebar",
+  );
+  await providerList.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(addProvider).toBeInViewport();
+  assert.deepEqual(
+    await page.locator(".model-connections-sidebar-footer").boundingBox(),
+    footerBounds,
+    "Scrolling suppliers does not move the footer",
+  );
+  await capture("supplier-sidebar-scroll-light");
+  const providerSearch = page.getByRole("textbox", {
+    name: "搜索供应商",
+    exact: true,
+  });
+  await providerSearch.fill("layout-no-matches");
+  await expect(providerList).toContainText("没有匹配的供应商");
+  await expect(addProvider).toBeInViewport();
+  await addProvider.click();
+  await expect(
+    page.getByRole("dialog", { name: "新增供应商", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await providerSearch.fill("");
+  for (const profile of overflowProfiles)
+    await call("modelOperations", "delete", { id: profile.id });
+  await reloadProviderSettings();
+  await expect(providerList.locator(":scope > button")).toHaveCount(
+    originalProviderCount,
+  );
+  await providerList.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await page.getByRole("tab", { name: "向量模型", exact: true }).click();
+  await expect(addProvider).toHaveCount(0);
+  await page.getByRole("tab", { name: "模型连接", exact: true }).click();
+  await expect(addProvider).toBeVisible();
+  report.checks.push(
+    "Full-height supplier panel keeps Add provider visible at bottom-left through overflow, empty search and tab changes",
+  );
   await page.getByRole("button", { name: "连接操作", exact: true }).click();
   await capture("connection-actions-light");
   await page.getByRole("menuitem", { name: "重命名", exact: true }).click();
@@ -593,8 +710,11 @@ try {
     .locator(".model-connection-list")
     .getByRole("button", { name: /DeepSeek/ })
     .click();
-  await page.getByRole("button", { name: "添加连接", exact: true }).click();
-  const directory = page.getByRole("dialog", { name: "添加连接", exact: true });
+  await page.getByRole("button", { name: "新增供应商", exact: true }).click();
+  const directory = page.getByRole("dialog", {
+    name: "新增供应商",
+    exact: true,
+  });
   await expect(directory).toContainText("DeepSeek");
   await capture("provider-directory-light");
   await directory
@@ -607,7 +727,7 @@ try {
   await directory.getByRole("button", { name: /Ollama.*服务地址/ }).click();
   await expect(page.getByRole("dialog")).toContainText("Ollama");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "添加连接", exact: true }).click();
+  await page.getByRole("button", { name: "新增供应商", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "CLI", exact: true })
@@ -690,7 +810,7 @@ try {
       .evaluate((el) => el.scrollWidth > el.clientWidth + 1),
     false,
   );
-  await page.getByRole("button", { name: "添加连接", exact: true }).click();
+  await page.getByRole("button", { name: "新增供应商", exact: true }).click();
   await capture("provider-directory-dark-narrow");
   assert.equal(
     await page
