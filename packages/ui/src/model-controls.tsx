@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import { Select, Switch, type SelectProps } from "./primitives.js";
 import { ModelButton as Button } from "./shadcn/button.js";
 export { ModelButton } from "./shadcn/button.js";
+import { Tooltip } from "./tooltip.js";
 import { Pencil } from "./icons.js";
 
 /** Empty values mean follow-default in model contracts; Radix reserves them for placeholders. */
@@ -131,5 +132,68 @@ export function ModelManagementRow({
         )}
       </div>
     </div>
+  );
+}
+
+/** A compact connection item shared by model directories and provider settings. */
+export function ModelConnectionItem({
+  name,
+  icon,
+  count,
+  selected,
+  status = "configured",
+  locale = "en",
+  onSelect,
+  disabled,
+}: {
+  name: string;
+  icon: ReactNode;
+  count: number;
+  selected: boolean;
+  status?: "configured" | "connected" | "signed-out" | "disabled";
+  locale?: "en" | "zh";
+  onSelect(): void;
+  disabled?: boolean;
+}) {
+  const state =
+    locale === "zh"
+      ? {
+          configured: "已配置",
+          connected: "已连接",
+          "signed-out": "需要登录",
+          disabled: "已停用",
+        }
+      : {
+          configured: "Configured",
+          connected: "Connected",
+          "signed-out": "Sign-in required",
+          disabled: "Disabled",
+        };
+  return (
+    <Tooltip content={name}>
+      <button
+        type="button"
+        className="yomni-model-connection-item"
+        aria-pressed={selected}
+        disabled={disabled}
+        data-status={status}
+        onClick={onSelect}
+      >
+        <span className="yomni-model-connection-icon" aria-hidden>
+          {icon}
+        </span>
+        <span className="yomni-model-connection-label">{name}</span>
+        <small>
+          {count}
+          {locale === "zh" ? " 个模型" : count === 1 ? " model" : " models"}
+        </small>
+        <Tooltip content={state[status]}>
+          <span
+            className="yomni-model-connection-state"
+            aria-label={state[status]}
+          />
+        </Tooltip>
+      </button>
+    </Tooltip>
   );
 }

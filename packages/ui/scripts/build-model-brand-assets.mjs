@@ -15,6 +15,7 @@ const icons = {
   nvidia: "nvidia-color.svg",
   ollama: "ollama.svg",
   openai: "openai.svg",
+  opencode: "opencode.svg",
   openrouter: "openrouter-color.svg",
   qwen: "qwen-color.svg",
   silicon: "siliconcloud-color.svg",

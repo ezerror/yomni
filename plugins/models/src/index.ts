@@ -201,6 +201,18 @@ export const activate: PluginModule["activate"] = async (host) => {
             await owner.profiles.delete(schema.target.parse(input).id);
             owner.changed();
           }),
+          rename: method(WRITE, async (input) => {
+            const value = z
+              .object({
+                id: schema.id,
+                name: z.string().trim().min(1).max(200),
+              })
+              .strict()
+              .parse(input);
+            const result = await owner.profiles.rename(value.id, value.name);
+            owner.changed();
+            return result;
+          }),
           duplicate: method(WRITE, async (input) => {
             const value = z
               .object({

@@ -42,6 +42,7 @@ export function ModelConfigurationFields({
       <Input
         label={label("显示名称", "Display name")}
         value={value.alias ?? ""}
+        placeholder={catalogModel?.name}
         maxLength={100}
         onChange={(alias) => onChange({ ...value, alias })}
       />

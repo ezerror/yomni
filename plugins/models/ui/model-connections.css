@@ -26,73 +26,14 @@
   border-right: 1px solid var(--yomni-line);
   min-width: 0;
 }
-.model-connection-filters {
-  display: flex;
-  gap: 1px;
-  flex-wrap: wrap;
-  margin: 8px 0 12px;
-}
-.model-connection-filters button {
-  border: 0;
-  background: none;
-  color: var(--yomni-muted);
-  font: inherit;
-  font-size: 10px;
-  padding: 3px 5px;
-  border-radius: 4px;
-  cursor: pointer;
-}
-.model-connection-filters button[aria-pressed="true"] {
-  background: var(--yomni-soft);
-  color: var(--yomni-ink);
-}
 .model-connection-list {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
+  padding-top: 8px;
 }
-.model-connection-list > button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 9px;
-  min-height: 54px;
-  border: 0;
-  background: none;
-  border-radius: 6px;
-  color: var(--yomni-ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  outline: none;
-}
-.model-connection-list > button:hover,
-.model-connection-list > button[aria-pressed="true"] {
-  background: var(--yomni-soft);
-}
-.model-connection-list > button > .model-connection-name {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 3px;
-}
-.model-connection-list strong {
-  font-size: 12px;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.model-connection-list small {
-  font-size: 10px;
-  color: var(--yomni-muted);
-}
-.model-connection-count {
-  color: var(--yomni-muted);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
+.model-connections-sidebar {
+  padding: 10px 8px 10px 0;
 }
 .model-connection-detail {
   min-width: 0;
@@ -584,4 +525,36 @@
 
 .model-edit-inline .model-image-input .yomni-form-item-copy strong {
   color: var(--yomni-muted);
+}
+
+.model-connection-state-label {
+  font-size: 11px;
+  color: var(--yomni-muted);
+  white-space: nowrap;
+}
+.model-connection-detail-heading {
+  margin-bottom: 16px;
+}
+.model-managed-toolbar {
+  padding-top: 6px;
+}
+.model-connection-editor-body {
+  margin-top: 0;
+}
+.model-connection-actions .yomni-menu-trigger {
+  width: 26px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0;
+}
+
+.model-connection-settings-dialog .yomni-dialog-inset {
+  padding: 0;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.model-connection-settings-dialog .model-service-editor-fields > .yomni-button {
+  align-self: flex-start;
 }

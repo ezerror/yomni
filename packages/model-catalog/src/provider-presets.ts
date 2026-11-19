@@ -76,6 +76,30 @@ export const MODEL_PROVIDER_PRESETS: readonly ModelProviderPreset[] = (
       "https://platform.deepseek.com/api_keys",
     ),
     openAi(
+      "kimi-coding",
+      "Kimi Code",
+      "https://api.kimi.com/coding/v1",
+      "https://www.kimi.com/code/console",
+    ),
+    openAi(
+      "glm-coding-plan-cn",
+      "GLM Coding Plan (CN)",
+      "https://open.bigmodel.cn/api/coding/paas/v4",
+      "https://www.bigmodel.cn/coding-plan/personal/usage",
+    ),
+    openAi(
+      "glm-coding-plan-global",
+      "GLM Coding Plan (Global)",
+      "https://api.z.ai/api/coding/paas/v4",
+      "https://z.ai/manage-apikey/coding-plan/personal/my-plan",
+    ),
+    openAi(
+      "opencode-go-plan",
+      "OpenCode Go",
+      "https://opencode.ai/zen/go/v1",
+      "https://opencode.ai/console",
+    ),
+    openAi(
       "google",
       "Google Gemini",
       "https://generativelanguage.googleapis.com/v1beta/openai",

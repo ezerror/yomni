@@ -115,6 +115,33 @@
           "scope": "global",
           "target": {
             "kind": "service-method",
+            "operation": "accountUsage",
+            "contract": "yomni.models.endpoint"
+          },
+          "id": "yomni.model-api.endpoints.account-usage",
+          "locales": {
+            "zh": {
+              "title": "读取提供商余额与额度",
+              "description": "读取提供商余额与额度"
+            }
+          },
+          "effect": "read",
+          "description": "Read provider balance and allowance",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "yomni.models",
+            "title": "Models"
+          },
+          "title": "Read provider balance and allowance"
+        },
+        {
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
             "operation": "test",
             "contract": "yomni.models.endpoint"
           },

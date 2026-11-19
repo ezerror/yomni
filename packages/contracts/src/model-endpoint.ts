@@ -11,7 +11,7 @@ export const MODEL_ENDPOINT_SELECTION_CONTRACT = {
   contract: "yomni.models.endpoints",
   apiVersion: 1,
 } as const;
-/** API provider-owned configuration discovery and health checks. */
+/** API provider-owned discovery, health checks and account usage. */
 export const MODEL_ENDPOINT_CONTRACT = {
   contract: "yomni.models.endpoint",
   apiVersion: 1,
@@ -35,4 +35,32 @@ export interface ModelEndpointTestResult {
   readonly model: string;
   readonly checkedAt: string;
   readonly elapsedMs: number;
+}
+
+/** Provider-reported API balance and allowance; no credentials or inferred spend. */
+export interface ModelProviderUsage {
+  readonly state: "ready" | "unsupported" | "unavailable";
+  readonly providerName?: string;
+  readonly dashboardUrl?: string;
+  readonly observedAt?: number;
+  readonly balances?: readonly {
+    readonly currency: string;
+    readonly total: string;
+    readonly toppedUp: string;
+    readonly granted: string;
+  }[];
+  readonly account?: import("./model-account-status").ModelAccountStatus;
+  readonly available?: boolean;
+  readonly noPlan?: boolean;
+  readonly stale?: boolean;
+  readonly error?:
+    | "auth"
+    | "network"
+    | "rate-limited"
+    | "invalid-response"
+    | "no-credentials";
+}
+export interface ModelProviderUsageRequest {
+  readonly profileId: string;
+  readonly forceRefresh?: boolean;
 }

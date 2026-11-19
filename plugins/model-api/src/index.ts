@@ -11,6 +11,7 @@ import {
 import manifest from "../yomni-manifest.json";
 import { inference } from "./inference";
 import { MODEL_ENDPOINT_CONTRACT } from "@yomni/contracts/model-endpoint";
+import { ProviderUsageService } from "./account-usage";
 import { discover, test } from "./configuration";
 import { ApiBackgroundTransport } from "./background-transport";
 import {
@@ -20,6 +21,8 @@ import {
 
 export const activate: PluginModule["activate"] = async (host) => {
   const background = new ApiBackgroundTransport(host);
+  const usage = new ProviderUsageService(host);
+  host.lifetime.defer(() => usage.close());
   host.lifetime.defer(() => background.close());
   await host.services!.registry!.call("publish", {
     id: "api",
@@ -66,6 +69,10 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.endpoints`]: {
         ...MODEL_ENDPOINT_CONTRACT,
         methods: {
+          accountUsage: {
+            requiredPermissions: ["yomni.models.write"],
+            call: (input, context) => usage.read(input, context),
+          },
           discover: {
             requiredPermissions: ["yomni.models.write"],
             call: (input, context) => discover(host, input, context),

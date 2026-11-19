@@ -94,7 +94,7 @@ async function capture(name) {
 }
 try {
   app = await electron.launch({
-    args: [join(host, "tests/desktop/bootstrap.mjs")],
+    args: [join(host, "tests/desktop/model-connections-bootstrap.mjs")],
     cwd: host,
     env,
     timeout: 60000,
@@ -132,6 +132,7 @@ try {
     );
   const api = await call("modelOperations", "save", {
     name: "DeepSeek",
+    apiKey: "fixture-deepseek-key",
     providerId: "deepseek",
     protocol: "openai-chat",
     baseUrl: "http://127.0.0.1:1/v1",
@@ -150,6 +151,113 @@ try {
       "deepseek-chat": { contextWindowTokens: 128000, maxOutputTokens: 8192 },
     },
   });
+  await app.evaluate((_, id) => {
+    globalThis.providerUsageFixtures = {
+      [id]: {
+        state: "ready",
+        providerName: "DeepSeek",
+        dashboardUrl: "https://platform.deepseek.com/usage",
+        observedAt: Date.now(),
+        available: true,
+        balances: [
+          { currency: "CNY", total: "1.70", toppedUp: "1.70", granted: "0.00" },
+        ],
+      },
+    };
+  }, api.id);
+  const codingFixtures = [
+    {
+      name: "Kimi Code",
+      providerId: "kimi-coding",
+      baseUrl: "https://api.kimi.com/coding/v1",
+      model: "kimi-k2.5",
+      plan: "Pro",
+      windows: [
+        {
+          id: "limit_5h",
+          minutes: 300,
+          remainingPercent: 78,
+          resetsAt: Date.now() + 7200000,
+        },
+        {
+          id: "limit_7d",
+          minutes: 10080,
+          remainingPercent: 55,
+          resetsAt: Date.now() + 259200000,
+        },
+        { id: "limit_month_code", remainingPercent: 90 },
+      ],
+    },
+    {
+      name: "GLM Coding Plan",
+      providerId: "glm-coding-plan-cn",
+      baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4",
+      model: "glm-5",
+      plan: "Max",
+      windows: [
+        {
+          id: "five-hour",
+          minutes: 300,
+          remainingPercent: 82,
+          resetsAt: Date.now() + 3600000,
+        },
+        {
+          id: "weekly",
+          minutes: 10080,
+          remainingPercent: 66,
+          resetsAt: Date.now() + 172800000,
+        },
+      ],
+    },
+    {
+      name: "OpenCode Go",
+      providerId: "opencode-go-plan",
+      baseUrl: "https://opencode.ai/zen/go/v1",
+      model: "opencode-go",
+      plan: "Go",
+      windows: [
+        { id: "rolling", minutes: 300, remainingPercent: 60 },
+        { id: "weekly", minutes: 10080, remainingPercent: 42 },
+        { id: "monthly", remainingPercent: 75 },
+      ],
+    },
+  ];
+  for (const fixture of codingFixtures) {
+    const saved = await call("modelOperations", "save", {
+      name: fixture.name,
+      providerId: fixture.providerId,
+      baseUrl: fixture.baseUrl,
+      protocol: "openai-chat",
+      models: [fixture.model],
+      defaultModel: fixture.model,
+      enabled: true,
+    });
+    await app.evaluate(
+      (_, input) => {
+        globalThis.providerUsageFixtures[input.id] = input.value;
+      },
+      {
+        id: saved.id,
+        value: {
+          state: "ready",
+          providerName: fixture.name,
+          dashboardUrl:
+            fixture.providerId === "kimi-coding"
+              ? "https://www.kimi.com/code/console"
+              : fixture.providerId === "glm-coding-plan-cn"
+                ? "https://www.bigmodel.cn/coding-plan/personal/usage"
+                : "https://opencode.ai/console",
+          observedAt: Date.now(),
+          account: {
+            state: "ready",
+            plan: fixture.plan,
+            observedAt: Date.now(),
+            windows: fixture.windows,
+          },
+        },
+      },
+    );
+  }
   for (const [name, providerId, baseUrl, models] of [
     [
       "Ollama",
@@ -198,6 +306,130 @@ try {
   );
   await expect(page.locator(".model-connection-detail")).toContainText(
     "DeepSeek Chat",
+  );
+  await expect(
+    page.locator(".model-connection-detail").getByRole("tab"),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "提供商用量", exact: true }),
+  ).toContainText("1.70");
+  await expect(
+    page.getByRole("link", { name: "打开 DeepSeek 用量页", exact: true }),
+  ).toHaveAttribute("href", "https://platform.deepseek.com/usage");
+  assert.equal(
+    await page
+      .getByRole("link", { name: "打开 DeepSeek 用量页", exact: true })
+      .evaluate((el) => getComputedStyle(el).textDecorationLine),
+    "none",
+  );
+  const signedOut = page
+    .locator(
+      '.yomni-model-connection-item[data-status="signed-out"] .yomni-model-connection-state',
+    )
+    .first();
+  await expect(signedOut).toBeVisible();
+  assert.notEqual(
+    await signedOut.evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgba(0, 0, 0, 0)",
+  );
+  const firstConnection = page.locator(".yomni-model-connection-item").first();
+  assert.ok((await firstConnection.boundingBox()).height <= 38);
+  await page.getByRole("button", { name: "连接操作", exact: true }).click();
+  await capture("connection-actions-light");
+  await page.getByRole("menuitem", { name: "重命名", exact: true }).click();
+  const rename = page.getByRole("dialog", { name: "重命名连接", exact: true });
+  await rename.getByLabel("连接名称", { exact: true }).fill("DeepSeek · 工作");
+  await rename.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(rename).toHaveCount(0);
+  await expect(page.locator(".model-connection-detail-heading h2")).toHaveText(
+    "DeepSeek · 工作",
+  );
+  await page.getByRole("button", { name: "连接操作", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "编辑连接设置", exact: true })
+    .click();
+  const connectionDialog = page.getByRole("dialog", {
+    name: "编辑连接设置",
+    exact: true,
+  });
+  await expect(connectionDialog).toBeVisible();
+  await expect(connectionDialog.getByRole("combobox")).toHaveCount(0);
+  await expect(connectionDialog.getByRole("textbox")).toHaveCount(2);
+  await expect(
+    connectionDialog.getByLabel("API 密钥", { exact: true }),
+  ).toHaveValue("");
+
+  await expect(connectionDialog.locator(".service-models-editor")).toHaveCount(
+    0,
+  );
+  await capture("edit-connection-light");
+  await connectionDialog
+    .getByRole("button", { name: "保存服务", exact: true })
+    .click();
+  await expect(connectionDialog).toHaveCount(0);
+  const savedConnection = (await call("profiles", "list")).find(
+    (item) => item.id === api.id,
+  );
+  assert.equal(savedConnection.name, "DeepSeek · 工作");
+  assert.equal(savedConnection.hasApiKey, true);
+  assert.deepEqual(savedConnection.models, [
+    "deepseek-chat",
+    "deepseek-reasoner",
+  ]);
+  assert.equal(
+    savedConnection.modelBudgets["deepseek-chat"].maxOutputTokens,
+    8192,
+  );
+  report.checks.push(
+    "Compact connection sidebar, provider balance and console link; header menu renames through the owner and edits connections without detail tabs",
+  );
+  for (const fixture of codingFixtures) {
+    await page
+      .locator(".model-connection-list")
+      .getByRole("button", { name: new RegExp(fixture.name) })
+      .click();
+    await expect(
+      page
+        .getByRole("region", { name: "提供商用量", exact: true })
+        .getByRole("progressbar"),
+    ).toHaveCount(fixture.windows.length);
+    await capture(`provider-${fixture.providerId}-light`);
+  }
+  await page
+    .locator(".model-connection-list")
+    .getByRole("button", { name: /DeepSeek/ })
+    .click();
+  await app.evaluate((_, id) => {
+    globalThis.providerUsageFixtures[id] = {
+      state: "unavailable",
+      providerName: "DeepSeek",
+      dashboardUrl: "https://platform.deepseek.com/usage",
+      error: "auth",
+    };
+  }, api.id);
+  await page.getByRole("button", { name: "刷新用量", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "提供商用量", exact: true }),
+  ).toContainText("密钥已失效");
+  await capture("provider-usage-error-light");
+  await app.evaluate((_, id) => {
+    globalThis.providerUsageFixtures[id] = {
+      state: "ready",
+      providerName: "DeepSeek",
+      dashboardUrl: "https://platform.deepseek.com/usage",
+      observedAt: Date.now(),
+      available: true,
+      balances: [
+        { currency: "CNY", total: "1.70", toppedUp: "1.70", granted: "0.00" },
+      ],
+    };
+  }, api.id);
+  await page.getByRole("button", { name: "刷新用量", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "提供商用量", exact: true }),
+  ).toContainText("1.70");
+  report.checks.push(
+    "DeepSeek balance and refresh error recovery; Kimi Code, GLM and OpenCode Go retain their separate allowance windows",
   );
   await capture("connections-light");
   await page
@@ -287,6 +519,10 @@ try {
       ?.modelBudgets?.["deepseek-chat"]?.maxOutputTokens,
     16384,
   );
+  assert.equal(
+    (await call("profiles", "list")).find((item) => item.id === api.id)?.name,
+    "DeepSeek · 工作",
+  );
   report.checks.push(
     "Model edit applies alias and budgets; dirty navigation prompts; save persists through public model service",
   );
@@ -299,6 +535,15 @@ try {
     name: "编辑订阅模型",
     exact: true,
   });
+  await expect(accountEdit.locator(".model-edit-utilities")).toHaveCount(0);
+  await expect(
+    page.locator(".yomni-model-management-actions").getByRole("button"),
+  ).toHaveCount(3);
+  assert.ok(
+    (await page.locator(".yomni-model-management-actions").boundingBox()).y <
+      (await accountEdit.boundingBox()).y,
+  );
+  await capture("account-model-edit-light");
   await expect(
     accountEdit.getByRole("combobox", { name: "图像输入", exact: true }),
   ).toContainText("不支持");
@@ -306,7 +551,10 @@ try {
     .getByLabel("显示名称", { exact: true })
     .fill("My subscription model");
   await accountEdit.getByLabel("最大输出 token", { exact: true }).fill("16000");
-  await accountEdit.getByRole("button", { name: "保存", exact: true }).click();
+  await page
+    .locator(".yomni-model-management-actions")
+    .getByRole("button", { name: "保存", exact: true })
+    .click();
   await expect(accountEdit).toHaveCount(0);
   await expect(page.locator(".model-connection-detail")).toContainText(
     "My subscription model",
@@ -378,45 +626,9 @@ try {
     "Provider-reported identity, plan, 61% weekly quota, zero credits and separate model pools survive refresh",
   );
 
-  await page
-    .getByRole("tab", { name: "运行引擎", exact: true })
-    .first()
-    .click();
-  await expect(page.locator(".model-runtime-list")).toContainText(/Pi/);
-  await capture("runtimes-light");
-  const configure = page
-    .locator(".model-runtime-list")
-    .getByRole("button", { name: "配置", exact: true })
-    .first();
-  if (await configure.count()) {
-    await configure.click();
-    let piPage;
-    await expect
-      .poll(
-        async () => {
-          for (const candidate of app.context().pages())
-            if (await candidate.locator(".pi-settings").count()) {
-              piPage = candidate;
-              return true;
-            }
-          return false;
-        },
-        { timeout: 30000 },
-      )
-      .toBe(true);
-    await expect(piPage.locator(".pi-settings")).toBeVisible();
-    await piPage.screenshot({
-      path: join(artifacts, "runtime-configuration-light.png"),
-    });
-    report.screenshots.push(join(artifacts, "runtime-configuration-light.png"));
-    await page
-      .locator(".settings-nav")
-      .getByRole("button", { name: "模型", exact: true })
-      .click();
-  }
-  report.checks.push(
-    "Runtime metadata comes from installed harness declarations; Configure navigates to provider-owned settings",
-  );
+  await expect(
+    page.getByRole("tab", { name: "运行引擎", exact: true }),
+  ).toHaveCount(0);
   await call("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 920, 760);
   await capture("connections-dark-narrow");
@@ -440,7 +652,7 @@ try {
   await page.getByRole("button", { name: "编辑模型", exact: true }).click();
   await capture("account-model-edit-dark-narrow");
   await page
-    .getByRole("region", { name: "编辑订阅模型", exact: true })
+    .locator(".yomni-model-management-actions")
     .getByRole("button", { name: "取消", exact: true })
     .click();
   assert.equal(

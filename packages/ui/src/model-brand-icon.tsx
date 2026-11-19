@@ -7,6 +7,7 @@ const brands: readonly [RegExp, string][] = [
   [/deepseek/i, assets.deepseek],
   [/gemini|google/i, assets.gemini],
   [/openrouter/i, assets.openrouter],
+  [/opencode/i, assets.opencode],
   [/qwen|dashscope/i, assets.qwen],
   [/silicon/i, assets.silicon],
   [/moonshot|kimi/i, assets.moonshot],
@@ -28,6 +29,7 @@ const monochrome = new Set<string>([
   assets.moonshot,
   assets.ollama,
   assets.openai,
+  assets.opencode,
   assets.xai,
 ]);
 

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ModelAccountStatus, ModelQuotaWindow } from "@yomni/contracts";
+import type { ModelProviderUsage } from "@yomni/contracts/model-endpoint";
+import { BarChart3, ArrowUpRight } from "lucide-react";
 import { RefreshCw } from "./icons.js";
 import { ModelButton } from "./model-controls.js";
 import { Tooltip } from "./tooltip.js";
@@ -33,19 +35,27 @@ function QuotaRow({
   zh: boolean;
 }) {
   const label =
-    value.minutes === 10080
+    value.id === "limit_month_code"
       ? zh
-        ? "周限额"
-        : "Weekly"
-      : value.minutes === 300
+        ? "月度代码"
+        : "Monthly code"
+      : ["limit_month_total", "monthly"].includes(value.id)
         ? zh
-          ? "5 小时"
-          : "5 hours"
-        : value.minutes
-          ? `${value.minutes / 60} h`
-          : zh
-            ? "额度"
-            : "Quota";
+          ? "月度"
+          : "Monthly"
+        : value.minutes === 10080
+          ? zh
+            ? "周限额"
+            : "Weekly"
+          : value.minutes === 300
+            ? zh
+              ? "5 小时"
+              : "5 hours"
+            : value.minutes
+              ? `${value.minutes / 60} h`
+              : zh
+                ? "额度"
+                : "Quota";
   const expired = value.resetsAt !== undefined && value.resetsAt <= now;
   return (
     <div className="yomni-account-quota-row">
@@ -233,6 +243,157 @@ export function AccountUsage({
             { hour: "2-digit", minute: "2-digit" },
           )}
         </span>
+      )}
+    </section>
+  );
+}
+
+/** Provider-owned balances and API allowances; independent of subscription identity. */
+export function ProviderUsageCard({
+  value,
+  busy,
+  locale = "en",
+  onRefresh,
+  onOpenDashboard,
+}: {
+  value?: ModelProviderUsage | undefined;
+  busy?: boolean | undefined;
+  locale?: "en" | "zh";
+  onRefresh(): void;
+  onOpenDashboard?(url: string): void;
+}) {
+  const zh = locale === "zh";
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!value || value.state === "unsupported") return;
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, [value?.state]);
+  if (!value || value.state === "unsupported") return null;
+  const errors = zh
+    ? {
+        auth: "密钥已失效，请编辑连接设置。",
+        network: "无法获取用量，请稍后重试。",
+        "rate-limited": "请求过于频繁，请稍后重试。",
+        "invalid-response": "提供商未返回有效用量，请稍后重试。",
+        "no-credentials": "请在连接设置中填写 API 密钥。",
+      }
+    : {
+        auth: "Key rejected. Edit connection settings.",
+        network: "Could not load usage. Try again.",
+        "rate-limited": "Too many requests. Try again shortly.",
+        "invalid-response": "Provider returned invalid usage. Try again.",
+        "no-credentials": "Add an API key in connection settings.",
+      };
+  const money = (amount: string, currency: string) =>
+    new Intl.NumberFormat(zh ? "zh-CN" : "en", {
+      style: "currency",
+      currency,
+      currencyDisplay: "narrowSymbol",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(Number(amount));
+  return (
+    <section
+      className="yomni-provider-usage"
+      aria-label={zh ? "提供商用量" : "Provider usage"}
+      aria-busy={busy}
+    >
+      <header>
+        <span>
+          {value.balances
+            ? zh
+              ? "账户余额"
+              : "Balance"
+            : value.account || value.noPlan
+              ? zh
+                ? "套餐额度"
+                : "Allowance"
+              : zh
+                ? "用量"
+                : "Usage"}
+        </span>
+        {value.account?.plan && (
+          <span className="yomni-account-plan">{value.account.plan}</span>
+        )}
+        <ModelButton
+          variant="quiet"
+          size="icon"
+          loading={busy}
+          aria-label={zh ? "刷新用量" : "Refresh usage"}
+          onClick={onRefresh}
+        >
+          {!busy && <RefreshCw size={14} />}
+        </ModelButton>
+      </header>
+      {value.state === "ready" &&
+        value.balances?.map((balance) => (
+          <div key={balance.currency} className="yomni-provider-balance">
+            <strong>{money(balance.total, balance.currency)}</strong>
+            <span>
+              {zh ? "充值" : "Paid"} {money(balance.toppedUp, balance.currency)}
+              <i>·</i>
+              {zh ? "赠送" : "Granted"}{" "}
+              {money(balance.granted, balance.currency)}
+            </span>
+          </div>
+        ))}
+      {value.account?.windows.map((window) => (
+        <QuotaRow key={window.id} value={window} now={now} zh={zh} />
+      ))}
+      {value.state === "ready" &&
+        !value.balances?.length &&
+        !value.account?.windows.length && (
+          <p>
+            {value.noPlan
+              ? zh
+                ? "未开通套餐"
+                : "No active plan"
+              : zh
+                ? "暂无用量数据"
+                : "No usage data"}
+          </p>
+        )}
+      {value.available === false && (
+        <p>
+          {zh
+            ? "余额不足，请打开用量页查看。"
+            : "Insufficient balance. Open usage to review."}
+        </p>
+      )}
+      {(value.state === "unavailable" || value.stale) && (
+        <p role="status">
+          {value.stale ? (zh ? "数据未更新 · " : "Last known usage · ") : ""}
+          {errors[value.error ?? "network"]}
+        </p>
+      )}
+      {value.dashboardUrl && (
+        <ModelButton
+          variant="quiet"
+          size="small"
+          className="yomni-provider-dashboard"
+          asChild
+        >
+          <a
+            href={value.dashboardUrl}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(event) => {
+              if (onOpenDashboard) {
+                event.preventDefault();
+                onOpenDashboard(value.dashboardUrl!);
+              }
+            }}
+          >
+            <BarChart3 size={14} />
+            <span>
+              {zh
+                ? `打开 ${value.providerName ?? ""} 用量页`
+                : `Open ${value.providerName ?? ""} usage`}
+            </span>
+            <ArrowUpRight size={13} />
+          </a>
+        </ModelButton>
       )}
     </section>
   );

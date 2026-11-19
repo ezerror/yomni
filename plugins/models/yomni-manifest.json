@@ -333,6 +333,33 @@
             "title": "Models"
           },
           "target": {
+            "operation": "rename",
+            "contract": "yomni.models.operations",
+            "kind": "service-method"
+          },
+          "effect": "write",
+          "description": "Rename model connection",
+          "title": "Rename model connection",
+          "id": "yomni.models.api.operations.rename",
+          "locales": {
+            "zh": {
+              "title": "重命名模型连接",
+              "description": "重命名模型连接"
+            }
+          }
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "yomni.models",
+            "title": "Models"
+          },
+          "target": {
             "operation": "delete",
             "contract": "yomni.models.operations",
             "kind": "service-method"

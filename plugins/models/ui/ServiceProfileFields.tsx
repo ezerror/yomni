@@ -18,11 +18,13 @@ export function ServiceProfileFields({
   advanced,
   localMode = false,
   onServiceChange,
+  connectionOnly = false,
 }: {
   editor: ReturnType<typeof useServiceProfileForm>;
   advanced: boolean;
   localMode?: boolean;
   onServiceChange?: (value: string) => void;
+  connectionOnly?: boolean;
 }) {
   const { t } = useTranslation("core");
   const { form, update } = editor;
@@ -53,20 +55,33 @@ export function ServiceProfileFields({
   }
   return (
     <>
-      <Form columns={localMode ? 1 : 2}>
-        <FormItem label={t("models.service")} labelTone="muted">
-          <Select
-            label={t("models.service")}
-            value={localMode ? "onnx" : form.providerId}
-            options={options}
-            onValueChange={onServiceChange ?? editor.applyPreset}
-          />
-          {!localMode && (
-            <small className="service-endpoint">
-              {form.baseUrl || t("models.setEndpoint")}
-            </small>
-          )}
-        </FormItem>
+      <Form columns={localMode || connectionOnly ? 1 : 2}>
+        {!connectionOnly && (
+          <FormItem label={t("models.service")} labelTone="muted">
+            <Select
+              label={t("models.service")}
+              value={localMode ? "onnx" : form.providerId}
+              options={options}
+              onValueChange={onServiceChange ?? editor.applyPreset}
+            />
+            {!localMode && (
+              <small className="service-endpoint">
+                {form.baseUrl || t("models.setEndpoint")}
+              </small>
+            )}
+          </FormItem>
+        )}
+        {connectionOnly && (
+          <FormItem label={t("settings.baseUrl")} labelTone="muted">
+            <Input
+              label={t("settings.baseUrl")}
+              hideLabel
+              type="url"
+              value={form.baseUrl}
+              onChange={(value) => update("baseUrl", value)}
+            />
+          </FormItem>
+        )}
         {!localMode && (
           <FormItem label={t("settings.apiKey")} labelTone="muted">
             <Input
@@ -93,81 +108,89 @@ export function ServiceProfileFields({
           </FormItem>
         )}
       </Form>
-      {!localMode && (advanced || form.providerId === "custom") && (
-        <DialogInset>
-          <Form columns={2}>
-            <FormItem label={t("settings.profileName")} labelTone="muted">
-              <Input
-                label={t("settings.profileName")}
-                hideLabel
-                value={form.name}
-                onChange={(value) => update("name", value)}
-              />
-            </FormItem>
-            <FormItem label={t("settings.baseUrl")} labelTone="muted">
-              <Input
-                label={t("settings.baseUrl")}
-                hideLabel
-                type="url"
-                value={form.baseUrl}
-                placeholder="https://api.example.com/v1"
-                onChange={(value) => update("baseUrl", value)}
-              />
-            </FormItem>
-            {form.purpose === "chat" && (
-              <FormItem label={t("settings.protocol")} labelTone="muted">
-                <Select
-                  label={t("settings.protocol")}
-                  value={form.protocol}
-                  options={[
-                    { value: "openai-chat", label: "OpenAI Chat Completions" },
-                    {
-                      value: "anthropic-messages",
-                      label: "Anthropic Messages",
-                    },
-                  ]}
-                  onValueChange={(value) =>
-                    update("protocol", value as ModelProtocol)
-                  }
-                />
-              </FormItem>
-            )}
-            {form.purpose === "chat" && (
-              <FormItem
-                label={t("settings.contextInputBudget")}
-                labelTone="muted"
-              >
-                <Input
+      {!localMode &&
+        (advanced || (!connectionOnly && form.providerId === "custom")) && (
+          <DialogInset>
+            <Form columns={2}>
+              {!connectionOnly && (
+                <>
+                  <FormItem label={t("settings.profileName")} labelTone="muted">
+                    <Input
+                      label={t("settings.profileName")}
+                      hideLabel
+                      value={form.name}
+                      onChange={(value) => update("name", value)}
+                    />
+                  </FormItem>
+                  <FormItem label={t("settings.baseUrl")} labelTone="muted">
+                    <Input
+                      label={t("settings.baseUrl")}
+                      hideLabel
+                      type="url"
+                      value={form.baseUrl}
+                      placeholder="https://api.example.com/v1"
+                      onChange={(value) => update("baseUrl", value)}
+                    />
+                  </FormItem>
+                </>
+              )}
+              {form.purpose === "chat" && (
+                <FormItem label={t("settings.protocol")} labelTone="muted">
+                  <Select
+                    label={t("settings.protocol")}
+                    value={form.protocol}
+                    options={[
+                      {
+                        value: "openai-chat",
+                        label: "OpenAI Chat Completions",
+                      },
+                      {
+                        value: "anthropic-messages",
+                        label: "Anthropic Messages",
+                      },
+                    ]}
+                    onValueChange={(value) =>
+                      update("protocol", value as ModelProtocol)
+                    }
+                  />
+                </FormItem>
+              )}
+              {form.purpose === "chat" && (
+                <FormItem
                   label={t("settings.contextInputBudget")}
-                  hideLabel
-                  type="number"
-                  min={16000}
-                  max={2000000}
-                  value={form.contextInputBudget}
-                  onChange={(value) => update("contextInputBudget", value)}
+                  labelTone="muted"
+                >
+                  <Input
+                    label={t("settings.contextInputBudget")}
+                    hideLabel
+                    type="number"
+                    min={16000}
+                    max={2000000}
+                    value={form.contextInputBudget}
+                    onChange={(value) => update("contextInputBudget", value)}
+                  />
+                </FormItem>
+              )}
+              {form.protocol === "anthropic-messages" && (
+                <FormItem label={t("settings.promptCaching")} span="full">
+                  <ToggleRow
+                    label={t("settings.promptCaching")}
+                    checked={form.promptCaching}
+                    onCheckedChange={(checked) =>
+                      update("promptCaching", checked)
+                    }
+                  />
+                </FormItem>
+              )}
+              <div className="service-headers-form-item">
+                <ServiceHeadersEditor
+                  value={form.headers}
+                  onChange={(value) => update("headers", value)}
                 />
-              </FormItem>
-            )}
-            {form.protocol === "anthropic-messages" && (
-              <FormItem label={t("settings.promptCaching")} span="full">
-                <ToggleRow
-                  label={t("settings.promptCaching")}
-                  checked={form.promptCaching}
-                  onCheckedChange={(checked) =>
-                    update("promptCaching", checked)
-                  }
-                />
-              </FormItem>
-            )}
-            <div className="service-headers-form-item">
-              <ServiceHeadersEditor
-                value={form.headers}
-                onChange={(value) => update("headers", value)}
-              />
-            </div>
-          </Form>
-        </DialogInset>
-      )}
+              </div>
+            </Form>
+          </DialogInset>
+        )}
     </>
   );
 }

@@ -128,6 +128,22 @@ export class ModelProfileRepository {
     });
   }
 
+  rename(id: string, name: string): Promise<ModelProfile> {
+    return this.mutate(async () => {
+      const profiles = await this.read();
+      const updated = {
+        ...requireProfile(profiles, id),
+        name: name.trim(),
+        updatedAt: new Date().toISOString(),
+      };
+      validateProfile(updated);
+      await this.persist(
+        profiles.map((item) => (item.id === id ? updated : item)),
+      );
+      return toPublicProfile(updated);
+    });
+  }
+
   delete(id: string): Promise<void> {
     return this.mutate(async () => {
       const profiles = await this.read();

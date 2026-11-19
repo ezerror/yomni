@@ -76,12 +76,14 @@ async function openEditor(zh, existing = false) {
       .getByRole("button", { name: /Codex CLI/ })
       .click();
     await page
-      .locator(".model-connection-detail")
-      .getByRole("tab", { name: zh ? "连接" : "Connection", exact: true })
+      .getByRole("button", {
+        name: zh ? "连接操作" : "Connection actions",
+        exact: true,
+      })
       .click();
     await page
-      .getByRole("button", {
-        name: zh ? "配置 CLI" : "Configure CLI",
+      .getByRole("menuitem", {
+        name: zh ? "编辑连接设置" : "Edit connection settings",
         exact: true,
       })
       .click();

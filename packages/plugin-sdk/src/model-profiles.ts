@@ -16,6 +16,8 @@ import type {
 import {
   MODEL_ENDPOINT_CONTRACT,
   type ModelEndpointRequest,
+  type ModelEndpointSelection,
+  type ModelProviderUsage,
   type ModelEndpointTestRequest,
   type ModelEndpointTestResult,
   type ModelEndpointProviderReference,
@@ -168,7 +170,7 @@ export class ModelProfilesClient {
     ) as AsyncIterableIterator<{ readonly revision: number }>;
   }
   async endpointProvider(
-    input: ModelEndpointRequest,
+    input: ModelEndpointSelection,
     scope?: ServiceCallScope,
   ): Promise<ModelEndpointProviderReference> {
     const provider = (await this.ports.endpoints.call(
@@ -195,7 +197,7 @@ export class ModelProfilesClient {
     return provider;
   }
   private async endpoint(
-    input: ModelEndpointRequest,
+    input: ModelEndpointSelection,
     scope?: ServiceCallScope,
   ): Promise<ServiceHandle> {
     if (!this.ports.selectService)
@@ -206,6 +208,38 @@ export class ModelProfilesClient {
       { provider: provider.owner, service: provider.service.id },
       scope,
     );
+  }
+  async accountUsage(
+    profile: Pick<ModelProfile, "id" | "protocol" | "runtimeProvider">,
+    forceRefresh = false,
+    scope?: ServiceCallScope,
+  ): Promise<ModelProviderUsage> {
+    const service = await this.endpoint(
+      {
+        profileId: profile.id,
+        protocol: profile.protocol,
+        ...(profile.runtimeProvider
+          ? { runtimeProvider: profile.runtimeProvider }
+          : {}),
+      },
+      scope,
+    );
+    return service.call(
+      "accountUsage",
+      { profileId: profile.id, forceRefresh },
+      scope,
+    ) as Promise<ModelProviderUsage>;
+  }
+  rename(
+    id: string,
+    name: string,
+    scope?: ServiceCallScope,
+  ): Promise<ModelProfile> {
+    return this.ports.operations.call(
+      "rename",
+      { id, name },
+      scope,
+    ) as Promise<ModelProfile>;
   }
   async discover(
     input: ModelEndpointRequest,

@@ -57,6 +57,7 @@ export function useServiceProfileForm(
   onSaved: (close: boolean) => Promise<void>,
   purpose: "chat" | "embedding" = "chat",
   initialPreset?: string,
+  autoDiscover = true,
 ) {
   const services = useApplicationServices();
   const { t, i18n } = useTranslation("core");
@@ -233,12 +234,13 @@ export function useServiceProfileForm(
   const autoFetch = useRef(fetchModels);
   autoFetch.current = fetchModels;
   useEffect(() => {
-    if (form.purpose === "embedding" || !form.apiKey.trim()) return;
+    if (!autoDiscover || form.purpose === "embedding" || !form.apiKey.trim())
+      return;
     const timer = setTimeout(() => {
       void autoFetch.current();
     }, 900);
     return () => clearTimeout(timer);
-  }, [form.apiKey, form.baseUrl, form.protocol, form.purpose]);
+  }, [form.apiKey, form.baseUrl, form.protocol, form.purpose, autoDiscover]);
   const test = (model: string) =>
     perform(async () => {
       validateConnection();

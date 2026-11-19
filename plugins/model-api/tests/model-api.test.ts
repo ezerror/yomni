@@ -246,6 +246,60 @@ async function fixture(protocol = "openai-chat", explicit = true) {
 }
 
 describe("standard API model provider", () => {
+  it("selects the public usage service and renames without losing credentials or model settings", async () => {
+    const fetcher = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            is_available: true,
+            balance_infos: [
+              {
+                currency: "CNY",
+                total_balance: "1.70",
+                topped_up_balance: "1.70",
+                granted_balance: "0.00",
+              },
+            ],
+          }),
+        ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const f = await fixture();
+    expect(await f.client.accountUsage(f.profile)).toEqual({
+      state: "unsupported",
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+    const official = await f.client.save({
+      id: f.profile.id,
+      name: f.profile.name,
+      protocol: f.profile.protocol,
+      models: f.profile.models,
+      defaultModel: f.profile.defaultModel,
+      modelBudgets: f.profile.modelBudgets!,
+      headers: f.profile.headers!,
+      baseUrl: "https://api.deepseek.com/v1",
+      apiKey: "official-test-key",
+    });
+    const renamed = await f.client.rename(official.id, "DeepSeek Work");
+    expect(renamed).toMatchObject({
+      name: "DeepSeek Work",
+      models: official.models,
+      modelBudgets: official.modelBudgets,
+      hasApiKey: true,
+    });
+    expect(await f.client.accountUsage(renamed)).toMatchObject({
+      state: "ready",
+      balances: [{ total: "1.70" }],
+      dashboardUrl: "https://platform.deepseek.com/usage",
+    });
+    expect(fetcher).toHaveBeenCalledWith(
+      "https://api.deepseek.com/user/balance",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer official-test-key" },
+      }),
+    );
+  });
+
   it("rejects readonly and reduced-budget generation before any HTTP request", async () => {
     const f = await fixture();
     const fetcher = vi.fn(async () => response());

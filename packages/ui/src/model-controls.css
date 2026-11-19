@@ -816,3 +816,132 @@
     animation: none;
   }
 }
+
+.yomni-model-connection-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--yomni-ink);
+  font: 400 12px/18px var(--yomni-font);
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 120ms;
+}
+.yomni-model-connection-item:hover {
+  background: color-mix(in srgb, var(--yomni-ink) 3%, transparent);
+}
+.yomni-model-connection-item[aria-pressed="true"] {
+  background: var(--yomni-soft);
+}
+.yomni-model-connection-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+}
+.yomni-model-connection-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yomni-model-connection-item small {
+  flex: none;
+  color: var(--yomni-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.yomni-model-connection-state {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--yomni-muted);
+  opacity: 0.5;
+}
+.yomni-model-connection-item[data-status="connected"]
+  .yomni-model-connection-state {
+  background: var(--yomni-success);
+  opacity: 1;
+}
+.yomni-model-connection-item[data-status="signed-out"]
+  .yomni-model-connection-state {
+  background: var(--yomni-settings-warning-ink, var(--yomni-muted));
+  opacity: 1;
+}
+.yomni-model-connection-item[data-status="disabled"]
+  .yomni-model-connection-label {
+  color: var(--yomni-muted);
+}
+.yomni-provider-usage {
+  padding: 12px 0;
+  margin-bottom: 14px;
+  border-block: 1px solid var(--yomni-line);
+  font: 400 12px/18px var(--yomni-font);
+}
+.yomni-provider-usage > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--yomni-muted);
+  margin-bottom: 6px;
+}
+.yomni-provider-usage > header .yomni-control-button {
+  margin-left: auto;
+}
+.yomni-provider-balance {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-bottom: 10px;
+}
+.yomni-provider-balance > strong {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.yomni-provider-balance > span {
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
+.yomni-provider-balance i {
+  padding-inline: 7px;
+  font-style: normal;
+}
+.yomni-provider-usage > p {
+  margin: 6px 0 10px;
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
+.yomni-provider-usage .yomni-provider-dashboard {
+  width: 100%;
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+.yomni-provider-dashboard > span {
+  flex: 1;
+  text-align: left;
+}
+@media (prefers-reduced-motion: reduce) {
+  .yomni-model-connection-item {
+    transition: none;
+  }
+}
+
+.yomni-provider-dashboard.yomni-button {
+  text-decoration: none;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccountModelEditor } from "./AccountModelEditor";
 import { useTranslation } from "react-i18next";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
@@ -10,19 +10,30 @@ import type {
   VendorAccountProvider,
 } from "@yomni/contracts";
 import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
-import { Input, Switch } from "@yomni/ui/primitives";
+import { Input } from "@yomni/ui/primitives";
 import { ModelButton as Button } from "@yomni/ui/model-controls";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
 import { SettingsPage } from "@yomni/ui/settings";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
-import { ModelManagementRow } from "@yomni/ui/model-controls";
+import { Menu } from "@yomni/ui/menu";
+import {
+  ModelManagementRow,
+  ModelConnectionItem,
+} from "@yomni/ui/model-controls";
 import { AccountUsage } from "@yomni/ui/account-usage";
 import type { ModelAccountStatus } from "@yomni/contracts";
-import { Plus, Search, Pencil, Trash2, RefreshCw, Cpu } from "@yomni/ui/icons";
+import {
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  Cpu,
+  Power,
+} from "@yomni/ui/icons";
 import { EmbeddingServiceSettingsPage } from "./EmbeddingServiceSettingsPage";
 import { ConnectionDetails } from "./ConnectionDetails";
-import { RuntimeSettings } from "./RuntimeSettings";
 import { ProviderDirectory, type ProviderChoice } from "./ProviderDirectory";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
 import { AgentConnectionEditor } from "./AgentConnectionEditor";
@@ -50,12 +61,7 @@ type ConnectionRow = {
   | { kind: "account"; account: VendorAccount }
 );
 
-export function ModelSettingsPage({
-  initialPage,
-  profiles,
-  onChanged,
-  onNavigateSettings,
-}: Props) {
+export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
   const services = useApplicationServices();
   const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
@@ -63,7 +69,6 @@ export function ModelSettingsPage({
     initialPage === "embedding" ? "embedding" : "connections",
   );
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("all");
   const [selection, setSelection] = useState("");
   const [connections, setConnections] = useState<readonly AgentConnection[]>(
     [],
@@ -74,6 +79,9 @@ export function ModelSettingsPage({
   >([]);
   const [adding, setAdding] = useState(false);
   const [choice, setChoice] = useState<ProviderChoice>();
+  const [editingApi, setEditingApi] = useState<ModelProfile>();
+  const [renaming, setRenaming] = useState<ConnectionRow>();
+  const [newName, setNewName] = useState("");
   const [editingCli, setEditingCli] = useState<AgentConnection>();
   const [removing, setRemoving] = useState<ConnectionRow>();
   const [busy, setBusy] = useState(false);
@@ -123,6 +131,7 @@ export function ModelSettingsPage({
     try {
       await action();
       await refresh();
+      setEditorRevision((value) => value + 1);
     } catch (cause) {
       console.warn("Connection update failed", cause);
       setError(
@@ -187,10 +196,8 @@ export function ModelSettingsPage({
     })),
   ];
   const current = rows.find((row) => row.key === selection) ?? rows[0];
-  const visible = rows.filter(
-    (row) =>
-      (filter === "all" || row.category === filter) &&
-      `${row.name} ${row.brand}`.toLowerCase().includes(query.toLowerCase()),
+  const visible = rows.filter((row) =>
+    `${row.name} ${row.brand}`.toLowerCase().includes(query.toLowerCase()),
   );
   const nav = (
     <Tabs
@@ -202,16 +209,12 @@ export function ModelSettingsPage({
         <TabsTrigger value="connections">
           {zh ? "模型连接" : "Connections"}
         </TabsTrigger>
-        <TabsTrigger value="runtimes">
-          {zh ? "运行引擎" : "Runtimes"}
-        </TabsTrigger>
         <TabsTrigger value="embedding">
           {zh ? "向量模型" : "Embeddings"}
         </TabsTrigger>
       </TabsList>
     </Tabs>
   );
-  const runtime = <RuntimeSettings onNavigateSettings={onNavigateSettings} />;
   return (
     <div className="model-connections-v2">
       {page === "embedding" ? (
@@ -251,174 +254,215 @@ export function ModelSettingsPage({
               </Button>
             </DialogNotice>
           )}
-          {page === "runtimes" ? (
-            runtime
-          ) : (
-            <div className="model-connections-layout">
-              <aside className="model-connections-sidebar">
-                <Input
-                  label={zh ? "搜索连接" : "Search connections"}
-                  hideLabel
-                  leftIcon={<Search size={14} />}
-                  placeholder={zh ? "搜索连接" : "Search connections"}
-                  value={query}
-                  onChange={setQuery}
-                />
-                <div className="model-connection-filters">
-                  {[
-                    ["all", zh ? "全部" : "All"],
-                    ["account", zh ? "订阅" : "Accounts"],
-                    ["api", "API"],
-                    ["local", zh ? "本地" : "Local"],
-                    ["cli", "CLI"],
-                  ].map(([id, label]) => (
-                    <button
-                      type="button"
-                      key={id}
-                      aria-pressed={filter === id}
-                      onClick={() => setFilter(id!)}
-                    >
-                      {label}
-                    </button>
-                  ))}
+          <div className="model-connections-layout">
+            <aside className="model-connections-sidebar">
+              <Input
+                label={zh ? "搜索连接" : "Search connections"}
+                hideLabel
+                leftIcon={<Search size={14} />}
+                placeholder={zh ? "搜索连接" : "Search connections"}
+                value={query}
+                onChange={setQuery}
+              />
+              <div
+                className="model-connection-list"
+                aria-label={zh ? "模型连接" : "Model connections"}
+              >
+                {visible.map((row) => (
+                  <ModelConnectionItem
+                    key={row.key}
+                    name={row.name}
+                    icon={<ModelBrandIcon model={row.brand} size={18} />}
+                    count={row.count}
+                    selected={current?.key === row.key}
+                    disabled={busy || editorBusy}
+                    locale={zh ? "zh" : "en"}
+                    status={
+                      !row.enabled
+                        ? "disabled"
+                        : row.kind === "account"
+                          ? row.account.connected
+                            ? "connected"
+                            : "signed-out"
+                          : row.kind === "cli"
+                            ? row.connection.inspection?.account.state ===
+                              "connected"
+                              ? "connected"
+                              : "configured"
+                            : "configured"
+                    }
+                    onSelect={() => navigate(() => setSelection(row.key))}
+                  />
+                ))}
+              </div>
+              {!loading && !visible.length && (
+                <div className="model-connections-empty">
+                  {zh ? "没有连接" : "No connections"}
                 </div>
-                <div className="model-connection-list">
-                  {visible.map((row) => (
-                    <button
-                      type="button"
-                      key={row.key}
-                      aria-pressed={current?.key === row.key}
-                      onClick={() => navigate(() => setSelection(row.key))}
-                      disabled={busy || editorBusy}
-                    >
-                      <ModelBrandIcon model={row.brand} size={21} />
-                      <span className="model-connection-name">
-                        <strong>{row.name}</strong>
-                        <small>
-                          {row.kind === "account"
-                            ? row.account.vendorName
-                            : row.kind === "cli"
-                              ? "CLI"
-                              : row.category === "local"
-                                ? zh
-                                  ? "本地服务"
-                                  : "Local service"
-                                : "API key"}
-                        </small>
+              )}
+            </aside>
+            <main className="model-connection-detail">
+              {current ? (
+                <>
+                  <header className="model-connection-detail-heading">
+                    <ModelBrandIcon model={current.brand} size={29} />
+                    <div>
+                      <h2>{current.name}</h2>
+                      <span>
+                        {current.kind === "api"
+                          ? new URL(current.profile.baseUrl).host
+                          : current.kind === "account"
+                            ? ""
+                            : (adapters.find(
+                                (adapter) =>
+                                  adapter.id === current.connection.adapterId,
+                              )?.name ?? "CLI")}
                       </span>
-                      <span className="model-connection-count">
-                        {row.enabled ? row.count : "–"}
+                    </div>
+                    <div className="model-connection-actions">
+                      <span className="model-connection-state-label">
+                        {!current.enabled
+                          ? zh
+                            ? "已停用"
+                            : "Disabled"
+                          : current.kind === "account"
+                            ? current.account.connected
+                              ? zh
+                                ? "已连接"
+                                : "Connected"
+                              : zh
+                                ? "需要登录"
+                                : "Sign-in required"
+                            : current.kind === "cli" &&
+                                current.connection.inspection?.account.state ===
+                                  "connected"
+                              ? zh
+                                ? "已连接"
+                                : "Connected"
+                              : zh
+                                ? "已配置"
+                                : "Configured"}
                       </span>
-                    </button>
-                  ))}
-                </div>
-                {!loading && !visible.length && (
-                  <div className="model-connections-empty">
-                    {zh ? "没有连接" : "No connections"}
-                  </div>
-                )}
-              </aside>
-              <main className="model-connection-detail">
-                {current ? (
-                  <>
-                    <header className="model-connection-detail-heading">
-                      <ModelBrandIcon model={current.brand} size={29} />
-                      <div>
-                        <h2>{current.name}</h2>
-                        <span>
-                          {current.kind === "api"
-                            ? new URL(current.profile.baseUrl).host
-                            : current.kind === "account"
-                              ? current.account.vendorName
-                              : current.connection.adapterId}
-                        </span>
-                      </div>
-                      <div className="model-connection-actions">
-                        <Switch
-                          label={zh ? "启用连接" : "Enable connection"}
-                          checked={current.enabled}
-                          disabled={busy || editorBusy || dirty}
-                          onCheckedChange={(enabled) =>
-                            void perform(() =>
-                              current.kind === "api"
-                                ? services.models.setEnabled(
-                                    current.profile.id,
-                                    enabled,
-                                  )
-                                : current.kind === "account"
-                                  ? services.accounts.setEnabled(
-                                      current.account.id,
-                                      enabled,
-                                    )
-                                  : services.connections.save({
-                                      ...current.connection,
-                                      enabled,
+                      <Menu
+                        label={zh ? "连接操作" : "Connection actions"}
+                        size="compact"
+                        popupAlign="end"
+                        disabled={busy || editorBusy}
+                        items={[
+                          {
+                            label: zh ? "重命名" : "Rename",
+                            icon: Pencil,
+                            onSelect: () =>
+                              navigate(() => {
+                                setRenaming(current);
+                                setNewName(current.name);
+                              }),
+                          },
+                          ...(current.kind !== "account"
+                            ? [
+                                {
+                                  label: zh
+                                    ? "编辑连接设置"
+                                    : "Edit connection settings",
+                                  icon: Pencil,
+                                  onSelect: () =>
+                                    navigate(() => {
+                                      if (current.kind === "api")
+                                        setEditingApi(current.profile);
+                                      else setEditingCli(current.connection);
                                     }),
-                            )
-                          }
-                        />
-                        <Button
-                          variant="quiet"
-                          size="icon"
-                          aria-label={zh ? "删除连接" : "Remove connection"}
-                          disabled={busy || editorBusy}
-                          onClick={() => navigate(() => setRemoving(current))}
-                        >
-                          <Trash2 size={14} />
-                        </Button>
-                      </div>
-                    </header>
-                    {current.kind === "api" ? (
-                      <ConnectionDetails
-                        key={`${current.key}:${editorRevision}`}
-                        profile={current.profile}
-                        onChanged={onChanged}
-                        onDirtyChange={setDirty}
-                        onBusyChange={setEditorBusy}
-                        runtime={runtime}
+                                },
+                              ]
+                            : []),
+                          {
+                            label: current.enabled
+                              ? zh
+                                ? "停用连接"
+                                : "Disable connection"
+                              : zh
+                                ? "启用连接"
+                                : "Enable connection",
+                            icon: Power,
+                            onSelect: () =>
+                              navigate(() => {
+                                void perform(() =>
+                                  current.kind === "api"
+                                    ? services.models.setEnabled(
+                                        current.profile.id,
+                                        !current.enabled,
+                                      )
+                                    : current.kind === "account"
+                                      ? services.accounts.setEnabled(
+                                          current.account.id,
+                                          !current.enabled,
+                                        )
+                                      : services.connections.save({
+                                          ...current.connection,
+                                          enabled: !current.enabled,
+                                        }),
+                                );
+                              }),
+                          },
+                          {
+                            label: zh ? "删除连接" : "Remove connection",
+                            icon: Trash2,
+                            separatorBefore: true,
+                            onSelect: () =>
+                              navigate(() => setRemoving(current)),
+                          },
+                        ]}
                       />
-                    ) : (
-                      <ManagedDetails
-                        key={current.key}
-                        row={current}
-                        busy={busy}
-                        adapters={adapters}
-                        onPerform={perform}
-                        runtime={runtime}
-                        onConfigure={() => {
-                          if (current.kind === "cli")
-                            setEditingCli(current.connection);
-                        }}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <div className="model-connections-empty">
-                    <Cpu size={25} />
-                    <span>
-                      {loading
-                        ? zh
-                          ? "正在加载…"
-                          : "Loading…"
-                        : zh
-                          ? "添加第一个模型连接"
-                          : "Add your first connection"}
-                    </span>
-                    {!loading && (
-                      <Button
-                        variant="outline"
-                        size="small"
-                        onClick={() => setAdding(true)}
-                      >
-                        <Plus size={14} />
-                        {zh ? "添加连接" : "Add connection"}
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </main>
-            </div>
-          )}
+                    </div>
+                  </header>
+                  {current.kind === "api" ? (
+                    <ConnectionDetails
+                      key={`${current.key}:${editorRevision}`}
+                      profile={current.profile}
+                      onChanged={onChanged}
+                      onDirtyChange={setDirty}
+                      onBusyChange={setEditorBusy}
+                    />
+                  ) : (
+                    <ManagedDetails
+                      key={`${current.key}:${editorRevision}`}
+                      row={current}
+                      busy={busy}
+                      onPerform={perform}
+                      onDirtyChange={setDirty}
+                      onNavigate={navigate}
+                      onConfigure={() => {
+                        if (current.kind === "cli")
+                          setEditingCli(current.connection);
+                      }}
+                    />
+                  )}
+                </>
+              ) : (
+                <div className="model-connections-empty">
+                  <Cpu size={25} />
+                  <span>
+                    {loading
+                      ? zh
+                        ? "正在加载…"
+                        : "Loading…"
+                      : zh
+                        ? "添加第一个模型连接"
+                        : "Add your first connection"}
+                  </span>
+                  {!loading && (
+                    <Button
+                      variant="outline"
+                      size="small"
+                      onClick={() => setAdding(true)}
+                    >
+                      <Plus size={14} />
+                      {zh ? "添加连接" : "Add connection"}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </main>
+          </div>
         </SettingsPage>
       )}
       {adding && (
@@ -429,6 +473,89 @@ export function ModelSettingsPage({
           onChoose={(next) => {
             setAdding(false);
             setChoice(next);
+          }}
+        />
+      )}
+      {renaming && (
+        <Dialog
+          open
+          size="compact"
+          title={zh ? "重命名连接" : "Rename connection"}
+          onOpenChange={(open) => {
+            if (!open && !busy) setRenaming(undefined);
+          }}
+          footer={
+            <>
+              <Button
+                variant="quiet"
+                disabled={busy}
+                onClick={() => setRenaming(undefined)}
+              >
+                {zh ? "取消" : "Cancel"}
+              </Button>
+              <Button
+                variant="primary"
+                loading={busy}
+                disabled={
+                  busy || !newName.trim() || newName.trim() === renaming.name
+                }
+                onClick={() =>
+                  void perform(async () => {
+                    if (renaming.kind === "api")
+                      await services.models.rename(
+                        renaming.profile.id,
+                        newName.trim(),
+                      );
+                    else if (renaming.kind === "account")
+                      await services.accounts.rename(
+                        renaming.account.id,
+                        newName.trim(),
+                      );
+                    else
+                      await services.connections.save({
+                        ...renaming.connection,
+                        name: newName.trim(),
+                      });
+                    setRenaming(undefined);
+                  })
+                }
+              >
+                {zh ? "保存" : "Save"}
+              </Button>
+            </>
+          }
+        >
+          {error && <DialogNotice tone="error">{error}</DialogNotice>}
+          <Input
+            label={zh ? "连接名称" : "Connection name"}
+            value={newName}
+            maxLength={200}
+            autoFocus
+            onChange={setNewName}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                const dialog = event.currentTarget.closest('[role="dialog"]');
+                dialog
+                  ?.querySelector<HTMLButtonElement>(
+                    ".yomni-dialog-footer .yomni-button-primary",
+                  )
+                  ?.click();
+              }
+            }}
+          />
+        </Dialog>
+      )}
+      {editingApi && (
+        <ServiceProfileDialog
+          profile={editingApi}
+          purpose={editingApi.purpose ?? "chat"}
+          connectionOnly
+          onClose={() => setEditingApi(undefined)}
+          onSaved={async (close) => {
+            await refresh();
+            setEditorRevision((value) => value + 1);
+            if (close) setEditingApi(undefined);
           }}
         />
       )}
@@ -548,23 +675,21 @@ export function ModelSettingsPage({
 function ManagedDetails({
   row,
   busy,
-  adapters,
   onPerform,
   onConfigure,
-  runtime,
+  onDirtyChange,
+  onNavigate,
 }: {
   row: Extract<ConnectionRow, { kind: "cli" | "account" }>;
   busy: boolean;
-  adapters: readonly ConnectionAdapterDescriptor[];
   onPerform(action: () => Promise<unknown>): Promise<void>;
   onConfigure(): void;
-  runtime: React.ReactNode;
+  onDirtyChange(value: boolean): void;
+  onNavigate(action: () => void): void;
 }) {
   const services = useApplicationServices();
   const { i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
-  const [name, setName] = useState(row.name);
-  const [tab, setTab] = useState("models");
   const [editingModel, setEditingModel] = useState("");
   const [accountStatus, setAccountStatus] = useState<
     ModelAccountStatus | undefined
@@ -585,6 +710,13 @@ function ManagedDetails({
     setNativeConnected(inspection.account.state === "connected");
     return inspection.status;
   }
+  const unavailable = () =>
+    setAccountStatus((value) => ({
+      ...value,
+      state: "unavailable",
+      observedAt: value?.observedAt ?? 0,
+      windows: value?.windows ?? [],
+    }));
   useEffect(() => {
     let active = true;
     if (row.kind === "cli" && row.connection.inspection?.status) return;
@@ -594,13 +726,7 @@ function ManagedDetails({
         if (active) setAccountStatus(value);
       })
       .catch(() => {
-        if (active)
-          setAccountStatus((value) => ({
-            ...value,
-            state: "unavailable",
-            observedAt: value?.observedAt ?? 0,
-            windows: value?.windows ?? [],
-          }));
+        if (active) unavailable();
       })
       .finally(() => {
         if (active) setStatusBusy(false);
@@ -635,80 +761,64 @@ function ManagedDetails({
           setStatusBusy(true);
           void readStatus(true)
             .then(setAccountStatus)
-            .catch(() =>
-              setAccountStatus((value) => ({
-                ...value,
-                state: "unavailable",
-                observedAt: value?.observedAt ?? 0,
-                windows: value?.windows ?? [],
-              })),
-            )
+            .catch(unavailable)
             .finally(() => setStatusBusy(false));
         }}
       />
-      <Tabs value={tab} onValueChange={setTab} variant="underline">
-        <TabsList aria-label={zh ? "连接详情" : "Connection details"}>
-          <TabsTrigger value="models">{zh ? "模型" : "Models"}</TabsTrigger>
-          <TabsTrigger value="connection">
-            {zh ? "连接" : "Connection"}
-          </TabsTrigger>
-          <TabsTrigger value="runtime">
-            {zh ? "运行引擎" : "Runtime"}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-      {tab === "models" && (
-        <section>
-          <header className="model-managed-toolbar">
-            <span>
-              {models.length} {zh ? "个模型" : "models"}
-            </span>
-            <Button
-              variant="outline"
-              size="small"
-              disabled={busy}
-              onClick={() =>
-                row.kind === "cli"
-                  ? onConfigure()
-                  : void onPerform(() =>
-                      services.accounts.refresh(row.account.id),
-                    )
+      <section>
+        <header className="model-managed-toolbar">
+          <span>
+            {models.length} {zh ? "个模型" : "models"}
+          </span>
+          <Button
+            variant="outline"
+            size="small"
+            disabled={busy || !!editingModel}
+            onClick={() =>
+              row.kind === "cli"
+                ? onConfigure()
+                : void onPerform(() =>
+                    services.accounts.refresh(row.account.id),
+                  )
+            }
+          >
+            <RefreshCw size={14} />
+            {zh ? "刷新模型" : "Refresh models"}
+          </Button>
+        </header>
+        {models.map((model) => {
+          const renderRow = (actions?: ReactNode) => (
+            <ModelManagementRow
+              id={model.id}
+              name={
+                account?.modelConfigurations?.[model.id]?.alias || model.name
               }
-            >
-              <RefreshCw size={14} />
-              {zh ? "刷新模型" : "Refresh models"}
-            </Button>
-          </header>
-          {models.map((model) => (
-            <div key={model.id}>
-              <ModelManagementRow
-                key={model.id}
-                id={model.id}
-                name={
-                  account?.modelConfigurations?.[model.id]?.alias || model.name
-                }
-                onEdit={
-                  account
-                    ? () =>
+              icon={<ModelBrandIcon model={model.id} size={18} />}
+              enabled={enabled.includes(model.id)}
+              disabled={busy}
+              metadata={
+                model.contextWindow
+                  ? new Intl.NumberFormat("en", {
+                      notation: "compact",
+                      maximumFractionDigits: 1,
+                    }).format(model.contextWindow)
+                  : undefined
+              }
+              onEdit={
+                account
+                  ? () =>
+                      onNavigate(() =>
                         setEditingModel(
                           editingModel === model.id ? "" : model.id,
-                        )
-                    : undefined
-                }
-                editLabel={zh ? "编辑模型" : "Edit model"}
-                expanded={editingModel === model.id}
-                icon={<ModelBrandIcon model={model.id} size={18} />}
-                enabled={enabled.includes(model.id)}
-                disabled={busy}
-                metadata={
-                  model.contextWindow
-                    ? new Intl.NumberFormat("en", {
-                        notation: "compact",
-                        maximumFractionDigits: 1,
-                      }).format(model.contextWindow)
-                    : undefined
-                }
-                onEnabledChange={(checked) =>
+                        ),
+                      )
+                  : undefined
+              }
+              editLabel={zh ? "编辑模型" : "Edit model"}
+              expanded={editingModel === model.id}
+              actions={actions}
+              onEnabledChange={(checked) =>
+                onNavigate(() => {
                   void onPerform(() => {
                     const ids = checked
                       ? [...enabled, model.id]
@@ -719,14 +829,20 @@ function ManagedDetails({
                           ...row.connection,
                           models: ids,
                         });
-                  })
-                }
-              />
-              {account && editingModel === model.id && (
+                  });
+                })
+              }
+            />
+          );
+          return (
+            <div key={model.id}>
+              {account && editingModel === model.id ? (
                 <AccountModelEditor
                   account={account}
                   model={account.models.find((item) => item.id === model.id)!}
                   busy={busy}
+                  renderHeader={renderRow}
+                  onDirtyChange={onDirtyChange}
                   onClose={() => setEditingModel("")}
                   onSave={async (configuration, budget) => {
                     await onPerform(async () => {
@@ -740,67 +856,13 @@ function ManagedDetails({
                     });
                   }}
                 />
+              ) : (
+                renderRow()
               )}
             </div>
-          ))}
-        </section>
-      )}
-      {tab === "connection" && (
-        <section className="model-managed-connection">
-          <Input label={zh ? "名称" : "Name"} value={name} onChange={setName} />
-          <Button
-            variant="outline"
-            size="small"
-            disabled={busy || !name.trim() || name === row.name}
-            onClick={() =>
-              void onPerform(() =>
-                row.kind === "account"
-                  ? services.accounts.rename(row.account.id, name.trim())
-                  : services.connections.save({
-                      ...row.connection,
-                      name: name.trim(),
-                    }),
-              )
-            }
-          >
-            {zh ? "保存名称" : "Save name"}
-          </Button>
-          {row.kind === "cli" && (
-            <Button variant="outline" size="small" onClick={onConfigure}>
-              <Pencil size={14} />
-              {zh ? "配置 CLI" : "Configure CLI"}
-            </Button>
-          )}
-          {account && (
-            <span className="model-state">
-              {account.connected
-                ? zh
-                  ? "已登录"
-                  : "Signed in"
-                : zh
-                  ? "需要重新登录"
-                  : "Sign-in required"}
-            </span>
-          )}
-        </section>
-      )}
-      {tab === "runtime" &&
-        (row.kind === "cli" ? (
-          <section className="model-runtime-panel">
-            <header>
-              <Cpu size={18} />
-              <strong>
-                {adapters.find((item) => item.id === row.connection.adapterId)
-                  ?.name ?? row.connection.adapterId}
-              </strong>
-              <Button variant="outline" size="small" onClick={onConfigure}>
-                {zh ? "配置 CLI" : "Configure CLI"}
-              </Button>
-            </header>
-          </section>
-        ) : (
-          runtime
-        ))}
+          );
+        })}
+      </section>
     </>
   );
 }
