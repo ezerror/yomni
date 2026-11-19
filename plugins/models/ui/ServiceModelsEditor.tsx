@@ -9,8 +9,10 @@ export { preserveModelInputEscape } from "./ModelListEditor";
 
 export function ServiceModelsEditor({
   editor,
+  onConfigure,
 }: {
   editor: ReturnType<typeof useServiceProfileForm>;
+  onConfigure?(id: string): void;
 }) {
   const { form, update } = editor;
   const { catalog } = useModelCatalog(form.purpose === "chat");
@@ -48,6 +50,7 @@ export function ServiceModelsEditor({
           key={id}
           id={id}
           {...controls}
+          onConfigure={onConfigure ? () => onConfigure(id) : undefined}
           editor={editor}
           catalogModel={byId.get(id)}
           catalogSupportsImages={byId.get(id)?.input.includes("image")}

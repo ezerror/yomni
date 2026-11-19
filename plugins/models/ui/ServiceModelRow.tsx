@@ -20,6 +20,7 @@ interface Props {
   onToggle(enabled: boolean): void;
   onExpand(): void;
   onRemove(): void;
+  onConfigure?: (() => void) | undefined;
 }
 
 export function ServiceModelRow({
@@ -32,6 +33,7 @@ export function ServiceModelRow({
   onToggle,
   onExpand,
   onRemove,
+  onConfigure,
 }: Props) {
   const { t, i18n } = useTranslation("core");
   const { form, update } = editor;
@@ -92,7 +94,8 @@ export function ServiceModelRow({
           />
         ) : undefined
       }
-      expanded={expanded}
+      expanded={onConfigure ? false : expanded}
+      {...(onConfigure ? { onConfigure } : {})}
       onExpandedChange={onExpand}
       enabled={enabled}
       onEnabledChange={onToggle}

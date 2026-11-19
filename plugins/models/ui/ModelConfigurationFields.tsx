@@ -1,15 +1,17 @@
 import { useTranslation } from "react-i18next";
 import type { CatalogModel, ModelConfiguration } from "@yomni/contracts";
 import { REASONING_EFFORTS, catalogEfforts } from "@yomni/model-catalog";
-import { Input, Select } from "@yomni/ui/primitives";
+import { Button, Input, Select } from "@yomni/ui/primitives";
 import { ReasoningEffortControl } from "@yomni/ui/agent";
 
 export function ModelConfigurationFields({
+  detail = false,
   value,
   catalogSupportsImages,
   catalogModel,
   onChange,
 }: {
+  detail?: boolean;
   value: ModelConfiguration;
   catalogSupportsImages?: boolean | undefined;
   catalogModel?: CatalogModel | undefined;
@@ -31,7 +33,7 @@ export function ModelConfigurationFields({
   return (
     <div className="model-detail-fields">
       <Input
-        label={t("models.alias")}
+        label={t(detail ? "models.detailAlias" : "models.alias")}
         value={value.alias ?? ""}
         maxLength={100}
         onChange={(alias) => onChange({ ...value, alias })}
@@ -67,39 +69,109 @@ export function ModelConfigurationFields({
         ]}
       />
       <section className="model-parameter-section">
-        <h4 className="model-fields-title">{t("models.reasoningLevels")}</h4>
-        <ReasoningEffortControl
-          levels={levels}
-          options={known}
-          readOnly={known !== undefined}
-          onChange={(reasoningEfforts) =>
-            onChange({
-              ...value,
-              reasoningEfforts,
-              defaultReasoningEffort:
-                value.defaultReasoningEffort &&
-                reasoningEfforts.includes(value.defaultReasoningEffort)
-                  ? value.defaultReasoningEffort
-                  : reasoningEfforts[0]!,
-            })
-          }
-        />
-        <Select
-          label={label("默认思考强度", "Default reasoning effort")}
-          value={defaultLevel ?? "none"}
-          options={levels.map((level) => ({
-            value: level,
-            label: t(`model.reasoning.${level}`),
-          }))}
-          onValueChange={(level) =>
-            onChange({
-              ...value,
-              defaultReasoningEffort: level as NonNullable<
-                ModelConfiguration["defaultReasoningEffort"]
-              >,
-            })
-          }
-        />
+        {!detail && (
+          <>
+            <h4 className="model-fields-title">
+              {t("models.reasoningLevels")}
+            </h4>
+            <ReasoningEffortControl
+              levels={levels}
+              options={known}
+              readOnly={known !== undefined}
+              onChange={(reasoningEfforts) =>
+                onChange({
+                  ...value,
+                  reasoningEfforts,
+                  defaultReasoningEffort:
+                    value.defaultReasoningEffort &&
+                    reasoningEfforts.includes(value.defaultReasoningEffort)
+                      ? value.defaultReasoningEffort
+                      : reasoningEfforts[0]!,
+                })
+              }
+            />
+          </>
+        )}
+        {detail ? (
+          <div className="model-default-reasoning">
+            <h4 className="model-fields-title">
+              {label("默认思考强度", "Default reasoning effort")}
+            </h4>
+            <div
+              className="yomni-model-option-grid"
+              role="group"
+              aria-label={label("默认思考强度", "Default reasoning effort")}
+            >
+              {levels.map((level) => (
+                <Button
+                  key={level}
+                  size="small"
+                  variant="quiet"
+                  aria-pressed={defaultLevel === level}
+                  onClick={() =>
+                    onChange({ ...value, defaultReasoningEffort: level })
+                  }
+                >
+                  {t(`model.reasoning.${level}`)}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <Select
+            label={label("默认思考强度", "Default reasoning effort")}
+            value={defaultLevel ?? "none"}
+            options={levels.map((level) => ({
+              value: level,
+              label: t(`model.reasoning.${level}`),
+            }))}
+            onValueChange={(level) =>
+              onChange({
+                ...value,
+                defaultReasoningEffort: level as NonNullable<
+                  ModelConfiguration["defaultReasoningEffort"]
+                >,
+              })
+            }
+          />
+        )}
+        {detail && known === undefined && (
+          <details className="model-detail-disclosure">
+            <summary>{t("models.reasoningLevels")}</summary>
+            <div
+              className="yomni-model-option-grid"
+              role="group"
+              aria-label={t("models.reasoningLevels")}
+            >
+              {REASONING_EFFORTS.map((level) => (
+                <Button
+                  key={level}
+                  size="small"
+                  variant="quiet"
+                  aria-pressed={levels.includes(level)}
+                  disabled={levels.length === 1 && levels.includes(level)}
+                  onClick={() => {
+                    const next = levels.includes(level)
+                      ? levels.filter((item) => item !== level)
+                      : REASONING_EFFORTS.filter(
+                          (item) => item === level || levels.includes(item),
+                        );
+                    onChange({
+                      ...value,
+                      reasoningEfforts: next,
+                      defaultReasoningEffort:
+                        defaultLevel && next.includes(defaultLevel)
+                          ? defaultLevel
+                          : next[0]!,
+                    });
+                  }}
+                >
+                  {t(`model.reasoning.${level}`)}
+                </Button>
+              ))}
+            </div>
+          </details>
+        )}
       </section>
     </div>
   );

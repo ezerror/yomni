@@ -9,10 +9,12 @@ import { TokenBudgetInput } from "./TokenBudgetInput";
 import { useModelCatalog } from "./useModelCatalog";
 
 export function ModelBudgetFields({
+  compact = false,
   form,
   model,
   onChange,
 }: {
+  compact?: boolean;
   form: ServiceProfileForm;
   model: string;
   onChange(value: ServiceProfileForm["modelBudgets"]): void;
@@ -45,6 +47,17 @@ export function ModelBudgetFields({
     else delete all[model];
     onChange(all);
   }
+  const inputBudget = (
+    <Input
+      label={t("settings.contextInputBudget")}
+      type="number"
+      min={16000}
+      max={2000000}
+      value={budget?.contextInputBudget ?? ""}
+      placeholder={form.contextInputBudget}
+      onChange={(value) => update("contextInputBudget", value)}
+    />
+  );
   return (
     <div
       className="model-budget-fields"
@@ -53,31 +66,34 @@ export function ModelBudgetFields({
     >
       <Form columns={2}>
         <TokenBudgetInput
-          label={t("settings.contextWindowTokens")}
+          label={t(
+            compact ? "models.detailContext" : "settings.contextWindowTokens",
+          )}
           kind="context"
           value={budget?.contextWindowTokens ?? ""}
           placeholder={String(preset?.contextWindowTokens ?? "")}
           onChange={(value) => update("contextWindowTokens", value)}
         />
         <TokenBudgetInput
-          label={t("settings.maxOutputTokens")}
+          label={t(
+            compact ? "models.detailOutput" : "settings.maxOutputTokens",
+          )}
           kind="output"
           value={budget?.maxOutputTokens ?? ""}
           placeholder={String(preset?.maxOutputTokens ?? "")}
           onChange={(value) => update("maxOutputTokens", value)}
         />
       </Form>
-      <ModelCardSection title={t("models.inputBudget")}>
-        <Input
-          label={t("settings.contextInputBudget")}
-          type="number"
-          min={16000}
-          max={2000000}
-          value={budget?.contextInputBudget ?? ""}
-          placeholder={form.contextInputBudget}
-          onChange={(value) => update("contextInputBudget", value)}
-        />
-      </ModelCardSection>
+      {compact ? (
+        <details className="model-detail-disclosure">
+          <summary>{t("models.inputBudget")}</summary>
+          {inputBudget}
+        </details>
+      ) : (
+        <ModelCardSection title={t("models.inputBudget")}>
+          {inputBudget}
+        </ModelCardSection>
+      )}
     </div>
   );
 }

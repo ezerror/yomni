@@ -471,3 +471,98 @@
 .yomni-dialog-layer:has([data-motion="reduced"] .yomni-dialog-editor) {
   animation: none;
 }
+
+.yomni-model-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 24px;
+  animation: yomni-model-detail-enter 160ms ease-out;
+}
+.yomni-model-detail-layout > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.yomni-model-detail-layout > div + div {
+  border-left: 1px solid var(--yomni-line);
+  padding-left: 24px;
+}
+.yomni-model-detail-layout .yomni-model-card-section {
+  gap: 12px;
+}
+.yomni-model-detail-layout .yomni-model-card-section > h4 {
+  margin: 0;
+  color: var(--yomni-muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.yomni-model-detail-layout dl {
+  margin: 0;
+}
+.yomni-model-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--yomni-line);
+  font-size: 12px;
+}
+.yomni-model-fact:last-child {
+  border: 0;
+}
+.yomni-model-fact dt {
+  color: var(--yomni-muted);
+  flex-shrink: 0;
+}
+.yomni-model-fact dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.yomni-model-option-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 3px;
+  gap: 2px;
+  border-radius: 9px;
+  background: var(--yomni-soft);
+}
+.yomni-model-option-grid .yomni-button {
+  min-width: 0;
+  padding-inline: 5px;
+}
+.yomni-model-option-grid .yomni-button[aria-pressed="true"] {
+  background: var(--yomni-control);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--yomni-ink) 12%, transparent);
+}
+@keyframes yomni-model-detail-enter {
+  from {
+    opacity: 0;
+    transform: translateX(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@container yomni-editor (max-width: 580px) {
+  .yomni-model-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .yomni-model-detail-layout > div + div {
+    border-left: 0;
+    border-top: 1px solid var(--yomni-line);
+    padding: 20px 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yomni-model-detail-layout {
+    animation: none;
+  }
+}
+[data-motion="reduced"] .yomni-model-detail-layout {
+  animation: none;
+}

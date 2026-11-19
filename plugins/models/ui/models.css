@@ -916,3 +916,20 @@
   max-height: none;
   overflow: visible;
 }
+
+.yomni-dialog.yomni-dialog-wide.model-profile-detail { width: min(780px, calc(100vw - 32px)); }
+.model-profile-detail .model-detail-fields { display: grid; gap: 14px; }
+.model-profile-detail .model-parameter-section { display: grid; gap: 10px; }
+
+.model-profile-detail .model-budget-fields { display: grid; gap: 14px; }
+.model-profile-detail .model-detail-actions { display: grid; gap: 18px; padding-top: 16px; border-top: 1px solid var(--yomni-line); }
+.model-profile-detail .model-detail-actions > .yomni-button { width: 100%; }
+.model-profile-detail .yomni-dialog-heading p { margin-top: 3px; font-size: 12px; }
+
+.model-profile-detail .model-default-reasoning { display: grid; gap: 8px; }
+.model-profile-detail .model-fields-title { color: var(--yomni-muted); font-size: 12px; font-weight: 500; }
+.model-detail-disclosure > summary { cursor: pointer; color: var(--yomni-muted); font-size: 12px; padding-block: 5px; }
+.model-detail-disclosure[open] > summary { margin-bottom: 8px; }
+.model-detail-disclosure .yomni-model-card-section > h4:empty { display: none; }
+
+.model-detail-enabled { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }

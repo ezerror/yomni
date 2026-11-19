@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
 import { Dialog } from "@yomni/ui/dialog";
@@ -13,6 +13,8 @@ export function ModelServiceDialog({
   onClose,
   onSave,
   children,
+  footerStart,
+  viewKey = "",
 }: {
   className?: string;
   title: string;
@@ -22,8 +24,27 @@ export function ModelServiceDialog({
   onClose(): void;
   onSave(): void;
   children: ReactNode;
+  footerStart?: ReactNode;
+  viewKey?: string;
 }) {
   const { t } = useTranslation("core");
+  const fields = useRef<HTMLFieldSetElement>(null);
+  const previousView = useRef(viewKey);
+  useEffect(() => {
+    const previous = previousView.current;
+    previousView.current = viewKey;
+    if (previous === viewKey) return;
+    const target = viewKey
+      ? fields.current?.querySelector<HTMLElement>("input, button")
+      : Array.from(
+          fields.current?.querySelectorAll<HTMLElement>("[data-model-id]") ??
+            [],
+        )
+          .find((row) => row.dataset.modelId === previous)
+          ?.querySelector<HTMLElement>(".yomni-model-card-title");
+    fields.current?.closest(".yomni-dialog-body")?.scrollTo(0, 0);
+    target?.focus({ preventScroll: true });
+  }, [viewKey]);
   return (
     <Dialog
       open
@@ -36,6 +57,7 @@ export function ModelServiceDialog({
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
       }}
+      footerStart={footerStart}
       footer={
         <>
           <Button variant="quiet" disabled={busy} onClick={onClose}>
@@ -47,7 +69,11 @@ export function ModelServiceDialog({
         </>
       }
     >
-      <fieldset className="model-service-editor-fields" disabled={busy}>
+      <fieldset
+        ref={fields}
+        className="model-service-editor-fields"
+        disabled={busy}
+      >
         {children}
       </fieldset>
     </Dialog>

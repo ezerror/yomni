@@ -15,6 +15,7 @@ export interface ModelCardProps {
   badges?: ReactNode;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  onConfigure?: () => void;
   enabled: boolean;
   onEnabledChange: (enabled: boolean) => void;
   onReset?: () => void;
@@ -45,6 +46,7 @@ export function ModelCard({
   badges,
   expanded = false,
   onExpandedChange,
+  onConfigure,
   enabled,
   onEnabledChange,
   onReset,
@@ -101,13 +103,15 @@ export function ModelCard({
         <Icon size="small" tint="soft" aria-hidden="true">
           {icon}
         </Icon>
-        {onExpandedChange ? (
+        {onConfigure || onExpandedChange ? (
           <button
             className="yomni-model-card-title"
             type="button"
             disabled={disabled}
-            aria-expanded={expanded}
-            onClick={() => onExpandedChange(!expanded)}
+            aria-expanded={onConfigure ? undefined : expanded}
+            onClick={() =>
+              onConfigure ? onConfigure() : onExpandedChange?.(!expanded)
+            }
           >
             {heading}
             <Pencil size={15} aria-hidden />
@@ -195,5 +199,36 @@ export function ModelCardSection({
       <h4>{title}</h4>
       {children}
     </section>
+  );
+}
+
+/** Shared two-column configuration surface: editable controls and published facts. */
+export function ModelDetailLayout({
+  controls,
+  facts,
+}: {
+  controls: ReactNode;
+  facts: ReactNode;
+}) {
+  return (
+    <div className="yomni-model-detail-layout">
+      <div>{controls}</div>
+      <div>{facts}</div>
+    </div>
+  );
+}
+
+export function ModelFact({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="yomni-model-fact">
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
