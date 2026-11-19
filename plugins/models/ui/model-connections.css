@@ -150,22 +150,30 @@
 }
 .model-connection-editor-body {
   border: 0;
-  margin: 18px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   min-width: 0;
 }
 .model-connection-editor-v2 .service-section-heading {
-  margin: 0 0 12px;
+  display: none;
 }
 .model-connection-editor-v2 .service-section-heading h3 {
   display: none;
 }
 .model-connection-editor-v2 .service-model-heading-actions {
-  width: 100%;
+  width: auto;
   justify-content: flex-end;
 }
 .model-connection-editor-v2 .service-model-toolbar {
   margin-bottom: 6px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.model-connection-editor-v2 .service-model-toolbar > .yomni-field {
+  min-width: 160px;
+}
+.model-connection-editor-v2 .service-model-toolbar .yomni-button {
+  white-space: nowrap;
 }
 .model-connection-editor-v2 .service-model-list {
   gap: 0;
@@ -400,9 +408,12 @@
 }
 .model-edit-inline .model-edit-utilities {
   justify-content: flex-start;
+  flex-wrap: wrap;
   gap: 5px;
-  margin-top: 12px;
-  padding-top: 8px;
+  margin: 0 0 12px;
+  padding: 0 0 8px;
+  border-top: 0;
+  border-bottom: 1px solid var(--yomni-line);
 }
 .model-edit-inline .model-edit-utilities > :last-child {
   margin-left: auto;

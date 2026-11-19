@@ -117,6 +117,25 @@ export function ServiceModelsEditor({
             )}
           </h3>
         </div>
+      </header>
+      <div className="service-model-toolbar">
+        <Input
+          label={t("models.candidates")}
+          hideLabel
+          leftIcon={<Search size={15} />}
+          placeholder={t("models.candidates")}
+          value={query}
+          onChange={setQuery}
+        />
+        <Button
+          variant={enabledOnly ? "secondary" : "outline"}
+          className="service-filter"
+          aria-pressed={enabledOnly}
+          onClick={() => setEnabledOnly(!enabledOnly)}
+        >
+          {t("models.enabledModels")}
+          <span>{models.length}</span>
+        </Button>
         <div className="service-model-heading-actions">
           <Button
             variant="quiet"
@@ -141,25 +160,6 @@ export function ServiceModelsEditor({
             </Button>
           )}
         </div>
-      </header>
-      <div className="service-model-toolbar">
-        <Input
-          label={t("models.candidates")}
-          hideLabel
-          leftIcon={<Search size={15} />}
-          placeholder={t("models.candidates")}
-          value={query}
-          onChange={setQuery}
-        />
-        <Button
-          variant={enabledOnly ? "secondary" : "outline"}
-          className="service-filter"
-          aria-pressed={enabledOnly}
-          onClick={() => setEnabledOnly(!enabledOnly)}
-        >
-          {t("models.enabledModels")}
-          <span>{models.length}</span>
-        </Button>
       </div>
       {adding && (
         <div className="service-custom-model" data-model-add-input>

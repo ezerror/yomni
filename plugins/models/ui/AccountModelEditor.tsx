@@ -42,49 +42,6 @@ export function AccountModelEditor({
         disabled={busy}
         style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
       >
-        <ModelConfigurationFields
-          value={configuration}
-          onChange={setConfiguration}
-          catalogModel={{
-            id: model.id,
-            name: model.name,
-            providerId: account.vendorId,
-            providerName: account.vendorName,
-            input: model.supportsImages ? ["text", "image"] : ["text"],
-            output: ["text"],
-            reasoningEfforts: model.reasoningEfforts,
-          }}
-        />
-        <div className="model-budget-fields">
-          <div className="model-budget-grid">
-            <Input type="number" min={1} max={2000000}
-              label={zh ? "上下文窗口" : "Context window"}
-              value={budget.contextWindowTokens ?? ""}
-              placeholder={String(model.contextWindow)}
-              onChange={(value) =>
-                setBudget((previous) => {
-                  const next = { ...previous };
-                  if (value) next.contextWindowTokens = Number(value);
-                  else delete next.contextWindowTokens;
-                  return next;
-                })
-              }
-            />
-            <Input type="number" min={1} max={2000000}
-              label={zh ? "最大输出 token" : "Maximum output tokens"}
-              value={budget.maxOutputTokens ?? ""}
-              placeholder={String(model.maxTokens)}
-              onChange={(value) =>
-                setBudget((previous) => {
-                  const next = { ...previous };
-                  if (value) next.maxOutputTokens = Number(value);
-                  else delete next.maxOutputTokens;
-                  return next;
-                })
-              }
-            />
-          </div>
-        </div>
         <div className="model-edit-utilities">
           <ModelButton
             variant="quiet"
@@ -106,6 +63,55 @@ export function AccountModelEditor({
           >
             {zh ? "保存" : "Save"}
           </ModelButton>
+        </div>
+        <ModelConfigurationFields
+          value={configuration}
+          onChange={setConfiguration}
+          catalogModel={{
+            id: model.id,
+            name: model.name,
+            providerId: account.vendorId,
+            providerName: account.vendorName,
+            input: model.supportsImages ? ["text", "image"] : ["text"],
+            output: ["text"],
+            reasoningEfforts: model.reasoningEfforts,
+          }}
+        />
+        <div className="model-budget-fields">
+          <div className="model-budget-grid">
+            <Input
+              type="number"
+              min={1}
+              max={2000000}
+              label={zh ? "上下文窗口" : "Context window"}
+              value={budget.contextWindowTokens ?? ""}
+              placeholder={String(model.contextWindow)}
+              onChange={(value) =>
+                setBudget((previous) => {
+                  const next = { ...previous };
+                  if (value) next.contextWindowTokens = Number(value);
+                  else delete next.contextWindowTokens;
+                  return next;
+                })
+              }
+            />
+            <Input
+              type="number"
+              min={1}
+              max={2000000}
+              label={zh ? "最大输出 token" : "Maximum output tokens"}
+              value={budget.maxOutputTokens ?? ""}
+              placeholder={String(model.maxTokens)}
+              onChange={(value) =>
+                setBudget((previous) => {
+                  const next = { ...previous };
+                  if (value) next.maxOutputTokens = Number(value);
+                  else delete next.maxOutputTokens;
+                  return next;
+                })
+              }
+            />
+          </div>
         </div>
       </fieldset>
     </section>

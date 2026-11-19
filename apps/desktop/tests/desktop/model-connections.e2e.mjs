@@ -203,6 +203,15 @@ try {
   ).toHaveCount(0);
   await capture("model-edit-light");
   const alias = edit.getByRole("textbox", { name: /显示名称|Display name/ });
+  const images = edit.getByRole("combobox", { name: "图像输入", exact: true });
+  await expect(images).not.toContainText("自动");
+  await images.click();
+  await expect(page.getByRole("option")).toHaveCount(2);
+  await page.getByRole("option", { name: "支持", exact: true }).click();
+  assert.ok(
+    (await edit.locator(".model-edit-utilities").boundingBox()).y <
+      (await alias.boundingBox()).y,
+  );
   await alias.fill("DeepSeek · 工作");
   await edit.getByLabel("最大输出 token", { exact: true }).fill("16384");
   await edit.getByRole("button", { name: "收起", exact: true }).click();
@@ -242,6 +251,9 @@ try {
     name: "编辑订阅模型",
     exact: true,
   });
+  await expect(
+    accountEdit.getByRole("combobox", { name: "图像输入", exact: true }),
+  ).toContainText("不支持");
   await accountEdit
     .getByLabel("显示名称", { exact: true })
     .fill("My subscription model");
@@ -360,6 +372,29 @@ try {
   await call("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 920, 760);
   await capture("connections-dark-narrow");
+  await page
+    .locator(".model-connection-list")
+    .getByRole("button", { name: /DeepSeek/ })
+    .click();
+  await page
+    .getByRole("button", { name: "编辑模型", exact: true })
+    .first()
+    .click();
+  await capture("model-edit-dark-narrow");
+  await page
+    .getByRole("region", { name: "编辑模型", exact: true })
+    .getByRole("button", { name: "收起", exact: true })
+    .click();
+  await page
+    .locator(".model-connection-list")
+    .getByRole("button", { name: /ChatGPT/ })
+    .click();
+  await page.getByRole("button", { name: "编辑模型", exact: true }).click();
+  await capture("account-model-edit-dark-narrow");
+  await page
+    .getByRole("region", { name: "编辑订阅模型", exact: true })
+    .getByRole("button", { name: "取消", exact: true })
+    .click();
   assert.equal(
     await page
       .locator(".model-connections-layout")

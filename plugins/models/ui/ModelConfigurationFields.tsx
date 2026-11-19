@@ -21,6 +21,13 @@ export function ModelConfigurationFields({
     i18n.language.startsWith("zh") ? zh : en;
   const known = catalogEfforts(catalogModel);
   const levels = known ?? value.reasoningEfforts ?? REASONING_EFFORTS;
+  const supportsImages =
+    value.supportsImages ??
+    catalogSupportsImages ??
+    catalogModel?.input.some(
+      (input) => input === "image" || input.startsWith("image/"),
+    ) ??
+    false;
   const defaultLevel =
     value.defaultReasoningEffort &&
     levels.includes(value.defaultReasoningEffort)
@@ -41,29 +48,13 @@ export function ModelConfigurationFields({
         <label>{label("图像输入", "Image input")}</label>
         <Select
           label={label("图像输入", "Image input")}
-          value={
-            value.supportsImages === undefined
-              ? "auto"
-              : value.supportsImages
-                ? "yes"
-                : "no"
+          value={supportsImages ? "yes" : "no"}
+          onValueChange={(choice) =>
+            onChange({ ...value, supportsImages: choice === "yes" })
           }
-          onValueChange={(choice) => {
-            const next = { ...value };
-            delete next.supportsImages;
-            onChange(
-              choice === "auto"
-                ? next
-                : { ...next, supportsImages: choice === "yes" },
-            );
-          }}
           options={[
-            {
-              value: "auto",
-              label: label("自动", "Auto"),
-            },
-            { value: "yes", label: label("支持视觉", "Supports images") },
-            { value: "no", label: label("不支持视觉", "No image input") },
+            { value: "yes", label: label("支持", "Supported") },
+            { value: "no", label: label("不支持", "Not supported") },
           ]}
         />
       </div>

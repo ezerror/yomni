@@ -108,27 +108,6 @@ function ModelEditor({
         }
       }}
     >
-      {editor.form.purpose === "embedding" ? (
-        <Input
-          label={t("models.alias")}
-          value={configuration.alias ?? ""}
-          onChange={(alias) => setConfiguration({ ...configuration, alias })}
-        />
-      ) : (
-        <>
-          <ModelConfigurationFields
-            value={configuration}
-            catalogSupportsImages={catalogSupportsImages}
-            catalogModel={catalogModel}
-            onChange={setConfiguration}
-          />
-          <ModelBudgetFields
-            form={editor.form}
-            model={id}
-            onChange={(value) => editor.update("modelBudgets", value)}
-          />
-        </>
-      )}
       <div className="model-edit-utilities">
         <Button
           variant="quiet"
@@ -150,12 +129,33 @@ function ModelEditor({
           {t("models.test")}
         </Button>
         <Button variant="quiet" onClick={onRemove}>
-          {t("models.remove", { model: id })}
+          {zh ? "移除模型" : "Remove model"}
         </Button>
         <Button variant="quiet" size="small" onClick={onExpand}>
           {zh ? "收起" : "Collapse"}
         </Button>
       </div>
+      {editor.form.purpose === "embedding" ? (
+        <Input
+          label={t("models.alias")}
+          value={configuration.alias ?? ""}
+          onChange={(alias) => setConfiguration({ ...configuration, alias })}
+        />
+      ) : (
+        <>
+          <ModelConfigurationFields
+            value={configuration}
+            catalogSupportsImages={catalogSupportsImages}
+            catalogModel={catalogModel}
+            onChange={setConfiguration}
+          />
+          <ModelBudgetFields
+            form={editor.form}
+            model={id}
+            onChange={(value) => editor.update("modelBudgets", value)}
+          />
+        </>
+      )}
     </section>
   );
 }
