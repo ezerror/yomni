@@ -1,4 +1,5 @@
 "use client";
+import { Slot } from "@radix-ui/react-slot";
 import { Tooltip, hasTextLabel } from "./tooltip.js";
 import { forwardRef, useEffect, useLayoutEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ForwardedRef, type InputHTMLAttributes, type PointerEvent, type TextareaHTMLAttributes, type ReactNode } from "react";
 import { Popover, Select as RSelect, Switch as RSwitch } from "radix-ui";
@@ -7,8 +8,8 @@ import { motion } from "motion/react";
 import { cx, useUi } from "./provider.js";
 import { useUiReducedMotion as useReducedMotion } from "./provider.js";
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> { variant?: "default" | "primary" | "secondary" | "quiet" | "ghost" | "outline"; size?: "default" | "small" | "large" | "icon" | "sm" | "md" | "lg"; loading?: boolean; ripple?: boolean; }
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = "default", size = "default", loading, ripple, disabled, className, type = "button", children, onPointerDown, title, ...props }, ref) {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> { variant?: "default" | "primary" | "secondary" | "quiet" | "ghost" | "outline"; size?: "default" | "small" | "large" | "icon" | "sm" | "md" | "lg"; loading?: boolean; ripple?: boolean; asChild?: boolean; }
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = "default", size = "default", loading, ripple, asChild = false, disabled, className, type = "button", children, onPointerDown, title, ...props }, ref) {
   const [waves, setWaves] = useState<{ id: number; x: number; y: number; size: number }[]>([]);
   const nextWave = useRef(0);
   const reduced = useReducedMotion();
@@ -19,7 +20,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     }
     onPointerDown?.(event);
   };
-  const button = <button {...props} ref={ref} type={type} disabled={disabled || loading} aria-label={props["aria-label"] ?? title} aria-busy={loading || undefined} onPointerDown={press} className={cx("yomni-button", `yomni-button-${variant}`, `yomni-button-${size}`, ripple && "yomni-button-ripple", className)}>{loading && <LoaderCircle size={14} className="yomni-spin" aria-hidden />}{props["aria-pressed"] === undefined ? children : <SelectedIconProvider active={props["aria-pressed"] === true || props["aria-pressed"] === "true"}>{children}</SelectedIconProvider>}{waves.map((wave) => <span key={wave.id} className="yomni-button-wave" style={{ left: wave.x, top: wave.y, width: wave.size, height: wave.size }} onAnimationEnd={() => setWaves((current) => current.filter((item) => item.id !== wave.id))} aria-hidden="true" />)}</button>;
+  const Comp = asChild ? Slot : "button";
+  const content = props["aria-pressed"] === undefined ? children : <SelectedIconProvider active={props["aria-pressed"] === true || props["aria-pressed"] === "true"}>{children}</SelectedIconProvider>;
+  const button = <Comp {...props} ref={ref} type={type} disabled={disabled || loading} aria-label={props["aria-label"] ?? title} aria-busy={loading || undefined} onPointerDown={press} className={cx("yomni-button", "yomni-control-button", `yomni-button-${variant}`, `yomni-button-${size}`, ripple && "yomni-button-ripple", className)}>{asChild ? children : <>{loading && <LoaderCircle size={14} className="yomni-spin" aria-hidden />}{content}{waves.map((wave) => <span key={wave.id} className="yomni-button-wave" style={{ left: wave.x, top: wave.y, width: wave.size, height: wave.size }} onAnimationEnd={() => setWaves((current) => current.filter((item) => item.id !== wave.id))} aria-hidden="true" />)}</>}</Comp>;
   return title && (size === "icon" || !hasTextLabel(children)) ? <Tooltip content={title}>{button}</Tooltip> : button;
 });
 export type IconButtonProps = ButtonProps & { "aria-label": string };
@@ -40,7 +43,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ l
   const errorText = typeof error === "string" ? error : undefined;
   const input = <div className={cx("yomni-input-shell", error && "yomni-input-error", success && !error && "yomni-input-success", unit && "yomni-input-unit-wrap", unit && unitWidth === "full" && "yomni-input-unit-full")}>
     {leftIcon && <span className="yomni-input-icon" aria-hidden="true">{leftIcon}</span>}
-    <input {...props} id={id} ref={ref} list={props.list} className="yomni-input" onChange={(event) => onChange?.(event.currentTarget.value)} aria-invalid={Boolean(error) || undefined} aria-describedby={errorText ? `${id}-error` : props["aria-describedby"]} />
+    <input {...props} id={id} ref={ref} list={props.list} className="yomni-input yomni-control-input" onChange={(event) => onChange?.(event.currentTarget.value)} aria-invalid={Boolean(error) || undefined} aria-describedby={errorText ? `${id}-error` : props["aria-describedby"]} />
     {success && !error ? <Check size={15} className="yomni-input-status" aria-hidden="true" /> : rightIcon ? <span className="yomni-input-right">{rightIcon}</span> : null}
     {unit && <span className="yomni-input-unit" aria-hidden="true">{unit}</span>}
   </div>;
@@ -143,14 +146,14 @@ export function Select({ label, value, defaultValue, onValueChange, options, chi
   const { portal } = useUi();
   return <RSelect.Root value={value} defaultValue={defaultValue} onValueChange={onValueChange} disabled={disabled} open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
     {children ?? <>
-    <RSelect.Trigger className={cx("yomni-select-trigger", width === "compact" && "yomni-select-trigger-compact", className)} aria-label={label}><RSelect.Value placeholder={placeholder} /><RSelect.Icon><ChevronDown size={15} aria-hidden /></RSelect.Icon></RSelect.Trigger>
+    <RSelect.Trigger className={cx("yomni-select-trigger", "yomni-control-select", width === "compact" && "yomni-select-trigger-compact", className)} aria-label={label}><RSelect.Value placeholder={placeholder} /><RSelect.Icon><ChevronDown size={15} aria-hidden /></RSelect.Icon></RSelect.Trigger>
     <RSelect.Portal container={portal ?? undefined}><RSelect.Content className="yomni-select-content" position="popper" sideOffset={5} collisionPadding={8}>
       <RSelect.Viewport>{options?.map((option) => <RSelect.Item key={option.value} value={option.value} disabled={option.disabled} className="yomni-select-item"><RSelect.ItemText><span className="yomni-select-item-label">{option.icon && <span className="yomni-select-item-icon" aria-hidden>{option.icon}</span>}<span className="yomni-select-item-text">{option.label}</span></span></RSelect.ItemText>{option.description && <small>{option.description}</small>}<RSelect.ItemIndicator><Check size={14} aria-hidden /></RSelect.ItemIndicator></RSelect.Item>)}</RSelect.Viewport>
     </RSelect.Content></RSelect.Portal>
     </>}
   </RSelect.Root>;
 }
-export function SelectTrigger({ children, className, ...props }: { children: ReactNode; className?: string; "aria-label"?: string }) { return <RSelect.Trigger {...props} className={cx("yomni-select-trigger", className)}>{children}<RSelect.Icon><ChevronDown size={15} aria-hidden /></RSelect.Icon></RSelect.Trigger>; }
+export function SelectTrigger({ children, className, ...props }: { children: ReactNode; className?: string; "aria-label"?: string }) { return <RSelect.Trigger {...props} className={cx("yomni-select-trigger", "yomni-control-select", className)}>{children}<RSelect.Icon><ChevronDown size={15} aria-hidden /></RSelect.Icon></RSelect.Trigger>; }
 export function SelectValue({ placeholder, className }: { placeholder?: string; className?: string }) { return <RSelect.Value placeholder={placeholder} className={className} />; }
 export function SelectContent({ children, className }: { children: ReactNode; className?: string }) { const { portal } = useUi(); return <RSelect.Portal container={portal ?? undefined}><RSelect.Content className={cx("yomni-select-content", className)} position="popper" sideOffset={5} collisionPadding={8}><RSelect.Viewport>{children}</RSelect.Viewport></RSelect.Content></RSelect.Portal>; }
 export function SelectItem({ value, children, disabled, className }: { value: string; children: ReactNode; disabled?: boolean; className?: string }) { return <RSelect.Item value={value} disabled={disabled} className={cx("yomni-select-item", className)}><RSelect.ItemText>{children}</RSelect.ItemText><RSelect.ItemIndicator><Check size={14} aria-hidden /></RSelect.ItemIndicator></RSelect.Item>; }

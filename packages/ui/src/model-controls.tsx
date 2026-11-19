@@ -106,28 +106,30 @@ export function ModelManagementRow({
         <span>{name}</span>
         {id !== name && <small>{id}</small>}
       </button>
-      {actions && (
-        <div className="yomni-model-management-actions">{actions}</div>
-      )}
-      <div className="yomni-model-management-meta">{metadata}</div>
-      <Switch
-        label={name}
-        checked={enabled}
-        disabled={disabled}
-        onCheckedChange={onEnabledChange}
-      />
-      {onEdit && (
-        <Button
-          variant="quiet"
-          size="icon"
-          aria-label={editLabel ?? name}
-          aria-expanded={expanded}
+      <div className="yomni-model-management-trailing">
+        {actions && (
+          <div className="yomni-model-management-actions">{actions}</div>
+        )}
+        <div className="yomni-model-management-meta">{metadata}</div>
+        <Switch
+          label={name}
+          checked={enabled}
           disabled={disabled}
-          onClick={onEdit}
-        >
-          <Pencil size={14} />
-        </Button>
-      )}
+          onCheckedChange={onEnabledChange}
+        />
+        {onEdit && (
+          <Button
+            variant="quiet"
+            size="icon"
+            aria-label={editLabel ?? name}
+            aria-expanded={expanded}
+            disabled={disabled}
+            onClick={onEdit}
+          >
+            <Pencil size={14} />
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

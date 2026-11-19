@@ -14,21 +14,6 @@
 .model-connections-v2 .yomni-settings-heading h1 {
   font-size: 16px;
 }
-.model-connections-v2 .yomni-button,
-.model-provider-directory-dialog .yomni-button,
-.model-edit-dialog-v2 .yomni-button {
-  border-radius: 6px;
-  min-height: 28px;
-  font-size: 12px;
-  font-weight: 400;
-}
-.model-connections-v2 .yomni-field input,
-.model-provider-directory-dialog input,
-.model-edit-dialog-v2 input {
-  border-radius: 6px;
-  min-height: 30px;
-  font-size: 12px;
-}
 .model-connections-layout {
   display: grid;
   grid-template-columns: 222px minmax(0, 1fr);
@@ -347,10 +332,10 @@
   height: 30px;
 }
 .model-edit-inline {
-  padding: 14px 12px 10px;
-  margin: 0 0 5px;
+  padding: 4px 2px 14px 30px;
+  margin: 0;
   border-bottom: 1px solid var(--yomni-line);
-  background: color-mix(in srgb, var(--yomni-soft) 35%, transparent);
+  background: transparent;
   animation: model-edit-reveal 150ms ease-out;
 }
 .model-edit-inline .model-detail-fields {
@@ -366,7 +351,7 @@
   gap: 7px;
 }
 .model-edit-inline .model-fields-title {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--yomni-muted);
   margin: 0;
@@ -417,10 +402,6 @@
 }
 .model-edit-inline .model-edit-utilities > :last-child {
   margin-left: auto;
-}
-.model-edit-inline input {
-  height: 30px;
-  min-height: 30px;
 }
 @keyframes model-edit-reveal {
   from {
@@ -599,4 +580,8 @@
   .model-runtime-panel > header {
     flex-wrap: wrap;
   }
+}
+
+.model-edit-inline .model-image-input .yomni-form-item-copy strong {
+  color: var(--yomni-muted);
 }

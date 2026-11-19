@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { CatalogModel, ModelConfiguration } from "@yomni/contracts";
 import { REASONING_EFFORTS, catalogEfforts } from "@yomni/model-catalog";
+import { FormItem } from "@yomni/ui/settings";
 import { Input, Select } from "@yomni/ui/primitives";
 import { ModelButton as Button } from "@yomni/ui/model-controls";
 import { ModelOptionGroup } from "@yomni/ui/model-controls";
@@ -44,8 +45,10 @@ export function ModelConfigurationFields({
         maxLength={100}
         onChange={(alias) => onChange({ ...value, alias })}
       />
-      <div className="model-image-input">
-        <label>{label("图像输入", "Image input")}</label>
+      <FormItem
+        className="model-image-input"
+        label={label("图像输入", "Image input")}
+      >
         <Select
           label={label("图像输入", "Image input")}
           value={supportsImages ? "yes" : "no"}
@@ -57,7 +60,7 @@ export function ModelConfigurationFields({
             { value: "no", label: label("不支持", "Not supported") },
           ]}
         />
-      </div>
+      </FormItem>
       <section className="model-parameter-section">
         {known === undefined && (
           <details className="model-supported-levels">

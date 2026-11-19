@@ -33,6 +33,7 @@ for (const file of [
   "indexing-status.css",
   "model-card.css",
   "model-controls.css",
+  "shared-controls.css",
   "tokens.css",
   "styles.css",
   "chat.css",

@@ -138,7 +138,7 @@ async function assertFits() {
 }
 async function openComposerModels() {
   const trigger = page.locator(".composer .yomni-model-trigger");
-  if (!(await page.locator(".yomni-model-selector-card").count()))
+  if ((await trigger.getAttribute("aria-expanded")) !== "true")
     await trigger.click();
   await page.locator(".yomni-model-card-model").click();
   const menu = page.locator(".yomni-model-picker-v2");

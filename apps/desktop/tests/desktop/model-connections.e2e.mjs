@@ -86,6 +86,7 @@ for (const key of Object.keys(env))
 const report = { artifacts, checks: [], screenshots: [], errors: [] };
 let app, page, nativePid;
 async function capture(name) {
+  await page.mouse.move(1, 1);
   await page.waitForTimeout(500);
   const path = join(artifacts, `${name}.png`);
   await page.screenshot({ path, animations: "disabled" });
@@ -177,6 +178,16 @@ try {
   await page.evaluate(() =>
     window.dispatchEvent(new CustomEvent("yomni.open-settings")),
   );
+  const generalSelect = page.getByRole("combobox", {
+    name: "设置打开方式",
+    exact: true,
+  });
+  await expect(generalSelect).toBeVisible();
+  assert.equal(Math.round((await generalSelect.boundingBox()).height), 30);
+  await capture("shared-settings-light");
+  await generalSelect.click();
+  await capture("shared-settings-menu-light");
+  await page.keyboard.press("Escape");
   await page
     .locator(".settings-nav")
     .getByRole("button", { name: "模型", exact: true })
@@ -207,9 +218,40 @@ try {
   await expect(
     edit.getByRole("button", { name: "应用", exact: true }),
   ).toHaveCount(0);
+  const resetControl = rowActions.getByRole("button", {
+    name: "重置",
+    exact: true,
+  });
+  assert.equal(Math.round((await resetControl.boundingBox()).height), 28);
+  const beforePress = await resetControl.boundingBox();
+  await resetControl.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(140);
+  const pressed = await resetControl.boundingBox();
+  assert.deepEqual(
+    pressed,
+    beforePress,
+    "Press feedback must not move the button or hit target",
+  );
+  assert.equal(
+    await resetControl.evaluate((el) => getComputedStyle(el, "::before").top),
+    "1px",
+  );
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
   await capture("model-edit-light");
   const alias = edit.getByRole("textbox", { name: /显示名称|Display name/ });
   const images = edit.getByRole("combobox", { name: "图像输入", exact: true });
+  assert.equal(Math.round((await alias.boundingBox()).height), 30);
+  assert.equal(Math.round((await images.boundingBox()).height), 30);
+  assert.ok(
+    Math.abs((await alias.boundingBox()).y - (await images.boundingBox()).y) <
+      1,
+    "Stacked input and select must share a baseline",
+  );
+  report.checks.push(
+    "Shared settings and model controls use consistent compact sizes; pressed feedback preserves the hit target",
+  );
   await expect(images).not.toContainText("自动");
   await images.click();
   await expect(page.getByRole("option")).toHaveCount(2);
@@ -521,6 +563,21 @@ try {
   await picker.getByRole("textbox", { name: /搜索模型/ }).fill("");
   await picker.getByRole("button", { name: "全部模型", exact: true }).click();
   await capture("model-picker-dark");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".yomni-model-card-model")).toBeFocused();
+  await expect(page.locator(".yomni-model-picker-v2")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator(".yomni-model-card-model").click();
+  await expect(page.locator(".yomni-panel-transition-content")).toBeVisible();
+  assert.ok(
+    parseFloat(
+      await compact.evaluate((el) => getComputedStyle(el).transitionDuration),
+    ) <= 0.001,
+  );
+  await page.keyboard.press("Escape");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.locator(".yomni-model-card-model").click();
+
   await page.locator(".yomni-model-picker-view").focus();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
@@ -557,14 +614,21 @@ try {
       timeout: 45000,
     });
     await resizeNativeWorkbench(app, page, 1320, 900);
-    await page.locator(".composer .yomni-model-trigger").click();
+    await page.evaluate(() =>
+      window.dispatchEvent(new CustomEvent("yomni.open-settings")),
+    );
     await page
-      .locator(".yomni-model-selector-card")
-      .getByRole("button", { name: "运行引擎", exact: true })
+      .locator(".settings-nav")
+      .getByRole("button", { name: "模型", exact: true })
       .click();
-    await expect(
-      page.getByRole("menu", { name: "运行引擎", exact: true }),
-    ).toBeVisible();
+    await page
+      .locator(".model-connection-list")
+      .getByRole("button", { name: /DeepSeek/ })
+      .click();
+    await page
+      .getByRole("button", { name: "编辑模型", exact: true })
+      .first()
+      .click();
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find((item) =>
         item.webContents.getURL().startsWith("yomni-application:"),

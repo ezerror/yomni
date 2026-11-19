@@ -114,7 +114,9 @@ export function SettingsPanel({
             </Tooltip>
           )}
         </div>
-        {actions && <div className="yomni-settings-panel-actions">{actions}</div>}
+        {actions && (
+          <div className="yomni-settings-panel-actions">{actions}</div>
+        )}
       </div>
       <div className="yomni-settings-panel-body">
         {description && (
@@ -173,6 +175,7 @@ export function FormItem({
       {...props}
       className={cx(
         "yomni-form-item",
+        "yomni-settings-row",
         `yomni-form-item-${variant}`,
         `yomni-form-item-control-${controlWidth}`,
         labelTone === "muted" && "yomni-form-item-muted",
