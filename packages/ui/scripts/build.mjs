@@ -16,6 +16,7 @@ for (const file of [
   "assistant-avatar.css",
   "agent-identity.css",
   "settings-records.css",
+  "settings-workspace.css",
   "accent-text.css",
   "link-preview.css",
   "agent-context-usage.css",

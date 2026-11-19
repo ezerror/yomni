@@ -203,6 +203,7 @@ export function SettingsPage(props: SettingsProps) {
     >
       <style>{hostSettingsStyle}</style>
       <SettingsWorkspace
+        layout="bounded"
         title={t("navigation.settings")}
         showHeader={false}
         sidebar={sidebar}

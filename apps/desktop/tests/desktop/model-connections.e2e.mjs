@@ -6,7 +6,10 @@ import { _electron as electron, expect } from "@playwright/test";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
-import { resizeNativeWorkbench } from "./native-window.mjs";
+import {
+  expectNativeWorkbenchViewport,
+  resizeNativeWorkbench,
+} from "./native-window.mjs";
 
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const artifacts = join(
@@ -296,6 +299,152 @@ try {
   await generalSelect.click();
   await capture("shared-settings-menu-light");
   await page.keyboard.press("Escape");
+  const settingsLayout = page.locator(".yomni-settings-workspace-layout");
+  const settingsNav = page.locator(".settings-nav");
+  async function checkSettingsLayout(name) {
+    await expectNativeWorkbenchViewport(app, page);
+    const frame = await settingsLayout.boundingBox();
+    const workspace = await page
+      .locator(".yomni-settings-workspace")
+      .boundingBox();
+    const nav = await settingsNav.boundingBox();
+    const heading = await page
+      .locator(".settings-content h1:visible")
+      .first()
+      .boundingBox();
+    assert.ok(
+      frame.width <= 1521,
+      "Settings navigation and content share a bounded width",
+    );
+    assert.ok(
+      Math.abs(
+        frame.x -
+          workspace.x -
+          (workspace.x + workspace.width - frame.x - frame.width),
+      ) <= 2,
+      "Settings workspace is centered as one unit",
+    );
+    assert.ok(
+      heading.x - nav.x - nav.width >= 12 &&
+        heading.x - nav.x - nav.width <= 34,
+      "Page headings stay adjacent to the navigation",
+    );
+    assert.ok(
+      await page
+        .locator(".settings-content")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      "Settings content must not overflow horizontally",
+    );
+    report.layouts ??= [];
+    report.layouts.push({
+      name,
+      frame,
+      nav,
+      viewport: await page.evaluate(() => ({
+        width: innerWidth,
+        height: innerHeight,
+        scale: devicePixelRatio,
+      })),
+    });
+    return { frame, nav };
+  }
+  await checkSettingsLayout("ordinary-general");
+  report.displays = await app.evaluate(({ BrowserWindow, screen }) => {
+    const displays = screen.getAllDisplays();
+    const display = [...displays].sort(
+      (a, b) =>
+        b.workArea.width * b.workArea.height -
+        a.workArea.width * a.workArea.height,
+    )[0];
+    const window = BrowserWindow.getAllWindows().find(
+      (window) =>
+        window.webContents.getURL().startsWith("yomni-application:") &&
+        new URL(window.webContents.getURL()).pathname.endsWith("/index.html"),
+    );
+    window?.setPosition(display.workArea.x + 20, display.workArea.y + 20);
+    window?.show();
+    window?.maximize();
+    return displays;
+  });
+  await expect
+    .poll(() =>
+      app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().some(
+          (window) =>
+            new URL(window.webContents.getURL()).pathname.endsWith(
+              "/index.html",
+            ) && window.isMaximized(),
+        ),
+      ),
+    )
+    .toBe(true);
+  await page.waitForTimeout(1000);
+  report.maximizedWindow = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows().map((window) => ({
+      url: window.webContents.getURL(),
+      bounds: window.getBounds(),
+      content: window.getContentSize(),
+      visible: window.isVisible(),
+      maximized: window.isMaximized(),
+    })),
+  );
+  await expectNativeWorkbenchViewport(app, page);
+  const fullscreenGeneral = await checkSettingsLayout("fullscreen-general");
+  await capture("settings-general-fullscreen-light");
+  await settingsNav.getByRole("button", { name: "模型", exact: true }).click();
+  await expect(page.locator(".model-connections-v2")).toBeVisible();
+  const fullscreenModels = await checkSettingsLayout("fullscreen-models");
+  assert.equal(
+    fullscreenGeneral.nav.x,
+    fullscreenModels.nav.x,
+    "Switching sections must not move the settings navigation",
+  );
+  assert.ok(
+    (
+      await page
+        .locator(".model-connections-v2 > .yomni-settings-page")
+        .boundingBox()
+    ).width > 1120,
+    "Wide management pages use the available workspace",
+  );
+  await capture("settings-models-fullscreen-light");
+  await settingsNav.getByRole("button", { name: "插件", exact: true }).click();
+  await expect(page.locator(".plugin-workbench-navigation")).toBeVisible();
+  await checkSettingsLayout("fullscreen-plugins");
+  const pluginHeader = await page
+    .locator(".plugin-workbench-navigation")
+    .boundingBox();
+  const pluginBody = await page
+    .locator(".extension-manager.yomni-settings-page")
+    .boundingBox();
+  assert.ok(
+    Math.abs(pluginHeader.x - pluginBody.x) <= 1 &&
+      Math.abs(pluginHeader.width - pluginBody.width) <= 1,
+    "Plugin navigation and body share their baseline and width",
+  );
+  await capture("settings-plugins-fullscreen-light");
+  await settingsNav
+    .getByRole("button", { name: "连接器", exact: true })
+    .click();
+  await expect(page.locator(".connector-settings")).toBeVisible();
+  await checkSettingsLayout("fullscreen-connectors");
+  assert.ok(
+    (await page.locator(".connector-settings").boundingBox()).width > 1120,
+    "Connector management uses the shared wide page width",
+  );
+  await capture("settings-connectors-fullscreen-light");
+  await settingsNav.getByRole("button", { name: "模型", exact: true }).click();
+  await call("appearance", "setMode", { mode: "dark" });
+  await capture("settings-models-fullscreen-dark");
+  await call("appearance", "setMode", { mode: "light" });
+  await resizeNativeWorkbench(app, page, 760, 820);
+  await checkSettingsLayout("narrow-models");
+  await capture("settings-models-narrow-light");
+  await resizeNativeWorkbench(app, page, 1320, 900);
+  await checkSettingsLayout("ordinary-models");
+  report.checks.push(
+    "Shared settings workspace remains adjacent, centered and stable across fullscreen, ordinary and narrow windows; plugin navigation and content align",
+  );
   await page
     .locator(".settings-nav")
     .getByRole("button", { name: "模型", exact: true })
@@ -489,9 +638,14 @@ try {
   await page.keyboard.press("ArrowLeft");
   await expect(reasoningButtons.first()).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(reasoningButtons.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(reasoningButtons.first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await reasoningButtons.last().click();
-  report.checks.push("Yomni choice buttons support Home/End, arrows, Enter and Space without clearing the selected choice");
+  report.checks.push(
+    "Yomni choice buttons support Home/End, arrows, Enter and Space without clearing the selected choice",
+  );
   await capture("model-edit-light");
   const alias = edit.getByRole("textbox", { name: /显示名称|Display name/ });
   const images = edit.getByRole("combobox", { name: "图像输入", exact: true });
@@ -863,13 +1017,29 @@ try {
       .first()
       .click();
     await app.evaluate(({ BrowserWindow }) => {
-      const window = BrowserWindow.getAllWindows().find((item) =>
-        item.webContents.getURL().startsWith("yomni-application:"),
+      const window = BrowserWindow.getAllWindows().find(
+        (item) =>
+          item.webContents.getURL().startsWith("yomni-application:") &&
+          new URL(item.webContents.getURL()).pathname.endsWith("/index.html"),
       );
       window?.setTitle("Yomni · 模型连接预览");
       window?.show();
       window?.focus();
     });
+    if (process.env.YOMNI_PREVIEW_MAXIMIZED === "1") {
+      await app.evaluate(({ BrowserWindow }) => {
+        BrowserWindow.getAllWindows()
+          .find(
+            (window) =>
+              window.webContents.getURL().startsWith("yomni-application:") &&
+              new URL(window.webContents.getURL()).pathname.endsWith(
+                "/index.html",
+              ),
+          )
+          ?.maximize();
+      });
+      await expectNativeWorkbenchViewport(app, page);
+    }
     await capture("product-preview-light");
   }
 } catch (error) {

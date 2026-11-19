@@ -1,0 +1,39 @@
+/* One stable navigation position for every settings section, at any desktop width. */
+.yomni-scope .yomni-settings-workspace[data-layout="bounded"] {
+  --yomni-settings-workspace-width: 1520px;
+  --yomni-settings-page-margin: 0px;
+  --yomni-settings-page-wide-max: 100%;
+  container: yomni-settings-workspace / inline-size;
+  background: color-mix(in srgb, var(--yomni-ink) 2%, var(--yomni-page));
+}
+.yomni-settings-workspace[data-layout="bounded"]
+  > :is(.yomni-settings-workspace-layout, .yomni-settings-workspace-topbar) {
+  box-sizing: border-box;
+  width: min(100%, var(--yomni-settings-workspace-width));
+  min-width: 0;
+  margin-inline: auto;
+  border-inline: 1px solid var(--yomni-line);
+  background: var(--yomni-theme-settings, var(--yomni-page));
+}
+@container yomni-settings-workspace (max-width: 1000px) {
+  .yomni-scope .yomni-settings-workspace[data-layout="bounded"]
+    > .yomni-settings-workspace-layout
+    > .yomni-animated-sidebar-provider
+    > .yomni-animated-sidebar {
+    width: 176px !important;
+  }
+}
+@container yomni-settings-workspace (max-width: 600px) {
+  .yomni-scope .yomni-settings-workspace[data-layout="bounded"]
+    > .yomni-settings-workspace-layout
+    > .yomni-animated-sidebar-provider
+    > .yomni-animated-sidebar {
+    width: 64px !important;
+  }
+  .yomni-settings-workspace[data-layout="bounded"]
+    > .yomni-settings-workspace-layout
+    > .yomni-animated-sidebar-provider
+    > .yomni-animated-sidebar .yomni-animated-sidebar-item-label {
+    display: none;
+  }
+}

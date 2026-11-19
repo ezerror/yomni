@@ -1472,7 +1472,7 @@
 .plugin-settings-view .plugin-workbench-navigation {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--yomni-settings-content-width);
+  max-width: var(--yomni-settings-page-wide-max, var(--yomni-settings-wide-width));
   padding-inline: var(--plugin-content-inset);
   gap: 24px;
   min-height: 56px;
@@ -1510,7 +1510,7 @@
 }
 .yomni-scope.plugin-settings-view.yomni-settings-codex > .yomni-settings-page {
   box-sizing: border-box;
-  max-width: var(--yomni-settings-content-width);
+  max-width: var(--yomni-settings-page-wide-max, var(--yomni-settings-wide-width));
   padding-inline: var(--plugin-content-inset);
 }
 .plugin-settings-view > .extension-manager > .yomni-settings-heading {

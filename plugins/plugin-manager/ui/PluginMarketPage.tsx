@@ -340,6 +340,7 @@ export function PluginMarketPage({
     selected && localizeMetadata(selected.manifest, i18n.language);
   return (
     <SettingsPage
+      width="wide"
       className="plugin-market"
       title={
         updates

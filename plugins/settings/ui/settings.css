@@ -58,7 +58,7 @@
 .desktop-settings-ui .settings-content {
   min-height: 0;
   width: min(100%, 980px);
-  margin-inline: auto;
+  margin-inline: 0;
 }
 .desktop-settings-ui .settings-content-ui {
   padding: 0;
@@ -536,6 +536,9 @@
 .desktop-settings-ui .settings-content.plugin-settings-wide {
   width: 100%;
   max-width: none;
+}
+.desktop-settings-ui .settings-content.plugin-settings-content:not(.plugin-settings-wide) {
+  max-width: var(--yomni-settings-content-width, 800px);
 }
 .settings-content.plugin-settings-content {
   padding: 0;

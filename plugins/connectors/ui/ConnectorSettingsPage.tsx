@@ -166,6 +166,7 @@ export function ConnectorSettingsPage({
   return (
     <SettingsPage
       className="connector-settings"
+      width="wide"
       variant="collection"
       title={zh ? "连接器" : "Connectors"}
       description={
