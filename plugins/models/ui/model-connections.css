@@ -338,6 +338,105 @@
   min-height: 30px;
   height: 30px;
 }
+.model-edit-inline {
+  padding: 14px 12px 10px;
+  margin: 0 0 5px;
+  border-bottom: 1px solid var(--yomni-line);
+  background: color-mix(in srgb, var(--yomni-soft) 35%, transparent);
+  animation: model-edit-reveal 150ms ease-out;
+}
+.model-edit-inline .model-detail-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px 18px;
+}
+.model-edit-inline .model-parameter-section {
+  grid-column: 1/-1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+.model-edit-inline .model-fields-title {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--yomni-muted);
+  margin: 0;
+}
+.model-edit-inline .model-supported-levels {
+  order: 3;
+  font-size: 11px;
+  color: var(--yomni-muted);
+}
+.model-supported-levels summary {
+  cursor: pointer;
+}
+.model-edit-inline .yomni-model-option-group {
+  width: fit-content;
+  flex-wrap: wrap;
+  background: transparent;
+  padding: 0;
+  gap: 4px;
+}
+.model-edit-inline .yomni-model-option {
+  flex: 0 0 auto;
+  min-width: 32px;
+  border: 1px solid var(--yomni-line);
+  padding: 3px 9px;
+}
+.model-edit-inline .yomni-model-option[data-state="on"] {
+  background: var(--yomni-soft);
+  box-shadow: none;
+}
+.model-edit-inline .model-budget-fields {
+  margin-top: 14px;
+  padding: 0;
+  border: 0;
+}
+.model-edit-inline .model-budget-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+.model-edit-inline .model-edit-utilities {
+  justify-content: flex-start;
+  gap: 5px;
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.model-edit-inline .model-edit-utilities > :last-child {
+  margin-left: auto;
+}
+.model-edit-inline input {
+  height: 30px;
+  min-height: 30px;
+}
+@keyframes model-edit-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .model-edit-inline {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .model-edit-inline .model-budget-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .model-edit-inline .model-detail-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .model-edit-inline .model-edit-utilities {
+    flex-wrap: wrap;
+  }
+}
 .model-budget-advanced {
   margin-top: 14px;
   font-size: 11px;

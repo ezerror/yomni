@@ -105,16 +105,10 @@ export function ModelMenu({
                     : "",
               },
             ]
-          : [
-              {
-                value: "",
-                label: i18n.language.startsWith("zh") ? "默认" : "Default",
-              },
-              ...(profile?.harnesses ?? []).map((item) => ({
-                value: item.id,
-                label: item.name,
-              })),
-            ]
+          : (profile?.harnesses ?? []).map((item) => ({
+              value: item.id,
+              label: item.name,
+            }))
       }
       harnessValue={isCli ? "" : (selection.harness ?? "")}
       onHarnessChange={

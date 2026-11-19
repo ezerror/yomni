@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import type { ModelRuntimeBudget } from "@yomni/contracts";
 import { catalogBudget, modelBudgetPreset } from "@yomni/model-catalog";
 import { Input } from "@yomni/ui/primitives";
-import { Form } from "@yomni/ui/settings";
 import type { ServiceProfileForm } from "./useServiceProfileForm";
 import { TokenBudgetInput } from "./TokenBudgetInput";
 import { useModelCatalog } from "./useModelCatalog";
@@ -50,7 +49,7 @@ export function ModelBudgetFields({
       role="group"
       aria-label={t("settings.modelBudgets")}
     >
-      <Form columns={2}>
+      <div className="model-budget-grid">
         <TokenBudgetInput
           label={t("settings.contextWindowTokens")}
           kind="context"
@@ -65,7 +64,7 @@ export function ModelBudgetFields({
           placeholder={String(preset?.maxOutputTokens ?? "")}
           onChange={(value) => update("maxOutputTokens", value)}
         />
-      </Form>
+      </div>
       <details className="model-budget-advanced">
         <summary>{t("models.advanced")}</summary>
         <Input

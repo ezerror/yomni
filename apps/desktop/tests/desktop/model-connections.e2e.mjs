@@ -193,20 +193,19 @@ try {
     .getByRole("button", { name: "编辑模型", exact: true })
     .first()
     .click();
-  const edit = page.getByRole("dialog", { name: "编辑模型", exact: true });
+  const edit = page.getByRole("region", { name: "编辑模型", exact: true });
   await expect(edit).toBeVisible();
-  assert.equal(
-    await edit
-      .getByRole("button", { name: "应用", exact: true })
-      .evaluate(
-        (el) => getComputedStyle(el).backgroundColor === "rgba(0, 0, 0, 0)",
-      ),
-    false,
-  );
+  await expect(
+    page.getByRole("dialog", { name: "编辑模型", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    edit.getByRole("button", { name: "应用", exact: true }),
+  ).toHaveCount(0);
   await capture("model-edit-light");
   const alias = edit.getByRole("textbox", { name: /显示名称|Display name/ });
   await alias.fill("DeepSeek · 工作");
-  await edit.getByRole("button", { name: "应用", exact: true }).click();
+  await edit.getByLabel("最大输出 token", { exact: true }).fill("16384");
+  await edit.getByRole("button", { name: "收起", exact: true }).click();
   await page
     .locator(".model-connection-list")
     .getByRole("button", { name: /Ollama/ })
@@ -226,6 +225,11 @@ try {
           ?.modelConfigurations?.["deepseek-chat"]?.alias,
     )
     .toBe("DeepSeek · 工作");
+  assert.equal(
+    (await call("profiles", "list")).find((item) => item.id === api.id)
+      ?.modelBudgets?.["deepseek-chat"]?.maxOutputTokens,
+    16384,
+  );
   report.checks.push(
     "Model edit applies alias and budgets; dirty navigation prompts; save persists through public model service",
   );
@@ -363,9 +367,22 @@ try {
   await expect(compact).toBeVisible();
   await capture("reasoning-dark");
   const reasoning = compact.getByRole("slider");
+  const originalColor = await reasoning.evaluate(
+    (el) =>
+      getComputedStyle(el.querySelector(".yomni-effort-fill")).backgroundColor,
+  );
   await reasoning.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(reasoning).toHaveAttribute("aria-valuetext", "中");
+  await expect
+    .poll(() =>
+      reasoning.evaluate(
+        (el) =>
+          getComputedStyle(el.querySelector(".yomni-effort-fill"))
+            .backgroundColor,
+      ),
+    )
+    .not.toBe(originalColor);
   await expect(
     compact.getByRole("button", { name: "快速模式", exact: true }),
   ).toHaveCount(0);
@@ -373,15 +390,71 @@ try {
     .getByRole("button", { name: "恢复默认思考强度", exact: true })
     .click();
   await expect(reasoning).toHaveAttribute("aria-valuetext", "高");
+  const bounds = await reasoning.boundingBox();
+  await page.mouse.move(
+    bounds.x + bounds.width - 8,
+    bounds.y + bounds.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 8, bounds.y + bounds.height / 2, {
+    steps: 8,
+  });
+  await expect(reasoning).toHaveAttribute("data-dragging", "true");
+  await page.mouse.up();
+  await expect(reasoning).toHaveAttribute("aria-valuetext", "低");
+  await capture("reasoning-low-dark");
+  await reasoning.press("End");
+  await expect(reasoning).toHaveAttribute("aria-valuetext", "高");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.ok(
+    parseFloat(
+      await reasoning
+        .locator(".yomni-effort-fill")
+        .evaluate((el) => getComputedStyle(el).transitionDuration),
+    ) <= 0.001,
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(page.locator(".yomni-model-runtime-rows")).toHaveCount(0);
+  const engineTrigger = compact.getByRole("button", {
+    name: "运行引擎",
+    exact: true,
+  });
+  await engineTrigger.click();
+  const engines = page.getByRole("menu", { name: "运行引擎", exact: true });
+  await expect(engines.getByRole("menuitemradio")).toHaveCount(2);
+  await expect(engines).not.toContainText("默认");
+  await expect(engines.locator('[data-logo-background="yomni"]')).toHaveCount(
+    1,
+  );
+  await expect(engines.locator(".yomni-engine-pi")).toHaveCount(1);
+  await capture("engine-menu-dark");
+  await engines.getByRole("menuitemradio", { name: "Pi", exact: true }).click();
+  await expect(engineTrigger.locator(".yomni-engine-pi")).toHaveCount(1);
+  await engineTrigger.click();
+  await expect(
+    engines.getByRole("menuitemradio", { name: "Pi", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  await engines
+    .getByRole("menuitemradio", { name: "Yomni", exact: true })
+    .click();
+  await expect(
+    engineTrigger.locator('[data-logo-background="yomni"]'),
+  ).toHaveCount(1);
+  await capture("reasoning-engines-dark");
   await compact.getByRole("button", { name: "更换模型", exact: true }).click();
   await expect(page.locator(".yomni-model-picker-v2")).toBeVisible();
   await expect(page.locator(".yomni-model-choice-capabilities")).toHaveCount(0);
-  const engine = page
-    .locator(".yomni-model-picker-v2")
-    .getByRole("combobox", { name: "运行引擎", exact: true });
-  await expect(engine).toContainText("默认");
-  await engine.click();
-  await page.getByRole("option", { name: "默认", exact: true }).click();
+  const picker = page.locator(".yomni-model-picker-v2");
+  await expect(picker.getByRole("combobox")).toHaveCount(0);
+  await picker
+    .getByRole("navigation")
+    .getByRole("button", { name: "Ollama", exact: true })
+    .click();
+  await expect(picker.locator(".picker-model")).toHaveCount(2);
+  await picker.getByRole("textbox", { name: /搜索模型/ }).fill("DeepSeek");
+  await expect(picker.locator(".picker-model")).toHaveCount(2);
+  await picker.getByRole("textbox", { name: /搜索模型/ }).fill("");
+  await picker.getByRole("button", { name: "全部模型", exact: true }).click();
   await capture("model-picker-dark");
   await page.locator(".yomni-model-picker-v2").focus();
   await page.keyboard.press("ArrowDown");
@@ -419,14 +492,14 @@ try {
       timeout: 45000,
     });
     await resizeNativeWorkbench(app, page, 1320, 900);
-    await page.evaluate(() =>
-      window.dispatchEvent(new CustomEvent("yomni.open-settings")),
-    );
+    await page.locator(".composer .yomni-model-trigger").click();
     await page
-      .locator(".settings-nav")
-      .getByRole("button", { name: "模型", exact: true })
+      .locator(".yomni-model-selector-card")
+      .getByRole("button", { name: "运行引擎", exact: true })
       .click();
-    await expect(page.locator(".model-connections-v2")).toBeVisible();
+    await expect(
+      page.getByRole("menu", { name: "运行引擎", exact: true }),
+    ).toBeVisible();
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find((item) =>
         item.webContents.getURL().startsWith("yomni-application:"),

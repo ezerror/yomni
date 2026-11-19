@@ -1,9 +1,7 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@yomni/ui/primitives";
 import { ModelButton as Button } from "@yomni/ui/model-controls";
 import { ModelManagementRow } from "@yomni/ui/model-controls";
-import { Dialog } from "@yomni/ui/dialog";
 import type { CatalogModel } from "@yomni/contracts";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { ModelBudgetFields } from "./ModelBudgetFields";
@@ -48,6 +46,7 @@ export function ServiceModelRow({
         enabled={enabled}
         onEnabledChange={onToggle}
         onEdit={onExpand}
+        expanded={expanded}
         editLabel={zh ? "编辑模型" : "Edit model"}
         metadata={
           <>
@@ -92,54 +91,23 @@ function ModelEditor({
 }: Omit<Props, "expanded" | "enabled" | "onToggle">) {
   const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
-  const [configuration, setConfiguration] = useState(
-    editor.form.modelConfigurations[id] ?? {},
-  );
-  const [budgets, setBudgets] = useState(editor.form.modelBudgets);
+  const configuration = editor.form.modelConfigurations[id] ?? {};
+  const setConfiguration = (value: typeof configuration) =>
+    editor.update("modelConfigurations", {
+      ...editor.form.modelConfigurations,
+      [id]: value,
+    });
   return (
-    <Dialog
-      open
-      size="form"
-      className="model-edit-dialog-v2"
-      title={zh ? "编辑模型" : "Edit model"}
-      onOpenChange={(open) => {
-        if (!open) onExpand();
+    <section
+      className="model-edit-inline"
+      aria-label={zh ? "编辑模型" : "Edit model"}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onExpand();
+        }
       }}
-      footerStart={
-        <Button
-          variant="quiet"
-          onClick={() => {
-            setConfiguration({});
-            const next = { ...budgets };
-            delete next[id];
-            setBudgets(next);
-          }}
-        >
-          {t("models.resetOverrides")}
-        </Button>
-      }
-      footer={
-        <>
-          <Button variant="quiet" onClick={onExpand}>
-            {t("settings.cancel")}
-          </Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              editor.update("modelConfigurations", {
-                ...editor.form.modelConfigurations,
-                [id]: configuration,
-              });
-              editor.update("modelBudgets", budgets);
-              onExpand();
-            }}
-          >
-            {zh ? "应用" : "Apply"}
-          </Button>
-        </>
-      }
     >
-      <Input label="Model ID" value={id} readOnly />
       {editor.form.purpose === "embedding" ? (
         <Input
           label={t("models.alias")}
@@ -155,13 +123,25 @@ function ModelEditor({
             onChange={setConfiguration}
           />
           <ModelBudgetFields
-            form={{ ...editor.form, modelBudgets: budgets }}
+            form={editor.form}
             model={id}
-            onChange={setBudgets}
+            onChange={(value) => editor.update("modelBudgets", value)}
           />
         </>
       )}
       <div className="model-edit-utilities">
+        <Button
+          variant="quiet"
+          size="small"
+          onClick={() => {
+            setConfiguration({});
+            const next = { ...editor.form.modelBudgets };
+            delete next[id];
+            editor.update("modelBudgets", next);
+          }}
+        >
+          {t("models.resetOverrides")}
+        </Button>
         <Button
           variant="quiet"
           disabled={editor.busy}
@@ -172,7 +152,10 @@ function ModelEditor({
         <Button variant="quiet" onClick={onRemove}>
           {t("models.remove", { model: id })}
         </Button>
+        <Button variant="quiet" size="small" onClick={onExpand}>
+          {zh ? "收起" : "Collapse"}
+        </Button>
       </div>
-    </Dialog>
+    </section>
   );
 }

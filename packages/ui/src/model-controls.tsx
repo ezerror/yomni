@@ -78,6 +78,7 @@ export function ModelManagementRow({
   onEdit,
   editLabel,
   disabled,
+  expanded,
 }: {
   id: string;
   name: string;
@@ -88,6 +89,7 @@ export function ModelManagementRow({
   onEdit?: (() => void) | undefined;
   editLabel?: string | undefined;
   disabled?: boolean | undefined;
+  expanded?: boolean | undefined;
 }) {
   return (
     <div className="yomni-model-management-row" data-model-id={id}>
@@ -95,6 +97,7 @@ export function ModelManagementRow({
       <button
         type="button"
         className="yomni-model-card-title"
+        aria-expanded={expanded}
         onClick={onEdit}
         disabled={disabled || !onEdit}
       >
@@ -113,6 +116,7 @@ export function ModelManagementRow({
           variant="quiet"
           size="icon"
           aria-label={editLabel ?? name}
+          aria-expanded={expanded}
           disabled={disabled}
           onClick={onEdit}
         >

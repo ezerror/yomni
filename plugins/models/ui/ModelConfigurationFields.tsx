@@ -68,37 +68,45 @@ export function ModelConfigurationFields({
         />
       </div>
       <section className="model-parameter-section">
-        <h4 className="model-fields-title">{t("models.reasoningLevels")}</h4>
-        <div className="model-reasoning-levels">
-          {(known ?? REASONING_EFFORTS).map((level) => (
-            <Button
-              key={level}
-              variant="outline"
-              size="small"
-              aria-pressed={levels.includes(level)}
-              disabled={
-                known !== undefined ||
-                (levels.includes(level) && levels.length === 1)
-              }
-              onClick={() => {
-                const reasoningEfforts = levels.includes(level)
-                  ? levels.filter((item) => item !== level)
-                  : [...levels, level];
-                onChange({
-                  ...value,
-                  reasoningEfforts,
-                  defaultReasoningEffort: reasoningEfforts.includes(
-                    defaultLevel!,
-                  )
-                    ? defaultLevel!
-                    : reasoningEfforts[0]!,
-                });
-              }}
+        {known === undefined && (
+          <details className="model-supported-levels">
+            <summary>{t("models.reasoningLevels")}</summary>
+            <div
+              className="model-reasoning-levels"
+              role="group"
+              aria-label={t("models.reasoningLevels")}
             >
-              {t(`model.reasoning.${level}`)}
-            </Button>
-          ))}
-        </div>
+              {(known ?? REASONING_EFFORTS).map((level) => (
+                <Button
+                  key={level}
+                  variant="outline"
+                  size="small"
+                  aria-pressed={levels.includes(level)}
+                  disabled={
+                    known !== undefined ||
+                    (levels.includes(level) && levels.length === 1)
+                  }
+                  onClick={() => {
+                    const reasoningEfforts = levels.includes(level)
+                      ? levels.filter((item) => item !== level)
+                      : [...levels, level];
+                    onChange({
+                      ...value,
+                      reasoningEfforts,
+                      defaultReasoningEffort: reasoningEfforts.includes(
+                        defaultLevel!,
+                      )
+                        ? defaultLevel!
+                        : reasoningEfforts[0]!,
+                    });
+                  }}
+                >
+                  {t(`model.reasoning.${level}`)}
+                </Button>
+              ))}
+            </div>
+          </details>
+        )}
         <h4 className="model-fields-title">
           {label("默认思考强度", "Default reasoning effort")}
         </h4>
