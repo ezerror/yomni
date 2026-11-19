@@ -5,7 +5,7 @@ import {
   modelDefaultEffort,
   modelPickerCapabilities,
 } from "@yomni/model-catalog";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   AgentModel,
@@ -40,6 +40,17 @@ export function ModelMenu({
   );
   const profile = profiles.find((item) => item.id === selection.profileId);
   const isCli = profile?.connection?.kind === "agent";
+  const initialHarness = profile?.harnesses?.[0]?.id;
+  useEffect(() => {
+    if (profile && !isCli && !selection.harness && initialHarness)
+      onChange({ ...selection, harness: initialHarness });
+  }, [
+    selection.profileId,
+    selection.model,
+    selection.harness,
+    initialHarness,
+    isCli,
+  ]);
   const nativeModel = nativeCache[`${selection.profileId}/${selection.model}`];
   const currentCapabilities = modelPickerCapabilities(
     profile,
@@ -110,7 +121,7 @@ export function ModelMenu({
               label: item.name,
             }))
       }
-      harnessValue={isCli ? "" : (selection.harness ?? "")}
+      harnessValue={isCli ? "" : (selection.harness ?? initialHarness ?? "")}
       onHarnessChange={
         isCli
           ? undefined

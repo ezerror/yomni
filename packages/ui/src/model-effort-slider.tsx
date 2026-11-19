@@ -48,7 +48,7 @@ export function ModelEffortSlider({
       0,
       Math.min(
         last,
-        ((event.clientX - rect.left - 8) / Math.max(1, rect.width - 16)) * last,
+        ((event.clientX - rect.left - 12) / Math.max(1, rect.width - 24)) * last,
       ),
     );
   };

@@ -545,7 +545,29 @@ describe("model account owner", () => {
       "https://fixture.invalid/login",
       "https://fixture.invalid/login",
     ]);
-    expect(await f.client.usage(first)).toMatchObject({ state: "unsupported", windows: [] });
+    expect(await f.client.usage(first)).toMatchObject({
+      state: "unsupported",
+      windows: [],
+    });
+    await f.client.configure(
+      first,
+      "fixture-model",
+      { alias: "Edited model", defaultReasoningEffort: "low" },
+      { maxOutputTokens: 512 },
+    );
+    expect((await f.client.profiles())[0]).toMatchObject({
+      modelConfigurations: {
+        "fixture-model": {
+          alias: "Edited model",
+          defaultReasoningEffort: "low",
+        },
+      },
+      modelBudgets: { "fixture-model": { maxOutputTokens: 512 } },
+    });
+    expect(
+      (await f.client.profiles())[1]?.modelConfigurations?.["fixture-model"]
+        ?.alias,
+    ).toBeUndefined();
     await f.client.rename(first, "Renamed");
     expect((await f.client.profiles())[0]?.name).toBe("Renamed");
     await f.client.remove(first);

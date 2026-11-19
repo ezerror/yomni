@@ -233,6 +233,29 @@ try {
   report.checks.push(
     "Model edit applies alias and budgets; dirty navigation prompts; save persists through public model service",
   );
+  await page
+    .locator(".model-connection-list")
+    .getByRole("button", { name: /ChatGPT/ })
+    .click();
+  await page.getByRole("button", { name: "编辑模型", exact: true }).click();
+  const accountEdit = page.getByRole("region", {
+    name: "编辑订阅模型",
+    exact: true,
+  });
+  await accountEdit
+    .getByLabel("显示名称", { exact: true })
+    .fill("My subscription model");
+  await accountEdit.getByLabel("最大输出 token", { exact: true }).fill("16000");
+  await accountEdit.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(accountEdit).toHaveCount(0);
+  await expect(page.locator(".model-connection-detail")).toContainText(
+    "My subscription model",
+  );
+  await capture("account-model-edited-light");
+  await page
+    .locator(".model-connection-list")
+    .getByRole("button", { name: /DeepSeek/ })
+    .click();
   await page.getByRole("button", { name: "添加连接", exact: true }).click();
   const directory = page.getByRole("dialog", { name: "添加连接", exact: true });
   await expect(directory).toContainText("DeepSeek");
@@ -443,6 +466,7 @@ try {
   await capture("reasoning-engines-dark");
   await compact.getByRole("button", { name: "更换模型", exact: true }).click();
   await expect(page.locator(".yomni-model-picker-v2")).toBeVisible();
+  await expect(page.locator(".yomni-model-card-model")).toHaveCount(0);
   await expect(page.locator(".yomni-model-choice-capabilities")).toHaveCount(0);
   const picker = page.locator(".yomni-model-picker-v2");
   await expect(picker.getByRole("combobox")).toHaveCount(0);
@@ -456,7 +480,7 @@ try {
   await picker.getByRole("textbox", { name: /搜索模型/ }).fill("");
   await picker.getByRole("button", { name: "全部模型", exact: true }).click();
   await capture("model-picker-dark");
-  await page.locator(".yomni-model-picker-v2").focus();
+  await page.locator(".yomni-model-picker-view").focus();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page.locator(".yomni-model-picker-v2")).toHaveCount(0);

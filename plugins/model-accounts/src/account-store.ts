@@ -61,7 +61,7 @@ export class AccountStore {
   async update(
     id: string,
     patch: Partial<
-      Pick<StoredAccount, "models" | "selectedModelIds" | "enabled" | "label">
+      Pick<StoredAccount, "models" | "selectedModelIds" | "enabled" | "label" | "modelConfigurations" | "modelBudgets">
     >,
   ): Promise<VendorAccount> {
     return this.mutate(async (rows) => {

@@ -35,7 +35,16 @@ export function accountIdentity(
   const profile = record(info["https://api.openai.com/profile"]);
   const identity = text(info.email) ?? text(profile.email);
   const plan = text(auth.chatgpt_plan_type);
-  return { ...(identity ? { identity } : {}), ...(plan ? { plan } : {}) };
+  const picture = text(info.picture) ?? text(profile.picture);
+  let avatarUrl: string | undefined;
+  try {
+    if (picture && new URL(picture).protocol === "https:") avatarUrl = picture;
+  } catch {}
+  return {
+    ...(identity ? { identity } : {}),
+    ...(plan ? { plan } : {}),
+    ...(avatarUrl ? { avatarUrl } : {}),
+  };
 }
 
 /** Provider endpoints belong to the authenticated provider adapter, never to renderer-supplied URLs. */

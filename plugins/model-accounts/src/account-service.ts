@@ -252,6 +252,7 @@ export class AccountService {
             ...(model.maxTokens > 0
               ? { maxOutputTokens: model.maxTokens }
               : {}),
+            ...account.modelBudgets?.[model.id],
           },
         ]),
       ),
@@ -263,6 +264,7 @@ export class AccountService {
             ...(model.supportsImages === undefined
               ? {}
               : { supportsImages: model.supportsImages }),
+            ...account.modelConfigurations?.[model.id],
           },
         ]),
       ),
@@ -367,6 +369,27 @@ export class AccountService {
       });
     this.usageReads.set(accountId, reading);
     return reading;
+  }
+  async configure(
+    accountId: string,
+    modelId: string,
+    configuration: import("@yomni/contracts").ModelConfiguration,
+    budget: import("@yomni/contracts").ModelRuntimeBudget,
+  ) {
+    const account = (await this.store.list()).find(
+      (item) => item.id === accountId,
+    );
+    if (!account?.models.some((model) => model.id === modelId))
+      throw new Error("Model unavailable");
+    const result = await this.store.update(accountId, {
+      modelConfigurations: {
+        ...account.modelConfigurations,
+        [modelId]: configuration,
+      },
+      modelBudgets: { ...account.modelBudgets, [modelId]: budget },
+    });
+    this.changed();
+    return result;
   }
   async refresh(
     accountId: string,

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { AccountModelEditor } from "./AccountModelEditor";
 import { useTranslation } from "react-i18next";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type {
@@ -564,6 +565,7 @@ function ManagedDetails({
   const zh = i18n.language.startsWith("zh");
   const [name, setName] = useState(row.name);
   const [tab, setTab] = useState("models");
+  const [editingModel, setEditingModel] = useState("");
   const [accountStatus, setAccountStatus] = useState<
     ModelAccountStatus | undefined
   >(
@@ -678,35 +680,68 @@ function ManagedDetails({
             </Button>
           </header>
           {models.map((model) => (
-            <ModelManagementRow
-              key={model.id}
-              id={model.id}
-              name={model.name}
-              icon={<ModelBrandIcon model={model.id} size={18} />}
-              enabled={enabled.includes(model.id)}
-              disabled={busy}
-              metadata={
-                model.contextWindow
-                  ? new Intl.NumberFormat("en", {
-                      notation: "compact",
-                      maximumFractionDigits: 1,
-                    }).format(model.contextWindow)
-                  : undefined
-              }
-              onEnabledChange={(checked) =>
-                void onPerform(() => {
-                  const ids = checked
-                    ? [...enabled, model.id]
-                    : enabled.filter((id) => id !== model.id);
-                  return row.kind === "account"
-                    ? services.accounts.setModels(row.account.id, ids)
-                    : services.connections.save({
-                        ...row.connection,
-                        models: ids,
-                      });
-                })
-              }
-            />
+            <div key={model.id}>
+              <ModelManagementRow
+                key={model.id}
+                id={model.id}
+                name={
+                  account?.modelConfigurations?.[model.id]?.alias || model.name
+                }
+                onEdit={
+                  account
+                    ? () =>
+                        setEditingModel(
+                          editingModel === model.id ? "" : model.id,
+                        )
+                    : undefined
+                }
+                editLabel={zh ? "编辑模型" : "Edit model"}
+                expanded={editingModel === model.id}
+                icon={<ModelBrandIcon model={model.id} size={18} />}
+                enabled={enabled.includes(model.id)}
+                disabled={busy}
+                metadata={
+                  model.contextWindow
+                    ? new Intl.NumberFormat("en", {
+                        notation: "compact",
+                        maximumFractionDigits: 1,
+                      }).format(model.contextWindow)
+                    : undefined
+                }
+                onEnabledChange={(checked) =>
+                  void onPerform(() => {
+                    const ids = checked
+                      ? [...enabled, model.id]
+                      : enabled.filter((id) => id !== model.id);
+                    return row.kind === "account"
+                      ? services.accounts.setModels(row.account.id, ids)
+                      : services.connections.save({
+                          ...row.connection,
+                          models: ids,
+                        });
+                  })
+                }
+              />
+              {account && editingModel === model.id && (
+                <AccountModelEditor
+                  account={account}
+                  model={account.models.find((item) => item.id === model.id)!}
+                  busy={busy}
+                  onClose={() => setEditingModel("")}
+                  onSave={async (configuration, budget) => {
+                    await onPerform(async () => {
+                      await services.accounts.configure(
+                        account.id,
+                        model.id,
+                        configuration,
+                        budget,
+                      );
+                      setEditingModel("");
+                    });
+                  }}
+                />
+              )}
+            </div>
           ))}
         </section>
       )}

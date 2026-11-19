@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ModelAccountStatus, ModelQuotaWindow } from "@yomni/contracts";
-import { UserRound, RefreshCw } from "./icons.js";
+import { RefreshCw } from "./icons.js";
 import { ModelButton } from "./model-controls.js";
 import { Tooltip } from "./tooltip.js";
 
@@ -113,7 +113,17 @@ export function AccountUsage({
       aria-label={zh ? "订阅账户" : "Subscription account"}
     >
       <header>
-        <UserRound size={17} />
+        {status?.avatarUrl && (
+          <img
+            className="yomni-account-avatar"
+            src={status.avatarUrl}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
+        )}
         <div className="yomni-account-identity">
           <strong>
             {status?.identity ??

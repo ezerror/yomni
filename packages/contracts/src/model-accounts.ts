@@ -33,6 +33,12 @@ export interface VendorLoginStatus {
 }
 
 export interface VendorAccount {
+  readonly modelConfigurations?: Readonly<
+    Record<string, import("./model-configuration").ModelConfiguration>
+  >;
+  readonly modelBudgets?: Readonly<
+    Record<string, import("./model-profiles").ModelRuntimeBudget>
+  >;
   readonly status?: import("./model-account-status").ModelAccountStatus;
   readonly id: string;
   readonly vendorId: string;

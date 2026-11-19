@@ -235,6 +235,55 @@ export const activate: PluginModule["activate"] = async (host) => {
           remove: write(async (input) =>
             accounts.remove(target.parse(input).accountId),
           ),
+          configure: write(async (input) => {
+            const level = z.enum([
+              "none",
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              "default",
+            ]);
+            const value = z
+              .object({
+                accountId: id,
+                modelId: id,
+                configuration: z
+                  .object({
+                    alias: z.string().max(100).optional(),
+                    supportsImages: z.boolean().optional(),
+                    reasoningEfforts: z.array(level).min(1).max(8).optional(),
+                    defaultReasoningEffort: level.optional(),
+                  })
+                  .strict(),
+                budget: z
+                  .object({
+                    contextWindowTokens: z
+                      .number()
+                      .int()
+                      .min(16000)
+                      .max(2000000)
+                      .optional(),
+                    maxOutputTokens: z
+                      .number()
+                      .int()
+                      .min(1)
+                      .max(2000000)
+                      .optional(),
+                  })
+                  .strict(),
+              })
+              .strict()
+              .parse(input);
+            return accounts.configure(
+              value.accountId,
+              value.modelId,
+              value.configuration as import("@yomni/contracts").ModelConfiguration,
+              value.budget as import("@yomni/contracts").ModelRuntimeBudget,
+            );
+          }),
           refresh: {
             ...write(async (input, context) =>
               accounts.refresh(target.parse(input).accountId, context.signal),

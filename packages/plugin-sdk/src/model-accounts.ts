@@ -16,6 +16,19 @@ export interface ModelAccountsClientPorts {
 
 /** Public account operations never expose tokens or encrypted credential records. */
 export class ModelAccountsClient {
+  configure(
+    accountId: string,
+    modelId: string,
+    configuration: import("@yomni/contracts").ModelConfiguration,
+    budget: import("@yomni/contracts").ModelRuntimeBudget,
+  ) {
+    return this.ports.operations.call("configure", {
+      accountId,
+      modelId,
+      configuration,
+      budget,
+    }) as Promise<VendorAccount>;
+  }
   constructor(private readonly ports: ModelAccountsClientPorts) {}
   usage(
     accountId: string,

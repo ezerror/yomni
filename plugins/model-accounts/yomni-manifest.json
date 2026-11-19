@@ -537,6 +537,33 @@
               "description": "读取账户身份、套餐及额度"
             }
           }
+        },
+        {
+          "id": "yomni.model-accounts.api.account-operations.configure",
+          "title": "Edit account model",
+          "description": "Edit account model configuration",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.account-operations",
+            "operation": "configure"
+          },
+          "locales": {
+            "zh": {
+              "title": "编辑账户模型",
+              "description": "修改模型配置"
+            }
+          }
         }
       ]
     }

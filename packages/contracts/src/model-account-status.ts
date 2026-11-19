@@ -6,6 +6,7 @@ export interface ModelQuotaWindow {
   resetsAt?: number;
 }
 export interface ModelAccountStatus {
+  avatarUrl?: string;
   identity?: string;
   product?: string;
   plan?: string;
