@@ -18,13 +18,14 @@ import {
   type AnimationState,
 } from "./import.ts";
 
-export type PetMetadata = Omit<ImportedPet, "bytes" | "animations" | "stills" | "lookFrames" | "lookStills"> & {
+export type PetMetadata = Omit<ImportedPet, "bytes" | "animations" | "stills" | "lookFrames" | "lookStills" | "lookReturns"> & {
   id: string;
   createdAt: string;
   animationStates?: AnimationState[];
   stillStates?: AnimationState[];
   lookFrameCount?: number;
   lookStillCount?: number;
+  lookReturnCount?: number;
   builtin?: boolean;
   builtinDigest?: string;
 };
@@ -79,6 +80,7 @@ export class PetStore {
       throw new Error("宠物状态动画记录损坏");
     if (data.lookFrameCount !== undefined && data.lookFrameCount !== 16) throw new Error("追视动画记录损坏");
     if (data.lookStillCount !== undefined && (data.lookStillCount !== 16 || data.lookFrameCount !== 16)) throw new Error("追视静帧记录损坏");
+    if (data.lookReturnCount !== undefined && (data.lookReturnCount !== 16 || data.lookFrameCount !== 16)) throw new Error("追视回正记录损坏");
     return data;
   }
 
@@ -97,6 +99,7 @@ export class PetStore {
         stillStates: Object.keys(pet.stills ?? {}) as AnimationState[],
         ...(pet.lookFrames ? { lookFrameCount: pet.lookFrames.length } : {}),
         ...(pet.lookStills ? { lookStillCount: pet.lookStills.length } : {}),
+        ...(pet.lookReturns ? { lookReturnCount: pet.lookReturns.length } : {}),
         ...(pet.tracking ? { tracking: pet.tracking } : {}),
       } : {}),
       createdAt: new Date().toISOString(),
@@ -115,6 +118,8 @@ export class PetStore {
         await writeFile(path.join(staging, `look-${index}`), bytes);
       for (const [index, bytes] of (pet.lookStills ?? []).entries())
         await writeFile(path.join(staging, `look-still-${index}`), bytes);
+      for (const [index, bytes] of (pet.lookReturns ?? []).entries())
+        await writeFile(path.join(staging, `look-return-${index}`), bytes);
       await writeFile(
         path.join(staging, "metadata.json"),
         JSON.stringify(metadata, null, 2),
@@ -201,7 +206,7 @@ export class PetStore {
     }
   }
 
-  async get(id: string): Promise<PetMetadata & { bytes: Buffer; animations?: Partial<Record<AnimationState, Buffer>>; stills?: Partial<Record<AnimationState, Buffer>>; lookFrames?: Buffer[]; lookStills?: Buffer[] }> {
+  async get(id: string): Promise<PetMetadata & ImportedPet> {
     const metadata = await this.metadata(id);
     const animations: Partial<Record<AnimationState, Buffer>> = {};
     const stills: Partial<Record<AnimationState, Buffer>> = {};
@@ -211,9 +216,10 @@ export class PetStore {
       stills[state] = await readBounded(path.join(this.directory(id), `still-${state}`), 20 * 1024 * 1024);
     const lookFrames = metadata.lookFrameCount === 16 ? await Promise.all(Array.from({ length: 16 }, (_, index) => readBounded(path.join(this.directory(id), `look-${index}`), 20 * 1024 * 1024))) : undefined;
     const lookStills = metadata.lookStillCount === 16 ? await Promise.all(Array.from({ length: 16 }, (_, index) => readBounded(path.join(this.directory(id), `look-still-${index}`), 20 * 1024 * 1024))) : undefined;
+    const lookReturns = metadata.lookReturnCount === 16 ? await Promise.all(Array.from({ length: 16 }, (_, index) => readBounded(path.join(this.directory(id), `look-return-${index}`), 20 * 1024 * 1024))) : undefined;
     return {
       ...metadata,
-      ...(metadata.version === 3 ? { animations, stills, lookFrames, lookStills } : {}),
+      ...(metadata.version === 3 ? { animations, stills, lookFrames, lookStills, lookReturns } : {}),
       bytes: await readBounded(
         path.join(this.directory(id), "sprite"),
         20 * 1024 * 1024,

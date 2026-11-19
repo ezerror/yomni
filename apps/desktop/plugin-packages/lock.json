@@ -776,20 +776,20 @@
       }
     },
     {
+      "sha256": "6a8a2f2daa403bf33f715d15a490ebe0f7e6ec2de33e34cd37f63dfc0f5ea876",
+      "generation": "66df36dcb9ea4f54be69b39fe95013a9ae285dc02c90a5a54b990fc5622e8ecf",
       "id": "yomni.pets",
       "version": "0.3.6",
-      "directory": "pets",
-      "package": "yomni.pets-0.3.6-win32-x64-149-9af4bec0620a.yomni.tgz",
+      "package": "yomni.pets-0.3.6-win32-x64-149-66df36dcb9ea.yomni.tgz",
       "packageName": "@yomni/plugin-pets",
-      "sha256": "b7b6e35bba8cc15e4ec2c26262a426cbf298084979958557eeb966dae89fe231",
-      "generation": "9af4bec0620aa3e963ef52d0211efaac7f16a2690bcad533d538377f1ef621e9",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "pets",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/pets",
-        "commit": "277bb6940afde5588b79496939626e1b0097ce4f",
+        "commit": "ac5d8ab568626168a70dc30f5f88871b0d75002a",
         "dirty": true
       }
     },

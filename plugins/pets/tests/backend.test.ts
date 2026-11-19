@@ -143,8 +143,12 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
     "failed",
     "idle",
     "jumping",
+    "lookLeft",
+    "lookRight",
     "review",
     "running",
+    "runningLeft",
+    "runningRight",
     "waiting",
     "waving",
   ]);
@@ -152,6 +156,10 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
     assert.match(entry.animatedSrc, /^data:image\/webp;base64,/);
     assert.match(entry.stillSrc, /^data:image\/webp;base64,/);
   }
+  assert.equal(received.lookFrameSet.length, 16);
+  assert.equal(received.lookStillFrameSet.length, 16);
+  assert.equal(received.lookReturnFrameSet.length, 16);
+  assert.equal(received.tracking.idleReturnMs, 1800);
   await act("hide");
   // Drain deferred restoration before removing this isolated store.
   await new Promise((resolve) => setTimeout(resolve, 5));

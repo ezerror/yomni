@@ -93,19 +93,28 @@ test("state animation manifest imports, persists and rejects escaped assets", as
   const pack = path.join(root, "animated");
   await mkdir(pack);
   await writeFile(path.join(pack, "idle.webp"), animationWebp());
-  await writeFile(path.join(pack, "pet.json"), JSON.stringify({
-    displayName: "Yomni",
-    animationSet: { idle: { animated: "idle.webp" } },
-  }));
+  await writeFile(
+    path.join(pack, "pet.json"),
+    JSON.stringify({
+      displayName: "Yomni",
+      animationSet: { idle: { animated: "idle.webp" } },
+    }),
+  );
   const imported = await importPet(pack);
   assert.equal(imported.version, 3);
   assert.deepEqual(Object.keys(imported.animations ?? {}), ["idle"]);
   const store = new PetStore(path.join(root, "store"));
   const saved = await store.import(pack);
-  assert.deepEqual((await store.get(saved.id)).animations?.idle, animationWebp());
-  await writeFile(path.join(pack, "pet.json"), JSON.stringify({
-    animationSet: { idle: { animated: "../outside.webp" } },
-  }));
+  assert.deepEqual(
+    (await store.get(saved.id)).animations?.idle,
+    animationWebp(),
+  );
+  await writeFile(
+    path.join(pack, "pet.json"),
+    JSON.stringify({
+      animationSet: { idle: { animated: "../outside.webp" } },
+    }),
+  );
   await assert.rejects(importPet(pack), /目录/);
 });
 
@@ -113,22 +122,100 @@ test("complete Qoder-style action pack retains directional animations and tracki
   const root = await fixture(t);
   const pack = path.join(root, "complete");
   await mkdir(pack);
-  for (const name of ["idle", "running-left", "running-right", "look-left", "look-right", ...Array.from({ length: 16 }, (_, index) => `look${index}`)])
+  for (const name of [
+    "idle",
+    "running-left",
+    "running-right",
+    "look-left",
+    "look-right",
+    ...Array.from({ length: 16 }, (_, index) => `look${index}`),
+  ])
     await writeFile(path.join(pack, `${name}.webp`), animationWebp());
-  await writeFile(path.join(pack, "pet.json"), JSON.stringify({
-    displayName: "Complete",
-    animationSet: Object.fromEntries(["idle", "running-left", "running-right", "look-left", "look-right"].map((name) => [name, { animated: `${name}.webp` }])),
-    lookFrameSet: Array.from({ length: 16 }, (_, index) => `look${index}.webp`),
-    tracking: { sampleMs: 80, nearRadiusPx: 24, relativeRadius: 0.1, farAxisPx: null },
-  }));
+  await writeFile(
+    path.join(pack, "pet.json"),
+    JSON.stringify({
+      displayName: "Complete",
+      animationSet: Object.fromEntries(
+        [
+          "idle",
+          "running-left",
+          "running-right",
+          "look-left",
+          "look-right",
+        ].map((name) => [name, { animated: `${name}.webp` }]),
+      ),
+      lookFrameSet: Array.from(
+        { length: 16 },
+        (_, index) => `look${index}.webp`,
+      ),
+      tracking: {
+        sampleMs: 80,
+        nearRadiusPx: 24,
+        relativeRadius: 0.1,
+        farAxisPx: null,
+      },
+    }),
+  );
   const store = new PetStore(path.join(root, "store"));
   const saved = await store.import(pack);
   const restored = await store.get(saved.id);
-  assert.deepEqual(saved.animationStates, ["idle", "runningLeft", "runningRight", "lookLeft", "lookRight"]);
+  assert.deepEqual(saved.animationStates, [
+    "idle",
+    "runningLeft",
+    "runningRight",
+    "lookLeft",
+    "lookRight",
+  ]);
   assert.equal(restored.lookFrames?.length, 16);
-  assert.equal(restored.lookFrames?.[15]?.toString("hex"), animationWebp().toString("hex"));
+  assert.equal(
+    restored.lookFrames?.[15]?.toString("hex"),
+    animationWebp().toString("hex"),
+  );
   assert.equal(restored.tracking?.farAxisPx, null);
 });
+test("gaze returns and timing survive import and persistence, with incomplete return sets rejected", async (t) => {
+  const root = await fixture(t);
+  const pack = path.join(root, "returns");
+  await mkdir(pack);
+  await writeFile(path.join(pack, "pose.webp"), animationWebp());
+  const manifest = {
+    displayName: "Returning pet",
+    animationSet: { idle: { animated: "pose.webp" } },
+    lookFrameSet: Array(16).fill("pose.webp"),
+    lookReturnFrameSet: Array(16).fill("pose.webp"),
+    tracking: { idleReturnMs: 1800, returnDurationMs: 996 },
+  };
+  const file = path.join(pack, "pet.json");
+  await writeFile(file, JSON.stringify(manifest));
+  const store = new PetStore(path.join(root, "store"));
+  const installed = await store.import(pack);
+  const restored = await new PetStore(store.root).get(installed.id);
+  assert.equal(restored.lookReturns?.length, 16);
+  assert.deepEqual(restored.lookReturns?.[15], animationWebp());
+  assert.equal(restored.tracking?.idleReturnMs, 1800);
+  assert.equal(restored.tracking?.returnDurationMs, 996);
+  assert.equal(
+    "lookReturns" in installed,
+    false,
+    "binary assets do not leak into metadata snapshots",
+  );
+  await writeFile(
+    file,
+    JSON.stringify({ ...manifest, lookReturnFrameSet: ["pose.webp"] }),
+  );
+  await assert.rejects(importPet(pack), /16/);
+  await writeFile(
+    file,
+    JSON.stringify({ ...manifest, lookFrameSet: undefined }),
+  );
+  await assert.rejects(importPet(pack), /需要追视/);
+  await writeFile(
+    file,
+    JSON.stringify({ ...manifest, tracking: { idleReturnMs: -1 } }),
+  );
+  await assert.rejects(importPet(pack), /回正时间/);
+});
+
 test("rejects invalid manifests, traversal, symlink escape, oversized files", async (t) => {
   const root = await fixture(t),
     pack = path.join(root, "pack");
@@ -288,13 +375,23 @@ test("Yomni package imports all actions and built-in installation is idempotent"
   assert.ok(JSON.stringify(animatedPreview).length < 100000);
   await assert.rejects(store.remove(first.id), /内置/);
   await store.select(first.id);
-  await writeFile(path.join(root, "store", first.id, "metadata.json"), JSON.stringify({ ...first, builtinDigest: "outdated" }));
+  await writeFile(
+    path.join(root, "store", first.id, "metadata.json"),
+    JSON.stringify({ ...first, builtinDigest: "outdated" }),
+  );
   const upgraded = await store.ensureBuiltin(archive, pet.name);
   assert.notEqual(upgraded.id, first.id);
   assert.equal((await store.readSelection()).selectedId, upgraded.id);
   assert.equal((await store.list()).length, 1);
   const legacyName = "Yomni · MiniMax H3 追视动作包";
-  await writeFile(path.join(root, "store", upgraded.id, "metadata.json"), JSON.stringify({ ...upgraded, name: legacyName, builtinDigest: "older-package" }));
+  await writeFile(
+    path.join(root, "store", upgraded.id, "metadata.json"),
+    JSON.stringify({
+      ...upgraded,
+      name: legacyName,
+      builtinDigest: "older-package",
+    }),
+  );
   const renamed = await store.ensureBuiltin(archive, "小橘", [legacyName]);
   assert.equal(renamed.name, "小橘");
   assert.notEqual(renamed.id, upgraded.id);

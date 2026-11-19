@@ -127,6 +127,7 @@ const plugin = definePlugin<DomainPluginContext>(
                 animationSet,
                 lookFrameSet: pet.lookFrames?.map(dataUrl),
                 lookStillFrameSet: pet.lookStills?.map(dataUrl),
+                lookReturnFrameSet: pet.lookReturns?.map(dataUrl),
                 tracking: pet.tracking,
               }
             : {

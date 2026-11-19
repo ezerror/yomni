@@ -4,6 +4,8 @@ type Tracking = {
   nearRadiusPx: number;
   relativeRadius: number;
   farAxisPx: number | null;
+  idleReturnMs?: number;
+  returnDurationMs?: number;
 };
 
 export function lookDirection(x: number, y: number): number {
@@ -44,6 +46,7 @@ function startPet(
               >;
               lookFrameSet?: string[];
               lookStillFrameSet?: string[];
+              lookReturnFrameSet?: string[];
               tracking?: Tracking;
             }
           | { activity: Activity },
@@ -66,6 +69,10 @@ function startPet(
     {};
   let lookFrameSet: string[] = [];
   let lookStillFrameSet: string[] = [];
+  let lookReturnFrameSet: string[] = [];
+  let lastPointerMoveAt = 0;
+  let lookIdleTimer: ReturnType<typeof setTimeout> | undefined;
+  let lookReturnTimer: ReturnType<typeof setTimeout> | undefined;
   let tracking: Tracking = {
     sampleMs: 80,
     nearRadiusPx: 40,
@@ -95,6 +102,11 @@ function startPet(
   let alpha: Uint8ClampedArray | undefined;
   const setMotion = (next: string) => {
     if (version !== 3) return;
+    if (next.startsWith("return:") && lookReturnFrameSet.length === 16) {
+      motion = next;
+      sprite.src = lookReturnFrameSet[Number(next.slice(7))];
+      return;
+    }
     if (next.startsWith("look:") && lookFrameSet.length === 16) {
       const index = Number(next.slice(5));
       const src = reduced.matches
@@ -122,19 +134,42 @@ function startPet(
       sprite.src = src;
     }
   };
+  const cancelLookReturn = () => {
+    clearTimeout(lookReturnTimer);
+    lookReturnTimer = undefined;
+  };
+  const settleLook = () => {
+    if (lookReturnTimer) return;
+    if (
+      !reduced.matches &&
+      motion.startsWith("look:") &&
+      lookReturnFrameSet.length === 16
+    ) {
+      setMotion(`return:${motion.slice(5)}`);
+      lookReturnTimer = setTimeout(() => {
+        lookReturnTimer = undefined;
+        setMotion("idle");
+      }, tracking.returnDurationMs ?? 996);
+      return;
+    }
+    setMotion("idle");
+  };
   const refreshMotion = () => {
     if (version !== 3 || !image) return;
     if (dragged || (pressed && dragged)) return;
     if (interactionMotion) {
+      cancelLookReturn();
       setMotion(interactionMotion);
       return;
     }
     // Task activity must remain visible while the host keeps sampling the cursor.
     if (activity !== "idle") {
+      cancelLookReturn();
       setMotion(activity);
       return;
     }
     if (pointer && hit(pointer)) {
+      cancelLookReturn();
       setMotion(animationSet.jumping ? "jumping" : activity);
       return;
     }
@@ -142,7 +177,10 @@ function startPet(
       setMotion("waving");
       return;
     }
-    if (pointer && lookFrameSet.length === 16) {
+    const freshPointer =
+      !tracking.idleReturnMs ||
+      Date.now() - lastPointerMoveAt < tracking.idleReturnMs;
+    if (pointer && freshPointer && lookFrameSet.length === 16) {
       const rect = canvas.getBoundingClientRect();
       const x = pointer.x - rect.left - rect.width / 2;
       const y = pointer.y - rect.top - rect.height / 2;
@@ -156,11 +194,12 @@ function startPet(
           (Math.abs(x) <= tracking.farAxisPx &&
             Math.abs(y) <= tracking.farAxisPx))
       ) {
+        cancelLookReturn();
         setMotion(`look:${direction(x, y)}`);
         return;
       }
     }
-    setMotion(activity);
+    settleLook();
   };
   const setInteractive = (value: boolean) => {
     if (interactive !== value) {
@@ -325,6 +364,10 @@ function startPet(
           data.lookFrameSet?.length === 16 ? data.lookFrameSet : [];
         lookStillFrameSet =
           data.lookStillFrameSet?.length === 16 ? data.lookStillFrameSet : [];
+        lookReturnFrameSet =
+          data.lookReturnFrameSet?.length === 16 ? data.lookReturnFrameSet : [];
+        clearTimeout(lookIdleTimer);
+        cancelLookReturn();
         tracking = data.tracking ?? {
           sampleMs: 80,
           nearRadiusPx: 40,
@@ -395,6 +438,16 @@ function startPet(
     next.src = data.spritesheetDataUrl!;
   });
   bridge.onPointer((point) => {
+    const moved = !pointer || point.x !== pointer.x || point.y !== pointer.y;
+    if (moved) {
+      lastPointerMoveAt = Date.now();
+      clearTimeout(lookIdleTimer);
+      if (version === 3 && tracking.idleReturnMs)
+        lookIdleTimer = setTimeout(
+          () => refreshMotion(),
+          tracking.idleReturnMs,
+        );
+    }
     pointer = point;
     setInteractive(!!pressed || hit(point));
     if (version === 3) {
@@ -455,6 +508,7 @@ function startPet(
     )
       return;
     event.preventDefault();
+    cancelLookReturn();
     pressed = { id: event.pointerId, x: event.screenX, y: event.screenY };
     lastDragX = event.screenX;
     dragged = false;
@@ -489,10 +543,12 @@ function startPet(
   );
   window.addEventListener("blur", () => finishDrag());
   window.addEventListener("beforeunload", () => {
+    finishDrag();
     clearTimeout(terminalTimer);
     clearTimeout(introTimer);
     clearTimeout(motionTimer);
-    finishDrag();
+    clearTimeout(lookIdleTimer);
+    cancelLookReturn();
     setInteractive(false);
   });
   canvas.addEventListener("contextmenu", (event) => {
@@ -502,6 +558,7 @@ function startPet(
   });
   reduced.addEventListener("change", () => {
     if (version === 3) {
+      cancelLookReturn();
       motion = "";
       refreshMotion();
       return;

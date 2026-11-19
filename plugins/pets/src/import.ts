@@ -27,6 +27,8 @@ export type PetTracking = {
   nearRadiusPx: number;
   relativeRadius: number;
   farAxisPx: number | null;
+  idleReturnMs?: number;
+  returnDurationMs?: number;
 };
 export type ImportOptions = { signal?: AbortSignal; fetch?: typeof fetch };
 export type ImportedPet = {
@@ -39,6 +41,7 @@ export type ImportedPet = {
   stills?: Partial<Record<AnimationState, Buffer>>;
   lookFrames?: Buffer[];
   lookStills?: Buffer[];
+  lookReturns?: Buffer[];
   tracking?: PetTracking;
 };
 export type InstallLink = {
@@ -551,7 +554,12 @@ export async function importPet(
     };
     const lookFrames = await readFrameSet(data.lookFrameSet, "追视动画");
     const lookStills = await readFrameSet(data.lookStillFrameSet, "追视静帧");
+    const lookReturns = await readFrameSet(
+      data.lookReturnFrameSet,
+      "追视回正动画",
+    );
     if (lookStills && !lookFrames) throw new Error("追视静帧需要追视动画");
+    if (lookReturns && !lookFrames) throw new Error("追视回正动画需要追视动画");
     let tracking: PetTracking | undefined;
     if (data.tracking !== undefined) {
       const value = data.tracking;
@@ -577,7 +585,26 @@ export async function importPet(
             farAxisPx < 0))
       )
         throw new Error("追视设置无效");
-      tracking = { sampleMs, nearRadiusPx, relativeRadius, farAxisPx };
+      const { idleReturnMs, returnDurationMs } = value;
+      if (
+        [idleReturnMs, returnDurationMs].some(
+          (duration) =>
+            duration !== undefined &&
+            (typeof duration !== "number" ||
+              !Number.isFinite(duration) ||
+              duration < 100 ||
+              duration > 10000),
+        )
+      )
+        throw new Error("追视回正时间无效");
+      tracking = {
+        sampleMs,
+        nearRadiusPx,
+        relativeRadius,
+        farAxisPx,
+        ...(idleReturnMs !== undefined ? { idleReturnMs } : {}),
+        ...(returnDurationMs !== undefined ? { returnDurationMs } : {}),
+      };
     }
     return {
       ...metadata(
@@ -591,6 +618,7 @@ export async function importPet(
       stills,
       lookFrames,
       lookStills,
+      lookReturns,
       tracking,
     };
   }

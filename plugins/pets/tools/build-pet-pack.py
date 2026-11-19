@@ -20,6 +20,7 @@ def main() -> None:
             assets.update(state.values())
         assets.update(manifest.get("lookFrameSet", []))
         assets.update(manifest.get("lookStillFrameSet", []))
+        assets.update(manifest.get("lookReturnFrameSet", []))
     else:
         assets.add(manifest.get("spritesheetPath", "spritesheet.webp"))
     for name in assets:
