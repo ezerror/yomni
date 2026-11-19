@@ -4,6 +4,7 @@ import { ModelButton as Button } from "@yomni/ui/model-controls";
 import { ModelManagementRow } from "@yomni/ui/model-controls";
 import type { CatalogModel } from "@yomni/contracts";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
+import { RotateCcw, Play, Trash2 } from "@yomni/ui/icons";
 import { ModelBudgetFields } from "./ModelBudgetFields";
 import { ModelConfigurationFields } from "./ModelConfigurationFields";
 import type { useServiceProfileForm } from "./useServiceProfileForm";
@@ -48,6 +49,47 @@ export function ServiceModelRow({
         onEdit={onExpand}
         expanded={expanded}
         editLabel={zh ? "编辑模型" : "Edit model"}
+        actions={
+          expanded ? (
+            <>
+              <Button
+                variant="outline"
+                size="small"
+                disabled={editor.busy}
+                onClick={() => {
+                  editor.update("modelConfigurations", {
+                    ...editor.form.modelConfigurations,
+                    [id]: {},
+                  });
+                  const budgets = { ...editor.form.modelBudgets };
+                  delete budgets[id];
+                  editor.update("modelBudgets", budgets);
+                }}
+              >
+                <RotateCcw size={13} />
+                {zh ? "重置" : "Reset"}
+              </Button>
+              <Button
+                variant="outline"
+                size="small"
+                disabled={editor.busy}
+                onClick={() => void editor.test(id)}
+              >
+                <Play size={13} />
+                {zh ? "测试" : "Test"}
+              </Button>
+              <Button
+                variant="outline"
+                size="small"
+                disabled={editor.busy}
+                onClick={onRemove}
+              >
+                <Trash2 size={13} />
+                {zh ? "移除" : "Remove"}
+              </Button>
+            </>
+          ) : undefined
+        }
         metadata={
           <>
             {context ? (
@@ -108,33 +150,6 @@ function ModelEditor({
         }
       }}
     >
-      <div className="model-edit-utilities">
-        <Button
-          variant="quiet"
-          size="small"
-          onClick={() => {
-            setConfiguration({});
-            const next = { ...editor.form.modelBudgets };
-            delete next[id];
-            editor.update("modelBudgets", next);
-          }}
-        >
-          {t("models.resetOverrides")}
-        </Button>
-        <Button
-          variant="quiet"
-          disabled={editor.busy}
-          onClick={() => void editor.test(id)}
-        >
-          {t("models.test")}
-        </Button>
-        <Button variant="quiet" onClick={onRemove}>
-          {zh ? "移除模型" : "Remove model"}
-        </Button>
-        <Button variant="quiet" size="small" onClick={onExpand}>
-          {zh ? "收起" : "Collapse"}
-        </Button>
-      </div>
       {editor.form.purpose === "embedding" ? (
         <Input
           label={t("models.alias")}

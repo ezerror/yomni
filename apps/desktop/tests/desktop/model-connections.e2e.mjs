@@ -195,6 +195,12 @@ try {
     .click();
   const edit = page.getByRole("region", { name: "编辑模型", exact: true });
   await expect(edit).toBeVisible();
+  const rowActions = page.locator(".yomni-model-management-actions");
+  await expect(rowActions.getByRole("button")).toHaveCount(3);
+  await expect(
+    rowActions.getByRole("button", { name: "重置", exact: true }),
+  ).toBeVisible();
+  assert.ok((await rowActions.boundingBox()).y < (await edit.boundingBox()).y);
   await expect(
     page.getByRole("dialog", { name: "编辑模型", exact: true }),
   ).toHaveCount(0);
@@ -208,13 +214,13 @@ try {
   await images.click();
   await expect(page.getByRole("option")).toHaveCount(2);
   await page.getByRole("option", { name: "支持", exact: true }).click();
-  assert.ok(
-    (await edit.locator(".model-edit-utilities").boundingBox()).y <
-      (await alias.boundingBox()).y,
-  );
+  await expect(edit.locator(".model-edit-utilities")).toHaveCount(0);
   await alias.fill("DeepSeek · 工作");
   await edit.getByLabel("最大输出 token", { exact: true }).fill("16384");
-  await edit.getByRole("button", { name: "收起", exact: true }).click();
+  await page
+    .getByRole("button", { name: "编辑模型", exact: true })
+    .first()
+    .click();
   await page
     .locator(".model-connection-list")
     .getByRole("button", { name: /Ollama/ })
@@ -382,8 +388,8 @@ try {
     .click();
   await capture("model-edit-dark-narrow");
   await page
-    .getByRole("region", { name: "编辑模型", exact: true })
-    .getByRole("button", { name: "收起", exact: true })
+    .getByRole("button", { name: "编辑模型", exact: true })
+    .first()
     .click();
   await page
     .locator(".model-connection-list")

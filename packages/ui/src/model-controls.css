@@ -801,3 +801,28 @@
   height: 4px;
   background: color-mix(in srgb, var(--yomni-ink) 25%, transparent);
 }
+
+.yomni-model-management-row:has(.yomni-model-management-actions) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.yomni-model-management-row:has(.yomni-model-management-actions)
+  > .yomni-model-card-title {
+  min-width: 100px;
+}
+.yomni-model-management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.yomni-model-management-row
+  .yomni-model-management-actions
+  .yomni-model-button {
+  width: auto;
+  min-width: 0;
+  padding: 0 7px;
+  height: 26px;
+  min-height: 26px;
+}

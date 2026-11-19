@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-951b500f08e8.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-29bab4371773.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "a96ebde889a2463b273131fb1bf0dd91a132381e6d8c70b4397c88d055c5578b",
-      "generation": "951b500f08e877d4ba733139bbf2eefb7e74eb560572e432e0780d940c3dbde6",
+      "sha256": "f2b0fcae29926c0262b724caf494c7f95300a2085a8f7363fd194a3541f886e5",
+      "generation": "29bab43717734dc4e5ba79400b51b0c6c980d65f12202e55bf31a66aa2701052",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "6b9c05f5a0aaf61f52b3e37eac2624b8f1d5e2ee",
+        "commit": "d57fb497634e61199b706b27d52eb48201fbc30e",
         "dirty": true
       }
     },
@@ -725,17 +725,17 @@
       "id": "yomni.models",
       "version": "1.0.0",
       "directory": "models",
-      "package": "yomni.models-1.0.0-win32-x64-149-e70ba7eee4e1.yomni.tgz",
+      "package": "yomni.models-1.0.0-win32-x64-149-b63266d89a15.yomni.tgz",
       "packageName": "@yomni/plugin-models",
-      "sha256": "4a73d08e6fa70c89d4433aab9545ddc9a3baa9fc9c2bdc87a274f225c0ddc5f3",
-      "generation": "e70ba7eee4e1624640fa577594c0acfeec2f4d005490f501112ee83b22aabcc5",
+      "sha256": "fd3028714ed138b33b641d216b3b3153c6769835f1fe7071acbfcdb12f9ef93c",
+      "generation": "b63266d89a15659e9225568e9c3d1c8dd8a9fd3a1d6a87f42b7fc7f374be68ad",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/models",
-        "commit": "479c4afc5d933b4197fc5b88d491f37bb8490e55",
+        "commit": "d57fb497634e61199b706b27d52eb48201fbc30e",
         "dirty": true
       }
     },

@@ -79,6 +79,7 @@ export function ModelManagementRow({
   editLabel,
   disabled,
   expanded,
+  actions,
 }: {
   id: string;
   name: string;
@@ -90,6 +91,7 @@ export function ModelManagementRow({
   editLabel?: string | undefined;
   disabled?: boolean | undefined;
   expanded?: boolean | undefined;
+  actions?: ReactNode;
 }) {
   return (
     <div className="yomni-model-management-row" data-model-id={id}>
@@ -104,6 +106,9 @@ export function ModelManagementRow({
         <span>{name}</span>
         {id !== name && <small>{id}</small>}
       </button>
+      {actions && (
+        <div className="yomni-model-management-actions">{actions}</div>
+      )}
       <div className="yomni-model-management-meta">{metadata}</div>
       <Switch
         label={name}
