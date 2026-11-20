@@ -67,6 +67,9 @@
 - UI 调整完成后自己打开实际页面操作并截图审查，覆盖列表与详情、打开的菜单或浮层、深浅主题及窄窗口；检查对齐、留白、文字基线、主题切换、遮挡与键盘 Enter/Escape 等相关操作。截图要等动画稳定后再判断，不只检查 DOM 尺寸或构建结果。
 - 优先使用隔离资料目录验收，避免与用户正在使用的主窗口争抢输入或修改真实数据。报告实际操作范围、截图位置和未验证项；浏览器内核、缩放或系统字体渲染存在差异时如实说明，不宣称未经验证的逐像素一致。
 
+Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining
+Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining
+Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining
 
 ## 5. 文档位置与维护
 
