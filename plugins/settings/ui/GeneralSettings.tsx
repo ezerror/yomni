@@ -24,7 +24,7 @@ export function GeneralSettings({ children }: { children?: ReactNode }) {
   const presentation = useSettingsPresentation();
   return (
     <SettingsPage title={t("settings.general")}>
-      <SettingsPanel title={zh ? "界面与语言" : "Interface and language"}>
+      <SettingsPanel title={zh ? "界面" : "Interface"}>
         <Form>
           <FormItem
             variant="inline"

@@ -1,6 +1,8 @@
 "use client";
 import type { HTMLAttributes, ReactNode } from "react";
 import { X } from "./icons.js";
+import { IconButton } from "./primitives.js";
+import { Tooltip } from "./tooltip.js";
 import { Card } from "./card.js";
 import {
   AnimatedSidebarInset,
@@ -15,6 +17,8 @@ export interface SettingsWorkspaceProps extends HTMLAttributes<HTMLDivElement> {
   onClose?: () => void;
   closeLabel?: string;
   showHeader?: boolean;
+  /** Container-sized navigation used when the sidebar no longer fits. */
+  compactNavigation?: ReactNode;
 }
 export function SettingsWorkspace({
   title,
@@ -23,6 +27,7 @@ export function SettingsWorkspace({
   onClose,
   closeLabel = "Close settings",
   showHeader = true,
+  compactNavigation,
   className,
   ...props
 }: SettingsWorkspaceProps) {
@@ -36,11 +41,23 @@ export function SettingsWorkspace({
         <header className="yomni-settings-workspace-topbar">
           <strong>{title}</strong>
           {onClose && (
-            <button type="button" aria-label={closeLabel} onClick={onClose}>
-              <X size={19} />
-            </button>
+            <Tooltip content={closeLabel}>
+              <IconButton
+                variant="quiet"
+                size="icon"
+                aria-label={closeLabel}
+                onClick={onClose}
+              >
+                <X size={14} />
+              </IconButton>
+            </Tooltip>
           )}
         </header>
+      )}
+      {compactNavigation && (
+        <div className="yomni-settings-compact-navigation">
+          {compactNavigation}
+        </div>
       )}
       <div className="yomni-settings-workspace-layout">
         <AnimatedSidebarProvider>

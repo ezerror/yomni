@@ -14,6 +14,8 @@ import {
 } from "@yomni/contracts";
 import { SettingsWorkspace } from "@yomni/ui/settings-workspace";
 import { UiProvider } from "@yomni/ui/provider";
+import { Select } from "@yomni/ui/primitives";
+import { requestSettingsNavigation } from "@yomni/ui/settings";
 import { Palette, SlidersHorizontal, resolveAppIcon } from "@yomni/ui/icons";
 import {
   PluginFrontend,
@@ -62,8 +64,11 @@ export function SettingsPage(props: SettingsProps) {
     if (props.section !== undefined) setSection(props.section);
   }, [props.section]);
   const choose = (next: string) => {
-    setSection(next);
-    props.onSectionChange?.(next);
+    if (next === section) return;
+    requestSettingsNavigation(() => {
+      setSection(next);
+      props.onSectionChange?.(next);
+    });
   };
   const close = props.onClose ?? props.onBack;
   const [pages, setPages] = useState<readonly PluginSettingsDescriptor[]>([]);
@@ -206,6 +211,18 @@ export function SettingsPage(props: SettingsProps) {
         title={t("navigation.settings")}
         showHeader={false}
         sidebar={sidebar}
+        compactNavigation={
+          <Select
+            label={t("navigation.settings")}
+            value={section}
+            width="full"
+            options={navigationEntries.map((entry) => ({
+              value: entry.section,
+              label: entry.label,
+            }))}
+            onValueChange={choose}
+          />
+        }
         {...(close ? { onClose: close } : {})}
         closeLabel={t("settings.back")}
       >

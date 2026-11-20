@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { McpServerStatus, ConfigurationScope } from "@yomni/contracts";
 import { Button, Input, Select, Textarea, Switch } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import { Form, FormItem } from "@yomni/ui/settings";
+import { Form, FormItem, SettingsLeaveGuard } from "@yomni/ui/settings";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { ToolOverrides } from "./ToolOverrides";
 import { ConnectorIcon } from "./ConnectorIcon";
@@ -99,6 +99,26 @@ export function McpDetail({
     };
   }, [item?.id, scope.projectId]);
   const endpointReadOnly = !!item && scope.projectId !== null;
+  const signature = JSON.stringify([
+    name,
+    url,
+    transport,
+    oauthEnabled,
+    clientId,
+    scopes,
+    callbackPort,
+    command,
+    args,
+    env,
+    cwd,
+    headers,
+    startup,
+    timeout,
+  ]);
+  const [baseline, setBaseline] = useState(signature);
+  useEffect(() => {
+    if (configurationLoaded) setBaseline(signature);
+  }, [configurationLoaded, item?.id]);
   const Heading = connectorMode ? "h2" : "h1";
   const importAction = !item && (
     <Button
@@ -116,6 +136,14 @@ export function McpDetail({
     <div
       className={`extension-detail${connectorMode ? " connector-custom-editor" : ""}`}
     >
+      {connectorMode && (
+        <SettingsLeaveGuard
+          dirty={
+            configurationLoaded && !endpointReadOnly && signature !== baseline
+          }
+          busy={busy || authorizing}
+        />
+      )}
       {!connectorMode && (
         <Button variant="quiet" className="extension-back" onClick={onBack}>
           <ArrowLeft size={16} />
@@ -134,13 +162,7 @@ export function McpDetail({
                   : "Add custom connector"
                 : t("extensions.addMcp"))}
           </Heading>
-          <p>
-            {connectorMode
-              ? zh
-                ? "通过 MCP 地址或本地命令接入服务。连接配置全局保存，启用范围可单独设置。"
-                : "Connect through an MCP URL or local command. Configuration is global; availability is scoped."
-              : t("extensions.mcpScope")}
-          </p>
+          {!connectorMode && <p>{t("extensions.mcpScope")}</p>}
         </div>
         {connectorMode && importAction}
         {item && (

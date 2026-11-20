@@ -13,7 +13,12 @@ import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
 import { Input } from "@yomni/ui/primitives";
 import { ModelButton as Button } from "@yomni/ui/model-controls";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import { SettingsPage } from "@yomni/ui/settings";
+import {
+  SettingsPage,
+  SettingsSplitView,
+  SettingsSurface,
+  SettingsLeaveGuard,
+} from "@yomni/ui/settings";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { Menu } from "@yomni/ui/menu";
 import {
@@ -73,6 +78,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
   );
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState("");
+  const [detailOpen, setDetailOpen] = useState(false);
   const [connections, setConnections] = useState<readonly AgentConnection[]>(
     [],
   );
@@ -220,7 +226,18 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
     `${row.name} ${row.brand}`.toLowerCase().includes(query.toLowerCase()),
   );
   return (
-    <div className="model-connections-v2">
+    <SettingsSurface
+      className="model-connections-v2"
+      locale={zh ? "zh-CN" : "en"}
+    >
+      <SettingsLeaveGuard
+        dirty={dirty}
+        busy={busy || editorBusy}
+        onDiscard={() => {
+          setDirty(false);
+          setEditorRevision((value) => value + 1);
+        }}
+      />
       <SettingsPage title={zh ? "模型" : "Models"} width="wide">
         {error && (
           <DialogNotice tone="error">
@@ -234,114 +251,126 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
             </Button>
           </DialogNotice>
         )}
-        <div className="model-connections-layout">
-          <aside
-            className="model-connections-sidebar"
-            aria-label={zh ? "供应商" : "Providers"}
-          >
-            <header className="model-connections-sidebar-heading">
-              <strong>{zh ? "供应商" : "Providers"}</strong>
-              <Button
-                variant="quiet"
-                size="small"
-                disabled={busy || editorBusy}
-                onClick={() => navigate(() => setAdding(true))}
-              >
-                <Plus size={14} />
-                {zh ? "新增供应商" : "Add provider"}
-              </Button>
-            </header>
-            <Input
-              label={zh ? "搜索供应商" : "Search providers"}
-              hideLabel
-              leftIcon={<Search size={14} />}
-              placeholder={zh ? "搜索供应商" : "Search providers"}
-              value={query}
-              onChange={setQuery}
-            />
-            <div
-              className="model-connections-filters"
-              role="group"
-              aria-label={zh ? "模型用途" : "Model purpose"}
-            >
-              {(["all", "chat", "embedding"] as const).map((value) => (
-                <Button
-                  key={value}
-                  variant="quiet"
-                  size="small"
-                  aria-pressed={filter === value}
-                  disabled={busy || editorBusy}
-                  onClick={() =>
-                    navigate(() => {
-                      setFilter(value);
-                      setSelection("");
-                    })
-                  }
-                >
-                  {value === "all"
-                    ? zh
-                      ? "全部"
-                      : "All"
-                    : value === "chat"
-                      ? zh
-                        ? "对话"
-                        : "Chat"
-                      : zh
-                        ? "向量"
-                        : "Embeddings"}
-                </Button>
-              ))}
-            </div>
-            <div
-              className="model-connection-list"
+        <SettingsSplitView
+          className="model-connections-layout"
+          detailOpen={detailOpen}
+          backLabel={zh ? "供应商" : "Providers"}
+          onBack={() => navigate(() => setDetailOpen(false))}
+          navigation={
+            <aside
+              className="model-connections-sidebar"
               aria-label={zh ? "供应商" : "Providers"}
             >
-              {visible.map((row) => (
-                <ModelConnectionItem
-                  key={row.key}
-                  name={row.name}
-                  badge={
-                    row.purpose === "embedding"
-                      ? zh
-                        ? "向量"
-                        : "Vector"
-                      : undefined
-                  }
-                  icon={
-                    row.kind === "local" ? (
-                      <Cpu size={18} />
-                    ) : (
-                      <ModelBrandIcon model={row.brand} size={18} />
-                    )
-                  }
-                  count={row.count}
-                  selected={current?.key === row.key}
+              <header className="model-connections-sidebar-heading">
+                <strong>{zh ? "供应商" : "Providers"}</strong>
+                <Button
+                  variant="quiet"
+                  size="small"
                   disabled={busy || editorBusy}
-                  locale={zh ? "zh" : "en"}
-                  status={
-                    !row.enabled
-                      ? "disabled"
-                      : row.kind === "account"
-                        ? row.account.connected
-                          ? "connected"
-                          : "signed-out"
-                        : row.kind === "cli"
-                          ? row.connection.inspection?.account.state ===
-                            "connected"
+                  onClick={() => navigate(() => setAdding(true))}
+                >
+                  <Plus size={14} />
+                  {zh ? "新增供应商" : "Add provider"}
+                </Button>
+              </header>
+              <Input
+                label={zh ? "搜索供应商" : "Search providers"}
+                hideLabel
+                leftIcon={<Search size={14} />}
+                placeholder={zh ? "搜索供应商" : "Search providers"}
+                value={query}
+                onChange={setQuery}
+              />
+              <div
+                className="model-connections-filters"
+                role="group"
+                aria-label={zh ? "模型用途" : "Model purpose"}
+              >
+                {(["all", "chat", "embedding"] as const).map((value) => (
+                  <Button
+                    key={value}
+                    variant="quiet"
+                    size="small"
+                    aria-pressed={filter === value}
+                    disabled={busy || editorBusy}
+                    onClick={() =>
+                      navigate(() => {
+                        setFilter(value);
+                        setSelection("");
+                      })
+                    }
+                  >
+                    {value === "all"
+                      ? zh
+                        ? "全部"
+                        : "All"
+                      : value === "chat"
+                        ? zh
+                          ? "对话"
+                          : "Chat"
+                        : zh
+                          ? "向量"
+                          : "Embeddings"}
+                  </Button>
+                ))}
+              </div>
+              <div
+                className="model-connection-list"
+                aria-label={zh ? "供应商" : "Providers"}
+              >
+                {visible.map((row) => (
+                  <ModelConnectionItem
+                    key={row.key}
+                    name={row.name}
+                    badge={
+                      row.purpose === "embedding"
+                        ? zh
+                          ? "向量"
+                          : "Vector"
+                        : undefined
+                    }
+                    icon={
+                      row.kind === "local" ? (
+                        <Cpu size={18} />
+                      ) : (
+                        <ModelBrandIcon model={row.brand} size={18} />
+                      )
+                    }
+                    count={row.count}
+                    selected={current?.key === row.key}
+                    disabled={busy || editorBusy}
+                    locale={zh ? "zh" : "en"}
+                    status={
+                      !row.enabled
+                        ? "disabled"
+                        : row.kind === "account"
+                          ? row.account.connected
                             ? "connected"
+                            : "signed-out"
+                          : row.kind === "cli"
+                            ? row.connection.inspection?.account.state ===
+                              "connected"
+                              ? "connected"
+                              : "configured"
                             : "configured"
-                          : "configured"
-                  }
-                  onSelect={() => navigate(() => setSelection(row.key))}
-                />
-              ))}
-              {!loading && !visible.length && (
-                <div className="model-connections-empty">
-                  {zh ? "没有匹配的供应商" : "No matching providers"}
-                </div>
-              )}
-            </div>
-          </aside>
+                    }
+                    onSelect={() =>
+                      navigate(() => {
+                        setSelection(row.key);
+                        setDetailOpen(true);
+                      })
+                    }
+                  />
+                ))}
+                {!loading && !visible.length && (
+                  <div className="model-connections-empty">
+                    {zh ? "没有匹配的供应商" : "No matching providers"}
+                  </div>
+                )}
+              </div>
+            </aside>
+          }
+        >
           <main className="model-connection-detail">
             {current ? (
               <>
@@ -505,7 +534,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
               </div>
             )}
           </main>
-        </div>
+        </SettingsSplitView>
       </SettingsPage>
       {adding && (
         <ProviderDirectory
@@ -523,6 +552,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                   : "chat",
             );
             setSelection(next.kind === "local" ? "local:embeddings" : "");
+            setDetailOpen(true);
             if (next.kind !== "local") setChoice(next);
           }}
         />
@@ -719,7 +749,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
             : `Remove “${removing.name}”? Existing conversations will be kept.`}
         </Dialog>
       )}
-    </div>
+    </SettingsSurface>
   );
 }
 

@@ -22,7 +22,6 @@ export function SettingsContainer({
         if (!open) onClose();
       }}
       title={t("navigation.settings")}
-      description={t("settings.generalDescription")}
     >
       {children}
     </Dialog>

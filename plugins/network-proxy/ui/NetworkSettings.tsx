@@ -8,6 +8,9 @@ import {
   FormItem,
   SettingsPage,
   SettingsPanel,
+  SettingsSurface,
+  SettingsFormActions,
+  SettingsLeaveGuard,
 } from "@yomni/ui/settings";
 import type { NetworkProxyMode, NetworkProxySettings } from "@yomni/contracts";
 
@@ -24,6 +27,9 @@ export function NetworkSettings(): React.JSX.Element {
   const [url, setUrl] = useState("");
   const [bypass, setBypass] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [savedSettings, setSavedSettings] = useState<NetworkProxySettings>({
+    mode: "system",
+  });
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<
     { ok: boolean; message: string } | undefined
@@ -39,6 +45,7 @@ export function NetworkSettings(): React.JSX.Element {
         setUrl(snapshot.settings.url ?? "");
         setBypass(snapshot.settings.bypass ?? "");
         setLoaded(true);
+        setSavedSettings(snapshot.settings);
       })
       .catch(() => {
         if (alive)
@@ -76,6 +83,7 @@ export function NetworkSettings(): React.JSX.Element {
         setMode(saved.mode);
         setUrl(saved.url ?? "");
         setBypass(saved.bypass ?? "");
+        setSavedSettings(saved);
         setStatus({
           ok: true,
           message: label("已保存并应用", "Saved and applied"),
@@ -106,59 +114,36 @@ export function NetworkSettings(): React.JSX.Element {
     }
   };
 
+  const dirty =
+    loaded &&
+    JSON.stringify(build()) !==
+      JSON.stringify({
+        mode: savedSettings.mode,
+        ...(savedSettings.mode === "custom" && savedSettings.url
+          ? { url: savedSettings.url }
+          : {}),
+        ...(savedSettings.mode === "custom" && savedSettings.bypass
+          ? { bypass: savedSettings.bypass }
+          : {}),
+      });
+  const discard = () => {
+    setMode(savedSettings.mode);
+    setUrl(savedSettings.url ?? "");
+    setBypass(savedSettings.bypass ?? "");
+    setStatus(undefined);
+  };
+  useEffect(() => {
+    if (!status?.ok) return;
+    const timer = window.setTimeout(() => setStatus(undefined), 4000);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+
   return (
-    <SettingsPage title={label("网络", "Network")}>
-      <SettingsPanel title={label("代理", "Proxy")}>
-        <Form>
-          <FormItem variant="inline" label={label("代理模式", "Proxy mode")}>
-            <Select
-              label={label("代理模式", "Proxy mode")}
-              width="compact"
-              disabled={!loaded || busy}
-              value={mode}
-              options={[
-                {
-                  value: "system",
-                  label: label("使用系统代理", "System proxy"),
-                },
-                {
-                  value: "direct",
-                  label: label("直连（不使用代理）", "Direct (no proxy)"),
-                },
-                { value: "custom", label: label("自定义代理", "Custom proxy") },
-              ]}
-              onValueChange={(value) => setMode(value as NetworkProxyMode)}
-            />
-          </FormItem>
-          {mode === "custom" && (
-            <>
-              <FormItem variant="inline" label={label("代理地址", "Proxy URL")}>
-                <Input
-                  label={label("代理地址", "Proxy URL")}
-                  hideLabel
-                  value={url}
-                  placeholder="http://127.0.0.1:7890"
-                  disabled={!loaded || busy}
-                  onChange={setUrl}
-                />
-              </FormItem>
-              <FormItem
-                variant="inline"
-                label={label("不使用代理的地址", "Bypass list")}
-              >
-                <Input
-                  label={label("不使用代理的地址", "Bypass list")}
-                  hideLabel
-                  value={bypass}
-                  placeholder={DEFAULT_BYPASS}
-                  disabled={!loaded || busy}
-                  onChange={setBypass}
-                />
-              </FormItem>
-            </>
-          )}
-        </Form>
-        <div className="settings-actions">
+    <SettingsSurface locale={zh ? "zh-CN" : "en"}>
+      <SettingsLeaveGuard dirty={dirty} busy={busy} onDiscard={discard} />
+      <SettingsPage
+        title={label("网络", "Network")}
+        actions={
           <Button
             variant="outline"
             disabled={!loaded || busy}
@@ -166,19 +151,90 @@ export function NetworkSettings(): React.JSX.Element {
           >
             {label("测试连接", "Test connection")}
           </Button>
-          <Button disabled={!loaded || busy} onClick={() => void run("save")}>
-            {label("保存", "Save")}
-          </Button>
-        </div>
+        }
+      >
+        <SettingsPanel title={label("代理", "Proxy")}>
+          <Form>
+            <FormItem variant="inline" label={label("代理模式", "Proxy mode")}>
+              <Select
+                label={label("代理模式", "Proxy mode")}
+                width="compact"
+                disabled={!loaded || busy}
+                value={mode}
+                options={[
+                  {
+                    value: "system",
+                    label: label("使用系统代理", "System proxy"),
+                  },
+                  {
+                    value: "direct",
+                    label: label("直连（不使用代理）", "Direct (no proxy)"),
+                  },
+                  {
+                    value: "custom",
+                    label: label("自定义代理", "Custom proxy"),
+                  },
+                ]}
+                onValueChange={(value) => setMode(value as NetworkProxyMode)}
+              />
+            </FormItem>
+            {mode === "custom" && (
+              <>
+                <FormItem
+                  variant="inline"
+                  controlWidth="long"
+                  label={label("代理地址", "Proxy URL")}
+                >
+                  <Input
+                    label={label("代理地址", "Proxy URL")}
+                    hideLabel
+                    value={url}
+                    placeholder="http://127.0.0.1:7890"
+                    disabled={!loaded || busy}
+                    onChange={setUrl}
+                  />
+                </FormItem>
+                <FormItem
+                  variant="inline"
+                  controlWidth="long"
+                  label={label("不使用代理的地址", "Bypass list")}
+                >
+                  <Input
+                    label={label("不使用代理的地址", "Bypass list")}
+                    hideLabel
+                    value={bypass}
+                    placeholder={DEFAULT_BYPASS}
+                    disabled={!loaded || busy}
+                    onChange={setBypass}
+                  />
+                </FormItem>
+              </>
+            )}
+          </Form>
+        </SettingsPanel>
+        {dirty && (
+          <SettingsFormActions>
+            <Button variant="quiet" disabled={busy} onClick={discard}>
+              {label("取消", "Cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              loading={busy}
+              onClick={() => void run("save")}
+            >
+              {label("保存", "Save")}
+            </Button>
+          </SettingsFormActions>
+        )}
         {status && (
           <p
             role={status.ok ? "status" : "alert"}
-            className="settings-description"
+            className="yomni-settings-feedback"
           >
             {status.message}
           </p>
         )}
-      </SettingsPanel>
-    </SettingsPage>
+      </SettingsPage>
+    </SettingsSurface>
   );
 }

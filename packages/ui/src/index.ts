@@ -13,6 +13,7 @@ export * from "./action-tile.js";
 export * from "./icon.js";
 export * from "./animated-sidebar.js";
 export * from "./settings-workspace.js";
+export * from "./settings.js";
 export * from "./settings-records.js";
 export * from "./usage-charts.js";
 export * from "./charts.js";

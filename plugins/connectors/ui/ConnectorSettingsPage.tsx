@@ -7,13 +7,17 @@ import { Button, Input, Select, Switch } from "@yomni/ui/primitives";
 import { CatalogCard } from "@yomni/ui/collection";
 
 import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
-import { SettingsPage } from "@yomni/ui/settings";
+import {
+  requestSettingsNavigation,
+  SettingsEmptyState,
+  SettingsPage,
+  SettingsToolbar,
+} from "@yomni/ui/settings";
 import {
   ArrowLeft,
   ArrowRight,
   Blocks,
   Link as Link2,
-  Plug,
   Plus,
   Search,
   SlidersHorizontal,
@@ -167,12 +171,8 @@ export function ConnectorSettingsPage({
     <SettingsPage
       className="connector-settings"
       variant="collection"
+      width="wide"
       title={zh ? "连接器" : "Connectors"}
-      description={
-        zh
-          ? "连接文档、知识库与常用服务，在对话中按需使用。"
-          : "Bring your documents, knowledge and everyday services into conversations."
-      }
       actions={
         !selection ? (
           <Button variant="outline" disabled={busy} onClick={addCustom}>
@@ -211,11 +211,15 @@ export function ConnectorSettingsPage({
           </TabsList>
         </Tabs>
       )}
-      <div
+      <SettingsToolbar
         className={`connector-toolbar${selection ? " connector-toolbar-detail" : ""}`}
       >
         {selection ? (
-          <Button variant="quiet" onClick={back} className="connector-back">
+          <Button
+            variant="quiet"
+            onClick={() => requestSettingsNavigation(back)}
+            className="connector-back"
+          >
             <ArrowLeft size={15} />
             {zh ? "返回连接器" : "Back to connectors"}
           </Button>
@@ -255,12 +259,14 @@ export function ConnectorSettingsPage({
               { value: "global", label: zh ? "所有工作区" : "All workspaces" },
             ]}
             onValueChange={(value) => {
-              setLevel(value as typeof level);
-              setSelection(null);
+              requestSettingsNavigation(() => {
+                setLevel(value as typeof level);
+                setSelection(null);
+              });
             }}
           />
         </div>
-      </div>
+      </SettingsToolbar>
       {loading ? null : customId ? (
         <McpDetail
           key={customId}
@@ -416,44 +422,43 @@ export function ConnectorSettingsPage({
                   </section>
                 ))}
           {!(tab === "catalog" ? entries.length : rows.length) && (
-            <div className="connector-empty">
-              <span className="connector-empty-icon">
-                <Plug size={26} />
-              </span>
-              <h2>
-                {query.trim()
+            <SettingsEmptyState
+              title={
+                query.trim()
                   ? zh
                     ? "没有找到连接器"
                     : "No connectors found"
                   : zh
                     ? "还没有添加连接"
-                    : "No connections yet"}
-              </h2>
-              <p>
-                {query.trim()
+                    : "No connections yet"
+              }
+              description={
+                query.trim()
                   ? zh
                     ? "没有匹配的连接器。试试其他名称或清除搜索。"
                     : "Try another name or clear your search."
                   : zh
                     ? "从目录选择常用服务，或添加自己的 MCP 服务器。"
-                    : "Choose a service from the catalog, or add your own MCP server."}
-              </p>
-              <Button
-                variant={query.trim() ? "outline" : "primary"}
-                onClick={() =>
-                  query.trim() ? setQuery("") : setTab("catalog")
-                }
-              >
-                {query.trim()
-                  ? zh
-                    ? "清除搜索"
-                    : "Clear search"
-                  : zh
-                    ? "浏览连接器目录"
-                    : "Browse catalog"}
-                <ArrowRight size={14} />
-              </Button>
-            </div>
+                    : "Choose a service from the catalog, or add your own MCP server."
+              }
+              actions={
+                <Button
+                  variant={query.trim() ? "outline" : "primary"}
+                  onClick={() =>
+                    query.trim() ? setQuery("") : setTab("catalog")
+                  }
+                >
+                  {query.trim()
+                    ? zh
+                      ? "清除搜索"
+                      : "Clear search"
+                    : zh
+                      ? "浏览连接器目录"
+                      : "Browse catalog"}
+                  <ArrowRight size={14} />
+                </Button>
+              }
+            />
           )}
         </div>
       )}

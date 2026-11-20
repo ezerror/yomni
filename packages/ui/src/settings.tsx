@@ -12,10 +12,26 @@ import {
   ChevronRight,
   Info,
 } from "./icons.js";
-import { useLabel } from "./provider.js";
+import { UiProvider, useLabel, type UiProviderProps } from "./provider.js";
 import { cx } from "./provider.js";
-import { IconButton } from "./primitives.js";
+import { Button, IconButton } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
+export {
+  SettingsLeaveGuard,
+  requestSettingsNavigation,
+} from "./settings-leave-guard.js";
+
+/** Shared theme boundary for settings rendered in slots or isolated documents. */
+export function SettingsSurface({ className, ...props }: UiProviderProps) {
+  return (
+    <UiProvider
+      inheritTheme
+      density="compact"
+      {...props}
+      className={cx("yomni-settings-codex", className)}
+    />
+  );
+}
 export interface SettingsPageProps {
   title: string;
   description?: string;
@@ -220,6 +236,58 @@ export function SettingsToolbar({
   return (
     <div {...props} className={cx("yomni-settings-toolbar", className)}>
       {children}
+    </div>
+  );
+}
+
+/** Related form actions stay together and appear only while the form is dirty. */
+export function SettingsFormActions({
+  children,
+  className,
+  ...props
+}: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div {...props} className={cx("yomni-settings-form-actions", className)}>
+      {children}
+    </div>
+  );
+}
+
+/** A master/detail view that becomes a list-to-detail flow in a narrow container. */
+export function SettingsSplitView({
+  navigation,
+  children,
+  detailOpen,
+  onBack,
+  backLabel,
+  className,
+}: {
+  navigation: ReactNode;
+  children: ReactNode;
+  detailOpen: boolean;
+  onBack(): void;
+  backLabel: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cx("yomni-settings-split", className)}
+      data-view={detailOpen ? "detail" : "list"}
+    >
+      <div className="yomni-settings-split-layout">
+        <div className="yomni-settings-split-navigation">{navigation}</div>
+        <div className="yomni-settings-split-detail">
+          <Button
+            variant="quiet"
+            className="yomni-settings-split-back"
+            onClick={onBack}
+          >
+            <ArrowLeft size={14} />
+            {backLabel}
+          </Button>
+          {children}
+        </div>
+      </div>
     </div>
   );
 }

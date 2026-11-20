@@ -10,7 +10,7 @@ import {
 } from "@yomni/contracts";
 import { Button, Input, Switch } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import { Form, FormItem } from "@yomni/ui/settings";
+import { Form, FormItem, SettingsLeaveGuard } from "@yomni/ui/settings";
 import {
   ArrowUpRight,
   KeyRound,
@@ -62,6 +62,12 @@ export function ConnectorDetail({
     entry?.connection.type === "mcp" && !!entry.connection.config.oauth;
   const authorizing = loginBusy || instance?.authState === "authorizing";
   const fields = entry?.fields ?? [];
+  const signature = (nextName: string, nextValues: Record<string, string>) =>
+    JSON.stringify([
+      nextName,
+      Object.entries(nextValues).sort(([a], [b]) => a.localeCompare(b)),
+    ]);
+  const [baseline, setBaseline] = useState(() => signature(name, values));
   const guideTitle = native
     ? zh
       ? "由插件提供"
@@ -80,6 +86,10 @@ export function ConnectorDetail({
 
   return (
     <div className="connector-detail">
+      <SettingsLeaveGuard
+        dirty={!native && signature(name, values) !== baseline}
+        busy={busy || authorizing}
+      />
       <header className="connector-detail-hero">
         <ConnectorIcon
           definitionId={definition?.id ?? instance?.definitionId}
@@ -179,14 +189,14 @@ export function ConnectorDetail({
                         name,
                         values: { ...submitted, ...cleared },
                       });
-                      setValues((previous) =>
-                        Object.fromEntries(
-                          Object.entries(previous).filter(
-                            ([id]) =>
-                              !fields.find((field) => field.id === id)?.secret,
-                          ),
+                      const nextValues = Object.fromEntries(
+                        Object.entries(values).filter(
+                          ([id]) =>
+                            !fields.find((field) => field.id === id)?.secret,
                         ),
                       );
+                      setValues(nextValues);
+                      setBaseline(signature(name, nextValues));
                     } else {
                       const id = await services.connectors.create({
                         definitionId: definition.id,

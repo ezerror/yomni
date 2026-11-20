@@ -1,22 +1,31 @@
 @import "./settings-preferences.css";
 .settings-dialog.yomni-dialog {
   overflow: clip;
-  width: min(1180px, calc(100vw - 64px));
-  height: min(860px, calc(100dvh - 64px));
-  max-height: calc(100dvh - 64px);
+  width: min(1200px, calc(100vw - 48px));
+  height: min(820px, calc(100dvh - 48px));
+  max-height: calc(100dvh - 48px);
+  border-radius: 12px;
 }
 .settings-dialog > .yomni-dialog-header {
   flex-shrink: 0;
   align-items: center;
-  padding: 12px 20px;
+  min-height: 44px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--yomni-line);
 }
 .settings-dialog > .yomni-dialog-header p {
   display: none;
 }
 .settings-dialog .yomni-dialog-close {
-  width: 44px;
-  height: 44px;
+  width: 28px;
+  height: 28px;
+}
+.settings-dialog > .yomni-dialog-header .yomni-dialog-icon {
+  display: none;
+}
+.settings-dialog > .yomni-dialog-header h2 {
+  font-size: 14px;
+  line-height: 20px;
 }
 .settings-dialog .settings-nav-title {
   display: none;

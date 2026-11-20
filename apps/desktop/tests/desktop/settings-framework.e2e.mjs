@@ -1,0 +1,403 @@
+import { _electron as electron, expect } from "@playwright/test";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
+import { parse, stringify } from "yaml";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { localAuthFixture } from "./local-auth-fixture.mjs";
+import {
+  workbenchPage,
+  prepareAccount,
+  nativeContributionCall,
+} from "./native-services.mjs";
+import {
+  resizeNativeWorkbench,
+  expectNativeWorkbenchViewport,
+} from "./native-window.mjs";
+
+// Exercise real contributions and public popups using an isolated local account.
+const root = resolve(fileURLToPath(new URL("../../../..", import.meta.url)));
+const host = join(root, "apps/desktop");
+const output = join(
+  host,
+  "artifacts/desktop",
+  `settings-framework-${Date.now()}`,
+);
+const profile = join(output, "profile");
+await mkdir(profile, { recursive: true });
+const auth = await localAuthFixture();
+const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
+config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
+const configFile = join(output, "fixture.yml");
+await writeFile(configFile, stringify(config));
+const plugins = await prepareBundledPlugins();
+const env = {
+  ...process.env,
+  YOMNI_TEST_DATA: profile,
+  YOMNI_DATA_DIR: profile,
+  YOMNI_DEFAULT_CONFIG: configFile,
+  YOMNI_PLUGINS_DIR: plugins,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
+  ELECTRON_RENDERER_URL: "",
+};
+for (const key of [
+  "ELECTRON_RUN_AS_NODE",
+  "YOMNI_CONFIG",
+  "YOMNI_DEV_BRIDGE_DIR",
+])
+  delete env[key];
+const report = { output, screenshots: [], checks: [], errors: [] };
+let app, page;
+const check = (name) => {
+  report.checks.push(name);
+  console.log(`PASS ${name}`);
+};
+async function capture(name) {
+  await page.mouse.move(1, 1);
+  await page.waitForTimeout(600);
+  const path = join(output, `${name}.png`);
+  await page.screenshot({ path, animations: "disabled" });
+  const measurements = await page
+    .locator(".settings-content")
+    .evaluate((el) => {
+      const visible = (node) =>
+        node.getBoundingClientRect().width &&
+        node.getBoundingClientRect().height;
+      const all = (root) =>
+        [...root.querySelectorAll("*")].flatMap((node) => [
+          node,
+          ...(node.shadowRoot ? all(node.shadowRoot) : []),
+        ]);
+      const nodes = all(el);
+      return {
+        viewport: [innerWidth, innerHeight],
+        headings: nodes
+          .filter((node) => node.tagName === "H1" && visible(node))
+          .map((node) => ({
+            text: node.textContent,
+            font: getComputedStyle(node).fontSize,
+            x: node.getBoundingClientRect().x,
+          })),
+        overflow: nodes
+          .filter(
+            (node) =>
+              visible(node) &&
+              node.matches(
+                ".yomni-settings-page,.yomni-settings-split-layout,.connector-custom-form",
+              ) &&
+              node.scrollWidth > node.clientWidth + 1,
+          )
+          .map((node) => node.className),
+      };
+    });
+  expect(measurements.overflow, name).toEqual([]);
+  expect(
+    measurements.headings.every((h) => h.font === "22px"),
+    name,
+  ).toBe(true);
+  report.screenshots.push({ name, path, ...measurements });
+  await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
+}
+async function select(label) {
+  const compact = page.locator(".yomni-settings-compact-navigation");
+  if (await compact.isVisible()) {
+    await compact.getByRole("combobox").click();
+    await page.getByRole("option", { name: label, exact: true }).click();
+  } else
+    await page
+      .locator(".settings-nav")
+      .getByRole("button", { name: label, exact: true })
+      .click();
+  await page.waitForTimeout(450);
+}
+async function open(presentation) {
+  await page.evaluate(
+    (value) => localStorage.setItem("yomni.settingsPresentation", value),
+    presentation,
+  );
+  await page.reload();
+  await expect(page.locator(".composer textarea")).toBeVisible({
+    timeout: 45000,
+  });
+  await page.evaluate(() =>
+    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
+  );
+  await expect(page.locator(".desktop-settings-ui").first()).toBeVisible({
+    timeout: 30000,
+  });
+  await page.waitForTimeout(800);
+}
+try {
+  app = await electron.launch({
+    args: [join(host, "tests/desktop/bootstrap.mjs")],
+    cwd: host,
+    env,
+    timeout: 60000,
+  });
+  page = await workbenchPage(app);
+  page.on("pageerror", (error) => report.errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") console.error(message.text());
+  });
+  await prepareAccount(page, auth.credentials);
+  await expect(page.locator(".composer textarea")).toBeVisible({
+    timeout: 45000,
+  });
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
+  await page.reload();
+  await expect(page.locator(".composer textarea")).toBeVisible({
+    timeout: 45000,
+  });
+  const call = (alias, method, input = {}) =>
+    nativeContributionCall(
+      page,
+      ["yomni.app-shell.workspace"],
+      alias,
+      method,
+      input,
+    );
+  for (const [name, providerId, models, purpose] of [
+    [
+      "DeepSeek · 工作",
+      "deepseek",
+      ["deepseek-chat", "deepseek-reasoner"],
+      "chat",
+    ],
+    ["OpenAI", "openai", ["gpt-5.1", "gpt-5-mini"], "chat"],
+    ["知识库向量", "openai", ["text-embedding-3-small"], "embedding"],
+  ])
+    await call("modelOperations", "save", {
+      name,
+      providerId,
+      protocol: "openai-chat",
+      baseUrl: "http://127.0.0.1:1/v1",
+      models,
+      defaultModel: models[0],
+      purpose,
+    });
+  await resizeNativeWorkbench(app, page, 1320, 900);
+  await open("page");
+  for (const label of ["常规", "网络", "模型", "连接器"]) {
+    await select(label);
+    await capture(`page-light-${label}`);
+  }
+  const origins = report.screenshots.map((s) => s.headings[0]?.x);
+  expect(Math.max(...origins) - Math.min(...origins)).toBeLessThanOrEqual(1);
+  check("Four sample pages share their heading baseline and size");
+  await select("模型");
+  await expect(page.locator(".yomni-settings-split-back")).toBeHidden();
+
+  await select("网络");
+  await page.getByRole("combobox", { name: "代理模式", exact: true }).click();
+  await capture("page-network-select");
+  await page.getByRole("option", { name: "自定义代理", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "代理地址", exact: true })
+    .fill("http://127.0.0.1:7890");
+  await capture("page-network-edit");
+  await select("常规");
+  await expect(
+    page.getByRole("dialog", { name: "放弃未保存的修改？" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("textbox", { name: "代理地址", exact: true }),
+  ).toHaveValue("http://127.0.0.1:7890");
+  await select("常规");
+  await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+  await select("网络");
+  await expect(
+    page.getByRole("combobox", { name: "代理模式", exact: true }),
+  ).toContainText("系统");
+  check(
+    "Switching pages protects unsaved network settings; Escape keeps the draft",
+  );
+  await page.getByRole("combobox", { name: "代理模式", exact: true }).click();
+  await page
+    .getByRole("option", { name: "直连（不使用代理）", exact: true })
+    .click();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "保存", exact: true }),
+  ).toHaveCount(0);
+  await select("常规");
+  await select("网络");
+  await expect(
+    page.getByRole("combobox", { name: "代理模式", exact: true }),
+  ).toContainText("直连");
+  await page.getByRole("combobox", { name: "代理模式", exact: true }).click();
+  await page.getByRole("option", { name: "使用系统代理", exact: true }).click();
+  await page.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "保存", exact: true }),
+  ).toHaveCount(0);
+  check(
+    "Network changes save and persist through the declared network service",
+  );
+
+  await select("模型");
+  await page
+    .locator('.model-connection-detail [role="switch"]')
+    .first()
+    .click();
+  await expect(page.locator(".model-connection-save")).toBeVisible();
+  await select("常规");
+  await expect(
+    page.getByRole("dialog", { name: "放弃未保存的修改？" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+  await select("模型");
+  await expect(
+    page.locator('.model-connection-detail [role="switch"]').first(),
+  ).toBeChecked();
+  check(
+    "Model drafts use the same page navigation guard and discard restores their state",
+  );
+
+  await select("连接器");
+  await page
+    .getByRole("button", { name: "添加自定义连接器", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "服务名称", exact: true })
+    .fill("草稿连接");
+  await capture("page-connector-editor");
+  await page.getByRole("button", { name: "返回连接器", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "放弃未保存的修改？" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "放弃修改", exact: true }).click();
+  check("Connector editor uses the shared leave guard");
+
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()
+      .find(
+        (w) =>
+          w.webContents.getURL().startsWith("yomni-application:") &&
+          new URL(w.webContents.getURL()).pathname.endsWith("/index.html"),
+      )
+      ?.maximize(),
+  );
+  await expectNativeWorkbenchViewport(app, page);
+  for (const label of ["常规", "模型", "连接器"]) {
+    await select(label);
+    await capture(`page-4k-${label}`);
+  }
+
+  await resizeNativeWorkbench(app, page, 1320, 900);
+  await open("modal");
+  await expect(page.locator(".settings-dialog")).toBeVisible();
+  expect(
+    await page.locator(".settings-dialog .yomni-dialog-close").count(),
+  ).toBe(1);
+  for (const label of ["常规", "网络", "模型", "连接器"]) {
+    await select(label);
+    await capture(`modal-light-${label}`);
+  }
+  await select("模型");
+  await page.getByRole("button", { name: "连接操作", exact: true }).click();
+  await capture("modal-model-menu");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".settings-dialog")).toBeVisible();
+  await page.getByRole("button", { name: "新增供应商", exact: true }).click();
+  await capture("modal-provider-directory");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".settings-dialog")).toBeVisible();
+  check(
+    "Model menus and nested provider dialogs stay above the settings modal",
+  );
+  await select("网络");
+  await page.getByRole("combobox", { name: "代理模式", exact: true }).click();
+  await page.getByRole("option", { name: "自定义代理", exact: true }).click();
+  await page
+    .locator(".settings-dialog > .yomni-dialog-header .yomni-dialog-close")
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "放弃未保存的修改？" }),
+  ).toBeVisible();
+  await capture("modal-unsaved-confirmation");
+  await page.getByRole("button", { name: "继续编辑", exact: true }).click();
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  check("Settings modal has one close button and protects an unsaved draft");
+
+  await call("appearance", "setMode", { mode: "dark" });
+  await resizeNativeWorkbench(app, page, 920, 760);
+  for (const label of ["常规", "网络", "模型", "连接器"]) {
+    await select(label);
+    await capture(`modal-dark-narrow-${label}`);
+  }
+  await select("模型");
+  await page
+    .locator(".model-connection-list")
+    .getByRole("button")
+    .filter({ hasText: "DeepSeek" })
+    .first()
+    .click();
+  await expect(page.locator(".yomni-settings-split-back")).toBeVisible();
+  await capture("modal-dark-narrow-provider");
+  await page.locator(".yomni-settings-split-back").click();
+  await expect(page.getByPlaceholder("搜索供应商")).toBeVisible();
+  check(
+    "Narrow model settings navigate between providers and detail without squeezing columns",
+  );
+
+  await resizeNativeWorkbench(app, page, 680, 720);
+  await expect(
+    page.locator(".yomni-settings-compact-navigation"),
+  ).toBeVisible();
+  await expect(page.locator(".settings-nav")).toBeHidden();
+  for (const label of ["常规", "网络", "模型", "连接器"]) {
+    await select(label);
+    await capture(`modal-small-${label}`);
+  }
+  await page
+    .locator(".yomni-settings-compact-navigation")
+    .getByRole("combobox")
+    .click();
+  await capture("modal-small-navigation");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".settings-dialog")).toBeVisible();
+  check(
+    "Small dialog replaces its sidebar with container-sized navigation; Escape closes its popup first",
+  );
+
+  await resizeNativeWorkbench(app, page, 920, 760);
+  await open("page");
+  for (const label of ["常规", "网络", "模型", "连接器"]) {
+    await select(label);
+    await capture(`page-dark-narrow-${label}`);
+  }
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
+  await open("modal");
+  await select("Network");
+  await capture("modal-english-network");
+  check("English page copy and shared popup labels follow the selected locale");
+  expect(report.errors).toEqual([]);
+} catch (error) {
+  report.failure = String(error.stack || error);
+  if (page) {
+    await page
+      .screenshot({ path: join(output, "failure.png") })
+      .catch(() => {});
+    report.failureText = await page
+      .locator("body")
+      .innerText()
+      .catch(() => "");
+  }
+  console.error(report.failure);
+  process.exitCode = 1;
+} finally {
+  await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
+  console.log(
+    "SETTINGS_FRAMEWORK_RESULT",
+    JSON.stringify({
+      output,
+      checks: report.checks,
+      screenshots: report.screenshots.length,
+      errors: report.errors,
+      failure: report.failure,
+    }),
+  );
+  if (app) await app.close();
+  await auth.close();
+}
