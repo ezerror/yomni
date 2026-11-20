@@ -22,8 +22,9 @@ body {
 }
 .pets-library h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 500;
+  color: var(--yomni-muted);
 }
 .pets-library-count {
   color: var(--yomni-muted);
@@ -36,7 +37,7 @@ body {
   min-height: 132px;
   padding: 12px 20px;
   border: 1px solid var(--yomni-line);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--yomni-card);
 }
 .pets-current .pets-preview {

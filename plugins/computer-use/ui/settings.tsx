@@ -33,7 +33,9 @@ function Settings() {
   const [feedback, setFeedback] = useState("");
   const t = (zh: string, en: string) => (s.zh ? zh : en);
   const refresh = async () =>
-    setStatus(await yomni.command.execute<Status>("yomni.computer-use.status", {}));
+    setStatus(
+      await yomni.command.execute<Status>("yomni.computer-use.status", {}),
+    );
   useEffect(() => {
     let alive = true,
       pending = false;
@@ -100,17 +102,12 @@ function Settings() {
   };
   return (
     <UiProvider
+      density="compact"
       theme={s.snapshot?.theme?.mode ?? "system"}
       locale={s.zh ? "zh-CN" : "en"}
       className="computer-settings yomni-settings-codex"
     >
-      <SettingsPage
-        title={t("电脑操控", "Computer Use")}
-        description={t(
-          "让助手读取与操作原生应用窗口。网页任务优先使用浏览器插件。",
-          "Let the assistant inspect and operate native app windows. Prefer the browser plugin for web tasks.",
-        )}
-      >
+      <SettingsPage title={t("电脑操控", "Computer Use")}>
         <SettingsPanel title={t("连接与控制", "Connection and control")}>
           <div className="computer-status" role="status" aria-live="polite">
             <strong>
@@ -129,10 +126,7 @@ function Settings() {
                       `${status.connections} 个会话已连接`,
                       `${status.connections} connected sessions`,
                     )
-                  : t(
-                      "任务开始时连接；空闲后自动释放",
-                      "Connects on demand; releases idle sessions",
-                    ))}
+                  : "")}
             </span>
             <Button
               data-tone={status?.paused ? undefined : "warning"}
@@ -149,7 +143,7 @@ function Settings() {
             <FormItem
               variant="inline"
               label={t("桌面驱动", "Desktop driver")}
-              description={t(
+              help={t(
                 "Cua Driver 0.38.0。Windows 安装包经校验后保存在插件目录。",
                 "Cua Driver 0.38.0. Windows downloads are verified and stored in plugin storage.",
               )}
@@ -167,7 +161,7 @@ function Settings() {
             <FormItem
               variant="stacked"
               label={t("驱动路径", "Driver path")}
-              description={t(
+              help={t(
                 "留空检测已有驱动。macOS / Linux 请先按官方文档安装，macOS 需要授予辅助功能与屏幕录制权限。",
                 "Leave empty to detect an installed driver. On macOS/Linux follow the official installation guide; macOS needs Accessibility and Screen Recording permissions.",
               )}

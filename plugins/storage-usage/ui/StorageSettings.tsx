@@ -6,7 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import { SettingsPage, SettingsPanel } from "@yomni/ui/settings";
+import {
+  FormItem,
+  SettingsPage,
+  SettingsPanel,
+  SettingsSurface,
+} from "@yomni/ui/settings";
 import { StorageBar } from "@yomni/ui/storage-bar";
 import type {
   StorageSnapshot,
@@ -159,166 +164,173 @@ export function StorageSettings() {
       );
   };
   return (
-    <SettingsPage title={t("Storage")}>
-      <div className="storage-settings">
-        <SettingsPanel
-          title={t("This device")}
-          variant="preferences"
-          actions={
-            <Button
-              size="small"
-              variant="secondary"
-              disabled={busy}
-              onClick={refresh}
-            >
-              {t(busy ? "Refreshing…" : "Refresh")}
-            </Button>
-          }
-        >
-          <strong className="storage-settings-total">
-            {snapshot?.usage
-              ? t("Yomni uses {{size}}", {
-                  size: formatBytes(snapshot.usage.totalBytes, locale),
-                })
-              : t("Measuring storage…")}
-          </strong>
-          {(failed || snapshot?.status === "error") && (
+    <SettingsSurface locale={locale.startsWith("zh") ? "zh-CN" : "en"}>
+      <SettingsPage title={t("Storage")}>
+        <div className="storage-settings">
+          <SettingsPanel
+            title={t("This device")}
+            variant="preferences"
+            actions={
+              <Button
+                size="small"
+                variant="secondary"
+                disabled={busy}
+                onClick={refresh}
+              >
+                {t(busy ? "Refreshing…" : "Refresh")}
+              </Button>
+            }
+          >
+            <strong className="storage-settings-total">
+              {snapshot?.usage
+                ? t("Yomni uses {{size}}", {
+                    size: formatBytes(snapshot.usage.totalBytes, locale),
+                  })
+                : t("Measuring storage…")}
+            </strong>
+            {(failed || snapshot?.status === "error") && (
+              <DialogNotice tone="error">
+                {t("Could not measure storage. Refresh to retry.")}
+              </DialogNotice>
+            )}
+            {snapshot?.usage && (
+              <StorageBar
+                label={t("Storage usage by category")}
+                segments={snapshot.usage.categories.map(
+                  ({ category, bytes }) => ({
+                    id: category,
+                    label: t(categoryNames[category]),
+                    value: bytes,
+                    formattedValue: formatBytes(bytes, locale),
+                    color: colors[category],
+                  }),
+                )}
+              />
+            )}
+          </SettingsPanel>
+          {operationFailed && (
             <DialogNotice tone="error">
-              {t("Could not measure storage. Refresh to retry.")}
+              {t(
+                "Could not complete this operation. Wait for active tasks to finish, check the directory and available space, then retry.",
+              )}
             </DialogNotice>
           )}
-          {snapshot?.usage && (
-            <StorageBar
-              label={t("Storage usage by category")}
-              segments={snapshot.usage.categories.map(
-                ({ category, bytes }) => ({
-                  id: category,
-                  label: t(categoryNames[category]),
-                  value: bytes,
-                  formattedValue: formatBytes(bytes, locale),
-                  color: colors[category],
-                }),
-              )}
-            />
-          )}
-        </SettingsPanel>
-        {operationFailed && (
-          <DialogNotice tone="error">
-            {t(
-              "Could not complete this operation. Wait for active tasks to finish, check the directory and available space, then retry.",
-            )}
-          </DialogNotice>
-        )}
-        {(["directory", "cache"] as const).map((kind) => (
-          <SettingsPanel
-            key={kind}
-            title={t(kind === "directory" ? "Directories" : "Cached files")}
-            variant="preferences"
-          >
-            {areas
-              .filter((area) => area.kind === kind)
-              .map((area) => (
-                <div className="storage-settings-row" key={area.id}>
-                  <div className="storage-settings-copy">
-                    <strong>{localized(area.title, area.locales)}</strong>
-                    {kind === "directory" ? (
-                      <code className="storage-settings-path">{area.path}</code>
-                    ) : (
-                      <span>{formatBytes(area.bytes ?? 0, locale)}</span>
-                    )}
-                  </div>
-                  <div className="storage-settings-actions">
-                    <Button
-                      size="small"
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() => void perform(() => storage.open(area.id))}
-                    >
-                      {t("Open")}
-                    </Button>
-                    {area.configurable && (
-                      <>
-                        <Button
-                          size="small"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() =>
-                            setDecision({ area, operation: "configure" })
-                          }
-                        >
-                          {t("Change…")}
-                        </Button>
-                        <Button
-                          size="small"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() =>
-                            setDecision({
-                              area,
-                              operation: "configure",
-                              reset: true,
-                            })
-                          }
-                        >
-                          {t("Reset")}
-                        </Button>
-                      </>
-                    )}
-                    {area.clearable && (
+          {(["directory", "cache"] as const).map((kind) => (
+            <SettingsPanel
+              key={kind}
+              title={t(kind === "directory" ? "Directories" : "Cached files")}
+              variant="preferences"
+            >
+              {areas
+                .filter((area) => area.kind === kind)
+                .map((area) => (
+                  <FormItem
+                    className="storage-settings-row"
+                    key={area.id}
+                    variant="inline"
+                    controlWidth="long"
+                    label={localized(area.title, area.locales)}
+                    description={
+                      kind === "directory"
+                        ? area.path
+                        : formatBytes(area.bytes ?? 0, locale)
+                    }
+                  >
+                    <div className="storage-settings-actions">
                       <Button
                         size="small"
                         variant="secondary"
                         disabled={busy}
                         onClick={() =>
-                          setDecision({ area, operation: "clear" })
+                          void perform(() => storage.open(area.id))
                         }
                       >
-                        {t("Clear…")}
+                        {t("Open")}
                       </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
-          </SettingsPanel>
-        ))}
-      </div>
-      <Dialog
-        open={!!decision}
-        onOpenChange={(open) => {
-          if (!open) setDecision(undefined);
-        }}
-        title={t(
-          decision?.operation === "clear"
-            ? "Clear files?"
-            : "Change directory?",
-        )}
-        size="compact"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setDecision(undefined)}>
-              {t("Cancel")}
-            </Button>
-            <Button onClick={confirm}>
-              {t(decision?.operation === "clear" ? "Clear" : "Continue")}
-            </Button>
-          </>
-        }
-      >
-        <p>
-          {decision &&
-            localized(
-              decision.area.consequence ?? "",
-              decision.area.consequenceLocales,
-            )}
-        </p>
-        {decision?.area.restart && (
+                      {area.configurable && (
+                        <>
+                          <Button
+                            size="small"
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() =>
+                              setDecision({ area, operation: "configure" })
+                            }
+                          >
+                            {t("Change…")}
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() =>
+                              setDecision({
+                                area,
+                                operation: "configure",
+                                reset: true,
+                              })
+                            }
+                          >
+                            {t("Reset")}
+                          </Button>
+                        </>
+                      )}
+                      {area.clearable && (
+                        <Button
+                          size="small"
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            setDecision({ area, operation: "clear" })
+                          }
+                        >
+                          {t("Clear…")}
+                        </Button>
+                      )}
+                    </div>
+                  </FormItem>
+                ))}
+            </SettingsPanel>
+          ))}
+        </div>
+        <Dialog
+          open={!!decision}
+          onOpenChange={(open) => {
+            if (!open) setDecision(undefined);
+          }}
+          title={t(
+            decision?.operation === "clear"
+              ? "Clear files?"
+              : "Change directory?",
+          )}
+          size="compact"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setDecision(undefined)}>
+                {t("Cancel")}
+              </Button>
+              <Button onClick={confirm}>
+                {t(decision?.operation === "clear" ? "Clear" : "Continue")}
+              </Button>
+            </>
+          }
+        >
           <p>
-            {t(
-              "Choose an empty directory outside the current application data directory.",
-            )}
+            {decision &&
+              localized(
+                decision.area.consequence ?? "",
+                decision.area.consequenceLocales,
+              )}
           </p>
-        )}
-      </Dialog>
-    </SettingsPage>
+          {decision?.area.restart && (
+            <p>
+              {t(
+                "Choose an empty directory outside the current application data directory.",
+              )}
+            </p>
+          )}
+        </Dialog>
+      </SettingsPage>
+    </SettingsSurface>
   );
 }

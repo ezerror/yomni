@@ -1,7 +1,7 @@
 .storage-settings {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--yomni-settings-group-gap);
 }
 .storage-settings-total {
   display: block;
@@ -42,6 +42,7 @@
   gap: 6px;
   flex-shrink: 0;
   flex-wrap: wrap;
+  justify-content: flex-end;
 }
 @media (max-width: 680px) {
   .storage-settings-row {

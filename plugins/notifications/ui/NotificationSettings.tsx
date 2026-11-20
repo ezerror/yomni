@@ -6,6 +6,7 @@ import {
   FormItem,
   SettingsPage,
   SettingsPanel,
+  SettingsSurface,
 } from "@yomni/ui/settings";
 import { useTranslation } from "react-i18next";
 import { useNotifications } from "./useNotifications";
@@ -43,83 +44,81 @@ export function NotificationSettings() {
     ).entries(),
   ];
   return (
-    <SettingsPage
-      title={text("通知", "Notifications")}
-      description={text(
-        "所有项目共用。提醒关闭后，消息仍会保存在消息中心。",
-        "Applies to every project. Muting reminders does not remove history.",
-      )}
-    >
-      {(error || saveError) && <p role="alert">{error || saveError}</p>}
-      <SettingsPanel title={text("提醒方式", "Delivery")}>
-        <Form>
-          <FormItem
-            variant="inline"
-            label={text("系统通知", "Desktop notifications")}
-            description={text(
-              "Yomni 在后台时通过系统提醒。",
-              "Notify through the operating system while Yomni is in the background.",
-            )}
-          >
-            <Switch
+    <SettingsSurface locale={zh ? "zh-CN" : "en"}>
+      <SettingsPage title={text("通知", "Notifications")}>
+        {(error || saveError) && <p role="alert">{error || saveError}</p>}
+        <SettingsPanel title={text("提醒方式", "Delivery")}>
+          <Form>
+            <FormItem
+              variant="inline"
               label={text("系统通知", "Desktop notifications")}
-              checked={preferences.desktop}
-              onCheckedChange={(desktop) => save({ ...preferences, desktop })}
-            />
-          </FormItem>
-          <FormItem variant="inline" label={text("通知声音", "Sound")}>
-            <Switch
-              label={text("通知声音", "Sound")}
-              checked={preferences.sound}
-              onCheckedChange={(sound) => save({ ...preferences, sound })}
-            />
-          </FormItem>
-          <FormItem
-            variant="inline"
-            label={text("免打扰", "Do not disturb")}
-            description={text(
-              "停止弹出提醒，不影响待处理事项和消息记录。",
-              "Suppress banners and desktop reminders; keep pending items and history.",
-            )}
-          >
-            <Switch
-              label={text("免打扰", "Do not disturb")}
-              checked={preferences.doNotDisturb}
-              onCheckedChange={(doNotDisturb) =>
-                save({ ...preferences, doNotDisturb })
-              }
-            />
-          </FormItem>
-        </Form>
-      </SettingsPanel>
-      <SettingsPanel
-        title={text("消息来源", "Sources")}
-        description={text(
-          "关闭某个来源的弹出提醒，仍可在消息中心查看。",
-          "Mute a source without losing its messages.",
-        )}
-      >
-        <Form>
-          {sources.map(([id, label]) => (
-            <FormItem key={id} variant="inline" label={label}>
+              help={text(
+                "Yomni 在后台时通过系统提醒。",
+                "Notify through the operating system while Yomni is in the background.",
+              )}
+            >
               <Switch
-                label={label}
-                checked={!preferences.mutedSources.includes(id)}
-                onCheckedChange={(enabled) =>
-                  save({
-                    ...preferences,
-                    mutedSources: enabled
-                      ? preferences.mutedSources.filter(
-                          (source) => source !== id,
-                        )
-                      : [...preferences.mutedSources, id],
-                  })
+                label={text("系统通知", "Desktop notifications")}
+                checked={preferences.desktop}
+                onCheckedChange={(desktop) => save({ ...preferences, desktop })}
+              />
+            </FormItem>
+            <FormItem variant="inline" label={text("通知声音", "Sound")}>
+              <Switch
+                label={text("通知声音", "Sound")}
+                checked={preferences.sound}
+                onCheckedChange={(sound) => save({ ...preferences, sound })}
+              />
+            </FormItem>
+            <FormItem
+              variant="inline"
+              label={text("免打扰", "Do not disturb")}
+              help={text(
+                "停止弹出提醒，不影响待处理事项和消息记录。",
+                "Suppress banners and desktop reminders; keep pending items and history.",
+              )}
+            >
+              <Switch
+                label={text("免打扰", "Do not disturb")}
+                checked={preferences.doNotDisturb}
+                onCheckedChange={(doNotDisturb) =>
+                  save({ ...preferences, doNotDisturb })
                 }
               />
             </FormItem>
-          ))}
-        </Form>
-      </SettingsPanel>
-    </SettingsPage>
+          </Form>
+        </SettingsPanel>
+        {sources.length > 0 && (
+          <SettingsPanel
+            title={text("消息来源", "Sources")}
+            help={text(
+              "关闭某个来源的弹出提醒，仍可在消息中心查看。",
+              "Mute a source without losing its messages.",
+            )}
+          >
+            <Form>
+              {sources.map(([id, label]) => (
+                <FormItem key={id} variant="inline" label={label}>
+                  <Switch
+                    label={label}
+                    checked={!preferences.mutedSources.includes(id)}
+                    onCheckedChange={(enabled) =>
+                      save({
+                        ...preferences,
+                        mutedSources: enabled
+                          ? preferences.mutedSources.filter(
+                              (source) => source !== id,
+                            )
+                          : [...preferences.mutedSources, id],
+                      })
+                    }
+                  />
+                </FormItem>
+              ))}
+            </Form>
+          </SettingsPanel>
+        )}
+      </SettingsPage>
+    </SettingsSurface>
   );
 }

@@ -14,6 +14,7 @@ import {
   Form,
   FormItem,
   SettingsEmptyState,
+  SettingsPage,
   SettingsPanel,
 } from "@yomni/ui/settings";
 import type { PiPackageSnapshot, PackageAction } from "../src/package-store";
@@ -85,11 +86,34 @@ function PiSettings() {
   const locked = busy || !!state?.activeRuns;
   return (
     <UiProvider
+      density="compact"
       theme={snapshot?.theme?.mode ?? "system"}
       locale={zh ? "zh-CN" : "en"}
       className="pi-settings yomni-settings-codex"
     >
-      <main className="yomni-settings-page">
+      <SettingsPage
+        actions={
+          <FieldRow>
+            <Button
+              size="small"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void refresh()}
+            >
+              {t("Refresh", "刷新")}
+            </Button>
+            <Button
+              size="small"
+              variant="outline"
+              disabled={locked || !state?.packages.some((item) => item.enabled)}
+              onClick={() => void mutate("update")}
+            >
+              {t("Update all", "全部更新")}
+            </Button>
+          </FieldRow>
+        }
+        title={t("Pi extensions", "Pi 扩展")}
+      >
         <SettingsPanel
           title={t("Packages", "扩展包")}
           variant="preferences"
@@ -97,28 +121,6 @@ function PiSettings() {
             `Pi ${state?.version ?? "1.5.2"}. Install npm:, git:, or local Pi packages. Standard extension tools, hooks, commands and basic dialogs are supported. Terminal UI is unavailable. Packages run in Yomni's isolated Pi home.`,
             `Pi ${state?.version ?? "1.5.2"}。支持 npm:、git: 或本地 Pi 扩展包，支持原生工具、钩子、命令和基础对话框，不提供终端 UI。扩展包保存在 Yomni 独立的 Pi 目录中。`,
           )}
-          actions={
-            <FieldRow>
-              <Button
-                size="small"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => void refresh()}
-              >
-                {t("Refresh", "刷新")}
-              </Button>
-              <Button
-                size="small"
-                variant="outline"
-                disabled={
-                  locked || !state?.packages.some((item) => item.enabled)
-                }
-                onClick={() => void mutate("update")}
-              >
-                {t("Update all", "全部更新")}
-              </Button>
-            </FieldRow>
-          }
         >
           <Form
             onSubmit={(event) => {
@@ -194,7 +196,7 @@ function PiSettings() {
             </Form>
           )}
         </SettingsPanel>
-      </main>
+      </SettingsPage>
       <Dialog
         open={removing !== undefined}
         onOpenChange={(open) => {

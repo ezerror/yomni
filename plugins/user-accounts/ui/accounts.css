@@ -350,11 +350,25 @@ html.account-window,
   justify-content: flex-end;
 }
 .yomni-scope.yomni-settings-codex .account-settings .yomni-settings-panel-body {
-  padding: 16px 20px;
+  padding: 0 var(--yomni-settings-group-inset);
 }
 .yomni-scope.yomni-settings-codex .account-settings .account-form {
   max-width: none;
-  margin-top: 16px;
+  margin-top: 0;
+}
+.account-settings .account-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.account-settings .account-avatar-editor {
+  padding-block: 12px;
+  margin: 0;
+}
+.account-settings .yomni-settings-form-actions {
+  margin: 0;
+  padding-block: 10px;
+  border-top: 1px solid var(--yomni-settings-divider);
 }
 .yomni-scope.yomni-settings-codex .account-settings .account-field {
   grid-template-columns: minmax(120px, 1fr) minmax(0, 360px);

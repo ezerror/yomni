@@ -156,10 +156,6 @@ export function BrowserSettings() {
       ) : (
         <SettingsPage
           title={t("浏览器设置", "Browser settings")}
-          description={t(
-            "设置起始页，查看本机浏览数据。",
-            "Set a start page and review local browser data.",
-          )}
           actions={
             <span
               className="settings-save-feedback"
@@ -179,7 +175,7 @@ export function BrowserSettings() {
                 variant="inline"
                 controlWidth="long"
                 label={t("起始页", "Start page")}
-                description={t(
+                help={t(
                   "新标签页打开时显示；留空则显示空白页。",
                   "Shown in new tabs; leave empty for a blank page.",
                 )}
@@ -202,7 +198,7 @@ export function BrowserSettings() {
               <FormItem
                 variant="inline"
                 label={t("从其他浏览器导入", "Import from another browser")}
-                description={t(
+                help={t(
                   "选择浏览器配置和需要迁移的数据。",
                   "Choose a browser profile and the data to bring over.",
                 )}
@@ -250,7 +246,7 @@ export function BrowserSettings() {
               <FormItem
                 variant="inline"
                 label={t("浏览历史", "History")}
-                description={t(
+                help={t(
                   "查看和清理访问记录。",
                   "Review and clear browsing activity.",
                 )}

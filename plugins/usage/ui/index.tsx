@@ -15,7 +15,7 @@ import {
   UsageStat,
 } from "@yomni/ui";
 import { TokenActivity } from "@yomni/ui/agent";
-import { SettingsPage } from "@yomni/ui/settings";
+import { SettingsPage, SettingsDisclosure } from "@yomni/ui/settings";
 import "@yomni/ui/styles.css";
 import "./usage-extra.css";
 import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
@@ -135,6 +135,7 @@ function UsageSettings() {
       : "—";
   return (
     <UiProvider
+      density="compact"
       theme={snapshot?.theme?.mode ?? "system"}
       locale={zh ? "zh-CN" : "en"}
       className="usage-settings-ui yomni-settings-codex"
@@ -142,10 +143,6 @@ function UsageSettings() {
       <SettingsPage
         width="wide"
         title={t("用量统计", "Usage statistics")}
-        description={t(
-          "跟踪真实的 Token 用量、缓存和请求汇总。",
-          "Track real token usage, cache activity and request totals.",
-        )}
         actions={
           <Button
             variant="outline"
@@ -319,12 +316,6 @@ function UsageSettings() {
             <section className="usage-models">
               <header>
                 <h2>{t("模型用量", "Model usage")}</h2>
-                <p>
-                  {t(
-                    "按模型统计真实 Token 消耗与请求数。",
-                    "Actual token use and request count by model.",
-                  )}
-                </p>
               </header>
               <div className="usage-table-scroll">
                 <table>
@@ -373,12 +364,14 @@ function UsageSettings() {
                 </footer>
               )}
             </section>
-            <p className="usage-footnote">
-              {t(
-                "仅统计服务端返回的 usage；缓存量属于输入量，不重复计入总数。新增分析维度从升级后的请求开始记录。",
-                "Provider-reported usage only; cache is a subset of input. New dimensions accumulate after this update.",
-              )}
-            </p>
+            <SettingsDisclosure title={t("统计口径", "Accounting details")}>
+              <p className="usage-footnote">
+                {t(
+                  "仅统计服务端返回的 usage；缓存量属于输入量，不重复计入总数。新增分析维度从升级后的请求开始记录。",
+                  "Provider-reported usage only; cache is a subset of input. New dimensions accumulate after this update.",
+                )}
+              </p>
+            </SettingsDisclosure>
           </>
         )}
       </SettingsPage>

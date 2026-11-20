@@ -1,7 +1,8 @@
 "use client";
 import { useId, type ReactNode } from "react";
-import { ArrowLeft, ChevronRight } from "./icons.js";
-import { Button } from "./primitives.js";
+import { ArrowLeft, ChevronRight, Info } from "./icons.js";
+import { Button, IconButton } from "./primitives.js";
+import { Tooltip } from "./tooltip.js";
 import { cx, useLabel } from "./provider.js";
 import { SettingsPage, SettingsToolbar } from "./settings.js";
 
@@ -22,6 +23,8 @@ export function SettingsRecords({
   return (
     <SettingsPage
       className="yomni-settings-records"
+      variant="collection"
+      width="wide"
       title={title}
       description={description}
       actions={actions}
@@ -66,7 +69,7 @@ export function SettingsRecord({
         </span>
         <span className="yomni-record-copy">
           <strong>{title}</strong>
-          <span>{description || t("尚未填写简介", "No description yet")}</span>
+          {description && <span>{description}</span>}
         </span>
         {metadata && <span className="yomni-record-meta">{metadata}</span>}
         <ChevronRight size={15} className="yomni-record-chevron" />
@@ -129,11 +132,13 @@ export function SettingsRecordEditor({
 export function SettingsEditorSection({
   title,
   description,
+  help,
   children,
   className,
 }: {
   title: string;
   description?: string;
+  help?: string;
   children: ReactNode;
   className?: string;
 }) {
@@ -144,7 +149,21 @@ export function SettingsEditorSection({
       className={cx("yomni-settings-editor-section", className)}
     >
       <header>
-        <h2 id={id}>{title}</h2>
+        <div className="yomni-settings-panel-label">
+          <h2 id={id}>{title}</h2>
+          {help && (
+            <Tooltip content={help}>
+              <IconButton
+                variant="quiet"
+                size="icon"
+                className="yomni-settings-row-help"
+                aria-label={title}
+              >
+                <Info size={13} aria-hidden />
+              </IconButton>
+            </Tooltip>
+          )}
+        </div>
         {description && <p>{description}</p>}
       </header>
       <div className="yomni-editor-section-fields">{children}</div>

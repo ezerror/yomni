@@ -1,0 +1,497 @@
+import { _electron as electron, expect } from "@playwright/test";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
+import { parse, stringify } from "yaml";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { localAuthFixture } from "./local-auth-fixture.mjs";
+import {
+  workbenchPage,
+  prepareAccount,
+  nativeContributionCall,
+} from "./native-services.mjs";
+import {
+  resizeNativeWorkbench,
+  expectNativeWorkbenchViewport,
+} from "./native-window.mjs";
+
+const root = resolve(fileURLToPath(new URL("../../../..", import.meta.url)));
+const host = join(root, "apps/desktop");
+const interactionsOnly = process.argv.includes("--interactions-only");
+const output = join(host, "artifacts/desktop", `settings-pages-${Date.now()}`);
+const profile = join(output, "profile");
+await mkdir(profile, { recursive: true });
+const auth = await localAuthFixture();
+const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
+config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
+config.profiles.default.plugins["yomni.computer-use"].enabled = true;
+const configFile = join(output, "fixture.yml");
+await writeFile(configFile, stringify(config));
+const lock = JSON.parse(
+  await readFile(join(host, "plugin-packages/lock.json"), "utf8"),
+);
+const pages = [];
+for (const entry of lock.plugins) {
+  const manifest = JSON.parse(
+    await readFile(
+      join(root, entry.source.directory, "yomni-manifest.json"),
+      "utf8",
+    ),
+  );
+  if (manifest.settings) pages.push({ id: entry.id, ...manifest.settings });
+}
+const plugins = await prepareBundledPlugins();
+const env = {
+  ...process.env,
+  YOMNI_TEST_DATA: profile,
+  YOMNI_DATA_DIR: profile,
+  YOMNI_DEFAULT_CONFIG: configFile,
+  YOMNI_PLUGINS_DIR: plugins,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
+  ELECTRON_RENDERER_URL: "",
+};
+for (const key of [
+  "ELECTRON_RUN_AS_NODE",
+  "YOMNI_CONFIG",
+  "YOMNI_DEV_BRIDGE_DIR",
+])
+  delete env[key];
+const report = {
+  output,
+  labels: [],
+  captures: [],
+  checks: [],
+  failures: [],
+  errors: [],
+};
+let app, page;
+const check = (name) => {
+  report.checks.push(name);
+  console.log("PASS", name);
+};
+async function target(label) {
+  if (
+    !pages.some((p) => [p.title, p.locales?.["zh-CN"]?.title].includes(label))
+  )
+    return { page };
+  let active;
+  await expect
+    .poll(
+      async () => {
+        const views = await app.evaluate(async ({ BrowserWindow }) => {
+          const visible = BrowserWindow.getAllWindows()
+            .flatMap((w) =>
+              w.contentView.children.map((view) => ({
+                url: view.webContents?.getURL(),
+                id: view.webContents?.id,
+                visible: view.getVisible?.(),
+                bounds: view.getBounds(),
+              })),
+            )
+            .filter(
+              (v) =>
+                v.visible &&
+                v.bounds.width > 0 &&
+                v.url?.startsWith("yomni-plugin-ui:"),
+            );
+          // Reopening settings retains hidden documents with the same URL.
+          // Match the visible native WebContents rather than its URL alone.
+          for (const view of visible) {
+            const wc = BrowserWindow.getAllWindows()
+              .flatMap((w) => w.contentView.children)
+              .find((v) => v.webContents?.id === view.id)?.webContents;
+            await wc?.executeJavaScript(
+              `globalThis.__yomniSettingsAcceptanceView = ${view.id}`,
+            );
+          }
+          return visible;
+        });
+        const candidates = [];
+        for (const view of views) {
+          for (const candidate of app
+            .context()
+            .pages()
+            .filter((p) => p.url() === view.url)) {
+            const id = await candidate
+              .evaluate(() => globalThis.__yomniSettingsAcceptanceView)
+              .catch(() => null);
+            if (id === view.id)
+              candidates.push({ page: candidate, bounds: view.bounds });
+          }
+        }
+        active = undefined;
+        for (const candidate of candidates) {
+          const heading = await candidate.page
+            .locator(".yomni-settings-heading h1,.yomni-record-editor-title h1")
+            .first()
+            .textContent({ timeout: 500 })
+            .catch(() => "");
+          if (heading?.toLowerCase().includes(label.toLowerCase())) {
+            active = candidate;
+            break;
+          }
+        }
+        return !!active;
+      },
+      { timeout: 30000 },
+    )
+    .toBe(true);
+  await expect(active.page.locator(".yomni-settings-page").first()).toBeVisible(
+    { timeout: 20000 },
+  );
+  return active;
+}
+async function select(label) {
+  if (await page.locator(".yomni-settings-compact-navigation").isVisible()) {
+    await page
+      .locator(".yomni-settings-compact-navigation")
+      .getByRole("combobox")
+      .click();
+    await page.getByRole("option", { name: label, exact: true }).click();
+  } else
+    await page
+      .locator(".settings-nav")
+      .getByRole("button", { name: label, exact: true })
+      .click();
+  await page.waitForTimeout(450);
+  return target(label);
+}
+async function capture(label, mode, surface) {
+  const current = surface ?? (await target(label));
+  await page.mouse.move(1, 1);
+  await current.page.waitForTimeout(600);
+  const name = `${String(report.captures.length + 1).padStart(3, "0")}-${mode}`;
+  const hostPath = join(output, name + "-host.png");
+  await page.screenshot({ path: hostPath, animations: "disabled" });
+  const path =
+    current.page === page ? hostPath : join(output, name + "-content.png");
+  if (current.page !== page)
+    await current.page.screenshot({ path, animations: "disabled" });
+  const stats = await current.page
+    .locator(current.page === page ? ".settings-content" : "body")
+    .evaluate((el) => {
+      const all = (root) =>
+        [...root.querySelectorAll("*")].flatMap((n) => [
+          n,
+          ...(n.shadowRoot ? all(n.shadowRoot) : []),
+        ]);
+      const nodes = all(el);
+      const visible = (node) => {
+        const r = node.getBoundingClientRect();
+        return (
+          r.width > 0 &&
+          r.height > 0 &&
+          getComputedStyle(node).visibility !== "hidden"
+        );
+      };
+      const detail = (node) => {
+        const r = node.getBoundingClientRect(),
+          s = getComputedStyle(node);
+        return {
+          text: node.textContent.trim().slice(0, 80),
+          x: r.x,
+          y: r.y,
+          width: r.width,
+          font: s.fontSize,
+          padding: s.padding,
+        };
+      };
+      return {
+        viewport: [innerWidth, innerHeight],
+        headings: nodes
+          .filter(
+            (n) =>
+              visible(n) &&
+              n.matches(
+                ".yomni-settings-heading h1,.yomni-record-editor-title h1",
+              ),
+          )
+          .map(detail),
+        overflow: nodes
+          .filter(
+            (n) =>
+              visible(n) &&
+              n.matches(
+                ".yomni-settings-page,.plugin-settings-header,.yomni-form-item,.yomni-record-editor-body",
+              ) &&
+              n.scrollWidth > n.clientWidth + 2,
+          )
+          .map((n) => ({
+            class: n.className,
+            width: n.clientWidth,
+            content: n.scrollWidth,
+            text: n.textContent.slice(0, 120),
+          })),
+        text: el.innerText?.slice(0, 3500),
+      };
+    });
+  report.captures.push({
+    label,
+    mode,
+    path,
+    hostPath,
+    bounds: current.bounds,
+    ...stats,
+  });
+  await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
+  expect(stats.headings.length, `${label}: one page heading`).toBe(1);
+  expect(stats.headings[0].font, label).toBe("22px");
+  expect(stats.overflow, label).toEqual([]);
+  console.log("CAPTURE", label, mode);
+  return current;
+}
+async function open(presentation) {
+  await page.evaluate(
+    (value) => localStorage.setItem("yomni.settingsPresentation", value),
+    presentation,
+  );
+  await page.reload();
+  await expect(page.locator(".composer textarea")).toBeVisible({
+    timeout: 45000,
+  });
+  await page.evaluate(() =>
+    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
+  );
+  await expect(page.locator(".desktop-settings-ui").first()).toBeVisible({
+    timeout: 30000,
+  });
+  await page.waitForTimeout(700);
+}
+async function attempt(name, run) {
+  try {
+    await run();
+  } catch (cause) {
+    report.failures.push({ name, error: String(cause.stack || cause) });
+    console.error("FAIL", name, String(cause));
+  }
+}
+try {
+  app = await electron.launch({
+    args: [join(host, "tests/desktop/bootstrap.mjs")],
+    cwd: host,
+    env,
+    timeout: 60000,
+  });
+  page = await workbenchPage(app);
+  page.on("pageerror", (error) => report.errors.push(error.message));
+  app
+    .context()
+    .on("page", (guest) =>
+      guest.on("pageerror", (error) => report.errors.push(error.message)),
+    );
+  await prepareAccount(page, auth.credentials);
+  await expect(page.locator(".composer textarea")).toBeVisible({
+    timeout: 45000,
+  });
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
+  await page.reload();
+  await expect(page.locator(".composer textarea")).toBeVisible({
+    timeout: 45000,
+  });
+  const call = (alias, method, input = {}) =>
+    nativeContributionCall(
+      page,
+      ["yomni.app-shell.workspace"],
+      alias,
+      method,
+      input,
+    );
+  await call("modelOperations", "save", {
+    name: "OpenAI",
+    providerId: "openai",
+    protocol: "openai-chat",
+    baseUrl: "http://127.0.0.1:1/v1",
+    models: ["gpt-5-mini"],
+    defaultModel: "gpt-5-mini",
+  });
+  await resizeNativeWorkbench(app, page, 1320, 900);
+  await open("page");
+  report.labels = (
+    await page
+      .locator(".settings-nav .yomni-animated-sidebar-item")
+      .allTextContents()
+  ).map((s) => s.trim());
+  expect(report.labels.length).toBeGreaterThanOrEqual(21);
+  for (const [presentation, theme, width, height] of [
+    ["page", "light", 1320, 900],
+    ["modal", "light", 1320, 900],
+    ["page", "dark", 920, 760],
+    ["modal", "dark", 680, 720],
+  ].filter(() => !interactionsOnly)) {
+    await call("appearance", "setMode", { mode: theme });
+    await resizeNativeWorkbench(app, page, width, height);
+    await open(presentation);
+    for (const label of report.labels)
+      await attempt(`${presentation}-${theme}-${label}`, async () => {
+        const surface = await select(label);
+        await capture(label, `${presentation}-${theme}-${width}`, surface);
+      });
+    check(
+      `${presentation}/${theme}/${width}: all navigation entries opened and captured`,
+    );
+  }
+  await call("appearance", "setMode", { mode: "light" });
+  await resizeNativeWorkbench(app, page, 1320, 900);
+  await open("modal");
+  const interactions = [
+    ["桌面宠物", "添加宠物"],
+    ["存储", "清理…"],
+    ["远程连接", "新建连接"],
+    ["插件", "添加"],
+    ["浏览器设置", "打开导入"],
+    ["图片生成", "生图渠道"],
+    ["终端设置", "运行位置"],
+    ["搜索引擎设置", "搜索引擎"],
+    ["电脑操控", "驱动详情与帮助"],
+  ];
+  for (const [label, action] of interactions)
+    await attempt(`interaction-${label}`, async () => {
+      const surface = await select(label);
+      const button = surface.page
+        .getByRole("button", { name: action, exact: true })
+        .first();
+      const combo = surface.page
+        .getByRole("combobox", { name: action, exact: true })
+        .first();
+      if (await combo.count()) {
+        await combo.click();
+        await expect(surface.page.getByRole("listbox")).toBeVisible();
+      } else if (await button.count()) await button.click();
+      else
+        await surface.page.getByText(action, { exact: true }).first().click();
+      await capture(label, "interaction", surface);
+      await surface.page.keyboard.press("Escape");
+      await expect(page.locator(".settings-dialog")).toBeVisible();
+    });
+  await attempt("account-fields", async () => {
+    const s = await select("个人账户");
+    const field = s.page.getByRole("textbox", {
+      name: "显示名称",
+      exact: true,
+    });
+    const initial = await field.inputValue();
+    await field.fill("Preview name");
+    await capture("个人账户", "editing", s);
+    await s.page.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(field).toHaveValue(initial);
+    check("Profile edit/cancel keeps the saved account name");
+  });
+  await attempt("hooks-editor", async () => {
+    const s = await select("Hooks");
+    await s.page.getByRole("button", { name: "添加规则", exact: true }).click();
+    await s.page
+      .getByRole("textbox", { name: "命令", exact: true })
+      .fill("echo preview");
+    await capture("Hooks", "editing", s);
+    await s.page.getByRole("button", { name: "重新加载", exact: true }).click();
+    check("Hooks draft/reload does not run a command");
+  });
+  await attempt("agents-editor", async () => {
+    const s = await select("智能体");
+    await s.page
+      .getByRole("button", { name: "新建智能体", exact: true })
+      .click();
+    await capture("智能体", "editing", s);
+  });
+  await attempt("prompt-preview", async () => {
+    const s = await select("系统提示词");
+    await s.page
+      .getByRole("button", { name: "纯文本预览", exact: true })
+      .click();
+    await expect(s.page.locator(".prompt-final")).toBeVisible();
+    await capture("系统提示词", "preview", s);
+    await s.page.getByRole("button", { name: "返回编辑", exact: true }).click();
+    check("System prompt preview/edit uses the shared heading toolbar");
+    await s.page.locator(".prompt-text").first().press("Enter");
+    const draft = s.page.locator(".prompt-markdown-input").first();
+    await draft.fill((await draft.inputValue()) + "\nPreview draft");
+    await s.page.getByRole("button", { name: "重新加载", exact: true }).click();
+    await expect(
+      s.page.getByRole("dialog", { name: "保留这次修改？" }),
+    ).toBeVisible();
+    await capture("系统提示词", "discard-dialog", s);
+    await s.page.keyboard.press("Escape");
+    await expect(s.page.getByRole("dialog")).toHaveCount(0);
+    await expect(draft).toHaveValue(/Preview draft/);
+    await s.page.getByRole("button", { name: "重新加载", exact: true }).click();
+    await s.page.getByRole("button", { name: "放弃修改", exact: true }).click();
+    await expect(s.page.locator(".prompt-markdown-input")).toHaveCount(0);
+    check(
+      "Prompt shared dialog keeps the draft on Escape and discards only on request",
+    );
+  });
+  await attempt("pi-install-form", async () => {
+    const s = await select("Pi 扩展");
+    await s.page
+      .getByRole("textbox", { name: "扩展包来源", exact: true })
+      .fill("npm:preview-package");
+    await capture("Pi 扩展", "install-form", s);
+    await s.page
+      .getByRole("textbox", { name: "扩展包来源", exact: true })
+      .fill("");
+    check("Pi install form fits without installing a package");
+  });
+  if (!interactionsOnly) {
+    await open("page");
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find(
+          (w) =>
+            w.webContents.getURL().startsWith("yomni-application:") &&
+            new URL(w.webContents.getURL()).pathname.endsWith("/index.html"),
+        )
+        ?.maximize(),
+    );
+    await expectNativeWorkbenchViewport(app, page);
+    for (const label of [
+      "外观",
+      "插件",
+      "桌面宠物",
+      "用量统计",
+      "系统提示词",
+      "Pi 扩展",
+    ])
+      await attempt(`4k-${label}`, async () => {
+        await select(label);
+        await capture(label, "maximized");
+      });
+    await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
+    await resizeNativeWorkbench(app, page, 920, 760);
+    await open("modal");
+    for (const id of [
+      "yomni.browser",
+      "yomni.terminal",
+      "yomni.imagegen",
+      "yomni.hooks",
+      "yomni.pi-agent",
+      "yomni.pets",
+    ]) {
+      const label = pages.find((p) => p.id === id).title;
+      await attempt(`english-${id}`, async () => {
+        const s = await select(label);
+        await capture(label, "modal-english", s);
+      });
+    }
+  }
+  expect(report.errors).toEqual([]);
+  expect(report.failures).toEqual([]);
+} catch (cause) {
+  report.failure = String(cause.stack || cause);
+  process.exitCode = 1;
+} finally {
+  if (report.failures.length || report.errors.length) process.exitCode = 1;
+  await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
+  console.log(
+    "SETTINGS_PAGES_RESULT",
+    JSON.stringify({
+      output,
+      captures: report.captures.length,
+      checks: report.checks,
+      failures: report.failures,
+      errors: report.errors,
+      failure: report.failure,
+    }),
+  );
+  if (app) await app.close();
+  await auth.close();
+}

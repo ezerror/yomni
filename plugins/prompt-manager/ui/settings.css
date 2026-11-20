@@ -1,9 +1,6 @@
 /* A continuous Markdown document with provenance in its outside margin. */
 .prompt-page {
-  min-height: 100dvh;
-  width: min(100%, 980px);
-  margin: 0 auto;
-  padding: 24px;
+  min-height: 100%;
   line-height: 1.6;
 }
 .prompt-header,
@@ -684,13 +681,49 @@
   opacity: 1;
 }
 
-.prompt-settings-ui { min-height: 100dvh; --settings-border: var(--yomni-line); --settings-muted: var(--yomni-muted); --settings-focus: var(--yomni-accent); --settings-danger: var(--yomni-danger); }
-.prompt-settings-ui .prompt-header { min-height: 32px; justify-content: flex-end; padding: 0; border: 0; margin-bottom: 16px; }
-.prompt-settings-ui .prompt-controls { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.prompt-settings-ui .prompt-scope-select { width: 128px; }
-.prompt-settings-ui .prompt-workspace { min-height: 0; }
-.prompt-settings-ui .prompt-comment-marker.yomni-button { min-height: 28px; width: 28px; padding: 5px; }
-.prompt-settings-ui .prompt-footer { gap: 12px; }
-@media (max-width: 520px) { .prompt-settings-ui .prompt-controls { justify-content: flex-start; } .prompt-settings-ui .prompt-footer { flex-wrap: wrap; } }
+.prompt-settings-ui {
+  min-height: 100%;
+  --settings-border: var(--yomni-line);
+  --settings-muted: var(--yomni-muted);
+  --settings-focus: var(--yomni-reference-color);
+  --settings-danger: var(--yomni-danger);
+}
+.prompt-settings-ui .prompt-header {
+  min-height: 32px;
+  justify-content: flex-end;
+  padding: 0;
+  border: 0;
+  margin-bottom: 16px;
+}
+.prompt-settings-ui .prompt-controls {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.prompt-settings-ui .prompt-scope-select {
+  width: 128px;
+}
+.prompt-settings-ui .prompt-workspace {
+  min-height: 0;
+}
+.prompt-settings-ui .prompt-comment-marker.yomni-button {
+  min-height: 28px;
+  width: 28px;
+  padding: 5px;
+}
+.prompt-settings-ui .prompt-footer {
+  gap: 12px;
+}
+@media (max-width: 520px) {
+  .prompt-settings-ui .prompt-controls {
+    justify-content: flex-start;
+  }
+  .prompt-settings-ui .prompt-footer {
+    flex-wrap: wrap;
+  }
+}
 
-.prompt-settings-ui .prompt-scope-control { width: 128px; flex: none; }
+.prompt-settings-ui .prompt-scope-control {
+  width: 128px;
+  flex: none;
+}

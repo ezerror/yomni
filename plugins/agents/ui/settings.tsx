@@ -480,7 +480,7 @@ function AgentSettings() {
           {errorNotice}
           <SettingsEditorSection
             title={t("Basic information")}
-            description={t("Give it a clear identity so you know whom to ask.")}
+            help={t("Give it a clear identity so you know whom to ask.")}
           >
             <div
               className="yomni-editor-icon-choices"
@@ -527,7 +527,7 @@ function AgentSettings() {
           </SettingsEditorSection>
           <SettingsEditorSection
             title={t("Instructions")}
-            description={
+            help={
               profile.kind === "team"
                 ? t(
                     "Define the coordinator role, responsibilities and delivery requirements.",
@@ -556,7 +556,7 @@ function AgentSettings() {
           </SettingsEditorSection>
           <SettingsEditorSection
             title={t("Model and tools", "模型与工具")}
-            description={t(
+            help={t(
               "Choose the model and tools used for this agent's tasks.",
               "设置执行任务使用的模型，以及可以调用的工具。",
             )}
@@ -677,7 +677,7 @@ function AgentSettings() {
           {profile.kind === "team" && (
             <SettingsEditorSection
               title={t("Team members")}
-              description={t(
+              help={t(
                 "The coordinator assigns scoped tasks using member configurations.",
               )}
             >
@@ -697,7 +697,7 @@ function AgentSettings() {
           )}
           <SettingsEditorSection
             title={t("Execution limits")}
-            description={t(
+            help={t(
               "Leave blank for no cumulative limits. Optional limits apply to steps, duration or total input and output tokens across turns. Configuration is fixed when a conversation starts.",
             )}
           >
@@ -737,7 +737,7 @@ function AgentSettings() {
           </SettingsEditorSection>
           <SettingsEditorSection
             title={t("Configuration scope")}
-            description={t(
+            help={t(
               "Project overrides affect this project only. Other projects use the personal configuration.",
             )}
           >
@@ -775,9 +775,6 @@ function AgentSettings() {
       ) : (
         <SettingsRecords
           title={t("Agents and teams")}
-          description={t(
-            "Save reusable ways of working and assign tasks to the right agents.",
-          )}
           actions={
             <>
               <Tooltip content={t("Refresh list")}>

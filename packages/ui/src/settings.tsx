@@ -41,6 +41,24 @@ export interface SettingsPageProps {
   variant?: "default" | "collection";
   width?: "standard" | "wide";
 }
+/** The same heading hierarchy for settings shells with custom navigation. */
+export function SettingsHeading({
+  title,
+  description,
+  actions,
+}: Pick<SettingsPageProps, "title" | "description" | "actions">) {
+  return (
+    <header className="yomni-settings-heading">
+      <div>
+        <h1>{title}</h1>
+        {description && <p>{description}</p>}
+      </div>
+      {actions && (
+        <div className="yomni-settings-heading-actions">{actions}</div>
+      )}
+    </header>
+  );
+}
 export function SettingsPage({
   title,
   description,
@@ -59,15 +77,11 @@ export function SettingsPage({
         className,
       )}
     >
-      <header className="yomni-settings-heading">
-        <div>
-          <h1>{title}</h1>
-          {description && <p>{description}</p>}
-        </div>
-        {actions && (
-          <div className="yomni-settings-heading-actions">{actions}</div>
-        )}
-      </header>
+      <SettingsHeading
+        title={title}
+        {...(description ? { description } : {})}
+        {...(actions ? { actions } : {})}
+      />
       {children}
     </div>
   );
@@ -167,6 +181,7 @@ export function Form({
 export interface FormItemProps extends HTMLAttributes<HTMLDivElement> {
   label: string;
   description?: string;
+  help?: string;
   variant?: "stacked" | "inline";
   labelTone?: "default" | "muted";
   bordered?: boolean;
@@ -177,6 +192,7 @@ export interface FormItemProps extends HTMLAttributes<HTMLDivElement> {
 export function FormItem({
   label,
   description,
+  help,
   variant = "stacked",
   labelTone = "default",
   bordered = false,
@@ -201,7 +217,21 @@ export function FormItem({
       )}
     >
       <div className="yomni-form-item-copy">
-        <strong>{label}</strong>
+        <span className="yomni-settings-row-label">
+          <strong>{label}</strong>
+          {help && (
+            <Tooltip content={help}>
+              <IconButton
+                variant="quiet"
+                size="icon"
+                className="yomni-settings-row-help"
+                aria-label={label}
+              >
+                <Info size={13} aria-hidden />
+              </IconButton>
+            </Tooltip>
+          )}
+        </span>
         {description && <small>{description}</small>}
       </div>
       <div className="yomni-form-item-control">{children}</div>

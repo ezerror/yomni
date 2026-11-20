@@ -1465,54 +1465,42 @@
   font: inherit;
   font-size: 12px;
 }
-/* Navigation and content share the settings width and responsive inset. */
+/* Collection navigation and content use the public settings geometry. */
 .plugin-settings-view {
-  --plugin-content-inset: 24px;
+  --plugin-content-inset: var(--yomni-settings-page-inset, 24px);
 }
-.plugin-settings-view .plugin-workbench-navigation {
+.plugin-settings-header {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--yomni-settings-content-width);
-  padding-inline: var(--plugin-content-inset);
-  gap: 24px;
-  min-height: 56px;
+  max-width: var(--yomni-settings-wide-width);
+  padding: 24px var(--plugin-content-inset) 0;
 }
-.plugin-workbench-navigation > h1 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  flex: none;
+.plugin-settings-header > .yomni-settings-heading {
+  margin-bottom: 16px;
 }
-.plugin-workbench-navigation > .yomni-tabs {
-  align-self: stretch;
-  display: flex;
-  align-items: stretch;
-}
-.plugin-workbench-navigation .yomni-tabs-list {
-  height: 100%;
-  border: 0;
-  background: transparent;
-  padding-block: 0;
-}
-.plugin-workbench-navigation .yomni-tabs-item {
-  align-self: stretch;
-  display: flex;
-}
-.plugin-workbench-navigation .yomni-tabs-trigger {
-  height: 100%;
-  min-height: 40px;
-  padding-inline: 10px;
-  font-size: 12px;
+.plugin-settings-header > .yomni-tabs {
+  margin-bottom: 16px;
 }
 .plugin-workbench-actions {
-  margin-left: auto;
-  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .yomni-scope.plugin-settings-view.yomni-settings-codex > .yomni-settings-page {
   box-sizing: border-box;
-  max-width: var(--yomni-settings-content-width);
-  padding-inline: var(--plugin-content-inset);
+  max-width: var(--yomni-settings-wide-width);
+  margin-inline: 0;
+  padding: 0 var(--plugin-content-inset) 40px;
 }
+.plugin-settings-view
+  > .yomni-settings-page
+  > .yomni-settings-heading
+  > div:first-child {
+  display: none;
+}
+.plugin-settings-view
+  > .yomni-settings-page
+  > .yomni-settings-heading:not(:has(.yomni-settings-heading-actions)),
 .plugin-settings-view > .extension-manager > .yomni-settings-heading {
   display: none;
 }

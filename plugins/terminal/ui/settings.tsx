@@ -68,16 +68,13 @@ function TerminalSettings() {
   };
   return (
     <UiProvider
+      density="compact"
       theme={settings.snapshot?.theme?.mode ?? "system"}
       locale={settings.zh ? "zh-CN" : "en"}
       className="terminal-settings-ui yomni-settings-codex"
     >
       <SettingsPage
         title={t("终端设置", "Terminal settings")}
-        description={t(
-          "分别配置智能体命令的运行环境和侧边栏集成终端。Shell 修改后，已打开的集成终端会自动刷新。",
-          "Configure the agent command environment and sidebar terminal independently. Open terminals refresh after the shell changes.",
-        )}
         actions={
           <span
             className="settings-save-feedback"
@@ -99,7 +96,7 @@ function TerminalSettings() {
                 <FormItem
                   variant="inline"
                   label={t("运行位置", "Run commands in")}
-                  description={t(
+                  help={t(
                     "选择智能体在 Windows 上执行终端命令的位置。",
                     "Choose where agent terminal commands run on Windows.",
                   )}
@@ -152,7 +149,7 @@ function TerminalSettings() {
                   variant="inline"
                   controlWidth="long"
                   label={t("集成终端 Shell", "Integrated terminal shell")}
-                  description={t(
+                  help={t(
                     "选择侧边栏中新终端使用的 Shell。它不会改变智能体环境。",
                     "Choose the shell for new sidebar terminals. This does not change the agent environment.",
                   )}
@@ -184,7 +181,6 @@ function TerminalSettings() {
                   <Input
                     label={t("字体", "Font family")}
                     hideLabel
-                    title={String(value("fontFamily"))}
                     value={String(value("fontFamily"))}
                     onChange={(next) => set("fontFamily", next)}
                   />

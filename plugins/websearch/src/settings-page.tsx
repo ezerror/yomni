@@ -33,6 +33,7 @@ export function SearchSettings() {
     s.setValues((current) => ({ ...current, [key]: value }));
   return (
     <UiProvider
+      density="compact"
       theme={s.snapshot?.theme?.mode ?? "system"}
       locale={s.zh ? "zh-CN" : "en"}
       className="search-settings-ui yomni-settings-codex"
@@ -56,7 +57,7 @@ export function SearchSettings() {
         ) : (
           <>
             <SettingsColumns columns={1}>
-              <SettingsPanel title={t("搜索引擎", "Search engine")}>
+              <SettingsPanel title={t("搜索", "Search")}>
                 <Form columns={2}>
                   <FormItem
                     variant="inline"
@@ -96,7 +97,7 @@ export function SearchSettings() {
                   <FormItem
                     variant="stacked"
                     label={t("浏览器路径", "Browser path")}
-                    description={t(
+                    help={t(
                       "留空自动检测 Chrome、Edge 或 Chromium。",
                       "Leave empty to detect Chrome, Edge or Chromium.",
                     )}
@@ -135,7 +136,7 @@ export function SearchSettings() {
                   <FormItem
                     variant="inline"
                     label={t("可用浏览器", "Available browsers")}
-                    description={t(
+                    help={t(
                       "检测本机已安装的浏览器。",
                       "Find browsers installed on this computer.",
                     )}
@@ -201,7 +202,7 @@ export function SearchSettings() {
                     variant="stacked"
                     className="search-blocked-hosts"
                     label={t("屏蔽域名", "Blocked hosts")}
-                    description={t(
+                    help={t(
                       "匹配的站点不会出现在搜索结果中，也无法被抓取。",
                       "Matching sites are excluded from results and cannot be fetched.",
                     )}

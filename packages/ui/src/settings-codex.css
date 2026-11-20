@@ -938,6 +938,11 @@
   min-height: 100%;
   font: inherit;
 }
+.yomni-scope.yomni-settings-codex .yomni-settings-editor-section > header h2 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--yomni-muted);
+}
 .yomni-scope.yomni-settings-codex .yomni-record-editor-title h1 {
   font-size: 20px;
   font-weight: 500;
@@ -1196,6 +1201,47 @@
     width: 100%;
   }
   .yomni-settings-workspace-content {
+    --yomni-settings-page-inset: 16px;
+  }
+}
+
+.yomni-settings-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.yomni-scope.yomni-settings-codex .yomni-settings-row-help.yomni-button[type] {
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  flex: none;
+}
+.yomni-scope.yomni-settings-codex .yomni-settings-panel-body {
+  container: settings-panel / inline-size;
+}
+.yomni-scope.yomni-settings-codex .yomni-record-editor-title h1 {
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 600;
+}
+.yomni-scope.yomni-settings-codex .yomni-record-editor-title {
+  margin-bottom: 24px;
+}
+.yomni-scope.yomni-settings-codex .yomni-settings-record-editor {
+  width: 100%;
+  max-width: var(--yomni-settings-wide-width);
+  margin-inline: 0;
+}
+@container settings-panel (max-width: 420px) {
+  .yomni-scope.yomni-settings-codex .yomni-form-item-inline {
+    flex-wrap: wrap;
+  }
+}
+/* Isolated settings documents share the compact workspace's narrow inset. */
+@media (max-width: 700px) {
+  .yomni-scope.yomni-settings-codex {
     --yomni-settings-page-inset: 16px;
   }
 }

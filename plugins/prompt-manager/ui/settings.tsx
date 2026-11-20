@@ -20,7 +20,7 @@ import {
   type PromptDocumentEdit,
 } from "@yomni/contracts";
 
-import { Button, Select, UiProvider } from "@yomni/ui";
+import { Button, Dialog, Select, UiProvider } from "@yomni/ui";
 import { SettingsPage } from "@yomni/ui/settings";
 import "@yomni/ui/styles.css";
 import "./settings.css";
@@ -191,7 +191,6 @@ function PromptSettings() {
   const [pending, setPending] = useState<Scope | "reload">();
   const workspace = useRef<HTMLDivElement>(null);
   const annotation = useRef<HTMLElement>(null);
-  const dialog = useRef<HTMLDivElement>(null);
   const requestVersion = useRef(0);
   const dirty =
     !!state && JSON.stringify(state.edits) !== JSON.stringify(edits);
@@ -224,30 +223,6 @@ function PromptSettings() {
     if (!activeKey || preview) highlights?.delete("prompt-source");
   }, [activeKey, preview]);
 
-  useEffect(() => {
-    if (!pending || !dialog.current) return;
-    const previous = document.activeElement as HTMLElement | null;
-    const buttons = [
-      ...dialog.current.querySelectorAll<HTMLButtonElement>("button"),
-    ];
-    buttons[0]?.focus();
-    const trap = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      const index = buttons.indexOf(
-        document.activeElement as HTMLButtonElement,
-      );
-      const next =
-        (index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
-      event.preventDefault();
-      buttons[next]?.focus();
-    };
-    dialog.current.addEventListener("keydown", trap);
-    return () => {
-      dialog.current?.removeEventListener("keydown", trap);
-      previous?.focus();
-    };
-  }, [pending]);
-
   useLayoutEffect(() => {
     if (!active || !workspace.current || !annotation.current) return;
     const maxTop = Math.max(
@@ -263,10 +238,9 @@ function PromptSettings() {
     setError("");
     setMessage("");
     try {
-      const next = (await yomni.command.execute(
-        "yomni.prompt-manager.read",
-        { scope: target },
-      )) as DocumentState;
+      const next = (await yomni.command.execute("yomni.prompt-manager.read", {
+        scope: target,
+      })) as DocumentState;
       if (version !== requestVersion.current) return;
       setState(next);
       setEdits(next.edits);
@@ -314,10 +288,11 @@ function PromptSettings() {
     setError("");
     setMessage("");
     try {
-      const next = (await yomni.command.execute(
-        "yomni.prompt-manager.save",
-        { scope, revision: state.revision, edits },
-      )) as DocumentState;
+      const next = (await yomni.command.execute("yomni.prompt-manager.save", {
+        scope,
+        revision: state.revision,
+        edits,
+      })) as DocumentState;
       setState(next);
       setEdits(next.edits);
       setMessage(
@@ -385,7 +360,6 @@ function PromptSettings() {
         <div>
           <Button
             className="annotation-plugin-link"
-            title={active.owner}
             onClick={() =>
               void yomni
                 .openSettings(`plugin-details:${active.owner}`)
@@ -408,8 +382,6 @@ function PromptSettings() {
         <dd>
           {active.source ?? t("Agent 基础系统提示词", "Agent base policy")}
         </dd>
-        <dt>{t("片段", "Section")}</dt>
-        <dd>{active.id}</dd>
       </dl>
       <div className="annotation-note">
         <span className={activeEdit ? "modified-dot" : "original-dot"} />
@@ -486,19 +458,16 @@ function PromptSettings() {
 
   return (
     <UiProvider
+      density="compact"
       theme={snapshot?.theme?.mode ?? "system"}
       locale={zh ? "zh-CN" : "en"}
       className="prompt-settings-ui yomni-settings-codex"
     >
       <SettingsPage
         className="prompt-page"
+        width="wide"
         title={t("系统提示词", "System prompt")}
-        description={t(
-          "编辑提示词文档，查看并管理各插件提供的内容。",
-          "Edit the prompt document and manage content from each plugin.",
-        )}
-      >
-        <header className="prompt-header">
+        actions={
           <div className="prompt-controls">
             <Button
               variant="quiet"
@@ -554,16 +523,8 @@ function PromptSettings() {
               {busy ? t("处理中…", "Working…") : t("保存", "Save")}
             </Button>
           </div>
-        </header>
-        <div className="prompt-document-caption">
-          <span>{t("Markdown 文档", "Markdown document")}</span>
-          <span>
-            {t(
-              "单击查看来源 · 双击编辑",
-              "Click for source · double-click to edit",
-            )}
-          </span>
-        </div>
+        }
+      >
         {(error || snapshotError) && (
           <div className="prompt-status" role="alert">
             {error || snapshotError}
@@ -693,42 +654,26 @@ function PromptSettings() {
               </>
             )}
           </span>
-          <span
-            className="prompt-save-status"
-            aria-live="polite"
-            role="status"
-            title={t(
-              "工作区预览；实际请求随会话、工具和运行模式变化",
-              "Workspace preview; requests vary by session, tools and mode",
-            )}
-          >
+          <span className="prompt-save-status" aria-live="polite" role="status">
             {dirty ? t("未保存", "Unsaved") : <Check size={12} />}
             {!dirty && (message || t("原文已保留", "Sources preserved"))}
           </span>
         </footer>
         {pending && (
-          <div className="prompt-dialog-backdrop">
-            <div
-              ref={dialog}
-              className="prompt-dialog"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="discard-title"
-            >
-              <h2 id="discard-title">
-                {t("保留这次修改？", "Keep your edits?")}
-              </h2>
-              <p>
-                {t(
-                  "切换范围或重新加载会替换当前文档。你可以先保存，或放弃尚未保存的修改。",
-                  "Switching scope or reloading replaces the document. Save first or discard unsaved edits.",
-                )}
-              </p>
-              <div>
-                <Button onClick={() => setPending(undefined)}>
+          <Dialog
+            open
+            size="compact"
+            title={t("保留这次修改？", "Keep your edits?")}
+            onOpenChange={(open) => {
+              if (!open) setPending(undefined);
+            }}
+            footer={
+              <>
+                <Button variant="quiet" onClick={() => setPending(undefined)}>
                   {t("继续编辑", "Keep editing")}
                 </Button>
                 <Button
+                  variant="outline"
                   onClick={() => {
                     const target = pending;
                     setPending(undefined);
@@ -746,9 +691,16 @@ function PromptSettings() {
                 >
                   {t("保存", "Save")}
                 </Button>
-              </div>
-            </div>
-          </div>
+              </>
+            }
+          >
+            <p>
+              {t(
+                "切换范围或重新加载会替换当前文档。你可以先保存，或放弃尚未保存的修改。",
+                "Switching scope or reloading replaces the document. Save first or discard unsaved edits.",
+              )}
+            </p>
+          </Dialog>
         )}
       </SettingsPage>
     </UiProvider>

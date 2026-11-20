@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Button, Input } from "@yomni/ui/primitives";
 import { CollectionToolbar } from "@yomni/ui/collection";
 import { Menu } from "@yomni/ui/menu";
-import { ManagementHeader } from "@yomni/ui/management-workspace";
+
 import { DialogNotice, Dialog } from "@yomni/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
 import { UiProvider } from "@yomni/ui/provider";
@@ -32,7 +32,7 @@ import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { PluginDataRemovalOption } from "./PluginDataRemovalOption";
 import { PluginOperationNotice } from "./PluginOperationNotice";
-import { SettingsPage } from "@yomni/ui/settings";
+import { SettingsHeading, SettingsPage } from "@yomni/ui/settings";
 import { newlyInstalledPlugins } from "./plugin-install-result";
 import { usePluginActions } from "./plugin-api";
 import { SkillMarketPage } from "./SkillMarketPage";
@@ -72,12 +72,19 @@ export function PluginSettingsPage({
     </Tabs>
   );
   return (
-    <UiProvider className="plugin-settings-view yomni-settings-codex">
-      <ManagementHeader
-        title={zh ? "插件" : "Plugins"}
-        className="plugin-workbench-header"
-        contentClassName="plugin-workbench-navigation"
-        navigation={
+    <UiProvider
+      density="compact"
+      locale={zh ? "zh-CN" : "en"}
+      className="plugin-settings-view yomni-settings-codex"
+    >
+      <div className="plugin-settings-header">
+        <SettingsHeading
+          title={zh ? "插件" : "Plugins"}
+          actions={
+            <div className="plugin-workbench-actions" ref={setActionsHost} />
+          }
+        />
+        {
           <Tabs
             variant="underline"
             value={page}
@@ -99,10 +106,7 @@ export function PluginSettingsPage({
             </TabsList>
           </Tabs>
         }
-        actions={
-          <div className="plugin-workbench-actions" ref={setActionsHost} />
-        }
-      />
+      </div>
       {page === "installed" ? (
         <InstalledPluginsPage
           projectId={projectId}

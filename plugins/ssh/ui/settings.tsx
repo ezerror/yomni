@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { SshProfile } from "@yomni/contracts/ssh";
-import { SettingsPage } from "@yomni/ui/settings";
+import {
+  SettingsEmptyState,
+  SettingsPage,
+  SettingsSurface,
+} from "@yomni/ui/settings";
 import { Plus, Plug, Power, Pencil, Trash2, RefreshCw } from "@yomni/ui/icons";
 import { Button } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
@@ -13,7 +17,7 @@ export { ConnectionDialog };
 export default function RemoteSettings() {
   const services = useApplicationServices(),
     text = useRemoteText(),
-    { t } = useTranslation("core");
+    { t, i18n } = useTranslation("core");
   const [profiles, setProfiles] = useState<readonly SshProfile[]>([]),
     [editor, setEditor] = useState<{ id?: string } | null>(null),
     [remove, setRemove] = useState<string>(),
@@ -47,114 +51,116 @@ export default function RemoteSettings() {
     }
   };
   return (
-    <SettingsPage
-      className="ssh-settings"
-      title={text("title")}
-      actions={
-        <Button onClick={() => setEditor({})}>
-          <Plus size={14} aria-hidden />
-          {text("create")}
-        </Button>
-      }
-    >
-      {failed && (
-        <DialogNotice tone="error">
-          {text("failed")}{" "}
-          <Button disabled={busy} onClick={() => void perform(refresh)}>
-            <RefreshCw size={14} aria-hidden />
-            {text("retry")}
+    <SettingsSurface locale={i18n.language.startsWith("zh") ? "zh-CN" : "en"}>
+      <SettingsPage
+        className="ssh-settings"
+        title={text("title")}
+        actions={
+          <Button onClick={() => setEditor({})}>
+            <Plus size={14} aria-hidden />
+            {text("create")}
           </Button>
-        </DialogNotice>
-      )}
-      {!profiles.length && <div className="ssh-empty">{text("empty")}</div>}
-      {profiles.map((p) => (
-        <div className="ssh-connection-row" key={p.id}>
-          <div>
-            <strong>{p.name}</strong>
-            <span>
-              {p.username}@{p.host}:{p.port}
-            </span>
-            <span>{t("ssh." + p.status)}</span>
-          </div>
-          <div className="ssh-row-actions">
-            <Button
-              disabled={busy}
-              onClick={() =>
-                void perform(() =>
-                  p.status === "connected" ||
-                  p.status === "connecting" ||
-                  p.status === "reconnecting"
-                    ? services.ssh.disconnect(p.id)
-                    : services.ssh.connect(p.id),
-                )
-              }
-            >
-              {p.status === "connected" ||
-              p.status === "connecting" ||
-              p.status === "reconnecting" ? (
-                <Power size={14} aria-hidden />
-              ) : (
-                <Plug size={14} aria-hidden />
-              )}
-              {t(
-                p.status === "connected" ||
-                  p.status === "connecting" ||
-                  p.status === "reconnecting"
-                  ? "ssh.disconnect"
-                  : "ssh.connect",
-              )}
-            </Button>
-            <Button disabled={busy} onClick={() => setEditor({ id: p.id })}>
-              <Pencil size={14} aria-hidden />
-              {text("edit")}
-            </Button>
-            <Button disabled={busy} onClick={() => setRemove(p.id)}>
-              <Trash2 size={14} aria-hidden />
-              {text("remove")}
-            </Button>
-          </div>
-        </div>
-      ))}
-      {editor && (
-        <ConnectionDialog
-          open
-          profileId={editor.id}
-          onClose={() => setEditor(null)}
-          onSaved={() => {
-            setEditor(null);
-            void perform(refresh);
-          }}
-        />
-      )}
-      <Dialog
-        open={!!remove}
-        onOpenChange={(open) => {
-          if (!open && !busy) setRemove(undefined);
-        }}
-        title={text("remove")}
-        footer={
-          <>
-            <Button disabled={busy} onClick={() => setRemove(undefined)}>
-              {text("cancel")}
-            </Button>
-            <Button
-              disabled={busy}
-              onClick={() =>
-                void perform(async () => {
-                  await services.ssh.remove(remove!);
-                  setRemove(undefined);
-                })
-              }
-            >
-              <Trash2 size={14} aria-hidden />
-              {text("confirm")}
-            </Button>
-          </>
         }
       >
-        {text("removeNotice")}
-      </Dialog>
-    </SettingsPage>
+        {failed && (
+          <DialogNotice tone="error">
+            {text("failed")}{" "}
+            <Button disabled={busy} onClick={() => void perform(refresh)}>
+              <RefreshCw size={14} aria-hidden />
+              {text("retry")}
+            </Button>
+          </DialogNotice>
+        )}
+        {!profiles.length && <SettingsEmptyState title={text("empty")} />}
+        {profiles.map((p) => (
+          <div className="ssh-connection-row" key={p.id}>
+            <div>
+              <strong>{p.name}</strong>
+              <span>
+                {p.username}@{p.host}:{p.port}
+              </span>
+              <span>{t("ssh." + p.status)}</span>
+            </div>
+            <div className="ssh-row-actions">
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void perform(() =>
+                    p.status === "connected" ||
+                    p.status === "connecting" ||
+                    p.status === "reconnecting"
+                      ? services.ssh.disconnect(p.id)
+                      : services.ssh.connect(p.id),
+                  )
+                }
+              >
+                {p.status === "connected" ||
+                p.status === "connecting" ||
+                p.status === "reconnecting" ? (
+                  <Power size={14} aria-hidden />
+                ) : (
+                  <Plug size={14} aria-hidden />
+                )}
+                {t(
+                  p.status === "connected" ||
+                    p.status === "connecting" ||
+                    p.status === "reconnecting"
+                    ? "ssh.disconnect"
+                    : "ssh.connect",
+                )}
+              </Button>
+              <Button disabled={busy} onClick={() => setEditor({ id: p.id })}>
+                <Pencil size={14} aria-hidden />
+                {text("edit")}
+              </Button>
+              <Button disabled={busy} onClick={() => setRemove(p.id)}>
+                <Trash2 size={14} aria-hidden />
+                {text("remove")}
+              </Button>
+            </div>
+          </div>
+        ))}
+        {editor && (
+          <ConnectionDialog
+            open
+            profileId={editor.id}
+            onClose={() => setEditor(null)}
+            onSaved={() => {
+              setEditor(null);
+              void perform(refresh);
+            }}
+          />
+        )}
+        <Dialog
+          open={!!remove}
+          onOpenChange={(open) => {
+            if (!open && !busy) setRemove(undefined);
+          }}
+          title={text("remove")}
+          footer={
+            <>
+              <Button disabled={busy} onClick={() => setRemove(undefined)}>
+                {text("cancel")}
+              </Button>
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void perform(async () => {
+                    await services.ssh.remove(remove!);
+                    setRemove(undefined);
+                  })
+                }
+              >
+                <Trash2 size={14} aria-hidden />
+                {text("confirm")}
+              </Button>
+            </>
+          }
+        >
+          {text("removeNotice")}
+        </Dialog>
+      </SettingsPage>
+    </SettingsSurface>
   );
 }
 

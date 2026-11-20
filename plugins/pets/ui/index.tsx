@@ -13,7 +13,7 @@ import {
   UiProvider,
 } from "@yomni/ui";
 import { X } from "@yomni/ui/icons";
-import { SettingsPage } from "@yomni/ui/settings";
+import { SettingsPage, SettingsDisclosure } from "@yomni/ui/settings";
 import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
 import "@yomni/ui/styles.css";
 import "./pets.css";
@@ -264,16 +264,13 @@ function PetSettings() {
   };
   return (
     <UiProvider
+      density="compact"
       theme={snapshot?.theme?.mode ?? "system"}
       locale={zh ? "zh-CN" : "en"}
       className="pets-settings yomni-settings-codex"
     >
       <SettingsPage
         title={t("桌面宠物", "Desktop pets")}
-        description={t(
-          "选择桌面伙伴，预览待机动作，并管理它的显示状态。",
-          "Choose a desktop companion, preview its idle animation, and control its visibility.",
-        )}
         actions={
           <Button
             variant="outline"
@@ -417,12 +414,14 @@ function PetSettings() {
               </p>
             )}
             {!!data.pets.length && (
-              <p className="pets-help">
-                {t(
-                  "拖动宠物调整位置，单击互动，右键隐藏。任务运行和等待时会切换动作。",
-                  "Drag to reposition, click to interact, and right-click to hide. Animations respond to running and waiting tasks.",
-                )}
-              </p>
+              <SettingsDisclosure title={t("互动方式", "Pet interactions")}>
+                <p className="pets-help">
+                  {t(
+                    "拖动宠物调整位置，单击互动，右键隐藏。任务运行和等待时会切换动作。",
+                    "Drag to reposition, click to interact, and right-click to hide. Animations respond to running and waiting tasks.",
+                  )}
+                </p>
+              </SettingsDisclosure>
             )}
           </section>
         )}

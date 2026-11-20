@@ -29,7 +29,14 @@ function Settings() {
       const state = await yomni.command.execute<{
         configured: boolean;
         connections?: typeof connections;
-      }>(id === "saveCredential" ? "yomni.imagegen.credentials.save" : id === "clearCredential" ? "yomni.imagegen.credentials.clear" : "yomni.imagegen.status", id === "saveCredential" ? { key: value } : {});
+      }>(
+        id === "saveCredential"
+          ? "yomni.imagegen.credentials.save"
+          : id === "clearCredential"
+            ? "yomni.imagegen.credentials.clear"
+            : "yomni.imagegen.status",
+        id === "saveCredential" ? { key: value } : {},
+      );
       setConfigured(state.configured);
       setConnections(state.connections ?? []);
     } catch {
@@ -49,16 +56,13 @@ function Settings() {
   }, []);
   return (
     <UiProvider
+      density="compact"
       theme={s.snapshot?.theme?.mode ?? "system"}
       locale={s.zh ? "zh-CN" : "en"}
       className="imagegen-settings-ui yomni-settings-codex"
     >
       <SettingsPage
         title={t("图片生成", "Image generation")}
-        description={t(
-          "配置生图渠道与凭据，独立于聊天模型。",
-          "Configure image providers and credentials independently of chat models.",
-        )}
         actions={
           <span role="status" aria-live="polite">
             {s.error || s.failed ? "" : s.message}
@@ -103,7 +107,7 @@ function Settings() {
                   <FormItem
                     variant="inline"
                     label={t("Codex 连接", "Codex connection")}
-                    description={t(
+                    help={t(
                       "使用已登录的账户；在模型设置中添加和登录。",
                       "Uses the signed-in account. Add and sign in from model settings.",
                     )}
@@ -175,7 +179,6 @@ function Settings() {
                   <FormItem
                     variant="inline"
                     label={t("生图模型", "Image model")}
-                    description="api.openai.com/v1"
                   >
                     <Select
                       label={t("生图模型", "Image model")}

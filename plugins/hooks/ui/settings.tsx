@@ -18,6 +18,7 @@ import {
   SettingsPanel,
   SettingsToolbar,
   SettingsEmptyState,
+  SettingsDisclosure,
   Form,
   FormItem,
 } from "@yomni/ui/settings";
@@ -182,18 +183,22 @@ function HookSettings() {
 
   return (
     <UiProvider
+      density="compact"
       theme={snapshot?.theme?.mode ?? "system"}
       locale={zh ? "zh-CN" : "en"}
       className="hooks-settings-ui yomni-settings-codex"
     >
       <SettingsPage
         title={t("Hooks", "Hooks")}
-        description={t(
-          "在项目工作区执行命令。事件以 JSON 写入标准输入。修改后保存，下一次事件生效。",
-          "Run commands in the project workspace. Events arrive as JSON on stdin. Save changes for the next event.",
-        )}
         actions={
           <>
+            <Button
+              variant="outline"
+              onClick={() => setRules((old) => [...old, fresh()])}
+              disabled={busy || !state || rules.length >= 64}
+            >
+              {t("添加规则", "Add rule")}
+            </Button>
             <Button
               variant="outline"
               onClick={() =>
@@ -203,14 +208,16 @@ function HookSettings() {
             >
               {t("重新加载", "Reload")}
             </Button>
-            <Button
-              variant="primary"
-              onClick={() => void save()}
-              disabled={busy || !dirty || projectChanged}
-              loading={busy}
-            >
-              {t("保存", "Save")}
-            </Button>
+            {dirty && (
+              <Button
+                variant="primary"
+                onClick={() => void save()}
+                disabled={busy || !dirty || projectChanged}
+                loading={busy}
+              >
+                {t("保存", "Save")}
+              </Button>
+            )}
           </>
         }
       >
@@ -227,13 +234,6 @@ function HookSettings() {
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button
-            variant="outline"
-            onClick={() => setRules((old) => [...old, fresh()])}
-            disabled={busy || !state || rules.length >= 64}
-          >
-            {t("添加规则", "Add rule")}
-          </Button>
         </SettingsToolbar>
         {(error || snapshotError) && (
           <DialogNotice tone="error">
@@ -308,7 +308,7 @@ function HookSettings() {
                   <FormItem
                     variant="inline"
                     label={t("工具名匹配", "Tool name pattern")}
-                    description={t("* 表示全部工具。", "* matches all tools.")}
+                    help={t("* 表示全部工具。", "* matches all tools.")}
                   >
                     <Input
                       label={t("工具名匹配", "Tool name pattern")}
@@ -360,29 +360,16 @@ function HookSettings() {
           <DialogNotice>{t("正在读取规则…", "Loading rules…")}</DialogNotice>
         )}
         {state && !rules.length && (
-          <SettingsEmptyState
-            title={t("暂无规则", "No rules yet")}
-            description={t(
-              "添加规则并保存后，在对应事件中执行。",
-              "Add and save a rule to run it on its selected event.",
-            )}
-            actions={
-              <Button
-                variant="outline"
-                disabled={busy || projectChanged}
-                onClick={() => setRules([fresh()])}
-              >
-                {t("添加规则", "Add rule")}
-              </Button>
-            }
-          />
+          <SettingsEmptyState title={t("暂无规则", "No rules yet")} />
         )}
-        <p className="hooks-hint">
-          {t(
-            "退出码：0 放行，1 警告，2 及以上阻止前置操作。超时或命令失败也会阻止前置操作。",
-            "Exit codes: 0 pass, 1 warn, 2+ deny before events. Timeouts and command errors also deny before events.",
-          )}
-        </p>
+        <SettingsDisclosure title={t("执行规则", "Execution behavior")}>
+          <p className="hooks-hint">
+            {t(
+              "退出码：0 放行，1 警告，2 及以上阻止前置操作。超时或命令失败也会阻止前置操作。",
+              "Exit codes: 0 pass, 1 warn, 2+ deny before events. Timeouts and command errors also deny before events.",
+            )}
+          </p>
+        </SettingsDisclosure>
         {scope === "project" && !!state?.inherited.length && (
           <section className="hooks-inherited">
             <h2>{t("继承的全局规则", "Inherited global rules")}</h2>

@@ -222,10 +222,7 @@ export function ThemeSettings(): React.JSX.Element {
       }
     >
       <SettingsColumns columns={1} className="theme-settings-stack">
-        <SettingsPanel
-          title={label("外观", "Appearance")}
-          variant="preferences"
-        >
+        <SettingsPanel title={label("主题", "Theme")} variant="preferences">
           <Form>
             <FormItem variant="inline" label={label("显示模式", "Mode")}>
               <Select
