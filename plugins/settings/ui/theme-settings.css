@@ -44,12 +44,15 @@
   gap: 10px;
   min-width: 0;
 }
-.welcome-background-options .welcome-background-option {
+.yomni-scope.yomni-settings-codex
+  .welcome-background-options
+  .welcome-background-option.yomni-button[type] {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
   height: auto;
+  min-height: 0;
   min-width: 0;
   padding: 5px;
   border: 1px solid transparent;
@@ -60,12 +63,15 @@
   text-align: left;
   white-space: normal;
 }
-.welcome-background-options .welcome-background-option[aria-pressed="true"] {
+.yomni-scope.yomni-settings-codex
+  .welcome-background-options
+  .welcome-background-option.yomni-button[type][aria-pressed="true"] {
   border-color: color-mix(in srgb, var(--yomni-ink) 48%, transparent);
   background: var(--yomni-soft);
 }
 .welcome-background-preview {
   display: block;
+  flex: none;
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;

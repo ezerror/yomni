@@ -18,6 +18,7 @@ import {
 const root = resolve(fileURLToPath(new URL("../../../..", import.meta.url)));
 const host = join(root, "apps/desktop");
 const interactionsOnly = process.argv.includes("--interactions-only");
+const appearanceOnly = process.argv.includes("--appearance-only");
 const output = join(host, "artifacts/desktop", `settings-pages-${Date.now()}`);
 const profile = join(output, "profile");
 await mkdir(profile, { recursive: true });
@@ -222,6 +223,14 @@ async function capture(label, mode, surface) {
             content: n.scrollWidth,
             text: n.textContent.slice(0, 120),
           })),
+        clippedPreviews: nodes
+          .filter(
+            (n) =>
+              visible(n) &&
+              n.matches(".welcome-background-option") &&
+              n.scrollHeight > n.clientHeight + 2,
+          )
+          .map(detail),
         text: el.innerText?.slice(0, 3500),
       };
     });
@@ -237,6 +246,10 @@ async function capture(label, mode, surface) {
   expect(stats.headings.length, `${label}: one page heading`).toBe(1);
   expect(stats.headings[0].font, label).toBe("22px");
   expect(stats.overflow, label).toEqual([]);
+  expect(
+    stats.clippedPreviews,
+    `${label}: background previews fit their tiles`,
+  ).toEqual([]);
   console.log("CAPTURE", label, mode);
   return current;
 }
@@ -321,116 +334,130 @@ try {
     await call("appearance", "setMode", { mode: theme });
     await resizeNativeWorkbench(app, page, width, height);
     await open(presentation);
-    for (const label of report.labels)
+    for (const label of appearanceOnly ? ["外观"] : report.labels)
       await attempt(`${presentation}-${theme}-${label}`, async () => {
         const surface = await select(label);
         await capture(label, `${presentation}-${theme}-${width}`, surface);
       });
     check(
-      `${presentation}/${theme}/${width}: all navigation entries opened and captured`,
+      `${presentation}/${theme}/${width}: ${appearanceOnly ? "appearance" : "all navigation entries"} opened and captured`,
     );
   }
   await call("appearance", "setMode", { mode: "light" });
   await resizeNativeWorkbench(app, page, 1320, 900);
   await open("modal");
-  const interactions = [
-    ["桌面宠物", "添加宠物"],
-    ["存储", "清理…"],
-    ["远程连接", "新建连接"],
-    ["插件", "添加"],
-    ["浏览器设置", "打开导入"],
-    ["图片生成", "生图渠道"],
-    ["终端设置", "运行位置"],
-    ["搜索引擎设置", "搜索引擎"],
-    ["电脑操控", "驱动详情与帮助"],
-  ];
-  for (const [label, action] of interactions)
-    await attempt(`interaction-${label}`, async () => {
-      const surface = await select(label);
-      const button = surface.page
-        .getByRole("button", { name: action, exact: true })
-        .first();
-      const combo = surface.page
-        .getByRole("combobox", { name: action, exact: true })
-        .first();
-      if (await combo.count()) {
-        await combo.click();
-        await expect(surface.page.getByRole("listbox")).toBeVisible();
-      } else if (await button.count()) await button.click();
-      else
-        await surface.page.getByText(action, { exact: true }).first().click();
-      await capture(label, "interaction", surface);
-      await surface.page.keyboard.press("Escape");
-      await expect(page.locator(".settings-dialog")).toBeVisible();
+  if (!appearanceOnly) {
+    const interactions = [
+      ["桌面宠物", "添加宠物"],
+      ["存储", "清理…"],
+      ["远程连接", "新建连接"],
+      ["插件", "添加"],
+      ["浏览器设置", "打开导入"],
+      ["图片生成", "生图渠道"],
+      ["终端设置", "运行位置"],
+      ["搜索引擎设置", "搜索引擎"],
+      ["电脑操控", "驱动详情与帮助"],
+    ];
+    for (const [label, action] of interactions)
+      await attempt(`interaction-${label}`, async () => {
+        const surface = await select(label);
+        const button = surface.page
+          .getByRole("button", { name: action, exact: true })
+          .first();
+        const combo = surface.page
+          .getByRole("combobox", { name: action, exact: true })
+          .first();
+        if (await combo.count()) {
+          await combo.click();
+          await expect(surface.page.getByRole("listbox")).toBeVisible();
+        } else if (await button.count()) await button.click();
+        else
+          await surface.page.getByText(action, { exact: true }).first().click();
+        await capture(label, "interaction", surface);
+        await surface.page.keyboard.press("Escape");
+        await expect(page.locator(".settings-dialog")).toBeVisible();
+      });
+    await attempt("account-fields", async () => {
+      const s = await select("个人账户");
+      const field = s.page.getByRole("textbox", {
+        name: "显示名称",
+        exact: true,
+      });
+      const initial = await field.inputValue();
+      await field.fill("Preview name");
+      await capture("个人账户", "editing", s);
+      await s.page.getByRole("button", { name: "取消", exact: true }).click();
+      await expect(field).toHaveValue(initial);
+      check("Profile edit/cancel keeps the saved account name");
     });
-  await attempt("account-fields", async () => {
-    const s = await select("个人账户");
-    const field = s.page.getByRole("textbox", {
-      name: "显示名称",
-      exact: true,
+    await attempt("hooks-editor", async () => {
+      const s = await select("Hooks");
+      await s.page
+        .getByRole("button", { name: "添加规则", exact: true })
+        .click();
+      await s.page
+        .getByRole("textbox", { name: "命令", exact: true })
+        .fill("echo preview");
+      await capture("Hooks", "editing", s);
+      await s.page
+        .getByRole("button", { name: "重新加载", exact: true })
+        .click();
+      check("Hooks draft/reload does not run a command");
     });
-    const initial = await field.inputValue();
-    await field.fill("Preview name");
-    await capture("个人账户", "editing", s);
-    await s.page.getByRole("button", { name: "取消", exact: true }).click();
-    await expect(field).toHaveValue(initial);
-    check("Profile edit/cancel keeps the saved account name");
-  });
-  await attempt("hooks-editor", async () => {
-    const s = await select("Hooks");
-    await s.page.getByRole("button", { name: "添加规则", exact: true }).click();
-    await s.page
-      .getByRole("textbox", { name: "命令", exact: true })
-      .fill("echo preview");
-    await capture("Hooks", "editing", s);
-    await s.page.getByRole("button", { name: "重新加载", exact: true }).click();
-    check("Hooks draft/reload does not run a command");
-  });
-  await attempt("agents-editor", async () => {
-    const s = await select("智能体");
-    await s.page
-      .getByRole("button", { name: "新建智能体", exact: true })
-      .click();
-    await capture("智能体", "editing", s);
-  });
-  await attempt("prompt-preview", async () => {
-    const s = await select("系统提示词");
-    await s.page
-      .getByRole("button", { name: "纯文本预览", exact: true })
-      .click();
-    await expect(s.page.locator(".prompt-final")).toBeVisible();
-    await capture("系统提示词", "preview", s);
-    await s.page.getByRole("button", { name: "返回编辑", exact: true }).click();
-    check("System prompt preview/edit uses the shared heading toolbar");
-    await s.page.locator(".prompt-text").first().press("Enter");
-    const draft = s.page.locator(".prompt-markdown-input").first();
-    await draft.fill((await draft.inputValue()) + "\nPreview draft");
-    await s.page.getByRole("button", { name: "重新加载", exact: true }).click();
-    await expect(
-      s.page.getByRole("dialog", { name: "保留这次修改？" }),
-    ).toBeVisible();
-    await capture("系统提示词", "discard-dialog", s);
-    await s.page.keyboard.press("Escape");
-    await expect(s.page.getByRole("dialog")).toHaveCount(0);
-    await expect(draft).toHaveValue(/Preview draft/);
-    await s.page.getByRole("button", { name: "重新加载", exact: true }).click();
-    await s.page.getByRole("button", { name: "放弃修改", exact: true }).click();
-    await expect(s.page.locator(".prompt-markdown-input")).toHaveCount(0);
-    check(
-      "Prompt shared dialog keeps the draft on Escape and discards only on request",
-    );
-  });
-  await attempt("pi-install-form", async () => {
-    const s = await select("Pi 扩展");
-    await s.page
-      .getByRole("textbox", { name: "扩展包来源", exact: true })
-      .fill("npm:preview-package");
-    await capture("Pi 扩展", "install-form", s);
-    await s.page
-      .getByRole("textbox", { name: "扩展包来源", exact: true })
-      .fill("");
-    check("Pi install form fits without installing a package");
-  });
+    await attempt("agents-editor", async () => {
+      const s = await select("智能体");
+      await s.page
+        .getByRole("button", { name: "新建智能体", exact: true })
+        .click();
+      await capture("智能体", "editing", s);
+    });
+    await attempt("prompt-preview", async () => {
+      const s = await select("系统提示词");
+      await s.page
+        .getByRole("button", { name: "纯文本预览", exact: true })
+        .click();
+      await expect(s.page.locator(".prompt-final")).toBeVisible();
+      await capture("系统提示词", "preview", s);
+      await s.page
+        .getByRole("button", { name: "返回编辑", exact: true })
+        .click();
+      check("System prompt preview/edit uses the shared heading toolbar");
+      await s.page.locator(".prompt-text").first().press("Enter");
+      const draft = s.page.locator(".prompt-markdown-input").first();
+      await draft.fill((await draft.inputValue()) + "\nPreview draft");
+      await s.page
+        .getByRole("button", { name: "重新加载", exact: true })
+        .click();
+      await expect(
+        s.page.getByRole("dialog", { name: "保留这次修改？" }),
+      ).toBeVisible();
+      await capture("系统提示词", "discard-dialog", s);
+      await s.page.keyboard.press("Escape");
+      await expect(s.page.getByRole("dialog")).toHaveCount(0);
+      await expect(draft).toHaveValue(/Preview draft/);
+      await s.page
+        .getByRole("button", { name: "重新加载", exact: true })
+        .click();
+      await s.page
+        .getByRole("button", { name: "放弃修改", exact: true })
+        .click();
+      await expect(s.page.locator(".prompt-markdown-input")).toHaveCount(0);
+      check(
+        "Prompt shared dialog keeps the draft on Escape and discards only on request",
+      );
+    });
+    await attempt("pi-install-form", async () => {
+      const s = await select("Pi 扩展");
+      await s.page
+        .getByRole("textbox", { name: "扩展包来源", exact: true })
+        .fill("npm:preview-package");
+      await capture("Pi 扩展", "install-form", s);
+      await s.page
+        .getByRole("textbox", { name: "扩展包来源", exact: true })
+        .fill("");
+      check("Pi install form fits without installing a package");
+    });
+  }
   if (!interactionsOnly) {
     await open("page");
     await app.evaluate(({ BrowserWindow }) =>
@@ -450,7 +477,7 @@ try {
       "用量统计",
       "系统提示词",
       "Pi 扩展",
-    ])
+    ].filter((label) => !appearanceOnly || label === "外观"))
       await attempt(`4k-${label}`, async () => {
         await select(label);
         await capture(label, "maximized");
@@ -465,7 +492,7 @@ try {
       "yomni.hooks",
       "yomni.pi-agent",
       "yomni.pets",
-    ]) {
+    ].filter(() => !appearanceOnly)) {
       const label = pages.find((p) => p.id === id).title;
       await attempt(`english-${id}`, async () => {
         const s = await select(label);

@@ -941,17 +941,17 @@
       "id": "yomni.settings",
       "version": "1.0.0",
       "directory": "settings",
-      "package": "yomni.settings-1.0.0-win32-x64-149-12e546232abc.yomni.tgz",
+      "package": "yomni.settings-1.0.0-win32-x64-149-1573bc3a855d.yomni.tgz",
       "packageName": "@yomni/plugin-settings",
-      "sha256": "97cf73f5faf0c0ce6d9a6f2a51bb45b177760ef7e4056c8781ddbe4b96d01a2b",
-      "generation": "12e546232abcfba304b85a715ba37450aff0c6a992c49b3de1e8818352cb5c29",
+      "sha256": "b27b014752ab5095dc16301377ee4ef7a0eaf0474f74710faaedb098aebf74f3",
+      "generation": "1573bc3a855ddb3ac0f942f60dcd60454dbdef338781280e17cab36e8df1383d",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/settings",
-        "commit": "d14187b6efc9d1966568cd294806198b68f36b1b",
+        "commit": "e5d2a80c1ffe2fad3b42fffbf40c4b6a6da0685e",
         "dirty": true
       }
     },
