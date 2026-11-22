@@ -89,6 +89,9 @@ export class PluginCatalogClient {
   ): Promise<Output<PluginCatalogOperations["list"]>> {
     return this.invoke("catalog", "list", input);
   }
+  development(): Promise<Output<PluginCatalogOperations["development"]>> {
+    return this.invoke("catalog", "development", {});
+  }
   ui(
     input: Input<PluginCatalogOperations["ui"]> = {},
   ): Promise<Output<PluginCatalogOperations["ui"]>> {

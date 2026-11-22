@@ -53,6 +53,22 @@ function snapshotCommand(
 
 /** Activation-owned commands; disabling a plugin disposes its entries. */
 export class CommandRegistry {
+  describe(projectId = "") {
+    return [...this.entries.values()]
+      .filter((entry) => !entry.signal.aborted)
+      .map(({ owner, command }) => {
+        const {
+          run: _run,
+          resolveAccountMenu: _resolve,
+          ...definition
+        } = command;
+        return {
+          owner,
+          definition: structuredClone(definition),
+          available: this.available(owner, projectId),
+        };
+      });
+  }
   private readonly validator = new Ajv({ strict: false, allErrors: true });
   private readonly entries = new Map<string, CommandEntry>();
   private readonly dispatcher: CommandDispatcher;

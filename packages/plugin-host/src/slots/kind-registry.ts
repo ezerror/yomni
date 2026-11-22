@@ -37,6 +37,9 @@ interface ResolvedKind {
 }
 /** Declarative object contracts only; no renderers or menu execution here. */
 export class KindRegistry {
+  describe() {
+    return structuredClone([...this.entries.values()]);
+  }
   private readonly entries = new Map<
     string,
     { owner: string; definition: PluginKindDefinition }

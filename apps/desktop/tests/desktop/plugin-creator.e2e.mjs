@@ -95,7 +95,51 @@ const server = createServer(async (req, res) => {
     });
   } else {
     let args;
-    if (!templateReply)
+    if (!toolMessages.some((message) => message.content.includes('"versions"')))
+      args = { action: "reference" };
+    else if (
+      !toolMessages.some((message) =>
+        message.content.includes(
+          "# Read and write data through public services",
+        ),
+      )
+    )
+      args = {
+        action: "reference",
+        section: "guides",
+        id: "guides/data-and-services.md",
+      };
+    else if (
+      !toolMessages.some(
+        (message) =>
+          message.content.includes('"section": "services"') ||
+          message.content.includes('"section":"services"'),
+      )
+    )
+      args = { action: "reference", section: "services", query: "projects" };
+    else if (
+      !toolMessages.some(
+        (message) =>
+          message.content.includes('"id": "types/contracts/plugin-ui"') ||
+          message.content.includes('"id":"types/contracts/plugin-ui"'),
+      )
+    )
+      args = {
+        action: "reference",
+        section: "types",
+        id: "types/contracts/plugin-ui",
+      };
+    else if (
+      !toolMessages.some((message) =>
+        message.content.includes("observeProjects"),
+      )
+    )
+      args = {
+        action: "reference",
+        section: "examples",
+        id: "examples/frontend-projects.ts",
+      };
+    else if (!templateReply)
       args = {
         action: "template",
         kind,
@@ -122,7 +166,7 @@ const server = createServer(async (req, res) => {
             tool_calls: [
               {
                 index: 0,
-                id: `creator-${kind}-${templateReply ? "install" : "template"}`,
+                id: `creator-${kind}-${args.action}-${toolMessages.length}`,
                 type: "function",
                 function: {
                   name: direct ? "plugin_develop" : "yomni_tool_call",
@@ -385,6 +429,40 @@ try {
     "Creator mode guidance reaches the model with default tool loading",
   );
   assert.deepEqual(report.errors, []);
+  for (const kind of ["frontend", "node"]) {
+    const messages = report.requests
+      .filter((request) => request.kind === kind)
+      .flatMap((request) =>
+        request.messages.filter((message) => message.role === "tool"),
+      );
+    assert.ok(
+      messages.some((message) =>
+        message.content.includes(
+          "# Read and write data through public services",
+        ),
+      ),
+      `${kind}: bundled guide reached the model`,
+    );
+    assert.ok(
+      messages.some((message) =>
+        message.content.includes("types/contracts/plugin-ui"),
+      ),
+      `${kind}: exact public types reached the model`,
+    );
+    assert.ok(
+      messages.some((message) => message.content.includes("observeProjects")),
+      `${kind}: shipped subscription example reached the model`,
+    );
+    assert.ok(
+      messages.some((message) =>
+        message.content.includes("yomni.projects.catalog"),
+      ),
+      `${kind}: live service catalog reached the model`,
+    );
+  }
+  report.checks.push(
+    "Both model flows queried bundled guides, exact types, live services and subscription examples before generation/installation",
+  );
   console.log(
     JSON.stringify(
       { artifacts, checks: report.checks, errors: report.errors },

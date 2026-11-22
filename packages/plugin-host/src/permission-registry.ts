@@ -2,6 +2,9 @@ import type { PluginPermissionDefinition } from "@yomni/contracts";
 
 /** Activation-owned permissions keep their IDs when provider implementations change. */
 export class PermissionRegistry {
+  describe() {
+    return structuredClone([...this.definitions.values()]);
+  }
   private readonly definitions = new Map<
     string,
     { owner: string; definition: PluginPermissionDefinition }

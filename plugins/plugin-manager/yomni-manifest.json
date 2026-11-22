@@ -498,7 +498,8 @@
     "yomni.context.withCallPolicy": 1,
     "yomni.context.lifetime": 2,
     "yomni.context.selectService": 1,
-    "yomni.context.catalog": 1
+    "yomni.context.catalog": 1,
+    "yomni.plugins.development": 1
   },
   "extensions": ["yomni.conversation.before-composer"],
   "contributions": ["services"],
@@ -545,7 +546,7 @@
       "id": "yomni.plugin-manager.development-guidance",
       "description": "Plugin development workflow",
       "mode": "static",
-      "text": "When asked to create or modify a Yomni plugin, read the yomni-plugin-development skill and use plugin_develop. It supports frontend lightweight panels and ordinary Node plugins, and installs and enables the result directly.",
+      "text": "When asked to create or modify a Yomni plugin, read the yomni-plugin-development skill and use plugin_develop action reference to query shipped guides, examples, exact public types and live slots, services, events and permissions. Then generate and install a frontend lightweight or ordinary Node plugin.",
       "when": {
         "anyToolAvailable": ["plugin_develop"]
       }
@@ -555,7 +556,7 @@
     {
       "id": "plugin_develop",
       "title": "Create and install a plugin",
-      "description": "Inspect live Yomni plugin APIs; obtain frontend or node templates; read source revisions; compile, install, enable and open a generated plugin. For install provide a complete source-file map and parent revision for updates. Read yomni-plugin-development first. Validation failures return checks for correction; successful installs return enabled and opened.",
+      "description": "Query bundled plugin development guides, examples and exact public TypeScript APIs plus live slots, kinds, service methods/events, permissions, commands and access metadata. Use action reference with section/query to search, id to read detail, offset for next page. Obtain frontend/node templates; read revisions; compile, install, enable and open generated plugins. Read yomni-plugin-development first.",
       "requiredPermissions": ["yomni.plugins.read", "yomni.plugins.manage"],
       "inputSchema": {
         "type": "object",
@@ -564,7 +565,14 @@
         "properties": {
           "action": {
             "type": "string",
-            "enum": ["inspect", "template", "read", "revisions", "install"]
+            "enum": [
+              "reference",
+              "inspect",
+              "template",
+              "read",
+              "revisions",
+              "install"
+            ]
           },
           "kind": {
             "type": "string",
@@ -589,13 +597,40 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "guides",
+              "examples",
+              "types",
+              "services",
+              "events",
+              "slots",
+              "kinds",
+              "permissions",
+              "commands",
+              "access"
+            ]
+          },
+          "query": {
+            "type": "string"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
           }
         }
       },
       "locales": {
         "zh-CN": {
           "title": "创作并安装插件",
-          "description": "查询插件接口，获取轻量或普通插件模板，生成后直接安装并启用。"
+          "description": "按需查询随应用提供的开发资料、类型及示例，发现当前插槽、数据接口、事件和权限，生成插件后直接安装并启用。"
         }
       }
     }

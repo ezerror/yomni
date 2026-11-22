@@ -16,6 +16,9 @@ export interface SlotMatch {
 }
 /** Registration and matching only. Presentation and command interpretation stay outside. */
 export class SlotRegistry {
+  describe() {
+    return structuredClone([...this.definitions.values()]);
+  }
   readonly kinds = new KindRegistry();
   private readonly definitions = new Map<
     string,

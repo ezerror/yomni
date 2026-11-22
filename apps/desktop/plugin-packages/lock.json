@@ -815,17 +815,17 @@
       "id": "yomni.plugin-manager",
       "version": "1.0.0",
       "directory": "plugin-manager",
-      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-6df76fb1f9de.yomni.tgz",
+      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-37b364d538c3.yomni.tgz",
       "packageName": "@yomni/plugin-plugin-manager",
-      "sha256": "a9bb8a0620512a9e7744876c2ef397f55a8552944b64b7cc1cd52246784c3b6d",
-      "generation": "6df76fb1f9defcac8615fc0752448c89e2d15bdaeaac8752e74cb964cfb09acb",
+      "sha256": "94ca86777a475ccd0c3b8b1168d5298b88d8d22b77fc65653608065f39311d64",
+      "generation": "37b364d538c3479ef168933fab0225f5dadb7a3c68612da84adae7b8350c7708",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/plugin-manager",
-        "commit": "224d3d2b644eee49a2b484ac90deb11b610cecdf",
+        "commit": "9f780af95bb3dd2e9e6ea98f70743781e64b1a17",
         "dirty": true
       }
     },

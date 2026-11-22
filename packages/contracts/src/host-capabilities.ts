@@ -120,6 +120,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.plugin.api": 1,
   "yomni.plugin.lightweight": 1,
   "yomni.plugins.revision.deploy": 1,
+  "yomni.plugins.development": 1,
   "yomni.frontend.workspace.current": 1,
   "yomni.frontend.workspace.readDirectory": 1,
   "yomni.permission.host.inject": 1,

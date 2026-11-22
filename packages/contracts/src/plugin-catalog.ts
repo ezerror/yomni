@@ -64,6 +64,62 @@ export interface PluginCatalogSnapshot {
 export interface PluginCatalogRequest {
   readonly refresh?: boolean;
 }
+/** Metadata only. Registration/availability describes the current scope, never grants access. */
+export interface PluginDevelopmentCatalog {
+  readonly services: readonly {
+    readonly owner: string;
+    readonly name: string;
+    readonly contract: string;
+    readonly apiVersion: number;
+    readonly transport: "clone" | "reference";
+    readonly available: boolean;
+    readonly methods: Readonly<
+      Record<
+        string,
+        {
+          readonly requiredPermissions: readonly string[];
+          readonly stream: boolean;
+          readonly timeoutMs: number;
+        }
+      >
+    >;
+    readonly events: Readonly<
+      Record<
+        string,
+        {
+          readonly requiredPermissions: readonly string[];
+          readonly completion: boolean;
+          readonly timeoutMs: number;
+        }
+      >
+    >;
+  }[];
+  readonly slots: readonly {
+    readonly owner: string;
+    readonly definition: import("./plugin-slots").PluginSlotDefinition;
+  }[];
+  readonly kinds: readonly {
+    readonly owner: string;
+    readonly definition: import("./plugin-slots").PluginKindDefinition;
+  }[];
+  readonly permissions: readonly {
+    readonly owner: string;
+    readonly definition: import("./plugin-declarations").PluginPermissionDefinition;
+  }[];
+  readonly commands: readonly {
+    readonly owner: string;
+    readonly definition: import("./plugin-declarations").PluginCommandDeclaration;
+    readonly available: boolean;
+  }[];
+  /** Includes inactive installed providers; their methods are unknown until registered. */
+  readonly plugins: readonly {
+    readonly id: string;
+    readonly enabled: boolean;
+    readonly state: PluginStatus["state"];
+    readonly provides: NonNullable<PluginManifest["provides"]>;
+    readonly declarations: NonNullable<PluginManifest["declarations"]>;
+  }[];
+}
 export interface PluginEnableRequest {
   readonly id: string;
   readonly enabled: boolean;
@@ -87,6 +143,10 @@ export interface PluginFrontendModule {
   readonly scopeKey?: string;
 }
 export interface PluginCatalogOperations {
+  development: {
+    input: Record<string, never>;
+    output: PluginDevelopmentCatalog;
+  };
   defaultProviders: {
     input: Record<string, never>;
     output: readonly import("./plugin-providers").PluginProviderSnapshot[];

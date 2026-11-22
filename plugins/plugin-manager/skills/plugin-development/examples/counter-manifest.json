@@ -1,0 +1,68 @@
+{
+  "title": "Counter service",
+  "permissions": ["local.counter.read", "local.counter.write"],
+  "contributions": ["services", "permissions"],
+  "provides": {
+    "local.counter.data": {
+      "contract": "local.counter.data",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "local.counter.read",
+          "title": "Read counter",
+          "description": "Read and observe this project's counter",
+          "scope": "project"
+        },
+        {
+          "id": "local.counter.write",
+          "title": "Update counter",
+          "description": "Increment this project's counter",
+          "scope": "project"
+        }
+      ],
+      "access": [
+        {
+          "id": "local.counter.snapshot",
+          "title": "Read counter",
+          "description": "Read the current counter snapshot",
+          "effect": "read",
+          "scope": "project",
+          "target": {
+            "kind": "service-method",
+            "contract": "local.counter.data",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "local.counter.increment",
+          "title": "Increment counter",
+          "description": "Increment the current counter",
+          "effect": "write",
+          "scope": "project",
+          "target": {
+            "kind": "service-method",
+            "contract": "local.counter.data",
+            "operation": "increment"
+          }
+        },
+        {
+          "id": "local.counter.changed",
+          "title": "Observe counter",
+          "description": "Subscribe to counter changes",
+          "effect": "observe",
+          "scope": "project",
+          "target": {
+            "kind": "service-event",
+            "contract": "local.counter.data",
+            "operation": "changed"
+          }
+        }
+      ]
+    }
+  }
+}

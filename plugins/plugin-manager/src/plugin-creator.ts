@@ -7,17 +7,22 @@ import type {
   ToolContribution,
 } from "@yomni/contracts";
 import { PluginCatalogClient } from "@yomni/plugin-sdk/plugin-catalog";
-import { createSkillSource } from "@yomni/plugin-sdk/skill-source";
+import {
+  createSkillSource,
+  createDirectorySkillResources,
+} from "@yomni/plugin-sdk/skill-source";
 import { pluginTemplate } from "./plugin-template";
+import { developmentReference } from "./development-reference";
 import manifest from "../yomni-manifest.json";
 
 const modeGuidance =
-  "The user selected Create plugin mode. Read the yomni-plugin-development skill, inspect the public plugin APIs, and use plugin_develop. Deliver a working installed and enabled plugin, then verify it. Choose frontend runtime for a simple panel; choose node for backend tools/services. Continue updating the same plugin ID and retain its previous revision. Do not stop at code snippets or a standalone HTML file.";
+  "The user selected Create plugin mode. Read the yomni-plugin-development skill. Use plugin_develop action reference to query shipped guides/examples/types and live slots/services/events/permissions before using an API. Read exact payload types and declare the required access. Deliver a working installed and enabled plugin, then verify it. Choose frontend runtime for a simple panel; choose node for backend tools/services. Continue updating the same plugin ID and retain its previous revision. Do not stop at code snippets or a standalone HTML file.";
 
 export async function pluginCreator(
   host: PluginContext,
 ): Promise<PluginContributions> {
   const modesPath = join(host.storagePath, "creator-modes.json");
+  const reference = developmentReference(host.resourcePath ?? "");
   let modes: Record<string, boolean> = {};
   try {
     modes = JSON.parse(await readFile(modesPath, "utf8"));
@@ -77,6 +82,8 @@ export async function pluginCreator(
       const input = raw as Record<string, unknown>;
       const plugins = client(context);
       switch (input.action) {
+        case "reference":
+          return reference.query(input, () => plugins.development());
         case "install": {
           const revision = await plugins.prepareRevision({
             sources: input.sources as Record<string, string>,
@@ -131,7 +138,7 @@ export async function pluginCreator(
         }
         default:
           throw new Error(
-            "Choose inspect, template, read, revisions or install",
+            "Choose reference, inspect, template, read, revisions or install",
           );
       }
     },
@@ -144,6 +151,9 @@ export async function pluginCreator(
         [
           {
             ...manifest.skills[0]!,
+            ...createDirectorySkillResources(() =>
+              join(host.resourcePath!, "skills/plugin-development"),
+            ),
             read: async () =>
               readFile(
                 join(host.resourcePath!, "skills/plugin-development/SKILL.md"),
@@ -151,7 +161,10 @@ export async function pluginCreator(
               ),
           },
         ],
-        "plugin-development-v1",
+        // The packaged content hash invalidates stale skill resource references after updates.
+        host.resourcePath
+          ? await reference.revision()
+          : "plugin-development-unpackaged",
       ),
     },
     ui: [

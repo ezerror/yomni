@@ -1,0 +1,18 @@
+{
+  "permissions": ["yomni.app-projects.read", "yomni.app-projects.write"],
+  "consumes": {
+    "projects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "projectOperations": {
+      "contract": "yomni.projects.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    }
+  },
+  "declarations": {}
+}

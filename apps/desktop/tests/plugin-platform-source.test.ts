@@ -96,6 +96,14 @@ async function fixture() {
       { id: "directory", path: "C:/selected", write: false },
     ],
     readCatalog: async () => ({ plugins: [status], errors: [] }),
+    developmentCatalog: vi.fn((projectId: string) => ({
+      services: runtime.services.describe(projectId),
+      slots: runtime.slots.describe(),
+      kinds: runtime.slots.kinds.describe(),
+      permissions: runtime.permissions.describe(),
+      commands: runtime.commands.describe(projectId),
+      plugins: [],
+    })),
     list: () => ({ plugins: [status], errors: [] }),
     onUiChanged: (listener: (event: PluginUiChange) => void) => {
       listeners.add(listener);
@@ -229,6 +237,25 @@ it("carries the optional data choice through the ordinary management service", a
     ["example.package", { clearData: false }],
     ["example.package", { clearData: true }],
   ]);
+});
+
+it("exposes live metadata through the normal scoped read-only catalog service", async () => {
+  const f = await fixture();
+  const scoped = f.client.withScope({ projectId: "project-a" });
+  const catalog = await scoped.development();
+  expect(f.ports.developmentCatalog).toHaveBeenCalledWith("project-a");
+  expect(
+    catalog.services.find(
+      (service) => service.contract === PLUGIN_CATALOG_CONTRACT.contract,
+    ),
+  ).toMatchObject({
+    methods: { development: { requiredPermissions: [PLUGIN_READ_PERMISSION] } },
+    events: { changed: { requiredPermissions: [PLUGIN_READ_PERMISSION] } },
+  });
+  expect(
+    catalog.kinds.some((kind) => kind.definition.id === "yomni.ui.panel"),
+  ).toBe(true);
+  expect(f.setEnabled).not.toHaveBeenCalled();
 });
 
 it("reviews bundle member authority even when the bundle itself is already granted, and rejects stale member tickets", async () => {

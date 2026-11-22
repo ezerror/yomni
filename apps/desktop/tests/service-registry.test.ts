@@ -49,6 +49,55 @@ const handleFor = (
   ).service;
 
 describe("plugin services", () => {
+  it("describes current operation permissions without executing providers or granting access", () => {
+    const call = vi.fn(),
+      subscribe = vi.fn(() => () => {});
+    const registry = new ServiceRegistry(
+      (_owner, project) => project === "allowed",
+    );
+    const dispose = registry.register("example.data", {
+      "example.data.api": {
+        contract: "example.data.v1",
+        apiVersion: 1,
+        methods: {
+          read: { requiredPermissions: ["example.read"], timeoutMs: 80, call },
+          write: { requiredPermissions: ["example.write"], call },
+        },
+        events: {
+          changed: { requiredPermissions: ["example.observe"], subscribe },
+        },
+      },
+    });
+    const [value] = registry.describe("denied");
+    expect(value).toMatchObject({
+      owner: "example.data",
+      available: false,
+      transport: "clone",
+      methods: {
+        read: {
+          requiredPermissions: ["example.read"],
+          stream: false,
+          timeoutMs: 80,
+        },
+        write: { requiredPermissions: ["example.write"] },
+      },
+      events: {
+        changed: {
+          requiredPermissions: ["example.observe"],
+          completion: false,
+        },
+      },
+    });
+    expect(registry.describe("allowed")[0]!.available).toBe(true);
+    (value!.methods.read!.requiredPermissions as string[]).push("mutated");
+    expect(registry.describe()[0]!.methods.read!.requiredPermissions).toEqual([
+      "example.read",
+    ]);
+    expect(call).not.toHaveBeenCalled();
+    expect(subscribe).not.toHaveBeenCalled();
+    dispose();
+    expect(registry.describe()).toEqual([]);
+  });
   it("keeps the namespace to its owner and refuses duplicates", () => {
     const registry = new ServiceRegistry(() => true);
     expect(() => registry.register("a.b", { "other.svc": service() })).toThrow(

@@ -11,7 +11,7 @@
   ],
   "exports": "./dist/index.cjs",
   "scripts": {
-    "build": "yomni-plugin-build .",
+    "build": "node tools/build-development-reference.mjs && yomni-plugin-build .",
     "pack": "yomni-plugin pack .",
     "typecheck": "tsc --noEmit"
   },

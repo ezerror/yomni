@@ -40,6 +40,7 @@ export interface PluginPlatformPorts {
     | "fileAccessAdd"
     | "fileAccessRemove"
     | "readCatalog"
+    | "developmentCatalog"
     | "list"
     | "onUiChanged"
     | "uiList"
@@ -132,6 +133,14 @@ type Definition = readonly [
 ];
 const descriptions: Record<string, readonly Definition[]> = {
   catalog: [
+    [
+      "development",
+      "Read plugin development catalog",
+      "Read registered slots, service operations, events and permission declarations",
+      "读取插件开发目录",
+      "读取已注册插槽、服务操作、事件及权限声明",
+      "read",
+    ],
     [
       "slotCatalog",
       "Read contribution catalog",
@@ -627,6 +636,10 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
               [`${PLUGIN_PLATFORM_OWNER}.catalog`]: {
                 ...PLUGIN_CATALOG_CONTRACT,
                 methods: {
+                  development: read((raw, context) => {
+                    empty.parse(raw);
+                    return plugins.developmentCatalog(context.projectId ?? "");
+                  }),
                   defaultProviders: read((raw, context) => {
                     empty.parse(raw);
                     return plugins.providerCatalog(context);

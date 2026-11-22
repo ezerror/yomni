@@ -42,6 +42,8 @@
 !plugins/visualize/LICENSE
 !plugins/knowledge/LICENSE
 !plugins/plugin-manager/skills/**/*.md
+plugins/plugin-manager/skills/plugin-development/api/
+plugins/plugin-manager/skills/plugin-development/reference.json
 !plugins/knowledge/tools/licenses/
 !plugins/knowledge/tools/licenses/*.LICENSE
 !plugins/assistants/LICENSE

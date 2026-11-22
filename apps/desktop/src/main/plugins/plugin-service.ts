@@ -638,6 +638,26 @@ export class PluginService {
   slotCatalog(kind: { id: string; version: number }, projectId?: string) {
     return this.runtime.slots.catalog(kind, projectId);
   }
+  developmentCatalog(
+    projectId = "",
+  ): import("@yomni/contracts/plugin-catalog").PluginDevelopmentCatalog {
+    return {
+      services: this.runtime.services.describe(projectId),
+      slots: this.runtime.slots.describe(),
+      kinds: this.runtime.slots.kinds.describe(),
+      permissions: this.runtime.permissions.describe(),
+      commands: this.runtime.commands.describe(projectId),
+      plugins: this.list(projectId).plugins.map(
+        ({ manifest, enabled, state }) => ({
+          id: manifest.id,
+          enabled,
+          state,
+          provides: manifest.provides ?? {},
+          declarations: manifest.declarations ?? {},
+        }),
+      ),
+    };
+  }
   providerCatalog(context: import("@yomni/plugin-host").ProviderCatalogScope) {
     return this.runtime.providers.catalog(context);
   }

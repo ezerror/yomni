@@ -79,6 +79,39 @@ export interface ServiceAuthorization {
   available(completion?: boolean): boolean;
 }
 export class ServiceRegistry {
+  /** Callback-free registration metadata; inspecting never calls or starts a provider. */
+  describe(
+    projectId?: string,
+  ): import("@yomni/contracts/plugin-catalog").PluginDevelopmentCatalog["services"] {
+    return [...this.entries].map(([name, { owner, service }]) => ({
+      owner,
+      name,
+      contract: service.contract,
+      apiVersion: service.apiVersion,
+      transport: service.transport ?? "clone",
+      available: this.available(owner, projectId),
+      methods: Object.fromEntries(
+        Object.entries(service.methods).map(([id, method]) => [
+          id,
+          {
+            requiredPermissions: [...(method.requiredPermissions ?? [])],
+            stream: !!method.stream,
+            timeoutMs: method.timeoutMs ?? 0,
+          },
+        ]),
+      ),
+      events: Object.fromEntries(
+        Object.entries(service.events ?? {}).map(([id, event]) => [
+          id,
+          {
+            requiredPermissions: [...(event.requiredPermissions ?? [])],
+            completion: !!event.completion,
+            timeoutMs: event.timeoutMs ?? 0,
+          },
+        ]),
+      ),
+    }));
+  }
   /** Owner lifecycle work starts a new call chain, independent of whoever caused a load or stop. */
   withoutInvocation<T>(operation: () => T): T {
     return this.invocations.exit(() => callDepth.run(0, operation));
