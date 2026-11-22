@@ -23,6 +23,7 @@ import {
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build, transform } from "esbuild";
 import { frontendAliases } from "./frontend-aliases.mjs";
+import { buildCandidateFrontends } from "./candidate-frontends.mjs";
 
 const repoRoot = process.cwd(); // Display paths only; never used to resolve build inputs.
 
@@ -59,14 +60,15 @@ export async function buildCandidate(sources) {
     pkg,
     JSON.parse(files[pkg.yomni.manifest.replace(/^\.\//, "")] ?? "null"),
   );
+  const frontends = await buildCandidateFrontends(files, manifest);
+  if (!manifest.main)
+    return {
+      "package.json": files["package.json"],
+      [pkg.yomni.manifest.replace(/^\.\//, "")]:
+        files[pkg.yomni.manifest.replace(/^\.\//, "")],
+      ...frontends,
+    };
   resolveEntry("/candidate", manifest.main);
-  if (
-    manifest.frontends ||
-    Object.keys(files).some((path) => path.endsWith(".worker.ts"))
-  )
-    throw new Error(
-      "Candidate compiler currently supports backend plugins without frontends or workers",
-    );
   const runtimeDependencies = Object.keys({
     ...pkg?.dependencies,
     ...pkg?.optionalDependencies,
@@ -107,6 +109,19 @@ export async function buildCandidate(sources) {
               return {
                 path: fileURLToPath(
                   new URL("./candidate-sdk.mjs", import.meta.url),
+                ),
+              };
+            if (
+              /^@yomni\/plugin-sdk\/(?:agent|tool-provider|agent-support-provider|plugin-catalog)$/.test(
+                args.path,
+              )
+            )
+              return {
+                path: fileURLToPath(
+                  new URL(
+                    `./candidate-${args.path.split("/").at(-1)}.mjs`,
+                    import.meta.url,
+                  ),
                 ),
               };
             if (args.namespace === "file") return;
@@ -177,6 +192,7 @@ export async function buildCandidate(sources) {
       (manifest.main.endsWith(".js") && pkg.type === "commonjs")
         ? output.code
         : result.outputFiles[0].text,
+    ...frontends,
   };
 }
 

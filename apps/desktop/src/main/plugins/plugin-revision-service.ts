@@ -16,7 +16,8 @@ export class PluginRevisionService {
     private readonly plugins: Pick<
       PluginService,
       "importDirectory" | "replaceRevision" | "setEnabled" | "list"
-    >,
+    > &
+      Partial<Pick<PluginService, "deployRevision" | "openPlugin">>,
     private readonly preparation: {
       prepare(
         directory: string,
@@ -44,6 +45,50 @@ export class PluginRevisionService {
   }
   list(pluginId: string) {
     return this.store.list(pluginId);
+  }
+  async read(id: string) {
+    return {
+      revision: await this.store.get(id),
+      sources: await this.store.sources(id),
+    };
+  }
+  async deploy(
+    id: string,
+    context: import("@yomni/contracts").ToolContext,
+    open = true,
+  ) {
+    if (!this.plugins.deployRevision)
+      throw new Error(
+        "Update the plugin platform to install generated plugins",
+      );
+    const artifact = await this.store.verifiedArtifact(id);
+    const record = await this.store.get(id);
+    const directory = await this.preparation.prepare(
+      artifact,
+      record.artifactDigest!,
+      context.signal,
+    );
+    await this.plugins.deployRevision(
+      record.pluginId,
+      directory,
+      { id, digest: record.artifactDigest! },
+      context.signal,
+    );
+    let opened = false;
+    // A closed view does not undo a successful installation; it can be opened from the normal panel menu.
+    if (open && this.plugins.openPlugin) {
+      try {
+        opened = await this.plugins.openPlugin(record.pluginId, context);
+      } catch (error) {
+        console.warn("Generated plugin installed; panel could not open", error);
+      }
+    }
+    return {
+      pluginId: record.pluginId,
+      revisionId: id,
+      enabled: true as const,
+      opened,
+    };
   }
   previews(id: string) {
     return this.store.previews(id);

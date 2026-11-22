@@ -339,6 +339,12 @@ const managementLabels: readonly (readonly [string, string, string])[] = [
   ["prepareRevision", "Prepare a plugin revision", "准备插件修订版"],
   ["revisions", "Read plugin revisions", "读取插件修订版"],
   ["installRevision", "Install a plugin revision", "安装插件修订版"],
+  ["readRevision", "Read plugin revision sources", "读取插件修订源码"],
+  [
+    "deployRevision",
+    "Install and enable a plugin revision",
+    "安装并启用插件修订版",
+  ],
   ["replaceRevision", "Replace a plugin revision", "替换插件修订版"],
   ["previewRevision", "Preview a plugin revision", "预览插件修订版"],
   ["revisionPreviews", "Read revision previews", "读取修订版预览"],
@@ -349,6 +355,7 @@ const readManagement = new Set([
   "packagePreparation",
   "versions",
   "revisions",
+  "readRevision",
   "revisionPreviews",
 ]);
 descriptions.management = managementLabels.map(([operation, title, zh]) => [
@@ -1002,6 +1009,32 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
                       context.signal,
                     ),
                   ),
+                  readRevision: method(
+                    MANAGE,
+                    (raw) => revisions().read(identified.parse(raw).id),
+                    true,
+                  ),
+                  deployRevision: {
+                    ...method(MANAGE, (raw, context) => {
+                      const input = identified
+                        .extend({ open: z.boolean().optional() })
+                        .strict()
+                        .parse(raw);
+                      return revisions().deploy(
+                        input.id,
+                        {
+                          sessionId: context.sessionId ?? "",
+                          runId: "",
+                          ...(context.projectId
+                            ? { projectId: context.projectId }
+                            : {}),
+                          signal: context.signal,
+                        },
+                        input.open,
+                      );
+                    }),
+                    timeoutMs: 0,
+                  },
                   replaceRevision: method(MANAGE, (raw, context) =>
                     revisions().replace(
                       identified.parse(raw).id,

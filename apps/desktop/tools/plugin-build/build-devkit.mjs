@@ -291,6 +291,20 @@ for (const obsolete of [
 ])
   await rm(join(tool, "dist", obsolete), { force: true });
 await cp(join(tool, "src/build.mjs"), join(tool, "dist/build.mjs"));
+await cp(
+  join(tool, "src/candidate-frontends.mjs"),
+  join(tool, "dist/candidate-frontends.mjs"),
+);
+await build({
+  entryPoints: [join(packages, "plugin-sdk/src/frontend-entry.ts")],
+  outfile: join(tool, "dist/candidate-frontend-sdk.mjs"),
+  bundle: true,
+  platform: "browser",
+  format: "esm",
+  target: "es2022",
+  tsconfig: join(root, "tsconfig.json"),
+  logLevel: "silent",
+});
 await build({
   entryPoints: [join(packages, "plugin-sdk/src/index.ts")],
   outfile: join(tool, "dist/candidate-sdk.mjs"),
@@ -301,6 +315,23 @@ await build({
   tsconfig: join(root, "tsconfig.json"),
   logLevel: "silent",
 });
+for (const entry of [
+  "agent",
+  "tool-provider",
+  "agent-support-provider",
+  "plugin-catalog",
+]) {
+  await build({
+    entryPoints: [join(packages, `plugin-sdk/src/${entry}.ts`)],
+    outfile: join(tool, `dist/candidate-${entry}.mjs`),
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node22",
+    tsconfig: join(root, "tsconfig.json"),
+    logLevel: "silent",
+  });
+}
 await cp(
   join(tool, "src/package-description.mjs"),
   join(tool, "dist/package-description.mjs"),

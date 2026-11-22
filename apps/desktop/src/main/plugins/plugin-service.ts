@@ -770,7 +770,9 @@ export class PluginService {
   }
   canReadWorkspace(owner: string, projectId: string): boolean {
     return (
-      !!this.sources.get(owner)?.manifest.permissions.includes("yomni.fs.read") &&
+      !!this.sources
+        .get(owner)
+        ?.manifest.permissions.includes("yomni.fs.read") &&
       this.runtime.available(owner)
     );
   }
@@ -1173,7 +1175,9 @@ export class PluginService {
             const permissions = entry.source.manifest.permissions;
             return {
               ...(permissions.some((permission) =>
-                ["yomni.storage.read", "yomni.storage.write"].includes(permission),
+                ["yomni.storage.read", "yomni.storage.write"].includes(
+                  permission,
+                ),
               )
                 ? { localData: createLocalData(id, entry.lifetime!.signal) }
                 : {}),
@@ -2548,6 +2552,121 @@ export class PluginService {
     signal?.throwIfAborted();
     this.prefs = next;
     this.discoveryErrors.delete(id);
+  }
+  /** Commit a generated revision and its activation together, restoring the prior installation on failure. */
+  deployRevision(
+    id: string,
+    directory: string,
+    revision: { id: string; digest: string },
+    signal?: AbortSignal,
+  ): Promise<void> {
+    return this.serialize(async () => {
+      signal?.throwIfAborted();
+      const previous = this.prefs.installed.find((item) => item.id === id);
+      const previousSource = this.sources.get(id);
+      if (
+        (previousSource || previous) &&
+        (!previous?.revision || this.origins.get(id) !== "installed")
+      )
+        throw new Error(
+          "Choose a new plugin ID; an existing package or development plugin uses this ID",
+        );
+      if (
+        this.uninstallAwaitingRuntimeRemoval(id) ||
+        this.pendingUninstallRefresh.has(id)
+      )
+        throw new Error(
+          "Finish uninstalling this plugin before installing it again",
+        );
+      const root = await realpath(directory);
+      const source = await localPluginSource(root, {
+        revision: revision.digest,
+      });
+      if (source.manifest.id !== id)
+        throw new Error("Revision plugin identity mismatch");
+      if (
+        previousSource &&
+        JSON.stringify(previousSource.manifest.config ?? {}) !==
+          JSON.stringify(source.manifest.config ?? {})
+      )
+        throw new Error(
+          "Plugin settings changed; preserve the existing configuration schema or use a new plugin ID",
+        );
+      this.requiredDependencies(source);
+      const before = structuredClone(this.prefs);
+      const granted =
+        previousSource && this.grants.isGranted(id, previousSource.manifest);
+      const wasActive = this.runtime.available(id);
+      const layer = await readFile(this.globalCompositionPath).catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code !== "ENOENT") throw error;
+          return undefined;
+        },
+      );
+      try {
+        await this.runtime.remove(id);
+        this.sources.delete(id);
+        await this.grants.revoke(id);
+        signal?.throwIfAborted();
+        this.register(source, "installed");
+        this.prefs = {
+          ...this.prefs,
+          installed: [
+            ...this.prefs.installed.filter((item) => item.id !== id),
+            {
+              id,
+              directory: root,
+              manifest: JSON.stringify(source.manifest),
+              kind: "plugin",
+              revision,
+            },
+          ],
+        };
+        await this.grants.grant(id, source.manifest);
+        await this.writeEnabled(id, true);
+        await this.enableDependencies(source);
+        await this.refresh();
+        await this.reconcile(false);
+        await this.runtime.demand(id);
+        if (!this.runtime.available(id))
+          throw new Error(
+            "Generated plugin could not start; previous revision retained",
+          );
+        signal?.throwIfAborted();
+        await writeJson(this.file, this.prefs);
+        this.notify({ owner: id, codeChanged: true });
+      } catch (error) {
+        await this.runtime.remove(id);
+        this.sources.delete(id);
+        this.origins.delete(id);
+        await this.grants.revoke(id);
+        if (previousSource) {
+          this.register(previousSource, "installed");
+          if (granted) await this.grants.grant(id, previousSource.manifest);
+        }
+        this.prefs = before;
+        await writeJson(this.file, before);
+        if (layer) await writeFile(this.globalCompositionPath, layer);
+        else await rm(this.globalCompositionPath, { force: true });
+        await this.refresh();
+        await this.reconcile(false);
+        if (wasActive) await this.runtime.demand(id);
+        this.notify();
+        throw error;
+      }
+    });
+  }
+  async openPlugin(
+    id: string,
+    context: import("@yomni/contracts").ToolContext,
+  ): Promise<boolean> {
+    context.signal.throwIfAborted();
+    const panel = this.uiList(context.projectId ?? "", context.sessionId).find(
+      (item) => item.owner === id && item.slot === "yomni.ui.panel",
+    );
+    if (!panel || !this.panels) return false;
+    await this.panels(id, panel.id, undefined, context);
+    return true;
   }
   /** Replace only a stopped, revision-managed plugin. No uninstall/config deletion. */
   replaceRevision(

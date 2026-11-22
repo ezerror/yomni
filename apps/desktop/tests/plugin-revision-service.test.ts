@@ -12,6 +12,43 @@ import {
   revisionCompilerPath,
 } from "../src/main/plugins/revision-compiler";
 
+function panelSources(kind: "frontend" | "node", id: string, name: string) {
+  return {
+    "package.json": JSON.stringify({
+      name: id.replaceAll(".", "-"),
+      version: "0.1.0",
+      type: "module",
+      ...(kind === "node" ? { exports: "./dist/index.js" } : {}),
+      yomni: {
+        id,
+        apiVersion: 1,
+        runtime: kind,
+        manifest: "./yomni-manifest.json",
+      },
+    }),
+    "yomni-manifest.json": JSON.stringify({
+      title: name,
+      permissions: [],
+      extensions: ["yomni.ui.panel"],
+      frontends: { main: { root: "dist/ui", entry: "index.html" } },
+      ...(kind === "frontend" ? { frontend: "main" } : {}),
+      declarations: {
+        provides: { ui: [{ id: `${id}.panel`, slot: "yomni.ui.panel" }] },
+      },
+    }),
+    ...(kind === "node"
+      ? {
+          "src/index.ts": `export const activate=async()=>({ui:[{id:${JSON.stringify(`${id}.panel`)},slot:"yomni.ui.panel",scope:"project",frontend:"main",requiredPermissions:[],render:async()=>({title:"Counter",children:[]})}]});`,
+        }
+      : {}),
+    "ui/index.html":
+      '<!doctype html><html><body><button>Count</button><script type="module" src="./main.js"></script></body></html>',
+    "ui/main.js":
+      'import "./style.css"; import { yomni } from "@yomni/plugin-sdk"; void yomni.ready(); document.querySelector("button").onclick=()=>{};',
+    "ui/style.css": "button { font-size: 13px; }",
+  };
+}
+
 let root: string;
 let plugins: PluginService;
 let revisions: PluginRevisionService;
@@ -72,6 +109,140 @@ afterEach(async () => {
 });
 
 describe("production revision API", () => {
+  it("compiles an ordinary plugin's public tool provider SDK import and activates its declared service", async () => {
+    const tool = {
+      id: "candidate_echo",
+      title: "Echo",
+      description: "Echo",
+      inputSchema: {
+        type: "object",
+        properties: {},
+        additionalProperties: false,
+      },
+      requiredPermissions: [],
+    };
+    const candidate = await revisions.prepare({
+      sources: {
+        ...pluginPackageFiles({
+          ...manifest,
+          tools: [tool],
+          provides: {
+            "test.candidate.tools": {
+              contract: "yomni.tools.provider",
+              apiVersion: 1,
+              transport: "reference",
+            },
+          },
+        }),
+        "src/index.ts": `import {toolProviderContributions} from "@yomni/plugin-sdk/tool-provider";export const activate=async(host)=>toolProviderContributions(host,{tools:[{definition:${JSON.stringify(tool)},execute:async()=>({value:42})}]});`,
+      },
+    });
+    expect(candidate.status, JSON.stringify(candidate.checks)).toBe(
+      "validated",
+    );
+    await revisions.deploy(
+      candidate.id,
+      {
+        sessionId: "creator",
+        runId: "run",
+        signal: new AbortController().signal,
+      },
+      false,
+    );
+    expect(
+      plugins["runtime"].services.resolve("test.candidate.tools"),
+    ).toBeTruthy();
+  }, 60000);
+  it.each(["frontend", "node"] as const)(
+    "builds, installs and enables a generated %s panel and restores it after restart",
+    async (kind) => {
+      const pluginId = `local.generated-${kind}`;
+      const files = panelSources(kind, pluginId, "Generated counter");
+      const first = await revisions.prepare({ sources: files });
+      expect(first.status, JSON.stringify(first.checks)).toBe("validated");
+      const artifact = await revisions["store"].verifiedArtifact(first.id);
+      expect(
+        await readFile(join(artifact, "dist/ui/index.html"), "utf8"),
+      ).toContain('href="main.css"');
+      const context = {
+        sessionId: "creator",
+        runId: "creator-run",
+        signal: new AbortController().signal,
+      };
+      await expect(revisions.deploy(first.id, context)).resolves.toMatchObject({
+        enabled: true,
+        pluginId,
+        opened: false,
+      });
+      expect(
+        plugins.list("").plugins.find((item) => item.manifest.id === pluginId),
+      ).toMatchObject({
+        enabled: true,
+        granted: true,
+        state: "active",
+        revisionId: first.id,
+      });
+      expect(
+        plugins
+          .uiList("", "creator")
+          .some((item) => item.id === `${pluginId}.panel`),
+      ).toBe(true);
+      expect((await revisions.read(first.id)).sources).toEqual(files);
+      const reopened = new PluginService(
+        join(root, "prefs.json"),
+        join(root, "storage"),
+      );
+      try {
+        await reopened.initialize();
+        expect(
+          reopened
+            .list("")
+            .plugins.find((item) => item.manifest.id === pluginId),
+        ).toMatchObject({ enabled: true, granted: true, revisionId: first.id });
+      } finally {
+        await reopened.close();
+      }
+    },
+    60000,
+  );
+
+  it("restores an active generated plugin after a replacement cannot activate", async () => {
+    const first = await revisions.prepare({ sources });
+    const context = {
+      sessionId: "creator",
+      runId: "creator-run",
+      signal: new AbortController().signal,
+    };
+    await revisions.deploy(first.id, context, false);
+    const next = await revisions.prepare({
+      sources: {
+        ...sources,
+        "src/index.ts":
+          'export const activate = () => { throw new Error("broken candidate"); };',
+      },
+      parent: first.id,
+    });
+    expect(next.status).toBe("validated");
+    await expect(revisions.deploy(next.id, context, false)).rejects.toThrow();
+    expect(
+      plugins.list("").plugins.find((item) => item.manifest.id === id),
+    ).toMatchObject({
+      enabled: true,
+      granted: true,
+      state: "active",
+      revisionId: first.id,
+    });
+    expect(registry.entries()).toEqual(["test.candidate.echo"]);
+  }, 60000);
+
+  it("reports invalid frontend imports before installing or enabling a plugin", async () => {
+    const files = panelSources("frontend", "local.invalid-ui", "Invalid UI");
+    const revision = await revisions.prepare({
+      sources: { ...files, "ui/main.js": 'import "./missing.js";' },
+    });
+    expect(revision.status).toBe("failed");
+    expect(plugins.list("").plugins).toEqual([]);
+  });
   it("distinguishes a missing revision from an empty preview history", async () => {
     await expect(
       revisions.previews("11111111-1111-4111-8111-111111111111"),

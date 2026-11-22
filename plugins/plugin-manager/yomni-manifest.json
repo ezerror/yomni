@@ -14,7 +14,8 @@
     "yomni.plugins.presentation.read",
     "yomni.plugins.presentation.respond",
     "yomni.app-projects.read",
-    "yomni.conversation-workflow.read"
+    "yomni.conversation-workflow.read",
+    "yomni.agent-support.read"
   ],
   "consumes": {
     "pluginCatalog": {
@@ -96,10 +97,271 @@
       "autoBind": true,
       "optional": true,
       "bindingMode": "dynamic"
+    },
+    "toolAuthorizations": {
+      "contract": "yomni.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
   "declarations": {
-    "provides": {},
+    "provides": {
+      "ui": [
+        {
+          "id": "yomni.plugin-manager.create",
+          "slot": "yomni.conversation.before-composer",
+          "description": "Build and install a plugin from a conversation"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.plugin-manager.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        }
+      ]
+    },
     "consumes": {
       "slots": [
         {
@@ -226,9 +488,116 @@
     "yomni.plugins.presentation.read",
     "yomni.plugins.presentation.respond",
     "yomni.app-projects.read",
-    "yomni.conversation-workflow.read"
+    "yomni.conversation-workflow.read",
+    "yomni.agent-support.read"
   ],
   "requiresHost": {
-    "yomni.ui.workbench.hostRenderer": 2
-  }
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.plugins.revision.deploy": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.selectService": 1,
+    "yomni.context.catalog": 1
+  },
+  "extensions": ["yomni.conversation.before-composer"],
+  "contributions": ["services"],
+  "provides": {
+    "yomni.plugin-manager.tools": {
+      "contract": "yomni.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.plugin-manager.skill-source": {
+      "contract": "yomni.skills.source",
+      "apiVersion": 1
+    },
+    "yomni.plugin-manager.agent-support.prompts": {
+      "contract": "yomni.agent-support.prompt-provider",
+      "apiVersion": 1
+    }
+  },
+  "skills": [
+    {
+      "id": "yomni.plugin-manager.development",
+      "invocationId": "yomni-plugin-development",
+      "name": "Plugin development",
+      "description": "Create, install and revise lightweight frontend panels and ordinary Node plugins inside Yomni.",
+      "locales": {
+        "zh-CN": {
+          "name": "插件开发",
+          "description": "在 Yomni 中生成、安装和迭代轻量前端插件与普通 Node 插件。"
+        }
+      }
+    }
+  ],
+  "promptSections": [
+    {
+      "id": "yomni.plugin-manager.creator-mode",
+      "description": "Plugin creator mode",
+      "mode": "dynamic",
+      "purpose": "mode",
+      "when": {
+        "anyToolAvailable": ["plugin_develop"]
+      }
+    },
+    {
+      "id": "yomni.plugin-manager.development-guidance",
+      "description": "Plugin development workflow",
+      "mode": "static",
+      "text": "When asked to create or modify a Yomni plugin, read the yomni-plugin-development skill and use plugin_develop. It supports frontend lightweight panels and ordinary Node plugins, and installs and enables the result directly.",
+      "when": {
+        "anyToolAvailable": ["plugin_develop"]
+      }
+    }
+  ],
+  "tools": [
+    {
+      "id": "plugin_develop",
+      "title": "Create and install a plugin",
+      "description": "Inspect live Yomni plugin APIs; obtain frontend or node templates; read source revisions; compile, install, enable and open a generated plugin. For install provide a complete source-file map and parent revision for updates. Read yomni-plugin-development first. Validation failures return checks for correction; successful installs return enabled and opened.",
+      "requiredPermissions": ["yomni.plugins.read", "yomni.plugins.manage"],
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["action"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["inspect", "template", "read", "revisions", "install"]
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["frontend", "node"]
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "revisionId": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "object",
+            "maxProperties": 512,
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "创作并安装插件",
+          "description": "查询插件接口，获取轻量或普通插件模板，生成后直接安装并启用。"
+        }
+      }
+    }
+  ]
 }

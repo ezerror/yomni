@@ -41,6 +41,7 @@
 !plugins/visualize/THIRD_PARTY_NOTICES
 !plugins/visualize/LICENSE
 !plugins/knowledge/LICENSE
+!plugins/plugin-manager/skills/**/*.md
 !plugins/knowledge/tools/licenses/
 !plugins/knowledge/tools/licenses/*.LICENSE
 !plugins/assistants/LICENSE

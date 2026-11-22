@@ -280,13 +280,15 @@ export class PluginRevisionStore {
       )
         throw new Error("Build changed the manifest");
       const main = built.main.replace(/^\.\//, "");
-      if (!/\.(?:js|mjs|cjs)$/.test(main) || artifacts[main] === undefined)
+      if (
+        main &&
+        (!/\.(?:js|mjs|cjs)$/.test(main) || artifacts[main] === undefined)
+      )
         throw new Error("Compiled JavaScript entry required");
       // Parse as a CommonJS wrapper, without evaluating any candidate code.
-      const entry = artifacts[main]!.replace(/^\uFEFF/, "").replace(
-        /^#![^\r\n]*/,
-        "",
-      );
+      const entry = (artifacts[main] ?? "")
+        .replace(/^\uFEFF/, "")
+        .replace(/^#![^\r\n]*/, "");
       if (
         main.endsWith(".cjs") ||
         (main.endsWith(".js") && builtPackage.package.type === "commonjs")
@@ -294,12 +296,16 @@ export class PluginRevisionStore {
         new Script(
           `(function(exports,require,module,__filename,__dirname){\n${entry}\n})`,
         );
-      else
+      else if (main)
         await transform(entry, {
           loader: "js",
           format: "esm",
           target: "node22",
         });
+      for (const frontend of Object.values(built.frontends ?? {})) {
+        if (artifacts[`${frontend.root}/${frontend.entry}`] === undefined)
+          throw new Error("Compiled frontend entry required");
+      }
       record.manifest = built;
       record.checks.push({ name: "manifest-and-entry-syntax", passed: true });
       record.status = "validated";

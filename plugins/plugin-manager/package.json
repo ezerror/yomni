@@ -6,7 +6,8 @@
   "license": "GPL-3.0-only",
   "files": [
     "yomni-manifest.json",
-    "dist"
+    "dist",
+    "skills"
   ],
   "exports": "./dist/index.cjs",
   "scripts": {

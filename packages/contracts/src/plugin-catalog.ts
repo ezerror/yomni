@@ -227,6 +227,22 @@ export interface PluginManagementOperations {
     output: import("./plugin-revisions").PluginRevision[];
   };
   installRevision: { input: { id: string }; output: void };
+  readRevision: {
+    input: { id: string };
+    output: {
+      revision: import("./plugin-revisions").PluginRevision;
+      sources: import("./plugin-revisions").RevisionFiles;
+    };
+  };
+  deployRevision: {
+    input: { id: string; open?: boolean };
+    output: {
+      pluginId: string;
+      revisionId: string;
+      enabled: true;
+      opened: boolean;
+    };
+  };
   replaceRevision: { input: { id: string }; output: void };
   previewRevision: {
     input: { id: string };

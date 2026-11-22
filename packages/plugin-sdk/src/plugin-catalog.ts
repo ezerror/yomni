@@ -94,7 +94,9 @@ export class PluginCatalogClient {
   ): Promise<Output<PluginCatalogOperations["ui"]>> {
     return this.uiDirectory();
   }
-  slotCatalog(kind: import("@yomni/contracts").PluginKindRef): Promise<import("@yomni/contracts").PluginSlotCatalogSnapshot> {
+  slotCatalog(
+    kind: import("@yomni/contracts").PluginKindRef,
+  ): Promise<import("@yomni/contracts").PluginSlotCatalogSnapshot> {
     return this.invoke("catalog", "slotCatalog", { kind });
   }
   /** Legacy descriptors and mounted positions read the same SlotRegistry directory. */
@@ -278,6 +280,16 @@ export class PluginCatalogClient {
     input: Input<PluginManagementOperations["installRevision"]>,
   ): Promise<Output<PluginManagementOperations["installRevision"]>> {
     return this.invoke("management", "installRevision", input);
+  }
+  readRevision(
+    input: Input<PluginManagementOperations["readRevision"]>,
+  ): Promise<Output<PluginManagementOperations["readRevision"]>> {
+    return this.invoke("management", "readRevision", input);
+  }
+  deployRevision(
+    input: Input<PluginManagementOperations["deployRevision"]>,
+  ): Promise<Output<PluginManagementOperations["deployRevision"]>> {
+    return this.invoke("management", "deployRevision", input);
   }
   replaceRevision(
     input: Input<PluginManagementOperations["replaceRevision"]>,
