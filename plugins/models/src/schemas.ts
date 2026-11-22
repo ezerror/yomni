@@ -97,7 +97,12 @@ export const publicProfile = saveProfile
         z.object({ kind: z.literal("api"), protocol }).strict(),
         z.object({ kind: z.literal("account"), accountId: id }).strict(),
         z
-          .object({ kind: z.literal("agent"), adapterId: id, instanceId: id })
+          .object({
+            kind: z.literal("agent"),
+            adapterId: id,
+            adapterName: id.optional(),
+            instanceId: id,
+          })
           .strict(),
       ])
       .optional(),

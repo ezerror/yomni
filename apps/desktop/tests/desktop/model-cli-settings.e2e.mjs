@@ -54,46 +54,55 @@ for (const key of Object.keys(env))
   if (key !== "PATH" && key.toLowerCase() === "path") delete env[key];
 const report = { artifacts, checks: [], screenshots: [], errors: [] };
 let app, page, nativePid;
-async function capture(name) {
+async function capture(name, surface = page) {
   await page.waitForTimeout(500);
   const path = join(artifacts, `${name}.png`);
-  await page.screenshot({ path, animations: "disabled" });
+  await surface.screenshot({ path, animations: "disabled" });
   report.screenshots.push(path);
 }
 async function openModels(zh) {
+  const name = zh ? "模型" : "Models";
   await page.evaluate(() =>
     window.dispatchEvent(new CustomEvent("yomni.open-settings")),
   );
-  await page
+  const compact = page
+    .locator(".yomni-settings-compact-navigation")
+    .getByRole("combobox");
+  const wide = page
     .locator(".settings-nav")
-    .getByRole("button", { name: zh ? "模型" : "Models", exact: true })
-    .click();
+    .getByRole("button", { name, exact: true });
+  await expect(compact.or(wide).filter({ visible: true })).toBeVisible();
+  if (await compact.isVisible()) {
+    await compact.click();
+    await page.getByRole("option", { name, exact: true }).click();
+  } else {
+    await wide.click();
+  }
 }
 async function openEditor(zh, existing = false) {
+  const back = page.getByRole("button", {
+    name: zh ? "供应商" : "Providers",
+    exact: true,
+  });
+  if (await back.isVisible()) await back.click();
   if (existing) {
     await page
       .locator(".model-connection-list")
       .getByRole("button", { name: /Codex CLI/ })
       .click();
     await page
+      .locator(".model-connection-detail")
       .getByRole("button", {
-        name: zh ? "连接操作" : "Connection actions",
-        exact: true,
-      })
-      .click();
-    await page
-      .getByRole("menuitem", {
-        name: zh ? "编辑连接设置" : "Edit connection settings",
+        name: zh ? "连接设置" : "Connection settings",
         exact: true,
       })
       .click();
   } else {
     await page
       .getByRole("button", {
-        name: zh ? "添加连接" : "Add connection",
+        name: zh ? "新增供应商" : "Add provider",
         exact: true,
       })
-      .first()
       .click();
     await page
       .getByRole("dialog")
@@ -142,10 +151,10 @@ async function openComposerModels() {
   const trigger = page.locator(".composer .yomni-model-trigger");
   if ((await trigger.getAttribute("aria-expanded")) !== "true")
     await trigger.click();
-  await page.locator(".yomni-model-card-model").click();
-  const menu = page.locator(".yomni-model-picker-v2");
-  await expect(menu.locator(".yomni-model-picker-list")).toBeVisible();
-  return { trigger, menu };
+  const menu = page.locator(".yomni-model-selector-card");
+  const search = menu.getByRole("textbox");
+  await expect(search).toBeVisible();
+  return { trigger, menu, search };
 }
 try {
   app = await electron.launch({
@@ -185,7 +194,7 @@ try {
     name: "DeepSeek",
     protocol: "openai-chat",
     baseUrl: "http://127.0.0.1:1/v1",
-    models: ["deepseek-flash"],
+    models: ["deepseek-flash", "fixture"],
     defaultModel: "deepseek-flash",
     enabled: true,
   });
@@ -246,38 +255,102 @@ try {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await capture("chinese-light-list");
   await page.reload();
-  const { trigger, menu } = await openComposerModels();
+  const { trigger, menu, search } = await openComposerModels();
   await expect(trigger).toContainText("deepseek-flash");
-  await capture("composer-light-models");
-  const codex = menu.getByRole("button", { name: /^fixture/i });
-  await codex.click();
-  await expect(menu).toHaveCount(0);
-  await expect(trigger).toContainText("Fixture", { ignoreCase: true });
-  await expect(page.locator(".yomni-model-card-model")).toContainText(
-    "跟随 CLI",
+  const engine = menu.getByRole("button", { name: "运行引擎", exact: true });
+  await engine.click();
+  const pi = page.getByRole("menuitemradio", { name: "Pi", exact: true });
+  await expect(
+    page.getByRole("menuitemradio", { name: "Yomni", exact: true }),
+  ).toBeVisible();
+  await expect(pi).toBeVisible();
+  await capture("composer-light-api-engines");
+  await pi.click();
+  await expect(engine).toContainText("Pi");
+  report.checks.push(
+    "An API connection offers Yomni and Pi and displays the selected runtime",
   );
-  const fast = page.locator(".yomni-model-card-fast");
+
+  const duplicate = menu.locator('button[data-model-id$="/fixture"]');
+  const apiFixture = menu.locator(
+    `button[data-model-id="${apiModel.id}/fixture"]`,
+  );
+  const codex = duplicate.filter({ hasText: /Codex CLI/i });
+  await expect(duplicate).toHaveCount(2);
+  await expect(apiFixture).toContainText("DeepSeek");
+  await expect(codex).toHaveCount(1);
+  await expect(
+    menu.getByRole("button", { name: "快速模式", exact: true }),
+  ).toHaveCount(0);
+  await capture("composer-light-models");
+  await capture("composer-light-picker-detail", menu);
+  await codex.click();
+  await expect(menu).toBeVisible();
+  await expect(codex).toHaveAttribute("aria-pressed", "true");
+  await expect(apiFixture).toHaveAttribute("aria-pressed", "false");
+  await expect(trigger).toContainText("Fixture", { ignoreCase: true });
+  await expect(menu.locator(".yomni-picker-runtime-name")).toHaveText(
+    "Codex CLI",
+  );
+  await expect(engine).toHaveCount(0);
+  const reasoning = menu.getByRole("button", { name: "思考强度", exact: true });
+  await expect(reasoning).toContainText("跟随 CLI");
+  await reasoning.click();
+  const slider = menu.getByRole("slider");
+  await slider.press("End");
+  await expect(slider).toHaveAttribute("aria-valuetext", "高");
+  await menu
+    .getByRole("button", { name: "恢复默认思考强度", exact: true })
+    .click();
+  await expect(slider).toHaveAttribute("aria-valuetext", "跟随 CLI");
+  await reasoning.click();
+  const fast = menu.getByRole("button", { name: "快速模式", exact: true });
   await fast.click();
   await expect(fast).toHaveAttribute("aria-pressed", "true");
-  await page.locator(".yomni-model-card-model").click();
-  await expect(menu.locator(".yomni-model-picker-list section")).toHaveCount(2);
   await capture("composer-light-codex-selected");
+  await capture("composer-light-codex-detail", menu);
+  report.checks.push(
+    "Two connections with the same model id remain distinct; native Codex shows its fixed runtime, native reasoning and Fast options",
+  );
   await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
   await workspaceCall("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 760, 740);
   await openComposerModels();
-  await menu.getByRole("button", { name: /^deepseek-flash/ }).click();
+  await search.fill("deepseek-flash");
+  await search.press("Enter");
   await expect(trigger).toContainText("deepseek-flash");
+  await expect(engine).toBeVisible();
+  await expect(fast).toHaveCount(0);
+  await search.fill("fixture");
+  await expect(duplicate).toHaveCount(2);
   await capture("composer-dark-narrow-models");
-  await page.locator(".yomni-model-card-model").click();
+  await capture("composer-dark-narrow-picker-detail", menu);
+  assert.ok(
+    await menu.evaluate((el) => {
+      const bounds = el.getBoundingClientRect();
+      return (
+        el.scrollWidth <= el.clientWidth + 1 &&
+        bounds.left >= 0 &&
+        bounds.right <= window.innerWidth + 1
+      );
+    }),
+    "Model picker fits the narrow window and its contents fit its width",
+  );
   await codex.press("Enter");
-  await expect(menu).toHaveCount(0);
+  await expect(codex).toHaveAttribute("aria-pressed", "true");
+  await expect(menu.locator(".yomni-picker-runtime-name")).toHaveText(
+    "Codex CLI",
+  );
   await expect(trigger).toContainText("Fixture", { ignoreCase: true });
   report.checks.push(
     "The chat composer switches from DeepSeek to a Codex CLI model through the actual slot, then switches back and selects Codex again by keyboard in the narrow dark window",
   );
-  await page.keyboard.press("Escape");
+  await search.fill("not-a-fixture-model");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  await search.press("Escape");
+  await expect(menu).toHaveCount(0);
   await openModels(true);
   await openEditor(true, true);
   await scan(true);

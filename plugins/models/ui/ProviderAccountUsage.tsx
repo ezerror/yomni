@@ -4,7 +4,13 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { ModelProfile } from "@yomni/contracts";
 import type { ModelProviderUsage } from "@yomni/contracts/model-endpoint";
 import { ProviderUsageCard } from "@yomni/ui/account-usage";
-export function ProviderAccountUsage({ profile }: { profile: ModelProfile }) {
+export function ProviderAccountUsage({
+  profile,
+  compact = false,
+}: {
+  profile: ModelProfile;
+  compact?: boolean;
+}) {
   const services = useApplicationServices();
   const { i18n } = useTranslation("core");
   const [value, setValue] = useState<ModelProviderUsage>();
@@ -33,6 +39,7 @@ export function ProviderAccountUsage({ profile }: { profile: ModelProfile }) {
   }, [profile.id, profile.updatedAt, refresh]);
   return (
     <ProviderUsageCard
+      compact={compact}
       value={value}
       busy={busy}
       locale={i18n.language.startsWith("zh") ? "zh" : "en"}

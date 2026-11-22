@@ -120,6 +120,73 @@ export function ModelOptionGroup({
   );
 }
 
+const tokenCount = new Intl.NumberFormat("en", {
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
+export function ModelCatalogHeader({
+  locale = "en",
+  capabilities = false,
+}: {
+  locale?: "en" | "zh";
+  capabilities?: boolean;
+}) {
+  const zh = locale === "zh";
+  return (
+    <div className="yomni-model-catalog-header" aria-hidden="true">
+      <span>{zh ? "名称" : "Name"}</span>
+      {capabilities ? (
+        <span className="yomni-model-capabilities">
+          {zh ? "能力" : "Capabilities"}
+        </span>
+      ) : (
+        <>
+          <span className="yomni-model-limit-context">
+            {zh ? "上下文" : "Context"}
+          </span>
+          <span className="yomni-model-limit-output">
+            {zh ? "最大输出" : "Max output"}
+          </span>
+        </>
+      )}
+      <span>{zh ? "启用" : "Enabled"}</span>
+    </div>
+  );
+}
+
+export function ModelCatalogLimits({
+  context,
+  output,
+  locale = "en",
+}: {
+  context?: number | undefined;
+  output?: number | undefined;
+  locale?: "en" | "zh";
+}) {
+  const zh = locale === "zh";
+  const fields = [
+    { key: "context", name: zh ? "上下文" : "Context", value: context },
+    { key: "output", name: zh ? "最大输出" : "Max output", value: output },
+  ];
+  return (
+    <>
+      {fields.map(({ key, name, value }) => {
+        const label = value
+          ? `${name} · ${value.toLocaleString(locale)} tokens`
+          : `${name} · ${zh ? "未提供" : "Unavailable"}`;
+        return (
+          <Tooltip key={key} content={label}>
+            <span className={`yomni-model-limit-${key}`} aria-label={label}>
+              {value ? tokenCount.format(value) : "—"}
+            </span>
+          </Tooltip>
+        );
+      })}
+    </>
+  );
+}
+
 export function ModelManagementRow({
   id,
   name,
@@ -132,6 +199,7 @@ export function ModelManagementRow({
   disabled,
   expanded,
   actions,
+  catalog = false,
 }: {
   id: string;
   name: string;
@@ -144,20 +212,28 @@ export function ModelManagementRow({
   disabled?: boolean | undefined;
   expanded?: boolean | undefined;
   actions?: ReactNode;
+  catalog?: boolean;
 }) {
   return (
-    <div className="yomni-model-management-row" data-model-id={id}>
+    <div
+      className="yomni-model-management-row"
+      data-model-id={id}
+      data-catalog={catalog || undefined}
+      data-enabled={enabled}
+    >
       {icon}
-      <button
-        type="button"
-        className="yomni-model-card-title"
-        aria-expanded={expanded}
-        onClick={onEdit}
-        disabled={disabled || !onEdit}
-      >
-        <span>{name}</span>
-        {id !== name && <small>{id}</small>}
-      </button>
+      <Tooltip content={catalog ? id : undefined}>
+        <button
+          type="button"
+          className="yomni-model-card-title"
+          aria-expanded={expanded}
+          onClick={onEdit}
+          disabled={disabled || !onEdit}
+        >
+          <span>{name}</span>
+          {id !== name && (!catalog || expanded) && <small>{id}</small>}
+        </button>
+      </Tooltip>
       <div className="yomni-model-management-trailing">
         {actions && (
           <div className="yomni-model-management-actions">{actions}</div>
@@ -204,7 +280,7 @@ export function ModelConnectionItem({
   icon: ReactNode;
   count: number;
   selected: boolean;
-  status?: "configured" | "connected" | "signed-out" | "disabled";
+  status?: "configured" | "unchecked" | "connected" | "signed-out" | "disabled";
   locale?: "en" | "zh";
   onSelect(): void;
   disabled?: boolean;
@@ -213,12 +289,14 @@ export function ModelConnectionItem({
     locale === "zh"
       ? {
           configured: "已配置",
+          unchecked: "待检测",
           connected: "已连接",
           "signed-out": "需要登录",
           disabled: "已停用",
         }
       : {
           configured: "Configured",
+          unchecked: "Not checked",
           connected: "Connected",
           "signed-out": "Sign-in required",
           disabled: "Disabled",

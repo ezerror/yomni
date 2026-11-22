@@ -88,12 +88,17 @@ for (const key of Object.keys(env))
   if (key !== "PATH" && key.toLowerCase() === "path") delete env[key];
 const report = { artifacts, checks: [], screenshots: [], errors: [] };
 let app, page, nativePid;
-async function capture(name) {
+async function capture(name, region) {
   await page.mouse.move(1, 1);
   await page.waitForTimeout(500);
   const path = join(artifacts, `${name}.png`);
   await page.screenshot({ path, animations: "disabled" });
   report.screenshots.push(path);
+  if (region) {
+    const detail = join(artifacts, `${name}-detail.png`);
+    await region.screenshot({ path: detail, animations: "disabled" });
+    report.screenshots.push(detail);
+  }
 }
 async function expectProviderAlignment() {
   const bounds = await page.evaluate(() => {
@@ -306,7 +311,12 @@ try {
       "http://127.0.0.1:11434/v1",
       ["qwen3:32b", "gemma3:27b"],
     ],
-    ["团队 API", "custom", "http://127.0.0.1:1/custom", ["team-chat"]],
+    [
+      "团队 API",
+      "custom",
+      "http://127.0.0.1:1/custom",
+      ["team-chat", "qwen3:32b"],
+    ],
   ])
     await call("modelOperations", "save", {
       name,
@@ -355,11 +365,14 @@ try {
     page.getByRole("region", { name: "提供商用量", exact: true }),
   ).toContainText("1.70");
   await expect(
-    page.getByRole("link", { name: "打开 DeepSeek 用量页", exact: true }),
+    page
+      .getByRole("region", { name: "提供商用量" })
+      .getByRole("link", { name: "用量", exact: true }),
   ).toHaveAttribute("href", "https://platform.deepseek.com/usage");
   assert.equal(
     await page
-      .getByRole("link", { name: "打开 DeepSeek 用量页", exact: true })
+      .getByRole("region", { name: "提供商用量" })
+      .getByRole("link", { name: "用量", exact: true })
       .evaluate((el) => getComputedStyle(el).textDecorationLine),
     "none",
   );
@@ -417,11 +430,12 @@ try {
       searchBounds.y - headingBounds.y < 48,
     "Add provider stays with search at the top of the sidebar",
   );
-  assert.ok(
-    (await page.locator(".model-connections-sidebar").boundingBox()).height <
-      (await page.locator(".model-connections-layout").boundingBox()).height -
-        30,
-    "Short provider lists do not stretch the sidebar to the bottom",
+  assert.equal(
+    await page
+      .locator(".model-connection-list")
+      .evaluate((list) => list.scrollHeight > list.clientHeight + 1),
+    false,
+    "A short list fits without scrolling",
   );
   const originalProviderCount = await page
     .locator(".model-connection-list > button")
@@ -523,11 +537,11 @@ try {
     page.getByRole("dialog", { name: "放弃未保存的更改？", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "继续编辑", exact: true }).click();
-  await page
-    .locator(".model-connection-save")
-    .getByRole("button", { name: "保存服务", exact: true })
-    .click();
-  await expect(page.locator(".model-connection-save")).toHaveCount(0);
+  const saveModels = page
+    .locator(".service-model-toolbar")
+    .getByRole("button", { name: "保存服务", exact: true });
+  await saveModels.click();
+  await expect(saveModels).toHaveCount(0);
   const savedVector = (await call("profiles", "list")).find(
     (value) => value.id === vectorProfile.id,
   );
@@ -598,9 +612,9 @@ try {
   await expect(page.locator(".model-connection-detail-heading h2")).toHaveText(
     "DeepSeek · 工作",
   );
-  await page.getByRole("button", { name: "连接操作", exact: true }).click();
   await page
-    .getByRole("menuitem", { name: "编辑连接设置", exact: true })
+    .locator(".model-connection-detail")
+    .getByRole("button", { name: /^连接设置/ })
     .click();
   const connectionDialog = page.getByRole("dialog", {
     name: "编辑连接设置",
@@ -722,13 +736,30 @@ try {
   report.checks.push(
     "DeepSeek balance and refresh error recovery; Kimi Code, GLM and OpenCode Go retain their separate allowance windows",
   );
-  await capture("connections-light");
+  await capture("connections-light", page.locator(".model-connections-layout"));
   await page
     .getByRole("button", { name: "编辑模型", exact: true })
     .first()
     .click();
   const edit = page.getByRole("region", { name: "编辑模型", exact: true });
   await expect(edit).toBeVisible();
+  const displayName = edit.getByRole("textbox", {
+    name: /显示名称|Display name/,
+  });
+  await displayName.fill("Discarded alias");
+  await page
+    .locator(".service-model-toolbar")
+    .getByRole("button", { name: "取消", exact: true })
+    .click();
+  await expect(saveModels).toHaveCount(0);
+  await expect(page.locator('[data-model-id="deepseek-chat"]')).toContainText(
+    "DeepSeek Chat",
+  );
+  await page
+    .locator('[data-model-id="deepseek-chat"]')
+    .getByRole("button", { name: "编辑模型", exact: true })
+    .click();
+  await expect(displayName).toHaveValue("DeepSeek Chat");
   const rowActions = page.locator(".yomni-model-management-actions");
   await expect(rowActions.getByRole("button")).toHaveCount(3);
   await expect(
@@ -789,7 +820,7 @@ try {
     "Yomni choice buttons support Home/End, arrows, Enter and Space without clearing the selected choice",
   );
   await capture("model-edit-light");
-  const alias = edit.getByRole("textbox", { name: /显示名称|Display name/ });
+  const alias = displayName;
   const images = edit.getByRole("combobox", { name: "图像输入", exact: true });
   assert.equal(Math.round((await alias.boundingBox()).height), 30);
   assert.equal(Math.round((await images.boundingBox()).height), 30);
@@ -820,10 +851,8 @@ try {
     page.getByRole("dialog", { name: "放弃未保存的更改？" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "继续编辑", exact: true }).click();
-  await page.locator(".model-connection-save").getByRole("button").click();
-  await expect(
-    page.locator(".model-connection-save").getByRole("button"),
-  ).toHaveCount(0);
+  await saveModels.click();
+  await expect(saveModels).toHaveCount(0);
   await expect
     .poll(
       async () =>
@@ -963,15 +992,21 @@ try {
   ).toHaveCount(0);
   await call("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 920, 760);
-  await expectProviderAlignment();
+  const backToProviders = page.getByRole("button", {
+    name: "供应商",
+    exact: true,
+  });
+  await expect(backToProviders).toBeVisible();
+  await expect(page.locator(".model-connections-sidebar")).toBeHidden();
   const quotaRows = page.locator(
     ".yomni-account-usage > .yomni-account-quota > .yomni-account-quota-row",
   );
   const firstQuota = await quotaRows.nth(0).boundingBox();
   const secondQuota = await quotaRows.nth(1).boundingBox();
   assert.ok(
-    secondQuota.y >= firstQuota.y + firstQuota.height,
-    "Quota windows stack in a narrow detail panel",
+    secondQuota.y >= firstQuota.y + firstQuota.height - 1 ||
+      secondQuota.x >= firstQuota.x + firstQuota.width - 1,
+    "Quota windows fit side by side or wrap to separate rows without overlap",
   );
   assert.equal(
     await page
@@ -990,6 +1025,7 @@ try {
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await capture("connections-dark-narrow");
+  await backToProviders.click();
   await page
     .locator(".model-connection-list")
     .getByRole("button", { name: /DeepSeek/ })
@@ -1003,6 +1039,7 @@ try {
     .getByRole("button", { name: "编辑模型", exact: true })
     .first()
     .click();
+  await backToProviders.click();
   await page
     .locator(".model-connection-list")
     .getByRole("button", { name: /ChatGPT/ })
@@ -1019,6 +1056,7 @@ try {
       .evaluate((el) => el.scrollWidth > el.clientWidth + 1),
     false,
   );
+  await backToProviders.click();
   await page.getByRole("button", { name: "新增供应商", exact: true }).click();
   await capture("provider-directory-dark-narrow");
   assert.equal(
@@ -1041,8 +1079,15 @@ try {
   await page.locator(".composer .yomni-model-trigger").click();
   const compact = page.locator(".yomni-model-selector-card");
   await expect(compact).toBeVisible();
-  await capture("reasoning-dark");
+  const query = compact.getByRole("textbox", { name: /搜索模型/ });
+  const trigger = page.locator(".composer .yomni-model-trigger");
+  await expect(query).toBeFocused();
+  await expect(compact.getByRole("slider")).toHaveCount(0);
+  await capture("model-picker-dark", compact);
+  const effort = compact.getByRole("button", { name: "思考强度", exact: true });
+  await effort.click();
   const reasoning = compact.getByRole("slider");
+  await capture("reasoning-dark", compact);
   const originalColor = await reasoning.evaluate(
     (el) =>
       getComputedStyle(el.querySelector(".yomni-effort-fill")).backgroundColor,
@@ -1090,7 +1135,7 @@ try {
     ) <= 0.001,
   );
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await expect(page.locator(".yomni-model-runtime-rows")).toHaveCount(0);
+  await effort.click();
   const engineTrigger = compact.getByRole("button", {
     name: "运行引擎",
     exact: true,
@@ -1105,6 +1150,8 @@ try {
   await expect(engines.locator(".yomni-engine-pi")).toHaveCount(1);
   await capture("engine-menu-dark");
   await engines.getByRole("menuitemradio", { name: "Pi", exact: true }).click();
+  await expect(engines).toBeHidden();
+  await expect(engineTrigger).toContainText("Pi");
   await expect(engineTrigger.locator(".yomni-engine-pi")).toHaveCount(1);
   await engineTrigger.click();
   await expect(
@@ -1116,51 +1163,57 @@ try {
   await expect(
     engineTrigger.locator('[data-logo-background="yomni"]'),
   ).toHaveCount(1);
-  await capture("reasoning-engines-dark");
-  await compact.getByRole("button", { name: "更换模型", exact: true }).click();
-  await expect(page.locator(".yomni-model-picker-v2")).toBeVisible();
-  await expect(page.locator(".yomni-model-card-model")).toHaveCount(0);
-  await expect(page.locator(".yomni-model-choice-capabilities")).toHaveCount(0);
-  const picker = page.locator(".yomni-model-picker-v2");
-  await expect(picker).not.toContainText("OpenAI · 向量");
-  await expect(picker).not.toContainText("Search embedding");
-  await expect(picker.getByRole("combobox")).toHaveCount(0);
-  await picker
-    .getByRole("navigation")
-    .getByRole("button", { name: "Ollama", exact: true })
+  await expect(compact).not.toContainText("OpenAI · 向量");
+  await expect(compact).not.toContainText("Search embedding");
+  const filter = compact.getByRole("button", { name: "模型来源", exact: true });
+  const sourceMenu = page.getByRole("menu", { name: "模型来源", exact: true });
+  await filter.click();
+  await sourceMenu
+    .getByRole("menuitemradio", { name: "Ollama", exact: true })
     .click();
-  await expect(picker.locator(".picker-model")).toHaveCount(2);
-  await picker.getByRole("textbox", { name: /搜索模型/ }).fill("DeepSeek");
-  await expect(picker.locator(".picker-model")).toHaveCount(2);
-  await picker.getByRole("textbox", { name: /搜索模型/ }).fill("");
-  await picker.getByRole("button", { name: "全部模型", exact: true }).click();
-  await capture("model-picker-dark");
-  await page.keyboard.press("Escape");
-  await expect(page.locator(".yomni-model-card-model")).toBeFocused();
-  await expect(page.locator(".yomni-model-picker-v2")).toHaveCount(0);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.locator(".yomni-model-card-model").click();
-  await expect(page.locator(".yomni-panel-transition-content")).toBeVisible();
-  assert.ok(
-    parseFloat(
-      await compact.evaluate((el) => getComputedStyle(el).transitionDuration),
-    ) <= 0.001,
-  );
-  await page.keyboard.press("Escape");
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.locator(".yomni-model-card-model").click();
-
-  await page.locator(".yomni-model-picker-view").focus();
-  await page.keyboard.press("ArrowDown");
+  await expect(sourceMenu).toBeHidden();
+  await expect(compact.locator(".picker-model")).toHaveCount(2);
+  await filter.click();
+  await sourceMenu.getByRole("menuitemradio").first().click();
+  await query.fill("qwen3:32b");
+  const routes = compact.locator(".picker-model");
+  await expect(routes).toHaveCount(2);
+  const sourceOptions = compact.locator("button[data-source-option]");
+  const teamRoute = sourceOptions.filter({ hasText: "团队 API" });
+  const localRoute = sourceOptions.filter({ hasText: "Ollama" });
+  await teamRoute.click();
+  await expect(teamRoute).toHaveAttribute("aria-pressed", "true");
+  await expect(localRoute).toHaveAttribute("aria-pressed", "false");
+  await expect(trigger).toContainText("qwen3:32b");
+  await localRoute.press("Enter");
+  await expect(localRoute).toHaveAttribute("aria-pressed", "true");
+  await call("appearance", "setMode", { mode: "light" });
+  await capture("same-model-two-sources", compact);
+  await query.fill("no-such-model");
+  await expect(routes).toHaveCount(0);
+  await query.press("Escape");
+  await expect(query).toHaveValue("");
+  await query.fill("deepseek-reasoner");
+  await query.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".yomni-model-picker-v2")).toHaveCount(0);
+  await expect(trigger).toContainText("deepseek-reasoner");
   await expect(compact).toBeVisible();
-  await page.keyboard.press("Escape");
+  await query.fill("");
+  await query.press("Escape");
   await expect(compact).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await capture("model-picker-light", compact);
+  await page.keyboard.press("Escape");
   report.checks.push(
-    "One compact toolbar control; slider, reset, nested model selection and Enter/Escape work; unsupported fast mode is hidden",
+    "Composer searches on open, switches the same model between distinct sources, persists a real runtime choice, supports keyboard and restores focus",
   );
-  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
+  await resizeNativeWorkbench(app, page, 1320, 900);
+  await call("appearance", "setMode", { mode: "dark" });
+  await page.evaluate(() => {
+    localStorage.setItem("yomni.locale", "en");
+    localStorage.setItem("yomni.settingsPresentation", "modal");
+  });
   await page.reload();
   await expect(page.locator(".composer textarea")).toBeVisible({
     timeout: 45000,
@@ -1168,16 +1221,37 @@ try {
   await page.evaluate(() =>
     window.dispatchEvent(new CustomEvent("yomni.open-settings")),
   );
-  await page
+  const compactNavigation = page
+    .locator(".yomni-settings-compact-navigation")
+    .getByRole("combobox");
+  const modelsPage = page
     .locator(".settings-nav")
-    .getByRole("button", { name: "Models", exact: true })
-    .click();
+    .getByRole("button", { name: "Models", exact: true });
+  await expect(
+    compactNavigation.or(modelsPage).filter({ visible: true }),
+  ).toBeVisible();
+  if (await compactNavigation.isVisible()) {
+    await compactNavigation.click();
+    await page.getByRole("option", { name: "Models", exact: true }).click();
+  } else {
+    await modelsPage.click();
+  }
   await expect(
     page
       .locator(".model-connections-filters")
       .getByRole("button", { name: "Embeddings", exact: true }),
   ).toBeVisible();
-  await capture("connections-english-dark");
+  await page
+    .locator(".model-connection-list")
+    .getByRole("button", { name: /DeepSeek/ })
+    .click();
+  await expect(page.locator(".model-connection-detail-heading")).toContainText(
+    "DeepSeek",
+  );
+  await capture(
+    "connections-english-dark",
+    page.locator(".model-connections-layout"),
+  );
   assert.deepEqual(report.errors, []);
   report.checks.push("English settings and zero renderer errors");
   if (process.env.YOMNI_KEEP_PREVIEW === "1") {

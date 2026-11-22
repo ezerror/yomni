@@ -117,6 +117,7 @@ export class ConnectionService {
           connection: {
             kind: "agent" as const,
             adapterId: c.adapterId,
+            adapterName: this.adapter(c.adapterId).descriptor.name,
             instanceId: c.id,
           },
           providerId: this.adapter(c.adapterId).descriptor.providerId,

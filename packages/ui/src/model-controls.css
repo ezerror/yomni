@@ -1,4 +1,6 @@
 @import "./shared-controls.css";
+@import "./model-picker.css";
+@import "./model-provider-catalog.css";
 .yomni-model-controls {
   display: inline-flex;
   align-items: center;

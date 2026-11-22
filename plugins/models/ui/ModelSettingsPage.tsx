@@ -5,6 +5,7 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type {
   AgentConnection,
   ConnectionAdapterDescriptor,
+  ConnectionInspection,
   ModelProfile,
   VendorAccount,
   VendorAccountProvider,
@@ -24,6 +25,8 @@ import { Menu } from "@yomni/ui/menu";
 import {
   ModelManagementRow,
   ModelConnectionItem,
+  ModelCatalogHeader,
+  ModelCatalogLimits,
 } from "@yomni/ui/model-controls";
 import { AccountUsage } from "@yomni/ui/account-usage";
 import type { ModelAccountStatus } from "@yomni/contracts";
@@ -35,10 +38,13 @@ import {
   RefreshCw,
   Cpu,
   Power,
+  ChevronRight,
+  ListFilter,
 } from "@yomni/ui/icons";
 import { LocalEmbeddingModels } from "./LocalEmbeddingModels";
 import { useLocalEmbeddingControls } from "./use-local-embedding-controls";
 import { ConnectionDetails } from "./ConnectionDetails";
+import { ProviderAccountUsage } from "./ProviderAccountUsage";
 import { ProviderDirectory, type ProviderChoice } from "./ProviderDirectory";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
 import { AgentConnectionEditor } from "./AgentConnectionEditor";
@@ -68,6 +74,19 @@ type ConnectionRow = {
   | { kind: "local" }
 );
 type EditableConnectionRow = Exclude<ConnectionRow, { kind: "local" }>;
+
+function connectionState(row: ConnectionRow) {
+  if (!row.enabled) return "disabled";
+  if (row.kind === "account")
+    return row.account.connected ? "connected" : "signed-out";
+  if (row.kind === "cli")
+    return !row.connection.inspection
+      ? "unchecked"
+      : row.connection.inspection.account.state === "connected"
+        ? "connected"
+        : "signed-out";
+  return "configured";
+}
 
 export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
   const services = useApplicationServices();
@@ -222,6 +241,16 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
     (row) => filter === "all" || row.purpose === filter,
   );
   const current = filtered.find((row) => row.key === selection) ?? filtered[0];
+  const adapterLabel =
+    current?.kind === "cli"
+      ? (adapters.find((adapter) => adapter.id === current.connection.adapterId)
+          ?.name ?? "CLI")
+      : undefined;
+  function openConnectionSettings() {
+    if (current?.kind === "api") navigate(() => setEditingApi(current.profile));
+    if (current?.kind === "cli")
+      navigate(() => setEditingCli(current.connection));
+  }
   const visible = filtered.filter((row) =>
     `${row.name} ${row.brand}`.toLowerCase().includes(query.toLowerCase()),
   );
@@ -262,15 +291,16 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
               aria-label={zh ? "供应商" : "Providers"}
             >
               <header className="model-connections-sidebar-heading">
-                <strong>{zh ? "供应商" : "Providers"}</strong>
+                <strong>{zh ? "模型提供商" : "Model providers"}</strong>
                 <Button
                   variant="quiet"
-                  size="small"
+                  size="icon"
+                  aria-label={zh ? "新增供应商" : "Add provider"}
+                  title={zh ? "新增供应商" : "Add provider"}
                   disabled={busy || editorBusy}
                   onClick={() => navigate(() => setAdding(true))}
                 >
                   <Plus size={14} />
-                  {zh ? "新增供应商" : "Add provider"}
                 </Button>
               </header>
               <Input
@@ -340,20 +370,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                     selected={current?.key === row.key}
                     disabled={busy || editorBusy}
                     locale={zh ? "zh" : "en"}
-                    status={
-                      !row.enabled
-                        ? "disabled"
-                        : row.kind === "account"
-                          ? row.account.connected
-                            ? "connected"
-                            : "signed-out"
-                          : row.kind === "cli"
-                            ? row.connection.inspection?.account.state ===
-                              "connected"
-                              ? "connected"
-                              : "configured"
-                            : "configured"
-                    }
+                    status={connectionState(row)}
                     onSelect={() =>
                       navigate(() => {
                         setSelection(row.key);
@@ -378,49 +395,38 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                   {current.kind === "local" ? (
                     <Cpu size={26} />
                   ) : (
-                    <ModelBrandIcon model={current.brand} size={29} />
+                    <ModelBrandIcon model={current.brand} size={32} />
                   )}
                   <div>
                     <h2>{current.name}</h2>
-                    <span>
-                      {current.kind === "api"
-                        ? new URL(current.profile.baseUrl).host
-                        : current.kind === "local"
-                          ? zh
-                            ? "向量模型"
-                            : "Embedding models"
-                          : current.kind === "account"
-                            ? ""
-                            : (adapters.find(
-                                (adapter) =>
-                                  adapter.id === current.connection.adapterId,
-                              )?.name ?? "CLI")}
-                    </span>
+                    {current.kind === "api" && (
+                      <span>
+                        {URL.parse(current.profile.baseUrl)?.host ||
+                          (zh ? "请检查服务地址" : "Check endpoint")}
+                      </span>
+                    )}
+                    {current.kind === "local" && (
+                      <span>{zh ? "向量模型" : "Embedding models"}</span>
+                    )}
+                    {adapterLabel && adapterLabel !== current.name && (
+                      <span>{adapterLabel}</span>
+                    )}
                   </div>
                   {current.kind !== "local" && (
                     <div className="model-connection-actions">
-                      <span className="model-connection-state-label">
-                        {!current.enabled
-                          ? zh
-                            ? "已停用"
-                            : "Disabled"
-                          : current.kind === "account"
-                            ? current.account.connected
-                              ? zh
-                                ? "已连接"
-                                : "Connected"
-                              : zh
-                                ? "需要登录"
-                                : "Sign-in required"
-                            : current.kind === "cli" &&
-                                current.connection.inspection?.account.state ===
-                                  "connected"
-                              ? zh
-                                ? "已连接"
-                                : "Connected"
-                              : zh
-                                ? "已配置"
-                                : "Configured"}
+                      <span
+                        className="model-connection-state-label"
+                        data-status={connectionState(current)}
+                      >
+                        {
+                          {
+                            connected: zh ? "已连接" : "Connected",
+                            disabled: zh ? "已停用" : "Disabled",
+                            "signed-out": zh ? "需要登录" : "Sign-in required",
+                            configured: zh ? "已配置" : "Configured",
+                            unchecked: zh ? "待检测" : "Not checked",
+                          }[connectionState(current)]
+                        }
                       </span>
                       <Menu
                         label={zh ? "连接操作" : "Connection actions"}
@@ -444,12 +450,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                                     ? "编辑连接设置"
                                     : "Edit connection settings",
                                   icon: Pencil,
-                                  onSelect: () =>
-                                    navigate(() => {
-                                      if (current.kind === "api")
-                                        setEditingApi(current.profile);
-                                      else setEditingCli(current.connection);
-                                    }),
+                                  onSelect: openConnectionSettings,
                                 },
                               ]
                             : []),
@@ -494,6 +495,29 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                     </div>
                   )}
                 </header>
+                {current.kind === "api" &&
+                  current.profile.purpose !== "embedding" && (
+                    <ProviderAccountUsage
+                      key={current.key}
+                      profile={current.profile}
+                      compact
+                    />
+                  )}
+                {(current.kind === "cli" || current.kind === "api") && (
+                  <Button
+                    className="model-provider-connection-settings"
+                    variant="quiet"
+                    aria-haspopup="dialog"
+                    disabled={busy || editorBusy}
+                    onClick={openConnectionSettings}
+                  >
+                    <ChevronRight size={14} />
+                    <strong>{zh ? "连接设置" : "Connection settings"}</strong>
+                    {current.kind === "api" && current.profile.hasApiKey && (
+                      <small>{zh ? "API 密钥已保存" : "API key saved"}</small>
+                    )}
+                  </Button>
+                )}
                 {current.kind === "local" ? (
                   <LocalEmbeddingModels {...local} />
                 ) : current.kind === "api" ? (
@@ -510,12 +534,23 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                     row={current}
                     busy={busy}
                     onPerform={perform}
+                    onInspection={(id, inspection) =>
+                      setConnections((items) =>
+                        items.map((item) =>
+                          item.id === id ? { ...item, inspection } : item,
+                        ),
+                      )
+                    }
                     onDirtyChange={setDirty}
                     onNavigate={navigate}
-                    onConfigure={() => {
-                      if (current.kind === "cli")
-                        setEditingCli(current.connection);
-                    }}
+                    adapter={
+                      current.kind === "cli"
+                        ? adapters.find(
+                            (adapter) =>
+                              adapter.id === current.connection.adapterId,
+                          )
+                        : undefined
+                    }
                   />
                 )}
               </>
@@ -757,14 +792,16 @@ function ManagedDetails({
   row,
   busy,
   onPerform,
-  onConfigure,
+  onInspection,
+  adapter,
   onDirtyChange,
   onNavigate,
 }: {
   row: Extract<ConnectionRow, { kind: "cli" | "account" }>;
   busy: boolean;
   onPerform(action: () => Promise<unknown>): Promise<void>;
-  onConfigure(): void;
+  onInspection(id: string, inspection: ConnectionInspection): void;
+  adapter?: ConnectionAdapterDescriptor | undefined;
   onDirtyChange(value: boolean): void;
   onNavigate(action: () => void): void;
 }) {
@@ -772,6 +809,15 @@ function ManagedDetails({
   const { i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const [editingModel, setEditingModel] = useState("");
+  const [query, setQuery] = useState("");
+  const [enabledOnly, setEnabledOnly] = useState(false);
+  const [manualId, setManualId] = useState<string>();
+  useEffect(() => {
+    if (row.kind !== "cli") return;
+    onDirtyChange(!!manualId?.trim());
+    return () => onDirtyChange(false);
+  }, [row.kind, manualId, onDirtyChange]);
+  const inspection = row.kind === "cli" ? row.connection.inspection : undefined;
   const [accountStatus, setAccountStatus] = useState<
     ModelAccountStatus | undefined
   >(
@@ -780,15 +826,11 @@ function ManagedDetails({
       : row.connection.inspection?.status,
   );
   const [statusBusy, setStatusBusy] = useState(false);
-  const [nativeConnected, setNativeConnected] = useState(
-    row.kind === "cli" &&
-      row.connection.inspection?.account.state === "connected",
-  );
   async function readStatus(refresh: boolean) {
     if (row.kind === "account")
       return services.accounts.usage(row.account.id, refresh);
     const inspection = await services.connections.inspect(row.connection.id);
-    setNativeConnected(inspection.account.state === "connected");
+    onInspection(row.connection.id, inspection);
     return inspection.status;
   }
   const unavailable = () =>
@@ -820,70 +862,209 @@ function ManagedDetails({
   const models = account
     ? account.models
     : row.kind === "cli"
-      ? (row.connection.availableModels ?? row.connection.models).map((id) => ({
+      ? [
+          ...new Set([
+            ...row.connection.models,
+            ...(row.connection.availableModels ?? []),
+            ...(inspection?.models.map((item) => item.id) ?? []),
+          ]),
+        ].map((id) => ({
           id,
-          name: id,
+          name: inspection?.models.find((item) => item.id === id)?.name ?? id,
           contextWindow: 0,
+          maxTokens: 0,
         }))
       : [];
   const enabled =
     account?.selectedModelIds ??
     (row.kind === "cli" ? row.connection.models : []);
+  const visibleModels = models.filter(
+    (model) =>
+      (!enabledOnly || enabled.includes(model.id)) &&
+      [
+        model.id,
+        model.name,
+        account?.modelConfigurations?.[model.id]?.alias,
+      ].some((value) =>
+        value?.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+      ),
+  );
+  function addManualModel() {
+    const id = manualId?.trim();
+    if (row.kind !== "cli" || !id || busy) return;
+    void onPerform(() =>
+      services.connections.save({
+        ...row.connection,
+        models: [...new Set([...row.connection.models, id])],
+        availableModels: [
+          ...new Set([...(row.connection.availableModels ?? []), id]),
+        ],
+      }),
+    );
+  }
   return (
     <>
-      <AccountUsage
-        status={accountStatus}
-        connected={
-          row.kind === "account" ? row.account.connected : nativeConnected
-        }
-        busy={statusBusy}
-        locale={zh ? "zh" : "en"}
-        onRefresh={() => {
-          setStatusBusy(true);
-          void readStatus(true)
-            .then(setAccountStatus)
-            .catch(unavailable)
-            .finally(() => setStatusBusy(false));
-        }}
-      />
-      <section>
+      {(row.kind === "account" || inspection) && (
+        <AccountUsage
+          status={accountStatus}
+          connected={
+            row.kind === "account"
+              ? row.account.connected
+              : inspection?.account.state === "connected"
+          }
+          busy={statusBusy}
+          locale={zh ? "zh" : "en"}
+          onRefresh={() => {
+            setStatusBusy(true);
+            void readStatus(true)
+              .then(setAccountStatus)
+              .catch(unavailable)
+              .finally(() => setStatusBusy(false));
+          }}
+        />
+      )}
+      <section className="model-managed-catalog">
         <header className="model-managed-toolbar">
-          <span>
-            {models.length} {zh ? "个模型" : "models"}
-          </span>
+          <h3>
+            {zh ? "模型" : "Models"}
+            <small>{models.length}</small>
+          </h3>
+          <Input
+            label={zh ? "搜索模型" : "Search models"}
+            hideLabel
+            placeholder={zh ? "搜索模型" : "Search models"}
+            leftIcon={<Search size={14} />}
+            disabled={!!editingModel || busy}
+            value={query}
+            onChange={setQuery}
+          />
           <Button
-            variant="outline"
-            size="small"
+            variant={enabledOnly ? "secondary" : "quiet"}
+            size="icon"
+            aria-pressed={enabledOnly}
+            aria-label={zh ? "仅看已启用模型" : "Enabled models only"}
+            title={zh ? "仅看已启用模型" : "Enabled models only"}
+            disabled={!!editingModel || busy}
+            onClick={() => setEnabledOnly(!enabledOnly)}
+          >
+            <ListFilter size={15} />
+          </Button>
+          {row.kind === "cli" && adapter?.capabilities.manualModels && (
+            <Button
+              variant="quiet"
+              size="icon"
+              aria-label={zh ? "添加模型" : "Add model"}
+              title={zh ? "添加模型" : "Add model"}
+              aria-expanded={manualId !== undefined}
+              disabled={busy}
+              onClick={() => setManualId("")}
+            >
+              <Plus size={15} />
+            </Button>
+          )}
+          <Button
+            variant="quiet"
+            size="icon"
+            aria-label={zh ? "刷新模型" : "Refresh models"}
+            title={zh ? "刷新模型" : "Refresh models"}
             disabled={busy || !!editingModel}
             onClick={() =>
-              row.kind === "cli"
-                ? onConfigure()
-                : void onPerform(() =>
-                    services.accounts.refresh(row.account.id),
-                  )
+              void onPerform(() =>
+                row.kind === "cli"
+                  ? services.connections.inspect(row.connection.id)
+                  : services.accounts.refresh(row.account.id),
+              )
             }
           >
             <RefreshCw size={14} />
-            {zh ? "刷新模型" : "Refresh models"}
           </Button>
         </header>
-        {models.map((model) => {
+        {manualId !== undefined && (
+          <div className="model-manual-entry">
+            <Input
+              label={zh ? "模型 ID" : "Model ID"}
+              hideLabel
+              autoFocus
+              placeholder={zh ? "模型 ID" : "Model ID"}
+              value={manualId}
+              maxLength={200}
+              disabled={busy}
+              onChange={setManualId}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setManualId(undefined);
+                }
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  addManualModel();
+                }
+              }}
+            />
+            <Button
+              size="small"
+              variant="primary"
+              disabled={busy || !manualId.trim()}
+              onClick={addManualModel}
+            >
+              {zh ? "添加" : "Add"}
+            </Button>
+            <Button
+              size="small"
+              variant="quiet"
+              disabled={busy}
+              onClick={() => setManualId(undefined)}
+            >
+              {zh ? "取消" : "Cancel"}
+            </Button>
+          </div>
+        )}
+        <ModelCatalogHeader
+          locale={zh ? "zh" : "en"}
+          capabilities={row.kind === "cli"}
+        />
+        {visibleModels.map((model) => {
+          const native = inspection?.models.find(
+            (item) => item.id === model.id,
+          );
+          const capabilities = [
+            native?.images && (zh ? "图像" : "Vision"),
+            (native?.reasoningOptions?.length ||
+              native?.reasoningEfforts.some(
+                (effort) => effort !== "default" && effort !== "none",
+              )) &&
+              (zh ? "推理" : "Reasoning"),
+            native?.supportsFastMode && (zh ? "快速" : "Fast"),
+          ]
+            .filter(Boolean)
+            .join(" · ");
           const renderRow = (actions?: ReactNode) => (
             <ModelManagementRow
               id={model.id}
+              catalog
               name={
                 account?.modelConfigurations?.[model.id]?.alias || model.name
               }
-              icon={<ModelBrandIcon model={model.id} size={18} />}
               enabled={enabled.includes(model.id)}
               disabled={busy}
               metadata={
-                model.contextWindow
-                  ? new Intl.NumberFormat("en", {
-                      notation: "compact",
-                      maximumFractionDigits: 1,
-                    }).format(model.contextWindow)
-                  : undefined
+                row.kind === "cli" ? (
+                  <span className="yomni-model-capabilities">
+                    {capabilities || "—"}
+                  </span>
+                ) : (
+                  <ModelCatalogLimits
+                    locale={zh ? "zh" : "en"}
+                    context={
+                      account?.modelBudgets?.[model.id]?.contextWindowTokens ??
+                      model.contextWindow
+                    }
+                    output={
+                      account?.modelBudgets?.[model.id]?.maxOutputTokens ??
+                      model.maxTokens
+                    }
+                  />
+                )
               }
               onEdit={
                 account
@@ -943,6 +1124,17 @@ function ManagedDetails({
             </div>
           );
         })}
+        {!visibleModels.length && (
+          <div className="service-empty">
+            {query || enabledOnly
+              ? zh
+                ? "没有匹配的模型"
+                : "No matching models"
+              : zh
+                ? "尚无模型，刷新列表以获取可用模型。"
+                : "Refresh to find available models."}
+          </div>
+        )}
       </section>
     </>
   );

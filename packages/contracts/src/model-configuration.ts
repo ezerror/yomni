@@ -44,6 +44,7 @@ export type ModelConnection =
   | {
       readonly kind: "agent";
       readonly adapterId: string;
+      readonly adapterName?: string;
       readonly instanceId: string;
     };
 

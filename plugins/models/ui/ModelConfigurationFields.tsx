@@ -39,16 +39,20 @@ export function ModelConfigurationFields({
         : levels[0];
   return (
     <div className="model-detail-fields">
-      <Input
-        label={label("显示名称", "Display name")}
-        value={value.alias ?? ""}
-        placeholder={catalogModel?.name}
-        maxLength={100}
-        onChange={(alias) => onChange({ ...value, alias })}
-      />
+      <FormItem label={label("显示名称", "Display name")} labelTone="muted">
+        <Input
+          label={label("显示名称", "Display name")}
+          hideLabel
+          value={value.alias ?? ""}
+          placeholder={catalogModel?.name}
+          maxLength={100}
+          onChange={(alias) => onChange({ ...value, alias })}
+        />
+      </FormItem>
       <FormItem
         className="model-image-input"
         label={label("图像输入", "Image input")}
+        labelTone="muted"
       >
         <Select
           label={label("图像输入", "Image input")}

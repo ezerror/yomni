@@ -301,12 +301,14 @@ export function ProviderUsageCard({
   locale = "en",
   onRefresh,
   onOpenDashboard,
+  compact = false,
 }: {
   value?: ModelProviderUsage | undefined;
   busy?: boolean | undefined;
   locale?: "en" | "zh";
   onRefresh(): void;
   onOpenDashboard?(url: string): void;
+  compact?: boolean;
 }) {
   const zh = locale === "zh";
   const [now, setNow] = useState(Date.now());
@@ -341,7 +343,7 @@ export function ProviderUsageCard({
     }).format(Number(amount));
   return (
     <section
-      className="yomni-provider-usage"
+      className={`yomni-provider-usage${compact ? " yomni-provider-usage-compact" : ""}`}
       data-kind={value.balances?.length ? "balance" : "allowance"}
       aria-label={zh ? "提供商用量" : "Provider usage"}
       aria-busy={busy}
@@ -377,13 +379,22 @@ export function ProviderUsageCard({
       {value.state === "ready" &&
         value.balances?.map((balance) => (
           <div key={balance.currency} className="yomni-provider-balance">
-            <strong>{money(balance.total, balance.currency)}</strong>
-            <span>
-              {zh ? "充值" : "Paid"} {money(balance.toppedUp, balance.currency)}
-              <i>·</i>
-              {zh ? "赠送" : "Granted"}{" "}
-              {money(balance.granted, balance.currency)}
-            </span>
+            <Tooltip
+              content={`${zh ? "充值" : "Paid"} ${money(balance.toppedUp, balance.currency)} · ${zh ? "赠送" : "Granted"} ${money(balance.granted, balance.currency)}`}
+            >
+              <strong tabIndex={compact ? 0 : undefined}>
+                {money(balance.total, balance.currency)}
+              </strong>
+            </Tooltip>
+            {!compact && (
+              <span>
+                {zh ? "充值" : "Paid"}{" "}
+                {money(balance.toppedUp, balance.currency)}
+                <i>·</i>
+                {zh ? "赠送" : "Granted"}{" "}
+                {money(balance.granted, balance.currency)}
+              </span>
+            )}
           </div>
         ))}
       {!!value.account?.windows.length && (
@@ -439,9 +450,13 @@ export function ProviderUsageCard({
           >
             <BarChart3 size={14} />
             <span>
-              {zh
-                ? `打开 ${value.providerName ?? ""} 用量页`
-                : `Open ${value.providerName ?? ""} usage`}
+              {compact
+                ? zh
+                  ? "用量"
+                  : "Usage"
+                : zh
+                  ? `打开 ${value.providerName ?? ""} 用量页`
+                  : `Open ${value.providerName ?? ""} usage`}
             </span>
             <ArrowUpRight size={13} />
           </a>

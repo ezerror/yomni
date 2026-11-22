@@ -1,0 +1,95 @@
+.yomni-model-catalog-header,
+.yomni-model-management-row[data-catalog] {
+  --catalog-columns: minmax(90px, 1fr) minmax(54px, 0.19fr) minmax(62px, 0.19fr)
+    42px 25px;
+  display: grid;
+  grid-template-columns: var(--catalog-columns);
+  align-items: center;
+  column-gap: 10px;
+  padding-inline: 4px;
+}
+.yomni-model-catalog-header {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--yomni-line);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--yomni-muted);
+}
+.yomni-model-management-row[data-catalog] {
+  min-height: 36px;
+  padding-block: 5px;
+  row-gap: 3px;
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--yomni-line) 60%, transparent);
+}
+.yomni-model-management-row[data-catalog] > .yomni-model-card-title {
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: stretch;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  min-width: 0;
+  min-height: 25px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.yomni-model-management-row[data-catalog] > .yomni-model-card-title:disabled {
+  opacity: 1;
+}
+.yomni-model-management-row[data-catalog][data-enabled="false"]
+  > .yomni-model-card-title {
+  color: var(--yomni-muted);
+}
+.yomni-model-management-row[data-catalog] .yomni-model-management-trailing,
+.yomni-model-management-row[data-catalog] .yomni-model-management-meta {
+  display: contents;
+}
+.yomni-model-management-row[data-catalog] .yomni-model-limit-context,
+.yomni-model-management-row[data-catalog] .yomni-model-limit-output {
+  grid-row: 1;
+  color: var(--yomni-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.yomni-model-management-row[data-catalog] .yomni-model-limit-context {
+  grid-column: 2;
+}
+.yomni-model-management-row[data-catalog] .yomni-model-limit-output {
+  grid-column: 3;
+}
+.yomni-model-catalog-header .yomni-model-capabilities,
+.yomni-model-management-row[data-catalog] .yomni-model-capabilities {
+  grid-column: 2 / 4;
+  grid-row: 1;
+  font-size: 11px;
+  color: var(--yomni-muted);
+}
+.yomni-model-management-row[data-catalog] .yomni-switch {
+  grid-row: 1;
+  grid-column: 4;
+}
+.yomni-model-management-row[data-catalog]
+  .yomni-model-management-trailing
+  > .yomni-button {
+  grid-row: 1;
+  grid-column: 5;
+}
+.yomni-model-management-row[data-catalog] .yomni-model-management-actions {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  margin-block-start: 2px;
+}
+@container (max-width: 460px) {
+  .yomni-model-catalog-header,
+  .yomni-model-management-row[data-catalog] {
+    --catalog-columns: minmax(65px, 1fr) 48px 57px 30px 22px;
+    column-gap: 5px;
+  }
+}
+@container (max-width: 300px) {
+  .yomni-model-catalog-header,
+  .yomni-model-management-row[data-catalog] {
+    --catalog-columns: minmax(48px, 1fr) 39px 45px 26px 22px;
+    column-gap: 3px;
+  }
+}

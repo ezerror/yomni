@@ -1,7 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Input } from "@yomni/ui/primitives";
 import { ModelButton as Button } from "@yomni/ui/model-controls";
-import { ModelManagementRow } from "@yomni/ui/model-controls";
+import {
+  ModelCatalogLimits,
+  ModelManagementRow,
+} from "@yomni/ui/model-controls";
 import type { CatalogModel } from "@yomni/contracts";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { RotateCcw, Play, Trash2 } from "@yomni/ui/icons";
@@ -10,6 +13,7 @@ import { ModelConfigurationFields } from "./ModelConfigurationFields";
 import type { useServiceProfileForm } from "./useServiceProfileForm";
 
 interface Props {
+  refined?: boolean;
   id: string;
   catalogSupportsImages?: boolean | undefined;
   catalogModel?: CatalogModel | undefined;
@@ -21,6 +25,7 @@ interface Props {
   onRemove(): void;
 }
 export function ServiceModelRow({
+  refined = false,
   id,
   catalogSupportsImages,
   catalogModel,
@@ -41,14 +46,19 @@ export function ServiceModelRow({
     <>
       <ModelManagementRow
         id={id}
+        catalog={refined}
         name={configuration?.alias || catalogModel?.name || id}
         icon={
-          <ModelBrandIcon
-            model={
-              editor.form.purpose === "embedding" ? editor.form.providerId : id
-            }
-            size={18}
-          />
+          !refined && (
+            <ModelBrandIcon
+              model={
+                editor.form.purpose === "embedding"
+                  ? editor.form.providerId
+                  : id
+              }
+              size={18}
+            />
+          )
         }
         disabled={editor.busy}
         enabled={enabled}
@@ -98,21 +108,32 @@ export function ServiceModelRow({
           ) : undefined
         }
         metadata={
-          <>
-            {context ? (
-              <span>
-                {new Intl.NumberFormat("en", {
-                  notation: "compact",
-                  maximumFractionDigits: 1,
-                }).format(context)}
-              </span>
-            ) : null}
-            {configuration?.defaultReasoningEffort && (
-              <span>
-                {t(`model.reasoning.${configuration.defaultReasoningEffort}`)}
-              </span>
-            )}
-          </>
+          refined ? (
+            <ModelCatalogLimits
+              locale={zh ? "zh" : "en"}
+              context={context}
+              output={
+                editor.form.modelBudgets[id]?.maxOutputTokens ??
+                catalogModel?.maxOutputTokens
+              }
+            />
+          ) : (
+            <>
+              {context ? (
+                <span>
+                  {new Intl.NumberFormat("en", {
+                    notation: "compact",
+                    maximumFractionDigits: 1,
+                  }).format(context)}
+                </span>
+              ) : null}
+              {configuration?.defaultReasoningEffort && (
+                <span>
+                  {t(`model.reasoning.${configuration.defaultReasoningEffort}`)}
+                </span>
+              )}
+            </>
+          )
         }
       />
       {expanded && (

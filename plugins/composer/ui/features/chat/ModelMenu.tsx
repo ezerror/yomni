@@ -31,8 +31,7 @@ export function ModelMenu({
   onChange,
   onSettings,
 }: Props): React.JSX.Element {
-  const { services, scopedComposer, scopedPlugins, observePluginChanges } =
-    useComposerServices();
+  const { services } = useComposerServices();
   const { t, i18n } = useTranslation("core");
   const [optionError, setOptionError] = useState("");
   const [nativeCache, setNativeCache] = useState<Record<string, AgentModel>>(
@@ -59,35 +58,46 @@ export function ModelMenu({
   );
   const nativeOptions = currentCapabilities.nativeOptions ?? [];
   const efforts = modelEfforts(profile, selection.model);
-  const reasoningOptions = isCli
-    ? nativeOptions.length
-      ? [
-          { value: "", label: t("connections.followCli") },
-          ...nativeOptions.map((option) => ({
-            value: option.id,
-            label:
-              option.label === option.id
-                ? t(`model.reasoning.${option.id}`, {
-                    defaultValue: option.label,
-                  })
-                : option.label,
-          })),
-        ]
-      : []
-    : (efforts.length === 1 && efforts[0] === "none" ? [] : efforts).map(
-        (id) => ({
-          value: id,
-          label: t(`model.reasoning.${id}`),
-        }),
-      );
+  const reasoningOptions = !currentCapabilities.reasoning
+    ? []
+    : isCli
+      ? nativeOptions.length
+        ? [
+            { value: "", label: t("connections.followCli") },
+            ...nativeOptions.map((option) => ({
+              value: option.id,
+              label:
+                option.label === option.id
+                  ? t(`model.reasoning.${option.id}`, {
+                      defaultValue: option.label,
+                    })
+                  : option.label,
+            })),
+          ]
+        : []
+      : (efforts.length === 1 && efforts[0] === "none" ? [] : efforts).map(
+          (id) => ({
+            value: id,
+            label: t(`model.reasoning.${id}`),
+          }),
+        );
   const models = profiles
     .filter((item) => item.enabled)
     .flatMap((item) =>
       item.models.map((model) => ({
         id: `${item.id}/${model}`,
+        modelId: model,
         label: modelLabel(item, model),
         provider: item.name,
         providerId: item.id,
+        sourceKind:
+          item.connection?.kind === "agent"
+            ? (item.connection.adapterName ?? "CLI")
+            : item.connection?.kind === "account"
+              ? i18n.language.startsWith("zh")
+                ? "账户"
+                : "Account"
+              : "API",
         icon: <ModelBrandIcon model={model} size={16} />,
         providerBrand: item.providerId ?? item.name,
         capabilities: modelPickerCapabilities(
@@ -110,9 +120,7 @@ export function ModelMenu({
                 value: "",
                 label:
                   profile?.connection?.kind === "agent"
-                    ? profile.connection.adapterId === "codex"
-                      ? "Codex CLI"
-                      : profile.connection.adapterId
+                    ? (profile.connection.adapterName ?? profile.name)
                     : "",
               },
             ]
@@ -149,7 +157,6 @@ export function ModelMenu({
         dialog: t("model.configure"),
         model: t("model.model"),
         reasoning: t("model.reasoning"),
-        search: t("model.search"),
       }}
       status={
         optionError ? (
