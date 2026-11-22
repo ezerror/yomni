@@ -645,41 +645,6 @@
   flex: none;
   color: var(--yomni-muted);
 }
-.composer-mode-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 28px;
-  padding: 0 4px 0 9px;
-  border-radius: 16px;
-  background: var(--yomni-soft);
-  color: var(--yomni-ink);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.composer-mode-chip > svg {
-  color: var(--yomni-accent);
-}
-.composer-mode-chip button {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--yomni-muted);
-  cursor: pointer;
-}
-.composer-mode-chip button:hover {
-  background: var(--yomni-card);
-  color: var(--yomni-ink);
-}
-.composer-mode-chip button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
 .composer-goal-status {
   display: flex;
   align-items: center;

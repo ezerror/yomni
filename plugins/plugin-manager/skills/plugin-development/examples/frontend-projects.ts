@@ -52,5 +52,14 @@ export async function observeProjects(
   };
 }
 export async function renameProject(id: string, name: string) {
-  await yomni.services.call("projectOperations", "rename", { id, name });
+  // A catalog can list all projects, while the page inherits its opening project.
+  // Use the actual user-selected catalog item as the operation's data scope.
+  await yomni.services.call(
+    "projectOperations",
+    "rename",
+    { id, name },
+    {
+      scope: { projectId: id },
+    },
+  );
 }

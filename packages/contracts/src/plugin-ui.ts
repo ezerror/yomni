@@ -245,6 +245,8 @@ export interface PluginUiDescriptor {
   /** An owner-bound mode shown in the composer menu and slash commands. */
   composerMode?: {
     title: string;
+    /** Public icon name; presentation never depends on the plugin's identity. */
+    icon?: string;
     description?: string | undefined;
     locales?: import("./localization").MetadataLocales;
     alias: string;

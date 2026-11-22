@@ -15,7 +15,9 @@ const ui = vi.hoisted(() => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: ui.locale } }),
 }));
-vi.mock("@yomni/plugin-sdk/application-react-context", () => ({ useApplicationPlatform: () => ({}) }));
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
+  useApplicationPlatform: () => ({}),
+}));
 vi.mock("@yomni/ui-runtime", () => ({
   useUiPosition: () => ui.descriptors,
   usePluginUi: () => ({
@@ -31,7 +33,12 @@ it("exposes a project composer mode before a conversation exists and revokes it 
   let enabled = false;
   const registry = new UiRegistry(() => available);
   const signal = new AbortController().signal;
-  const mode = { title: "Review", alias: "review", action: "toggle" };
+  const mode = {
+    title: "Review",
+    icon: "blocks",
+    alias: "review",
+    action: "toggle",
+  };
   registry.register(
     "example.review",
     {

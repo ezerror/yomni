@@ -1,3 +1,8 @@
+import {
+  pluginSurfaceStyles,
+  pluginSurfaceIcons,
+} from "@yomni/ui/plugin-surface";
+
 /** Small working packages returned to the model before it starts authoring. */
 export function pluginTemplate(
   kind: "frontend" | "node",
@@ -45,23 +50,25 @@ export function pluginTemplate(
 });`,
         }
       : {}),
-    "ui/index.html": `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.replace(/[&<>"']/g, "")}</title><link rel="stylesheet" href="./style.css"></head><body><main><h1></h1><button id="action" type="button"></button><output id="result"></output></main><script type="module" src="./main.js"></script></body></html>`,
+    "ui/index.html": `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title.replace(/[&<>"']/g, "")}</title><link rel="stylesheet" href="./yomni-ui.css"><link rel="stylesheet" href="./style.css"></head><body><main class="yomni-plugin-surface"><header class="yomni-plugin-toolbar"><h1 class="yomni-plugin-title">${pluginSurfaceIcons.blocks}<span id="panel-title"></span></h1><button id="action" class="yomni-plugin-button" type="button">${pluginSurfaceIcons.play}<span></span></button></header><output id="result" class="yomni-plugin-output" aria-live="polite">0</output></main><script type="module" src="./main.js"></script></body></html>`,
     "ui/main.js": `import { yomni } from "@yomni/plugin-sdk";
-const zh = (await yomni.snapshot()).locale.startsWith("zh");
-document.querySelector("h1").textContent = ${JSON.stringify(title)};
-document.querySelector("#action").textContent = zh ? "运行" : "Run";
+let active = true;
+async function localize() {
+  const snapshot = await yomni.snapshot();
+  if (!active) return;
+  document.documentElement.lang = snapshot.locale;
+  document.querySelector("#panel-title").textContent = ${JSON.stringify(title)};
+  document.querySelector("#action span").textContent = snapshot.locale.startsWith("zh") ? "运行" : "Run";
+}
 let count = 0;
 document.querySelector("#action").addEventListener("click", () => {
   document.querySelector("#result").textContent = String(++count);
 });
-// The SDK is bound to this page. Use declared public commands for host operations.
-void yomni.ready();`,
-    "ui/style.css": `:root { color-scheme: light dark; font-family: var(--font-sans, system-ui); font-size: 13px; }
-body { margin: 0; color: var(--text, CanvasText); background: var(--bg, Canvas); }
-main { padding: 16px; display: grid; gap: 12px; justify-items: start; }
-h1 { font-size: 16px; font-weight: 500; margin: 0; }
-button { font: inherit; color: inherit; background: var(--surface-hover, ButtonFace); border: 1px solid var(--border, ButtonBorder); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
-button:focus { outline: none; }
-output { font-variant-numeric: tabular-nums; }`,
+const stop = yomni.onChanged(() => { void localize(); });
+window.addEventListener("pagehide", () => { active = false; stop(); }, { once: true });
+await localize();
+await yomni.ready();`,
+    "ui/yomni-ui.css": pluginSurfaceStyles,
+    "ui/style.css": `.yomni-plugin-output { padding-block: 8px; }`,
   };
 }

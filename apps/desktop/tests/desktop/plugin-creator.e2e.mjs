@@ -202,13 +202,14 @@ for (const key of [
 ])
   delete env[key];
 let app, page, nativePid;
-const call = (alias, method, input = {}) =>
+const call = (alias, method, input = {}, options) =>
   nativeContributionCall(
     page,
     ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
+    options,
   );
 async function capture(name, target = page) {
   await target.waitForTimeout(500);
@@ -403,6 +404,36 @@ try {
   await expect(page.locator(".composer textarea")).toBeVisible({
     timeout: 45000,
   });
+  const restoredPlugin = (await call("pluginCatalog", "list")).plugins.find(
+    (item) => item.manifest.id === "local.creator-node",
+  );
+  const restoredSession = (
+    await call("workflowQuery", "catalog", { args: [] })
+  )[0].id;
+  await call(
+    "pluginManagement",
+    "deployRevision",
+    { id: restoredPlugin.revisionId, open: true },
+    { scope: { sessionId: restoredSession } },
+  );
+  await expect
+    .poll(() =>
+      app.evaluate(({ webContents }) =>
+        webContents
+          .getAllWebContents()
+          .some((item) => item.getTitle() === "Ordinary counter"),
+      ),
+    )
+    .toBe(true);
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Reopen panel", exact: true })
+      .count(),
+    0,
+  );
+  report.checks.push(
+    "Explicit deployment reopened an existing restored panel without a separate manual resume action",
+  );
   await resizeNativeWorkbench(app, page, 800, 850);
   await page.locator(".composer-utility-menu summary").click();
   await expect(

@@ -15,6 +15,7 @@ import {
   type CSSProperties,
   type HTMLAttributes,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type RefObject,
   type TextareaHTMLAttributes,
@@ -26,6 +27,9 @@ import {
   PanelRight,
   Square,
   X,
+  Check,
+  GitBranch,
+  resolveAppIcon,
 } from "./icons.js";
 import {
   AnimatedSidebar,
@@ -152,7 +156,9 @@ export function ChatApp({
           {sidebar}
         </div>
         <div className="yomni-chat-app-main">{children}</div>
-        {sidePanel && <aside className="yomni-chat-side-panel">{sidePanel}</aside>}
+        {sidePanel && (
+          <aside className="yomni-chat-side-panel">{sidePanel}</aside>
+        )}
       </AnimatedSidebarProvider>
     </ChatNavigation.Provider>
   );
@@ -240,7 +246,10 @@ export function useChatViewportWidth(
     const main = node?.closest<HTMLElement>(hostSelector);
     if (!node || !main) return;
     const measure = () =>
-      main.style.setProperty("--yomni-chat-stage-width", `${node.clientWidth}px`);
+      main.style.setProperty(
+        "--yomni-chat-stage-width",
+        `${node.clientWidth}px`,
+      );
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
@@ -302,7 +311,11 @@ export const ChatStage = forwardRef<HTMLDivElement, ChatStageProps>(
       };
     }, [autoFollow, conversationKey]);
     return (
-      <div {...props} ref={viewport} className={cx("yomni-chat-stage", className)}>
+      <div
+        {...props}
+        ref={viewport}
+        className={cx("yomni-chat-stage", className)}
+      >
         {children}
       </div>
     );
@@ -382,14 +395,30 @@ export function ChatSidebarFooterExtensions({
   );
 }
 /** Non-modal plugin overlays share a stack and leave the workspace interactive. */
-export function ChatOverlayStack({ children, className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={cx("yomni-chat-overlay-stack", className)}>{children}</div>;
+export function ChatOverlayStack({
+  children,
+  className,
+  ...props
+}: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div {...props} className={cx("yomni-chat-overlay-stack", className)}>
+      {children}
+    </div>
+  );
 }
-export function ChatOverlayCard({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="yomni-chat-overlay-card" aria-label={title}>
-    <strong className="yomni-chat-overlay-title">{title}</strong>
-    {children}
-  </section>;
+export function ChatOverlayCard({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="yomni-chat-overlay-card" aria-label={title}>
+      <strong className="yomni-chat-overlay-title">{title}</strong>
+      {children}
+    </section>
+  );
 }
 export function ChatSidebarSectionHeader({
   title,
@@ -469,10 +498,8 @@ export function ConversationList({
     </div>
   );
 }
-export interface ChatMessageSurfaceProps extends Omit<
-  HTMLAttributes<HTMLElement>,
-  "role"
-> {
+export interface ChatMessageSurfaceProps
+  extends Omit<HTMLAttributes<HTMLElement>, "role"> {
   role: "user" | "assistant";
   variant?: "bubble" | "plain";
 }
@@ -664,13 +691,86 @@ export function ChatToolbarButton({
       data-variant={variant}
       className={cx("yomni-chat-toolbar-button", className)}
     >
-      {props["aria-pressed"] === undefined ? children : <SelectedIconProvider active={props["aria-pressed"] === true || props["aria-pressed"] === "true"}>{children}</SelectedIconProvider>}
+      {props["aria-pressed"] === undefined ? (
+        children
+      ) : (
+        <SelectedIconProvider
+          active={
+            props["aria-pressed"] === true || props["aria-pressed"] === "true"
+          }
+        >
+          {children}
+        </SelectedIconProvider>
+      )}
     </button>
   );
   return title && !hasTextLabel(children) ? (
     <Tooltip content={title}>{button}</Tooltip>
   ) : (
     button
+  );
+}
+/** Shared composer mode presentation, used by built-in and external mode contributions. */
+export function ComposerModeMenuItem({
+  label,
+  icon,
+  selected,
+  disabled,
+  onSelect,
+}: {
+  label: string;
+  icon?: string | undefined;
+  selected: boolean;
+  disabled?: boolean | undefined;
+  onSelect: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const Icon = icon ? resolveAppIcon(icon) : GitBranch;
+  return (
+    <ChatToolbarButton
+      className="yomni-composer-mode-menu-item"
+      aria-pressed={selected}
+      disabled={disabled}
+      onClick={onSelect}
+    >
+      <Icon size={15} aria-hidden="true" />
+      <span>{label}</span>
+      {selected && (
+        <Check
+          className="yomni-composer-mode-check"
+          size={14}
+          aria-hidden="true"
+        />
+      )}
+    </ChatToolbarButton>
+  );
+}
+export function ComposerModeChip({
+  label,
+  icon,
+  removeLabel,
+  disabled,
+  onRemove,
+}: {
+  label: string;
+  icon?: string | undefined;
+  removeLabel: string;
+  disabled?: boolean | undefined;
+  onRemove: () => void;
+}) {
+  const Icon = icon ? resolveAppIcon(icon) : GitBranch;
+  return (
+    <span className="yomni-composer-mode-chip composer-mode-chip">
+      <Icon size={14} aria-hidden="true" />
+      <span className="yomni-composer-mode-label">{label}</span>
+      <ChatToolbarButton
+        className="yomni-composer-mode-remove"
+        title={removeLabel}
+        disabled={disabled}
+        onClick={onRemove}
+      >
+        <X size={12} aria-hidden="true" />
+      </ChatToolbarButton>
+    </span>
   );
 }
 export function ChatSidePanelButton({

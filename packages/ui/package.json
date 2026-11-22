@@ -14,6 +14,10 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./plugin-surface": {
+      "types": "./dist/plugin-surface.d.ts",
+      "import": "./dist/plugin-surface.js"
+    },
     "./model-brand-icon": {
       "types": "./dist/model-brand-icon.d.ts",
       "import": "./dist/model-brand-icon.js"

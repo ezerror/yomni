@@ -499,7 +499,8 @@
     "yomni.context.lifetime": 2,
     "yomni.context.selectService": 1,
     "yomni.context.catalog": 1,
-    "yomni.plugins.development": 1
+    "yomni.plugins.development": 1,
+    "yomni.conversation.composerMode.icon": 1
   },
   "extensions": ["yomni.conversation.before-composer"],
   "contributions": ["services"],

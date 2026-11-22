@@ -37,9 +37,10 @@ export function nativeContributionCall(
   alias,
   method,
   input = {},
+  options,
 ) {
   return page.evaluate(
-    async ({ positions, alias, method, input }) => {
+    async ({ positions, alias, method, input, options }) => {
       const rootSlot = positions[0];
       const callRoot = (request) =>
         globalThis.yomniPlatform.ui.slotCall({
@@ -68,7 +69,7 @@ export function nativeContributionCall(
               operation: "service",
               mount,
               handle,
-              request: { operation: "call", alias, method, input },
+              request: { operation: "call", alias, method, input, ...options },
             });
         }
       } finally {
@@ -76,7 +77,7 @@ export function nativeContributionCall(
           await callRoot({ operation: "dispose", mount: rootMount });
       }
     },
-    { positions, alias, method, input },
+    { positions, alias, method, input, options },
   );
 }
 

@@ -19,6 +19,7 @@ import { HostPanelRenderer } from "../plugin-ui/HostPanelRenderer";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { OperationErrorCard } from "../errors/OperationErrorCard";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import { Button } from "@yomni/ui";
 
 function StagePanelTarget({ id }: { id: string }) {
   const { setStageTarget } = usePanels();
@@ -60,7 +61,7 @@ function PluginPanelContent({
   const restorable =
     !!descriptor?.restoreVersion &&
     (!tab.checkpoint || tab.checkpoint.version === descriptor.restoreVersion);
-  const permitted = resumed || restorable;
+  const permitted = resumed || restorable || tab.restored !== true;
   const { view, error, busy, act, retry } = usePluginView(
     tab.id,
     undefined,
@@ -80,9 +81,9 @@ function PluginPanelContent({
     );
   if (!permitted)
     return (
-      <button type="button" onClick={() => setResumed(true)}>
+      <Button type="button" onClick={() => setResumed(true)}>
         {i18n.language.startsWith("zh") ? "重新打开面板" : "Reopen panel"}
-      </button>
+      </Button>
     );
   return (
     <>
@@ -101,7 +102,9 @@ function PluginPanelContent({
           request={{
             id: tab.id,
             sessionId,
-            ...(projectScoped && ownerProject ? { projectId: ownerProject } : {}),
+            ...(projectScoped && ownerProject
+              ? { projectId: ownerProject }
+              : {}),
             locale: i18n.language,
             ...(tab.resource ? { resource: tab.resource } : {}),
           }}
@@ -112,7 +115,9 @@ function PluginPanelContent({
           request={{
             id: tab.id,
             sessionId,
-            ...(projectScoped && ownerProject ? { projectId: ownerProject } : {}),
+            ...(projectScoped && ownerProject
+              ? { projectId: ownerProject }
+              : {}),
             locale: i18n.language,
             ...(tab.resource ? { resource: tab.resource } : {}),
           }}

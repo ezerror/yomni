@@ -174,6 +174,7 @@ export async function pluginCreator(
         scope: "project",
         composerMode: {
           title: "Create plugin",
+          icon: "blocks",
           description: "Build and install a plugin",
           alias: "create-plugin",
           action: "toggle",

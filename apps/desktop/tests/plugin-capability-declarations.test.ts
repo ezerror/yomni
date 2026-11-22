@@ -31,12 +31,67 @@ const command = {
   requiredPermissions: [permission.id],
   inputSchema: { type: "object" },
 };
+
+it("allows frontend panels to consume declared clone data services while retaining runtime and alias boundaries", () => {
+  const input = {
+    id: "example.project-panel",
+    name: "Projects",
+    version: "1.0.0",
+    apiVersion: 1,
+    lightweight: { frontend: "main" },
+    frontends: { main: { root: "ui", entry: "index.html" } },
+    permissions: ["yomni.app-projects.read", "yomni.app-projects.write"],
+    declarations: {
+      provides: {
+        ui: [{ id: "example.project-panel.panel", slot: "yomni.ui.panel" }],
+      },
+    },
+    consumes: {
+      projects: {
+        contract: "yomni.projects.catalog",
+        apiVersion: 1,
+        transport: "clone",
+        autoBind: true,
+      },
+    },
+  };
+  const manifest = parsePluginManifest(input);
+  expect(manifest.consumes?.projects).toEqual(input.consumes.projects);
+  expect(manifest.main).toBe("");
+  expect(() =>
+    parsePluginManifest({
+      ...input,
+      consumes: { "bad-alias": input.consumes.projects },
+    }),
+  ).toThrow(/alias/);
+  expect(() =>
+    parsePluginManifest({
+      ...input,
+      consumes: {
+        projects: { ...input.consumes.projects, transport: "reference" },
+      },
+    }),
+  ).toThrow(/clone/);
+  expect(() =>
+    parsePluginManifest({
+      ...input,
+      provides: {
+        "example.project-panel.data": {
+          contract: "example.data",
+          apiVersion: 1,
+        },
+      },
+    }),
+  ).toThrow(/backend contributions/);
+});
 it("derives permissions from provided and consumed commands without a second manifest array", () => {
   const manifest = parsePluginManifest({
     ...base,
     declarations: {
       provides: { permissions: [permission], commands: [command] },
-      consumes: { commands: [{ id: "yomni.fs.read", reason: "Import a file" }] },
+      consumes: {
+        commands: [{ id: "yomni.fs.read", reason: "Import a file" }],
+      },
     },
   });
   expect(manifest.permissions).toEqual(["example.notes.read", "yomni.fs.read"]);
@@ -146,7 +201,9 @@ it("a lightweight panel can consume host file commands without duplicate permiss
     lightweight: { frontend: "main" },
     frontends: { main: { root: "ui", entry: "index.html" } },
     declarations: {
-      provides: { ui: [{ id: "example.preview.panel", slot: "yomni.ui.panel" }] },
+      provides: {
+        ui: [{ id: "example.preview.panel", slot: "yomni.ui.panel" }],
+      },
       consumes: { commands: [{ id: "yomni.fs.read", reason: "Preview" }] },
     },
   });

@@ -126,3 +126,13 @@
   .yomni-model-selector-trigger { gap: 6px; padding-inline: 5px; }
   .yomni-prompt-input-toolbar, .yomni-prompt-input-options { gap: 4px; }
 }
+
+/* Shared compact mode tags and menu entries. */
+.yomni-composer-mode-chip { display:inline-flex; align-items:center; min-width:0; gap:6px; min-height:28px; padding:0 3px 0 8px; border-radius:7px; background:var(--yomni-soft); color:var(--yomni-ink); font:12px/1.4 var(--yomni-font); white-space:nowrap; }
+.yomni-composer-mode-chip > svg { flex:none; color:var(--yomni-muted); }
+.yomni-composer-mode-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.yomni-composer-mode-chip .yomni-composer-mode-remove { display:grid; place-items:center; flex:none; width:24px; height:24px; min-width:24px; min-height:24px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--yomni-muted); }
+.yomni-composer-mode-chip .yomni-composer-mode-remove:hover { background:var(--yomni-card); color:var(--yomni-ink); }
+.yomni-composer-mode-menu-item { width:100%; min-height:30px; gap:8px; padding:5px 8px; text-align:left; }
+.yomni-composer-mode-menu-item > span { flex:1; text-align:left; }
+.yomni-composer-mode-check { flex:none; margin-left:auto; color:var(--yomni-muted); }

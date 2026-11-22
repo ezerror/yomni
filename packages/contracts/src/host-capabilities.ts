@@ -31,6 +31,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.conversations.executors.resolve": 1,
   "yomni.conversation.welcome": 1,
   "yomni.conversation.composerMode.locales": 1,
+  "yomni.conversation.composerMode.icon": 1,
   "yomni.ui.form.extended": 1,
   "yomni.runs.delegate.roles": 1,
   "yomni.context.delegation": 1,

@@ -640,6 +640,10 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       extensions: [...new Set([...(parsed.extensions ?? []), ...uiSlots])],
     };
   }
+  for (const name of Object.keys(parsed.consumes ?? {})) {
+    if (!/^[a-z][a-zA-Z0-9_]*$/.test(name))
+      throw new Error("Invalid service alias: " + name);
+  }
   if (parsed.lightweight) {
     if (!Object.hasOwn(parsed.frontends ?? {}, parsed.lightweight.frontend))
       throw new Error("Lightweight panel frontend must be declared");
@@ -653,7 +657,6 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       parsed.skills?.length ||
       parsed.contributions?.length ||
       parsed.provides ||
-      parsed.consumes ||
       parsed.httpRoutes?.length ||
       parsed.settings ||
       parsed.theme ||
@@ -662,6 +665,12 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       throw new Error(
         "Lightweight panels cannot declare backend contributions",
       );
+    if (
+      Object.values(parsed.consumes ?? {}).some(
+        (service) => service.transport === "reference",
+      )
+    )
+      throw new Error("Lightweight panels can only consume clone services");
     return { ...parsed, extensions: ["yomni.ui.panel"] };
   }
   if (!parsed.main) throw new Error("Plugin entry required");
@@ -683,10 +692,6 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     !Object.hasOwn(parsed.frontends ?? {}, parsed.theme.chatBackground.frontend)
   )
     throw new Error("Theme background frontend must be declared");
-  for (const name of Object.keys(parsed.consumes ?? {})) {
-    if (!/^[a-z][a-zA-Z0-9_]*$/.test(name))
-      throw new Error("Invalid service alias: " + name);
-  }
   const routes = new Set<string>();
   for (const route of parsed.httpRoutes ?? []) {
     if (

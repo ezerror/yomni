@@ -581,12 +581,15 @@ export class UiRegistry {
             )
             .optional(),
           alias: z.string().regex(/^[a-z][a-z0-9-]*$/),
+          icon: z.string().min(1).optional(),
           action: z.string().min(1),
         })
         .strict()
         .parse(contribution.composerMode);
+      const { icon, ...modeMetadata } = metadata;
       contribution.composerMode = {
-        ...metadata,
+        ...modeMetadata,
+        ...(icon !== undefined ? { icon } : {}),
         ...(locales
           ? {
               locales: Object.fromEntries(
@@ -995,7 +998,9 @@ export class UiRegistry {
         contribution.nativeCapabilities.some(
           (value) =>
             !contribution.requiredPermissions.includes(
-              value === "terminal" ? "yomni.process.spawn" : "yomni.network.fetch",
+              value === "terminal"
+                ? "yomni.process.spawn"
+                : "yomni.network.fetch",
             ),
         ))
     )

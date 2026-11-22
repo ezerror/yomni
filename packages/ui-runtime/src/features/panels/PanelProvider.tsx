@@ -370,6 +370,9 @@ export function PanelProvider({
                 ? {
                     ...tab,
                     title,
+                    // An explicit open request admits a previously restored tab again.
+                    restored: false,
+                    frontend: Boolean(descriptor.frontend),
                     ...(nativeSurfaceId ? { nativeSurfaceId } : {}),
                   }
                 : tab,
@@ -478,7 +481,8 @@ export function PanelProvider({
         };
     };
     window.addEventListener("yomni.notification-panel", handler);
-    return () => window.removeEventListener("yomni.notification-panel", handler);
+    return () =>
+      window.removeEventListener("yomni.notification-panel", handler);
   }, [sessionId, descriptors]);
   useEffect(
     () =>

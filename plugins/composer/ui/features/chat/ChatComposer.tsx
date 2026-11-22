@@ -12,6 +12,8 @@ import {
   PromptInputToolbar,
   PromptInputActions,
   PromptInputSubmit,
+  ComposerModeMenuItem,
+  ComposerModeChip,
 } from "@yomni/ui/chat";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -24,7 +26,6 @@ import {
   Gauge,
   Plus,
   Target,
-  GitBranch,
 } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { ModelProfile, ModelSelection } from "@yomni/contracts";
@@ -1419,22 +1420,17 @@ export function ChatComposer({
                 <span>{t("attachments.add")}</span>
               </button>
               {pluginModes.modes.map((mode) => (
-                <button
+                <ComposerModeMenuItem
                   key={mode.id}
-                  type="button"
-                  aria-pressed={mode.enabled}
+                  label={mode.title}
+                  icon={mode.icon}
+                  selected={mode.enabled}
                   disabled={running || pending || pluginModes.busy}
-                  onClick={(event) => {
+                  onSelect={(event) => {
                     event.currentTarget.closest("details")!.open = false;
                     void changePluginMode(mode.id, !mode.enabled);
                   }}
-                >
-                  <GitBranch size={15} aria-hidden="true" />
-                  <span>
-                    {mode.title}
-                    {mode.enabled ? " ✓" : ""}
-                  </span>
-                </button>
+                />
               ))}
             </div>
           </details>
@@ -1444,35 +1440,22 @@ export function ChatComposer({
             context={{}}
           />
           {executionMode !== "default" && (
-            <span className="composer-mode-chip">
-              <Target size={14} aria-hidden="true" />
-              <span>{t("conversation.modeGoal")}</span>
-              <button
-                type="button"
-                disabled={running || pending || commandBusy}
-                onClick={() => void changeExecutionMode("default")}
-                title={t("conversation.removeMode")}
-                aria-label={t("conversation.removeMode")}
-              >
-                <X size={13} aria-hidden="true" />
-              </button>
-            </span>
+            <ComposerModeChip
+              label={t("conversation.modeGoal")}
+              icon="target"
+              removeLabel={t("conversation.removeMode")}
+              disabled={running || pending || commandBusy}
+              onRemove={() => void changeExecutionMode("default")}
+            />
           )}
           {activePluginMode && (
-            <span className="composer-mode-chip">
-              <GitBranch size={14} aria-hidden="true" />
-              <span>{activePluginMode.title}</span>
-              <button
-                type="button"
-                disabled={running || pending || pluginModes.busy}
-                onClick={() =>
-                  void changePluginMode(activePluginMode.id, false)
-                }
-                aria-label={t("conversation.removeMode")}
-              >
-                <X size={13} aria-hidden="true" />
-              </button>
-            </span>
+            <ComposerModeChip
+              label={activePluginMode.title}
+              icon={activePluginMode.icon}
+              removeLabel={t("conversation.removeMode")}
+              disabled={running || pending || pluginModes.busy}
+              onRemove={() => void changePluginMode(activePluginMode.id, false)}
+            />
           )}
           <PromptInputActions>
             {!waitForCompletion &&

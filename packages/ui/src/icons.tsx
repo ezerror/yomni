@@ -632,6 +632,8 @@ export function resolveAppIcon(name?: string): AppIcon {
         "file-text": FileText,
         "scroll-text": FileText,
         workflow: Workflow,
+        target: Target,
+        "git-branch": GitBranch,
         webhook: Waypoints,
         clock: Clock,
         calendar: CalendarDays,
