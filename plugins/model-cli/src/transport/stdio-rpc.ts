@@ -44,6 +44,7 @@ export class StdioRpc implements AgentRpc {
     options: {
       cwd?: string;
       env?: NodeJS.ProcessEnv;
+      replaceEnv?: boolean;
       maxResponseChars?: number;
     } = {},
   ) {

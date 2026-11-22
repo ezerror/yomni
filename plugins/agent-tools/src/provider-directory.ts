@@ -673,6 +673,16 @@ export class ToolProviderDirectory {
     };
     return contribution;
   }
+  resultRevision(tool: RegisteredTool): string | undefined {
+    const source = this.sources.get(tool.contribution);
+    return source && this.fresh(source)
+      ? JSON.stringify([
+          source.provider.version,
+          source.generation,
+          source.revision,
+        ])
+      : undefined;
+  }
   async verifyResult(
     source: RegisteredTool,
     input: unknown,

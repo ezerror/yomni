@@ -56,7 +56,10 @@ export function codexTool(
     status:
       method === "item/started"
         ? "running"
-        : ["failed", "declined", "error"].includes(item.status)
+        : ["failed", "declined", "error", "cancelled", "canceled"].includes(
+              item.status,
+            ) ||
+            (typeof item.exitCode === "number" && item.exitCode !== 0)
           ? "failed"
           : "completed",
     output: String(

@@ -10,15 +10,20 @@ import {
 } from "@yomni/contracts/model-cli";
 import manifest from "../yomni-manifest.json";
 import { ModelCliOwner } from "./owner";
+import { apiHarnessServices } from "./api-harness";
+import { HandoffFiles } from "./protocols/handoff-files";
+import { join } from "node:path";
 
 export const activate: PluginModule["activate"] = async (host) => {
   const owner = new ModelCliOwner(host);
   host.lifetime.defer(() => owner.close());
+  await HandoffFiles.cleanAbandoned(join(host.storagePath, "handoffs"));
   await owner.publish();
   return {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
+      ...apiHarnessServices(host, owner),
       [`${host.pluginId}.catalog`]: {
         ...MODEL_CLI_CATALOG_CONTRACT,
         methods: Object.fromEntries(
@@ -57,7 +62,10 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...MODEL_CLI_RUNTIME_CONTRACT,
         methods: {
           run: {
-            requiredPermissions: ["yomni.models.generate", "yomni.process.spawn"],
+            requiredPermissions: [
+              "yomni.models.generate",
+              "yomni.process.spawn",
+            ],
             call: async () => {
               throw new Error("Use the native CLI event stream");
             },
@@ -73,7 +81,10 @@ export const activate: PluginModule["activate"] = async (host) => {
             call: (_input, context) => owner.taskList(context),
           },
           run: {
-            requiredPermissions: ["yomni.models.generate", "yomni.process.spawn"],
+            requiredPermissions: [
+              "yomni.models.generate",
+              "yomni.process.spawn",
+            ],
             call: (input, context) => owner.task(input, context),
           },
         },

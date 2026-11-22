@@ -1636,6 +1636,7 @@ export function ChatWorkspace({
           content: resolvedContent,
           attachmentIds: sendingAttachments.map((item) => item.id),
           timing,
+          ...(timing !== "steer" ? { selection } : {}),
         });
       } else {
         const started = await startWorkbenchConversation(
@@ -2244,9 +2245,10 @@ export function ChatWorkspace({
                 selection={nextModel}
                 overridden={!!draftExecution || !!workbenchModel}
                 available={!!modelKey}
+                nextTurn={running && !activeComposerDraft && !conversationModelLocked(conversation)}
                 disabled={
                   !modelKey ||
-                  (!activeComposerDraft && (running || workbenchBusy)) ||
+                  (!activeComposerDraft && (conversationPending || (workbenchBusy && !running) || (running && conversationModelLocked(conversation)))) ||
                   pending
                 }
                 modelFailure={workbenchModelFailure}
@@ -3227,7 +3229,7 @@ export function ChatWorkspace({
               selection={selection}
               onSelection={changeSelection}
               selectionLocked={
-                !activeComposerDraft && conversationModelLocked(conversation)
+                !activeComposerDraft && (conversationPending || conversationModelLocked(conversation))
               }
               profiles={profiles}
               running={!activeComposerDraft && running}

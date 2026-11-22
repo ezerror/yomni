@@ -204,9 +204,10 @@ export const activate: PluginModule["activate"] = async (host) => {
       gateway.retryOnQuiesce(() => state.journal.appendBatch(events)),
   });
   const models = new ModelProfileService({
-    authorizeExecution(profile) {
+    authorizeExecution(profile, harness) {
       if (
-        profile.connection?.kind === "agent" &&
+        (profile.connection?.kind === "agent" ||
+          profile.harnesses?.some((route) => route.id === harness && route.protocol)) &&
         !policies.getStore()?.nativeProcess
       )
         throw new Error(
@@ -390,6 +391,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   ) => ({
     async *run(request: import("@yomni/contracts").ModelRequest) {
       let handle: ServiceHandle;
+      let providerMayExecuteTools = false;
       if (harness) {
         const provider = host.catalog
           ?.list()
@@ -407,6 +409,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           throw new Error(
             "The selected harness is unavailable. Enable it or choose another harness.",
           );
+        providerMayExecuteTools = provider.grantedPermissions.includes("yomni.process.spawn");
         handle = await host.selectService(
           "agentRuntime",
           { provider: provider.manifest.id, service: harness },
@@ -420,6 +423,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       } else handle = service("agentRuntime");
       const composed = {
         ...dependencies,
+        nativeProcessAllowed: policies.getStore()?.nativeProcess === true,
         transformPromptDocument: async (
           blocks: readonly import("@yomni/contracts").PromptDocumentBlock[],
           input: import("@yomni/contracts").PromptSectionRequest,
@@ -449,7 +453,13 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
       );
       try {
-        for await (const event of stream) yield event as AgentEvent;
+        for await (const value of stream) {
+          const event = value as AgentEvent;
+          if (event.type === "external-tool" &&
+              (!providerMayExecuteTools || !composed.nativeProcessAllowed || !dependencies.externalToolsAllowed))
+            throw new Error("The selected harness cannot report native tools in this run");
+          yield event;
+        }
       } finally {
         await stream.return?.();
       }
@@ -1188,9 +1198,8 @@ export const activate: PluginModule["activate"] = async (host) => {
       ...(scheduled ? { scheduledOwner: context.caller } : {}),
       nativeProcess:
         authority.grantedPermissions.includes("yomni.process.spawn") &&
-        !authority.readOnly &&
-        (!authority.permissionBudget ||
-          authority.permissionBudget.includes("yomni.process.spawn")),
+        !(authority.readOnly || restrictions?.readOnly) &&
+        (!permissionBudget || permissionBudget.includes("yomni.process.spawn")),
       ...(permissionBudget ? { permissionBudget } : {}),
       ...(authority.readOnly || restrictions?.readOnly
         ? { readOnly: true }

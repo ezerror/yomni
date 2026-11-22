@@ -47,6 +47,7 @@ export class ToolResultStore {
     format?: "text",
     maxTokens?: number,
     verify?: Entry["verify"],
+    retained?: (ref: string, text: string) => void,
   ): string {
     if (format === "text" && typeof value !== "string")
       throw new Error("INVALID_TEXT_TOOL_RESULT");
@@ -96,6 +97,7 @@ export class ToolResultStore {
       }
     }
     const resultRef = this.put(serialized, context, available, verify);
+    if (resultRef) retained?.(resultRef, serialized);
     return JSON.stringify({
       ...JSON.parse(preview),
       ...(resultRef
@@ -126,6 +128,9 @@ export class ToolResultStore {
       this.allowed(item, context),
     );
   }
+  knows(id: string) {
+    return this.entries.has(id);
+  }
   private allowed(item: Entry, context: ToolContext) {
     return (
       item.sessionId === context.sessionId &&
@@ -138,6 +143,7 @@ export class ToolResultStore {
     context: ToolContext,
     available: Entry["available"],
     verify?: Entry["verify"],
+    id = randomUUID() as string,
   ): string | undefined {
     this.prune();
     if (text.length > this.maxCharacters) return undefined;
@@ -145,7 +151,6 @@ export class ToolResultStore {
       const [id, item] = this.entries.entries().next().value!;
       this.remove(id, item);
     }
-    const id = randomUUID();
     this.entries.set(id, {
       text,
       sessionId: context.sessionId,

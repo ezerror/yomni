@@ -55,6 +55,7 @@ export class CliToolProjection {
     const createdAt = new Date().toISOString();
     const assistant: ChatMessage = {
       id: `${call.id}:call`,
+      sourceRunId: this.runId,
       role: "assistant",
       content: "",
       toolCalls: [call],
@@ -62,6 +63,7 @@ export class CliToolProjection {
     };
     const result: ChatMessage = {
       id: `${call.id}:result`,
+      sourceRunId: this.runId,
       role: "tool",
       content: event.output ?? "",
       toolCallId: call.id,
@@ -95,7 +97,7 @@ export class CliToolProjection {
         id,
         name: call.title ?? call.name,
         status: "failed",
-        output: "CLI ended without reporting this tool's result.",
+        output: "The CLI ended before reporting the outcome. This tool may already have run. Inspect the existing result before retrying.",
       });
   }
 }

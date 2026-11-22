@@ -27,6 +27,8 @@ import { ConnectionService } from "./connection-service";
 import { ConnectionStore } from "./connection-store";
 import { CliProcessScope } from "./transport/process-scope";
 import { connectionInput, identifier, runInput } from "./schemas";
+import type { ApiHarnessId } from "./api-harness";
+import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
 
 interface Operation {
   readonly context: ServiceCallContext;
@@ -423,6 +425,22 @@ export class ModelCliOwner {
       "yomni.process.spawn",
     ]);
     const input = runInput.parse(raw) as unknown as ModelCliRunInput;
+    yield* this.runSelected(input, context);
+  }
+  harnessExecutable(adapter: ApiHarnessId) {
+    return this.connections.harnessExecutable(adapter);
+  }
+  async *runSelected(
+    input: ModelCliRunInput,
+    context: ServiceCallContext,
+    api?: {
+      adapter: ApiHarnessId;
+      executable: string;
+      lease: ModelWorkerTransportLease;
+      endpointIdentity: string;
+      history?: import("./protocols/handoff-files").HandoffFiles;
+    },
+  ): AsyncIterable<ModelCliEvent> {
     if (
       input.profileId !== input.selection.profileId ||
       input.request.sessionId !== context.sessionId ||
@@ -463,16 +481,24 @@ export class ModelCliOwner {
       };
       const within = <T>(callback: () => T) =>
         processScope.run(() => this.operation.run(operation, callback));
+      const start = {
+        ...input.request,
+        content: "",
+        projectId: input.request.projectId ?? "",
+        selection: input.selection,
+        ...(input.executionMode ? { executionMode: input.executionMode } : {}),
+      } as StartRunInput;
       const runtime = await within(() =>
-        this.connections.runtime(input.profileId, {
-          ...input.request,
-          content: "",
-          projectId: input.request.projectId ?? "",
-          selection: input.selection,
-          ...(input.executionMode
-            ? { executionMode: input.executionMode }
-            : {}),
-        } as StartRunInput),
+        api
+          ? this.connections.apiRuntime(
+              api.adapter,
+              api.executable,
+              api.lease,
+              start,
+              api.endpointIdentity,
+              api.history,
+            )
+          : this.connections.runtime(input.profileId, start),
       );
       // Decoder access is private per run and comes from an ordinary optional service.
       const request = { ...input.request, signal } as ModelRequest;

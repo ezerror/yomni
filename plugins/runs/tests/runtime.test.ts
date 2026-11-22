@@ -16,6 +16,83 @@ const selection = {
   reasoningEffort: "none" as const,
 };
 
+it.each([
+  { caller: true, provider: true, status: "completed" },
+  { caller: false, provider: true, status: "failed" },
+  { caller: true, provider: false, status: "failed" },
+])(
+  "projects API harness tool evidence with caller=$caller and provider=$provider process authority",
+  async ({ caller, provider, status }) => {
+    const runtimeId = "example.native.runtime";
+    const contract = {
+      contract: "yomni.agent.runtime",
+      apiVersion: 1,
+      transport: "reference",
+    } as const;
+    const h = await fixture({
+      broadPermissions: caller,
+      sources: [
+        {
+          manifest: {
+            id: "example.native",
+            name: "Native evidence",
+            version: "1",
+            apiVersion: 1,
+            main: "test",
+            declarations: {},
+            permissions: provider ? ["yomni.process.spawn"] : [],
+            provides: { [runtimeId]: contract },
+          },
+          load: async () => ({
+            activate: async () => ({
+              services: {
+                [runtimeId]: {
+                  ...contract,
+                  methods: {
+                    run: {
+                      call: async () => {
+                        throw new Error("Use stream");
+                      },
+                      async *stream() {
+                        yield {
+                          type: "external-tool",
+                          id: "one",
+                          status: "completed",
+                          name: "Read",
+                          output: "previous native result",
+                        };
+                        yield { type: "text-delta", text: "done" };
+                        yield { type: "completed" };
+                      },
+                    },
+                  },
+                },
+              },
+            }),
+          }),
+        },
+      ],
+    });
+    const conversation = await h.workflow.create(undefined);
+    const resource = await h.resources.allocate();
+    await h.workflow.setWorkspaceBinding(conversation.id, undefined, {
+      resourceId: resource.id, path: resource.path,
+    });
+    await h.client.start({
+      sessionId: conversation.id,
+      content: "read",
+      selection: { ...selection, harness: runtimeId },
+    });
+    await expect
+      .poll(async () => (await h.workflow.get(conversation.id))?.run?.status)
+      .toBe(status);
+    const saved = await h.workflow.get(conversation.id);
+    expect(
+      saved?.messages.filter((m) => m.role === "tool").map((m) => m.content),
+    ).toEqual(status === "completed" ? ["previous native result"] : []);
+  },
+);
+
 it("uses the real executor catalog and cancels a running selected agent when its source is disabled", async () => {
   const h = await fixture({
     block: true,

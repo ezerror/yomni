@@ -41,11 +41,12 @@ export class ClaudeChannel {
     args: string[] = [],
     cwd?: string,
     spawn = spawnCli,
+    env?: NodeJS.ProcessEnv,
   ) {
     this.child = spawn(
       executable,
       [...CLAUDE_STREAM_ARGS, ...args],
-      cwd ? { cwd } : {},
+      { ...(cwd ? { cwd } : {}), ...(env ? { env, replaceEnv: true } : {}) },
     );
     this.lines = createInterface({ input: this.child.stdout });
     this.lines.on("line", (line) => {

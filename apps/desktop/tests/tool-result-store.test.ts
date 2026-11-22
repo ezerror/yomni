@@ -1,4 +1,7 @@
 import { expect, it, vi } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { ToolResultStore } from "@yomni/tool-runtime";
 import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
 import { SkillRegistry } from "../../../packages/agent-host/src/skill-registry";
@@ -9,6 +12,64 @@ const context = {
   runId: "r",
   signal: new AbortController().signal,
 };
+
+it("reads a previously written result after rebuilding the executor without rerunning the tool", async () => {
+  const path = await mkdtemp(join(tmpdir(), "yomni-retained-test-"));
+  const tools = new ToolRegistry();
+  const value = { text: "prior result ".repeat(4096) };
+  const invoke = vi.fn(async () => value);
+  tools.register(
+    "owner",
+    {
+      definition: {
+        id: "record",
+        title: "Record",
+        description: "Record once",
+        requiredPermissions: [],
+        inputSchema: { type: "object" },
+      },
+      execute: invoke,
+    },
+    "1",
+  );
+  const executor = (revision: string) =>
+    new ToolExecutor(tools, async () => true, undefined, undefined, {
+      path,
+      revision: () => revision,
+    });
+  try {
+    const before = executor("same");
+    const first = JSON.parse(
+      await before.execute(
+        { id: "write", name: "record", input: {} },
+        context,
+        900,
+      ),
+    );
+    const after = executor("same");
+    await after.loadResultReferences();
+    const read = {
+      id: "page",
+      name: "tool_result_read",
+      input: { resultRef: first.resultRef },
+    };
+    expect(
+      JSON.parse(await after.execute(read, { ...context, sessionId: "other" }))
+        .error,
+    ).toBe("RESULT_REFERENCE_UNAVAILABLE");
+    expect(JSON.parse(await after.execute(read, context)).content).toEqual(
+      JSON.stringify(value),
+    );
+    const changed = executor("different");
+    await changed.loadResultReferences();
+    expect(JSON.parse(await changed.execute(read, context)).error).toBe(
+      "RESULT_REFERENCE_UNAVAILABLE",
+    );
+    expect(invoke).toHaveBeenCalledTimes(1);
+  } finally {
+    await rm(path, { recursive: true, force: true });
+  }
+});
 
 it("uses token budgets without treating them as bytes and retains complete Unicode pages", async () => {
   const store = new ToolResultStore();

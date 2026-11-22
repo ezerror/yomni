@@ -193,6 +193,7 @@ export class RunStartService {
       (input.selection.profileId !==
         current.delegateExecution.selection.profileId ||
         input.selection.model !== current.delegateExecution.selection.model ||
+        input.selection.harness !== current.delegateExecution.selection.harness ||
         input.selection.reasoningEffort !==
           current.delegateExecution.selection.reasoningEffort ||
         input.selection.fastMode !== current.delegateExecution.selection.fastMode ||
@@ -358,7 +359,8 @@ export class RunStartService {
     try {
       this.registry.activate(runId, {
         selection: { ...input.selection },
-        external: profile.connection?.kind === "agent",
+        external: profile.connection?.kind === "agent" ||
+          !!profile.harnesses?.some((harness) => harness.id === input.selection.harness && harness.protocol),
         profileId: input.selection.profileId,
         model: input.selection.model,
         sessionId: input.sessionId,

@@ -5,9 +5,12 @@ import type { ModelInferenceMessage as ChatMessage } from "@yomni/contracts/mode
 export function toolCallWireIds(
   messages: readonly ChatMessage[],
   maxLength: 40 | 64 = 64,
+  preserveResponsesItems = false,
 ): (id: string) => string {
   const legalId = (id: string) =>
-    /^[a-zA-Z0-9_-]+$/.test(id) && id.length <= maxLength;
+    (/^[a-zA-Z0-9_-]+$/.test(id) && id.length <= maxLength) ||
+    (preserveResponsesItems &&
+      /^[a-zA-Z0-9_-]{1,64}\|(?:fc|ctc)_[a-zA-Z0-9_-]{1,61}$/.test(id));
   const originals = new Set<string>();
   for (const message of messages) {
     for (const call of message.toolCalls ?? []) originals.add(call.id);
@@ -21,6 +24,8 @@ export function toolCallWireIds(
   }
   const aliases = new Map<string, string>();
   const reserved = new Set(originals);
+  if (preserveResponsesItems)
+    for (const id of originals) reserved.add(id.split("|")[0]!);
   const resolve = (id: string): string => {
     if (legalId(id)) return id;
     const existing = aliases.get(id);

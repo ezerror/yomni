@@ -52,9 +52,12 @@ export function piMessages(
   const aliases = toolCallWireIds(
     messages,
     model.api === "openai-completions" && model.provider === "openai" ? 40 : 64,
+    model.api === "openai-responses",
   );
   const wireId =
-    model.api === "openai-completions" || model.api === "anthropic-messages"
+    model.api === "openai-completions" ||
+    model.api === "anthropic-messages" ||
+    model.api === "openai-responses"
       ? aliases
       : (id: string) => id;
   const names = new Map(
@@ -95,7 +98,8 @@ export function piMessages(
             ...image,
           })),
         ],
-        isError: message.outcome === "failed",
+        isError:
+          message.outcome === "failed" || message.outcome === "cancelled",
       };
     const saved = message.modelBlocks?.find(
       (block) => block.type === "yomni.pi-message",

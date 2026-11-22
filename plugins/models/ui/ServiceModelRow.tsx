@@ -10,6 +10,7 @@ import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { RotateCcw, Play, Trash2 } from "@yomni/ui/icons";
 import { ModelBudgetFields } from "./ModelBudgetFields";
 import { ModelConfigurationFields } from "./ModelConfigurationFields";
+import { ModelHarnessFields } from "./ModelHarnessFields";
 import type { useServiceProfileForm } from "./useServiceProfileForm";
 
 interface Props {
@@ -196,6 +197,16 @@ function ModelEditor({
             form={editor.form}
             model={id}
             onChange={(value) => editor.update("modelBudgets", value)}
+          />
+          <ModelHarnessFields
+            model={id}
+            protocol={editor.form.protocol}
+            baseUrl={editor.form.baseUrl}
+            harnesses={editor.harnesses}
+            busy={editor.busy}
+            onTest={(harness) => void editor.test(id, harness)}
+            value={configuration}
+            onChange={setConfiguration}
           />
         </>
       )}

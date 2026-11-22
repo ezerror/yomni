@@ -193,3 +193,18 @@
     max-width: 48px;
   }
 }
+.yomni-model-engine-menu.yomni-picker-harnesses {
+  width: max-content;
+  min-width: 164px;
+}
+.yomni-picker-harnesses .yomni-model-engine-item > span:first-of-type:not(.yomni-picker-harness-name) {
+  flex: 0 0 auto;
+}
+.yomni-picker-harnesses .yomni-model-engine-item > .yomni-picker-harness-name {
+  flex: 1;
+}
+.yomni-picker-route {
+  font-size: 11px;
+  color: var(--yomni-muted);
+  white-space: nowrap;
+}

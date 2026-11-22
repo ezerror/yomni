@@ -22,6 +22,7 @@ interface Props {
   readonly overridden: boolean;
   readonly draft?: boolean;
   readonly disabled: boolean;
+  readonly nextTurn?: boolean;
   readonly available: boolean;
   readonly modelFailure: string;
   readonly workspace?: ConversationWorkspace;
@@ -142,6 +143,7 @@ export function WorkbenchExecutionSettings(props: Props): React.JSX.Element {
               profiles={props.profiles}
               selection={props.selection}
               disabled={props.disabled}
+              nextTurn={props.nextTurn ?? false}
               onChange={props.onChange}
               onSettings={() => {
                 setOpen(false);

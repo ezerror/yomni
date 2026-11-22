@@ -111,6 +111,7 @@ export class NativePiRuntime implements AgentRuntime {
     await mkdir(runRoot, { recursive: true });
     const runHome = await mkdtemp(join(runRoot, "pi-"));
     const statePath = join(sessionDir, "yomni-state.json");
+    const pendingPath = join(sessionDir, "yomni-pending.json");
     const token = randomBytes(32).toString("hex");
     let proc: NativePiProcess | undefined;
     const history = [...request.messages];
@@ -172,14 +173,19 @@ export class NativePiRuntime implements AgentRuntime {
     };
     const retain = (native: any): ChatMessage => {
       const converted = fromNative(native);
-      const original = [...history]
-        .reverse()
-        .find(
-          (item) =>
-            item.role === converted.role &&
-            item.content === converted.content &&
-            item.toolCallId === converted.toolCallId,
-        );
+      const original =
+        (native.yomniId &&
+          history.find((message) => message.id === native.yomniId)) ??
+        [...history]
+          .reverse()
+          .find(
+            (item) =>
+              item.role === converted.role &&
+              item.content === converted.content &&
+              item.toolCallId === converted.toolCallId &&
+              item.toolCalls?.map((call) => call.id).join("\n") ===
+                converted.toolCalls?.map((call) => call.id).join("\n"),
+          );
       return original
         ? {
             ...original,
@@ -510,7 +516,16 @@ export class NativePiRuntime implements AgentRuntime {
     try {
       const sdk = await import("@earendil-works/pi-coding-agent");
       signal.throwIfAborted();
-      let previous: { file: string; history: string; cwd: string } | undefined;
+      let previous:
+        | {
+            file: string;
+            history: string;
+            cwd: string;
+            count?: number;
+            leaf?: string | null;
+            inputKey?: string;
+          }
+        | undefined;
       try {
         previous = JSON.parse(await readFile(statePath, "utf8"));
       } catch (error) {
@@ -521,10 +536,59 @@ export class NativePiRuntime implements AgentRuntime {
           ? request.messages.at(-1)!
           : undefined;
       const prior = latest ? request.messages.slice(0, -1) : request.messages;
-      if (previous?.history === historyKey(prior) && previous.cwd === cwd) {
+      const inputKey = JSON.stringify([
+        latest?.id ?? request.runId,
+        latest?.createdAt,
+        historyKey(request.messages),
+      ]);
+      let uncertain = false;
+      try {
+        const pending = JSON.parse(await readFile(pendingPath, "utf8"));
+        if (pending.inputKey === inputKey)
+          throw new Error(
+            "The previous Pi turn has an unconfirmed result. Inspect the session before repeating this input.",
+          );
+        uncertain = true;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+      if (previous?.inputKey === inputKey)
+        throw new Error(
+          "This input has already been delivered to the Pi session.",
+        );
+      const priorCount = previous?.count ?? prior.length;
+      const names = new Map(
+        prior.flatMap((message) =>
+          (message.toolCalls ?? []).map(
+            (call) => [call.id, call.name] as const,
+          ),
+        ),
+      );
+      const asNative = (message: ChatMessage) =>
+        toNative(
+          message,
+          message.toolCallId ? names.get(message.toolCallId) : undefined,
+        );
+      if (
+        !uncertain &&
+        latest?.contextMode !== "compiled" &&
+        previous &&
+        priorCount <= prior.length &&
+        previous.history === historyKey(prior.slice(0, priorCount)) &&
+        previous.cwd === cwd
+      ) {
         try {
           await readFile(previous.file);
-          nativeSessionFile = previous.file;
+          const manager = sdk.SessionManager.open(previous.file);
+          // An interrupted native turn may have advanced the file past Yomni's confirmed leaf.
+          if (
+            previous.leaf === undefined ||
+            manager.getLeafId() === previous.leaf
+          ) {
+            for (const message of prior.slice(priorCount))
+              manager.appendMessage(asNative(message));
+            nativeSessionFile = previous.file;
+          }
         } catch {}
       }
       if (!nativeSessionFile && prior.length) {
@@ -536,7 +600,7 @@ export class NativePiRuntime implements AgentRuntime {
           : -1;
         let firstKept: string | null = null;
         for (let index = 0; index < prior.length; index++) {
-          const id = manager.appendMessage(toNative(prior[index]!));
+          const id = manager.appendMessage(asNative(prior[index]!));
           if (index === through + 1) firstKept = id;
         }
         if (checkpoint && through >= 0)
@@ -720,6 +784,10 @@ export class NativePiRuntime implements AgentRuntime {
       );
       await proc.call({ type: "get_state" });
       await proc.call({ type: "set_auto_compaction", enabled: true });
+      await writeFile(pendingPath + ".tmp", JSON.stringify({ inputKey }), {
+        mode: 0o600,
+      });
+      await rename(pendingPath + ".tmp", pendingPath);
       let input = latest ?? {
         id: randomUUID(),
         role: "user" as const,
@@ -801,12 +869,16 @@ export class NativePiRuntime implements AgentRuntime {
       signal.throwIfAborted();
       const state = await proc.call({ type: "get_state" });
       if (state.sessionFile) {
+        const savedHistory = [
+          ...history,
+          ...(pendingFinal ? [pendingFinal] : []),
+        ];
         const snapshot = {
           file: state.sessionFile,
-          history: historyKey([
-            ...history,
-            ...(pendingFinal ? [pendingFinal] : []),
-          ]),
+          history: historyKey(savedHistory),
+          count: savedHistory.length,
+          leaf: sdk.SessionManager.open(state.sessionFile).getLeafId(),
+          inputKey,
           cwd,
         };
         await writeFile(statePath + ".tmp", JSON.stringify(snapshot), {
@@ -814,6 +886,7 @@ export class NativePiRuntime implements AgentRuntime {
         });
         await rename(statePath + ".tmp", statePath);
       }
+      await rm(pendingPath, { force: true });
       if (pendingFinal?.modelBlocks)
         await send({ type: "model-blocks", blocks: pendingFinal.modelBlocks });
       const stats = await proc.call({ type: "get_session_stats" });

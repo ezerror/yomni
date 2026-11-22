@@ -232,6 +232,7 @@ describe("full Pi Coding Agent RPC", () => {
 
   it("executes the official runtime, persists intent before host tools, and resumes its native session", async () => {
     let calls = 0,
+      executions = 0,
       committed = false;
     const fx = await fixture({
       model: {
@@ -250,6 +251,21 @@ describe("full Pi Coding Agent RPC", () => {
                 (item) => item.role === "tool" && item.content === "saved",
               ),
             ).toBe(true);
+            if (calls === 3)
+              expect(input.messages).toEqual(
+                expect.arrayContaining([
+                  expect.objectContaining({
+                    role: "tool",
+                    toolCallId: "other-tool",
+                    outcome: "failed",
+                    content: "file missing",
+                  }),
+                  expect.objectContaining({
+                    role: "assistant",
+                    content: "Other engine finished",
+                  }),
+                ]),
+              );
             yield { type: "text-delta", text: "Done" };
           }
           yield {
@@ -276,6 +292,7 @@ describe("full Pi Coding Agent RPC", () => {
         completedCall: () => undefined,
         execute: async () => {
           expect(committed).toBe(true);
+          executions++;
           return "saved";
         },
       },
@@ -321,6 +338,34 @@ describe("full Pi Coding Agent RPC", () => {
     const followUp = request([
       ...prior,
       {
+        ...initial.messages[0]!,
+        id: "other-user",
+        content: "Try a different file",
+      },
+      {
+        ...initial.messages[0]!,
+        id: "other-call",
+        role: "assistant",
+        content: "",
+        toolCalls: [
+          { id: "other-tool", name: "record", input: { value: "absent" } },
+        ],
+      },
+      {
+        ...initial.messages[0]!,
+        id: "other-result",
+        role: "tool",
+        content: "file missing",
+        toolCallId: "other-tool",
+        outcome: "failed",
+      },
+      {
+        ...initial.messages[0]!,
+        id: "other-reply",
+        role: "assistant",
+        content: "Other engine finished",
+      },
+      {
         id: "next",
         role: "user",
         content: "continue",
@@ -330,6 +375,7 @@ describe("full Pi Coding Agent RPC", () => {
     for await (const _event of fx.runtime.run(followUp)) {
     }
     expect(calls).toBe(3);
+    expect(executions).toBe(1);
     const resumed = JSON.parse(
       await readFile(join(sessionRoot, "yomni-state.json"), "utf8"),
     );

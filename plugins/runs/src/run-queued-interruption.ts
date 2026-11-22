@@ -63,6 +63,7 @@ export class RunQueuedInterruption {
       return await this.start(
         {
           ...input,
+          selection: (queued.queueTiming !== "steer" && queued.queueSelection) || input.selection,
           content: queued.content,
           attachmentIds: queued.attachments?.map((file) => file.id) ?? [],
         },

@@ -8,11 +8,14 @@ export { modelBudgetPreset } from "./budget-presets";
 
 export * from "./provider-presets";
 export * from "./model-purpose";
+export * from "./harness-routes";
 export function completionEndpoint(
   baseUrl: string,
   protocol: ModelProtocol,
 ): string {
   const value = baseUrl.trim().replace(/\/+$/, "");
+  if (protocol === "openai-responses")
+    return /\/responses$/i.test(value) ? value : `${value}/responses`;
   if (protocol === "anthropic-messages") {
     if (/\/messages$/i.test(value)) return value;
     return /\/v1$/i.test(value) ? `${value}/messages` : `${value}/v1/messages`;
@@ -27,8 +30,8 @@ export function modelsEndpoint(
   protocol: ModelProtocol,
 ): string {
   const value = baseUrl.trim().replace(/\/+$/, "");
-  if (/\/(chat\/completions|messages)$/i.test(value))
-    return value.replace(/\/(chat\/completions|messages)$/i, "/models");
+  if (/\/(chat\/completions|messages|responses)$/i.test(value))
+    return value.replace(/\/(chat\/completions|messages|responses)$/i, "/models");
   if (/\/v1(beta)?$/i.test(value)) return `${value}/models`;
   return protocol === "anthropic-messages"
     ? `${value}/v1/models`

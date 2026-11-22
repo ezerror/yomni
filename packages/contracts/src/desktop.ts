@@ -497,6 +497,7 @@ export interface DesktopApi {
       content: string;
       attachmentIds?: readonly string[];
       timing?: "after-turn" | "steer";
+      selection?: import("./model-profiles").ModelSelection;
     }): Promise<HostResult<void>>;
     start(
       input: StartRunInput,

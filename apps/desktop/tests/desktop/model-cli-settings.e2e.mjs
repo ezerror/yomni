@@ -259,9 +259,9 @@ try {
   await expect(trigger).toContainText("deepseek-flash");
   const engine = menu.getByRole("button", { name: "运行引擎", exact: true });
   await engine.click();
-  const pi = page.getByRole("menuitemradio", { name: "Pi", exact: true });
+  const pi = page.getByRole("menuitemradio", { name: /Pi.*直连/ });
   await expect(
-    page.getByRole("menuitemradio", { name: "Yomni", exact: true }),
+    page.getByRole("menuitemradio", { name: /Yomni.*直连/ }),
   ).toBeVisible();
   await expect(pi).toBeVisible();
   await capture("composer-light-api-engines");

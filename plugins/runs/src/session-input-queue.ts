@@ -14,14 +14,7 @@ export interface QueueRun {
   acceptingInput: boolean;
 }
 
-export interface EnqueueInput {
-  readonly runId: RunId;
-  readonly sessionId: SessionId;
-  readonly projectId?: string | undefined;
-  readonly content: string;
-  readonly attachmentIds?: readonly string[];
-  readonly timing?: "after-turn" | "steer";
-}
+export type EnqueueInput = import("@yomni/contracts/run-execution").RunQueueInput;
 
 /** Session-owned pending input policy; RunService remains responsible for execution. */
 export class SessionInputQueue {
@@ -48,11 +41,10 @@ export class SessionInputQueue {
         "无效的追加指令",
         false,
       );
-    const attachments = await this.inputs.prepareQueued(
-      active.profileId,
-      active.model,
-      input.attachmentIds,
-    );
+    const selection = input.timing !== "steer" ? input.selection : undefined;
+    const attachments = selection
+      ? (await this.inputs.prepare({ ...input, selection })).attachments
+      : await this.inputs.prepareQueued(active.profileId, active.model, input.attachmentIds);
     if (input.timing === "steer" && active.external)
       throw new HostError(
         "INVALID_STATE",
@@ -78,6 +70,7 @@ export class SessionInputQueue {
       createdAt: new Date().toISOString(),
       ...(attachments.length ? { attachments } : {}),
       queueTiming: input.timing === "steer" ? "steer" : "after-turn",
+      ...(selection ? { queueSelection: { ...selection } } : {}),
     });
     await this.publish({
       type: "run.input.queued",

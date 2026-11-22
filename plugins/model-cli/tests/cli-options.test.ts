@@ -8,9 +8,72 @@ import {
 } from "../src/protocols/acp-session";
 import type { AgentRpc } from "../src/transport/stdio-rpc";
 import { imageInput } from "../src/protocols/image-input";
-import { fileInput } from "../src/protocols/file-input";
+import { fileInput, harnessAttachments } from "../src/protocols/file-input";
 import type { ModelRequest } from "@yomni/contracts";
 import { claudeUsage, codexUsage } from "../src/protocols/usage";
+it("prioritizes current images and keeps a CLI switch usable when old attachments are unsupported", async () => {
+  const attachment = (id: string, mimeType = "image/png") => ({
+    id,
+    name: id,
+    size: 1,
+    mimeType,
+  });
+  const current = {
+    id: "now",
+    role: "user" as const,
+    createdAt: "",
+    content: "next",
+    attachments: [attachment("latest")],
+  };
+  const req = {
+    messages: [
+      {
+        ...current,
+        id: "old",
+        attachments: [
+          attachment("archive.zip", "application/zip"),
+          ...Array.from({ length: 9 }, (_, i) => attachment(String(i))),
+        ],
+      },
+      current,
+    ],
+    tools: [],
+    sessionId: "session" as ModelRequest["sessionId"],
+    runId: "run" as ModelRequest["runId"],
+    signal: new AbortController().signal,
+  } satisfies ModelRequest;
+  const ports = {
+    image: async (id: string) => ({
+      data: id,
+      mimeType: "image/png",
+      path: id,
+    }),
+    save: async () => {},
+    load: async () => undefined,
+    approve: async () => false,
+  };
+  const result = await harnessAttachments(req, req.messages, ports, 8);
+  expect(result.images.map((image) => image.path)).toEqual([
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "latest",
+  ]);
+  expect(result.references).toContain("older attachments");
+  const wrong = {
+    ...req,
+    messages: [
+      { ...current, attachments: [attachment("new.zip", "application/zip")] },
+    ],
+  };
+  await expect(
+    harnessAttachments(wrong, wrong.messages, ports, 8),
+  ).rejects.toThrow();
+});
 it("uses model-dependent ACP thought options verbatim, including nonstandard IDs", async () => {
   const session: AcpSession = {
     sessionId: "remote",

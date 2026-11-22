@@ -175,6 +175,14 @@ export class RunAgentResolver {
       : this.createAgent;
     return createAgent({
       externalToolsAllowed: !delegate,
+      ...(!profile.connection || profile.connection.kind === "api"
+        ? {
+            apiConnection: {
+              selection: input.selection,
+              executionMode: input.executionMode,
+            },
+          }
+        : {}),
       ...(this.collectContext ? { collectContext: this.collectContext } : {}),
       ...(this.collectPromptSections || delegate || modeInstructions()
         ? {

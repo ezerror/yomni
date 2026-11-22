@@ -3,6 +3,7 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
+  AgentHarnessOption,
   ModelProfile,
   ModelProtocol,
   ModelRuntimeBudget,
@@ -241,20 +242,49 @@ export function useServiceProfileForm(
     }, 900);
     return () => clearTimeout(timer);
   }, [form.apiKey, form.baseUrl, form.protocol, form.purpose, autoDiscover]);
-  const test = (model: string) =>
+  const test = (model: string, harness?: AgentHarnessOption) =>
     perform(async () => {
       validateConnection();
       if (!model) throw new Error(t("models.chooseDefault"));
       const result = await services.models.test({
         ...connection(),
         model,
+        ...(harness
+          ? {
+              harnessRoute: {
+                protocol:
+                  harness.protocol === "openai-chat" || !harness.protocol
+                    ? "model-adapter"
+                    : harness.protocol,
+                ...(harness.protocol
+                  ? {
+                      endpoint:
+                        form.modelConfigurations[model]?.protocolEndpoints?.[
+                          harness.protocol
+                        ] ?? null,
+                    }
+                  : {}),
+              },
+            }
+          : {}),
       });
+      if (harness) {
+        setError(result.routeCheck !== "passed");
+        setStatus(
+          t(`models.routeCheck.${result.routeCheck ?? "unsupported"}`, {
+            harness: harness.name,
+            ms: result.elapsedMs,
+          }),
+        );
+        return;
+      }
       setStatus(
         t("models.testSuccess", { model: result.model, ms: result.elapsedMs }),
       );
     });
   return {
     dirty,
+    harnesses: profile?.harnesses ?? [],
     form,
     update,
     presetId: form.providerId,

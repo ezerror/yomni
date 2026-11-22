@@ -26,6 +26,11 @@ export interface ModelCatalogSnapshot {
 
 /** Sparse overrides; absence follows catalog/adapter defaults. */
 export interface ModelConfiguration {
+  /** Additional native endpoints on this API connection for the same logical model. */
+  readonly protocolEndpoints?: Partial<
+    Record<ModelProtocol, { readonly baseUrl: string; readonly model?: string }>
+  >;
+  readonly disabledCompatibilityHarnesses?: readonly string[];
   /** Undefined follows the exact provider/model catalog entry. */
   readonly supportsImages?: boolean;
   readonly cliImages?: boolean;

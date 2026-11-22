@@ -27,7 +27,8 @@ export const activate: PluginModule["activate"] = async (host) => {
   await host.services!.registry!.call("publish", {
     id: "api",
     kind: "api",
-    protocols: ["openai-chat", "anthropic-messages"],
+    protocols: ["openai-chat", "anthropic-messages", "openai-responses"],
+    workerProtocols: ["anthropic-messages", "openai-responses"],
     profiles: [],
     service: { id: `${host.pluginId}.inference`, ...MODEL_INFERENCE_CONTRACT },
     endpoints: { id: `${host.pluginId}.endpoints`, ...MODEL_ENDPOINT_CONTRACT },
@@ -79,7 +80,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           },
           test: {
             requiredPermissions: ["yomni.models.write"],
-            call: (input, context) => test(host, input, context),
+            call: (input, context) => test(host, input, context, background),
           },
         },
       },

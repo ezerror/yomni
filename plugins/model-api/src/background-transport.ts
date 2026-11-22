@@ -11,7 +11,11 @@ import type {
   PluginContext,
   ServiceCallContext,
 } from "@yomni/contracts/plugin";
-import type { ResolvedModelCredentials } from "@yomni/contracts/model-profiles";
+import type {
+  ModelProtocol,
+  ReasoningEffort,
+  ResolvedModelCredentials,
+} from "@yomni/contracts/model-profiles";
 import {
   MODEL_EMBEDDINGS_CONTRACT,
   MODEL_WORKER_TRANSPORT_CONTRACT,
@@ -19,6 +23,15 @@ import {
   type ResolvedModelTransport,
 } from "@yomni/contracts/model-background-transport";
 import { completionEndpoint, headers as customHeaders } from "./endpoint";
+import {
+  decodeHarnessRequest,
+  UnsupportedHarnessRequest,
+  type HarnessProtocol,
+} from "./harness-request";
+import { sendHarnessResponse } from "./harness-response";
+import { HarnessReplay } from "./harness-replay";
+import { createApiModelAdapter } from "./pi-api-adapter";
+import { resolveModelBudget } from "./runtime-budget";
 
 const target = z.object({
   profileId: z.string().min(1),
@@ -31,9 +44,35 @@ const texts = z
   .refine((items) => items.reduce((n, item) => n + item.length, 0) <= 200000);
 const embeddingRequest = target.extend({ texts }).strict();
 const workerRequest = target
-  .extend({ lifetime: z.instanceof(AbortSignal).optional() })
+  .extend({
+    lifetime: z.instanceof(AbortSignal).optional(),
+    protocol: z.enum(["openai-responses", "anthropic-messages"]).optional(),
+    reasoningEffort: z
+      .enum([
+        "none",
+        "default",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+      ])
+      .optional(),
+  })
   .strict();
 const REQUEST_LIMIT = 8 * 1024 * 1024;
+export type GatewayProfile = Pick<
+  ResolvedModelCredentials["profile"],
+  | "id"
+  | "protocol"
+  | "baseUrl"
+  | "headers"
+  | "providerId"
+  | "modelBudgets"
+  | "modelCatalog"
+  | "modelConfigurations"
+> & { apiKey: string };
 
 /** All credentials and loopback HTTP resources belong to this provider activation. */
 export class ApiBackgroundTransport {
@@ -77,7 +116,7 @@ export class ApiBackgroundTransport {
     if (
       !profile.enabled ||
       !profile.models.includes(model) ||
-      profile.protocol !== "openai-chat" ||
+      (embedding && profile.protocol !== "openai-chat") ||
       (profile.connection && profile.connection.kind !== "api") ||
       (embedding
         ? profile.purpose !== "embedding"
@@ -172,13 +211,11 @@ export class ApiBackgroundTransport {
     const input = workerRequest.parse(raw);
     if (!context.ownerSignal)
       throw new Error("Worker leases require a calling plugin activation");
-    const controller = new AbortController();
     const lifetime = AbortSignal.any([
       this.host.signal,
       context.ownerSignal,
       ...(context.authorizationSignal ? [context.authorizationSignal] : []),
       ...(input.lifetime ? [input.lifetime] : []),
-      controller.signal,
     ]);
     const establishing = AbortSignal.any([lifetime, context.signal]);
     establishing.throwIfAborted();
@@ -188,16 +225,57 @@ export class ApiBackgroundTransport {
       false,
       establishing,
     );
+    return this.openEndpoint(profile, input, lifetime, context.signal);
+  }
+  /** Internal provider operation shared by runtime leases and the settings probe. */
+  async openEndpoint(
+    profile: GatewayProfile,
+    input: Pick<
+      z.infer<typeof workerRequest>,
+      "model" | "protocol" | "reasoningEffort"
+    >,
+    owner: AbortSignal,
+    setup: AbortSignal,
+  ): Promise<ModelWorkerTransportLease> {
+    const controller = new AbortController();
+    const lifetime = AbortSignal.any([owner, controller.signal]);
+    const establishing = AbortSignal.any([lifetime, setup]);
+    establishing.throwIfAborted();
+    if (!input.protocol && profile.protocol !== "openai-chat")
+      throw new Error("This worker requires a Chat Completions endpoint");
+    const preferred =
+      input.protocol && input.protocol !== profile.protocol
+        ? profile.modelConfigurations?.[input.model]?.protocolEndpoints?.[
+            input.protocol
+          ]
+        : undefined;
+    if (
+      preferred &&
+      new URL(preferred.baseUrl).origin !== new URL(profile.baseUrl).origin
+    )
+      throw new Error(
+        "Alternate model endpoints must use the connection origin",
+      );
+    const upstream =
+      preferred && input.protocol
+        ? { ...profile, protocol: input.protocol, baseUrl: preferred.baseUrl }
+        : profile;
+    const wireModel = preferred?.model || input.model;
+    const replay = new HarnessReplay();
     const token = randomBytes(32).toString("hex");
     const requests = new Set<Promise<void>>();
     const server = createServer((request, response) => {
       const pending = this.forward(
         request,
         response,
-        profile,
-        input.model,
+        upstream,
+        wireModel,
         token,
         lifetime,
+        input.protocol,
+        input.model,
+        replay,
+        input.reasoningEffort,
       );
       requests.add(pending);
       void pending.finally(() => requests.delete(pending)).catch(() => {});
@@ -220,14 +298,14 @@ export class ApiBackgroundTransport {
     const lease: ModelWorkerTransportLease = {
       baseUrl: "",
       apiKey: token,
-      model: input.model,
+      model: wireModel,
       signal: lifetime,
       release,
     };
     const cancelSetup = () => {
-      controller.abort(context.signal.reason);
+      controller.abort(setup.reason);
     };
-    context.signal.addEventListener("abort", cancelSetup, { once: true });
+    setup.addEventListener("abort", cancelSetup, { once: true });
     try {
       await new Promise<void>((resolve, reject) => {
         const fail = (error: Error) => {
@@ -262,7 +340,7 @@ export class ApiBackgroundTransport {
       throw error;
     } finally {
       // RPC completion aborts context.signal. A successful lease now has its own lifetime.
-      context.signal.removeEventListener("abort", cancelSetup);
+      setup.removeEventListener("abort", cancelSetup);
     }
   }
   async close(): Promise<void> {
@@ -271,22 +349,39 @@ export class ApiBackgroundTransport {
   private async forward(
     request: IncomingMessage,
     response: ServerResponse,
-    profile: ResolvedModelCredentials["profile"] & { apiKey: string },
+    profile: GatewayProfile,
     model: string,
     token: string,
     lifetime: AbortSignal,
+    harness: HarnessProtocol | undefined,
+    logicalModel: string,
+    replay: HarnessReplay,
+    selectedEffort: ReasoningEffort | undefined,
   ): Promise<void> {
     if (
       lifetime.aborted ||
-      request.headers.authorization !== `Bearer ${token}`
+      (request.headers.authorization !== `Bearer ${token}` &&
+        !(
+          harness === "anthropic-messages" &&
+          request.headers["x-api-key"] === token
+        ))
     ) {
       response.writeHead(401).end();
       return;
     }
-    if (
-      request.method !== "POST" ||
-      !["/v1/chat/completions", "/chat/completions"].includes(request.url ?? "")
-    ) {
+    const protocol: ModelProtocol = harness ?? "openai-chat";
+    const path = (request.url ?? "").split("?")[0]?.replace(/^\/v1\//, "/");
+    const countTokens =
+      path === "/messages/count_tokens" &&
+      harness === "anthropic-messages" &&
+      profile.protocol === harness;
+    const expected =
+      protocol === "openai-chat"
+        ? "/chat/completions"
+        : protocol === "openai-responses"
+          ? "/responses"
+          : "/messages";
+    if (request.method !== "POST" || (path !== expected && !countTokens)) {
       response.writeHead(404).end();
       return;
     }
@@ -306,25 +401,91 @@ export class ApiBackgroundTransport {
         }
         chunks.push(bytes);
       }
-      const body = z
-        .record(z.unknown())
-        .parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      let body: Record<string, unknown>;
+      try {
+        body = z
+          .record(z.unknown())
+          .parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      } catch {
+        throw new UnsupportedHarnessRequest("Send a JSON model request");
+      }
       body.model = model;
-      const headers = new Headers(customHeaders(profile.headers));
+      const signal = AbortSignal.any([
+        lifetime,
+        disconnected.signal,
+        AbortSignal.timeout(600000),
+      ]);
+      const configured = customHeaders(profile.headers);
+      if (harness && harness !== profile.protocol) {
+        const decoded = decodeHarnessRequest(body, harness, profile.protocol);
+        const reasoningEffort =
+          selectedEffort === undefined || selectedEffort === "default"
+            ? decoded.reasoningEffort
+            : selectedEffort;
+        const budget = resolveModelBudget(profile, logicalModel);
+        const cap = Math.min(
+          decoded.maxOutputTokens ?? Infinity,
+          budget.maxOutputTokens ?? Infinity,
+        );
+        const facts = profile.modelCatalog?.[logicalModel];
+        const adapter = await createApiModelAdapter({
+          protocol: profile.protocol,
+          model,
+          baseUrl: profile.baseUrl,
+          apiKey: profile.apiKey,
+          headers: configured,
+          reasoningEffort,
+          extraBody: decoded.extraBody,
+          ...(profile.providerId ? { providerId: profile.providerId } : {}),
+          ...(Number.isFinite(cap) ? { maxOutputTokens: cap } : {}),
+          ...(facts?.contextWindow
+            ? { contextWindow: facts.contextWindow }
+            : {}),
+          ...(facts?.reasoning === undefined
+            ? {}
+            : { reasoningSupported: facts.reasoning }),
+        });
+        const stream = adapter.stream({
+          profileId: profile.id,
+          model,
+          signal,
+          reasoningEffort,
+          messages: replay.restore(decoded.messages),
+          tools: decoded.tools,
+          ...(Number.isFinite(cap) ? { maxOutputTokens: cap } : {}),
+          recovery: { request: async () => false },
+        });
+        await sendHarnessResponse(
+          response,
+          harness,
+          model,
+          body.stream === true,
+          decoded.identities,
+          replay.capture(stream),
+          signal,
+        );
+        return;
+      }
+      const headers = new Headers(configured);
       headers.set("content-type", "application/json");
-      if (profile.apiKey)
+      if (protocol === "anthropic-messages") {
+        headers.set(
+          "anthropic-version",
+          String(request.headers["anthropic-version"] ?? "2023-06-01"),
+        );
+        if (typeof request.headers["anthropic-beta"] === "string")
+          headers.set("anthropic-beta", request.headers["anthropic-beta"]);
+        if (profile.apiKey) headers.set("x-api-key", profile.apiKey);
+      } else if (profile.apiKey)
         headers.set("authorization", `Bearer ${profile.apiKey}`);
+      const endpoint = completionEndpoint(profile.baseUrl, profile.protocol);
       const result = await fetch(
-        completionEndpoint(profile.baseUrl, profile.protocol),
+        countTokens ? endpoint + "/count_tokens" : endpoint,
         {
           method: "POST",
           headers,
           body: JSON.stringify(body),
-          signal: AbortSignal.any([
-            lifetime,
-            disconnected.signal,
-            AbortSignal.timeout(600000),
-          ]),
+          signal,
         },
       );
       response.writeHead(result.status, {
@@ -342,15 +503,21 @@ export class ApiBackgroundTransport {
             });
         }
       response.end();
-    } catch {
+    } catch (error) {
       if (response.destroyed) return;
+      const unsupported = error instanceof UnsupportedHarnessRequest;
       if (!response.headersSent)
-        response.writeHead(502, { "content-type": "application/json" });
+        response.writeHead(unsupported ? 400 : 502, {
+          "content-type": "application/json",
+        });
       response.end(
         JSON.stringify({
+          ...(harness === "anthropic-messages" ? { type: "error" } : {}),
           error: {
-            message:
-              "Model request did not finish; check the selected model connection",
+            type: unsupported ? "invalid_request_error" : "api_error",
+            message: unsupported
+              ? error.message
+              : "Model request did not finish; check the selected model connection",
           },
         }),
       );

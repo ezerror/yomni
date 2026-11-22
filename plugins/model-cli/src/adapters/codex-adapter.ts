@@ -10,6 +10,7 @@ import { REASONING_EFFORTS, codexAccountStatus } from "@yomni/model-catalog";
 import { CodexRpc, type AgentRpc } from "./codex-rpc";
 import { CodexRuntime } from "../protocols/codex-runtime";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";
+import type { ApiCliRoute } from "../api-harness";
 export class CodexAdapter implements ConnectionAdapter {
   readonly descriptor = {
     id: "codex",
@@ -36,8 +37,9 @@ export class CodexAdapter implements ConnectionAdapter {
       connection: AgentConnection,
       home?: string,
       cwd?: string,
+      route?: ApiCliRoute,
     ): Promise<AgentRpc> => {
-      const rpc = new CodexRpc(connection.executable, home, cwd);
+      const rpc = new CodexRpc(connection.executable, home, cwd, route);
       try {
         await rpc.initialize();
         return rpc;
@@ -47,7 +49,8 @@ export class CodexAdapter implements ConnectionAdapter {
       }
     },
   ) {}
-  private async connect(connection: AgentConnection, cwd?: string) {
+  private async connect(connection: AgentConnection, cwd?: string, route?: ApiCliRoute) {
+    if (route) return this.transport(connection, route.home, cwd, route);
     const home =
       !isRemotePath(cwd) && connection.authentication === "isolated-cli"
         ? join(this.root, "cli-homes", connection.id)
@@ -187,7 +190,7 @@ export class CodexAdapter implements ConnectionAdapter {
     ports: RuntimePorts,
   ) {
     return new CodexRuntime(
-      { ...ports, connect: (cwd?: string) => this.connect(connection, cwd) },
+      { ...ports, connect: (cwd?: string) => this.connect(connection, cwd, ports.apiRoute) },
       input.selection,
       input.executionMode,
     );

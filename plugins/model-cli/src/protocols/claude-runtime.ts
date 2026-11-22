@@ -8,11 +8,43 @@ import type {
 } from "@yomni/contracts";
 import type { RuntimePorts } from "../adapter";
 import { spawnCli } from "../transport/launch";
+import type { ApiCliRoute } from "../api-harness";
 import { claudeUsage } from "./usage";
 import { claudeTools } from "./tool-events";
-import { imageInput } from "./image-input";
-import { fileInput, fileReferences } from "./file-input";
-import { sessionInput } from "./session-input";
+import { harnessAttachments } from "./file-input";
+import { harnessTurnInput } from "./session-input";
+
+function apiEnvironment(
+  route: ApiCliRoute,
+  effort: StartRunInput["selection"]["reasoningEffort"],
+): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (
+      /^(?:ANTHROPIC_|CLAUDE_CODE_(?:OAUTH|USE_|SUBAGENT_MODEL)|CLAUDECODE$)/i.test(
+        key,
+      )
+    )
+      delete env[key];
+  }
+  return {
+    ...env,
+    CLAUDE_CONFIG_DIR: route.home,
+    ANTHROPIC_BASE_URL: route.baseUrl.replace(/\/v1\/?$/, ""),
+    ANTHROPIC_AUTH_TOKEN: route.apiKey,
+    ANTHROPIC_MODEL: route.model,
+    ANTHROPIC_DEFAULT_HAIKU_MODEL: route.model,
+    ANTHROPIC_DEFAULT_SONNET_MODEL: route.model,
+    ANTHROPIC_DEFAULT_OPUS_MODEL: route.model,
+    CLAUDE_CODE_SUBAGENT_MODEL: route.model,
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    ENABLE_TOOL_SEARCH: "false",
+    ...(effort === "none" ? { MAX_THINKING_TOKENS: "0" } : {}),
+  };
+}
+
+const missingSession =
+  /no conversation found with session id|session (?:not found|does not exist)|could not find (?:the )?(?:conversation|session)/i;
 
 /** Claude owns execution; interactive tool permission requests are handled by Yomni. */
 export class ClaudeRuntime implements AgentRuntime {
@@ -23,14 +55,37 @@ export class ClaudeRuntime implements AgentRuntime {
     private readonly spawn = spawnCli,
   ) {}
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
-    const binding = await this.ports.load(request.sessionId);
-    const input = sessionInput(request, binding);
-    const images = await imageInput(request, this.ports, binding);
-    const files = await fileInput(request, this.ports, binding);
-    const text = input.text + fileReferences(files);
+    const input = harnessTurnInput(
+      request,
+      await this.ports.load(request.sessionId),
+    );
+    try {
+      yield* this.runTurn(request, input);
+    } catch (error) {
+      if (!input.binding || !(error instanceof MissingClaudeSession))
+        throw error;
+      request.signal.throwIfAborted();
+      yield* this.runTurn(request, harnessTurnInput(request));
+    }
+  }
+
+  private async *runTurn(
+    request: ModelRequest,
+    input: ReturnType<typeof harnessTurnInput>,
+  ): AsyncIterable<AgentEvent> {
+    const { binding } = input;
+    const { images, references } = await harnessAttachments(
+      request,
+      input.messages,
+      this.ports,
+    );
+    const text =
+      ((await this.ports.apiRoute?.history?.text(input, request)) ??
+        input.text) + references;
     const threadId = binding?.threadId ?? randomUUID();
     const args = [
       "--include-partial-messages",
+      ...(this.ports.apiRoute ? ["--setting-sources", ""] : []),
       "--model",
       this.selection.model,
       ...(this.selection.cliReasoning
@@ -43,9 +98,13 @@ export class ClaudeRuntime implements AgentRuntime {
       args,
       request.workspacePath,
       this.spawn,
+      this.ports.apiRoute
+        ? apiEnvironment(this.ports.apiRoute, this.selection.reasoningEffort)
+        : undefined,
     );
     let streamedText = false;
     let streamedThinking = false;
+    let beganWork = false;
     const abort = () => channel.close();
     request.signal.addEventListener("abort", abort, { once: true });
     const timer = setTimeout(
@@ -54,10 +113,20 @@ export class ClaudeRuntime implements AgentRuntime {
     );
     try {
       request.signal.throwIfAborted();
-      await channel.initialize();
+      try {
+        await channel.initialize();
+      } catch (error) {
+        if (
+          binding &&
+          error instanceof Error &&
+          missingSession.test(error.message)
+        )
+          throw new MissingClaudeSession(error.message);
+        throw error;
+      }
       await this.ports.save(request.sessionId, {
         threadId,
-        lastMessageId: input.lastMessageId,
+        ...input.checkpoint,
         pending: true,
       });
       channel.send({
@@ -83,6 +152,12 @@ export class ClaudeRuntime implements AgentRuntime {
       });
       while (true) {
         const message = await channel.events.take(request.signal);
+        if (
+          ["stream_event", "assistant", "control_request", "user"].includes(
+            message.type,
+          )
+        )
+          beganWork = true;
         if (message.type === "control_request") {
           if (message.request?.subtype === "can_use_tool") {
             const allowed =
@@ -133,13 +208,19 @@ export class ClaudeRuntime implements AgentRuntime {
           streamedThinking = false;
         }
         if (message.type === "result") {
-          if (message.is_error || message.subtype !== "success")
+          if (message.is_error || message.subtype !== "success") {
+            const reason = JSON.stringify([message.result, message.errors]);
+            if (binding && !beganWork && missingSession.test(reason))
+              throw new MissingClaudeSession(
+                "Claude CLI session no longer exists",
+              );
             throw new Error(
               "Claude CLI did not complete the turn successfully",
             );
+          }
           await this.ports.save(request.sessionId, {
             threadId: message.session_id ?? threadId,
-            lastMessageId: input.lastMessageId,
+            ...input.checkpoint,
           });
           const usage = claudeUsage(message.usage);
           yield { type: "completed", ...(usage ? { usage } : {}) };
@@ -153,3 +234,5 @@ export class ClaudeRuntime implements AgentRuntime {
     }
   }
 }
+
+class MissingClaudeSession extends Error {}

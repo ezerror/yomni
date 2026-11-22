@@ -83,6 +83,9 @@ export class ModelProviders {
         ...(input.workerTransport
           ? { workerTransport: input.workerTransport }
           : {}),
+        ...(input.workerTransport && input.workerProtocols
+          ? { workerProtocols: input.workerProtocols }
+          : {}),
       },
       publication: structuredClone(input),
       signal,

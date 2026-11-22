@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
@@ -1612,6 +1619,99 @@ describe("Agent tools owner through standard services", () => {
       await fresh.close();
     }
   });
+  it("purges persisted result files on conversation deletion and refuses later execution", async () => {
+    const consumerId = "test.cleanup";
+    const permission = {
+      id: "yomni.agent-support.manage",
+      title: "Manage agent support",
+      description: "Deliver session cleanup",
+      scope: "global" as const,
+    };
+    let cleanupHost: PluginContext | undefined;
+    const f = await fixture(
+      [
+        {
+          definition: definition(),
+          execute: async () => ({ text: "x".repeat(5000) }),
+        },
+      ],
+      {
+        hookSources: [
+          {
+            manifest: {
+              ...bare(consumerId),
+              contributions: ["permissions"],
+              permissions: [permission.id],
+              declarations: { provides: { permissions: [permission] } },
+              consumes: {
+                cleanup: {
+                  contract: "yomni.agent-support.cleanup-provider",
+                  apiVersion: 1,
+                  autoBind: true,
+                  bindingMode: "dynamic",
+                  optional: true,
+                },
+              },
+            },
+            load: async () => ({
+              activate: async (host) => {
+                cleanupHost = host;
+                return { permissions: [permission] };
+              },
+            }),
+          },
+        ],
+      },
+    );
+    f.startup.add(consumerId);
+    await f.runtime.reconcile(f.enabled, {}, f.startup);
+    expect(
+      f.runtime
+        .list()
+        .filter((entry) => entry.manifest.id === consumerId)
+        .map((entry) => [entry.state, entry.error]),
+    ).toEqual([["active", undefined]]);
+    await f.client().setApprovalMode("full");
+    const context = f.context();
+    const executor = await f.client().openExecutor(context);
+    expect(
+      JSON.parse(
+        await executor.execute(
+          { id: "capture", name: "read", input: { path: "file" } },
+          context,
+          900,
+        ),
+      ).resultRef,
+    ).toBeTruthy();
+    const directory = join(f.root, manager.id, "retained-results");
+    expect(await readdir(directory)).toHaveLength(1);
+    await executor.close();
+    const cleanup = await cleanupHost!.selectService!(
+      "cleanup",
+      {
+        provider: manager.id,
+        service: manager.id + ".agent-support.cleanups",
+      },
+      context,
+    );
+    await cleanup.call(
+      "deliver",
+      {
+        projectId: context.projectId,
+        sessionId: context.sessionId,
+        forgetDerivedData: false,
+      },
+      {
+        projectId: context.projectId,
+        sessionId: context.sessionId,
+        signal: context.signal,
+      },
+    );
+    expect(await readdir(directory)).toEqual([]);
+    await expect(
+      f.client().openExecutor({ ...context, runId: "later" }),
+    ).rejects.toThrow(/deleted/i);
+  });
   it("loads the built CJS owner and executes through the same public provider protocol", async () => {
     const f = await fixture(undefined, { builtOwner: true });
     await f.client().setApprovalMode("full");
@@ -1706,7 +1806,9 @@ describe("Agent tools owner through standard services", () => {
     await buildPlugin(directory);
     const providerManifest = parsePluginPackage(
       JSON.parse(await readFile(join(directory, "package.json"), "utf8")),
-      JSON.parse(await readFile(join(directory, "yomni-manifest.json"), "utf8")),
+      JSON.parse(
+        await readFile(join(directory, "yomni-manifest.json"), "utf8"),
+      ),
     ).manifest;
     const module = createRequire(import.meta.url)(
       join(directory, "dist/index.cjs"),

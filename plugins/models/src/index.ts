@@ -276,7 +276,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               z
                 .object({
                   profileId: schema.id.optional(),
-                  protocol: z.enum(["openai-chat", "anthropic-messages"]),
+                  protocol: schema.protocol,
                   runtimeProvider: z
                     .object({ owner: schema.id, id: schema.id })
                     .strict()

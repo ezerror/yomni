@@ -28,10 +28,10 @@ vi.mock("@yomni/ui/dialog", async () => {
 vi.mock("../ui/features/chat/ModelMenu", async () => {
   const { createElement } = await import("react");
   return {
-    ModelMenu: (props: { selection: ModelSelection; disabled: boolean }) =>
+    ModelMenu: (props: { selection: ModelSelection; disabled: boolean; nextTurn?: boolean }) =>
       createElement(
         "button",
-        { disabled: props.disabled, "data-model": props.selection.model },
+        { disabled: props.disabled, "data-model": props.selection.model, "data-next-turn": props.nextTurn || undefined },
         props.selection.model,
       ),
   };
@@ -73,13 +73,13 @@ test("role policy model remains locked and separate from the new independent tas
   expect(roleSelection.model).toBe("role-model");
 });
 
-test("ordinary workbench has no invented role and running disables future model changes", () => {
+test("ordinary workbench keeps the next-turn picker available during an active run", () => {
   const html = renderToStaticMarkup(
-    createElement(WorkbenchExecutionSettings, { ...props, disabled: true }),
+    createElement(WorkbenchExecutionSettings, { ...props, nextTurn: true }),
   );
   expect(html).not.toContain("当前角色会话");
   expect(html).toContain('aria-label="后续任务模型"');
-  expect(html).toContain('disabled="" data-model="canvas-default"');
+  expect(html).toContain('<button data-model="canvas-default" data-next-turn="true">');
 });
 
 test("draft settings identify the current draft rather than a canvas override or parent role", () => {

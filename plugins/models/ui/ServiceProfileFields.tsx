@@ -145,6 +145,10 @@ export function ServiceProfileFields({
                         label: "OpenAI Chat Completions",
                       },
                       {
+                        value: "openai-responses",
+                        label: "OpenAI Responses",
+                      },
+                      {
                         value: "anthropic-messages",
                         label: "Anthropic Messages",
                       },

@@ -1,8 +1,9 @@
 import { toolView } from "./tool-view";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { preferenceScopeKey } from "@yomni/contracts/preference-scope";
-import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { dirname, join, resolve } from "node:path";
+import { rm } from "node:fs/promises";
 import type {
   AgentToolExecutor,
   ToolCall,
@@ -36,6 +37,7 @@ import { isReadOnlyToolPermission } from "@yomni/plugin-sdk/tool-provider";
 import { executionSnapshot } from "./execution-snapshot";
 import { SettingsDefinitions } from "./settings-definitions";
 interface ToolScope {
+  readonly sessionId: string;
   readonly key: string;
   readonly namespace: string;
   readonly authority: ServiceCallerAuthority;
@@ -116,6 +118,8 @@ function toolContext(
 }
 /** Business scope partitions live here; plugin activation and service identity stay project-independent. */
 export class AgentToolsOwner {
+  private readonly deletedSessions = new Set<string>();
+  private readonly resultWrites = new Map<string, Set<Promise<void>>>();
   private readonly activation = AsyncLocalStorage.snapshot();
   private readonly current = new AsyncLocalStorage<Execution>();
   private readonly executions = new Map<string, Execution>();
@@ -136,7 +140,7 @@ export class AgentToolsOwner {
   private cleanupCatalogRead = false;
   constructor(
     private readonly host: PluginContext,
-    path: string,
+    private readonly path: string,
   ) {
     this.authorizations = new ToolAuthorizations(
       host,
@@ -361,8 +365,27 @@ export class AgentToolsOwner {
         }),
       (source, input, context) =>
         directory.verifyResult(source, input, context),
+      {
+        path: join(
+          this.sessionResults(data.sessionId),
+          createHash("sha256")
+            .update(
+              JSON.stringify([
+                caller.pluginId,
+                caller.manifest.version,
+                this.host.catalog?.list(caller.pluginId)[0]?.generation,
+                key,
+              ]),
+            )
+            .digest("hex"),
+        ),
+        revision: (source) => directory.resultRevision(source),
+        write: (operation) =>
+          this.writeSessionResult(data.sessionId, operation),
+      },
     );
     scope = {
+      sessionId: data.sessionId,
       key,
       namespace,
       authority: caller,
@@ -372,11 +395,53 @@ export class AgentToolsOwner {
       hooks,
       executor,
       catalog: new ToolCatalogExecutor(executor),
-      ready: Promise.all([directory.initialize(), hooks.initialize()]).then(
-        () => {},
-      ),
+      ready: Promise.all([
+        directory.initialize(),
+        hooks.initialize(),
+        executor.loadResultReferences(),
+      ]).then(() => {}),
     };
     return scope;
+  }
+  private sessionResults(sessionId: string) {
+    return join(
+      this.path,
+      "retained-results",
+      createHash("sha256").update(sessionId).digest("hex"),
+    );
+  }
+  private async writeSessionResult(
+    sessionId: string,
+    operation: () => Promise<void>,
+  ) {
+    if (this.deletedSessions.has(sessionId))
+      throw new Error("This conversation has been deleted");
+    const pending =
+      this.resultWrites.get(sessionId) ?? new Set<Promise<void>>();
+    this.resultWrites.set(sessionId, pending);
+    const write = operation();
+    pending.add(write);
+    try {
+      await write;
+    } finally {
+      pending.delete(write);
+      if (!pending.size) this.resultWrites.delete(sessionId);
+    }
+  }
+  async deleteSessionResults(sessionId: string) {
+    this.deletedSessions.add(sessionId);
+    const writes = [...(this.resultWrites.get(sessionId) ?? [])];
+    for (const scopes of this.scopes.values())
+      for (const [key, scope] of scopes)
+        if (scope.sessionId === sessionId) {
+          this.closeScope(scope);
+          scopes.delete(key);
+        }
+    const directory = resolve(this.sessionResults(sessionId));
+    if (dirname(directory) !== resolve(this.path, "retained-results"))
+      throw new Error("Invalid session tool result directory");
+    await Promise.allSettled(writes);
+    await rm(directory, { recursive: true, force: true, maxRetries: 3 });
   }
   private async scope(
     caller: ServiceCallerAuthority,
@@ -385,6 +450,8 @@ export class AgentToolsOwner {
     ownerSignal: AbortSignal,
   ): Promise<ToolScope> {
     if (this.closed) throw new Error("Agent tools are closing");
+    if (this.deletedSessions.has(data.sessionId))
+      throw new Error("This conversation has been deleted");
     let scopes = this.scopes.get(ownerSignal);
     if (!scopes) {
       scopes = new Map();

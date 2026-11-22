@@ -13,6 +13,7 @@ import {
   type AgentToolsExecutionEvent,
 } from "@yomni/contracts/agent-tools";
 import { AgentToolsOwner } from "./owner";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { TOOL_AUTHORIZATIONS_CONTRACT } from "@yomni/contracts/tool-provider";
 import { NOTIFICATION_REQUESTS } from "@yomni/contracts/notifications-entry";
 export const activate: PluginModule["activate"] = async (host) => {
@@ -29,7 +30,8 @@ export const activate: PluginModule["activate"] = async (host) => {
     call: async (input, context) => call(input, context),
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
   });
-  return {
+  return agentSupportContributions(host, {
+    sessionDeleted: (event) => owner.deleteSessionResults(event.sessionId),
     slotContributions: declaration.declarations.consumes
       .slots as import("@yomni/contracts").PluginSlotContribution[],
     kinds: declaration.declarations.provides
@@ -205,5 +207,5 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
       },
     },
-  };
+  });
 };

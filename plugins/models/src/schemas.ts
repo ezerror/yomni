@@ -11,7 +11,11 @@ export const effort = z.enum([
   "max",
   "default",
 ]);
-const protocol = z.enum(["openai-chat", "anthropic-messages"]);
+export const protocol = z.enum([
+  "openai-chat",
+  "openai-responses",
+  "anthropic-messages",
+]);
 const strings = z.array(id).max(2000);
 const budget = z
   .object({
@@ -22,6 +26,18 @@ const budget = z
   .strict();
 const configuration = z
   .object({
+    protocolEndpoints: z
+      .record(
+        protocol,
+        z
+          .object({
+            baseUrl: z.string().trim().min(1).max(4096),
+            model: id.optional(),
+          })
+          .strict(),
+      )
+      .optional(),
+    disabledCompatibilityHarnesses: z.array(id).max(128).optional(),
     supportsImages: z.boolean().optional(),
     cliImages: z.boolean().optional(),
     cliFiles: z.boolean().optional(),
@@ -112,7 +128,8 @@ export const publication = z
   .object({
     id,
     kind: z.enum(["api", "cli", "account"]),
-    protocols: z.array(protocol).max(2).optional(),
+    protocols: z.array(protocol).max(3).optional(),
+    workerProtocols: z.array(protocol).max(3).optional(),
     profiles: z.array(publicProfile).max(1000),
     service: z
       .object({

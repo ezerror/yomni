@@ -1506,7 +1506,8 @@ export function ChatComposer({
             <ModelMenu
               profiles={profiles}
               selection={selection}
-              disabled={selectionLocked || running || pending || commandBusy}
+              disabled={selectionLocked || (!running && pending) || commandBusy}
+              nextTurn={running && !selectionLocked}
               onChange={onSelection}
               onSettings={onSettings}
             />

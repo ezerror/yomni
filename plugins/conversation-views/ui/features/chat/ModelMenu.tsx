@@ -1,8 +1,9 @@
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import {
   modelLabel,
-  modelEfforts,
-  modelDefaultEffort,
+  modelHarnesses,
+  harnessEfforts,
+  harnessDefaultEffort,
   modelPickerCapabilities,
 } from "@yomni/model-catalog";
 import { useState, useEffect } from "react";
@@ -20,6 +21,7 @@ interface Props {
   readonly profiles: readonly ModelProfile[];
   readonly selection: ModelSelection;
   readonly disabled: boolean;
+  readonly nextTurn?: boolean;
   readonly onChange: (value: ModelSelection) => void;
   readonly onSettings: () => void;
 }
@@ -28,6 +30,7 @@ export function ModelMenu({
   profiles,
   selection,
   disabled,
+  nextTurn = false,
   onChange,
   onSettings,
 }: Props): React.JSX.Element {
@@ -40,7 +43,8 @@ export function ModelMenu({
   );
   const profile = profiles.find((item) => item.id === selection.profileId);
   const isCli = profile?.connection?.kind === "agent";
-  const initialHarness = profile?.harnesses?.[0]?.id;
+  const routes = modelHarnesses(profile, selection.model);
+  const initialHarness = routes[0]?.id;
   useEffect(() => {
     if (profile && !isCli && !selection.harness && initialHarness)
       onChange({ ...selection, harness: initialHarness });
@@ -58,7 +62,7 @@ export function ModelMenu({
     nativeModel,
   );
   const nativeOptions = currentCapabilities.nativeOptions ?? [];
-  const efforts = modelEfforts(profile, selection.model);
+  const efforts = harnessEfforts(profile, selection.model, selection.harness);
   const reasoningOptions = !currentCapabilities.reasoning
     ? []
     : isCli
@@ -125,17 +129,31 @@ export function ModelMenu({
                     : "",
               },
             ]
-          : (profile?.harnesses ?? []).map((item) => ({
+          : routes.map((item) => ({
               value: item.id,
               label: item.name,
+              mode: item.mode,
             }))
       }
       harnessValue={isCli ? "" : (selection.harness ?? initialHarness ?? "")}
       onHarnessChange={
         isCli
           ? undefined
-          : (harness) =>
-              onChange({ ...selection, harness: harness || undefined })
+          : (harness) => {
+              if (!profile) return;
+              const available = harnessEfforts(
+                profile,
+                selection.model,
+                harness,
+              );
+              onChange({
+                ...selection,
+                harness: harness || undefined,
+                reasoningEffort: available.includes(selection.reasoningEffort)
+                  ? selection.reasoningEffort
+                  : harnessDefaultEffort(profile, selection.model, harness),
+              });
+            }
       }
       fastMode={
         currentCapabilities.fastMode ? (selection.fastMode ?? false) : undefined
@@ -146,13 +164,14 @@ export function ModelMenu({
         isCli
           ? ""
           : profile
-            ? modelDefaultEffort(profile, selection.model)
+            ? harnessDefaultEffort(profile, selection.model, selection.harness)
             : undefined
       }
       reasoningValue={
         isCli ? (selection.cliReasoning ?? "") : selection.reasoningEffort
       }
       disabled={disabled}
+      nextTurn={nextTurn}
       locale={i18n.language.startsWith("zh") ? "zh" : "en"}
       labels={{
         dialog: t("model.configure"),
@@ -182,16 +201,17 @@ export function ModelMenu({
               [`${next.profile.id}/${next.model}`]: info,
             }));
           }
+          const nextHarness = modelHarnesses(next.profile, next.model)
+            .find((item) => item.id === selection.harness)?.id;
           onChange({
-            ...(next.profile.connection?.kind !== "agent" &&
-            next.profile.harnesses?.some(
-              (item) => item.id === selection.harness,
-            )
-              ? { harness: selection.harness }
-              : {}),
+            ...(nextHarness ? { harness: nextHarness } : {}),
             profileId: next.profile.id,
             model: next.model,
-            reasoningEffort: modelDefaultEffort(next.profile, next.model),
+            reasoningEffort: harnessDefaultEffort(
+              next.profile,
+              next.model,
+              nextHarness,
+            ),
           });
         } catch (error) {
           setOptionError(

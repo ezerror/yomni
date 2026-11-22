@@ -21,6 +21,9 @@ export const MODEL_WORKER_TRANSPORT_CONTRACT = {
 export interface ModelWorkerTransportRequest {
   readonly profileId: string;
   readonly model: string;
+  /** The native client's wire format. Omission retains the Chat Completions worker endpoint. */
+  readonly protocol?: "anthropic-messages" | "openai-responses";
+  readonly reasoningEffort?: import("./model-profiles").ReasoningEffort;
   /** Optional delegated lifetime can only shorten the calling activation's lease. */
   readonly lifetime?: AbortSignal;
 }

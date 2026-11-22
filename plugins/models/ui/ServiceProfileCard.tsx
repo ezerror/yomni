@@ -24,7 +24,7 @@ export function ServiceProfileCard({
     <ModelServiceCard
       icon={<ModelBrandIcon model={profile.defaultModel} size={22} />}
       title={profile.name}
-      description={`${profile.protocol === "anthropic-messages" ? "Anthropic Messages" : "OpenAI Compatible"} · ${profile.models.length} ${t("api.models")}`}
+      description={`${{ "anthropic-messages": "Anthropic Messages", "openai-responses": "OpenAI Responses", "openai-chat": "OpenAI Chat Completions" }[profile.protocol]} · ${profile.models.length} ${t("api.models")}`}
       enabled={profile.enabled}
       onEnabledChange={onToggle}
       onEdit={onEdit}

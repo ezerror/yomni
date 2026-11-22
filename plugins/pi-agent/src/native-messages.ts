@@ -50,12 +50,18 @@ export function fromNative(value: any): ChatMessage {
     ...(calls.length ? { toolCalls: calls } : {}),
     ...(images.length ? { images } : {}),
     ...(value.toolCallId ? { toolCallId: value.toolCallId } : {}),
+    ...(value.role === "toolResult"
+      ? {
+          outcome:
+            value.yomniOutcome ?? (value.isError ? "failed" : "completed"),
+        }
+      : {}),
     ...(value.yomniBlocks ? { modelBlocks: value.yomniBlocks } : {}),
     ...(value.yomniPhase ? { phase: value.yomniPhase } : {}),
     ...(value.yomniReasoning ? { reasoning: value.yomniReasoning } : {}),
   };
 }
-export function toNative(value: ChatMessage): any {
+export function toNative(value: ChatMessage, toolName = "tool"): any {
   const timestamp = Date.parse(value.createdAt) || 0;
   const content: any[] = [
     ...(value.thinking ? [{ type: "thinking", thinking: value.thinking }] : []),
@@ -79,9 +85,10 @@ export function toNative(value: ChatMessage): any {
     return {
       role: "toolResult",
       toolCallId: value.toolCallId,
-      toolName: "tool",
+      toolName,
       content,
-      isError: false,
+      isError: value.outcome === "failed" || value.outcome === "cancelled",
+      ...(value.outcome ? { yomniOutcome: value.outcome } : {}),
       timestamp,
       ...extra,
     };
@@ -112,6 +119,12 @@ export function historyKey(messages: readonly ChatMessage[]): string {
           m.toolCallId ?? "",
           m.images ?? [],
           m.modelBlocks ?? [],
+          m.attachments?.map(({ id, name, mimeType }) => [
+            id,
+            name,
+            mimeType,
+          ]) ?? [],
+          m.role === "tool" ? (m.outcome ?? "completed") : "",
         ]),
       ),
     )

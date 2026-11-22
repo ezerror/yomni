@@ -108,7 +108,8 @@ export class RunExecutionService {
       runId,
       input.selection.model,
       context.messages,
-      profile.connection?.kind === "agent",
+      // Selected harness streams authorize native tool events at their service boundary.
+      profile.connection?.kind === "agent" || Boolean(input.selection.harness),
       this.conversations,
       this.events,
       (event) => cliTools.accept(event),
@@ -320,6 +321,7 @@ export class RunExecutionService {
       const completedChanges = changes ? await finishChanges() : undefined;
       const assistantMessage: ChatMessage = {
         id: randomUUID(),
+        sourceRunId: runId,
         role: "assistant",
         content: hasGoalMarker
           ? projection.content
@@ -422,6 +424,7 @@ export class RunExecutionService {
         projection.content || projection.thinking || changeSummaries?.length
           ? ({
               id: randomUUID(),
+              sourceRunId: runId,
               role: "assistant",
               content: projection.content,
               thinking: projection.thinking,

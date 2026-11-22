@@ -40,7 +40,10 @@ async function harness(external = false) {
   };
   vi.spyOn(conversations, "queueInput");
   vi.spyOn(conversations, "readPendingInputs");
-  const inputs = { prepareQueued: vi.fn(async () => []) };
+  const inputs = {
+    prepareQueued: vi.fn(async () => []),
+    prepare: vi.fn(async () => ({ attachments: [] })),
+  };
   const publish = vi.fn(async () => {});
   const queue = new SessionInputQueue(
     conversations as never,
@@ -53,6 +56,18 @@ async function harness(external = false) {
 }
 
 describe("SessionInputQueue", () => {
+  it("persists the selected harness for the next turn and keeps steering on the active run", async () => {
+    const { queue, active, inputs, sessionId, owner } = await harness();
+    const selection = { profileId: active.profileId, model: active.model, reasoningEffort: "default" as const, harness: "next.runtime" };
+    const input = { runId, sessionId, projectId: "project", content: "continue", selection };
+    await queue.enqueue(input);
+    await queue.enqueue({ ...input, timing: "steer" });
+    const pending = (await owner.runs.get(sessionId))!.data.pendingInputs;
+    expect(pending.map((message) => message.queueSelection)).toEqual([selection, undefined]);
+    expect(inputs.prepare).toHaveBeenCalledTimes(1);
+    expect(inputs.prepareQueued).toHaveBeenCalledWith(active.profileId, active.model, undefined);
+  });
+
   it("keeps Queue and Steer distinct and reads one follow-up at a time", async () => {
     const { queue, conversations, publish, sessionId, owner } = await harness();
     const input = { runId, sessionId, projectId: "project", content: "first" };

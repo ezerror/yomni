@@ -27,6 +27,18 @@ export interface ModelEndpointRequest extends DiscoverModelsInput {
 }
 export interface ModelEndpointTestRequest extends ModelEndpointRequest {
   readonly model: string;
+  /** Request a two-step, side-effect-free streaming tool round trip. */
+  readonly harnessRoute?: {
+    readonly protocol:
+      | "model-adapter"
+      | "openai-responses"
+      | "anthropic-messages";
+    /** Draft override. Omission uses the saved route, null tests the primary connection. */
+    readonly endpoint?: {
+      readonly baseUrl: string;
+      readonly model?: string;
+    } | null;
+  };
 }
 export type ModelEndpointProviderReference = ModelProviderReference & {
   readonly kind: "api";
@@ -35,6 +47,12 @@ export interface ModelEndpointTestResult {
   readonly model: string;
   readonly checkedAt: string;
   readonly elapsedMs: number;
+  readonly routeCheck?:
+    | "passed"
+    | "connection"
+    | "tool-call"
+    | "tool-result"
+    | "endpoint";
 }
 
 /** Provider-reported API balance and allowance; no credentials or inferred spend. */

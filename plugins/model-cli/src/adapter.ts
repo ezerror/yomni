@@ -8,6 +8,9 @@ import type {
 } from "@yomni/contracts";
 
 export interface ThreadBinding {
+  /** Submitted history prefix and the run that produced the native thread's latest output. */
+  historyHash?: string;
+  runId?: string;
   /** Last turn whose completion was confirmed and persisted by Yomni. */
   lastTurnId?: string;
   adapterState?: unknown;
@@ -16,6 +19,7 @@ export interface ThreadBinding {
   pending?: boolean;
 }
 export interface RuntimePorts {
+  apiRoute?: import("./api-harness").ApiCliRoute;
   inspectImage?(bytes: Buffer): Promise<boolean>;
   imageTask?: {
     references: readonly string[];

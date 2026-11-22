@@ -5,8 +5,11 @@ export function modelsEndpoint(
   protocol: ModelProtocol,
 ): string {
   const value = baseUrl.trim().replace(/\/+$/, "");
-  if (/\/(chat\/completions|messages)$/i.test(value))
-    return value.replace(/\/(chat\/completions|messages)$/i, "/models");
+  if (/\/(chat\/completions|messages|responses)$/i.test(value))
+    return value.replace(
+      /\/(chat\/completions|messages|responses)$/i,
+      "/models",
+    );
   if (/\/v1(beta)?$/i.test(value)) return `${value}/models`;
   return protocol === "anthropic-messages"
     ? `${value}/v1/models`
@@ -17,6 +20,8 @@ export function completionEndpoint(
   protocol: ModelProtocol,
 ): string {
   const value = baseUrl.trim().replace(/\/+$/, "");
+  if (protocol === "openai-responses")
+    return /\/responses$/i.test(value) ? value : `${value}/responses`;
   if (protocol === "anthropic-messages")
     return /\/messages$/i.test(value)
       ? value

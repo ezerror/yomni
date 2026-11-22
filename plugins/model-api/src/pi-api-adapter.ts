@@ -1,11 +1,14 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { ModelAdapter } from "@yomni/model-transport";
-import type { ReasoningEffort } from "@yomni/contracts/model-profiles";
+import type {
+  ModelProtocol,
+  ReasoningEffort,
+} from "@yomni/contracts/model-profiles";
 import { completionEndpoint } from "./endpoint";
 import { PiModelAdapter, type PiStreamSource } from "@yomni/model-transport";
 
 export interface PiApiOptions {
-  readonly protocol?: "openai-chat" | "anthropic-messages";
+  readonly protocol?: ModelProtocol;
   readonly providerId?: string;
   readonly baseUrl: string;
   readonly apiKey: string;
@@ -26,18 +29,23 @@ export function piApiModel(
   known?: Model<Api>,
 ): Model<Api> {
   const anthropic = options.protocol === "anthropic-messages";
+  const responses = options.protocol === "openai-responses";
   const deepseek =
     options.providerId === "deepseek" ||
     new URL(options.baseUrl).hostname === "api.deepseek.com" ||
     /(?:^|\/)deepseek[-/]/i.test(options.model);
   const endpoint = completionEndpoint(
     options.baseUrl,
-    anthropic ? "anthropic-messages" : "openai-chat",
+    options.protocol ?? "openai-chat",
   );
   return {
     id: options.model,
     name: options.model,
-    api: anthropic ? "anthropic-messages" : "openai-completions",
+    api: anthropic
+      ? "anthropic-messages"
+      : responses
+        ? "openai-responses"
+        : "openai-completions",
     provider: anthropic
       ? "anthropic"
       : deepseek
@@ -45,7 +53,7 @@ export function piApiModel(
         : (options.providerId ?? "yomni-api"),
     baseUrl: anthropic
       ? endpoint.replace(/\/v1\/messages$/, "").replace(/\/messages$/, "")
-      : endpoint.replace(/\/chat\/completions$/, ""),
+      : endpoint.replace(/\/(?:chat\/completions|responses)$/i, ""),
     reasoning:
       options.reasoningSupported ??
       (deepseek ||
@@ -66,19 +74,21 @@ export function piApiModel(
     },
     ...(anthropic
       ? { compat: known?.compat ?? { forceAdaptiveThinking: true } }
-      : {
-          compat: {
-            supportsDeveloperRole: false,
-            supportsStore: false,
-            maxTokensField: "max_tokens" as const,
-            ...(deepseek
-              ? {
-                  thinkingFormat: "deepseek" as const,
-                  requiresReasoningContentOnAssistantMessages: true,
-                }
-              : {}),
-          },
-        }),
+      : responses
+        ? {}
+        : {
+            compat: {
+              supportsDeveloperRole: false,
+              supportsStore: false,
+              maxTokensField: "max_tokens" as const,
+              ...(deepseek
+                ? {
+                    thinkingFormat: "deepseek" as const,
+                    requiresReasoningContentOnAssistantMessages: true,
+                  }
+                : {}),
+            },
+          }),
   };
 }
 
@@ -120,6 +130,13 @@ export async function createApiModelAdapter(
               normalizeContext(context),
               streamOptions,
             );
+      } else if (model.api === "openai-responses") {
+        const api = await import("@earendil-works/pi-ai/api/openai-responses");
+        yield* api.streamSimple(
+          model as Model<"openai-responses">,
+          normalizeContext(context),
+          streamOptions,
+        );
       } else {
         const api = await import(
           "@earendil-works/pi-ai/api/openai-completions"
@@ -162,6 +179,10 @@ export async function createApiModelAdapter(
           "stream",
           "max_tokens",
           "max_completion_tokens",
+          "max_output_tokens",
+          "instructions",
+          "input",
+          "previous_response_id",
           "system",
         ])
           delete extra[key];

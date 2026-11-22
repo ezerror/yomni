@@ -25,9 +25,9 @@ function EngineMark({ name }: { name: string }) {
     return <YomniLogo width={14} height={14} />;
   if (name.toLowerCase() === "pi")
     return <Pi size={14} className="yomni-engine-pi" />;
-  return (
-    <ModelBrandIcon model={name === "Codex CLI" ? "OpenAI" : name} size={14} />
-  );
+  const brand = /^(Codex|Codex CLI)$/i.test(name) ? "OpenAI"
+    : name === "Claude Code" ? "Anthropic" : name;
+  return <ModelBrandIcon model={brand} size={14} />;
 }
 
 interface Option {
@@ -58,7 +58,7 @@ export interface ModelSelectorProps {
   reasoningValue?: string;
   defaultReasoningValue?: string | undefined;
   onReasoningChange?: (value: string) => void;
-  harnessOptions?: readonly Option[];
+  harnessOptions?: readonly (Option & { mode?: "direct" | "compatible" })[];
   harnessValue?: string;
   onHarnessChange?: ((value: string) => void) | undefined;
   fastMode?: boolean | undefined;
@@ -66,6 +66,7 @@ export interface ModelSelectorProps {
   onSettings?: () => void;
   disabled?: boolean;
   locale?: "zh" | "en";
+  nextTurn?: boolean;
   className?: string;
   labels?: Partial<
     Record<
@@ -127,6 +128,7 @@ export function ModelSelector({
   onSettings,
   disabled,
   locale,
+  nextTurn,
   className,
   labels,
   status,
@@ -153,9 +155,21 @@ export function ModelSelector({
   const results = useRef<HTMLDivElement>(null);
   const reasonTrigger = useRef<HTMLButtonElement>(null);
   const current = models.find((model) => model.id === value);
+  const selectedEngine = harnessOptions.find(
+    (option) => option.value === harnessValue,
+  );
+  const missingEngine = Boolean(harnessValue && !selectedEngine);
   const currentEngine =
-    harnessOptions.find((option) => option.value === harnessValue) ??
-    (harnessOptions.length === 1 ? harnessOptions[0] : undefined);
+    selectedEngine ??
+    (missingEngine
+      ? {
+          value: harnessValue!,
+          label: zh ? "引擎不可用" : "Runtime unavailable",
+          mode: undefined,
+        }
+      : harnessOptions.length === 1
+        ? harnessOptions[0]
+        : undefined);
   const levels = reasoningOptions.filter((option) => option.value !== "");
   const reasoning = reasoningOptions.find(
     (option) => option.value === reasoningValue,
@@ -339,9 +353,23 @@ export function ModelSelector({
       <strong className="yomni-picker-runtime-name">
         {currentEngine.label}
       </strong>
+      {currentEngine.mode && (
+        <span className="yomni-picker-route">
+          {routeLabel(currentEngine.mode)}
+        </span>
+      )}
     </>
   );
   const sourceLabel = zh ? "模型来源" : "Model sources";
+  function routeLabel(mode: "direct" | "compatible") {
+    return mode === "direct"
+      ? zh
+        ? "直连"
+        : "Direct"
+      : zh
+        ? "兼容"
+        : "Compatibility";
+  }
   return (
     <div
       className={cx(
@@ -364,7 +392,11 @@ export function ModelSelector({
             {current?.icon ?? (
               <ModelBrandIcon model={current?.label ?? ""} size={14} />
             )}
-            <span>{current?.label ?? (zh ? "选择模型" : "Choose model")}</span>
+            <span>
+              {nextTurn && currentEngine
+                ? `${zh ? "下一回合" : "Next turn"} · ${currentEngine.label}`
+                : (current?.label ?? (zh ? "选择模型" : "Choose model"))}
+            </span>
             {fastMode && <Zap size={12} />}
             <ChevronDown size={11} />
           </Button>
@@ -494,7 +526,9 @@ export function ModelSelector({
               <div className="yomni-picker-footer">
                 <div className="yomni-picker-parameters">
                   {currentEngine &&
-                    (harnessOptions.length > 1 && onHarnessChange ? (
+                    ((harnessOptions.length > 1 ||
+                      (missingEngine && harnessOptions.length > 0)) &&
+                    onHarnessChange ? (
                       <DropdownMenu.Root modal={false}>
                         <DropdownMenu.Trigger asChild>
                           <Button
@@ -513,7 +547,7 @@ export function ModelSelector({
                         </DropdownMenu.Trigger>
                         <DropdownMenu.Portal container={portal ?? undefined}>
                           <DropdownMenu.Content
-                            className="yomni-model-engine-menu"
+                            className="yomni-model-engine-menu yomni-picker-harnesses"
                             side="top"
                             align="start"
                             sideOffset={5}
@@ -531,7 +565,12 @@ export function ModelSelector({
                                   className="yomni-model-engine-item"
                                 >
                                   <EngineMark name={option.label} />
-                                  <span>{option.label}</span>
+                                  <span className="yomni-picker-harness-name">{option.label}</span>
+                                  {option.mode && (
+                                    <span className="yomni-picker-route">
+                                      {routeLabel(option.mode)}
+                                    </span>
+                                  )}
                                   <DropdownMenu.ItemIndicator>
                                     <Check size={12} />
                                   </DropdownMenu.ItemIndicator>

@@ -72,6 +72,13 @@ export interface ModelAdapter {
 }
 
 export interface AgentRuntimeDependencies {
+  /** The selected third-party API connection for runtimes using a provider-owned HTTP lease. */
+  readonly apiConnection?: {
+    readonly selection: import("./model-profiles").ModelSelection;
+    readonly executionMode?: import("./models").StartRunInput["executionMode"];
+  };
+  /** True when the caller authorized starting a native CLI for this run. */
+  readonly nativeProcessAllowed?: boolean;
   /** External/native tools are disabled for host-controlled role/delegation runs. */
   readonly externalToolsAllowed?: boolean;
   readonly transformPromptDocument?: (

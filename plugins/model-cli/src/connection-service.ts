@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { writeJson } from "./atomic-json";
 import { runConnectionTask } from "./connection-task-runner";
@@ -6,6 +7,7 @@ import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { releaseRemoteAttachments } from "./protocols/local-attachments";
 import type {
   AgentConnectionInput,
+  AgentConnection,
   AgentRuntime,
   ModelProfile,
   StartRunInput,
@@ -15,6 +17,9 @@ import type { RuntimePorts, ConnectionAdapter } from "./adapter";
 import { ConnectionStore } from "./connection-store";
 import { discoverClis } from "./discovery";
 import { createAdapters } from "./adapters/registry";
+import type { ApiCliRoute, ApiHarnessId } from "./api-harness";
+import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
+import { resolveLaunch } from "./transport/launch";
 
 export class ConnectionService {
   approvalMode: () => import("@yomni/contracts").ApprovalMode = () => "ask";
@@ -156,10 +161,94 @@ export class ConnectionService {
       !connection.models.includes(input.selection.model)
     )
       throw new Error("CLI model is disabled");
+    return this.boundRuntime(id, connection, input);
+  }
+  async harnessExecutable(adapter: ApiHarnessId): Promise<string | undefined> {
+    const configured = (await this.store.list())
+      .filter((item) => item.enabled && item.adapterId === adapter)
+      .map((item) => item.executable);
+    for (const candidate of [
+      ...new Set([...configured, this.adapter(adapter).descriptor.executable]),
+    ]) {
+      try {
+        const resolved = resolveLaunch(candidate);
+        return resolved.args[0] ?? resolved.executable;
+      } catch {
+        // An obsolete configured path can still have a working installation on PATH.
+      }
+    }
+    return undefined;
+  }
+  async apiRuntime(
+    adapter: ApiHarnessId,
+    executable: string,
+    lease: ModelWorkerTransportLease,
+    input: StartRunInput,
+    endpointIdentity: string,
+    history?: ApiCliRoute["history"],
+  ): Promise<AgentRuntime> {
+    if (isRemotePath(input.workspacePath))
+      throw new Error("Choose Yomni or Pi for a remote workspace");
+    const id = createHash("sha256")
+      .update(
+        JSON.stringify([
+          adapter,
+          executable,
+          input.selection.profileId,
+          endpointIdentity,
+          lease.model,
+          input.workspacePath,
+        ]),
+      )
+      .digest("hex");
+    const home = join(this.store.root, "api-homes", id);
+    await mkdir(home, { recursive: true });
+    const effort = input.selection.reasoningEffort;
+    const cliEffort =
+      effort !== "default" &&
+      (adapter === "claude"
+        ? effort !== "none" && effort !== "minimal"
+        : effort !== "max");
+    return this.boundRuntime(
+      id,
+      {
+        id,
+        adapterId: adapter,
+        executable,
+        name: this.adapter(adapter).descriptor.name,
+        authentication: "isolated-cli",
+        enabled: true,
+        models: [lease.model],
+        updatedAt: "",
+      },
+      {
+        ...input,
+        selection: {
+          ...input.selection,
+          model: lease.model,
+          ...(cliEffort ? { cliReasoning: effort } : {}),
+        },
+      },
+      {
+        baseUrl: lease.baseUrl,
+        ...(history ? { history } : {}),
+        apiKey: lease.apiKey,
+        model: lease.model,
+        home,
+      },
+    );
+  }
+  private boundRuntime(
+    id: string,
+    connection: AgentConnection,
+    input: StartRunInput,
+    apiRoute?: ApiCliRoute,
+  ): AgentRuntime {
     const runtime = this.adapter(connection.adapterId).runtime(
       connection,
       input,
       {
+        ...(apiRoute ? { apiRoute } : {}),
         ...(this.image ? { image: this.image } : {}),
         ...(this.file ? { file: this.file } : {}),
         ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),

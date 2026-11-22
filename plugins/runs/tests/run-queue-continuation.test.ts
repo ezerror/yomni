@@ -42,6 +42,17 @@ function harness(items: ChatMessage[] = [queued]) {
 }
 
 describe("RunQueueContinuation", () => {
+  it("honors each queued harness after a switch and keeps legacy messages on the previous selection", async () => {
+    const selection = { ...input.selection, harness: "next.runtime" };
+    const first = { ...queued, queueSelection: selection };
+    const legacy = { ...queued, id: "legacy" };
+    const { continuation, start } = harness([first, legacy]);
+    await continuation.continue(input);
+    await continuation.continue(input);
+    expect(start).toHaveBeenNthCalledWith(1, expect.objectContaining({ selection }), first, expect.any(Symbol));
+    expect(start).toHaveBeenNthCalledWith(2, expect.objectContaining({ selection: input.selection }), legacy, expect.any(Symbol));
+  });
+
   it("starts exactly one queued message and releases its reservation", async () => {
     const { continuation, registry, queue, start } = harness([
       queued,

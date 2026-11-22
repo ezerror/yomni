@@ -94,7 +94,7 @@ export function resolveLaunch(
 export function spawnCli(
   executable: string,
   args: readonly string[],
-  options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+  options: { cwd?: string; env?: NodeJS.ProcessEnv; replaceEnv?: boolean } = {},
 ) {
   if (isRemotePath(options.cwd)) {
     throw new Error(
@@ -103,7 +103,9 @@ export function spawnCli(
   }
   // Every CLI child (codex/claude/acp) inherits the configured outbound proxy
   // here, so a sandboxed child that only speaks HTTP cannot silently bypass it.
-  const env = { ...process.env, ...options.env };
+  const env = options.replaceEnv
+    ? { ...options.env }
+    : { ...process.env, ...options.env };
   const scope = currentCliProcessScope();
   scope?.signal.throwIfAborted();
   const launch = resolveLaunch(executable, env);

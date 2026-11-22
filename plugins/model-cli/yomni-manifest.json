@@ -5,6 +5,7 @@
     "yomni.model-cli.read",
     "yomni.model-cli.write",
     "yomni.models.read",
+    "yomni.models.use",
     "yomni.models.providers.publish",
     "yomni.models.generate",
     "yomni.agent-tools.execute",
@@ -16,6 +17,24 @@
     "yomni.connectors.configurations.read"
   ],
   "provides": {
+    "yomni.model-cli.claude-harness": {
+      "contract": "yomni.agent.harness",
+      "apiVersion": 1
+    },
+    "yomni.model-cli.claude-runtime": {
+      "contract": "yomni.agent.runtime",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.model-cli.codex-harness": {
+      "contract": "yomni.agent.harness",
+      "apiVersion": 1
+    },
+    "yomni.model-cli.codex-runtime": {
+      "contract": "yomni.agent.runtime",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
     "yomni.model-cli.catalog": {
       "contract": "yomni.models.cli-catalog",
       "apiVersion": 1
@@ -34,6 +53,21 @@
     }
   },
   "consumes": {
+    "selection": {
+      "contract": "yomni.models.selection",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "workerTransport": {
+      "contract": "yomni.models.worker-transport",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "registry": {
       "contract": "yomni.models.providers",
       "apiVersion": 1,
@@ -93,6 +127,42 @@
         }
       ],
       "access": [
+        {
+          "id": "yomni.model-cli.api-harness.describe",
+          "title": "Read available CLI harnesses",
+          "description": "Check the installed CLI and its native model protocol.",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent.harness",
+            "operation": "describe"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取可用的 CLI 引擎",
+              "description": "检查已安装的 CLI 及其原生模型协议。"
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.api-harness.run",
+          "title": "Run a CLI harness with the selected API",
+          "description": "Use the selected API connection for this conversation's native CLI run.",
+          "scope": "conversation",
+          "effect": "execute",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent.runtime",
+            "operation": "run"
+          },
+          "locales": {
+            "zh": {
+              "title": "使用所选 API 运行 CLI 引擎",
+              "description": "使用选定的 API 连接执行本次会话中的原生 CLI 回合。"
+            }
+          }
+        },
         {
           "id": "yomni.model-cli.read",
           "title": "Read native CLI connections",

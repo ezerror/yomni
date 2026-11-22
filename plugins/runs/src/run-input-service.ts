@@ -62,7 +62,7 @@ export class RunInputService {
   async prepare(input: StartRunInput): Promise<PreparedRunInput> {
     const attachments = await this.resolveAttachments(input.attachmentIds);
     const profile = await this.models.resolve(input.selection.profileId);
-    this.models.authorizeExecution?.(profile);
+    this.models.authorizeExecution?.(profile, input.selection.harness);
     if (profile.purpose === "embedding")
       throw new HostError(
         "MODEL_UNAVAILABLE",

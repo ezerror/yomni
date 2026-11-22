@@ -29,11 +29,11 @@ export class ModelProfileService {
         profileId: string,
         input: StartRunInput,
       ) => Promise<AgentRuntime>;
-      authorizeExecution?: (profile: ModelProfile) => void;
+      authorizeExecution?: (profile: ModelProfile, harness?: string) => void;
     },
   ) {}
-  authorizeExecution(profile: ModelProfile): void {
-    this.handles.authorizeExecution?.(profile);
+  authorizeExecution(profile: ModelProfile, harness?: string): void {
+    this.handles.authorizeExecution?.(profile, harness);
   }
   get connections() {
     return {

@@ -238,6 +238,15 @@ function validateProfile(profile: StoredModelProfile): void {
   for (const [model, config] of Object.entries(
     profile.modelConfigurations ?? {},
   )) {
+    for (const endpoint of Object.values(config.protocolEndpoints ?? {})) {
+      const url = new URL(endpoint.baseUrl);
+      if (
+        url.origin !== new URL(profile.baseUrl).origin ||
+        url.username ||
+        url.password
+      )
+        throw new Error("Use an endpoint on the selected provider's origin.");
+    }
     if (
       !profile.models.includes(model) &&
       !profile.availableModels?.includes(model)

@@ -10,6 +10,7 @@
     "yomni.tools.intercept",
     "yomni.runs.observe",
     "yomni.agent-support.read",
+    "yomni.agent-support.manage",
     "yomni.agent-tools.authorize",
     "yomni.conversation-workflow.read",
     "yomni.app-projects.read",
@@ -25,6 +26,10 @@
     "yomni.ui.workbench.hostRenderer": 2
   },
   "provides": {
+    "yomni.agent-tools.agent-support.cleanups": {
+      "contract": "yomni.agent-support.cleanup-provider",
+      "apiVersion": 1
+    },
     "yomni.agent-tools.catalog": {
       "contract": "yomni.agent-tools.catalog",
       "apiVersion": 1
@@ -119,6 +124,29 @@
   "declarations": {
     "provides": {
       "access": [
+        {
+          "id": "yomni.agent-tools.support.cleanup-provider.deliver",
+          "title": "Remove retained conversation results",
+          "description": "Remove tool result files for a deleted conversation",
+          "locales": {
+            "zh": {
+              "title": "清理会话工具结果",
+              "description": "清理已删除会话的工具结果文件"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": { "zh": { "title": "运行扩展" } }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.cleanup-provider",
+            "operation": "deliver"
+          }
+        },
         {
           "id": "yomni.agent-tools.read",
           "title": "Read tools and approvals",
@@ -938,6 +966,7 @@
     }
   },
   "optionalPermissions": [
+    "yomni.agent-support.manage",
     "yomni.agent-support.read",
     "yomni.conversation-workflow.read",
     "yomni.app-projects.read",

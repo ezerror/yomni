@@ -1,4 +1,7 @@
-export type ModelProtocol = "openai-chat" | "anthropic-messages";
+export type ModelProtocol =
+  | "openai-chat"
+  | "anthropic-messages"
+  | "openai-responses";
 export interface CliReasoningOption {
   id: string;
   label: string;
@@ -61,7 +64,7 @@ export interface ModelRuntimeBudget {
 }
 
 export interface ModelProfile {
-  /** Available in-process harnesses. Metadata only; runtime authority is resolved per run. */
+  /** Available harnesses. Metadata only; runtime authority is resolved per run. */
   readonly harnesses?: readonly AgentHarnessOption[];
   /** Optional durable binding; a provider need not be running to edit configuration. */
   readonly runtimeProvider?: ModelProviderKey;
@@ -145,6 +148,9 @@ export interface AgentHarnessOption {
   readonly id: string;
   readonly name: string;
   readonly provider: string;
+  /** Wire protocol required by a native worker. Omitted for ModelAdapter consumers. */
+  readonly protocol?: ModelProtocol;
+  readonly directReasoningEfforts?: readonly ReasoningEffort[];
 }
 
 export type {
@@ -185,6 +191,7 @@ export interface ModelProviderPublication {
   readonly id: string;
   readonly kind: "api" | "cli" | "account";
   readonly protocols?: readonly ModelProtocol[];
+  readonly workerProtocols?: readonly ModelProtocol[];
   readonly profiles: readonly ModelProfile[];
   readonly service: {
     readonly id: string;
@@ -197,6 +204,7 @@ export interface ModelProviderPublication {
   readonly workerTransport?: ModelProviderPublication["service"];
 }
 export interface ModelProviderReference {
+  readonly workerProtocols?: readonly ModelProtocol[];
   readonly owner: string;
   readonly id: string;
   readonly kind: ModelProviderPublication["kind"];

@@ -11,6 +11,10 @@ import type {
 import { ToolRegistry, type RegisteredTool } from "./tool-registry";
 import { ToolResultStore, resultReadDefinition } from "./tool-result-store";
 import {
+  RetainedToolFiles,
+  type ToolResultDirectory,
+} from "./retained-tool-files";
+import {
   hookAbortable,
   observeToolResult,
   toolHookRequest,
@@ -24,6 +28,7 @@ export type ToolApproval = (
 /** Provider-neutral execution boundary. Never trusts model arguments or tool annotations. */
 export class ToolExecutor implements AgentToolExecutor {
   private readonly results = new ToolResultStore();
+  private readonly retained?: RetainedToolFiles;
   private readonly declined = new Map<string, Set<string>>();
   private runKey(context: ToolContext) {
     return JSON.stringify([context.sessionId, context.runId]);
@@ -160,7 +165,52 @@ export class ToolExecutor implements AgentToolExecutor {
       originalInput: unknown,
       next: ToolContext,
     ) => Promise<boolean>,
-  ) {}
+    retainedDirectory?: ToolResultDirectory,
+  ) {
+    if (retainedDirectory)
+      this.retained = new RetainedToolFiles(retainedDirectory);
+  }
+  async loadResultReferences() {
+    await this.retained?.initialize();
+  }
+
+  private async restoreResult(input: unknown, context: ToolContext) {
+    const ref = (input as { resultRef?: unknown } | null)?.resultRef;
+    if (!this.retained || typeof ref !== "string" || this.results.knows(ref))
+      return;
+    const saved = await this.retained.load(ref);
+    if (
+      !saved ||
+      saved.sessionId !== context.sessionId ||
+      saved.projectId !== context.projectId
+    )
+      return;
+    const available = (tool: RegisteredTool, scope: ToolContext) =>
+      this.registry.get(saved.name) === tool &&
+      tool.ownerPluginId === saved.owner &&
+      !this.wasDeclined(saved.name, scope) &&
+      this.availableInContext(scope).includes(tool);
+    const declared = this.registry.get(saved.name);
+    if (!declared || !available(declared, context)) return;
+    const tool = await this.registry.resolve(saved.name, context);
+    if (
+      !tool ||
+      this.retained.options.revision(tool) !== saved.revision ||
+      !available(tool, context)
+    )
+      return;
+    if (this.results.knows(ref)) return;
+    this.results.put(
+      saved.text,
+      context,
+      (next) => available(tool, next),
+      async (next) =>
+        this.verifyRetainedResult
+          ? this.verifyRetainedResult(tool, saved.input, next)
+          : (tool.contribution.isResultAvailable?.(saved.input, next) ?? true),
+      ref,
+    );
+  }
   private permitted(
     definition: ToolContribution["definition"],
     context?: ToolContext,
@@ -190,7 +240,7 @@ export class ToolExecutor implements AgentToolExecutor {
         context,
       ),
     }));
-    return context && this.results.has(context)
+    return context && (this.results.has(context) || this.retained?.available)
       ? [...definitions, resultReadDefinition]
       : definitions;
   }
@@ -332,7 +382,8 @@ export class ToolExecutor implements AgentToolExecutor {
       | undefined;
     try {
       context.signal.throwIfAborted();
-      if (call.name === resultReadDefinition.id)
+      if (call.name === resultReadDefinition.id) {
+        await this.restoreResult(call.input, context);
         return finish(
           JSON.stringify(
             await this.results.read(
@@ -343,6 +394,7 @@ export class ToolExecutor implements AgentToolExecutor {
             ),
           ),
         );
+      }
       if (this.wasDeclined(call.name, context))
         return finish(
           JSON.stringify({
@@ -541,28 +593,55 @@ export class ToolExecutor implements AgentToolExecutor {
         output = metadata;
       }
       const source = this.registry.get(call.name);
-      return finish(
-        this.results.format(
-          output,
-          context,
-          (next) =>
-            !!source &&
-            this.registry.get(call.name) === source &&
-            !this.wasDeclined(call.name, next) &&
-            this.permitted(source.contribution.definition, next) &&
-            (!source.contribution.isAvailable ||
-              source.contribution.isAvailable(next)) &&
-            (!!this.verifyRetainedResult ||
-              !source.contribution.isResultAvailable ||
-              source.contribution.isResultAvailable(call.input, next)),
-          maxResultBytes,
-          tool.resultFormat,
-          maxResultTokens,
-          source && this.verifyRetainedResult
-            ? (next) => this.verifyRetainedResult!(source, call.input, next)
-            : undefined,
-        ),
+      let retained: { ref: string; text: string } | undefined;
+      let content = this.results.format(
+        output,
+        context,
+        (next) =>
+          !!source &&
+          this.registry.get(call.name) === source &&
+          !this.wasDeclined(call.name, next) &&
+          this.permitted(source.contribution.definition, next) &&
+          (!source.contribution.isAvailable ||
+            source.contribution.isAvailable(next)) &&
+          (!!this.verifyRetainedResult ||
+            !source.contribution.isResultAvailable ||
+            source.contribution.isResultAvailable(call.input, next)),
+        maxResultBytes,
+        tool.resultFormat,
+        maxResultTokens,
+        source && this.verifyRetainedResult
+          ? (next) => this.verifyRetainedResult!(source, call.input, next)
+          : undefined,
+        (ref, text) => {
+          retained = { ref, text };
+        },
       );
+      if (retained && this.retained && source) {
+        const revision = this.retained.options.revision(source);
+        if (revision !== undefined) {
+          try {
+            await this.retained.save(retained.ref, {
+              sessionId: context.sessionId,
+              ...(context.projectId !== undefined
+                ? { projectId: context.projectId }
+                : {}),
+              name: call.name,
+              input: call.input,
+              owner: source.ownerPluginId,
+              revision,
+              text: retained.text,
+            });
+          } catch {
+            // The operation already completed. Preserve its output and the live reference.
+            content = JSON.stringify({
+              ...JSON.parse(content),
+              retention: "Available until the application closes.",
+            });
+          }
+        }
+      }
+      return finish(content);
     } catch (error) {
       return finish(
         JSON.stringify({

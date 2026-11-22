@@ -82,6 +82,7 @@ export interface RunQueueInput {
   readonly content: string;
   readonly attachmentIds?: readonly string[];
   readonly timing?: "after-turn" | "steer";
+  readonly selection?: ModelSelection;
 }
 export interface RunObservationGenerationInput {
   readonly token: string;

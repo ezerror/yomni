@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type {
   AssistantMessage,
   Message,
@@ -83,7 +84,26 @@ export class PiToolCatalog {
     };
   }
   messages(messages: Message[]): Message[] {
-    if (!this.routed) return messages;
+    if (!this.routed) {
+      const wireName = (name: string) => {
+        if (/^[a-zA-Z0-9_-]{1,64}$/.test(name)) return name;
+        const readable = name.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 45);
+        return `${readable}_${createHash("sha256").update(name).digest("hex").slice(0, 16)}`;
+      };
+      return messages.map((message) => {
+        if (message.role === "toolResult")
+          return { ...message, toolName: wireName(message.toolName) };
+        if (message.role !== "assistant") return message;
+        return {
+          ...message,
+          content: message.content.map((block) =>
+            block.type === "toolCall"
+              ? { ...block, name: wireName(block.name) }
+              : block,
+          ),
+        };
+      });
+    }
     const deferred = (name: string) => !this.names.has(name);
     return messages.map((message) => {
       if (message.role === "toolResult")

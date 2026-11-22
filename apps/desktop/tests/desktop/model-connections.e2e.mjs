@@ -1142,23 +1142,23 @@ try {
   });
   await engineTrigger.click();
   const engines = page.getByRole("menu", { name: "运行引擎", exact: true });
-  await expect(engines.getByRole("menuitemradio")).toHaveCount(2);
+  await expect(engines.getByRole("menuitemradio", { name: /Codex.*兼容/ })).toBeVisible();
   await expect(engines).not.toContainText("默认");
   await expect(engines.locator('[data-logo-background="yomni"]')).toHaveCount(
     1,
   );
   await expect(engines.locator(".yomni-engine-pi")).toHaveCount(1);
   await capture("engine-menu-dark");
-  await engines.getByRole("menuitemradio", { name: "Pi", exact: true }).click();
+  await engines.getByRole("menuitemradio", { name: /Pi.*直连/ }).click();
   await expect(engines).toBeHidden();
   await expect(engineTrigger).toContainText("Pi");
   await expect(engineTrigger.locator(".yomni-engine-pi")).toHaveCount(1);
   await engineTrigger.click();
   await expect(
-    engines.getByRole("menuitemradio", { name: "Pi", exact: true }),
+    engines.getByRole("menuitemradio", { name: /Pi.*直连/ }),
   ).toHaveAttribute("aria-checked", "true");
   await engines
-    .getByRole("menuitemradio", { name: "Yomni", exact: true })
+    .getByRole("menuitemradio", { name: /Yomni.*直连/ })
     .click();
   await expect(
     engineTrigger.locator('[data-logo-background="yomni"]'),

@@ -5,9 +5,16 @@ import {
   AGENT_RUNTIME_CONTRACT,
 } from "@yomni/contracts";
 import type { AgentHarnessOption } from "@yomni/contracts/model-profiles";
+import { effort, protocol } from "./schemas";
 
 const descriptor = z
-  .object({ id: z.string().min(1).max(200), name: z.string().min(1).max(80) })
+  .object({
+    id: z.string().min(1).max(200),
+    name: z.string().min(1).max(80),
+    available: z.boolean().optional(),
+    protocol: protocol.optional(),
+    directReasoningEfforts: z.array(effort).optional(),
+  })
   .strict();
 
 export function harnessCatalogKey(host: PluginContext): string {
@@ -56,13 +63,23 @@ export async function availableHarnesses(
                 );
                 const runtime = entry.manifest.provides?.[value.id];
                 if (
+                  value.available === false ||
                   !value.id.startsWith(entry.manifest.id + ".") ||
                   runtime?.contract !== AGENT_RUNTIME_CONTRACT.contract ||
                   runtime.apiVersion !== 1 ||
                   runtime.transport !== "reference"
                 )
                   return undefined;
-                return { ...value, provider: entry.manifest.id };
+                const option: AgentHarnessOption = {
+                  id: value.id,
+                  name: value.name,
+                  provider: entry.manifest.id,
+                  ...(value.protocol ? { protocol: value.protocol } : {}),
+                  ...(value.directReasoningEfforts
+                    ? { directReasoningEfforts: value.directReasoningEfforts }
+                    : {}),
+                };
+                return option;
               } catch (error) {
                 host.signal.throwIfAborted();
                 console.warn(

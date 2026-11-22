@@ -1,6 +1,7 @@
 import type {
   ModelSelection,
   ModelProfile,
+  ModelProviderPublication,
   SaveModelProfileInput,
   ResolvedModelSelection,
   ModelConversationOption,
@@ -14,6 +15,8 @@ import {
   modelEfforts,
   modelLabel,
   modelDefaultEffort,
+  modelHarnesses,
+  harnessEfforts,
 } from "@yomni/model-catalog";
 import { ModelCatalog } from "./catalog";
 import { ModelProfileRepository } from "./profile-repository";
@@ -48,18 +51,37 @@ export class ModelsOwner {
   async list(): Promise<readonly ModelProfile[]> {
     const catalog = await this.catalog.list();
     const harnesses = await this.harnessCatalog?.();
+    const local = await this.profiles.list();
+    const localIds = new Set(local.map((profile) => profile.id));
     return [
-      ...(await this.profiles.list()).map((profile) =>
-        withCatalogModels(profile, catalog.models),
-      ),
+      ...local.map((profile) => withCatalogModels(profile, catalog.models)),
       ...this.providers.profiles(),
-    ].map((profile) =>
-      harnesses &&
-      profile.connection?.kind !== "agent" &&
-      profile.purpose !== "embedding"
-        ? { ...profile, harnesses }
-        : profile,
-    );
+    ].map((profile) => {
+      if (
+        !harnesses ||
+        profile.connection?.kind === "agent" ||
+        profile.purpose === "embedding"
+      )
+        return profile;
+      let workerProtocols: ModelProviderPublication["workerProtocols"];
+      if (!profile.connection || profile.connection.kind === "api") {
+        try {
+          workerProtocols = this.providers.resolve(
+            profile,
+            localIds.has(profile.id),
+          ).workerProtocols;
+        } catch {
+          // Saved profiles stay editable while their provider is offline or ambiguous.
+        }
+      }
+      return {
+        ...profile,
+        harnesses: harnesses.filter(
+          (harness) =>
+            !harness.protocol || workerProtocols?.includes(harness.protocol),
+        ),
+      };
+    });
   }
   async conversationOptions(): Promise<readonly ModelConversationOption[]> {
     return (await this.list())
@@ -140,11 +162,17 @@ export class ModelsOwner {
     return profile;
   }
   async resolve(selection: ModelSelection): Promise<ResolvedModelSelection> {
+    let routes: ModelProfile["harnesses"];
     if (selection.harness) {
       const profile = (await this.list()).find(
         (item) => item.id === selection.profileId,
       );
-      if (!profile?.harnesses?.some((item) => item.id === selection.harness))
+      routes = profile?.harnesses;
+      if (
+        !modelHarnesses(profile, selection.model).some(
+          (item) => item.id === selection.harness,
+        )
+      )
         throw new Error(
           "The selected harness is unavailable. Enable it or choose another harness.",
         );
@@ -185,9 +213,11 @@ export class ModelsOwner {
       if (selection.cliReasoning)
         throw new Error("CLI reasoning requires a CLI model provider");
       if (
-        !modelEfforts(resolved, selection.model).includes(
-          selection.reasoningEffort,
-        )
+        !harnessEfforts(
+          routes ? { ...resolved, harnesses: routes } : resolved,
+          selection.model,
+          selection.harness,
+        ).includes(selection.reasoningEffort)
       )
         throw new Error("Selected reasoning effort is unavailable");
     }

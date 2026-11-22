@@ -225,7 +225,7 @@ describe("Codex external runtime", () => {
       "text-delta",
       "completed",
     ]);
-    expect(binding).toEqual({
+    expect(binding).toMatchObject({
       threadId: "thread-1",
       lastMessageId: "user-1",
       lastTurnId: "turn-1",

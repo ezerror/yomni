@@ -70,6 +70,8 @@ export interface AttachmentExtraction {
 }
 
 export interface ChatMessage {
+  /** Host provenance used to avoid importing an engine's own output back into its thread. */
+  readonly sourceRunId?: RunId;
   /** Producer-declared presentation provenance; not part of the model message. */
   readonly contextCategory?: import("./context-breakdown").ContextCategory;
   /** Host-owned presentation of a plugin's pre-run setup; excluded from model input. */
@@ -96,6 +98,8 @@ export interface ChatMessage {
   readonly uiAttachments?: readonly import("./plugin-ui").PluginMessageAttachment[];
   /** Scheduling hint while in pendingInputs; legacy values remain readable. */
   readonly queueTiming?: "safe-boundary" | "after-turn" | "steer";
+  /** The model and harness selected when this follow-up was queued. */
+  readonly queueSelection?: import("./model-profiles").ModelSelection;
   readonly queueFailure?: {
     readonly message: string;
     readonly failedAt: string;

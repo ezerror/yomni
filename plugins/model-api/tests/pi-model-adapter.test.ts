@@ -12,7 +12,7 @@ import type { ModelAdapter, ModelRequest } from "@yomni/model-transport";
 import type { ModelInferenceOutputEvent as ModelStreamEvent } from "@yomni/contracts/model-inference";
 import { createApiModelAdapter, piApiModel } from "../src/pi-api-adapter";
 import { PiModelAdapter, type PiStreamSource } from "@yomni/model-transport";
-import { piMessages, piReplay } from "@yomni/model-transport";
+import { piMessages, piReplay, PiToolCatalog } from "@yomni/model-transport";
 import {
   anthropicDone,
   anthropicStart,
@@ -21,6 +21,54 @@ import {
 } from "./fixtures/model-streams";
 
 afterEach(() => vi.unstubAllGlobals());
+
+it.each([
+  "openai-completions",
+  "anthropic-messages",
+  "openai-responses",
+] as const)(
+  "pairs CLI history with legal tool names and IDs without a dispatcher on %s",
+  (api) => {
+    const calls = [
+      { id: "run:cli.tool/1", name: "cli.mcp/lookup", input: { item: "one" } },
+      { id: "call_native|fc_original", name: "lookup", input: { item: "two" } },
+    ];
+    const messages = new PiToolCatalog([]).messages(
+      piMessages(
+        [
+          {
+            id: "calls",
+            role: "assistant",
+            content: "",
+            createdAt: "",
+            toolCalls: calls,
+          },
+          ...calls.map((call) => ({
+            id: call.id + "-out",
+            role: "tool" as const,
+            createdAt: "",
+            content: "output",
+            toolCallId: call.id,
+          })),
+        ],
+        { ...model, api },
+      ),
+    );
+    const blocks = (messages[0] as AssistantMessage).content.filter(
+      (block) => block.type === "toolCall",
+    );
+    expect(blocks[0]?.name).toMatch(/^cli_mcp_lookup_[a-f0-9]+$/);
+    expect(blocks[0]?.id).toMatch(/^call_[a-zA-Z0-9_-]+$/);
+    if (api === "openai-responses")
+      expect(blocks[1]?.id).toBe("call_native|fc_original");
+    for (const [index, block] of blocks.entries())
+      expect(messages[index + 1]).toMatchObject({
+        role: "toolResult",
+        toolCallId: block.id,
+        toolName: block.name,
+      });
+  },
+);
 const request = (): ModelRequest => ({
   ...transportRequest(),
   messages: [],
@@ -82,7 +130,7 @@ describe("shared pi-ai bridge", () => {
         definitions: () => definitions,
         execute: async () => "",
         title: (id) => id,
-        completedCall() {},
+        completedCall: () => undefined,
       });
       const source: PiStreamSource = {
         async *streamSimple(_model, context) {

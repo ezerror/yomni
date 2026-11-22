@@ -10,10 +10,10 @@ import type {
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
 import { codexUsage } from "./usage";
+import { harnessTurnInput } from "./session-input";
 import { codexTool } from "./tool-events";
-import { imageInput } from "./image-input";
 import { completeCodexImage } from "./codex-images";
-import { fileInput, fileReferences } from "./file-input";
+import { harnessAttachments } from "./file-input";
 import {
   codexWriterRequest,
   resumeCodexThread,
@@ -70,7 +70,11 @@ export class CodexRuntime implements AgentRuntime {
     request.signal.addEventListener("abort", abort, { once: true });
     try {
       request.signal.throwIfAborted();
-      const binding = await this.ports.load(request.sessionId);
+      let input = harnessTurnInput(
+        request,
+        await this.ports.load(request.sessionId),
+      );
+      let { binding } = input;
       const approvalMode =
         request.workspaceGuard === "allow"
           ? "full"
@@ -79,14 +83,13 @@ export class CodexRuntime implements AgentRuntime {
             : (this.ports.approvalMode?.() ?? "ask");
       const threadParams = {
         ...(this.ports.imageTask ? { ephemeral: false } : {}),
-        ...(binding ? { threadId: binding.threadId } : {}),
-        ...(binding && !binding.pending ? { excludeTurns: true } : {}),
         model: this.selection.model,
         cwd: physicalPath(request.workspacePath),
         approvalPolicy: approvalMode === "full" ? "never" : "on-request",
         approvalsReviewer: "user",
-        developerInstructions:
-          "For requested image generation or editing, use Codex's built-in image generation capability with the current CLI account. Do not switch to an API-key script or another provider unless the user explicitly requests that. Never automatically retry image generation after a failure or uncertain completion. Yomni saves completed image results in its user-data output directory and displays them in chat. Do not repeat the prompt, completion status, save location, or action buttons beneath generated images. Display existing or locally transformed pictures using Markdown image syntax with their actual path. Keep failure explanations to one short sentence. Reference images supplied as localImage are user-selected editing inputs. Follow the user's instructions and normal CLI approval and sandbox policy.",
+        developerInstructions: this.ports.apiRoute
+          ? "Use the selected third-party model endpoint for this conversation. Only use the tools declared for this turn."
+          : "For requested image generation or editing, use Codex's built-in image generation capability with the current CLI account. Do not switch to an API-key script or another provider unless the user explicitly requests that. Never automatically retry image generation after a failure or uncertain completion. Yomni saves completed image results in its user-data output directory and displays them in chat. Do not repeat the prompt, completion status, save location, or action buttons beneath generated images. Display existing or locally transformed pictures using Markdown image syntax with their actual path. Keep failure explanations to one short sentence. Reference images supplied as localImage are user-selected editing inputs. Follow the user's instructions and normal CLI approval and sandbox policy.",
         sandbox:
           approvalMode === "full" ? "danger-full-access" : "workspace-write",
       };
@@ -96,54 +99,64 @@ export class CodexRuntime implements AgentRuntime {
         threadParams.sandbox = "read-only";
         threadParams.approvalPolicy = "never";
       }
-      const thread = binding
-        ? await resumeCodexThread(rpc, threadParams, binding, request.signal)
-        : await rpc.request<any>("thread/start", threadParams);
-      threadId = thread.thread.id;
-      await this.ports.imageTask?.progress?.("thread-created", threadId, "");
-      if (binding?.pending) {
-        const turns = thread.thread.turns;
-        const lastTurn = Array.isArray(turns) ? turns.at(-1) : undefined;
-        if (
-          !lastTurn ||
-          lastTurn.status === "inProgress" ||
-          lastTurn.status === "completed"
-        ) {
-          throw new Error(
-            "上次 CLI 任务结果未在 Yomni 确认，请先在 Codex 检查任务并新建对话，避免重复执行",
+      let thread;
+      if (binding) {
+        try {
+          thread = await resumeCodexThread(
+            rpc,
+            {
+              ...threadParams,
+              threadId: binding.threadId,
+              excludeTurns: true,
+            },
+            binding,
+            request.signal,
           );
+        } catch (error) {
+          if (
+            !(error instanceof Error) ||
+            !/no rollout found|(?:thread|session).*?(?:not found|does not exist)|unknown thread/i.test(
+              error.message,
+            )
+          )
+            throw error;
+          request.signal.throwIfAborted();
+          input = harnessTurnInput(request);
+          binding = undefined;
         }
       }
-      const index = binding
-        ? request.messages.findIndex((m) => m.id === binding.lastMessageId)
-        : -1;
-      if (binding && index < 0)
-        throw new Error(
-          "Codex conversation diverged; start a new conversation",
-        );
-      const pending = request.messages
-        .slice(index + 1)
-        .filter((m) => m.role === "user" || !binding);
-      const text = pending
-        .map((m) => (binding ? m.content : `${m.role}: ${m.content}`))
-        .join("\n\n");
-      const last = request.messages.at(-1)!;
-      const images = await Promise.all(
-        [
-          ...(await imageInput(request, this.ports, binding)),
-          ...(this.ports.imageTask?.references.map((path) => ({ path })) ?? []),
-        ].map(async (image) => ({
-          ...image,
-          path: physicalPath(await stageRemoteAttachment(image.path, request))!,
-        })),
+      thread ??= await rpc.request<any>("thread/start", threadParams);
+      threadId = thread.thread.id;
+      await this.ports.imageTask?.progress?.("thread-created", threadId, "");
+      const text =
+        (await this.ports.apiRoute?.history?.text(input, request)) ??
+        input.text;
+      const taskImages = this.ports.imageTask?.references ?? [];
+      const { images, references } = await harnessAttachments(
+        request,
+        input.messages,
+        this.ports,
+        8 - taskImages.length,
       );
-      if (images.length > 8)
-        throw new Error("IMAGE_REFERENCE_LIMIT: choose at most 8 images");
-      const files = await fileInput(request, this.ports, binding);
+      const localImage = async (path: string) => ({
+        type: "localImage",
+        path: physicalPath(await stageRemoteAttachment(path, request))!,
+      });
+      const imageBlocks = await Promise.all([
+        ...images.map((image) =>
+          image.path
+            ? localImage(image.path)
+            : {
+                type: "image",
+                url: `data:${image.mimeType};base64,${image.data}`,
+              },
+        ),
+        ...taskImages.map(localImage),
+      ]);
       // Save the binding before starting: a crashed request is never silently replayed.
       await this.ports.save(request.sessionId, {
         threadId,
-        lastMessageId: last.id,
+        ...input.checkpoint,
         pending: true,
         ...(binding?.lastTurnId ? { lastTurnId: binding.lastTurnId } : {}),
       });
@@ -167,13 +180,10 @@ export class CodexRuntime implements AgentRuntime {
                   ? `[Execution mode]\n${executionModeInstructions(this.executionMode)}\n\n`
                   : "") +
                 text +
-                fileReferences(files),
+                references,
               text_elements: [],
             },
-            ...images.map((image) => ({
-              type: "localImage",
-              path: image.path,
-            })),
+            ...imageBlocks,
           ],
         },
         request.signal,
@@ -269,7 +279,7 @@ export class CodexRuntime implements AgentRuntime {
             );
           await this.ports.save(request.sessionId, {
             threadId,
-            lastMessageId: last.id,
+            ...input.checkpoint,
             lastTurnId: turnId,
           });
           yield { type: "completed", ...(usage ? { usage } : {}) };

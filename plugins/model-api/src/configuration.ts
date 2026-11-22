@@ -16,13 +16,15 @@ import type {
 import { completionEndpoint, modelsEndpoint, headers } from "./endpoint";
 import { modelSupportsPurpose } from "./model-purpose";
 import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
+import type { ApiBackgroundTransport } from "./background-transport";
+import { probeModelRoute } from "./route-probe";
 
 const id = z.string().trim().min(1).max(200);
 const request = z
   .object({
     purpose: z.enum(["chat", "embedding"]).optional(),
     profileId: id.optional(),
-    protocol: z.enum(["openai-chat", "anthropic-messages"]),
+    protocol: z.enum(["openai-chat", "anthropic-messages", "openai-responses"]),
     baseUrl: z
       .string()
       .url()
@@ -41,7 +43,7 @@ const comparable = (base: string) =>
   base
     .trim()
     .replace(/\/+$/, "")
-    .replace(/\/(chat\/completions|messages)$/i, "");
+    .replace(/\/(chat\/completions|messages|responses)$/i, "");
 async function endpoint(
   host: PluginContext,
   input: ModelEndpointRequest,
@@ -76,6 +78,8 @@ async function endpoint(
   return {
     ...input,
     apiKey,
+    customHeaders: custom,
+    storedProfile: same ? stored?.profile : undefined,
     headers: {
       ...custom,
       ...(input.protocol === "anthropic-messages"
@@ -156,14 +160,75 @@ export async function test(
   host: PluginContext,
   raw: unknown,
   context: ServiceCallContext,
+  background?: ApiBackgroundTransport,
 ): Promise<ModelEndpointTestResult> {
   assertServiceCallPermissions(context, ["yomni.models.write"]);
   const input = request
-    .extend({ model: id })
+    .extend({
+      model: id,
+      harnessRoute: z
+        .object({
+          protocol: z.enum([
+            "model-adapter",
+            "openai-responses",
+            "anthropic-messages",
+          ]),
+          endpoint: z
+            .object({
+              baseUrl: z.string().url().max(4096),
+              model: id.optional(),
+            })
+            .strict()
+            .nullable()
+            .optional(),
+        })
+        .strict()
+        .optional(),
+    })
     .parse(raw) as ModelEndpointTestRequest;
   const config = await endpoint(host, input, context);
   const started = Date.now();
   const embedding = config.purpose === "embedding";
+  if (input.harnessRoute && !embedding && background) {
+    const { endpoint: override, protocol } = input.harnessRoute;
+    const modelConfigurations = {
+      ...config.storedProfile?.modelConfigurations,
+    };
+    if (protocol !== "model-adapter" && override !== undefined) {
+      const configuration = modelConfigurations[input.model];
+      const endpoints = { ...configuration?.protocolEndpoints };
+      if (override) endpoints[protocol] = override;
+      else delete endpoints[protocol];
+      modelConfigurations[input.model] = {
+        ...configuration,
+        protocolEndpoints: endpoints,
+      };
+    }
+    const routeCheck = await probeModelRoute(
+      background,
+      {
+        id: input.profileId ?? "draft",
+        protocol: config.protocol,
+        baseUrl: config.baseUrl,
+        apiKey: config.apiKey,
+        headers: config.customHeaders,
+        modelConfigurations,
+      },
+      input.model,
+      input.harnessRoute,
+      AbortSignal.any([
+        host.signal,
+        context.signal,
+        AbortSignal.timeout(90_000),
+      ]),
+    );
+    return {
+      model: input.model,
+      checkedAt: new Date().toISOString(),
+      elapsedMs: Date.now() - started,
+      routeCheck,
+    };
+  }
   if (embedding && config.protocol !== "openai-chat")
     throw new Error("Embedding tests require an OpenAI-compatible endpoint");
   const response = await fetch(
@@ -182,12 +247,19 @@ export async function test(
       body: JSON.stringify(
         embedding
           ? { model: input.model, input: ["Yomni model test"] }
-          : {
-              model: input.model,
-              messages: [{ role: "user", content: "Reply OK." }],
-              max_tokens: 32,
-              stream: false,
-            },
+          : config.protocol === "openai-responses"
+            ? {
+                model: input.model,
+                input: "Reply OK.",
+                max_output_tokens: 32,
+                stream: false,
+              }
+            : {
+                model: input.model,
+                messages: [{ role: "user", content: "Reply OK." }],
+                max_tokens: 32,
+                stream: false,
+              },
       ),
     },
   );
@@ -197,6 +269,7 @@ export async function test(
     error?: unknown;
     data?: { embedding?: unknown }[];
     choices?: unknown[];
+    output?: unknown[];
     content?: unknown[];
   };
   if (embedding) {
@@ -213,7 +286,9 @@ export async function test(
     body.error ||
     !(config.protocol === "anthropic-messages"
       ? body.content?.length
-      : body.choices?.length)
+      : config.protocol === "openai-responses"
+        ? body.output?.length
+        : body.choices?.length)
   )
     throw new Error("Invalid model inference response");
   return {
