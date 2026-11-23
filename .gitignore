@@ -44,6 +44,10 @@
 !plugins/plugin-manager/skills/**/*.md
 plugins/plugin-manager/skills/plugin-development/api/
 plugins/plugin-manager/skills/plugin-development/reference.json
+plugins/plugin-manager/skills/plugin-development/guides/api-map.md
+plugins/plugin-manager/skills/plugin-development/examples/project-panel-frontend.json
+plugins/plugin-manager/skills/plugin-development/examples/project-panel-node.json
+plugins/plugin-manager/skills/plugin-development/examples/project-panel-*/ui/yomni-ui.css
 !plugins/knowledge/tools/licenses/
 !plugins/knowledge/tools/licenses/*.LICENSE
 !plugins/assistants/LICENSE

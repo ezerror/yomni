@@ -557,7 +557,7 @@
     {
       "id": "plugin_develop",
       "title": "Create and install a plugin",
-      "description": "Query bundled plugin development guides, examples and exact public TypeScript APIs plus live slots, kinds, service methods/events, permissions, commands and access metadata. Use action reference with section/query to search, id to read detail, offset for next page. Obtain frontend/node templates; read revisions; compile, install, enable and open generated plugins. Read yomni-plugin-development first.",
+      "description": "Build working plugins with the bundled handbook: start with action reference, section guides, id guides/quick-reference.md. Follow task routes to step-by-step tutorials, complete installable frontend/Node source-map examples, exact public types and live slots/services/events/permissions. The directory reports handbook entry points and separate resource counts. Read every nextOffset page before parsing a source map. Obtain templates; read revisions; compile, install, enable and open complete plugins. Read yomni-plugin-development first.",
       "requiredPermissions": ["yomni.plugins.read", "yomni.plugins.manage"],
       "inputSchema": {
         "type": "object",
@@ -631,7 +631,7 @@
       "locales": {
         "zh-CN": {
           "title": "创作并安装插件",
-          "description": "按需查询随应用提供的开发资料、类型及示例，发现当前插槽、数据接口、事件和权限，生成插件后直接安装并启用。"
+          "description": "先读随应用提供的插件开发速查表，再按任务查询分步教程、完整轻量／Node 插件示例、精确类型及当前插槽、服务、事件和权限，生成后直接安装启用。"
         }
       }
     }

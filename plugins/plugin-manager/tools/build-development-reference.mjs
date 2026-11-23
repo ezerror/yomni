@@ -3,6 +3,7 @@ import { dirname, join, relative, resolve, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import ts from "typescript";
+import { pluginSurfaceStyles } from "@yomni/ui/plugin-surface";
 
 const plugin = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = resolve(plugin, "../..");
@@ -159,18 +160,126 @@ async function prune(prefix) {
   }
 }
 await prune("api");
-for (const section of ["guides", "examples"]) {
-  const dir = join(skill, section);
-  for (const file of (await readdir(dir)).sort()) {
-    const content = await readFile(join(dir, file), "utf8");
-    entries.push({
-      id: `${section}/${file}`,
-      section,
-      title: content.match(/^# (.+)$/m)?.[1] ?? file,
-      path: `${section}/${file}`,
-      content,
-    });
+// One build owns the versioned API/position map and the portable example source maps.
+// Runtime resources remain usable after the package is relocated away from this checkout.
+const positionSource = program.getSourceFile(
+  join(packages, "contracts/src/plugin-ui.ts"),
+);
+let positions;
+const findPositions = (node) => {
+  if (
+    ts.isVariableDeclaration(node) &&
+    node.name.getText() === "PLUGIN_UI_POSITIONS"
+  ) {
+    let value = node.initializer;
+    while (
+      value &&
+      !ts.isArrayLiteralExpression(value) &&
+      "expression" in value
+    )
+      value = value.expression;
+    if (value && ts.isArrayLiteralExpression(value))
+      positions = value.elements.map((item) => {
+        if (!ts.isStringLiteral(item))
+          throw new Error("UI position must be a literal");
+        return item.text;
+      });
   }
+  ts.forEachChild(node, findPositions);
+};
+if (!positionSource) throw new Error("Public UI contract missing");
+findPositions(positionSource);
+if (!positions?.length) throw new Error("Public UI position map missing");
+const apiMap = [
+  "# Generated API and UI position map",
+  "",
+  "Generated from this build's public package exports and PLUGIN_UI_POSITIONS. Do not hand-edit. Read quick-reference.md for task choices; use live services/events/slots/kinds/commands/permissions for availability, payload requirements and authority. A listed import is a public path, not a permission grant.",
+  "",
+  "## Build versions",
+  ...Object.entries(versions).map(([name, version]) => `- ${name}: ${version}`),
+  "",
+  "## Public import paths",
+  "",
+  "| Import | Export conditions | Exact declaration |",
+  "| --- | --- | --- |",
+  ...entries.flatMap((entry) =>
+    (entry.conditions ?? []).map(
+      (value) =>
+        `| \`${value.path}\` | ${value.conditions.join(" → ") || "default"} | [${entry.id}](../${entry.path}) |`,
+    ),
+  ),
+  "",
+  "The SDK root has browser and backend conditions. Use the browser condition for HTML panels. An api file without public imports is a type dependency, not an importable npm subpath. These installed declarations, rather than another checkout, are the version-matched reference.",
+  "",
+  "## Portable UI positions",
+  "",
+  "| Position / version-1 kind | Required discovery |",
+  "| --- | --- |",
+  ...positions.map(
+    (position) =>
+      `| \`${position}\` | Read ui-slots.md and the current kind/slot/descriptor. |`,
+  ),
+  "",
+  "This table covers the portable UI position contract. Ordinary plugins can additionally publish concrete slots and kinds; query the live directory for them. An extensions entry alone does not register UI. A position's presence does not grant host rendering or native capabilities.",
+  "",
+].join("\n");
+await writeFile(join(skill, "guides/api-map.md"), apiMap);
+const completeExamples = new Map();
+for (const runtime of ["frontend", "node"]) {
+  const name = `project-panel-${runtime}`;
+  const directory = join(skill, "examples", name);
+  await writeFile(join(directory, "ui/yomni-ui.css"), pluginSurfaceStyles);
+  const sources = {};
+  const collectSources = async (prefix = "") => {
+    for (const entry of (
+      await readdir(join(directory, prefix), { withFileTypes: true })
+    ).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.isSymbolicLink())
+        throw new Error("Example resources cannot contain links");
+      const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) await collectSources(path);
+      else if (entry.isFile())
+        sources[path] = await readFile(join(directory, path), "utf8");
+      else throw new Error("Unsupported example resource");
+    }
+  };
+  await collectSources();
+  await writeFile(
+    join(skill, "examples", `${name}.json`),
+    JSON.stringify(sources, null, 2) + "\n",
+  );
+  completeExamples.set(`examples/${name}.json`, {
+    format: "source-map",
+    runtime,
+    files: Object.keys(sources),
+  });
+}
+for (const section of ["guides", "examples"]) {
+  const collectResources = async (prefix) => {
+    for (const entry of (
+      await readdir(join(skill, prefix), { withFileTypes: true })
+    ).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.isSymbolicLink())
+        throw new Error("Development resources cannot contain links");
+      const path = `${prefix}/${entry.name}`;
+      if (entry.isDirectory()) {
+        await collectResources(path);
+        continue;
+      }
+      if (!entry.isFile()) throw new Error("Unsupported development resource");
+      const content = await readFile(join(skill, path), "utf8");
+      entries.push({
+        id: path,
+        section,
+        title:
+          content.match(/^# (.+)$/m)?.[1] ?? path.slice(section.length + 1),
+        path,
+        content,
+        ...completeExamples.get(path),
+      });
+    }
+  };
+  await collectResources(section);
 }
 entries.sort((a, b) => a.id.localeCompare(b.id));
 const hash = createHash("sha256")

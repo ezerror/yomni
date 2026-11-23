@@ -2,8 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
+import { PLUGIN_UI_POSITIONS } from "@yomni/contracts";
 import { developmentReference } from "../src/development-reference";
 import { pluginCreator } from "../src/plugin-creator";
 import type {
@@ -42,6 +43,14 @@ it("queries shipped type signatures and guides after relocating outside the sour
   const query = (value: Record<string, unknown>) =>
     reference.query(value, live) as Promise<any>;
   const directory = await query({});
+  expect(directory.startHere).toEqual({
+    section: "guides",
+    id: "guides/quick-reference.md",
+  });
+  expect(
+    directory.completeExamples.map((entry: any) => entry.runtime).sort(),
+  ).toEqual(["frontend", "node"]);
+  expect(directory.counts.guides).toBeGreaterThan(6);
   expect(directory.sections).toEqual(
     expect.arrayContaining([
       "slots",
@@ -104,6 +113,79 @@ it("queries shipped type signatures and guides after relocating outside the sour
     (await query({ section: "guides", id: "guides/events-and-lifecycle.md" }))
       .content,
   ).toContain("authorizationSignal");
+  expect(live).not.toHaveBeenCalled();
+});
+
+it("reconstructs complete nested packages through paginated queries and keeps handbook links version matched", async () => {
+  const reference = developmentReference(plugin);
+  const live = vi.fn(async () => empty);
+  const index = JSON.parse(
+    await readFile(
+      join(plugin, "skills/plugin-development/reference.json"),
+      "utf8",
+    ),
+  );
+  for (const runtime of ["frontend", "node"]) {
+    const id = `examples/project-panel-${runtime}.json`;
+    let offset = 0,
+      content = "",
+      page: any;
+    do {
+      page = await reference.query({ section: "examples", id, offset }, live);
+      expect(page.format).toBe("source-map");
+      expect(page.runtime).toBe(runtime);
+      content += page.content;
+      offset = page.nextOffset;
+    } while (offset !== null);
+    const sources = JSON.parse(content);
+    expect(Object.keys(sources).sort()).toEqual([...page.files].sort());
+    for (const [file, text] of Object.entries(sources)) {
+      expect(text).toBe(
+        await readFile(
+          join(
+            plugin,
+            "skills/plugin-development/examples",
+            `project-panel-${runtime}`,
+            file,
+          ),
+          "utf8",
+        ),
+      );
+    }
+    const pkg = JSON.parse(sources["package.json"]);
+    expect(pkg.yomni.runtime).toBe(runtime);
+    expect(sources["ui/yomni-ui.css"]).toContain(".yomni-plugin-button");
+  }
+  const known = new Set(index.entries.map((entry: any) => entry.path));
+  for (const entry of index.entries.filter(
+    (entry: any) => entry.section === "guides",
+  )) {
+    for (const match of entry.content.matchAll(/\]\(([^)]+)\)/g)) {
+      const target = match[1].split("#")[0];
+      if (!target || /^[a-z]+:/i.test(target)) continue;
+      const path = relative(
+        join(plugin, "skills/plugin-development"),
+        resolve(
+          plugin,
+          "skills/plugin-development",
+          dirname(entry.path),
+          target,
+        ),
+      ).replaceAll("\\", "/");
+      expect(known.has(path), `${entry.id} -> ${target}`).toBe(true);
+    }
+  }
+  const apiMap = index.entries.find(
+    (entry: any) => entry.id === "guides/api-map.md",
+  ).content;
+  for (const position of PLUGIN_UI_POSITIONS)
+    expect(apiMap).toContain(`\`${position}\``);
+  for (const entry of index.entries.filter(
+    (entry: any) => entry.section === "types",
+  )) {
+    for (const path of entry.imports ?? [])
+      expect(apiMap).toContain(`\`${path}\``);
+  }
   expect(live).not.toHaveBeenCalled();
 });
 
@@ -234,6 +316,11 @@ it("typechecks the shipped backend and browser examples against their public exp
   for (const [files, customConditions] of [
     [["project-data.ts", "counter-service.ts", "data-slot.ts"], []],
     [["frontend-projects.ts"], ["browser"]],
+    [
+      ["project-panel-frontend/ui/main.ts", "project-panel-node/ui/main.ts"],
+      ["browser"],
+    ],
+    [["project-panel-node/src/index.ts"], []],
   ] as const) {
     const program = ts.createProgram(
       files.map((file) => join(examples, file)),
@@ -244,6 +331,7 @@ it("typechecks the shipped backend and browser examples against their public exp
         strict: true,
         skipLibCheck: true,
         noEmit: true,
+        resolveJsonModule: true,
         customConditions: [...customConditions],
       },
     );

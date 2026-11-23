@@ -1,4 +1,8 @@
-# Use the examples with generated templates
+# Complete packages and smaller example modules
+
+Start with `project-panel-frontend.json` or `project-panel-node.json` for an installable project panel. They contain **all** package files as a source map, including the public DOM stylesheet. The Node package also exposes a project-summary tool. Read every content page before parsing; adapt matching package/plugin/UI identities together if choosing a new ID. The corresponding directories expose each file separately. [First-plugin tutorial](../guides/first-plugin.md) explains installation and acceptance.
+
+The remaining examples below are smaller helper modules and declaration fragments; they are not complete packages.
 
 Get `action: "template"` first; keep its package ID/runtime, frontends and declaration structure. These examples are modules/manifest fragments to compose into that complete source map, not replacement package.json files.
 

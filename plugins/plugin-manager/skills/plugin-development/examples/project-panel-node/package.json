@@ -1,0 +1,16 @@
+{
+  "name": "local-project-lens-node",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./dist/index.js",
+  "yomni": {
+    "id": "local.project-lens-node",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./yomni-manifest.json"
+  },
+  "devDependencies": {
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/contracts": "0.1.0"
+  }
+}

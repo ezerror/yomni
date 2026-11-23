@@ -1,5 +1,7 @@
 # Query the bundled development reference
 
+Start with [quick-reference.md](quick-reference.md), not a scan of all types. The [handbook](index.md) routes tasks to tutorials and complete packages. Calling reference without a section reports startHere, handbook, separate guide/example/type counts and completeExamples. Complete examples have `format: "source-map"`, runtime and files metadata; after reading every content page, parse the JSON object and pass it as install sources. Their individual nested files can be queried separately.
+
 Use `plugin_develop` with `action: "reference"`. Omit `section` for the directory and version hash. Lists return exact IDs and `nextOffset`; pass that offset to continue. Read one entry by passing its `id`. Large text entries also return `nextOffset` (UTF-16 character offset). Skill resource reads instead use byte offsets; do not mix the two.
 
 ```json

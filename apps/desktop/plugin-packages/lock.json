@@ -74,20 +74,20 @@
       }
     },
     {
-      "id": "yomni.app-conversations",
-      "version": "1.0.0",
-      "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-7601eece4cdf.yomni.tgz",
-      "packageName": "@yomni/plugin-conversation-views",
       "sha256": "a493c3ded8fbb5d3ff30e8efbf168ebcb326479c2759f870f9676cb313a01422",
       "generation": "7601eece4cdf9ab570b396e3f63ada8826c288535448388072fd337f6e0a29af",
+      "id": "yomni.app-conversations",
+      "version": "1.0.0",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-7601eece4cdf.yomni.tgz",
+      "packageName": "@yomni/plugin-conversation-views",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "app-conversations",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "4c9b6677de773def8c69007319eac647c0f8ca18",
+        "commit": "5208ea78bb769053447ff204317769f27902cd44",
         "dirty": true
       }
     },
@@ -812,20 +812,20 @@
       }
     },
     {
-      "sha256": "ade7b26a2b257389f29e1b5de4b5a5a9248e05440967045c2e0670fe0fc9e401",
-      "generation": "b15adf00887b7003307099330e6e67f0396e7561fcc113625e93ea5f6bfd3344",
       "id": "yomni.plugin-manager",
       "version": "1.0.0",
-      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-b15adf00887b.yomni.tgz",
+      "directory": "plugin-manager",
+      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-620e4a753618.yomni.tgz",
       "packageName": "@yomni/plugin-plugin-manager",
+      "sha256": "72e1ca65a9eb68167cf714d0ff32b9441f5e67335f28e0d121bf570f25df2889",
+      "generation": "620e4a753618f6dbde31ac5f03ed792142e1ced3c171b3ceb7ddaab3e5c42a0b",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "plugin-manager",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/plugin-manager",
-        "commit": "33017966fc85f138bf16cb188aae863dfda71e77",
+        "commit": "5208ea78bb769053447ff204317769f27902cd44",
         "dirty": true
       }
     },

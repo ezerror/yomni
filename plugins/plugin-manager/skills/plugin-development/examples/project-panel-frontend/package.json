@@ -1,0 +1,15 @@
+{
+  "name": "local-project-lens-front",
+  "version": "0.1.0",
+  "type": "module",
+  "yomni": {
+    "id": "local.project-lens-front",
+    "apiVersion": 1,
+    "runtime": "frontend",
+    "manifest": "./yomni-manifest.json"
+  },
+  "devDependencies": {
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/contracts": "0.1.0"
+  }
+}

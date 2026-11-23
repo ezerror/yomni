@@ -1,0 +1,27 @@
+#editor,
+.feedback {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+#project-name {
+  flex: 1;
+  min-width: 0;
+}
+#save-project,
+#retry {
+  flex: none;
+}
+#save-state {
+  flex: 1;
+}
+.yomni-plugin-row svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--yomni-muted, GrayText);
+}
+[hidden] {
+  display: none !important;
+}

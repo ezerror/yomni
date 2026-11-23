@@ -45,7 +45,8 @@ function PluginPanelContent({
   const stateRef = useRef(panels.panelState(workspaceKey, tab.key));
   const [resumed, setResumed] = useState(!tab.restored);
   const { i18n } = useTranslation();
-  const { projectId, descriptors, resolveProjectId } = usePluginUi();
+  const { projectId, descriptors, resolveProjectId, codeRevisions } =
+    usePluginUi();
   const currentDescriptor = descriptors.find((item) => item.id === tab.id);
   const remembered = useRef(currentDescriptor);
   if (currentDescriptor) remembered.current = currentDescriptor;
@@ -111,6 +112,7 @@ function PluginPanelContent({
         />
       ) : tab.frontend ? (
         <PluginFrontend
+          key={`${descriptor.owner}:${codeRevisions[descriptor.owner] ?? 0}`}
           panel
           request={{
             id: tab.id,

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Project Lens</title>
+    <link rel="stylesheet" href="./yomni-ui.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="yomni-plugin-surface">
+      <header class="yomni-plugin-toolbar">
+        <h1 class="yomni-plugin-title">Project Lens</h1>
+        <span
+          id="connection-state"
+          class="yomni-plugin-status"
+          role="status"
+        ></span>
+      </header>
+      <div
+        id="project-list"
+        class="yomni-plugin-list"
+        role="listbox"
+        aria-label="Projects"
+      ></div>
+      <form id="editor">
+        <input
+          id="project-name"
+          class="yomni-plugin-input"
+          aria-label="Project name"
+          autocomplete="off"
+          maxlength="80"
+          disabled
+        />
+        <button
+          id="save-project"
+          class="yomni-plugin-button"
+          type="submit"
+          disabled
+        >
+          Save
+        </button>
+      </form>
+      <div class="feedback">
+        <p id="save-state" class="yomni-plugin-status" role="status"></p>
+        <button id="retry" class="yomni-plugin-button" type="button" hidden>
+          Retry
+        </button>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

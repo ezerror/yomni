@@ -10,6 +10,9 @@ interface ReferenceEntry {
   content: string;
   imports?: string[];
   dependencies?: string[];
+  format?: "source-map";
+  runtime?: "frontend" | "node";
+  files?: string[];
 }
 interface Reference {
   revision: string;
@@ -58,8 +61,20 @@ export function developmentReference(resourcePath: string) {
           revision: reference.revision,
           versions: reference.versions,
           sections,
+          startHere: { section: "guides", id: "guides/quick-reference.md" },
+          handbook: { section: "guides", id: "guides/index.md" },
+          counts: Object.fromEntries(
+            ["guides", "examples", "types"].map((name) => [
+              name,
+              reference.entries.filter((entry) => entry.section === name)
+                .length,
+            ]),
+          ),
+          completeExamples: reference.entries
+            .filter((entry) => entry.format === "source-map")
+            .map(({ id, runtime, files }) => ({ id, runtime, files })),
           usage:
-            "Choose a section and optional query. Read an exact entry with id. Lists use item offsets; text pages use UTF-16 character offsets and nextOffset. Live service methods/events report actual permissions; types provide payload signatures. Inactive providers have declarations only; availability never grants access.",
+            "Start with guides/quick-reference.md, then the task's tutorial or complete example. Choose a section and optional query. Read an exact entry with id. Lists use item offsets; text pages use UTF-16 character offsets and nextOffset. Concatenate every page of a source-map example before parsing JSON; its keys and string values are the complete sources accepted by install. Live service methods/events report actual permissions; types provide payload signatures. Inactive providers have declarations only; availability never grants access.",
         };
       if (!sections.includes(String(section)))
         throw new Error("Choose a reference section from the directory");

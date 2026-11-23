@@ -24,6 +24,11 @@ const artifacts = join(
 await mkdir(artifacts, { recursive: true });
 const resuming = !!process.env.YOMNI_REAL_MODEL_REUSE_PROFILE;
 const validateOnly = process.env.YOMNI_REAL_MODEL_VALIDATE_ONLY === "1";
+const runtime = process.env.YOMNI_REAL_MODEL_RUNTIME ?? "frontend";
+assert.ok(
+  ["frontend", "node"].includes(runtime),
+  "Choose frontend or node acceptance runtime",
+);
 if (validateOnly)
   assert.ok(
     resuming,
@@ -136,7 +141,8 @@ async function capture(name, guest) {
   } else await page.screenshot({ path: file, animations: "disabled" });
   report.screenshots.push(file);
 }
-const prompt = `Create and directly install a Yomni plugin named Project Lens, ID local.project-lens. Use frontend runtime with a panel. This is an isolated acceptance run with only synthetic test projects.
+const prompt = `Create and directly install a Yomni plugin named Project Lens, ID local.project-lens. Use ${runtime} runtime with a panel. This is an isolated acceptance run with only synthetic test projects.
+Start with the bundled quick reference and use the complete project-panel-${runtime}.json source-map example as your baseline. Keep its functional/lifecycle implementation and adapt the package/plugin/UI IDs together. ${runtime === "node" ? "Keep the project_lens_summary backend tool, discover and actually invoke that tool after installation, and check its real project names/revision." : ""}
 Read the yomni-plugin-development skill and query plugin_develop reference as needed for live project services, exact data/event types, permissions, UI slots and examples. Do not read repository source or private storage to discover APIs. Do not use filesystem tools to implement the plugin; submit the complete source map through plugin_develop install.
 The panel must list the actual projects, let the user select a project and edit its name, and save through the public project operations service. Subscribe to actual project changes and update automatically when another client renames or adds a project. Establish the subscription before the initial snapshot and avoid applying an older revision. Clean up channels/listeners on page close and context changes. Declare exactly the read/write permissions and service aliases used. No network or filesystem permissions in the generated plugin.
 Use a polished compact desktop layout: one title, a project list and a small inline editor, coherent outlined icons, host font/theme colors, clear saving/error/connection states, English with Chinese translations following the host. No decorative gradients, explanatory subtitles, internal IDs/paths, fake live data or focus rings. Keep controls usable in a 360px panel. Use the current template as the baseline and read any needed frontend UI guidance.
@@ -469,9 +475,55 @@ try {
   assert.match(trace, /plugin_develop/);
   assert.match(trace, /reference/);
   assert.match(trace, /yomni\.projects\.catalog/);
+  assert.ok(
+    calls.some(
+      (call) =>
+        (call.name === "plugin_develop" &&
+          call.input?.action === "reference" &&
+          call.input?.id === "guides/quick-reference.md") ||
+        (call.name === "skill_resource_read" &&
+          call.input?.path === "guides/quick-reference.md"),
+    ),
+    "Model must actually read the bundled quick reference",
+  );
+  assert.ok(
+    calls.some(
+      (call) =>
+        call.name === "plugin_develop" &&
+        call.input?.action === "reference" &&
+        call.input?.id === `examples/project-panel-${runtime}.json`,
+    ),
+    "Model must actually read the complete example",
+  );
   report.checks.push(
     "Model queried bundled references and live project APIs before installation; generated source and public tool trace retained",
   );
+  if (runtime === "node") {
+    const summaries = calls.filter(
+      (call) => call.name === "project_lens_summary",
+    );
+    const result = summaries
+      .map((summary) => {
+        const reply = evidence.messages.find(
+          (message) =>
+            message.role === "tool" && message.toolCallId === summary.id,
+        );
+        return JSON.parse(reply?.content ?? "null");
+      })
+      .find(
+        (value) =>
+          typeof value?.revision === "number" &&
+          Array.isArray(value.projects) &&
+          value.projects.some((project) => project.name === "Harbor"),
+      );
+    assert.ok(
+      result,
+      "Model must successfully invoke the installed backend tool with real project data",
+    );
+    report.checks.push(
+      "Model discovered and invoked the installed Node tool, receiving the actual project names and catalog revision",
+    );
+  }
   assert.deepEqual(report.errors, []);
   console.log(
     JSON.stringify(

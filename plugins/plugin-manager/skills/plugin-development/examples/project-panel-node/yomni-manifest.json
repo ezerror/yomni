@@ -1,0 +1,70 @@
+{
+  "title": "Project Lens",
+  "permissions": ["yomni.app-projects.read", "yomni.app-projects.write"],
+  "contributions": ["services"],
+  "provides": {
+    "local.project-lens-node.tools": {
+      "contract": "yomni.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "yomni.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "projects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "projectOperations": {
+      "contract": "yomni.projects.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    }
+  },
+  "tools": [
+    {
+      "id": "project_lens_summary",
+      "title": "Read project summary",
+      "description": "Read actual project names and catalog revision without changing data.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "requiredPermissions": ["yomni.app-projects.read"],
+      "locales": {
+        "zh": {
+          "title": "读取项目摘要",
+          "description": "读取实际项目名称和目录修订号，不修改数据。"
+        }
+      }
+    }
+  ],
+  "extensions": ["yomni.ui.panel"],
+  "frontends": { "main": { "root": "dist/ui", "entry": "index.html" } },
+  "declarations": {
+    "provides": {
+      "ui": [
+        { "id": "local.project-lens-node.panel", "slot": "yomni.ui.panel" }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.frontend.context",
+          "reason": "Observe this panel's current project and session"
+        }
+      ]
+    }
+  }
+}
