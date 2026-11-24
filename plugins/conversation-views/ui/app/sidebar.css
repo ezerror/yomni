@@ -42,7 +42,7 @@
   color: var(--yomni-ink);
   background: var(--yomni-soft);
 }
-.app-sidebar-new {
+.app-sidebar .app-sidebar-new {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -309,7 +309,9 @@
   opacity: 0;
 }
 .app-sidebar .conversation-list-heading:hover > .yomni-menu-trigger,
-.app-sidebar .conversation-list-heading:has(:focus-visible) > .yomni-menu-trigger {
+.app-sidebar
+  .conversation-list-heading:has(:focus-visible)
+  > .yomni-menu-trigger {
   opacity: 1;
 }
 .app-sidebar .conversation-group {
@@ -649,7 +651,9 @@
   .yomni-animated-sidebar-group-heading:has(:focus-visible)
   .yomni-animated-sidebar-group-actions,
 .app-sidebar .conversation-list-heading:hover > .yomni-menu-trigger,
-.app-sidebar .conversation-list-heading:has(:focus-visible) > .yomni-menu-trigger,
+.app-sidebar
+  .conversation-list-heading:has(:focus-visible)
+  > .yomni-menu-trigger,
 .app-sidebar .project-row:hover > .yomni-menu-trigger,
 .app-sidebar .project-row:has(:focus-visible) > .yomni-menu-trigger,
 .app-sidebar .project-row:hover .project-new,

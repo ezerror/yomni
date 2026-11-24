@@ -1,4 +1,15 @@
-/* Public compact desktop control contract. The scope selector also covers portaled dialogs. */
+/* Layout defaults stay overridable by navigation, records and card buttons. */
+:where(.yomni-control-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.yomni-control-button {
+  flex: none;
+  gap: 6px;
+  padding: 0 9px;
+}
+/* Public compact desktop control appearance, including portaled dialogs. */
 :is(.yomni-scope, .yomni-scope .yomni-dialog)
   .yomni-button.yomni-control-button[type] {
   --button-face: var(--yomni-card);
@@ -8,16 +19,9 @@
   --button-height: 30px;
   position: relative;
   isolation: isolate;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  gap: 6px;
   box-sizing: border-box;
   min-width: 0;
-  height: var(--button-height);
   min-height: var(--button-height);
-  padding: 0 9px;
   border: 0;
   border-radius: 6px;
   background: transparent;
