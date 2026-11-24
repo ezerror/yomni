@@ -29,6 +29,11 @@
     "yomni.model-accounts.inference": {
       "contract": "yomni.models.inference",
       "apiVersion": 1
+    },
+    "yomni.model-accounts.worker-transport": {
+      "contract": "yomni.models.worker-transport",
+      "apiVersion": 1,
+      "transport": "reference"
     }
   },
   "consumes": {

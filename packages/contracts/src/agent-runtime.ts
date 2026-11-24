@@ -72,7 +72,7 @@ export interface ModelAdapter {
 }
 
 export interface AgentRuntimeDependencies {
-  /** The selected third-party API connection for runtimes using a provider-owned HTTP lease. */
+  /** Selected model connection for runtimes using a provider-owned HTTP lease. */
   readonly apiConnection?: {
     readonly selection: import("./model-profiles").ModelSelection;
     readonly executionMode?: import("./models").StartRunInput["executionMode"];

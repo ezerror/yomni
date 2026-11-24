@@ -474,6 +474,7 @@ export class ModelCliOwner {
       lease: ModelWorkerTransportLease;
       endpointIdentity: string;
       compatibility?: boolean;
+      subscription?: boolean;
       history?: import("./protocols/handoff-files").HandoffFiles;
     },
   ): AsyncIterable<ModelCliEvent> {
@@ -534,6 +535,7 @@ export class ModelCliOwner {
               api.endpointIdentity,
               api.history,
               api.compatibility,
+              api.subscription,
             )
           : this.connections.runtime(input.profileId, start),
       );

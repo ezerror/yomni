@@ -22,7 +22,7 @@ export class CodexRpc extends StdioRpc {
     if (route) {
       env.YOMNI_MODEL_TOKEN = route.apiKey;
       // The compatibility gateway already owns the upstream request. Avoid nested retry loops.
-      const retries = route.compatibility
+      const retries = route.compatibility || route.subscription
         ? ",request_max_retries=0,stream_max_retries=0"
         : "";
       // The provider ID stays stable across turns while each HTTP lease gets a fresh URL.

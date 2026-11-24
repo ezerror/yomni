@@ -10,6 +10,7 @@ import type {
 } from "@yomni/contracts/plugin";
 import type { VendorLoginEvent } from "@yomni/contracts/model-accounts";
 import type { ModelProfile } from "@yomni/contracts/model-profiles";
+import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
 import type { ModelInferenceEvent } from "@yomni/contracts/model-inference";
 import { PluginRuntime, parsePluginPackage } from "@yomni/plugin-host";
 import { __bindPluginModule } from "@yomni/plugin-sdk";
@@ -67,18 +68,31 @@ const model = {
     maxTokensField: "max_tokens" as const,
   },
 };
-function factory(credentials: CredentialStore): MutableModels {
+function factory(
+  credentials: CredentialStore,
+  vendorId = "fixture",
+): MutableModels {
+  const served =
+    vendorId === "openai-codex"
+      ? { ...model, provider: vendorId, api: "openai-codex-responses" as const }
+      : model;
   return {
     getProviders: () => [
-      { id: "fixture", name: "Fixture", auth: { oauth: { name: "Fixture" } } },
+      { id: vendorId, name: "Fixture", auth: { oauth: { name: "Fixture" } } },
     ],
     getProvider: (id: string) =>
-      id === "fixture"
+      id === vendorId
         ? { id, name: "Fixture", auth: { oauth: { name: "Fixture" } } }
         : undefined,
     getModel: (_provider: string, id: string) =>
-      id === model.id ? model : undefined,
-    getAvailable: async () => [model],
+      id === model.id ? served : undefined,
+    getAvailable: async () => [served],
+    getAuth: async () => {
+      const credential = await credentials.read(vendorId);
+      return credential?.type === "oauth"
+        ? { source: "OAuth", auth: { apiKey: credential.access } }
+        : undefined;
+    },
     refresh: async () => ({ errors: new Map(), aborted: false }),
     async login(
       id: string,
@@ -106,7 +120,7 @@ function factory(credentials: CredentialStore): MutableModels {
       }));
     },
     async *streamSimple(_model: unknown, context: never, options: never) {
-      const credential = await credentials.read("fixture");
+      const credential = await credentials.read(vendorId);
       if (credential?.type !== "oauth") throw new Error("Sign in again");
       const api = await import("@earendil-works/pi-ai/api/openai-completions");
       yield* api.stream(model, context, {
@@ -116,8 +130,8 @@ function factory(credentials: CredentialStore): MutableModels {
     },
   } as unknown as MutableModels;
 }
-async function fixture(secure = true) {
-  fake.create = vi.fn(factory);
+async function fixture(secure = true, vendorId = "fixture") {
+  fake.create = vi.fn((credentials) => factory(credentials, vendorId));
   const root = await mkdtemp(join(tmpdir(), "yomni-model-accounts-"));
   const enabled = new Set([
     owner.id,
@@ -286,6 +300,12 @@ async function fixture(secure = true) {
             apiVersion: 1,
             autoBind: true,
           },
+          workerTransport: {
+            contract: "yomni.models.worker-transport",
+            apiVersion: 1,
+            transport: "reference",
+            autoBind: true,
+          },
         },
       },
       load: async () =>
@@ -341,7 +361,7 @@ async function fixture(secure = true) {
     await vi.waitFor(() => expect(predicate()).toBe(true));
   };
   const start = async () => {
-    const { loginId } = await client.start("fixture");
+    const { loginId } = await client.start(vendorId);
     await until(() =>
       events.some(
         (event) => event.loginId === loginId && event.type === "prompt",
@@ -576,6 +596,104 @@ describe("model account owner", () => {
         (profile) => profile.id,
       ),
     ).toEqual([second]);
+  });
+
+  it("routes Codex and Claude through the selected ChatGPT account and revokes its leases on disable", async () => {
+    const f = await fixture(true, "openai-codex");
+    const token = (account: string) =>
+      `fixture.${Buffer.from(
+        JSON.stringify({
+          "https://api.openai.com/auth": { chatgpt_account_id: account },
+        }),
+      ).toString("base64url")}.signature`;
+    const first = await f.connect(token("first-workspace"));
+    const second = await f.connect(token("second-workspace"));
+    const acquire = (profileId: string, protocol: string) =>
+      f.handles.workerTransport!.call("lease", {
+        profileId,
+        model: model.id,
+        protocol,
+      }) as Promise<ModelWorkerTransportLease>;
+    const codex = await acquire(first, "openai-responses");
+    const claude = await acquire(first, "anthropic-messages");
+    const other = await acquire(second, "openai-responses");
+    const clientFetch = globalThis.fetch;
+    const calls: { url: string; account: string | null }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      async (input: string | URL | Request, request: RequestInit) => {
+        const url = String(input);
+        const headers = new Headers(request.headers);
+        const workspace = headers.get("chatgpt-account-id");
+        calls.push({ url, account: workspace });
+        expect(JSON.parse(String(request.body)).model).toBe(model.id);
+        expect(headers.get("authorization")).toBe(
+          `Bearer ${token(workspace ?? "first-workspace")}`,
+        );
+        if (!workspace) return response();
+        expect(url).toBe("https://chatgpt.com/backend-api/codex/responses");
+        expect(JSON.parse(String(request.body))).toMatchObject({
+          store: false,
+          stream: true,
+        });
+        return new Response("event: response.completed\ndata: {}\n\n", {
+          headers: { "content-type": "text/event-stream" },
+        });
+      },
+    );
+    const send = (
+      lease: ModelWorkerTransportLease,
+      path: string,
+      body: object,
+    ) =>
+      clientFetch(lease.baseUrl + path, {
+        method: "POST",
+        headers: { authorization: `Bearer ${lease.apiKey}` },
+        body: JSON.stringify(body),
+      });
+    expect(
+      await (
+        await send(codex, "/responses", {
+          model: "wrong-model",
+          input: "hello",
+          stream: true,
+          store: true,
+        })
+      ).text(),
+    ).toContain("response.completed");
+    expect(
+      await (
+        await send(claude, "/messages", {
+          messages: [{ role: "user", content: "hello" }],
+          max_tokens: 16,
+        })
+      ).json(),
+    ).toMatchObject({
+      content: [{ type: "text", text: "hello" }],
+    });
+    expect(calls.map(({ account }) => account)).toEqual([
+      "first-workspace",
+      null,
+    ]);
+    expect(codex.apiKey).not.toBe(token("first-workspace"));
+    expect(other.apiKey).not.toBe(codex.apiKey);
+    const invalid = await clientFetch(other.baseUrl + "/responses", {
+      method: "POST",
+      headers: { authorization: `Bearer ${codex.apiKey}` },
+    });
+    expect(invalid.status).toBe(401);
+    expect(calls).toHaveLength(2);
+    await f.client.setEnabled(first, false);
+    expect(codex.signal.aborted).toBe(true);
+    expect(claude.signal.aborted).toBe(true);
+    expect(other.signal.aborted).toBe(false);
+    await expect(acquire(first, "openai-responses")).rejects.toThrow();
+    expect(
+      await (
+        await send(other, "/responses", { input: "hello", stream: true })
+      ).text(),
+    ).toContain("response.completed");
+    expect(calls.at(-1)?.account).toBe("second-workspace");
   });
 
   it("keeps prompt status and events private to the calling plugin, and cancels pending prompts", async () => {

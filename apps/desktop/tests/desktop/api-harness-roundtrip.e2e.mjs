@@ -9,7 +9,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { delimiter, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { zstdDecompressSync } from "node:zlib";
 import { _electron as electron, expect } from "@playwright/test";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
@@ -17,11 +18,12 @@ import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 
 // Run with real claude and codex executables on PATH (or set YOMNI_QA_CLI_BIN).
+const subscription = process.argv.includes("--subscription");
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const artifacts = join(
   host,
   "artifacts/desktop",
-  `api-harness-roundtrip-${Date.now()}`,
+  `${subscription ? "subscription" : "api"}-harness-roundtrip-${Date.now()}`,
 );
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
@@ -43,10 +45,19 @@ const sequence = [
   "Pi",
 ];
 const replies = sequence.map(() => "reply-" + randomUUID());
-const model = "roundtrip-model";
-const key = "local-" + randomUUID();
+const model = subscription ? "gpt-5.6-luna" : "roundtrip-model";
+const accountId = "subscription-" + randomUUID();
+const workspaceId = randomUUID();
+const key = subscription
+  ? `fixture.${Buffer.from(
+      JSON.stringify({
+        "https://api.openai.com/auth": { chatgpt_account_id: workspaceId },
+      }),
+    ).toString("base64url")}.signature`
+  : "local-" + randomUUID();
 const report = {
   artifacts,
+  subscription,
   model,
   turns: [],
   requests: [],
@@ -59,6 +70,99 @@ let turn = -1,
   app,
   page;
 const finishFirstTurn = Promise.withResolvers();
+function sendResponses(res, content, tool) {
+  const id = "resp_" + randomUUID();
+  const item = tool
+    ? {
+        id: "fc_roundtrip",
+        type: "function_call",
+        call_id: "call_roundtrip",
+        name: tool.name,
+        arguments: tool.arguments,
+        status: "completed",
+      }
+    : {
+        id: "msg_" + randomUUID(),
+        type: "message",
+        role: "assistant",
+        status: "completed",
+        content: [{ type: "output_text", text: content, annotations: [] }],
+      };
+  const response = { id, model, object: "response" };
+  const events = [
+    {
+      type: "response.created",
+      response: { ...response, status: "in_progress", output: [] },
+    },
+    {
+      type: "response.output_item.added",
+      output_index: 0,
+      item: {
+        ...item,
+        status: "in_progress",
+        ...(tool ? { arguments: "" } : { content: [] }),
+      },
+    },
+    ...(tool
+      ? [
+          {
+            type: "response.function_call_arguments.delta",
+            output_index: 0,
+            item_id: item.id,
+            delta: tool.arguments,
+          },
+          {
+            type: "response.function_call_arguments.done",
+            output_index: 0,
+            item_id: item.id,
+            arguments: tool.arguments,
+            name: tool.name,
+          },
+        ]
+      : [
+          {
+            type: "response.content_part.added",
+            output_index: 0,
+            content_index: 0,
+            item_id: item.id,
+            part: { type: "output_text", text: "", annotations: [] },
+          },
+          {
+            type: "response.output_text.delta",
+            output_index: 0,
+            content_index: 0,
+            item_id: item.id,
+            delta: content,
+          },
+          {
+            type: "response.output_text.done",
+            output_index: 0,
+            content_index: 0,
+            item_id: item.id,
+            text: content,
+          },
+        ]),
+    { type: "response.output_item.done", output_index: 0, item },
+    {
+      type: "response.completed",
+      response: {
+        ...response,
+        status: "completed",
+        output: [item],
+        usage: { input_tokens: 10, output_tokens: 5, total_tokens: 15 },
+      },
+    },
+  ];
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  res.end(
+    events
+      .map(
+        (event, sequence_number) =>
+          `event: ${event.type}\ndata: ${JSON.stringify({ ...event, sequence_number })}\n\n`,
+      )
+      .join(""),
+  );
+}
 const server = createServer(async (req, res) => {
   try {
     if (req.url === "/v1/models") {
@@ -67,19 +171,34 @@ const server = createServer(async (req, res) => {
         .end(JSON.stringify({ data: [{ id: model }] }));
       return;
     }
-    assert.equal(req.url, "/v1/chat/completions");
+    assert.equal(
+      req.url,
+      subscription ? "/backend-api/codex/responses" : "/v1/chat/completions",
+    );
     assert.equal(req.headers.authorization, "Bearer " + key);
-    let raw = "";
-    for await (const part of req) raw += part;
-    const body = JSON.parse(raw);
+    if (subscription)
+      assert.equal(req.headers["chatgpt-account-id"], workspaceId);
+    const parts = [];
+    for await (const part of req) parts.push(part);
+    const bytes = Buffer.concat(parts);
+    const body = JSON.parse(
+      (req.headers["content-encoding"] === "zstd"
+        ? zstdDecompressSync(bytes)
+        : bytes
+      ).toString(),
+    );
     assert.equal(body.model, model);
-    const history = JSON.stringify(body.messages);
-    const wireTools = body.tools?.map((t) => t.function?.name) ?? [];
+    const messages = subscription ? body.input : body.messages;
+    const history = JSON.stringify(messages);
+    const wireTools = [
+      ...(body.tools ?? []),
+      ...(subscription ? messages.flatMap((message) => message.tools ?? []) : []),
+    ].map((tool) => tool.name ?? tool.function?.name);
     const isTurn = turn >= 0 && history.includes(`YOMNI-ROUND-${turn + 1}`);
     const row = {
       turn: turn + 1,
       primary: isTurn,
-      roles: body.messages.map((m) => m.role),
+      roles: messages.map((m) => m.role ?? m.type),
       tools: wireTools,
     };
     report.requests.push(row);
@@ -123,6 +242,11 @@ const server = createServer(async (req, res) => {
         },
       ];
     } else delta.content = isTurn ? replies[turn] : "Local acceptance";
+    if (subscription) {
+      assert.equal(body.store, false);
+      sendResponses(res, delta.content, delta.tool_calls?.[0].function);
+      return;
+    }
     const response = {
       id: "chatcmpl-" + randomUUID(),
       model,
@@ -165,6 +289,79 @@ const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
 config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
 const configPath = join(artifacts, "config.yml");
 await writeFile(configPath, stringify(config));
+const bootstrap = subscription
+  ? join(artifacts, "subscription-bootstrap.mjs")
+  : join(host, "tests/desktop/bootstrap.mjs");
+if (subscription) {
+  const accountFile = join(
+    profile,
+    "data/plugins/storage/yomni.model-accounts/accounts.json",
+  );
+  await mkdir(dirname(accountFile), { recursive: true });
+  const account = {
+    id: accountId,
+    vendorId: "openai-codex",
+    vendorName: "OpenAI (ChatGPT Plus/Pro)",
+    label: "OpenAI (ChatGPT Plus/Pro)",
+    models: [
+      {
+        id: model,
+        name: "GPT-5.6 Luna",
+        api: "openai-codex-responses",
+        baseUrl: "https://chatgpt.com/backend-api",
+        contextWindow: 272000,
+        maxTokens: 128000,
+        reasoningEfforts: ["none", "low"],
+      },
+    ],
+    selectedModelIds: [model],
+    enabled: true,
+    updatedAt: new Date().toISOString(),
+  };
+  const credential = {
+    type: "oauth",
+    access: key,
+    refresh: "test-only",
+    expires: Date.now() + 3600000,
+  };
+  await writeFile(
+    bootstrap,
+    `
+    import { app, safeStorage } from "electron";
+    import { existsSync, writeFileSync } from "node:fs";
+    app.setPath("userData", ${JSON.stringify(profile)});
+    app.once("ready", () => {
+      const path = ${JSON.stringify(accountFile)};
+      if (existsSync(path)) return;
+      const account = ${JSON.stringify(account)};
+      account.encryptedCredential = safeStorage.encryptString(${JSON.stringify(JSON.stringify(credential))}).toString("base64");
+      writeFileSync(path, JSON.stringify([account]), { flag: "wx" });
+    });
+    const fetch = globalThis.fetch;
+    globalThis.WebSocket = class FixtureWebSocket extends globalThis.WebSocket {
+      constructor(url, options) {
+        if (new URL(url).hostname === "chatgpt.com")
+          throw new Error("The subscription fixture uses the HTTP stream");
+        super(url, options);
+      }
+    };
+    const fixtureFetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.origin !== "https://chatgpt.com") return fetch(input, init);
+      if (url.pathname !== "/backend-api/codex/responses")
+        return Promise.resolve(new Response(null, { status: 404 }));
+      return fetch(${JSON.stringify("http://127.0.0.1:" + server.address().port)} + url.pathname, init);
+    };
+    // Keep the fixture in place when the desktop installs its Chromium fetch adapter.
+    Object.defineProperty(globalThis, "fetch", {
+      configurable: true,
+      get: () => fixtureFetch,
+      set: () => {},
+    });
+    await import(${JSON.stringify(pathToFileURL(join(host, "out/main/index.js")).href)});
+  `,
+  );
+}
 try {
   const plugins = await prepareBundledPlugins();
   const env = {
@@ -189,7 +386,7 @@ try {
     delete env[key];
   const launch = async () => {
     app = await electron.launch({
-      args: [join(host, "tests/desktop/bootstrap.mjs")],
+      args: [bootstrap],
       cwd: host,
       env,
       timeout: 60000,
@@ -215,15 +412,17 @@ try {
       method,
       input,
     );
-  const api = await call("modelOperations", "save", {
-    name: "Roundtrip API",
-    protocol: "openai-chat",
-    baseUrl: `http://127.0.0.1:${server.address().port}/v1`,
-    apiKey: key,
-    models: [model],
-    defaultModel: model,
-    enabled: true,
-  });
+  const api = subscription
+    ? { id: accountId }
+    : await call("modelOperations", "save", {
+        name: "Roundtrip API",
+        protocol: "openai-chat",
+        baseUrl: `http://127.0.0.1:${server.address().port}/v1`,
+        apiKey: key,
+        models: [model],
+        defaultModel: model,
+        enabled: true,
+      });
   await call("modelOperations", "setDefault", {
     selection: { profileId: api.id, model, reasoningEffort: "none" },
   });
@@ -257,7 +456,7 @@ try {
     if (index === 1)
       await expect(choice).toHaveAttribute("aria-checked", "true");
     await expect(choice).toContainText(
-      ["Codex", "Claude Code"].includes(engine)
+      engine === "Claude Code" || (engine === "Codex" && !subscription)
         ? /Compatibility|兼容/
         : /Direct|直连/,
     );

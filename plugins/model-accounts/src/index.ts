@@ -15,11 +15,13 @@ import {
 } from "@yomni/contracts/model-accounts";
 import type { ModelCatalogSnapshot } from "@yomni/contracts/model-profiles";
 import { MODEL_INFERENCE_CONTRACT } from "@yomni/contracts/model-inference";
+import { MODEL_WORKER_TRANSPORT_CONTRACT } from "@yomni/contracts/model-background-transport";
 import { modelInferenceService } from "@yomni/model-transport";
 import manifest from "../yomni-manifest.json";
 import { AccountStore, type SecretCodec } from "./account-store";
 import { AccountService } from "./account-service";
 import { inference } from "./inference";
+import { AccountWorkerTransport } from "./worker-transport";
 
 const READ = "yomni.model-accounts.read";
 const WRITE = "yomni.model-accounts.write";
@@ -88,6 +90,11 @@ export const activate: PluginModule["activate"] = async (host) => {
             id: `${host.pluginId}.inference`,
             ...MODEL_INFERENCE_CONTRACT,
           },
+          workerTransport: {
+            id: `${host.pluginId}.worker-transport`,
+            ...MODEL_WORKER_TRANSPORT_CONTRACT,
+          },
+          workerProtocols: ["openai-responses", "anthropic-messages"],
         });
         changed();
       });
@@ -140,9 +147,11 @@ export const activate: PluginModule["activate"] = async (host) => {
     },
     { owner: host.pluginId, id: "accounts" },
   );
+  const workers = new AccountWorkerTransport(host, accounts);
   const close = async () => {
     if (closed) return;
     closed = true;
+    await workers.close();
     await accounts.close();
     await Promise.allSettled([...pending]);
     await publishing.catch(() => {});
@@ -380,6 +389,15 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.inference`]: modelInferenceService((input, context) =>
         inference(host, accounts, input, context),
       ),
+      [`${host.pluginId}.worker-transport`]: {
+        ...MODEL_WORKER_TRANSPORT_CONTRACT,
+        methods: {
+          lease: {
+            requiredPermissions: ["yomni.models.generate"],
+            call: (input, context) => workers.lease(input, context),
+          },
+        },
+      },
     },
   };
 };

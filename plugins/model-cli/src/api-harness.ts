@@ -37,6 +37,7 @@ export type ApiCliRoute = Pick<
 > & {
   home: string;
   compatibility?: boolean;
+  subscription?: boolean;
   history?: HandoffFiles;
 };
 
@@ -72,7 +73,7 @@ export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
             const api = dependencies.apiConnection;
             if (!api || api.selection.harness !== id)
               throw new Error(
-                "Choose an API connection and a native harness for this run",
+                "Choose a model connection and a native harness for this run",
               );
             if (
               !dependencies.externalToolsAllowed ||
@@ -95,12 +96,8 @@ export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
               request.signal,
             ]);
             const scope = { ...context, signal };
-            const { lease, endpointIdentity, compatibility } = await leaseApiModel(
-              host,
-              api.selection,
-              adapter,
-              scope,
-            );
+            const { lease, endpointIdentity, compatibility, subscription } =
+              await leaseApiModel(host, api.selection, adapter, scope);
             const history = new HandoffFiles(
               join(host.storagePath, "handoffs"),
               dependencies.executor,
@@ -121,6 +118,7 @@ export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
                   lease,
                   endpointIdentity,
                   compatibility,
+                  subscription,
                   history,
                 },
               );
@@ -159,7 +157,7 @@ async function leaseApiModel(
   const offer = provider?.workerTransport;
   if (
     !selected ||
-    provider?.kind !== "api" ||
+    (provider?.kind !== "api" && provider?.kind !== "account") ||
     !offer ||
     !host.selectService ||
     offer.contract !== MODEL_WORKER_TRANSPORT_CONTRACT.contract ||
@@ -168,7 +166,7 @@ async function leaseApiModel(
     !offer.id.startsWith(provider.owner + ".")
   )
     throw new Error(
-      "The selected API connection does not offer a native model endpoint",
+      "The selected model connection does not offer a native model endpoint",
     );
   const transport = await host.selectService(
     "workerTransport",
@@ -179,16 +177,23 @@ async function leaseApiModel(
     scope,
   );
   const protocol = apiHarnessProtocols[adapter];
+  const subscription = provider.kind === "account";
+  const accountRoute =
+    selected.profile.workerRoutes?.[selection.model]?.[protocol];
+  if (subscription && !accountRoute)
+    throw new Error(
+      "The selected subscription model does not support this engine",
+    );
   const endpoint =
     selected.profile.protocol !== protocol
       ? selected.profile.modelConfigurations?.[selection.model]
           ?.protocolEndpoints?.[protocol]
       : undefined;
   const efforts: readonly string[] = directReasoningEfforts[adapter];
-  if (
-    (selected.profile.protocol === protocol || endpoint) &&
-    !efforts.includes(selection.reasoningEffort)
-  )
+  const direct = subscription
+    ? accountRoute === "direct"
+    : selected.profile.protocol === protocol || Boolean(endpoint);
+  if (direct && !efforts.includes(selection.reasoningEffort))
     throw new Error(
       "Choose a reasoning level supported by this native API route",
     );
@@ -205,11 +210,18 @@ async function leaseApiModel(
   )) as ModelWorkerTransportLease;
   return {
     lease,
-    compatibility: !endpoint && selected.profile.protocol !== protocol,
+    compatibility: !direct,
+    subscription,
     endpointIdentity: JSON.stringify([
       provider.owner,
-      endpoint?.baseUrl ?? selected.profile.baseUrl,
-      endpoint ? protocol : selected.profile.protocol,
+      subscription
+        ? selected.profile.id
+        : (endpoint?.baseUrl ?? selected.profile.baseUrl),
+      subscription
+        ? accountRoute
+        : endpoint
+          ? protocol
+          : selected.profile.protocol,
     ]),
   };
 }

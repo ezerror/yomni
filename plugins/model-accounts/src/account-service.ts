@@ -15,6 +15,7 @@ import { PiModelAdapter, type ModelAdapter } from "@yomni/model-transport";
 import { AccountLogin } from "./account-login";
 import { accountCatalogEntry } from "./vendor-account-catalog";
 import { readAccountUsage } from "./account-usage";
+import { accountWorkerRoutes } from "./worker-transport";
 import type { ModelAccountStatus } from "@yomni/contracts";
 import type {
   CatalogModel,
@@ -241,6 +242,9 @@ export class AccountService {
       hasApiKey: false,
       defaultModel: selected[0] ?? "",
       models: selected,
+      workerRoutes: Object.fromEntries(
+        models.map((model) => [model.id, accountWorkerRoutes(account.vendorId, model.api)]),
+      ),
       availableModels: models.map((model) => model.id),
       modelBudgets: Object.fromEntries(
         models.map((model) => [
@@ -277,17 +281,13 @@ export class AccountService {
     reasoning: ReasoningEffort,
     signal?: AbortSignal,
   ): Promise<ModelAdapter> {
-    const account = (await this.store.list()).find(
-      (item) => item.id === accountId && item.connected && item.enabled,
-    );
-    if (!account || !account.selectedModelIds.includes(modelId))
-      throw new Error("The account model is unavailable");
-    const accountSignal = this.inferenceSignal(account.id);
+    const accountSignal = this.inferenceSignal(accountId);
     const active = AbortSignal.any([
       this.signal,
       accountSignal,
       ...(signal ? [signal] : []),
     ]);
+    const { account } = await this.workerModel(accountId, modelId, active);
     active.throwIfAborted();
     await this.initialize();
     const models = this.collection(account);
@@ -309,6 +309,26 @@ export class AccountService {
       },
     };
   }
+  async workerModel(accountId: string, modelId: string, signal: AbortSignal) {
+    const account = (await this.store.list()).find(
+      (item) => item.id === accountId && item.connected && item.enabled,
+    );
+    const model = account?.models.find((item) => item.id === modelId);
+    signal.throwIfAborted();
+    if (!account || !model || !account.selectedModelIds.includes(modelId))
+      throw new Error("The account model is unavailable");
+    return { account, model };
+  }
+  async chatgptAccess(accountId: string, modelId: string, signal: AbortSignal) {
+    const { account, model } = await this.workerModel(accountId, modelId, signal);
+    if (accountWorkerRoutes(account.vendorId, model.api)["openai-responses"] !== "direct")
+      return undefined;
+    await this.initialize();
+    signal.throwIfAborted();
+    const result = await this.collection(account).getAuth(account.vendorId, { signal });
+    signal.throwIfAborted();
+    return result?.source === "OAuth" ? result.auth.apiKey : undefined;
+  }
   inferenceSignal(accountId: string): AbortSignal {
     this.signal.throwIfAborted();
     if (this.closed) throw new Error("Account owner is closed");
@@ -327,6 +347,7 @@ export class AccountService {
     this.login?.cancelAccount(accountId);
     this.revoke(accountId);
     await this.store.remove(accountId);
+    this.revoke(accountId);
   }
   async usage(accountId: string, refresh = false): Promise<ModelAccountStatus> {
     this.signal.throwIfAborted();
@@ -449,7 +470,9 @@ export class AccountService {
     enabled: boolean,
   ): Promise<VendorAccount> {
     if (!enabled) this.revoke(accountId);
-    return this.store.update(accountId, { enabled });
+    const result = await this.store.update(accountId, { enabled });
+    if (!enabled) this.revoke(accountId);
+    return result;
   }
   async rename(accountId: string, label: string): Promise<VendorAccount> {
     return this.store.update(accountId, { label });

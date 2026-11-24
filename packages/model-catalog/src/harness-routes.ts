@@ -10,6 +10,10 @@ export function harnessRoute(
   model: string,
   harness: AgentHarnessOption,
 ) {
+  if (harness.protocol && profile.connection?.kind === "account")
+    return harness.protocol === "openai-chat"
+      ? undefined
+      : profile.workerRoutes?.[model]?.[harness.protocol];
   const configuration = profile.modelConfigurations?.[model];
   if (
     !harness.protocol ||
@@ -31,6 +35,7 @@ export function modelHarnesses(
     if (harness.protocol && profile.modelCatalog?.[model]?.tools === false)
       return [];
     const mode = harnessRoute(profile, model, harness);
+    if (!mode) return [];
     if (mode === "compatible" && disabled?.includes(harness.id)) return [];
     if (
       mode === "direct" &&

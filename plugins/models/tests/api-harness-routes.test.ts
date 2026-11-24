@@ -87,6 +87,28 @@ it("accepts the full set of provider protocols and explicit native worker capabi
   ).toEqual(value);
 });
 
+it("offers subscription engines only for routes published for that model", () => {
+  const profile: ModelProfile = {
+    ...connection("openai-chat"),
+    connection: { kind: "account", accountId: "signed-in-account" },
+    workerRoutes: {
+      one: { "openai-responses": "direct", "anthropic-messages": "compatible" },
+    },
+  };
+  expect(
+    modelHarnesses(profile, "one").map(({ name, mode }) => [name, mode]),
+  ).toEqual([
+    ["Yomni", "direct"],
+    ["Claude Code", "compatible"],
+    ["Codex", "direct"],
+    ["Pi", "direct"],
+  ]);
+  expect(modelHarnesses(profile, "two").map(({ name }) => name)).toEqual([
+    "Yomni",
+    "Pi",
+  ]);
+});
+
 it("uses the native effort intersection only on direct routes", () => {
   const profile: ModelProfile = {
     ...connection("anthropic-messages"),

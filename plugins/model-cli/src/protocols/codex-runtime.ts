@@ -38,7 +38,7 @@ export class CodexRuntime implements AgentRuntime {
     private readonly executionMode: StartRunInput["executionMode"] = "default",
   ) {}
   private requestError(detail: string, prefix = ""): Error {
-    if (this.ports.apiRoute?.compatibility) {
+    if (this.ports.apiRoute?.compatibility || this.ports.apiRoute?.subscription) {
       const code = MODEL_CONNECTION_ERRORS.find((value) => detail.includes(value));
       return new Error(code ?? "MODEL_CONNECTION_UNAVAILABLE");
     }
@@ -96,7 +96,7 @@ export class CodexRuntime implements AgentRuntime {
         approvalPolicy: approvalMode === "full" ? "never" : "on-request",
         approvalsReviewer: "user",
         developerInstructions: this.ports.apiRoute
-          ? "Use the selected third-party model endpoint for this conversation. Only use the tools declared for this turn."
+          ? "Use the selected model endpoint for this conversation. Only use the tools declared for this turn."
           : "For requested image generation or editing, use Codex's built-in image generation capability with the current CLI account. Do not switch to an API-key script or another provider unless the user explicitly requests that. Never automatically retry image generation after a failure or uncertain completion. Yomni saves completed image results in its user-data output directory and displays them in chat. Do not repeat the prompt, completion status, save location, or action buttons beneath generated images. Display existing or locally transformed pictures using Markdown image syntax with their actual path. Keep failure explanations to one short sentence. Reference images supplied as localImage are user-selected editing inputs. Follow the user's instructions and normal CLI approval and sandbox policy.",
         sandbox:
           approvalMode === "full" ? "danger-full-access" : "workspace-write",

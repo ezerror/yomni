@@ -64,15 +64,13 @@ export class ModelsOwner {
       )
         return profile;
       let workerProtocols: ModelProviderPublication["workerProtocols"];
-      if (!profile.connection || profile.connection.kind === "api") {
-        try {
-          workerProtocols = this.providers.resolve(
-            profile,
-            localIds.has(profile.id),
-          ).workerProtocols;
-        } catch {
-          // Saved profiles stay editable while their provider is offline or ambiguous.
-        }
+      try {
+        workerProtocols = this.providers.resolve(
+          profile,
+          localIds.has(profile.id),
+        ).workerProtocols;
+      } catch {
+        // Saved profiles stay editable while their provider is offline or ambiguous.
       }
       return {
         ...profile,

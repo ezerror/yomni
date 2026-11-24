@@ -63,9 +63,17 @@ export interface ModelRuntimeBudget {
   readonly maxOutputTokens?: number;
 }
 
+export type ModelWorkerRoutes = Readonly<
+  Partial<
+    Record<"openai-responses" | "anthropic-messages", "direct" | "compatible">
+  >
+>;
+
 export interface ModelProfile {
   /** Available harnesses. Metadata only; runtime authority is resolved per run. */
   readonly harnesses?: readonly AgentHarnessOption[];
+  /** Provider-owned per-model endpoints. An absent entry offers no worker route. */
+  readonly workerRoutes?: Readonly<Record<string, ModelWorkerRoutes>>;
   /** Optional durable binding; a provider need not be running to edit configuration. */
   readonly runtimeProvider?: ModelProviderKey;
   /** Defaults to chat when the caller does not select another purpose. */

@@ -108,6 +108,16 @@ export const publicProfile = saveProfile
     hasApiKey: z.boolean(),
     updatedAt: z.string().datetime(),
     modelCatalog: z.record(catalogModel).optional(),
+    workerRoutes: z
+      .record(
+        z
+          .object({
+            "openai-responses": z.enum(["direct", "compatible"]).optional(),
+            "anthropic-messages": z.enum(["direct", "compatible"]).optional(),
+          })
+          .strict(),
+      )
+      .optional(),
     connection: z
       .discriminatedUnion("kind", [
         z.object({ kind: z.literal("api"), protocol }).strict(),

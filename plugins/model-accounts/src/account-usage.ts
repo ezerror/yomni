@@ -22,6 +22,9 @@ function claims(token: unknown) {
     return {};
   }
 }
+export function chatgptAccountId(token: unknown): string | undefined {
+  return text(record(claims(token)["https://api.openai.com/auth"]).chatgpt_account_id);
+}
 /** Read only allowlisted public identity fields, never forward the credential or JWT. */
 export function accountIdentity(
   credential: unknown,
@@ -66,8 +69,7 @@ export async function readAccountUsage(
     Accept: "application/json",
   };
   if (openai) {
-    const auth = record(claims(value.access)["https://api.openai.com/auth"]);
-    const accountId = text(value.accountId) ?? text(auth.chatgpt_account_id);
+    const accountId = text(value.accountId) ?? chatgptAccountId(value.access);
     if (accountId) headers["ChatGPT-Account-Id"] = accountId;
   } else headers["anthropic-beta"] = "oauth-2025-04-20";
   try {
