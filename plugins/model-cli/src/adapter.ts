@@ -46,6 +46,7 @@ export interface RuntimePorts {
 export interface ConnectionAdapter {
   descriptor: ConnectionAdapterDescriptor;
   inspect(connection: AgentConnection): Promise<ConnectionInspection>;
+  fastModels?(executable: string): Promise<readonly string[]>;
   runtime(
     connection: AgentConnection,
     input: StartRunInput,

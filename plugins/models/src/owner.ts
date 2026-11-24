@@ -16,6 +16,7 @@ import {
   modelLabel,
   modelDefaultEffort,
   modelHarnesses,
+  modelSupportsFastMode,
   harnessEfforts,
 } from "@yomni/model-catalog";
 import { ModelCatalog } from "./catalog";
@@ -194,9 +195,16 @@ export class ModelsOwner {
           catalog.models,
         )
       : profile;
+    const selectionProfile = routes
+      ? { ...resolved, harnesses: routes }
+      : resolved;
     if (
       selection.fastMode !== undefined &&
-      !resolved.modelConfigurations?.[selection.model]?.supportsFastMode
+      !modelSupportsFastMode(
+        selectionProfile,
+        selection.model,
+        selection.harness,
+      )
     )
       throw new Error("Fast mode is unavailable for this model");
     if (resolved.connection?.kind === "agent") {
@@ -212,7 +220,7 @@ export class ModelsOwner {
         throw new Error("CLI reasoning requires a CLI model provider");
       if (
         !harnessEfforts(
-          routes ? { ...resolved, harnesses: routes } : resolved,
+          selectionProfile,
           selection.model,
           selection.harness,
         ).includes(selection.reasoningEffort)

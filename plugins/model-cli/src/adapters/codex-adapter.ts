@@ -7,10 +7,56 @@ import type {
   StartRunInput,
 } from "@yomni/contracts";
 import { REASONING_EFFORTS, codexAccountStatus } from "@yomni/model-catalog";
+import type { ReasoningEffort } from "@yomni/contracts/model-profiles";
 import { CodexRpc, type AgentRpc } from "./codex-rpc";
 import { CodexRuntime } from "../protocols/codex-runtime";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";
 import type { ApiCliRoute } from "../api-harness";
+
+interface CodexModelListItem {
+  model: string;
+  displayName: string;
+  inputModalities?: string[];
+  serviceTiers?: { id: string }[];
+  additionalSpeedTiers?: string[];
+  supportedReasoningEfforts?: { reasoningEffort: string }[];
+}
+
+async function readModels(rpc: AgentRpc) {
+  const models: ConnectionInspection["models"][number][] = [];
+  let cursor: string | null = null;
+  do {
+    const page: { data?: CodexModelListItem[]; nextCursor?: string | null } =
+      await rpc.request("model/list", {
+        cursor,
+        limit: 100,
+        includeHidden: false,
+      });
+    for (const item of page.data ?? []) {
+      const reasoning = item.supportedReasoningEfforts ?? [];
+      models.push({
+        id: item.model,
+        name: item.displayName,
+        images: item.inputModalities?.includes("image") === true,
+        supportsFastMode:
+          item.serviceTiers?.some((tier) => tier.id === "priority") === true ||
+          item.additionalSpeedTiers?.includes("fast") === true,
+        reasoningOptions: reasoning.map(({ reasoningEffort }) => ({
+          id: reasoningEffort,
+          label: reasoningEffort,
+        })),
+        reasoningEfforts: reasoning
+          .map(({ reasoningEffort }) => reasoningEffort)
+          .filter((value): value is ReasoningEffort =>
+            REASONING_EFFORTS.includes(value as never),
+          ),
+      });
+    }
+    cursor = page.nextCursor ?? null;
+  } while (cursor && models.length < 1000);
+  return models;
+}
+
 export class CodexAdapter implements ConnectionAdapter {
   readonly descriptor = {
     id: "codex",
@@ -30,6 +76,11 @@ export class CodexAdapter implements ConnectionAdapter {
     string,
     { rpc: AgentRpc; loginId: string; timer: ReturnType<typeof setTimeout> }
   >();
+  private fastCatalog?: {
+    executable: string;
+    expires: number;
+    models: Promise<readonly string[]>;
+  };
   constructor(
     private readonly root: string,
     private readonly openUrl: (url: string) => Promise<void>,
@@ -60,43 +111,44 @@ export class CodexAdapter implements ConnectionAdapter {
       ? this.transport(connection, home, cwd)
       : this.transport(connection, home);
   }
+  fastModels(executable: string): Promise<readonly string[]> {
+    const previous = this.fastCatalog;
+    if (previous?.executable === executable && previous.expires > Date.now())
+      return previous.models;
+    const catalog = {
+      executable,
+      expires: Date.now() + 5 * 60_000,
+      models: this.readFastModels(executable).catch(() => {
+        catalog.expires = Date.now() + 15_000;
+        return [];
+      }),
+    };
+    this.fastCatalog = catalog;
+    return catalog.models;
+  }
+  private async readFastModels(executable: string): Promise<readonly string[]> {
+    const home = join(this.root, "harness-catalog");
+    await mkdir(home, { recursive: true });
+    const rpc = new CodexRpc(executable, home);
+    const deadline = setTimeout(() => rpc.close(), 3500);
+    try {
+      await rpc.initialize();
+      return (await readModels(rpc))
+        .filter((model) => model.supportsFastMode)
+        .map((model) => model.id);
+    } finally {
+      clearTimeout(deadline);
+      rpc.close();
+      await rpc.waitForExit();
+    }
+  }
   async inspect(connection: AgentConnection): Promise<ConnectionInspection> {
     const rpc = await this.connect(connection);
     try {
       const account = await rpc.request("account/read", {
         refreshToken: false,
       });
-      const models: ConnectionInspection["models"][number][] = [];
-      let cursor: string | null = null;
-      do {
-        const page: { data: any[]; nextCursor?: string | null } =
-          await rpc.request("model/list", {
-            cursor,
-            limit: 100,
-            includeHidden: false,
-          });
-        for (const item of page.data ?? [])
-          models.push({
-            id: item.model,
-            name: item.displayName,
-            images: item.inputModalities?.includes("image") === true,
-            supportsFastMode: Array.isArray(item.serviceTiers)
-              ? item.serviceTiers.some(
-                  (tier: { id: string }) => tier.id === "priority",
-                )
-              : item.additionalSpeedTiers?.includes("fast") === true,
-            reasoningOptions: (item.supportedReasoningEfforts ?? []).map(
-              (r: { reasoningEffort: string; description?: string }) => ({
-                id: r.reasoningEffort,
-                label: r.reasoningEffort,
-              }),
-            ),
-            reasoningEfforts: (item.supportedReasoningEfforts ?? [])
-              .map((r: { reasoningEffort: string }) => r.reasoningEffort)
-              .filter((r: string) => REASONING_EFFORTS.includes(r as never)),
-          });
-        cursor = page.nextCursor ?? null;
-      } while (cursor && models.length < 1000);
+      const models = await readModels(rpc);
       const result: ConnectionInspection = {
         status: codexAccountStatus(account, await rpc.request("account/rateLimits/read", {}).catch(() => undefined)),
         connected: true,

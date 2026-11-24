@@ -2,6 +2,7 @@ import { useComposerServices } from "../../services";
 import {
   modelLabel,
   modelHarnesses,
+  modelSupportsFastMode,
   harnessEfforts,
   harnessDefaultEffort,
   modelPickerCapabilities,
@@ -61,6 +62,14 @@ export function ModelMenu({
     nativeModel,
   );
   const nativeOptions = currentCapabilities.nativeOptions ?? [];
+  const hasFastMode = isCli
+    ? currentCapabilities.fastMode
+    : profile?.connection?.kind === "account" &&
+      modelSupportsFastMode(
+        profile,
+        selection.model,
+        selection.harness ?? initialHarness,
+      );
   const efforts = harnessEfforts(profile, selection.model, selection.harness);
   const reasoningOptions = !currentCapabilities.reasoning
     ? []
@@ -148,15 +157,20 @@ export function ModelMenu({
               onChange({
                 ...selection,
                 harness: harness || undefined,
+                fastMode: modelSupportsFastMode(
+                  profile,
+                  selection.model,
+                  harness,
+                )
+                  ? selection.fastMode
+                  : undefined,
                 reasoningEffort: available.includes(selection.reasoningEffort)
                   ? selection.reasoningEffort
                   : harnessDefaultEffort(profile, selection.model, harness),
               });
             }
       }
-      fastMode={
-        currentCapabilities.fastMode ? (selection.fastMode ?? false) : undefined
-      }
+      fastMode={hasFastMode ? (selection.fastMode ?? false) : undefined}
       onFastModeChange={(fastMode) => onChange({ ...selection, fastMode })}
       reasoningOptions={reasoningOptions}
       defaultReasoningValue={
@@ -200,8 +214,9 @@ export function ModelMenu({
               [`${next.profile.id}/${next.model}`]: info,
             }));
           }
-          const nextHarness = modelHarnesses(next.profile, next.model)
-            .find((item) => item.id === selection.harness)?.id;
+          const nextHarness = modelHarnesses(next.profile, next.model).find(
+            (item) => item.id === selection.harness,
+          )?.id;
           onChange({
             ...(nextHarness ? { harness: nextHarness } : {}),
             profileId: next.profile.id,

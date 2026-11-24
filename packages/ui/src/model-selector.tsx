@@ -590,17 +590,18 @@ export function ModelSelector({
                     ))}
                   <div className="yomni-picker-adjustments">
                     {hasFast && (
-                      <Button
-                        size="icon"
-                        variant="quiet"
-                        disabled={disabled || busy}
-                        aria-label={zh ? "快速模式" : "Fast mode"}
-                        title={zh ? "快速模式" : "Fast mode"}
-                        aria-pressed={!!fastMode}
-                        onClick={() => onFastModeChange?.(!fastMode)}
-                      >
-                        <Zap size={14} />
-                      </Button>
+                      <Tooltip content={zh ? "快速模式" : "Fast mode"}>
+                        <Button
+                          size="icon"
+                          variant="quiet"
+                          disabled={disabled || busy}
+                          aria-label={zh ? "快速模式" : "Fast mode"}
+                          aria-pressed={!!fastMode}
+                          onClick={() => onFastModeChange?.(!fastMode)}
+                        >
+                          <Zap size={14} />
+                        </Button>
+                      </Tooltip>
                     )}
                     {canReason &&
                       (canAdjust ? (

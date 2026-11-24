@@ -465,6 +465,9 @@ export class ModelCliOwner {
   harnessExecutable(adapter: ApiHarnessId) {
     return this.connections.harnessExecutable(adapter);
   }
+  harnessFastModels(adapter: ApiHarnessId, executable: string) {
+    return this.connections.fastModels(adapter, executable);
+  }
   async *runSelected(
     input: ModelCliRunInput,
     context: ServiceCallContext,

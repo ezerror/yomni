@@ -77,6 +77,9 @@ export class ConnectionService {
     if (!adapter) throw new Error("Unsupported connection adapter");
     return adapter;
   }
+  fastModels(adapter: ApiHarnessId, executable: string) {
+    return this.adapter(adapter).fastModels?.(executable);
+  }
   save(input: AgentConnectionInput) {
     const { capabilities } = this.adapter(input.adapterId).descriptor;
     if (input.authentication === "isolated-cli" && !capabilities.isolatedLogin)

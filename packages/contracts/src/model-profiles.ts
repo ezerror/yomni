@@ -159,6 +159,8 @@ export interface AgentHarnessOption {
   /** Wire protocol required by a native worker. Omitted for ModelAdapter consumers. */
   readonly protocol?: ModelProtocol;
   readonly directReasoningEfforts?: readonly ReasoningEffort[];
+  /** Exact model IDs that the runtime reports as supporting the priority tier. */
+  readonly directFastModels?: readonly string[];
 }
 
 export type {

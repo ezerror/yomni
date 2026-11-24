@@ -45,7 +45,7 @@ const sequence = [
   "Pi",
 ];
 const replies = sequence.map(() => "reply-" + randomUUID());
-const model = subscription ? "gpt-5.6-luna" : "roundtrip-model";
+const model = subscription ? "gpt-6-luna" : "roundtrip-model";
 const accountId = "subscription-" + randomUUID();
 const workspaceId = randomUUID();
 const key = subscription
@@ -192,7 +192,9 @@ const server = createServer(async (req, res) => {
     const history = JSON.stringify(messages);
     const wireTools = [
       ...(body.tools ?? []),
-      ...(subscription ? messages.flatMap((message) => message.tools ?? []) : []),
+      ...(subscription
+        ? messages.flatMap((message) => message.tools ?? [])
+        : []),
     ].map((tool) => tool.name ?? tool.function?.name);
     const isTurn = turn >= 0 && history.includes(`YOMNI-ROUND-${turn + 1}`);
     const row = {
@@ -244,6 +246,10 @@ const server = createServer(async (req, res) => {
     } else delta.content = isTurn ? replies[turn] : "Local acceptance";
     if (subscription) {
       assert.equal(body.store, false);
+      if (isTurn && turn === 2) assert.equal(body.service_tier, "priority");
+      else if (isTurn && turn === 6) assert.equal(body.service_tier, "default");
+      else assert.notEqual(body.service_tier, "priority");
+      row.serviceTier = body.service_tier ?? null;
       sendResponses(res, delta.content, delta.tool_calls?.[0].function);
       return;
     }
@@ -306,7 +312,7 @@ if (subscription) {
     models: [
       {
         id: model,
-        name: "GPT-5.6 Luna",
+        name: "GPT-6 Luna",
         api: "openai-codex-responses",
         baseUrl: "https://chatgpt.com/backend-api",
         contextWindow: 272000,
@@ -472,7 +478,27 @@ try {
     await choice.focus();
     await page.keyboard.press("Enter");
     await expect(menu).toBeHidden();
+    if (subscription) {
+      const fast = card.getByRole("button", { name: /^(快速模式|Fast mode)$/ });
+      if (engine === "Codex") {
+        await expect(fast).toHaveAttribute("aria-pressed", "false");
+        await fast.click();
+        await expect(fast).toHaveAttribute("aria-pressed", "true");
+        if (index === 6) {
+          await fast.click();
+          await expect(fast).toHaveAttribute("aria-pressed", "false");
+        } else {
+          const screenshot = "fast-on.png";
+          await page.screenshot({
+            path: join(artifacts, screenshot),
+            animations: "disabled",
+          });
+          report.screenshots.push(screenshot);
+        }
+      } else await expect(fast).toHaveCount(0);
+    }
     await page.keyboard.press("Escape");
+    if (await card.isVisible()) await page.keyboard.press("Escape");
     const editor = page.locator(".composer textarea").last();
     await editor.fill(
       `YOMNI-ROUND-${index + 1} Continue the isolated roundtrip.`,

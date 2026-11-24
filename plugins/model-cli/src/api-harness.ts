@@ -49,13 +49,20 @@ export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
       ...AGENT_HARNESS_CONTRACT,
       methods: {
         describe: {
-          call: async () => ({
-            id,
-            name: adapter === "claude" ? "Claude Code" : "Codex",
-            protocol: apiHarnessProtocols[adapter],
-            directReasoningEfforts: directReasoningEfforts[adapter],
-            available: Boolean(await owner.harnessExecutable(adapter)),
-          }),
+          call: async () => {
+            const executable = await owner.harnessExecutable(adapter);
+            const fastModels = executable
+              ? await owner.harnessFastModels(adapter, executable)
+              : undefined;
+            return {
+              id,
+              name: adapter === "claude" ? "Claude Code" : "Codex",
+              protocol: apiHarnessProtocols[adapter],
+              directReasoningEfforts: directReasoningEfforts[adapter],
+              ...(fastModels?.length ? { directFastModels: fastModels } : {}),
+              available: Boolean(executable),
+            };
+          },
         },
       },
     };
@@ -203,6 +210,9 @@ async function leaseApiModel(
       profileId: selection.profileId,
       model: selection.model,
       reasoningEffort: selection.reasoningEffort,
+      ...(subscription && selection.fastMode !== undefined
+        ? { fastMode: selection.fastMode }
+        : {}),
       lifetime: context.signal,
       protocol: apiHarnessProtocols[adapter],
     },

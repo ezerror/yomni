@@ -1,4 +1,8 @@
-import { modelEfforts, modelDefaultEffort } from "@yomni/model-catalog";
+import {
+  modelEfforts,
+  modelDefaultEffort,
+  modelSupportsFastMode,
+} from "@yomni/model-catalog";
 import {
   preferenceKey,
   readPreference,
@@ -57,7 +61,7 @@ export function reconcileModel(
       ? value.cliReasoning
       : undefined;
   const fastMode =
-    retained && profile.modelConfigurations?.[model]?.supportsFastMode
+    retained && modelSupportsFastMode(profile, model, value.harness)
       ? value.fastMode
       : undefined;
   return retained &&

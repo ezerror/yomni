@@ -24,6 +24,8 @@ export interface ModelWorkerTransportRequest {
   /** The native client's wire format. Omission retains the Chat Completions worker endpoint. */
   readonly protocol?: "anthropic-messages" | "openai-responses";
   readonly reasoningEffort?: import("./model-profiles").ReasoningEffort;
+  /** Explicit user selection for a provider's priority tier. */
+  readonly fastMode?: boolean;
   /** Optional delegated lifetime can only shorten the calling activation's lease. */
   readonly lifetime?: AbortSignal;
 }

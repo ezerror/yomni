@@ -4,7 +4,11 @@ import type {
   ModelProfile,
   ModelProtocol,
 } from "@yomni/contracts/model-profiles";
-import { harnessEfforts, modelHarnesses } from "@yomni/model-catalog";
+import {
+  harnessEfforts,
+  modelHarnesses,
+  modelSupportsFastMode,
+} from "@yomni/model-catalog";
 import { publication, saveProfile } from "../src/schemas";
 
 const harnesses: AgentHarnessOption[] = [
@@ -107,6 +111,26 @@ it("offers subscription engines only for routes published for that model", () =>
     "Yomni",
     "Pi",
   ]);
+});
+
+it("exposes subscription Fast only on a direct route confirmed for that model", () => {
+  const api = connection("openai-chat");
+  const profile: ModelProfile = {
+    ...api,
+    connection: { kind: "account", accountId: "signed-in-account" },
+    harnesses: harnesses.map((harness) =>
+      harness.id === "c" ? { ...harness, directFastModels: ["one"] } : harness,
+    ),
+    workerRoutes: {
+      one: { "openai-responses": "direct", "anthropic-messages": "compatible" },
+      two: { "openai-responses": "direct" },
+    },
+  };
+  expect(modelSupportsFastMode(profile, "one", "c")).toBe(true);
+  expect(modelSupportsFastMode(profile, "one", "a")).toBe(false);
+  expect(modelSupportsFastMode(profile, "one", "b")).toBe(false);
+  expect(modelSupportsFastMode(profile, "two", "c")).toBe(false);
+  expect(modelSupportsFastMode(api, "one", "c")).toBe(false);
 });
 
 it("uses the native effort intersection only on direct routes", () => {

@@ -18,6 +18,11 @@ import {
 } from "@yomni/model-transport/worker-endpoint";
 import { chatgptAccountId } from "./account-usage";
 import type { AccountService } from "./account-service";
+import { z } from "zod";
+
+const accountWorkerRequest = workerRequest.extend({
+  fastMode: z.boolean().optional(),
+});
 
 const projectedApis = new Set([
   "anthropic-messages",
@@ -61,6 +66,7 @@ function projectionProtocol(api: string): ModelProtocol {
 async function sendChatgpt(
   body: Record<string, unknown>,
   access: string | undefined,
+  fastMode: boolean | undefined,
   signal: AbortSignal,
 ): Promise<Response> {
   signal.throwIfAborted();
@@ -81,6 +87,7 @@ async function sendChatgpt(
   const {
     max_output_tokens: _max,
     prompt_cache_retention: _retention,
+    service_tier: _tier,
     ...payload
   } = body;
   const result = await fetch(
@@ -98,6 +105,9 @@ async function sendChatgpt(
       },
       body: JSON.stringify({
         ...payload,
+        ...(fastMode === undefined
+          ? {}
+          : { service_tier: fastMode ? "priority" : "default" }),
         store: false,
         instructions:
           typeof body.instructions === "string" && body.instructions.trim()
@@ -128,7 +138,7 @@ export class AccountWorkerTransport {
 
   async lease(raw: unknown, context: ServiceCallContext) {
     assertServiceCallPermissions(context, ["yomni.models.generate"]);
-    const input = workerRequest.parse(raw);
+    const input = accountWorkerRequest.parse(raw);
     if (!context.ownerSignal || !input.protocol)
       throw new Error(
         "Account worker leases require a calling activation and native protocol",
@@ -187,7 +197,8 @@ export class AccountWorkerTransport {
     ];
     if (
       !route ||
-      route !== profile.workerRoutes?.[input.model]?.[input.protocol]
+      route !== profile.workerRoutes?.[input.model]?.[input.protocol] ||
+      (input.fastMode !== undefined && route !== "direct")
     )
       throw new Error(
         "The subscription model does not offer this engine route",
@@ -213,7 +224,7 @@ export class AccountWorkerTransport {
                   { httpStatus: 401 },
                 );
               }
-              return sendChatgpt(body, access, signal);
+              return sendChatgpt(body, access, input.fastMode, signal);
             },
           }
         : {

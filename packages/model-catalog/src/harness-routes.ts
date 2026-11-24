@@ -67,6 +67,23 @@ export function harnessEfforts(
   );
 }
 
+export function modelSupportsFastMode(
+  profile: ModelProfile | undefined,
+  model: string,
+  harnessId?: string,
+): boolean {
+  if (profile?.connection?.kind !== "account")
+    return profile?.modelConfigurations?.[model]?.supportsFastMode === true;
+  if (!harnessId) return false;
+  const harness = modelHarnesses(profile, model).find(
+    (item) => item.id === harnessId,
+  );
+  return (
+    harness?.mode === "direct" &&
+    harness.directFastModels?.includes(model) === true
+  );
+}
+
 export function harnessDefaultEffort(
   profile: ModelProfile,
   model: string,
