@@ -1,3 +1,4 @@
+import { uiDescriptorSlotId } from "@yomni/contracts";
 import type { PluginUiDescriptor } from "@yomni/contracts";
 
 /** All installed panels participate through the same public launcher metadata. */
@@ -8,7 +9,8 @@ export function defaultPanel(
   return descriptors
     .filter(
       (item) =>
-        item.slot === "yomni.ui.panel" && item.launcher?.defaultRegion === region,
+        uiDescriptorSlotId(item) === "yomni.app-conversations.panels" &&
+        item.launcher?.defaultRegion === region,
     )
     .sort(
       (a, b) =>

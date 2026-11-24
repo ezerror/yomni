@@ -644,7 +644,8 @@ it("guest slot IPC carries expected cancellation as data without changing busine
 
 it("settles late root-slot disposal after its owner is removed and keeps genuine faults rejected", async () => {
   const host = await fixture();
-  const slotCall = vi.fn(async (..._args: unknown[]) => null);
+  const mount = "11111111-1111-4111-8111-111111111111";
+  const slotCall = vi.fn(async (..._args: unknown[]) => ({ id: mount }));
   Object.assign(host.plugins, {
     slotOwner: () =>
       host.runtime.available(host.owner) ? host.owner : undefined,
@@ -652,7 +653,6 @@ it("settles late root-slot disposal after its owner is removed and keeps genuine
   });
   registerPluginUiIpc(host.plugins as never, {} as never);
   const slot = "example.page.slot";
-  const mount = "11111111-1111-4111-8111-111111111111";
   const invoke = (request: unknown) =>
     ipc.handlers.get("plugins:slot-call")!(host.event, {
       slot,
@@ -661,7 +661,7 @@ it("settles late root-slot disposal after its owner is removed and keeps genuine
     });
   expect(
     unwrapHostResult(await invoke({ operation: "mount", slot, context: {} })),
-  ).toBeNull();
+  ).toEqual({ id: mount });
   const lifetime = (slotCall.mock.calls[0]![3] as { signal: AbortSignal })
     .signal;
   const failure = new Error("Unexpected slot failure");
@@ -718,11 +718,12 @@ async function rootSlotFixture() {
     slotCall,
   });
   registerPluginUiIpc(host.plugins as never, {} as never);
-  const invoke = async (request: PluginSlotRequest) =>
+  const invoke = async (request: PluginSlotRequest, sessionId?: string) =>
     unwrapHostResult(
       await ipc.handlers.get("plugins:slot-call")!(host.event, {
         slot,
         locale: "en",
+        ...(sessionId ? { sessionId } : {}),
         request,
       }),
     );
@@ -773,6 +774,30 @@ it("reuses root-slot schemas while validating every request before dispatch", as
   }
 });
 
+it("keeps two conversation scopes of a named slot independently live in the same window", async () => {
+  const f = await rootSlotFixture();
+  const create = (session: string) =>
+    f.invoke(
+      { operation: "mount", slot: f.slot, context: {} },
+      session,
+    ) as Promise<{ id: string }>;
+  const [first, second] = await Promise.all([
+    create("first"),
+    create("second"),
+  ]);
+  await expect(
+    f.invoke({ operation: "snapshot", mount: first.id }, "second"),
+  ).rejects.toThrow("Slot instance unavailable");
+  await expect(
+    f.invoke({ operation: "snapshot", mount: first.id }, "first"),
+  ).resolves.toMatchObject({ diagnostics: [] });
+  await f.invoke({ operation: "dispose", mount: first.id }, "first");
+  await expect(
+    f.invoke({ operation: "snapshot", mount: second.id }, "second"),
+  ).resolves.toMatchObject({ diagnostics: [] });
+  await f.invoke({ operation: "dispose", mount: second.id }, "second");
+});
+
 it("keeps another mount of the same root slot active when one mount is disposed", async () => {
   const f = await rootSlotFixture();
   const first = await f.mount();
@@ -785,7 +810,7 @@ it("keeps another mount of the same root slot active when one mount is disposed"
     await f.invoke({ operation: "snapshot", mount: second.id }),
   ).toMatchObject({ diagnostics: [] });
   await f.invoke({ operation: "dispose", mount: second.id });
-  expect(sourceSignal.aborted).toBe(false);
+  expect(sourceSignal.aborted).toBe(true);
   f.host.sender.emit(
     "did-start-navigation",
     {},
@@ -879,9 +904,9 @@ it("settles a late guest slot request after an actual panel suspension without i
   });
   expect(f.slotCall).not.toHaveBeenCalled();
   // Other guest handlers retain their existing direct rejection behavior.
-  expect(() => ipc.handlers.get("yomni.service.call")!(f.host.event, {})).toThrow(
-    expect.objectContaining({ code: "CANCELLED" }),
-  );
+  expect(() =>
+    ipc.handlers.get("yomni.service.call")!(f.host.event, {}),
+  ).toThrow(expect.objectContaining({ code: "CANCELLED" }));
   vi.spyOn(f.service, "assertGuestActive").mockImplementationOnce(() => {
     throw new Error("Unexpected guard failure");
   });

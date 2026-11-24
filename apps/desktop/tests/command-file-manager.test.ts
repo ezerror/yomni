@@ -1,3 +1,4 @@
+import { namedUiOwner } from "./fixtures/named-ui-owner";
 import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
 import { FileCommandService } from "../src/main/plugins/files/file-command-service";
 import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
@@ -23,6 +24,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
     await files.initialize();
     files.register(runtime);
     registerFileNavigation(runtime);
+    runtime.add(namedUiOwner("conversation-views"));
     runtime.add(builtOwnerSource("file-manager"));
     const declaration = {
       id: "example.review.inspect",
@@ -63,10 +65,17 @@ it("preserves file-manager resource previews but never reapplies them to a cross
         }),
       }),
     });
-    await runtime.reconcile(new Set(["yomni.file-manager", "example.review"]));
+    await runtime.reconcile(
+      new Set([
+        "yomni.app-conversations",
+        "yomni.file-manager",
+        "example.review",
+      ]),
+    );
     expect(
       runtime.list().map((row) => ({ state: row.state, error: row.error })),
     ).toEqual([
+      expect.objectContaining({ state: "active" }),
       expect.objectContaining({ state: "active" }),
       expect.objectContaining({ state: "active" }),
     ]);

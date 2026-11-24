@@ -989,9 +989,8 @@ const plugin = definePlugin<DomainPluginContext>((yomni) => {
       },
     });
   }
-  yomni.ui.register({
+  yomni.ui.renderer({
     id: "yomni.file-manager.panel",
-    slot: "yomni.ui.panel",
     scope: "project",
     commands: [
       ...ids

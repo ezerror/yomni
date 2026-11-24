@@ -37,7 +37,7 @@ Node 模型工具须一并复制完整示例中的 `contributions:["services"]`�
 }
 ```
 
-commands 的条目是对象，不是字符串。服务 alias 放在清单根部 consumes；权限放 permissions；二者不能互相代替。UI 的 extensions、静态声明和运行时贡献也不能互相代替。
+commands 的条目是对象，不是字符串。服务 alias 放在清单根部 consumes；权限放 permissions；二者不能互相代替。界面写在 declarations.consumes.slots；Node 渲染器按贡献 ID 绑定，纯前端面板由加载器绑定。
 
 ## 拿到完整示例
 

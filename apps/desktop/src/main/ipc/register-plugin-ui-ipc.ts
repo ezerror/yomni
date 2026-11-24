@@ -2,7 +2,11 @@ import { withNativeWindow } from "../platform/native-window-context";
 import { hostIpcResult } from "./host-ipc-result";
 import type { SandboxDocuments } from "../plugin-surfaces/sandbox-documents";
 import type { HostPanelReply } from "../../shared/host-panel-transport";
-import { isPublicCommand, publicCommandOperation } from "@yomni/contracts";
+import {
+  isPublicCommand,
+  publicCommandOperation,
+  uiDescriptorSlotId,
+} from "@yomni/contracts";
 import {
   HostPanelTerminal,
   HostPanelTerminals,
@@ -233,14 +237,28 @@ export function registerPluginUiIpc(
   const toolSlots = new ToolSlotService(plugins, executor);
   const windowSlots = new Map<
     string,
-    { scope: string; controller: AbortController }
+    {
+      scope: string;
+      controller: AbortController;
+      mounts: Set<string>;
+      pending: number;
+    }
   >();
   const slotWindows = new WeakSet<Electron.WebContents>();
   const slotCall = async (event: Electron.IpcMainInvokeEvent, raw: unknown) => {
     hostOnly(event);
     const value = slotCallSchema.parse(raw);
-    const key = `window:${event.sender.id}:${value.slot}`;
-    const scope = JSON.stringify([value.projectId, value.sessionId]);
+    if (
+      value.request.operation === "mount" &&
+      value.request.slot !== value.slot
+    )
+      throw new Error("Plugin UI slot mismatch");
+    const scope = JSON.stringify([
+      value.slot,
+      value.projectId,
+      value.sessionId,
+    ]);
+    const key = `window:${event.sender.id}:${scope}`;
     const owner = plugins.slotOwner(value.slot);
     if (!owner) {
       if (value.request.operation === "dispose") {
@@ -254,9 +272,13 @@ export function registerPluginUiIpc(
       throw new ServiceError("UNAVAILABLE", "Plugin UI slot unavailable");
     }
     let binding = windowSlots.get(key);
-    if (value.request.operation === "mount" && binding?.scope !== scope) {
-      binding?.controller.abort();
-      binding = { scope, controller: new AbortController() };
+    if (value.request.operation === "mount" && !binding) {
+      binding = {
+        scope,
+        controller: new AbortController(),
+        mounts: new Set(),
+        pending: 0,
+      };
       windowSlots.set(key, binding);
     }
     if (!binding || binding.scope !== scope) {
@@ -281,29 +303,50 @@ export function registerPluginUiIpc(
         },
       );
     }
-    if (
-      value.request.operation === "mount" &&
-      value.request.slot !== value.slot
-    )
-      throw new Error("Plugin UI slot mismatch");
-    return withNativeWindow(BrowserWindow.fromWebContents(event.sender)!, () =>
-      plugins.slotCall(
-        key,
-        owner,
-        value.request,
-        {
-          ...(value.projectId ? { projectId: value.projectId } : {}),
-          sessionId: value.sessionId ?? "",
-          runId: "",
-          signal: binding.controller.signal,
-        },
-        {
-          id: value.slot,
-          sessionId: value.sessionId ?? "",
-          locale: value.locale,
-        },
-      ),
-    );
+    const lease = binding;
+    ++lease.pending;
+    try {
+      const result = await withNativeWindow(
+        BrowserWindow.fromWebContents(event.sender)!,
+        () =>
+          plugins.slotCall(
+            key,
+            owner,
+            value.request,
+            {
+              ...(value.projectId ? { projectId: value.projectId } : {}),
+              sessionId: value.sessionId ?? "",
+              runId: "",
+              signal: binding.controller.signal,
+            },
+            {
+              id: value.slot,
+              sessionId: value.sessionId ?? "",
+              locale: value.locale,
+            },
+          ),
+      );
+      if (
+        value.request.operation === "mount" &&
+        typeof result === "object" &&
+        result &&
+        "id" in result &&
+        typeof result.id === "string"
+      )
+        lease.mounts.add(result.id);
+      if (value.request.operation === "dispose")
+        lease.mounts.delete(value.request.mount);
+      return result;
+    } finally {
+      if (
+        !--lease.pending &&
+        !lease.mounts.size &&
+        windowSlots.get(key) === lease
+      ) {
+        lease.controller.abort();
+        windowSlots.delete(key);
+      }
+    }
   };
   ipcMain.handle("plugins:slot-call", (event, raw: unknown) =>
     hostIpcResult(() => slotCall(event, raw)),
@@ -535,6 +578,7 @@ export function registerPluginUiIpc(
     return {
       token,
       slot: descriptor.slot === "yomni.ui.workbench" ? "workbench" : "panel",
+      slotId: uiDescriptorSlotId(descriptor),
       ...(projectId && projectId !== "independent" ? { projectId } : {}),
       workspacePath,
       view,

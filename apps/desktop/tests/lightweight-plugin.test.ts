@@ -18,6 +18,28 @@ const declaration = {
   lightweight: { frontend: "main" },
   frontends: { main: { root: "ui", entry: "index.html" } },
 };
+it("reads a named panel renderer from the frontend-only manifest", async () => {
+  const id = "example.small.files";
+  const manifest = parsePluginManifest({
+    ...declaration,
+    declarations: {
+      consumes: {
+        slots: [
+          {
+            id,
+            target: { slot: "yomni.app-conversations.panels", version: 1 },
+            content: { renderer: id },
+          },
+        ],
+      },
+    },
+  });
+  expect(manifest.extensions).not.toContain("yomni.ui.panel");
+  const activated = await lightweightModule(manifest).activate({} as never);
+  expect(activated?.renderers).toMatchObject([{ id, frontend: "main" }]);
+  expect(activated?.ui).toBeUndefined();
+});
+
 it("registers a frontend-only panel without evaluating backend code", async () => {
   const manifest = parsePluginManifest(declaration);
   expect(manifest.main).toBe("");

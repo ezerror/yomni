@@ -3,13 +3,13 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localizeMetadata } from "@yomni/contracts";
-import { usePluginUi, useUiPosition } from "@yomni/ui-runtime";
+import { usePluginUi, useUiSlotDirectory } from "@yomni/ui-runtime";
 
 export function usePluginComposerModes() {
   const platform = useApplicationPlatform();
   const { projectId, sessionId, revisions } = usePluginUi();
   const { i18n } = useTranslation();
-  const modes = useUiPosition("yomni.conversation.before-composer").filter(
+  const modes = useUiSlotDirectory("yomni.composer.before-input").filter(
     (item) => item.composerMode && (sessionId || item.scope === "project"),
   );
   const [enabled, setEnabled] = useState<Record<string, boolean>>({});

@@ -93,13 +93,14 @@ export interface AgentToolView {
   readonly provider?: string;
   readonly invokeError?: string;
 }
-export const AGENT_TOOL_PRESENTATION_SLOTS = ["approval", "result"].map(
-  (phase) => ({
-    id: `yomni.agent-tools.ui.tool.${phase}`,
-    version: 1,
-    kind: { id: "yomni.ui.tool.presentation", version: 1 },
-  }),
-);
+export const AGENT_TOOL_PRESENTATION_SLOTS = (
+  ["approval", "result"] as const
+).map((phase) => ({
+  id: `yomni.agent-tools.ui.tool.${phase}`,
+  version: 1,
+  kind: { id: "yomni.ui.tool.presentation", version: 1 },
+  presentation: `tool.${phase}` as const,
+}));
 
 export interface AgentToolsPresentation {
   readonly provider?: string;

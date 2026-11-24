@@ -1,3 +1,4 @@
+import { legacyUiPosition } from "@yomni/contracts";
 import type {
   PluginKindDefinition,
   PluginSlotDefinition,
@@ -13,6 +14,11 @@ export interface SlotMatch {
   owner: string;
   contribution: PluginSlotContribution;
   generation: number;
+  /** Only UiRegistry can attach an admitted executable presenter. */
+  presentation?: {
+    role: import("@yomni/contracts").PluginUiDescriptor["slot"];
+    legacy: boolean;
+  };
 }
 /** Registration and matching only. Presentation and command interpretation stay outside. */
 export class SlotRegistry {
@@ -46,17 +52,78 @@ export class SlotRegistry {
   owner(slot: string): string | undefined {
     return this.definitions.get(slot)?.owner;
   }
+  watchRenderer(
+    target: { slot: string; version: number },
+    bind: (
+      role: import("@yomni/contracts").PluginUiDescriptor["slot"],
+    ) => () => void,
+  ) {
+    let current: PluginSlotDefinition | undefined;
+    let currentRole:
+      | import("@yomni/contracts").PluginUiDescriptor["slot"]
+      | undefined;
+    let remove: (() => void) | undefined;
+    const refresh = () => {
+      const next = this.definitions.get(target.slot)?.definition;
+      const kind =
+        next?.version === target.version
+          ? this.kinds.resolve(next.kind)
+          : undefined;
+      const role =
+        next && kind
+          ? next.presentation
+            ? (`yomni.${next.presentation}` as const)
+            : kind.ancestors.has("yomni.ui.renderer@1")
+              ? "yomni.ui.inline"
+              : undefined
+          : undefined;
+      if (current === next && currentRole === role) return;
+      current = next;
+      currentRole = role;
+      const release = remove;
+      remove = undefined;
+      release?.();
+      if (role) remove = bind(role);
+    };
+    refresh();
+    const stop = this.subscribe(() => {
+      // A renderer rejected on a later provider installation cannot break that provider's registration.
+      try {
+        refresh();
+      } catch (error) {
+        console.warn("[plugins:slot-renderer]", target.slot, error);
+      }
+    });
+    return () => {
+      stop();
+      remove?.();
+    };
+  }
   private contributionSlot(slot: string): string {
     return this.definitions.has(slot)
       ? slot
       : (this.contributionAliases.get(slot) ?? slot);
+  }
+  private acceptsContent(
+    item: SlotMatch,
+    kind: NonNullable<ReturnType<KindRegistry["resolve"]>>,
+  ) {
+    if (!item.presentation) return kind.content(item.contribution.content);
+    if (kind.ancestors.has("yomni.ui.descriptor@1"))
+      return kind.content({ descriptor: item.contribution.content.descriptor });
+    if (kind.ancestors.has("yomni.ui.renderer@1"))
+      return kind.content(item.contribution.content);
+    // A UI slot can host both ordinary component records and explicitly bound portable renderers.
+    return !!this.kinds
+      .resolve({ id: "yomni.ui.renderer", version: 1 })
+      ?.content(item.contribution.content);
   }
   register(
     owner: string,
     kinds: readonly PluginKindDefinition[],
     slots: readonly PluginSlotDefinition[],
     contributions: readonly PluginSlotContribution[],
-    projection = false,
+    presentation?: SlotMatch["presentation"],
   ): () => void {
     if (owner === "yomni.host" || owner.startsWith("yomni.host."))
       throw new Error("Host namespace is reserved");
@@ -90,7 +157,7 @@ export class SlotRegistry {
         assertId(owner, value.id);
         assertVersion(value.target.version);
         if (
-          (!projection && this.contributions.has(value.id)) ||
+          (!presentation && this.contributions.has(value.id)) ||
           !("slot" in value.target !== "kind" in value.target)
         )
           throw new Error(
@@ -107,11 +174,12 @@ export class SlotRegistry {
         for (const id of value.commands ?? [])
           if (typeof id !== "string" || !id.includes("."))
             throw new Error("Invalid slot command reference");
-        const key = projection ? Symbol(value.id) : value.id;
+        const key = presentation ? Symbol(value.id) : value.id;
         this.contributions.set(key, {
           owner,
           contribution: structuredClone(value),
           generation: ++this.generation,
+          ...(presentation ? { presentation } : {}),
         });
         addedItems.push(key);
       }
@@ -125,7 +193,7 @@ export class SlotRegistry {
             : this.definitions.get(this.contributionSlot(target.slot))
                 ?.definition.kind;
         const kind = ref && this.kinds.resolve(ref);
-        if (kind && (!kind.mode || !kind.content(item.contribution.content)))
+        if (kind && (!kind.mode || !this.acceptsContent(item, kind)))
           throw new Error(
             "Invalid slot contribution content: " + item.contribution.id,
           );
@@ -160,8 +228,13 @@ export class SlotRegistry {
     };
   }
   /** Derived declarations coexist with explicit IDs; their payload retains the original public identity. */
-  project(owner: string, contribution: PluginSlotContribution): () => void {
-    return this.register(owner, [], [], [contribution], true);
+  project(
+    owner: string,
+    contribution: PluginSlotContribution,
+    role: import("@yomni/contracts").PluginUiDescriptor["slot"],
+    legacy: boolean,
+  ): () => void {
+    return this.register(owner, [], [], [contribution], { role, legacy });
   }
   /** Read-only kind directory; Native sessions and command capabilities remain separate. */
   catalog(
@@ -185,6 +258,17 @@ export class SlotRegistry {
       .filter((item) => {
         if (!this.available(item.owner, projectId)) return false;
         const target = item.contribution.target;
+        if (
+          item.presentation &&
+          ref.version === 1 &&
+          (ref.id === "yomni.ui.descriptor" ||
+            (ref.id === item.presentation.role &&
+              "slot" in target &&
+              legacyUiPosition(target.slot) === ref.id))
+        ) {
+          // Old catalogs also described executable providers before a page owner was loaded.
+          return true;
+        }
         const slot =
           "slot" in target
             ? this.definitions.get(this.contributionSlot(target.slot))
@@ -209,7 +293,7 @@ export class SlotRegistry {
           )
         )
           return false;
-        if (!actual.content(item.contribution.content)) {
+        if (!this.acceptsContent(item, actual)) {
           diagnostics.push(
             "Incompatible contribution: " + item.contribution.id,
           );
@@ -226,10 +310,47 @@ export class SlotRegistry {
       }));
     return { revision: this.revision, contributions, diagnostics };
   }
+  catalogSlot(
+    slot: string,
+    version: number,
+    projectId = "",
+  ): import("@yomni/contracts").PluginSlotCatalogSnapshot {
+    const entry = this.definitions.get(slot);
+    if (
+      !entry ||
+      entry.definition.version !== version ||
+      !this.available(entry.owner, projectId)
+    )
+      return {
+        revision: this.revision,
+        contributions: [],
+        diagnostics: ["Slot unavailable"],
+      };
+    const { matches, diagnostics } = this.matchSlot(entry, slot, projectId);
+    return {
+      revision: this.revision,
+      diagnostics,
+      contributions: matches.map(({ owner, generation, contribution }) => ({
+        id: contribution.id,
+        owner,
+        generation,
+        content: structuredClone(contribution.content),
+      })),
+    };
+  }
   resolve(owner: string, slot: string, context: unknown, projectId: string) {
     const entry = this.definitions.get(slot);
     if (!entry || entry.owner !== owner || !this.available(owner, projectId))
       throw new Error("Slot unavailable");
+    const kind = this.kinds.resolve(entry.definition.kind);
+    if (kind && !kind.context(context)) throw new Error("Invalid slot context");
+    return this.matchSlot(entry, slot, projectId);
+  }
+  private matchSlot(
+    entry: { owner: string; definition: PluginSlotDefinition },
+    slot: string,
+    projectId: string,
+  ) {
     const kind = this.kinds.resolve(entry.definition.kind);
     if (
       !kind?.mode ||
@@ -242,7 +363,7 @@ export class SlotRegistry {
         matches: [],
         diagnostics: ["Slot kind unavailable"],
       };
-    if (!kind.context(context)) throw new Error("Invalid slot context");
+
     const diagnostics: string[] = [];
     const matches = [...this.contributions.values()]
       .filter((item) => {
@@ -252,8 +373,23 @@ export class SlotRegistry {
             ? this.contributionSlot(target.slot) === slot &&
               target.version === entry.definition.version
             : kind.ancestors.has(`${target.kind}@${target.version}`);
-        if (!matching || !this.available(item.owner, projectId)) return false;
-        if (!kind.content(item.contribution.content)) {
+        const legacyKind =
+          item.presentation?.legacy &&
+          kind.ancestors.has(item.presentation.role + "@1");
+        if (
+          (!matching && !legacyKind) ||
+          !this.available(item.owner, projectId)
+        )
+          return false;
+        if (
+          item.presentation &&
+          !legacyKind &&
+          !entry.definition.presentation &&
+          !legacyUiPosition(slot) &&
+          !kind.ancestors.has("yomni.ui.renderer@1")
+        )
+          return false;
+        if (!this.acceptsContent(item, kind)) {
           diagnostics.push(
             "Incompatible contribution: " + item.contribution.id,
           );
@@ -262,6 +398,18 @@ export class SlotRegistry {
         return true;
       })
       .sort((a, b) => a.contribution.id.localeCompare(b.contribution.id));
-    return { mode: kind.mode, matches, diagnostics };
+    const directIds = new Set(
+      matches
+        .filter((item) => !item.presentation?.legacy)
+        .map((item) => item.contribution.id),
+    );
+    return {
+      mode: kind.mode,
+      matches: matches.filter(
+        (item) =>
+          !item.presentation?.legacy || !directIds.has(item.contribution.id),
+      ),
+      diagnostics,
+    };
   }
 }

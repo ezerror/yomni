@@ -19,10 +19,9 @@ export const activate: PluginModule["activate"] = async () => ({
       },
     },
   ],
-  ui: [
+  renderers: [
     {
       id: pkg.yomni.id + ".panel",
-      slot: "yomni.ui.panel",
       frontend: "main",
       launcher: { title: manifest.title, icon: "box" },
       requiredPermissions: [],

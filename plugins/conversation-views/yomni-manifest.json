@@ -1467,6 +1467,87 @@
       ],
       "slots": [
         {
+          "id": "yomni.app-conversations.welcome.hero",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "conversation.welcome.hero"
+        },
+        {
+          "id": "yomni.app-conversations.welcome.context",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "conversation.welcome.context"
+        },
+        {
+          "id": "yomni.app-conversations.welcome.body",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "conversation.welcome.body"
+        },
+        {
+          "id": "yomni.app-conversations.header",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "conversation.header"
+        },
+        {
+          "id": "yomni.app-conversations.stage",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "conversation.stage"
+        },
+        {
+          "id": "yomni.app-conversations.composer-environment",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "composer.environment"
+        },
+        {
+          "id": "yomni.app-conversations.window-overlays",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "window.overlay"
+        },
+        {
+          "id": "yomni.app-conversations.panels",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "ui.panel"
+        },
+        {
+          "id": "yomni.app-conversations.workbenches",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "ui.workbench"
+        },
+        {
           "id": "yomni.app-conversations.project-selector",
           "version": 1,
           "kind": {
@@ -1501,6 +1582,7 @@
         {
           "id": "yomni.app-conversations.sidebar-footer",
           "version": 1,
+          "presentation": "sidebar.footer.action",
           "kind": {
             "id": "yomni.app-shell.sidebar-footer-view",
             "version": 1
@@ -1629,6 +1711,7 @@
     }
   },
   "requiresHost": {
+    "yomni.ui.named-slots": 1,
     "yomni.plugin.slots": 2,
     "yomni.ui.workbench.hostRenderer": 2
   },

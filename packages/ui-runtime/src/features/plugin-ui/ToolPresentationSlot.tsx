@@ -6,10 +6,14 @@ import type {
   PluginSlotMount,
   PluginSlotSnapshot,
   PluginSlotItem,
+  PluginToolRendererProps,
+  PluginUiDescriptor,
+  PluginUiView,
 } from "@yomni/contracts";
 import { AgentResultProvider } from "@yomni/ui/agent-result-link";
 import { ToolResultLink } from "../panels/PreviewLink";
-import { usePluginUi } from "./PluginUiProvider";
+import { slotRenderer, usePluginUi } from "./PluginUiProvider";
+import { PluginView } from "./PluginView";
 import { loadContributionComponent } from "../../contribution-platform";
 import { useTranslation } from "react-i18next";
 import { toolSlotAdmissionChanged } from "./tool-slot-admission";
@@ -160,14 +164,25 @@ export function ToolPresentationSlot({
   return (
     <AgentResultProvider link={ToolResultLink}>
       {entry.snapshot.contributions.map((item) => {
+        const descriptor = slotRenderer(item);
         const content = (
           <Boundary key={item.handle} fallback={fallback}>
-            <Component
-              mount={entry.mount}
-              item={item}
-              context={entry.snapshot.context}
-              presentation={{ state, open, onOpenChange, fallback, preview }}
-            />
+            {descriptor ? (
+              <PortableToolCard
+                mount={entry.mount}
+                item={item}
+                descriptor={descriptor}
+                context={entry.snapshot.context}
+                presentation={{ state, open, onOpenChange, fallback }}
+              />
+            ) : (
+              <Component
+                mount={entry.mount}
+                item={item}
+                context={entry.snapshot.context}
+                presentation={{ state, open, onOpenChange, fallback, preview }}
+              />
+            )}
           </Boundary>
         );
         return entry.snapshot.contributions.length === 1 ? (
@@ -180,6 +195,131 @@ export function ToolPresentationSlot({
         );
       })}
     </AgentResultProvider>
+  );
+}
+/** Portable callbacks run through the same authoritative tool binding as component cards. */
+function PortableToolCard({
+  mount,
+  item,
+  descriptor,
+  context,
+  presentation,
+}: {
+  mount: PluginSlotMount;
+  item: PluginSlotItem;
+  descriptor: PluginUiDescriptor;
+  context: Readonly<Record<string, unknown>>;
+  presentation: Pick<
+    PluginToolRendererProps,
+    "state" | "open" | "onOpenChange"
+  > & {
+    fallback: React.ReactNode;
+  };
+}) {
+  const { i18n } = useTranslation();
+  const { open } = usePluginUi();
+  const [view, setView] = React.useState<PluginUiView>();
+  const [busy, setBusy] = React.useState(false);
+  const [Renderer, setRenderer] =
+    React.useState<React.ComponentType<PluginToolRendererProps>>();
+  const active = React.useRef(false);
+  const acting = React.useRef(false);
+  const revision = React.useRef(0);
+  const tool = context.tool as {
+    callId: string;
+    name: string;
+    input: unknown;
+    result?: string;
+  };
+  const refresh = React.useCallback(async () => {
+    if (acting.current) return;
+    const request = ++revision.current;
+    try {
+      const next = await mount.renderView(item);
+      if (active.current && request === revision.current) setView(next);
+    } catch {
+      if (active.current && request === revision.current) setView(undefined);
+    }
+  }, [mount, item.handle]);
+  React.useEffect(() => {
+    active.current = true;
+    void refresh();
+    const stop = mount.onDispose(() => {
+      active.current = false;
+      ++revision.current;
+    });
+    return () => {
+      stop();
+      active.current = false;
+      ++revision.current;
+    };
+  }, [mount, refresh]);
+  React.useEffect(() => {
+    if (!view?.live && tool.result !== undefined) return;
+    return observePluginChanges((event) => {
+      if (!event.owner || event.owner === item.owner) void refresh();
+    });
+  }, [view?.live, tool.result, item.owner, refresh]);
+  React.useEffect(() => {
+    if (!view?.live) return;
+    const timer = window.setTimeout(() => void refresh(), 750);
+    return () => window.clearTimeout(timer);
+  }, [view, refresh]);
+  React.useEffect(() => {
+    if (!descriptor.hostRenderer) return;
+    let alive = true;
+    void mount.loadComponent?.(item).then(
+      (value) => {
+        if (alive)
+          setRenderer(
+            () => value as React.ComponentType<PluginToolRendererProps>,
+          );
+      },
+      () => {
+        /* The declared view is available as the fallback. */
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [mount, item.handle, descriptor.hostRenderer]);
+  async function act(id: string, value?: string) {
+    if (!active.current || acting.current) return false;
+    acting.current = true;
+    setBusy(true);
+    const request = ++revision.current;
+    try {
+      const next = await mount.renderView(item, {
+        id,
+        ...(value === undefined ? {} : { value }),
+      });
+      if (active.current && revision.current === request) setView(next);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      acting.current = false;
+      if (active.current) setBusy(false);
+    }
+  }
+  if (!view) return <>{presentation.fallback}</>;
+  if (view.hidden) return null;
+  return Renderer ? (
+    <Renderer
+      call={{ id: tool.callId, name: tool.name, input: tool.input }}
+      {...(tool.result === undefined ? {} : { result: tool.result })}
+      state={presentation.state}
+      open={presentation.open}
+      onOpenChange={presentation.onOpenChange}
+      title={view.title}
+      locale={i18n.language.startsWith("zh") ? "zh" : "en"}
+      data={view.data}
+      busy={busy}
+      act={act}
+      openSlot={open}
+    />
+  ) : (
+    <PluginView nodes={view.children} busy={busy} act={act} />
   );
 }
 function Component({

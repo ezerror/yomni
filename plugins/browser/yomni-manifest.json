@@ -19,7 +19,6 @@
     "yomni.composer.write"
   ],
   "extensions": [
-    "yomni.ui.panel",
     "yomni.ui.settings"
   ],
   "config": {
@@ -1153,7 +1152,8 @@
     "yomni.context.selectService": 1,
     "yomni.context.catalog": 1,
     "yomni.context.webPages.extensions": 1,
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.named-slots": 1
   },
   "declarations": {
     "provides": {
@@ -3335,13 +3335,6 @@
           }
         }
       ],
-      "ui": [
-        {
-          "id": "yomni.browser.preview",
-          "slot": "yomni.ui.panel",
-          "description": "Isolated browser with native web preview"
-        }
-      ],
       "providers": [
         {
           "id": "yomni.browser.preview",
@@ -3405,6 +3398,19 @@
         {
           "id": "yomni.picker.files",
           "reason": "Choose a CRX extension package"
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.browser.preview",
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.browser.preview",
+            "description": "Isolated browser with native web preview"
+          }
         }
       ]
     }

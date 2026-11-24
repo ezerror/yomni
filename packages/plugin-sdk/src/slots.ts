@@ -104,6 +104,14 @@ export function createSlotsApi(
           for (const listener of subscribers) listener(next);
           return next;
         },
+        async renderView(item, action) {
+          return (await request({
+            operation: "renderView",
+            mount: opened.id,
+            handle: item.handle,
+            ...(action ? { action } : {}),
+          })) as import("@yomni/contracts").PluginUiView;
+        },
         async invoke(item, input) {
           return request({
             operation: "invoke",

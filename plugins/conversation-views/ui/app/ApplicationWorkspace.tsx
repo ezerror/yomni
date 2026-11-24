@@ -10,7 +10,7 @@ import type {
   WorkspaceModes,
 } from "@yomni/contracts/application-ui";
 import { PluginWorkbench } from "@yomni/ui-runtime";
-import { useUiPosition } from "@yomni/ui-runtime";
+import { useMountedUiSlot, useUiSlotDirectory } from "@yomni/ui-runtime";
 import type { PluginUiActions } from "@yomni/ui-runtime";
 import { runApi } from "./run-api";
 import { ChildConversationPanel } from "../features/chat/ChildConversationPanel";
@@ -101,6 +101,18 @@ import { readSettingsPresentation } from "./settings-presentation";
 import { WorkbenchPages, workbenchPageTarget } from "./workbench-pages";
 
 type SettingsSection = string;
+function WorkbenchOutlet({ id, projectId, resource }: {
+  id: string;
+  projectId: string;
+  resource?: string | undefined;
+}) {
+  const items = useMountedUiSlot("yomni.app-conversations.workbenches", {
+    projectId,
+    sessionId: "",
+  });
+  const descriptor = items.find((item) => item.id === id);
+  return descriptor ? <PluginWorkbench descriptor={descriptor} projectId={projectId} resource={resource} /> : null;
+}
 const region =
   (name: string, scope: "conversation" | "application" = "conversation") =>
   (props: Record<string, any>) => (
@@ -872,7 +884,7 @@ function ProjectApp({
   const [workbenchError, setWorkbenchError] = useState("");
   // Navigation lists application contributions. The opened workbench receives
   // the current project/session separately; changing chats must not clear it.
-  const publishedWorkbenches = useUiPosition("yomni.ui.workbench", {
+  const publishedWorkbenches = useUiSlotDirectory("yomni.app-conversations.workbenches", {
     projectId: null,
     sessionId: "",
   });
@@ -1761,9 +1773,9 @@ function ProjectApp({
             ) : pageTarget.kind === "settings" ? (
               renderSettings()
             ) : pageTarget.kind === "workbench" && activeWorkbench ? (
-              <PluginWorkbench
+              <WorkbenchOutlet
                 key={`${projectId}:${activeWorkbench.id}`}
-                descriptor={activeWorkbench}
+                id={activeWorkbench.id}
                 projectId={projectId}
                 resource={workbenchResource}
               />
@@ -1829,7 +1841,7 @@ function ProjectApp({
                     const available = await scopedPlugins(
                       source.projectId,
                       undefined,
-                    ).uiDirectory("yomni.ui.workbench");
+                    ).uiSlotDirectory("yomni.app-conversations.workbenches");
                     const descriptor = available.find(
                       (item) =>
                         item.id === source.workbenchId &&

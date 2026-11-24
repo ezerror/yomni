@@ -411,9 +411,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         });
       for (const provider of manifest.declarations.provides.providers)
         yomni.providers.register(provider);
-      yomni.ui.register({
+      yomni.ui.renderer({
         id: "yomni.voice-input.microphone",
-        slot: "yomni.conversation.composer",
         requiredPermissions: permissions,
         audioInput: {
           contributionId: "yomni.voice-input.transcribe",
@@ -426,9 +425,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             {},
           ) as Promise<PluginUiView>,
       });
-      yomni.ui.register({
+      yomni.ui.renderer({
         id: "yomni.voice-input.decoder-setup",
-        slot: "yomni.conversation.composer.dock",
         requiredPermissions: permissions,
         actions: ["prepare"],
         render: async (request, context) => {

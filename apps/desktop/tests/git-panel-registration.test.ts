@@ -1,3 +1,4 @@
+import { namedUiOwner } from "./fixtures/named-ui-owner";
 import { readPluginManifest } from "./fixtures/plugin-package";
 import { registerHostCommandStubs } from "./host-command-stubs";
 import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
@@ -39,6 +40,7 @@ it("activates the shipped review panel with every callable command permission an
     () => true,
     async () => root,
   );
+  runtime.add(namedUiOwner("composer"));
   let copied: string | undefined;
   registerClipboardCommands(runtime, (text) => {
     copied = text;
@@ -59,6 +61,7 @@ it("activates the shipped review panel with every callable command permission an
       release() {},
     }),
   });
+  runtime.add(namedUiOwner("conversation-views"));
   runtime.add({
     manifest,
     load: async () => plugin,
@@ -68,7 +71,9 @@ it("activates the shipped review panel with every callable command permission an
     }),
   });
   try {
-    await runtime.reconcile(new Set([manifest.id]));
+    await runtime.reconcile(
+      new Set([manifest.id, "yomni.app-conversations", "yomni.composer"]),
+    );
     expect(runtime.available(manifest.id)).toBe(true);
     const panel = runtime.ui
       .list("p")
@@ -145,6 +150,7 @@ it("activates the shipped file manager as an explicit provider and routes the ho
       release() {},
     }),
   });
+  runtime.add(namedUiOwner("conversation-views"));
   runtime.add({
     manifest,
     load: async () => plugin,
@@ -154,7 +160,7 @@ it("activates the shipped file manager as an explicit provider and routes the ho
     }),
   });
   try {
-    await runtime.reconcile(new Set([manifest.id]));
+    await runtime.reconcile(new Set([manifest.id, "yomni.app-conversations"]));
     expect(runtime.available(manifest.id)).toBe(true);
     const context = {
       projectId: "p",

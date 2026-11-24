@@ -110,6 +110,8 @@ export interface PluginSurfaceSnapshot {
   conversation?: ConversationViewState;
   locale: string;
   slot: string;
+  /** Concrete destination when this view was opened from a named slot. */
+  slotId?: string;
   view: PluginUiView;
   /** Host-owned presentation state; plugins may render against it but cannot change it. */
   theme?: PluginSurfaceTheme;

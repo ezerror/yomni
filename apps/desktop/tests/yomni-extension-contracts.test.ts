@@ -5,6 +5,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import {
   HOST_CAPABILITIES,
+  PLUGIN_UI_POSITIONS,
+  legacyUiSlotId,
   hostCompatibilityIssues,
   FILE_COMMAND_DEFINITIONS,
   PROCESS_COMMAND_DEFINITIONS,
@@ -35,6 +37,21 @@ it("keeps every current first-party extension declaration in Yomni with resolvab
         await scanPluginDirectories([await prepareBundledPlugins()])
       ).sources.map((source) => source.manifest);
   expect(manifests.length).toBeGreaterThan(0);
+  const destinations = new Set(
+    manifests.flatMap((manifest) =>
+      (manifest.declarations?.provides?.slots ?? []).map((slot) => slot.id),
+    ),
+  );
+  for (const position of PLUGIN_UI_POSITIONS)
+    expect(destinations.has(legacyUiSlotId(position)), position).toBe(true);
+  for (const manifest of manifests) {
+    expect(manifest.declarations?.provides?.ui ?? [], manifest.id).toEqual([]);
+    for (const item of manifest.declarations?.consumes?.slots ?? []) {
+      if (typeof item.content.renderer !== "string") continue;
+      expect(item.content.renderer, manifest.id).toBe(item.id);
+      expect("slot" in item.target && destinations.has(item.target.slot), item.id).toBe(true);
+    }
+  }
   const commands = new Set(
     [
       ...FILE_COMMAND_DEFINITIONS,

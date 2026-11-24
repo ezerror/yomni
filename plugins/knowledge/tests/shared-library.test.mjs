@@ -23,7 +23,7 @@ test("retrieval searches project/shared libraries and honours a conversation's s
       await h.act("createLibrary", { area: "shared", name: "公共规范" })
     ).libraryId;
     await h.act("import", { title: "共享.md", content: "共同暗号风铃，共享" });
-    const selector = h.plugin.ui[1],
+    const selector = h.plugin.renderers[1],
       session = h.context("project-a", "session-a");
     const choose = async (value) =>
       selector.act({ id: "choose", value }, session);

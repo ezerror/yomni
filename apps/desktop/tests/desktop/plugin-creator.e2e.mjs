@@ -67,12 +67,13 @@ const server = createServer(async (req, res) => {
     res.end("data: [DONE]\n\n");
     return;
   }
-  const templateReply = toolMessages.find((message) =>
-    message.content.includes('"ui/index.html"'),
-  );
-  const installedReply = toolMessages.find((message) =>
-    /"enabled"\s*:\s*true/.test(message.content),
-  );
+  // Reference material can list the template files or show example install results.
+  const replyTo = (action) =>
+    toolMessages.find((message) =>
+      message.tool_call_id?.startsWith(`creator-${kind}-${action}-`),
+    );
+  const templateReply = replyTo("template");
+  const installedReply = replyTo("install");
   if (toolMessages.at(-1)?.content.includes('"error"')) {
     send({
       choices: [
@@ -404,27 +405,42 @@ try {
   await expect(page.locator(".composer textarea")).toBeVisible({
     timeout: 45000,
   });
-  const restoredPlugin = (await call("pluginCatalog", "list")).plugins.find(
-    (item) => item.manifest.id === "local.creator-node",
-  );
+  const restoredPlugins = (await call("pluginCatalog", "list")).plugins;
   const restoredSession = (
     await call("workflowQuery", "catalog", { args: [] })
   )[0].id;
-  await call(
-    "pluginManagement",
-    "deployRevision",
-    { id: restoredPlugin.revisionId, open: true },
-    { scope: { sessionId: restoredSession } },
-  );
-  await expect
-    .poll(() =>
-      app.evaluate(({ webContents }) =>
-        webContents
-          .getAllWebContents()
-          .some((item) => item.getTitle() === "Ordinary counter"),
-      ),
-    )
-    .toBe(true);
+  for (const [kind, title] of [
+    ["frontend", "Lightweight counter"],
+    ["node", "Ordinary counter"],
+  ]) {
+    const restored = restoredPlugins.find(
+      (item) => item.manifest.id === `local.creator-${kind}`,
+    );
+    assert.ok(
+      restored?.enabled && restored.granted && restored.revisionId,
+      `${kind} installation survived reload`,
+    );
+    await call(
+      "pluginManagement",
+      "deployRevision",
+      { id: restored.revisionId, open: true },
+      { scope: { sessionId: restoredSession } },
+    );
+    await expect
+      .poll(() =>
+        app.evaluate(async ({ webContents }, title) => {
+          const page = webContents
+            .getAllWebContents()
+            .find((item) => item.getTitle() === title);
+          return page
+            ?.executeJavaScript(
+              "document.querySelector('#panel-title')?.textContent",
+            )
+            .catch(() => undefined);
+        }, title),
+      )
+      .toBe(title);
+  }
   assert.equal(
     await page
       .getByRole("button", { name: "Reopen panel", exact: true })
@@ -432,7 +448,7 @@ try {
     0,
   );
   report.checks.push(
-    "Explicit deployment reopened an existing restored panel without a separate manual resume action",
+    "Frontend and Node installations survived reload and their deployed panels reopened without a separate manual resume action",
   );
   await resizeNativeWorkbench(app, page, 800, 850);
   await page.locator(".composer-utility-menu summary").click();

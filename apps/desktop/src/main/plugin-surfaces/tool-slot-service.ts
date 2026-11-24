@@ -120,7 +120,11 @@ export class ToolSlotService {
     }
     const { request, context, readOnly, invokeError, provider } = view;
     entry.controller.signal.throwIfAborted();
-    if (invokeError && input.operation === "invoke")
+    if (
+      invokeError &&
+      (input.operation === "invoke" ||
+        (input.operation === "renderView" && input.action))
+    )
       throw new Error(invokeError);
     if (
       context.projectId !== entry.projectId ||

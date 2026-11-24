@@ -41,6 +41,7 @@ export interface PluginUiHostApi {
   hostPanelOpen(request: import("./plugin-ui").PluginUiRequest): Promise<{
     token: string;
     slot: string;
+    slotId?: string;
     projectId?: string;
     workspacePath?: string;
     view: import("./plugin-ui").PluginUiView;

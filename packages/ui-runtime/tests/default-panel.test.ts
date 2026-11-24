@@ -14,6 +14,7 @@ it("selects empty-region defaults solely from public metadata with deterministic
     panel("example.z", 0),
     panel("example.a", 0),
     panel("example.priority", -1),
+    { ...panel("example.other-outlet", -2), slotId: "example.private-panels" },
   ];
   expect(defaultPanel(entries, "bottom")?.id).toBe("example.priority");
   expect(defaultPanel(entries.slice(0, 2), "bottom")?.id).toBe("example.a");

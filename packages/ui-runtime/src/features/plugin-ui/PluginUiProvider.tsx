@@ -16,13 +16,19 @@ import {
   useState,
   useMemo,
 } from "react";
-import type { PluginUiDescriptor, ToolDefinition } from "@yomni/contracts";
+import type {
+  PluginSlotItem,
+  PluginUiDescriptor,
+  ToolDefinition,
+} from "@yomni/contracts";
+import { legacyUiSlotId } from "@yomni/contracts";
+import { useApplicationContributions } from "../../ApplicationContribution";
 import { createCatalogRefresh } from "./catalog-refresh";
 const emptyDescriptors: readonly PluginUiDescriptor[] = [];
 
-/** A position is selected by the shared kind directory, never by filtering the all-UI catalog. */
-export function useUiPosition(
-  position: PluginUiDescriptor["slot"],
+/** Read metadata without mounting a view, for navigation, launchers and saved routes. */
+export function useUiSlotDirectory(
+  slot: string,
   scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
 ): readonly PluginUiDescriptor[] {
   const current = usePluginUi();
@@ -31,7 +37,7 @@ export function useUiPosition(
     scope?.projectId === undefined ? current.projectId : scope.projectId;
   const sessionId = scope?.sessionId ?? current.sessionId;
   const active = scope?.active ?? true;
-  const key = JSON.stringify([projectId, sessionId, position]);
+  const key = JSON.stringify([projectId, sessionId, slot]);
   const [state, setState] = useState<{
     key: string;
     descriptors: readonly PluginUiDescriptor[];
@@ -50,7 +56,7 @@ export function useUiPosition(
           current.resolveProjectId(projectId),
           sessionId || undefined,
           platform,
-        ).uiDirectory(position);
+        ).uiSlotDirectory(slot);
         if (alive && revision === request) setState({ key, descriptors });
       } catch {
         /* The existing catalog error UI owns retry feedback; other positions stay usable. */
@@ -67,6 +73,54 @@ export function useUiPosition(
     };
   }, [key, active, platform, current.resolveProjectId]);
   return active && state.key === key ? state.descriptors : emptyDescriptors;
+}
+
+/** The host enriches a renderer binding only after validating its owning contribution. */
+export function slotRenderer(
+  item: PluginSlotItem,
+): PluginUiDescriptor | undefined {
+  const descriptor = item.content.descriptor as PluginUiDescriptor | undefined;
+  return descriptor &&
+    item.content.renderer === item.id &&
+    descriptor.id === item.id &&
+    descriptor.owner === item.owner
+    ? descriptor
+    : undefined;
+}
+
+/** Compatibility with installed plugins using the former position names. */
+export function useUiPosition(
+  position: PluginUiDescriptor["slot"],
+  scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
+) {
+  return useUiSlotDirectory(legacyUiSlotId(position), scope);
+}
+
+/** Display a plugin-owned slot for precisely the lifetime and scope of this outlet. */
+export function useMountedUiSlot(
+  slot: string,
+  scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
+): readonly PluginUiDescriptor[] {
+  const current = usePluginUi();
+  const projectId = current.resolveProjectId(
+    scope?.projectId === undefined ? current.projectId : scope.projectId,
+  );
+  const sessionId = scope?.sessionId ?? current.sessionId;
+  const { contributions } = useApplicationContributions({
+    slot,
+    context: {
+      ...(projectId ? { projectId } : {}),
+      ...(sessionId ? { sessionId } : {}),
+    },
+    active: scope?.active ?? true,
+  });
+  return useMemo(
+    () =>
+      contributions.length
+        ? contributions.flatMap((item) => slotRenderer(item) ?? [])
+        : emptyDescriptors,
+    [contributions],
+  );
 }
 
 /** Local callbacks carry presentation behavior; they never cross service transport. */

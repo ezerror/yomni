@@ -132,7 +132,7 @@ export async function pluginCreator(
             ui: ui.map((item) => ({
               id: item.id,
               owner: item.owner,
-              slot: item.slot,
+              slot: item.slotId ?? item.slot,
             })),
           };
         }
@@ -167,10 +167,9 @@ export async function pluginCreator(
           : "plugin-development-unpackaged",
       ),
     },
-    ui: [
+    renderers: [
       {
         id: `${host.pluginId}.create`,
-        slot: "yomni.conversation.before-composer",
         scope: "project",
         composerMode: {
           title: "Create plugin",

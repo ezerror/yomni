@@ -202,7 +202,7 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
               properties: {
                 id: { type: "string", minLength: 1 },
                 owner: { type: "string", minLength: 1 },
-                slot: { enum: [...PLUGIN_UI_POSITIONS] },
+                slot: { enum: [...PLUGIN_UI_POSITIONS, "yomni.ui.inline"] },
               },
               required: ["id", "owner", "slot"],
               additionalProperties: true,
@@ -210,6 +210,29 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
           },
           ["descriptor"],
         ),
+      },
+      {
+        id: "yomni.ui.renderer",
+        version: 1,
+        mode: "data",
+        contextSchema: schema({
+          projectId: { type: "string" },
+          sessionId: { type: "string" },
+          locale: { type: "string" },
+        }),
+        contentSchema: {
+          type: "object",
+          properties: {
+            renderer: { type: "string" },
+            toolNames: { type: "array", items: { type: "string" } },
+            description: { type: "string" },
+            messagePresentation: { type: "boolean" },
+            sandboxDocuments: { type: "boolean" },
+            contentDirective: { type: "string" },
+            descriptor: { type: "object" },
+          },
+          required: ["renderer", "descriptor"],
+        },
       },
       ...PLUGIN_UI_POSITIONS.map((id) => ({
         id,

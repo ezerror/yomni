@@ -61,7 +61,7 @@ test("directory references display and read the referenced directory instead of 
     await writeFile(join(b, "referenced.txt"), "reference");
     const resource = JSON.stringify({ path: b });
     const context = { workspacePath: a, signal: lifetime.signal };
-    const view = await contributions.ui[0].render(
+    const view = await contributions.renderers[0].render(
       { resource, locale: "en" },
       context,
     );
@@ -241,7 +241,7 @@ async function fixture(operation) {
     const next = await nodeFs.stat(path);
     return { version: `${next.mtimeMs}:${next.size}` };
   };
-  for (const panel of contributions.ui) {
+  for (const panel of contributions.renderers) {
     const render = panel.render;
     panel.render = (request, context) =>
       render(request, context, {
@@ -301,8 +301,8 @@ test("registers owner-bound commands and one following panel without legacy act"
           typeof command.run === "function",
       ),
     );
-    const panel = contributions.ui[0];
-    assert.equal(panel.slot, "yomni.ui.panel");
+    const panel = contributions.renderers[0];
+    assert.equal(panel.id, "yomni.file-manager.panel");
     assert.equal(panel.scope, "project");
     assert.equal(panel.act, undefined);
     assert.equal(panel.commands.length, contributions.commands.length - 1 + 3);
@@ -385,7 +385,7 @@ test("relative directory references are resolved once and stay within their own 
     await mkdir(join(a, "nested"));
     await writeFile(join(a, "nested", "inside.txt"), "inside");
     const resource = JSON.stringify({ path: "nested" });
-    const view = await contributions.ui[0].render(
+    const view = await contributions.renderers[0].render(
       { resource, locale: "en" },
       { workspacePath: a, signal: lifetime.signal },
     );
@@ -543,7 +543,7 @@ test("pages large UTF-8 text without breaking characters and rejects partial sav
 test("defers large resource text outside the serialized initial view and shows binary as unsupported", () =>
   fixture(async ({ a, run, contributions, lifetime }) => {
     await writeFile(join(a, "deferred.txt"), "a".repeat(6 * 1024 * 1024));
-    const view = await contributions.ui[0].render(
+    const view = await contributions.renderers[0].render(
       {
         resource: JSON.stringify({ path: join(a, "deferred.txt") }),
         locale: "zh",

@@ -1,4 +1,4 @@
-import type { PluginUiContribution } from "@yomni/plugin-sdk";
+import type { PluginUiRenderer } from "@yomni/plugin-sdk";
 import type { ToolContribution } from "@yomni/plugin-sdk/agent";
 
 type Todo = { id: string; content: string; status: string };
@@ -44,11 +44,10 @@ function parse(value: unknown): Todo[] {
 }
 export function todoUi(
   execute: ToolContribution["execute"],
-): PluginUiContribution[] {
+): PluginUiRenderer[] {
   return [
     {
       id: "yomni.todo.panel",
-      slot: "yomni.conversation.before-composer",
       hostRenderer: "todo-panel",
       viewLimits: { maxChars: 5000000, maxValues: 30000 },
       icon: "checklist",

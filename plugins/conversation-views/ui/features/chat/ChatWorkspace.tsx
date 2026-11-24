@@ -93,7 +93,7 @@ import { usePanels } from "@yomni/ui-runtime";
 import { PanelLayoutControls } from "@yomni/ui-runtime";
 import { PluginOverlaySlot } from "@yomni/ui-runtime";
 import { PluginHeaderSlot } from "@yomni/ui-runtime";
-import { usePluginUi, useUiPosition } from "@yomni/ui-runtime";
+import { usePluginUi, useUiSlotDirectory, useMountedUiSlot } from "@yomni/ui-runtime";
 import { MessageFollowUp } from "@yomni/ui-runtime";
 import { HostPanelRenderer } from "@yomni/ui-runtime";
 import { conversationViewState } from "./conversation-view-state";
@@ -226,14 +226,10 @@ export function ChatWorkspace({
   }, [conversation?.id]);
   const panels = usePanels();
   const { tools, revisions, open: openPluginUi } = usePluginUi();
-  const workbenchItems = useUiPosition("yomni.ui.workbench");
-  const headerItems = useUiPosition("yomni.conversation.header");
-  const panelItems = useUiPosition("yomni.ui.panel");
-  const stageItems = useUiPosition("yomni.conversation.stage");
-  const descriptors = useMemo(
-    () => [...workbenchItems, ...headerItems, ...panelItems, ...stageItems],
-    [workbenchItems, headerItems, panelItems, stageItems],
-  );
+  const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
+  const headerItems = useUiSlotDirectory("yomni.app-conversations.header");
+  const panelItems = useUiSlotDirectory("yomni.app-conversations.panels");
+  const stageItems = useMountedUiSlot("yomni.app-conversations.stage");
   const [workbenchHasContent, setWorkbenchHasContent] = useState(false);
   const workbenchWorkspace = useRef<string | undefined>(undefined);
   const [workbenchBinding, setWorkbenchBinding] = useState<{
@@ -481,11 +477,10 @@ export function ChatWorkspace({
   ]);
   const [conversationViewId, setConversationViewId] = useState("");
   useEffect(() => setConversationViewId(""), [projectId]);
-  const conversationViews = descriptors.filter(
+  const conversationViews = workbenchItems.filter(
     (item) =>
       item.conversationView &&
       item.conversationView.placement !== "workbench" &&
-      item.slot === "yomni.ui.workbench" &&
       item.hostRenderer,
   );
   const activeConversationView =
@@ -533,28 +528,19 @@ export function ChatWorkspace({
       : t("conversation.scheduledSource");
   const sourceHeader =
     source &&
-    descriptors.find(
-      (item) =>
-        item.id === source.workbenchId &&
-        item.owner === source.owner &&
-        item.slot === "yomni.conversation.header",
+    headerItems.find(
+      (item) => item.id === source.workbenchId && item.owner === source.owner,
     );
   const sourceWorkbench =
     source &&
-    descriptors.find(
-      (item) =>
-        item.id === source.workbenchId &&
-        item.owner === source.owner &&
-        item.slot === "yomni.ui.workbench",
+    workbenchItems.find(
+      (item) => item.id === source.workbenchId && item.owner === source.owner,
     );
   const sourcePanelTarget = source?.presentation?.panel;
   const sourcePanel =
     sourcePanelTarget &&
-    descriptors.find(
-      (item) =>
-        item.id === sourcePanelTarget.id &&
-        item.owner === source?.owner &&
-        item.slot === "yomni.ui.panel",
+    panelItems.find(
+      (item) => item.id === sourcePanelTarget.id && item.owner === source?.owner,
     );
   const sourceBadge =
     presentation.showSourceBadge === false ? null : (
@@ -593,26 +579,22 @@ export function ChatWorkspace({
       : undefined;
   const taskWorkbench =
     taskSource &&
-    descriptors.find(
+    workbenchItems.find(
       (item) =>
         item.id === taskSource.workbenchId &&
         item.owner === taskSource.owner &&
-        item.slot === "yomni.ui.workbench" &&
         item.hostRenderer,
     );
   const [taskTranscript, setTaskTranscript] = useState(false);
   useEffect(() => setTaskTranscript(false), [conversation?.id]);
-  const stageDescriptor = descriptors.find(
-    (item) => item.slot === "yomni.conversation.stage" && item.stage,
-  );
+  const stageDescriptor = stageItems.find((item) => item.stage);
   const [stageMode, setStageMode] = useState(
     () => localStorage.getItem("yomni.conversation-stage") === "on",
   );
-  const stagePanel = descriptors.find(
+  const stagePanel = panelItems.find(
     (item) =>
       item.stageId === stageDescriptor?.id &&
-      item.owner === stageDescriptor?.owner &&
-      item.slot === "yomni.ui.panel",
+      item.owner === stageDescriptor?.owner,
   );
   const stageTab = panels.tabs.find(
     (tab) => tab.stageId === stageDescriptor?.id,

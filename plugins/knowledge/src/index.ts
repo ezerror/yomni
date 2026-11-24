@@ -212,10 +212,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           },
         },
       ],
-      ui: [
+      renderers: [
         {
           id: "yomni.knowledge.workbench",
-          slot: "yomni.ui.workbench",
           hostRenderer: "knowledge-workbench",
           workbench: {
             title: "Knowledge",
@@ -839,7 +838,6 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         },
         {
           id: "yomni.knowledge.conversation-selection",
-          slot: "yomni.conversation.before-composer",
           hostRenderer: "knowledge-presentation",
           beforeComposerLayout: "floating",
           requiredPermissions: [],

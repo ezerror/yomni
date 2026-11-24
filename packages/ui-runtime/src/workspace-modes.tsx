@@ -1,3 +1,4 @@
+import { uiDescriptorSlotId } from "@yomni/contracts";
 import * as React from "react";
 import type {
   PluginSlotItem,
@@ -122,7 +123,7 @@ export function WorkspaceModeRenderer({
       (item) =>
         item.id === id &&
         item.owner === entry?.item.owner &&
-        item.slot === "yomni.ui.panel",
+        uiDescriptorSlotId(item) === "yomni.app-conversations.panels",
     );
     if (!descriptor)
       throw new Error("Panel is unavailable for this workspace mode");

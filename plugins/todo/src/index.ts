@@ -123,7 +123,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
       if (!host.command) throw new Error("Host command dispatcher unavailable");
       return host.command(context).execute("yomni.todo.manage", input);
     }))
-      yomni.ui.register(ui);
+      yomni.ui.renderer(ui);
   }).activate(host);
   return {
     ...registered,

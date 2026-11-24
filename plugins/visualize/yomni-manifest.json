@@ -1,7 +1,6 @@
 {
   "title": "Visualize",
   "workspaceTargets": ["local", "ssh"],
-  "extensions": ["yomni.ui.panel"],
   "author": "Yomni",
   "category": "productivity",
   "icon": "chart-column",
@@ -158,7 +157,8 @@
     "yomni.context.lifetime": 2,
     "yomni.context.selectService": 1,
     "yomni.context.catalog": 1,
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.named-slots": 1
   },
   "declarations": {
     "provides": {
@@ -634,15 +634,6 @@
             }
           }
         }
-      ],
-      "ui": [
-        {
-          "id": "yomni.visualize.content",
-          "slot": "yomni.ui.panel",
-          "messagePresentation": true,
-          "contentDirective": "visualize",
-          "sandboxDocuments": true
-        }
       ]
     },
     "consumes": {
@@ -650,6 +641,21 @@
         {
           "reason": "Share this plugin’s persisted source directories with file tools in their conversation scope.",
           "id": "yomni.native-directory-grants.grant"
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.visualize.content",
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.visualize.content",
+            "messagePresentation": true,
+            "contentDirective": "visualize",
+            "sandboxDocuments": true
+          }
         }
       ]
     }

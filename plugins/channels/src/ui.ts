@@ -1,4 +1,4 @@
-import type { PluginUiContribution } from "@yomni/plugin-sdk";
+import type { PluginUiRenderer } from "@yomni/plugin-sdk";
 import type { ChannelAccount, ChannelSetupResult } from "./types";
 import { channelCatalog, definition, normalizeFields } from "./catalog";
 import type { ChannelRuntime } from "./runtime";
@@ -7,7 +7,7 @@ import { toDataURL } from "qrcode";
 export interface ChannelDraft extends ChannelAccount {
   draftId?: string;
 }
-export function channelsUi(runtime: ChannelRuntime): PluginUiContribution[] {
+export function channelsUi(runtime: ChannelRuntime): PluginUiRenderer[] {
   const setups = new Map<
     string,
     { result: ChannelSetupResult; qrImage?: string; account: ChannelDraft }
@@ -17,7 +17,6 @@ export function channelsUi(runtime: ChannelRuntime): PluginUiContribution[] {
   return [
     {
       id: "yomni.channels.workbench",
-      slot: "yomni.ui.workbench",
       hostRenderer: "channels",
       actionLimits: { maxValueChars: 160000, timeoutMs: 60000 },
       workbench: {

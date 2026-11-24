@@ -1,3 +1,4 @@
+import { namedUiOwner } from "./fixtures/named-ui-owner";
 import { readFileSync } from "node:fs";
 import { modelOwnerFixture } from "./fixtures/model-owner";
 import { randomUUID } from "node:crypto";
@@ -276,7 +277,12 @@ async function fixture() {
   const workflowSource = await builtSource("workflow");
   const h = await startConversationRuntime({
     root: join(directory, "runtime"),
-    sources: [schedulingSource, workflowSource],
+    sources: [
+      schedulingSource,
+      workflowSource,
+      namedUiOwner("conversation-views"),
+      namedUiOwner("composer"),
+    ],
   });
   cleanups.push(() => h.close());
   const storage = join(h.root, "yomni.workflow", "workflow-workbench.json");

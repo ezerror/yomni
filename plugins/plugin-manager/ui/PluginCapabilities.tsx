@@ -56,8 +56,8 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
                           : " · Dynamic content"}
                     </span>
                   )}
-                  {"messagePresentation" in entry &&
-                    entry.messagePresentation === true && (
+                  {(("messagePresentation" in entry && entry.messagePresentation === true) ||
+                    ("target" in entry && "content" in entry && entry.content.messagePresentation === true)) && (
                       <span>{zh ? " · 消息正文" : " · Message body"}</span>
                     )}
                   {"title" in entry && typeof entry.title === "string" && (

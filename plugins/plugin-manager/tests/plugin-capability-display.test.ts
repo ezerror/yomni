@@ -43,7 +43,14 @@ const manifest: PluginManifest = {
         },
       ],
     },
-    consumes: { commands: [{ id: "yomni.clipboard.write", reason: "复制补丁" }] },
+    consumes: {
+      commands: [{ id: "yomni.clipboard.write", reason: "复制补丁" }],
+      slots: [{
+        id: "example.review.panel",
+        target: { slot: "yomni.app-conversations.panels", version: 1 },
+        content: { renderer: "example.review.panel" },
+      }],
+    },
   },
 };
 it("normalizes old and new panel names before deduplicating badges", () => {

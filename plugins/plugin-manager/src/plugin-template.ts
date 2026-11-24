@@ -15,11 +15,17 @@ export function pluginTemplate(
   const declaration = {
     title,
     permissions: [],
-    extensions: ["yomni.ui.panel"],
+    requiresHost: { "yomni.ui.named-slots": 1 },
     frontends: { main: { root: "dist/ui", entry: "index.html" } },
     ...(kind === "frontend" ? { frontend: "main" } : {}),
     declarations: {
-      provides: { ui: [{ id: panelId, slot: "yomni.ui.panel" }] },
+      consumes: {
+        slots: [{
+          id: panelId,
+          target: { slot: "yomni.app-conversations.panels", version: 1 },
+          content: { renderer: panelId },
+        }],
+      },
     },
   };
   return {
@@ -44,7 +50,7 @@ export function pluginTemplate(
     ...(kind === "node"
       ? {
           "src/index.ts": `export const activate = async () => ({
-  ui: [{ id: ${JSON.stringify(panelId)}, slot: "yomni.ui.panel", scope: "project",
+  renderers: [{ id: ${JSON.stringify(panelId)}, scope: "project",
     frontend: "main", launcher: { title: ${JSON.stringify(title)}, icon: "box" },
     requiredPermissions: [], render: async () => ({ title: ${JSON.stringify(title)}, children: [] }) }],
 });`,

@@ -30,9 +30,10 @@ export function validateContributionDeclarations(
     if (value === undefined || value === null) continue;
     if (Array.isArray(value) && value.length === 0) continue;
     if (adapterKeys.has(key)) continue;
+    if (key === "renderers") continue; // bindUiRenderers matches each handler against a declared slot.
     if (key === "ui") {
       for (const ui of contributions?.ui ?? []) {
-        if (!manifest.extensions?.includes(ui.slot))
+        if (!manifest.extensions?.some((extension) => extension === ui.slot))
           throw new Error(
             `Undeclared UI extension: ${ui.slot}; add manifest.extensions`,
           );

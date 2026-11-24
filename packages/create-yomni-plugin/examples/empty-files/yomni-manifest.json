@@ -1,6 +1,8 @@
 {
   "title": "空文件统计",
-  "workspaceTargets": ["local"],
+  "workspaceTargets": [
+    "local"
+  ],
   "frontends": {
     "main": {
       "root": "dist/ui",
@@ -12,18 +14,10 @@
     "yomni.plugin.declarations": 1,
     "yomni.plugin.files.commands": 2,
     "yomni.frontend.context": 1,
-    "yomni.command.execute": 1
+    "yomni.command.execute": 1,
+    "yomni.ui.named-slots": 1
   },
   "declarations": {
-    "provides": {
-      "ui": [
-        {
-          "id": "yomni.empty-files.panel",
-          "slot": "yomni.ui.panel",
-          "description": "在右侧面板显示当前项目的空文件统计。"
-        }
-      ]
-    },
     "consumes": {
       "commands": [
         {
@@ -37,6 +31,19 @@
         {
           "id": "yomni.frontend.copy-text",
           "reason": "Read current context and copy scan results"
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.empty-files.panel",
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.empty-files.panel",
+            "description": "在右侧面板显示当前项目的空文件统计。"
+          }
         }
       ]
     }

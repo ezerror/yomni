@@ -20,9 +20,6 @@
     "yomni.storage.write",
     "yomni.agent-support.manage"
   ],
-  "extensions": [
-    "yomni.conversation.header"
-  ],
   "tools": [],
   "hostRenderers": {
     "entry": {
@@ -41,17 +38,11 @@
     "yomni.context.lifetime": 2,
     "yomni.context.withCallPolicy": 1,
     "yomni.services.callerAuthority": 1,
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.named-slots": 1
   },
   "declarations": {
     "provides": {
-      "ui": [
-        {
-          "id": "yomni.project-actions.header",
-          "slot": "yomni.conversation.header",
-          "description": "插件自有的顶栏入口与项目操作卡片"
-        }
-      ],
       "slots": [
         {
           "id": "yomni.project-actions.workspace",
@@ -141,6 +132,19 @@
           "id": "yomni.host.interaction.close",
           "reason": "释放提示资源",
           "optional": true
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.project-actions.header",
+          "target": {
+            "slot": "yomni.app-conversations.header",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.project-actions.header",
+            "description": "插件自有的顶栏入口与项目操作卡片"
+          }
         }
       ]
     }

@@ -1,3 +1,4 @@
+import manifest from "../yomni-manifest.json";
 import type { PluginKindDefinition, PluginSlotDefinition, PluginSlotContribution } from "@yomni/contracts";
 export const uiKinds: readonly PluginKindDefinition[] = [
   {
@@ -237,88 +238,7 @@ export const uiKinds: readonly PluginKindDefinition[] = [
     }
   }
 ];
-export const uiSlots: readonly PluginSlotDefinition[] = [
-  {
-    "id": "yomni.app-conversations.project-selector",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-conversations.project-selector-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-conversations.project-navigation",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-conversations.project-navigation-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-conversations.project-state",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-conversations.project-state-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-conversations.composer",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-conversations.composer-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-conversations.sidebar-footer",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.sidebar-footer-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-conversations.settings",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.settings-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-conversations.plugins",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.plugin-manager-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-conversations.connectors",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.connectors-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-conversations.notification-entry",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.notification-entry-view",
-      "version": 1
-    }
-  },
-  {
-    "id": "yomni.app-conversations.notification-presenter",
-    "version": 1,
-    "kind": {
-      "id": "yomni.app-shell.notification-presenter-view",
-      "version": 1
-    }
-  }
-];
+export const uiSlots = manifest.declarations.provides.slots as readonly PluginSlotDefinition[];
 
 export const uiContributions: readonly PluginSlotContribution[] = [
   {

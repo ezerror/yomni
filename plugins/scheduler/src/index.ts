@@ -97,7 +97,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       once: true,
     });
     return {
-      ui: schedulerUi(
+      renderers: schedulerUi(
         store,
         (id, projectId) => recoverJob(store, id, projectId, scheduling.inspect),
         scheduling,

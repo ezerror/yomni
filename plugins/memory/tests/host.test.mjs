@@ -136,7 +136,7 @@ test("built plugin integrates with a simulated Yomni host and keeps model creden
   assert.equal(typeof unavailableSearch.then, "function");
   assert.equal((await unavailableSearch).status, "unavailable");
   assert.equal(requests, beforeMissingProject);
-  const view = await contributions.ui[0].render(
+  const view = await contributions.renderers[0].render(
     { id: "yomni.memory.panel", sessionId: request.sessionId },
     { ...request, projectId: "one" },
   );

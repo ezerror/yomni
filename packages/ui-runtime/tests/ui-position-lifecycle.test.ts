@@ -49,7 +49,7 @@ vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
 vi.mock("@yomni/plugin-sdk/application-clients", () => ({
   useApplicationServices: vi.fn(),
   scopedPlugins: (projectId: string, sessionId: string, platform: unknown) => ({
-    uiDirectory: (position: string) =>
+    uiSlotDirectory: (position: string) =>
       hooks.read(projectId, sessionId, position, platform),
   }),
   observePluginChanges: (listener: (event: { sessionId?: string }) => void) => {
@@ -57,7 +57,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", () => ({
     return () => hooks.listeners.delete(listener);
   },
 }));
-import { useUiPosition } from "../src/features/plugin-ui/PluginUiProvider";
+import { useUiSlotDirectory } from "../src/features/plugin-ui/PluginUiProvider";
 
 function dispose() {
   for (const effect of hooks.effects.values()) effect.stop?.();
@@ -66,7 +66,7 @@ function dispose() {
 function render(projectId = "a", sessionId = "s", active = true) {
   hooks.cursor = 0;
   hooks.pending = [];
-  const result = useUiPosition("yomni.ui.panel", {
+  const result = useUiSlotDirectory("yomni.app-conversations.panels", {
     projectId,
     sessionId,
     active,
@@ -93,7 +93,7 @@ it("keeps resolved descriptors only for their current live scope without refetch
   expect(render()).toBe(value);
   expect(render()).toBe(value);
   expect(hooks.read.mock.calls).toEqual([
-    ["a", "s", "yomni.ui.panel", hooks.platform],
+    ["a", "s", "yomni.app-conversations.panels", hooks.platform],
   ]);
   expect(render("b", "other")).toEqual([]);
   await flush();

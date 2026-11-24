@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PluginUiDescriptor } from "@yomni/contracts";
-import { usePluginUi, useUiPosition } from "./PluginUiProvider";
+import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
 import { usePluginView } from "./usePluginView";
 import { PluginView } from "./PluginView";
 import { HostToolRenderer } from "./HostToolRenderer";
@@ -9,7 +9,7 @@ import { HostToolRenderer } from "./HostToolRenderer";
 /** Session-scoped inline plugin surfaces above the native chat input. */
 export function PluginBeforeComposerSlot() {
   const { sessionId } = usePluginUi();
-  const items = useUiPosition("yomni.conversation.before-composer", {
+  const items = useMountedUiSlot("yomni.composer.before-input", {
     active: !!sessionId,
   });
   if (!sessionId) return null;

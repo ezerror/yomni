@@ -15,7 +15,8 @@ function render(snapshot) {
   element("input").placeholder = zh ? "输入一句问候" : "Enter a greeting";
   element("save").textContent = zh ? "保存" : "Save";
   element("panel").hidden =
-    snapshot.slot === "yomni.tool.approval" || snapshot.slot === "yomni.ui.panel";
+    snapshot.slotId === "yomni.agent-tools.ui.tool.approval" ||
+    snapshot.slotId === "yomni.app-conversations.panels";
   element("panel").textContent = zh
     ? "在右侧打开问候工作台 →"
     : "Open greeting workspace →";

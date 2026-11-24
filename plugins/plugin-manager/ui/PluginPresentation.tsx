@@ -181,6 +181,13 @@ export function PluginInformation({
                   </li>
                 ),
               )}
+              {manifest.declarations.consumes?.slots?.map((entry) => (
+                <li key={entry.id}>
+                  {typeof entry.content.description === "string" ? entry.content.description : entry.id}
+                  {" · "}<code>{"slot" in entry.target ? entry.target.slot : entry.target.kind}</code>
+                  {" · v"}{entry.target.version}
+                </li>
+              ))}
               {manifest.declarations.consumes?.commands?.map((command) => (
                 <li key={command.id}>
                   <code>{command.id}</code> · {command.reason}

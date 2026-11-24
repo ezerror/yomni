@@ -31,6 +31,8 @@ import { PermissionRegistry } from "./permission-registry";
 import { platformPermissions } from "./platform-permissions";
 import {
   requirePluginDeclarations,
+  bindUiRenderers,
+  isRendererBinding,
   validateDeclarations,
 } from "./declarations";
 import { SlotRegistry } from "./slots/slot-registry";
@@ -170,6 +172,7 @@ const hostContributionKeys = new Set([
   "kinds",
   "slots",
   "slotContributions",
+  "renderers",
   "services",
   "settings",
   "openers",
@@ -1147,6 +1150,7 @@ export class PluginRuntime {
         this.lifetime(owner).signal,
         this.executionSignal(context),
       ]),
+    () => this.ui,
   );
   readonly openers: OpenerRegistry;
   readonly services: ServiceRegistry;
@@ -1399,9 +1403,7 @@ export class PluginRuntime {
       if (!selection.operation)
         this.changed({ kind: "connections", owner: id });
     }
-    const callScope = (
-      next?: import("@yomni/contracts").ServiceCallScope,
-    ) => ({
+    const callScope = (next?: import("@yomni/contracts").ServiceCallScope) => ({
       ...selectedScope,
       ...next,
       signal: AbortSignal.any([
@@ -2392,6 +2394,7 @@ export class PluginRuntime {
         ),
       );
       validateDeclarations(entry.source.manifest, contributions);
+      const uiRenderers = bindUiRenderers(entry.source.manifest, contributions);
       for (const extension of this.extensions)
         extension.activate?.(entry, contributions);
       if (contributions?.settings) {
@@ -2519,10 +2522,19 @@ export class PluginRuntime {
             id,
             contributions.kinds ?? [],
             contributions.slots ?? [],
-            contributions.slotContributions ?? [],
+            (contributions.slotContributions ?? []).filter(
+              (entry) => !isRendererBinding(entry),
+            ),
           ),
         );
-      for (const ui of contributions?.ui ?? []) {
+      const registerRenderer = (
+        ui: import("./ui-registry").ExecutableUi,
+        target?: { slot: string; version: number },
+        content?: Readonly<Record<string, unknown>>,
+        commands?: readonly string[],
+      ) => {
+        if (entry.source.manifest.lightweight && ui.slot !== "yomni.ui.panel")
+          throw new Error("Frontend-only panel requires a panel renderer role");
         for (const ref of ui.capabilities ?? []) {
           if (
             !(
@@ -2614,33 +2626,48 @@ export class PluginRuntime {
           )
         )
           throw new Error("Undeclared UI permission");
+        return this.ui.register(
+          id,
+          {
+            ...ui,
+            render: (request, context, execution) =>
+              ui.render(
+                request,
+                { ...context, ...this.uiContextData(context) },
+                execution,
+              ),
+            ...(ui.act
+              ? {
+                  act: (action, context, request) =>
+                    ui.act!(
+                      action,
+                      {
+                        ...context,
+                        ...this.uiContextData(context),
+                      },
+                      request,
+                    ),
+                }
+              : {}),
+          },
+          controller.signal,
+          target,
+          content,
+          commands,
+        );
+      };
+      for (const binding of uiRenderers) {
         entry.disposers.push(
-          this.ui.register(
-            id,
-            {
-              ...ui,
-              render: (request, context, execution) =>
-                ui.render(
-                  request,
-                  { ...context, ...this.uiContextData(context) },
-                  execution,
+          "target" in binding
+            ? this.slots.watchRenderer(binding.target, (role) =>
+                registerRenderer(
+                  { ...binding.renderer, slot: role },
+                  binding.target,
+                  binding.content,
+                  binding.commands,
                 ),
-              ...(ui.act
-                ? {
-                    act: (action, context, request) =>
-                      ui.act!(
-                        action,
-                        {
-                          ...context,
-                          ...this.uiContextData(context),
-                        },
-                        request,
-                      ),
-                  }
-                : {}),
-            },
-            controller.signal,
-          ),
+              )
+            : registerRenderer(binding.ui),
         );
       }
       entry.state = "active";

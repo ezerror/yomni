@@ -38,6 +38,7 @@ interface Instance {
   fingerprint: string;
   controller: AbortController;
   handles: Map<string, SlotMatch>;
+  views: Map<string, PluginUiRequest>;
   contributors: Map<
     string,
     { source: Source; services: FrontendServiceSource }
@@ -56,7 +57,18 @@ export class SlotInstanceService {
       owner: string,
       context: import("@yomni/contracts").ToolContext,
     ) => AbortSignal,
+    private readonly ui?: () => Pick<
+      import("../ui-registry").UiRegistry,
+      "request" | "unmount" | "actionChangesState"
+    >,
   ) {}
+  private releaseViews(entry: Instance) {
+    for (const request of entry.views.values())
+      void this.ui?.()
+        .unmount(request)
+        .catch(() => {});
+    entry.views.clear();
+  }
   private get(source: Source, id: string): Instance {
     const entry = this.instances.get(id);
     if (
@@ -93,6 +105,7 @@ export class SlotInstanceService {
       );
       entry.controller = new AbortController();
       entry.fingerprint = fingerprint;
+      this.releaseViews(entry);
       entry.handles.clear();
       entry.contributors.clear();
       ++entry.revision;
@@ -117,6 +130,7 @@ export class SlotInstanceService {
   }
   private dispose(id: string, entry: Instance): void {
     entry.controller.abort(new ServiceError("CANCELLED", "Slot disposed"));
+    this.releaseViews(entry);
     entry.cleanup();
     this.instances.delete(id);
   }
@@ -195,6 +209,7 @@ export class SlotInstanceService {
         fingerprint: "",
         controller: new AbortController(),
         handles: new Map(),
+        views: new Map(),
         contributors: new Map(),
         snapshot: undefined,
         cleanup: () => {},
@@ -244,6 +259,60 @@ export class SlotInstanceService {
       entry.source.context.signal,
       entry.controller.signal,
     ]);
+    if (input.operation === "renderView") {
+      const role = match.presentation?.role;
+      const ui = this.ui?.();
+      if (!role || !ui) throw new Error("Slot renderer unavailable");
+      if (
+        (role === "yomni.tool.approval" || role === "yomni.tool.result") &&
+        (!entry.source.accept || !entry.source.request.tool)
+      )
+        throw new Error(
+          "Tool presentation requires an authoritative tool binding",
+        );
+      if (
+        input.action &&
+        entry.source.readOnly &&
+        ui.actionChangesState(match.contribution.id, input.action.id)
+      )
+        throw new Error("Read-only slot cannot execute a writing action");
+      const bound = entry.source.request;
+      const tool =
+        entry.source.accept &&
+        (role === "yomni.tool.approval" || role === "yomni.tool.result")
+          ? bound.tool
+          : undefined;
+      const request: PluginUiRequest = {
+        id: match.contribution.id,
+        mountId: input.handle,
+        sessionId: entry.source.context.sessionId,
+        locale: bound.locale,
+        ...(entry.source.context.projectId
+          ? { projectId: entry.source.context.projectId }
+          : {}),
+        ...(tool
+          ? {
+              tool:
+                role === "yomni.tool.approval"
+                  ? { name: tool.name, input: tool.input }
+                  : tool,
+              ...(bound.toolCallId ? { toolCallId: bound.toolCallId } : {}),
+              ...(bound.approvalId ? { approvalId: bound.approvalId } : {}),
+            }
+          : {}),
+        ...(input.action ? { action: input.action } : {}),
+      };
+      const view = await ui.request(request, {
+        ...entry.source.context,
+        signal,
+      });
+      if (signal.aborted) {
+        await ui.unmount(request);
+        signal.throwIfAborted();
+      }
+      entry.views.set(input.handle, request);
+      return view;
+    }
     if (input.operation === "nested") {
       const contributor = this.contributor(
         entry,
@@ -287,9 +356,22 @@ export class SlotInstanceService {
     if (input.operation === "module") {
       if (snapshot.mode !== "ui")
         throw new Error("Data slots cannot load components");
-      const component = match.contribution.content.component as
-        | { module?: unknown; export?: unknown }
+      const descriptor = match.contribution.content.descriptor as
+        | import("@yomni/contracts").PluginUiDescriptor
         | undefined;
+      const toolRenderer =
+        entry.source.accept &&
+        entry.source.request.tool &&
+        match.presentation &&
+        ["yomni.tool.approval", "yomni.tool.result"].includes(
+          match.presentation.role,
+        ) &&
+        descriptor?.hostRenderer;
+      const component = (
+        toolRenderer
+          ? { module: toolRenderer, export: "default" }
+          : match.contribution.content.component
+      ) as { module?: unknown; export?: unknown } | undefined;
       if (
         !component ||
         typeof component.module !== "string" ||

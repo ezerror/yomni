@@ -18,7 +18,7 @@ import { PluginView } from "../plugin-ui/PluginView";
 import { HostPanelRenderer } from "../plugin-ui/HostPanelRenderer";
 import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { OperationErrorCard } from "../errors/OperationErrorCard";
-import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import { usePluginUi, useMountedUiSlot } from "../plugin-ui/PluginUiProvider";
 import { Button } from "@yomni/ui";
 
 function StagePanelTarget({ id }: { id: string }) {
@@ -45,8 +45,11 @@ function PluginPanelContent({
   const stateRef = useRef(panels.panelState(workspaceKey, tab.key));
   const [resumed, setResumed] = useState(!tab.restored);
   const { i18n } = useTranslation();
-  const { projectId, descriptors, resolveProjectId, codeRevisions } =
-    usePluginUi();
+  const { projectId, resolveProjectId, codeRevisions } = usePluginUi();
+  const descriptors = useMountedUiSlot("yomni.app-conversations.panels", {
+    projectId: tab.projectId ?? projectId,
+    sessionId: tab.sessionId,
+  });
   const currentDescriptor = descriptors.find((item) => item.id === tab.id);
   const remembered = useRef(currentDescriptor);
   if (currentDescriptor) remembered.current = currentDescriptor;
@@ -70,7 +73,7 @@ function PluginPanelContent({
     tab.resource,
     sessionId,
     followsWorkspace,
-    permitted && active && !tab.frontend && !descriptor?.hostRenderer,
+    !!descriptor && permitted && active && !tab.frontend && !descriptor.hostRenderer,
   );
   if (!descriptor)
     return (

@@ -29,7 +29,8 @@
     "yomni.context.catalog": 1,
     "yomni.context.selectService": 1,
     "yomni.context.lifetime": 2,
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.named-slots": 1
   },
   "hostRenderers": {
     "manager": {
@@ -940,13 +941,6 @@
           }
         }
       ],
-      "ui": [
-        {
-          "id": "yomni.file-manager.panel",
-          "slot": "yomni.ui.panel",
-          "description": "右侧文件树、文本编辑与图片预览；普通打开跟随项目，引用保持原目标"
-        }
-      ],
       "providers": [
         {
           "id": "yomni.file-manager.panel",
@@ -1036,6 +1030,19 @@
         {
           "id": "yomni.frontend.context",
           "reason": "使用已声明前端的宿主能力"
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.file-manager.panel",
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.file-manager.panel",
+            "description": "右侧文件树、文本编辑与图片预览；普通打开跟随项目，引用保持原目标"
+          }
         }
       ]
     }

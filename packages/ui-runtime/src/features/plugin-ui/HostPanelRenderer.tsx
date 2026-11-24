@@ -105,6 +105,7 @@ type Entry = {
   key: string;
   token: string;
   slot: string;
+  slotId?: string;
   projectId: string | undefined;
   sessionId: string;
   closed: boolean;
@@ -307,6 +308,7 @@ export function HostPanelRenderer({
           key,
           token: opened.token,
           slot: opened.slot,
+          ...(opened.slotId ? { slotId: opened.slotId } : {}),
           projectId: opened.projectId,
           sessionId: request.sessionId,
           closed: false,
@@ -319,6 +321,7 @@ export function HostPanelRenderer({
             action: async (id, value) => ({
               locale: request.locale,
               slot: request.presentation ?? opened.slot,
+              ...(opened.slotId ? { slotId: opened.slotId } : {}),
               theme: pluginThemeSnapshot(),
               view: (await platform.ui.hostPanelCall(opened.token, "action", {
                 id,
@@ -422,6 +425,7 @@ export function HostPanelRenderer({
                 : {}),
               locale: request.locale,
               slot: request.presentation ?? opened.slot,
+              ...(opened.slotId ? { slotId: opened.slotId } : {}),
               theme: pluginThemeSnapshot(),
               view: (await platform.ui.hostPanelCall(
                 opened.token,
@@ -633,6 +637,7 @@ export function HostPanelRenderer({
           snapshot={{
             locale: request.locale,
             slot: request.presentation ?? entry.slot,
+            ...(entry.slotId ? { slotId: entry.slotId } : {}),
             view: entry.view,
             theme,
             ...(conversation ? { conversation } : {}),

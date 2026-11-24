@@ -9,9 +9,13 @@ import { activate } from "../src/index";
 
 test("keeps review contributions without exposing Git tools to the model", async () => {
   expect(manifest.tools).toEqual([]);
-  expect(manifest.extensions).toEqual([
-    "yomni.ui.panel",
-    "yomni.conversation.before-composer",
+  expect(
+    manifest.declarations?.consumes?.slots
+      ?.filter((item) => item.content.renderer)
+      .map((item) => item.target),
+  ).toEqual([
+    { slot: "yomni.app-conversations.panels", version: 1 },
+    { slot: "yomni.composer.before-input", version: 1 },
   ]);
   const storage = await mkdtemp(join(tmpdir(), "git-provider-"));
   const lifetime = new ResourceLifetime();
@@ -36,11 +40,11 @@ test("keeps review contributions without exposing Git tools to the model", async
       "finish",
       "dispose",
     ]);
-    expect(contribution?.ui?.map((item) => item.slot)).toEqual([
-      "yomni.ui.panel",
-      "yomni.conversation.before-composer",
+    expect(contribution?.renderers?.map((item) => item.id)).toEqual([
+      "yomni.git.panel",
+      "yomni.git.indicator",
     ]);
-    const indicator = contribution?.ui?.find(
+    const indicator = contribution?.renderers?.find(
       (item) => item.id === "yomni.git.indicator",
     );
     expect(indicator?.hostRenderer).toBe("indicator");

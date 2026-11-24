@@ -215,9 +215,9 @@ it("offers decoder repair without disabling a prepared microphone", async () => 
   const setup = await plugin();
   const request = { id: "voice", sessionId: "s", locale: "en" };
   expect(
-    await setup.contributions.ui![0]!.render(request, setup.context),
+    await setup.contributions.renderers![0]!.render(request, setup.context),
   ).toMatchObject({ audioInput: { ready: true } });
-  const repair = setup.contributions.ui![1]!;
+  const repair = setup.contributions.renderers![1]!;
   expect(repair.commands).toBeUndefined();
   expect(await repair.render(request, setup.context)).toMatchObject({
     hidden: false,

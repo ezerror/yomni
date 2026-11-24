@@ -1,7 +1,7 @@
 import type { ModelSelection } from "@yomni/contracts";
 import { ChatComposerAccessoryDock } from "@yomni/ui/chat";
 import { useLayoutEffect, useRef } from "react";
-import { usePluginUi, useUiPosition } from "@yomni/ui-runtime";
+import { usePluginUi, useMountedUiSlot } from "@yomni/ui-runtime";
 import { PluginDocument } from "@yomni/ui-runtime";
 import {
   PluginAudioInput,
@@ -18,7 +18,7 @@ export function PluginComposerSlot({
 }) {
   const { sessionId } = usePluginUi();
   const accessories = useRef<HTMLDivElement>(null);
-  const items = useUiPosition("yomni.conversation.composer").filter(item => sessionId && !item.audioInput);
+  const items = useMountedUiSlot("yomni.composer.controls").filter(item => sessionId && !item.audioInput);
   const itemKey = items.map((item) => item.id).join(",");
   useLayoutEffect(() => {
     const element = accessories.current;
@@ -59,7 +59,7 @@ export function PluginComposerActionsSlot({
   onInsertText,
 }: { disabled: boolean } & AudioComposerCallbacks) {
   const { sessionId } = usePluginUi();
-  const items = useUiPosition("yomni.conversation.composer").filter(item => item.audioInput);
+  const items = useMountedUiSlot("yomni.composer.controls").filter(item => item.audioInput);
   if (!items.length) return null;
   return (
     <div className="plugin-composer-actions">
@@ -78,7 +78,7 @@ export function PluginComposerActionsSlot({
 /** Shared position below the composer; every active plugin uses the same rules. */
 export function PluginComposerDockSlot() {
   const { sessionId } = usePluginUi();
-  const items = useUiPosition("yomni.conversation.composer.dock");
+  const items = useMountedUiSlot("yomni.composer.dock");
   if (!items.length) return null;
   return (
     <ChatComposerAccessoryDock>

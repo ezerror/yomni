@@ -5,7 +5,7 @@ import type { ReviewCommands } from "../src/commands/review";
 import type { WorkspaceChangeReview } from "../src/run-changes";
 
 test("the turn indicator opens only its active review through a UI action", async () => {
-  const ui: Parameters<PluginRegistration["ui"]["register"]>[0][] = [];
+  const ui: Parameters<PluginRegistration["ui"]["renderer"]>[0][] = [];
   const open = vi.fn(async () => {});
   const review = {
     projectId: "project",
@@ -17,7 +17,7 @@ test("the turn indicator opens only its active review through a UI action", asyn
   };
   registerReviewPanel(
     {
-      ui: { register: (entry) => ui.push(entry) },
+      ui: { renderer: (entry) => ui.push(entry) },
       context: { panels: { open } },
     } as unknown as PluginRegistration,
     {} as ReviewCommands,

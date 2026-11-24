@@ -1,4 +1,4 @@
-import type { PluginManifest } from "@yomni/contracts";
+import { legacyUiSlotId, type PluginManifest } from "@yomni/contracts";
 import {
   PanelRight,
   PanelTop,
@@ -11,73 +11,61 @@ import { useTranslation } from "react-i18next";
 export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const points = [
-    ...new Set([
-      ...(manifest.extensions ?? []),
-      ...(manifest.settings ? ["yomni.ui.settings" as const] : []),
-      ...(manifest.hostInjection ? ["yomni.host.inject" as const] : []),
-      ...(manifest.declarations?.provides?.ui?.some(
-        (entry) => entry.messagePresentation === true,
-      )
-        ? ["message" as const]
-        : []),
-    ]),
-  ];
   const labels = {
-    "yomni.ui.workbench": [LayoutTemplate, "工作台", "Workbench"],
-    "yomni.ui.panel": [PanelRight, "侧边栏", "Sidebar"],
+    "yomni.app-conversations.workbenches": [LayoutTemplate, "工作台", "Workbench"],
+    "yomni.app-conversations.panels": [PanelRight, "侧边栏", "Sidebar"],
     message: [LayoutTemplate, "消息正文", "Message body"],
-    "yomni.composer.environment": [
+    "yomni.app-conversations.composer-environment": [
       Settings,
       "输入区环境配置",
       "Composer environment",
     ],
-    "yomni.conversation.composer": [LayoutTemplate, "输入区", "Composer"],
-    "yomni.conversation.composer.dock": [
+    "yomni.composer.controls": [LayoutTemplate, "输入区", "Composer"],
+    "yomni.composer.dock": [
       PanelTop,
       "输入框下方",
       "Below chat input",
     ],
-    "yomni.sidebar.footer.action": [
+    "yomni.app-conversations.sidebar-footer": [
       PanelRight,
       "侧栏底部动作",
       "Sidebar footer action",
     ],
-    "yomni.settings.general.item": [
+    "yomni.settings.general.items": [
       Settings,
       "通用设置行",
       "General settings item",
     ],
-    "yomni.settings.theme.item": [Settings, "主题设置行", "Theme settings item"],
-    "yomni.window.overlay": [LayoutTemplate, "窗口覆盖层", "Window overlay"],
-    "yomni.conversation.welcome.hero": [
+    "yomni.settings.theme.items": [Settings, "主题设置行", "Theme settings item"],
+    "yomni.app-conversations.window-overlays": [LayoutTemplate, "窗口覆盖层", "Window overlay"],
+    "yomni.app-conversations.welcome.hero": [
       LayoutTemplate,
       "欢迎页图案",
       "Welcome hero",
     ],
-    "yomni.conversation.welcome.context": [
+    "yomni.app-conversations.welcome.context": [
       LayoutTemplate,
       "欢迎页上下文",
       "Welcome context",
     ],
-    "yomni.conversation.welcome.body": [
+    "yomni.app-conversations.welcome.body": [
       LayoutTemplate,
       "欢迎页内容",
       "Welcome body",
     ],
-    "yomni.conversation.header": [PanelTop, "顶栏右侧", "Header actions"],
-    "yomni.conversation.before-composer": [
+    "yomni.app-conversations.header": [PanelTop, "顶栏右侧", "Header actions"],
+    "yomni.composer.before-input": [
       PanelTop,
       "对话输入框上方",
       "Above chat input",
     ],
-    "yomni.conversation.stage": [
+    "yomni.app-conversations.stage": [
       LayoutTemplate,
       "对话舞台",
       "Conversation stage",
     ],
-    "yomni.tool.result": [LayoutTemplate, "工具结果", "Tool results"],
-    "yomni.tool.approval": [ShieldCheck, "工具审批展示", "Approval content"],
+    "yomni.agent-tools.ui.tool.result": [LayoutTemplate, "工具结果", "Tool results"],
+    "yomni.agent-tools.ui.tool.approval": [ShieldCheck, "工具审批展示", "Approval content"],
     "yomni.ui.settings": [Settings, "设置页面", "Settings page"],
     "yomni.host.inject": [
       LayoutTemplate,
@@ -85,13 +73,24 @@ export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {
       "Privileged host injection",
     ],
   } as const;
+  const points = new Set<string>();
+  for (const ext of manifest.extensions ?? [])
+    points.add(ext === "yomni.ui.settings" ? ext : legacyUiSlotId(ext));
+  if (manifest.settings) points.add("yomni.ui.settings");
+  if (manifest.hostInjection) points.add("yomni.host.inject");
+  for (const { target, content } of manifest.declarations?.consumes?.slots ?? []) {
+    if ("slot" in target && Object.hasOwn(labels, target.slot)) points.add(target.slot);
+    if (content.messagePresentation === true) points.add("message");
+  }
+  if (manifest.declarations?.provides?.ui?.some((entry) => entry.messagePresentation))
+    points.add("message");
   return (
     <section className="extension-points">
       <h3>{zh ? "界面扩展" : "UI extensions"}</h3>
       <div>
-        {points.length ? (
-          points.map((point) => {
-            const [Icon, cn, en] = labels[point];
+        {points.size ? (
+          [...points].map((point) => {
+            const [Icon, cn, en] = labels[point as keyof typeof labels];
             return (
               <span key={point}>
                 <Icon size={15} />

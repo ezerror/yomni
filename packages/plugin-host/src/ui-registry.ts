@@ -1,4 +1,8 @@
-import { PLUGIN_UI_POSITIONS, UI_DESCRIPTOR_KIND } from "@yomni/contracts";
+import {
+  legacyUiSlotId,
+  PLUGIN_UI_POSITIONS,
+  UI_DESCRIPTOR_KIND,
+} from "@yomni/contracts";
 import { SlotRegistry } from "./slots/slot-registry";
 import { z } from "zod";
 import type {
@@ -393,9 +397,12 @@ function countValues(value: unknown): number {
   return count;
 }
 
+export type ExecutableUi = Omit<PluginUiContribution, "slot"> &
+  Pick<PluginUiDescriptor, "slot" | "slotId">;
+
 type RegisteredUi = {
   owner: string;
-  contribution: PluginUiContribution;
+  contribution: ExecutableUi;
   signal: AbortSignal;
 };
 const mountedUiKey = (request: PluginUiRequest) =>
@@ -417,6 +424,7 @@ const describeUi: (
   contribution: {
     id,
     slot,
+    slotId,
     beforeComposerLayout,
     composerMode,
     scope,
@@ -472,6 +480,7 @@ const describeUi: (
   ...(stageId ? { stageId } : {}),
   id,
   slot,
+  slotId: slotId ?? legacyUiSlotId(slot),
   ...(beforeComposerLayout ? { beforeComposerLayout } : {}),
   ...(composerMode ? { composerMode: structuredClone(composerMode) } : {}),
   ...(frontend ? { frontend } : {}),
@@ -531,11 +540,15 @@ export class UiRegistry {
   }
   register(
     owner: string,
-    input: PluginUiContribution,
+    input: ExecutableUi,
     signal: AbortSignal,
+    target?: { slot: string; version: number },
+    content?: Readonly<Record<string, unknown>>,
+    commands?: readonly string[],
   ): () => void {
     const contribution = {
       ...input,
+      slotId: target?.slot ?? legacyUiSlotId(input.slot),
       requiredPermissions: Object.freeze([...input.requiredPermissions]),
       ...(input.nativeHandlers
         ? { nativeHandlers: Object.freeze({ ...input.nativeHandlers }) }
@@ -714,7 +727,10 @@ export class UiRegistry {
     )
       throw new Error("Invalid or duplicate UI contribution ID");
     if (
-      !PLUGIN_UI_POSITIONS.includes(contribution.slot) ||
+      (!target &&
+        !(PLUGIN_UI_POSITIONS as readonly string[]).includes(
+          contribution.slot,
+        )) ||
       typeof contribution.render !== "function"
     )
       throw new Error("Invalid UI contribution");
@@ -1058,22 +1074,37 @@ export class UiRegistry {
     this.entries.set(contribution.id, entry);
     let removePosition: () => void;
     try {
-      removePosition = this.directory.project(owner, {
-        id: contribution.id,
-        target: { kind: contribution.slot, version: 1 },
-        content: { descriptor: describeUi(entry) },
-        commands: [],
-      });
+      const descriptor = describeUi(entry);
+      removePosition = this.directory.project(
+        owner,
+        {
+          id: contribution.id,
+          target: target ?? { slot: descriptor.slotId!, version: 1 },
+          content: {
+            ...content,
+            renderer: contribution.id,
+            descriptor,
+            ...(descriptor.toolNames
+              ? { toolNames: descriptor.toolNames }
+              : {}),
+          },
+          commands: commands ?? [],
+        },
+        contribution.slot,
+        !target,
+      );
     } catch (cause) {
       if (this.entries.get(contribution.id) === entry)
         this.entries.delete(contribution.id);
       throw cause;
     }
     return () => {
+      for (const mounted of this.mounts.values()) {
+        if (mounted.entry === entry)
+          void this.unmount(mounted.request).catch(() => {});
+      }
       if (this.entries.get(contribution.id) === entry)
         this.entries.delete(contribution.id);
-      for (const [key, mounted] of this.mounts)
-        if (mounted.entry === entry) this.mounts.delete(key);
       removePosition();
     };
   }

@@ -211,5 +211,5 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
     { once: true },
   );
   await runtime.initialize();
-  return { ui: channelsUi(runtime) };
+  return { renderers: channelsUi(runtime) };
 };

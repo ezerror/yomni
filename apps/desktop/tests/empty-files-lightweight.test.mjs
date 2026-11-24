@@ -119,7 +119,7 @@ it("declares one panel and consumes fs.read without duplicated permissions or a 
     }).join(" "),
   ).toContain("yomni.plugin.files.commands");
   const result = await lightweightModule(manifest).activate({});
-  expect(result.ui[0]).toMatchObject({
+  expect(result.renderers[0]).toMatchObject({
     id: "yomni.empty-files.panel",
     scope: "project",
     commands: ["yomni.fs.read", "yomni.frontend.context", "yomni.frontend.copy-text"],

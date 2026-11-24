@@ -60,7 +60,7 @@ export async function startKnowledgeUi(seed, options = {}) {
       },
     },
   });
-  const ui = plugin.ui[0],
+  const ui = plugin.renderers[0],
     context = { projectId: "project-a", signal: new AbortController().signal };
   const act = async (id, value, ctx = context) => {
     await ui.act(

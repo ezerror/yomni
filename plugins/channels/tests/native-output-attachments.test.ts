@@ -149,7 +149,7 @@ async function fixture(attachment: {
     },
   } as unknown as PluginContext;
   const activated = await activate(host);
-  const workbench = activated!.ui![0]!;
+  const workbench = activated!.renderers![0]!;
   const snapshot = () =>
     workbench.render!(
       { id: workbench.id, locale: "en", projectId: "project", sessionId: "" },

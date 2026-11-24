@@ -466,6 +466,7 @@ export interface PluginContributions extends AgentPluginContributions {
   readonly services?: Readonly<Record<string, PluginService>>;
   readonly openers?: readonly ProjectOpenerContribution[];
   readonly settings?: import("./plugin-settings").PluginSettingsContribution;
+  readonly renderers?: readonly import("./plugin-ui").PluginUiRenderer[];
   readonly ui?: readonly import("./plugin-ui").PluginUiContribution[];
   readonly translations?: readonly TranslationContribution[];
 }

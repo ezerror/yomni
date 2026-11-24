@@ -118,9 +118,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             return store.read(bound, value.path);
           },
         });
-      yomni.ui.register({
+      yomni.ui.renderer({
         id: "yomni.visualize.content",
-        slot: "yomni.ui.panel",
         hostRenderer: "visualization",
         messagePresentation: true,
         contentDirective: "visualize",

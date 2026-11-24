@@ -6,9 +6,6 @@
   "workspaceTargets": [
     "local"
   ],
-  "extensions": [
-    "yomni.ui.workbench"
-  ],
   "permissions": [
     "yomni.storage.read",
     "yomni.storage.write",
@@ -35,7 +32,8 @@
   },
   "requiresHost": {
     "yomni.ui.workbench.hostRenderer": 2,
-    "yomni.ui.workbench.openConversation": 1
+    "yomni.ui.workbench.openConversation": 1,
+    "yomni.ui.named-slots": 1
   },
   "consumes": {
     "projects": {
@@ -60,15 +58,6 @@
     }
   },
   "declarations": {
-    "provides": {
-      "ui": [
-        {
-          "id": "yomni.channels.workbench",
-          "slot": "yomni.ui.workbench",
-          "description": "Manage channel accounts, connections and conversations"
-        }
-      ]
-    },
     "consumes": {
       "access": [
         {
@@ -90,6 +79,19 @@
         {
           "id": "yomni.runs.interact",
           "reason": "Relay the sender's approval and question responses"
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.channels.workbench",
+          "target": {
+            "slot": "yomni.app-conversations.workbenches",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.channels.workbench",
+            "description": "Manage channel accounts, connections and conversations"
+          }
         }
       ]
     }

@@ -6,7 +6,7 @@ import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 import manifest from "../yomni-manifest.json";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { declaredTool } from "@yomni/plugin-sdk/agent";
-import type { PluginUiContribution, ToolContext } from "@yomni/contracts";
+import type { PluginUiRenderer, ToolContext } from "@yomni/contracts";
 import { canViewWorkflowCanvas, WorkflowService } from "./service";
 import { WORKFLOW_MODE_GUIDANCE } from "./mode-guidance";
 import { StreamingWorkflowPreview } from "./stream-preview";
@@ -45,10 +45,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         projectWide,
       );
     };
-    const ui: PluginUiContribution[] = [
+    const renderers: PluginUiRenderer[] = [
       {
         id: "yomni.workflow.toggle",
-        slot: "yomni.conversation.before-composer",
         scope: "project",
         composerMode: {
           title: "Workflow",
@@ -77,7 +76,6 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       },
       {
         id: "yomni.workflow.canvas",
-        slot: "yomni.ui.panel",
         scope: "conversation",
         hostRenderer: "workflow-canvas-host",
         requiredPermissions: permissions,
@@ -111,7 +109,6 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       },
       {
         id: "yomni.workflow.workbench",
-        slot: "yomni.ui.workbench",
         hostRenderer: "workbench",
         requiredPermissions: [...permissions, "yomni.runs.schedule"],
         workbench: {
@@ -184,7 +181,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           },
         });
       }
-      for (const contribution of ui) yomni.ui.register(contribution);
+      for (const contribution of renderers) yomni.ui.renderer(contribution);
     }).activate(host);
     return {
       ...registered,

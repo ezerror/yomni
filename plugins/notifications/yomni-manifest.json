@@ -1,8 +1,5 @@
 {
   "title": "Notifications",
-  "extensions": [
-    "yomni.ui.workbench"
-  ],
   "author": "Yomni",
   "category": "productivity",
   "icon": "bell",
@@ -52,7 +49,8 @@
     "yomni.context.selectService": 1,
     "yomni.context.catalog": 1,
     "yomni.ui.workbench.hostRenderer": 2,
-    "yomni.ui.workbench.openConversation": 1
+    "yomni.ui.workbench.openConversation": 1,
+    "yomni.ui.named-slots": 1
   },
   "declarations": {
     "provides": {
@@ -935,13 +933,6 @@
           "description": "Mark messages read, resolve actions and change notification preferences",
           "scope": "global"
         }
-      ],
-      "ui": [
-        {
-          "id": "yomni.notifications.inbox",
-          "slot": "yomni.ui.workbench",
-          "description": "Review and answer pending requests and task results"
-        }
       ]
     },
     "consumes": {
@@ -1000,6 +991,17 @@
             "props": {}
           },
           "commands": []
+        },
+        {
+          "id": "yomni.notifications.inbox",
+          "target": {
+            "slot": "yomni.app-conversations.workbenches",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.notifications.inbox",
+            "description": "Review and answer pending requests and task results"
+          }
         }
       ]
     }

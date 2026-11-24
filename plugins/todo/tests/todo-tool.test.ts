@@ -23,21 +23,22 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
       }),
       pluginId: "yomni.todo",
       storagePath: root,
-      grantedPermissions: new Set<"yomni.storage.read" | "yomni.storage.write">([
-        "yomni.storage.read",
-        "yomni.storage.write",
-      ]),
+      grantedPermissions: new Set<"yomni.storage.read" | "yomni.storage.write">(
+        ["yomni.storage.read", "yomni.storage.write"],
+      ),
       signal: new AbortController().signal,
       invalidateUi: vi.fn(),
     };
     const provider = await toolProviderFixture(todo, host, manifest);
     const contributions = (registered = provider.contributions);
     expect(
-      contributions!.ui!.find((item) => item.id === "yomni.todo.panel"),
-    ).toMatchObject({
-      slot: "yomni.conversation.before-composer",
-      hostRenderer: "todo-panel",
-    });
+      contributions!.renderers!.find((item) => item.id === "yomni.todo.panel"),
+    ).toMatchObject({ hostRenderer: "todo-panel" });
+    expect(
+      manifest.declarations?.consumes?.slots?.find(
+        (item) => item.content.renderer === "yomni.todo.panel",
+      )?.target,
+    ).toEqual({ slot: "yomni.composer.before-input", version: 1 });
     const execute = (
       input: unknown,
       context: import("@yomni/contracts").ToolContext,

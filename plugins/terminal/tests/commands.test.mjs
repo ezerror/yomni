@@ -103,7 +103,7 @@ async function fixture(work, create) {
       contributions.commands
         .find((c) => c.id === "yomni.terminal." + name)
         .run(input, { context: ctx });
-    const panel = contributions.ui.find((c) => c.id === "yomni.terminal.panel");
+    const panel = contributions.renderers.find((c) => c.id === "yomni.terminal.panel");
     const cleanup = async (id = "a") => {
       const ctx = context(id);
       const service = Object.values(contributions.services).find(
@@ -419,7 +419,7 @@ test("tool slots replace legacy approval/result UI and use private presentation 
       manifest.declarations.consumes.slots,
     );
     assert.deepEqual(
-      f.contributions.ui.map((item) => item.id),
+      f.contributions.renderers.map((item) => item.id),
       ["yomni.terminal.panel"],
     );
     const read = f.contributions.commands.find(

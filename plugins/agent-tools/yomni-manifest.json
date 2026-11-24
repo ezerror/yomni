@@ -18,6 +18,7 @@
     "yomni.notifications.manage"
   ],
   "requiresHost": {
+    "yomni.ui.named-slots": 1,
     "yomni.context.withCallPolicy": 1,
     "yomni.context.catalog": 1,
     "yomni.services.callerAuthority": 1,
@@ -849,6 +850,7 @@
         {
           "id": "yomni.agent-tools.ui.tool.approval",
           "version": 1,
+          "presentation": "tool.approval",
           "kind": {
             "id": "yomni.ui.tool.presentation",
             "version": 1
@@ -858,6 +860,7 @@
         {
           "id": "yomni.agent-tools.ui.tool.result",
           "version": 1,
+          "presentation": "tool.result",
           "kind": {
             "id": "yomni.ui.tool.presentation",
             "version": 1

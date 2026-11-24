@@ -13,13 +13,11 @@ export function registerReviewPanel(
   commands: ReviewCommands,
   changes: WorkspaceChangeReview,
 ) {
-  yomni.ui.register({
+  yomni.ui.renderer({
     id: "yomni.git.panel",
-    slot: "yomni.ui.panel",
     scope: "conversation",
     hostRenderer: "review",
-    messagePresentation:
-      manifest.declarations.provides.ui[0].messagePresentation,
+    messagePresentation: true,
     restoreVersion: 1,
     commands: [
       ...manifest.declarations.provides.commands.map((command) => command.id),
@@ -76,9 +74,8 @@ export function registerReviewPanel(
       };
     },
   });
-  yomni.ui.register({
+  yomni.ui.renderer({
     id: "yomni.git.indicator",
-    slot: "yomni.conversation.before-composer",
     beforeComposerLayout: "floating",
     hostRenderer: "indicator",
     actions: ["open"],

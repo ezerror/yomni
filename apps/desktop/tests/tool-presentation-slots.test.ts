@@ -1,3 +1,5 @@
+import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
+import type { PluginUiRequest, PluginSlotSnapshot } from "@yomni/contracts";
 import { unwrapToolSlotReply } from "../src/shared/tool-slot-transport";
 import { expect, it, vi } from "vitest";
 import { ToolSlotService } from "../src/main/plugin-surfaces/tool-slot-service";
@@ -412,4 +414,136 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
     ),
   ).rejects.toThrow(/unavailable/);
   lifetime.abort();
+});
+
+it("loads a portable tool card only with its bound provider, authentic call and admitted phase", async () => {
+  const registry = new SlotRegistry(() => true);
+  const available = () => true;
+  const commands = new CommandRegistry(available, () => []);
+  const ui = new UiRegistry(
+    available,
+    undefined,
+    undefined,
+    undefined,
+    registry,
+  );
+  const instances = new SlotInstanceService(
+    registry,
+    commands,
+    undefined,
+    () => ui,
+  );
+  const slot = "yomni.agent-tools.ui.tool.approval";
+  registry.register(
+    "yomni.agent-tools",
+    [],
+    [
+      {
+        id: slot,
+        version: 1,
+        kind: { id: "yomni.ui.tool.presentation", version: 1 },
+        presentation: "tool.approval",
+      },
+    ],
+    [],
+  );
+  const lifetime = new AbortController();
+  const render = vi.fn(async (_request: PluginUiRequest) => ({
+    title: "preview",
+    children: [],
+  }));
+  const unmount = vi.fn();
+  ui.register(
+    "example.tool",
+    {
+      id: "example.tool.preview",
+      slot: "yomni.tool.approval",
+      toolNames: ["example_tool"],
+      requiredPermissions: [],
+      hostRenderer: "card",
+      render,
+      unmount,
+    },
+    lifetime.signal,
+  );
+  const source = {
+    key: "recorded",
+    owner: "yomni.agent-tools",
+    context: {
+      sessionId: "s",
+      projectId: "p",
+      runId: "",
+      signal: lifetime.signal,
+    },
+    request: {
+      id: slot,
+      sessionId: "s",
+      locale: "en",
+      toolCallId: "real-call",
+      approvalId: "real-approval",
+      tool: { name: "example_tool", input: { value: "real" }, result: "later" },
+      action: { id: "foreign-action" },
+      resource: "foreign",
+    },
+    readOnly: true,
+  };
+  const bound = { ...source, accept: () => true };
+  const context = {
+    tool: { name: "example_tool", input: { value: "real" } },
+    locale: "en",
+  };
+  const loader = vi.fn(async () => "module source");
+  const opened = (await instances.call(
+    bound,
+    { operation: "mount", slot, context },
+    loader,
+  )) as { id: string; snapshot: PluginSlotSnapshot };
+  const handle = opened.snapshot.contributions[0]!.handle;
+  const input = { mount: opened.id, handle };
+  await expect(
+    instances.call(bound, { ...input, operation: "renderView" }, loader),
+  ).resolves.toMatchObject({ title: "preview" });
+  const request = render.mock.calls[0]![0];
+  expect(request).toMatchObject({
+    id: "example.tool.preview",
+    toolCallId: "real-call",
+    approvalId: "real-approval",
+    tool: { name: "example_tool", input: { value: "real" } },
+  });
+  expect(request.tool).not.toHaveProperty("result");
+  expect(request).not.toHaveProperty("action");
+  expect(request).not.toHaveProperty("resource");
+  await expect(
+    instances.call(bound, { ...input, operation: "module" }, loader),
+  ).resolves.toMatchObject({ source: "module source", export: "default" });
+  expect(loader).toHaveBeenCalledWith("example.tool", "card");
+  await expect(
+    instances.call(
+      bound,
+      { ...input, operation: "renderView", action: { id: "write" } },
+      loader,
+    ),
+  ).rejects.toThrow("Read-only");
+  const unbound = (await instances.call(
+    source,
+    { operation: "mount", slot, context },
+    loader,
+  )) as { id: string; snapshot: PluginSlotSnapshot };
+  await expect(
+    instances.call(
+      source,
+      {
+        mount: unbound.id,
+        handle: unbound.snapshot.contributions[0]!.handle,
+        operation: "renderView",
+      },
+      loader,
+    ),
+  ).rejects.toThrow("authoritative tool binding");
+  await instances.call(
+    bound,
+    { mount: opened.id, operation: "dispose" },
+    loader,
+  );
+  expect(unmount).toHaveBeenCalledTimes(1);
 });

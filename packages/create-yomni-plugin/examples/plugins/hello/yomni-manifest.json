@@ -58,7 +58,9 @@
             "minLength": 1
           }
         },
-        "required": ["message"],
+        "required": [
+          "message"
+        ],
         "additionalProperties": false
       },
       "requiredPermissions": []
@@ -73,7 +75,9 @@
       }
     }
   },
-  "contributions": ["services"],
+  "contributions": [
+    "services"
+  ],
   "provides": {
     "example.hello.tools": {
       "contract": "yomni.tools.provider",
@@ -92,27 +96,51 @@
     }
   },
   "declarations": {
-    "provides": {
-      "ui": [
+    "consumes": {
+      "slots": [
         {
           "id": "example.hello.approval",
-          "slot": "yomni.tool.approval",
-          "description": "Show a greeting and update this conversation through the plugin frontend."
+          "target": {
+            "slot": "yomni.agent-tools.ui.tool.approval",
+            "version": 1
+          },
+          "content": {
+            "renderer": "example.hello.approval",
+            "description": "Show a greeting and update this conversation through the plugin frontend."
+          }
         },
         {
           "id": "example.hello.panel",
-          "slot": "yomni.conversation.before-composer",
-          "description": "Show a greeting and update this conversation through the plugin frontend."
+          "target": {
+            "slot": "yomni.composer.before-input",
+            "version": 1
+          },
+          "content": {
+            "renderer": "example.hello.panel",
+            "description": "Show a greeting and update this conversation through the plugin frontend."
+          }
         },
         {
           "id": "example.hello.sidebar",
-          "slot": "yomni.ui.panel",
-          "description": "Show a greeting and update this conversation through the plugin frontend."
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "example.hello.sidebar",
+            "description": "Show a greeting and update this conversation through the plugin frontend."
+          }
         },
         {
           "id": "example.hello.result",
-          "slot": "yomni.tool.result",
-          "description": "Show a greeting and update this conversation through the plugin frontend."
+          "target": {
+            "slot": "yomni.agent-tools.ui.tool.result",
+            "version": 1
+          },
+          "content": {
+            "renderer": "example.hello.result",
+            "description": "Show a greeting and update this conversation through the plugin frontend."
+          }
         }
       ]
     }
@@ -120,6 +148,7 @@
   "requiresHost": {
     "yomni.context.lifetime": 2,
     "yomni.services.callerAuthority": 1,
-    "yomni.context.withCallPolicy": 1
+    "yomni.context.withCallPolicy": 1,
+    "yomni.ui.named-slots": 1
   }
 }

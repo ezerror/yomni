@@ -216,10 +216,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           },
         },
       },
-      ui: [
+      renderers: [
         {
           id: "yomni.memory.panel",
-          slot: "yomni.ui.panel",
           scope: "conversation",
           frontend: "memory",
           launcher: {

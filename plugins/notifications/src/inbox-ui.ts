@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PluginUiContribution } from "@yomni/contracts";
+import type { PluginUiRenderer } from "@yomni/contracts";
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { NotificationsOwner } from "./owner";
 
@@ -14,10 +14,9 @@ const actionInput = z
 export function inboxUi(
   owner: NotificationsOwner,
   host: PluginContext,
-): PluginUiContribution {
+): PluginUiRenderer {
   return {
     id: "yomni.notifications.inbox",
-    slot: "yomni.ui.workbench",
     hostRenderer: "inbox",
     workbench: {
       title: "Inbox",

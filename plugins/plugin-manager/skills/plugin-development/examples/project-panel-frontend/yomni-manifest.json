@@ -1,6 +1,9 @@
 {
   "title": "Project Lens",
-  "permissions": ["yomni.app-projects.read", "yomni.app-projects.write"],
+  "permissions": [
+    "yomni.app-projects.read",
+    "yomni.app-projects.write"
+  ],
   "consumes": {
     "projects": {
       "contract": "yomni.projects.catalog",
@@ -15,22 +18,36 @@
       "autoBind": true
     }
   },
-  "extensions": ["yomni.ui.panel"],
-  "frontends": { "main": { "root": "dist/ui", "entry": "index.html" } },
+  "frontends": {
+    "main": {
+      "root": "dist/ui",
+      "entry": "index.html"
+    }
+  },
   "frontend": "main",
   "declarations": {
-    "provides": {
-      "ui": [
-        { "id": "local.project-lens-front.panel", "slot": "yomni.ui.panel" }
-      ]
-    },
     "consumes": {
       "commands": [
         {
           "id": "yomni.frontend.context",
           "reason": "Observe this panel's current project and session"
         }
+      ],
+      "slots": [
+        {
+          "id": "local.project-lens-front.panel",
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "local.project-lens-front.panel"
+          }
+        }
       ]
     }
+  },
+  "requiresHost": {
+    "yomni.ui.named-slots": 1
   }
 }

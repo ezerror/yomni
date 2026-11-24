@@ -9,7 +9,6 @@
   "author": "Yomni",
   "category": "tasks",
   "icon": "tasks",
-  "extensions": ["yomni.conversation.before-composer"],
   "hostRenderers": {
     "todo-result": {
       "entry": "todo-result.js",
@@ -119,7 +118,8 @@
     "yomni.context.lifetime": 2,
     "yomni.context.selectService": 1,
     "yomni.context.catalog": 1,
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.named-slots": 1
   },
   "declarations": {
     "provides": {
@@ -475,13 +475,6 @@
             "type": "object"
           }
         }
-      ],
-      "ui": [
-        {
-          "id": "yomni.todo.panel",
-          "slot": "yomni.conversation.before-composer",
-          "description": "当前会话待办摘要"
-        }
       ]
     },
     "consumes": {
@@ -501,6 +494,17 @@
             "props": {}
           },
           "commands": []
+        },
+        {
+          "id": "yomni.todo.panel",
+          "target": {
+            "slot": "yomni.composer.before-input",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.todo.panel",
+            "description": "当前会话待办摘要"
+          }
         }
       ],
       "commands": [

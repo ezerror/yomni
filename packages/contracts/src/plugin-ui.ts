@@ -364,7 +364,11 @@ export interface PluginUiDescriptor {
   };
   id: string;
   owner: string;
+  /** Concrete owner-defined slot, also available for legacy registrations. */
+  slotId?: string;
+  /** Portable presentation role retained for existing renderers. */
   slot:
+    | "yomni.ui.inline"
     | "yomni.window.overlay"
     | "yomni.conversation.composer"
     | "yomni.conversation.composer.dock"
@@ -407,7 +411,7 @@ export interface PluginUiRequest extends PluginCallRequest {
   sessionId: string;
   locale: string;
   tool?: { name: string; input: unknown; result?: string };
-  action?: { id: string; value?: string };
+  action?: { id: string; value?: string | undefined };
 }
 /** Opaque provider-owned content, rendered outside the message's Markdown. */
 export interface PluginMessageAttachment {
@@ -433,7 +437,8 @@ export interface PluginToolRendererProps {
   openSlot?(id: string): void;
 }
 export interface PluginUiContribution
-  extends Omit<PluginUiDescriptor, "owner"> {
+  extends Omit<PluginUiDescriptor, "owner" | "slot" | "slotId"> {
+  slot: Exclude<PluginUiDescriptor["slot"], "yomni.ui.inline">;
   /** Same-owner callable commands admitted by this surface. */
   capabilities?: readonly import("./plugin-providers").PluginCapabilityReference[];
   commands?: readonly string[];
@@ -452,7 +457,7 @@ export interface PluginUiContribution
     execution?: import("./plugins").PluginCommandExecution,
   ): Promise<PluginUiView>;
   act?(
-    action: { id: string; value?: string },
+    action: NonNullable<PluginUiRequest["action"]>,
     context: ToolContext,
     request: PluginUiRequest,
   ): Promise<void>;
@@ -470,6 +475,59 @@ export interface PluginUiChange {
   codeChanged?: boolean;
   owner?: string;
   sessionId?: string;
+}
+
+export type PluginUiRenderer = Omit<PluginUiContribution, "slot" | "slotId">;
+export type PluginUiPresentation =
+  PluginUiDescriptor["slot"] extends `yomni.${infer Role}` ? Role : never;
+
+/** Original position names are translated once at the boundary for previously packaged UI. */
+const legacyUiSlots = {
+  "yomni.conversation.before-composer": "yomni.composer.before-input",
+  "yomni.conversation.header": "yomni.app-conversations.header",
+  "yomni.conversation.composer": "yomni.composer.controls",
+  "yomni.conversation.composer.dock": "yomni.composer.dock",
+  "yomni.sidebar.footer.action": "yomni.app-conversations.sidebar-footer",
+  "yomni.settings.general.item": "yomni.settings.general.items",
+  "yomni.settings.theme.item": "yomni.settings.theme.items",
+  "yomni.conversation.welcome.hero": "yomni.app-conversations.welcome.hero",
+  "yomni.conversation.welcome.context":
+    "yomni.app-conversations.welcome.context",
+  "yomni.conversation.welcome.body": "yomni.app-conversations.welcome.body",
+  "yomni.composer.environment": "yomni.app-conversations.composer-environment",
+  "yomni.conversation.stage": "yomni.app-conversations.stage",
+  "yomni.window.overlay": "yomni.app-conversations.window-overlays",
+  "yomni.tool.result": "yomni.agent-tools.ui.tool.result",
+  "yomni.tool.approval": "yomni.agent-tools.ui.tool.approval",
+  "yomni.ui.panel": "yomni.app-conversations.panels",
+  "yomni.ui.workbench": "yomni.app-conversations.workbenches",
+} as const satisfies Record<
+  Exclude<PluginUiDescriptor["slot"], "yomni.ui.inline">,
+  string
+>;
+
+export function legacyUiSlotId(position: PluginUiDescriptor["slot"]): string {
+  if (position === "yomni.ui.inline")
+    throw new Error("Inline renderer requires a named slot");
+  return legacyUiSlots[position];
+}
+
+export function uiDescriptorSlotId(
+  descriptor: Pick<PluginUiDescriptor, "slot" | "slotId">,
+): string | undefined {
+  return (
+    descriptor.slotId ??
+    (descriptor.slot === "yomni.ui.inline"
+      ? undefined
+      : legacyUiSlotId(descriptor.slot))
+  );
+}
+export function legacyUiPosition(
+  slot: string,
+): PluginUiDescriptor["slot"] | undefined {
+  return PLUGIN_UI_POSITIONS.find(
+    (position) => legacyUiSlots[position] === slot,
+  );
 }
 
 /** Public position names accepted by the portable UI registration contract. */

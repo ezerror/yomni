@@ -321,7 +321,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           execute: (input, context) =>
             run(definition.id.slice("worktrees_".length), input, context),
         })),
-        ui: [worktreeEnvironment(manager, composerSettings)],
+        renderers: [worktreeEnvironment(manager, composerSettings)],
       }),
     ),
   );

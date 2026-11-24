@@ -102,6 +102,22 @@ export class PluginCatalogClient {
   ): Promise<import("@yomni/contracts").PluginSlotCatalogSnapshot> {
     return this.invoke("catalog", "slotCatalog", { kind });
   }
+  async uiSlotDirectory(
+    slot: string,
+    version = 1,
+  ): Promise<readonly PluginUiDescriptor[]> {
+    const snapshot = await this.invoke<
+      import("@yomni/contracts").PluginSlotCatalogSnapshot
+    >("catalog", "slotCatalog", { slot, version });
+    return snapshot.contributions.flatMap((item) => {
+      const descriptor = item.content.descriptor as
+        | PluginUiDescriptor
+        | undefined;
+      return descriptor && item.content.renderer === item.id
+        ? [{ ...descriptor, owner: item.owner }]
+        : [];
+    });
+  }
   /** Legacy descriptors and mounted positions read the same SlotRegistry directory. */
   async uiDirectory(
     position?: PluginUiDescriptor["slot"],

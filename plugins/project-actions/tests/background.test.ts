@@ -72,7 +72,7 @@ test("header snapshots return while Git is deferred, and refresh does not duplic
     }),
   } as unknown as PluginContext;
   const plugin = await activate(host);
-  const header = plugin!.ui![0]!;
+  const header = plugin!.renderers![0]!;
   const context = {
     projectId: "p",
     sessionId: "s",

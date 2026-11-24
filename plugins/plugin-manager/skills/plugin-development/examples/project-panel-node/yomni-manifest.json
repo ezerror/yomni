@@ -1,7 +1,12 @@
 {
   "title": "Project Lens",
-  "permissions": ["yomni.app-projects.read", "yomni.app-projects.write"],
-  "contributions": ["services"],
+  "permissions": [
+    "yomni.app-projects.read",
+    "yomni.app-projects.write"
+  ],
+  "contributions": [
+    "services"
+  ],
   "provides": {
     "local.project-lens-node.tools": {
       "contract": "yomni.tools.provider",
@@ -41,7 +46,9 @@
         "properties": {},
         "additionalProperties": false
       },
-      "requiredPermissions": ["yomni.app-projects.read"],
+      "requiredPermissions": [
+        "yomni.app-projects.read"
+      ],
       "locales": {
         "zh": {
           "title": "读取项目摘要",
@@ -50,21 +57,35 @@
       }
     }
   ],
-  "extensions": ["yomni.ui.panel"],
-  "frontends": { "main": { "root": "dist/ui", "entry": "index.html" } },
+  "frontends": {
+    "main": {
+      "root": "dist/ui",
+      "entry": "index.html"
+    }
+  },
   "declarations": {
-    "provides": {
-      "ui": [
-        { "id": "local.project-lens-node.panel", "slot": "yomni.ui.panel" }
-      ]
-    },
     "consumes": {
       "commands": [
         {
           "id": "yomni.frontend.context",
           "reason": "Observe this panel's current project and session"
         }
+      ],
+      "slots": [
+        {
+          "id": "local.project-lens-node.panel",
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "local.project-lens-node.panel"
+          }
+        }
       ]
     }
+  },
+  "requiresHost": {
+    "yomni.ui.named-slots": 1
   }
 }

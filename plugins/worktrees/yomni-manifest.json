@@ -95,7 +95,6 @@
       "bindingMode": "dynamic"
     }
   },
-  "extensions": ["yomni.composer.environment"],
   "contributions": ["services", "permissions"],
   "config": {
     "workers": {
@@ -448,13 +447,6 @@
             },
             "additionalProperties": false
           }
-        }
-      ],
-      "ui": [
-        {
-          "id": "yomni.worktrees.environment",
-          "slot": "yomni.composer.environment",
-          "description": "Configure a worktree for the next conversation"
         }
       ],
       "access": [
@@ -1186,6 +1178,17 @@
             "yomni.worktrees.project.load",
             "yomni.worktrees.project.select"
           ]
+        },
+        {
+          "id": "yomni.worktrees.environment",
+          "target": {
+            "slot": "yomni.app-conversations.composer-environment",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.worktrees.environment",
+            "description": "Configure a worktree for the next conversation"
+          }
         }
       ]
     }
@@ -1197,7 +1200,8 @@
     "yomni.context.lifetime": 2,
     "yomni.context.catalog": 1,
     "yomni.context.selectService": 1,
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.named-slots": 1
   },
   "hostRenderers": {
     "project-entry": {

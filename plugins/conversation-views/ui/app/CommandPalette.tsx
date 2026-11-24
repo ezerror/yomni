@@ -14,7 +14,7 @@ import type {
   PluginUiDescriptor,
 } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
-import { useUiPosition } from "@yomni/ui-runtime";
+import { useUiSlotDirectory } from "@yomni/ui-runtime";
 import { usePanels } from "@yomni/ui-runtime";
 import { collectCommands, type HostCommand } from "./command-catalog";
 import { conversationApi } from "./conversation-api";
@@ -54,7 +54,7 @@ export function CommandPalette({
   onConversation: (item: ConversationSummary) => void;
 }): React.JSX.Element {
   const { i18n } = useTranslation("core");
-  const descriptors = useUiPosition("yomni.ui.panel");
+  const descriptors = useUiSlotDirectory("yomni.app-conversations.panels");
   const panels = usePanels();
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState(readRecent);

@@ -1,4 +1,4 @@
-import type { PluginUiContribution } from "@yomni/plugin-sdk";
+import type { PluginUiRenderer } from "@yomni/plugin-sdk";
 import type {
   RunExecutionTarget as ScheduledRunTarget,
   RunSchedulingOperations as PluginSchedulingApi,
@@ -14,11 +14,10 @@ export function schedulerUi(
     projectId: string | undefined,
   ) => Promise<unknown>,
   scheduling?: PluginSchedulingApi,
-): PluginUiContribution[] {
+): PluginUiRenderer[] {
   return [
     {
       id: "yomni.scheduler.workbench",
-      slot: "yomni.ui.workbench",
       hostRenderer: "scheduler",
       actionLimits: { maxValueChars: 120000, timeoutMs: 10000 },
       viewLimits: { maxChars: 24000000, maxValues: 120000 },

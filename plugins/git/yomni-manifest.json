@@ -8,10 +8,6 @@
     "yomni.runs.observe",
     "yomni.agent-support.manage"
   ],
-  "extensions": [
-    "yomni.ui.panel",
-    "yomni.conversation.before-composer"
-  ],
   "author": "Yomni",
   "category": "development",
   "icon": "git-branch",
@@ -91,7 +87,8 @@
     "yomni.context.withCallPolicy": 1,
     "yomni.services.callerAuthority": 1,
     "yomni.context.selectService": 1,
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.named-slots": 1
   },
   "declarations": {
     "provides": {
@@ -546,19 +543,6 @@
             "additionalProperties": false
           }
         }
-      ],
-      "ui": [
-        {
-          "id": "yomni.git.panel",
-          "slot": "yomni.ui.panel",
-          "messagePresentation": true,
-          "description": "变更审查面板，固定打开时的项目、会话和轮次"
-        },
-        {
-          "id": "yomni.git.indicator",
-          "slot": "yomni.conversation.before-composer",
-          "description": "当前轮次的文件改动提示"
-        }
       ]
     },
     "consumes": {
@@ -630,6 +614,29 @@
             "yomni.git.project.load",
             "yomni.git.project.open"
           ]
+        },
+        {
+          "id": "yomni.git.panel",
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.git.panel",
+            "messagePresentation": true,
+            "description": "变更审查面板，固定打开时的项目、会话和轮次"
+          }
+        },
+        {
+          "id": "yomni.git.indicator",
+          "target": {
+            "slot": "yomni.composer.before-input",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.git.indicator",
+            "description": "当前轮次的文件改动提示"
+          }
         }
       ]
     }

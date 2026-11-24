@@ -5,7 +5,7 @@ import {
   ConversationWelcomeIdentity,
 } from "@yomni/ui/conversation-welcome";
 import type { PluginUiDescriptor } from "@yomni/contracts";
-import { useUiPosition } from "@yomni/ui-runtime";
+import { useMountedUiSlot } from "@yomni/ui-runtime";
 import { usePluginView } from "@yomni/ui-runtime";
 import { PluginView } from "@yomni/ui-runtime";
 import { composerDraftKey } from "@yomni/plugin-sdk/composer-ui";
@@ -66,9 +66,9 @@ export function ConversationWelcome({
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const heroes = useUiPosition("yomni.conversation.welcome.hero");
-  const contextItems = useUiPosition("yomni.conversation.welcome.context");
-  const bodyItems = useUiPosition("yomni.conversation.welcome.body");
+  const heroes = useMountedUiSlot("yomni.app-conversations.welcome.hero");
+  const contextItems = useMountedUiSlot("yomni.app-conversations.welcome.context");
+  const bodyItems = useMountedUiSlot("yomni.app-conversations.welcome.body");
   const draftId = `${composerDraftKey(projectId, sessionId)}:${draftGeneration}`;
   const slot = (name: "hero" | "context" | "body") =>
     (name === "hero" ? heroes : name === "context" ? contextItems : bodyItems)

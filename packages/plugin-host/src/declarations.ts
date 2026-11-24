@@ -1,4 +1,10 @@
-import type { PluginContributions, PluginManifest } from "@yomni/contracts";
+import type {
+  PluginContributions,
+  PluginManifest,
+  PluginUiContribution,
+  PluginUiRenderer,
+  PluginSlotContribution,
+} from "@yomni/contracts";
 
 export function requirePluginDeclarations(manifest: PluginManifest) {
   if (!manifest.declarations)
@@ -21,6 +27,61 @@ function canonical(value: unknown): string {
     );
   return JSON.stringify(value ?? null);
 }
+export const isRendererBinding = (entry: PluginSlotContribution) =>
+  "slot" in entry.target && entry.content.renderer === entry.id;
+
+export function bindUiRenderers(
+  manifest: PluginManifest,
+  contributions: PluginContributions | void,
+) {
+  const result: (
+    | { ui: PluginUiContribution }
+    | {
+        renderer: PluginUiRenderer;
+        target: { slot: string; version: number };
+        content: PluginSlotContribution["content"];
+        commands?: readonly string[];
+      }
+  )[] = (contributions?.ui ?? []).map((ui) => ({ ui }));
+  const named =
+    manifest.declarations?.consumes?.slots?.filter(isRendererBinding) ?? [];
+  const handlers = contributions?.renderers ?? [];
+  if (
+    handlers.length !== named.length ||
+    new Set(handlers.map((handler) => handler.id)).size !== handlers.length
+  )
+    throw new Error("Registration does not match declarations: renderers");
+  for (const entry of named) {
+    const handler = handlers.find((item) => item.id === entry.id);
+    if (
+      !handler ||
+      handler.id !== entry.content.renderer ||
+      !("slot" in entry.target)
+    )
+      throw new Error(
+        "Renderer must bind its own declared contribution ID to a named slot: " +
+          entry.id,
+      );
+    for (const key of [
+      "messagePresentation",
+      "contentDirective",
+      "sandboxDocuments",
+    ] as const) {
+      if ((handler[key] || undefined) !== (entry.content[key] || undefined))
+        throw new Error(
+          "Registration does not match declared renderer metadata: " + entry.id,
+        );
+    }
+    result.push({
+      renderer: handler,
+      target: entry.target,
+      content: entry.content,
+      ...(entry.commands ? { commands: entry.commands } : {}),
+    });
+  }
+  return result;
+}
+
 /** Metadata comes from the packaged manifest; handlers are runtime additions. */
 export function validateDeclarations(
   manifest: PluginManifest,
@@ -85,8 +146,20 @@ export function validateDeclarations(
     [provides?.slots ?? [], contributions?.slots ?? [], "slots"],
     [provides?.kinds ?? [], contributions?.kinds ?? [], "kinds"],
     [
-      declarations.consumes?.slots ?? [],
-      contributions?.slotContributions ?? [],
+      (declarations.consumes?.slots ?? []).filter(
+        (entry) => !isRendererBinding(entry),
+      ),
+      (contributions?.slotContributions ?? []).filter((entry) => {
+        if (!isRendererBinding(entry)) return true;
+        const declared = declarations.consumes?.slots?.find(
+          (item) => item.id === entry.id,
+        );
+        if (!declared || canonical(entry) !== canonical(declared))
+          throw new Error(
+            "Registration does not match declarations: slot contributions",
+          );
+        return false;
+      }),
       "slot contributions",
     ],
   ] as const) {

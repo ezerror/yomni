@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { dirname, join, relative, resolve } from "node:path";
 import ts from "typescript";
-import { PLUGIN_UI_POSITIONS } from "@yomni/contracts";
+
 import { developmentReference } from "../src/development-reference";
 import { pluginCreator } from "../src/plugin-creator";
 import type {
@@ -178,8 +178,11 @@ it("reconstructs complete nested packages through paginated queries and keeps ha
   const apiMap = index.entries.find(
     (entry: any) => entry.id === "guides/api-map.md",
   ).content;
-  for (const position of PLUGIN_UI_POSITIONS)
-    expect(apiMap).toContain(`\`${position}\``);
+  for (const owner of ["conversation-views", "composer", "settings", "agent-tools"]) {
+    const declaration = JSON.parse(await readFile(join(plugin, "..", owner, "yomni-manifest.json"), "utf8"));
+    for (const slot of declaration.declarations.provides.slots)
+      expect(apiMap).toContain(`\`${slot.id}\``);
+  }
   for (const entry of index.entries.filter(
     (entry: any) => entry.section === "types",
   )) {

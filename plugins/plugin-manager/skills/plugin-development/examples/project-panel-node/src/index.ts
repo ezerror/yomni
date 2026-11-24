@@ -30,10 +30,9 @@ export const activate: PluginModule["activate"] = async (host) =>
         },
       },
     ],
-    ui: [
+    renderers: [
       {
-        id: manifest.declarations.provides.ui[0]!.id,
-        slot: "yomni.ui.panel",
+        id: manifest.declarations.consumes.slots[0]!.id,
         scope: "project",
         frontend: "main",
         launcher: { title: manifest.title, icon: "folder" },

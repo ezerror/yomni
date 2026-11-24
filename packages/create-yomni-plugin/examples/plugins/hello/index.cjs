@@ -33,11 +33,10 @@ exports.activate = async (host) => {
         },
       },
     ],
-    ui: [
+    renderers: [
       {
         id: "example.hello.approval",
         frontend: "greeting",
-        slot: "yomni.tool.approval",
         toolNames: [definition.id],
         requiredPermissions: [],
         async render(request) {
@@ -57,7 +56,6 @@ exports.activate = async (host) => {
       {
         id: panelId,
         frontend: "greeting",
-        slot: "yomni.conversation.before-composer",
         icon: "box",
         requiredPermissions: [],
         actions: ["save"],
@@ -86,7 +84,6 @@ exports.activate = async (host) => {
       },
       {
         id: "example.hello.sidebar",
-        slot: "yomni.ui.panel",
         launcher: {
           title: "Greeting workspace",
           icon: "box",
@@ -115,7 +112,6 @@ exports.activate = async (host) => {
       {
         id: "example.hello.result",
         frontend: "greeting",
-        slot: "yomni.tool.result",
         toolNames: [definition.id],
         requiredPermissions: [],
         async render(request) {

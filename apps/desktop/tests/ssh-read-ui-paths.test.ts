@@ -1,3 +1,4 @@
+import { namedUiOwner } from "./fixtures/named-ui-owner";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerHostCommandStubs } from "./host-command-stubs";
 import { expect, it, vi } from "vitest";
@@ -63,8 +64,11 @@ it("built file browser passes IPC, service and registry without project probes o
   registerHostCommandStubs(runtime.commands, controller.signal);
   try {
     const { source } = await builtPlugin("file-manager");
+    runtime.add(namedUiOwner("conversation-views"));
     runtime.add(source);
-    await runtime.reconcile(new Set([source.manifest.id]));
+    await runtime.reconcile(
+      new Set([source.manifest.id, "yomni.app-conversations"]),
+    );
     const ui = runtime.ui;
     const notify = vi.fn();
     const service = {

@@ -109,13 +109,6 @@
   },
   "declarations": {
     "provides": {
-      "ui": [
-        {
-          "id": "yomni.plugin-manager.create",
-          "slot": "yomni.conversation.before-composer",
-          "description": "Build and install a plugin from a conversation"
-        }
-      ],
       "access": [
         {
           "id": "yomni.plugin-manager.tools.catalog",
@@ -600,6 +593,17 @@
             "props": {}
           },
           "commands": []
+        },
+        {
+          "id": "yomni.plugin-manager.create",
+          "target": {
+            "slot": "yomni.composer.before-input",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.plugin-manager.create",
+            "description": "Build and install a plugin from a conversation"
+          }
         }
       ]
     }
@@ -640,9 +644,9 @@
     "yomni.context.selectService": 1,
     "yomni.context.catalog": 1,
     "yomni.plugins.development": 1,
-    "yomni.conversation.composerMode.icon": 1
+    "yomni.conversation.composerMode.icon": 1,
+    "yomni.ui.named-slots": 1
   },
-  "extensions": ["yomni.conversation.before-composer"],
   "contributions": ["services"],
   "provides": {
     "yomni.plugin-manager.tools": {

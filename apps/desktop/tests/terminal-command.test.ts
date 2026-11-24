@@ -1,3 +1,4 @@
+import { namedUiOwner } from "./fixtures/named-ui-owner";
 import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
@@ -36,6 +37,7 @@ async function terminalRuntime(transport: {
     () => new AbortController().signal,
   );
   processes.register();
+  runtime.add(namedUiOwner("conversation-views"));
   runtime.add(nativeWorkspaceSource());
   runtime.add(builtOwnerSource("terminal"));
   runtime.add({

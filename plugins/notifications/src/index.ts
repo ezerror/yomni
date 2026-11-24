@@ -76,7 +76,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   ).activate(host);
   return toolProviderContributions(host, {
     ...plugin,
-    ui: [inboxUi(owner, host)],
+    renderers: [inboxUi(owner, host)],
     slotContributions: manifest.declarations.consumes
       .slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides

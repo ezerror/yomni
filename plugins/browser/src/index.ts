@@ -124,9 +124,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             return result;
           },
         });
-      yomni.ui.register({
+      yomni.ui.renderer({
         id: "yomni.browser.preview",
-        slot: "yomni.ui.panel",
         persistentSession: true,
         launcher: {
           multiple: true,

@@ -4,6 +4,7 @@ import type {
   PluginContributions,
   PluginModule,
   PluginUiContribution,
+  PluginUiRenderer,
   PluginKindDefinition,
   PluginSlotDefinition,
   PluginSlotContribution,
@@ -50,6 +51,7 @@ export interface PluginRegistration<
     contribute(contribution: PluginSlotContribution): void;
   };
   readonly ui: {
+    renderer(contribution: PluginUiRenderer): void;
     register(
       contribution: Omit<PluginUiContribution, "slot"> & {
         slot: PluginUiContribution["slot"];
@@ -72,6 +74,7 @@ export function definePlugin<Context extends PluginContext = PluginContext>(
       const providers: import("@yomni/contracts/plugin").PluginProviderContribution[] =
         [];
       const permissions: PluginPermissionDefinition[] = [];
+      const renderers: PluginUiRenderer[] = [];
       const ui: PluginUiContribution[] = [];
       const kinds: PluginKindDefinition[] = [];
       const slots: PluginSlotDefinition[] = [];
@@ -124,6 +127,10 @@ export function definePlugin<Context extends PluginContext = PluginContext>(
             },
           },
           ui: {
+            renderer(contribution) {
+              check();
+              renderers.push(contribution);
+            },
             register(contribution) {
               check();
               ui.push(contribution);
@@ -142,6 +149,7 @@ export function definePlugin<Context extends PluginContext = PluginContext>(
         capabilities: [...(extras?.capabilities ?? []), ...capabilities],
         providers: [...(extras?.providers ?? []), ...providers],
         commands: [...(extras?.commands ?? []), ...commands],
+        renderers: [...(extras?.renderers ?? []), ...renderers],
         ui: [...(extras?.ui ?? []), ...ui],
         kinds: [...(extras?.kinds ?? []), ...kinds],
         slots: [...(extras?.slots ?? []), ...slots],

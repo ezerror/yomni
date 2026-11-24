@@ -55,7 +55,7 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
   } as unknown as Parameters<typeof activate>[0];
   try {
     contributions = await activate(host);
-    const ui = contributions!.ui![0]!;
+    const ui = contributions!.renderers![0]!;
     const context = { projectId: "p", sessionId: "", runId: "ui", signal };
     const request = {
       projectId: "p",

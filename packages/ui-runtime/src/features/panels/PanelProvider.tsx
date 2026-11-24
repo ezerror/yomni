@@ -1,3 +1,4 @@
+import { uiDescriptorSlotId } from "@yomni/contracts";
 import { scopedCommands } from "@yomni/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import type {
@@ -335,7 +336,9 @@ export function PanelProvider({
       region?: DockRegion,
     ) => {
       const descriptor = descriptors.find(
-        (item) => item.id === id && item.slot === "yomni.ui.panel",
+        (item) =>
+          item.id === id &&
+          uiDescriptorSlotId(item) === "yomni.app-conversations.panels",
       );
       if (!descriptor) return;
       if (

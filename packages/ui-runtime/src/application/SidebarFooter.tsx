@@ -1,6 +1,17 @@
 import { useApplicationContributions } from "../ApplicationContribution";
-import { ChatSidebarFooter } from "@yomni/ui/chat";
-import { PluginSidebarFooterMount } from "../features/plugin-ui/PluginUiPositionSlots";
+import { ChatSidebarFooter, ChatSidebarFooterExtensions } from "@yomni/ui/chat";
+import {
+  PluginUiProvider,
+  slotRenderer,
+} from "../features/plugin-ui/PluginUiProvider";
+import { PluginDocument } from "../features/plugin-ui/PluginDocument";
+import type { PluginSlotItem } from "@yomni/contracts";
+
+function footerOrder(item: PluginSlotItem): number {
+  if (typeof item.content.order === "number") return item.content.order;
+  // Portable footer actions previously followed the account, tasks and update entries.
+  return slotRenderer(item) ? Number.MAX_SAFE_INTEGER : 0;
+}
 
 /** One ordered outlet for every footer contributor, including built-in plugins. */
 export function SidebarFooter({
@@ -24,9 +35,7 @@ export function SidebarFooter({
     },
   });
   const items = [...state.items].sort(
-    (a, b) =>
-      (Number(a.content.order) || 0) - (Number(b.content.order) || 0) ||
-      a.id.localeCompare(b.id),
+    (a, b) => footerOrder(a) - footerOrder(b) || a.id.localeCompare(b.id),
   );
   return (
     <ChatSidebarFooter orientation={expanded ? "horizontal" : "vertical"}>
@@ -44,14 +53,21 @@ export function SidebarFooter({
               : undefined
           }
         >
-          {state.render([item], { projectId, sessionId, expanded, onSettings })}
+          {slotRenderer(item) ? (
+            <PluginUiProvider
+              projectId={projectId ?? ""}
+              sessionId={sessionId ?? ""}
+              openConversation={openConversation}
+            >
+              <ChatSidebarFooterExtensions>
+                <PluginDocument id={item.id} projectScope />
+              </ChatSidebarFooterExtensions>
+            </PluginUiProvider>
+          ) : (
+            state.render([item], { projectId, sessionId, expanded, onSettings })
+          )}
         </div>
       ))}
-      <PluginSidebarFooterMount
-        projectId={projectId ?? ""}
-        sessionId={sessionId ?? ""}
-        openConversation={openConversation}
-      />
     </ChatSidebarFooter>
   );
 }

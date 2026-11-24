@@ -19,7 +19,7 @@ vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => ({}),
 }));
 vi.mock("@yomni/ui-runtime", () => ({
-  useUiPosition: () => ui.descriptors,
+  useUiSlotDirectory: () => ui.descriptors,
   usePluginUi: () => ({
     projectId: "project",
     sessionId: "",

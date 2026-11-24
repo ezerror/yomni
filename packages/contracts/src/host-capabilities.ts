@@ -110,6 +110,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.frontend.httpRoutes": 1,
   "yomni.command.dispatch": 1,
   "yomni.plugin.slots": 2,
+  "yomni.ui.named-slots": 1,
   "yomni.plugin.declarations": 3,
   "yomni.plugin.files.commands": 8,
   "yomni.permission.clipboard.write": 1,
@@ -257,6 +258,15 @@ export function requiredHostCapabilities(
   const ownPermissions = new Set(
     manifest.declarations?.provides?.permissions?.map((p) => p.id) ?? [],
   );
+  if (
+    manifest.declarations?.consumes?.slots?.some(
+      (item) => typeof item.content.renderer === "string",
+    ) ||
+    manifest.declarations?.provides?.slots?.some(
+      (slot) => slot.presentation || slot.kind.id === "yomni.ui.renderer",
+    )
+  )
+    result["yomni.ui.named-slots"] = 1;
   if (manifest.declarations) result["yomni.plugin.declarations"] = 1;
   const workspaceModes =
     manifest.declarations?.consumes?.slots?.filter((entry) =>

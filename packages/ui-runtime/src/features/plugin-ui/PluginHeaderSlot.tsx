@@ -1,4 +1,4 @@
-import { usePluginUi, useUiPosition } from "./PluginUiProvider";
+import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
 import { useEffect, useState } from "react";
 import "./plugin-ui.css";
 import { HostPanelRenderer } from "./HostPanelRenderer";
@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 export function PluginHeaderSlot(): React.JSX.Element | null {
   const { sessionId, projectId, actions, revisions } = usePluginUi();
   const { i18n } = useTranslation();
-  const descriptors = useUiPosition("yomni.conversation.header");
+  const descriptors = useMountedUiSlot("yomni.app-conversations.header");
   const [binding, setBinding] = useState({ scope: "", path: "" });
   const scope = JSON.stringify([projectId, sessionId]);
   useEffect(() => {

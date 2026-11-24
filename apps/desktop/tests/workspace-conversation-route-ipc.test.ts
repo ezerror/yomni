@@ -227,7 +227,7 @@ it("accepts repeated disposal without releasing another source's live instance",
   await expect(f.call(request)).resolves.toBeNull();
   await expect(f.call(request)).resolves.toBeNull();
   await expect(f.invoke(`${f.owner}.resolve`)).rejects.toThrow(
-    "Slot instance unavailable",
+    "Plugin UI slot scope changed",
   );
 });
 

@@ -155,9 +155,8 @@ export function registerTerminalPanel(
       if (pending.get(scope) === opening) pending.delete(scope);
     }
   };
-  yomni.ui.register({
+  yomni.ui.renderer({
     id: "yomni.terminal.panel",
-    slot: "yomni.ui.panel",
     scope: "conversation",
     hostRenderer: "terminal",
     nativeCapabilities: ["terminal"],

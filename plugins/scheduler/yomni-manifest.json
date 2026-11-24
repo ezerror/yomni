@@ -1,7 +1,4 @@
 {
-  "extensions": [
-    "yomni.ui.workbench"
-  ],
   "author": "Yomni",
   "category": "productivity",
   "icon": "clock",
@@ -147,17 +144,11 @@
     "yomni.context.withCallPolicy": 1,
     "yomni.context.lifetime": 2,
     "yomni.context.selectService": 1,
-    "yomni.context.catalog": 1
+    "yomni.context.catalog": 1,
+    "yomni.ui.named-slots": 1
   },
   "declarations": {
     "provides": {
-      "ui": [
-        {
-          "slot": "yomni.ui.workbench",
-          "id": "yomni.scheduler.workbench",
-          "description": "管理日程及执行记录"
-        }
-      ],
       "access": [
         {
           "id": "yomni.scheduler.tools.catalog",
@@ -463,6 +454,19 @@
         {
           "reason": "使用已声明工作台的宿主能力",
           "id": "yomni.frontend.context"
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.scheduler.workbench",
+          "target": {
+            "slot": "yomni.app-conversations.workbenches",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.scheduler.workbench",
+            "description": "管理日程及执行记录"
+          }
         }
       ]
     }

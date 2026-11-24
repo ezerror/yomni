@@ -99,6 +99,24 @@
       ],
       "slots": [
         {
+          "id": "yomni.settings.general.items",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "settings.general.item"
+        },
+        {
+          "id": "yomni.settings.theme.items",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "settings.theme.item"
+        },
+        {
           "id": "yomni.settings.sections",
           "version": 1,
           "kind": {
@@ -141,6 +159,7 @@
     "yomni.app-shell.appearance.write"
   ],
   "requiresHost": {
+    "yomni.ui.named-slots": 1,
     "yomni.ui.workbench.hostRenderer": 2
   }
 }

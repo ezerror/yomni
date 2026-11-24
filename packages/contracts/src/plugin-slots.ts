@@ -19,6 +19,8 @@ export interface PluginSlotDefinition {
   readonly id: string;
   readonly version: number;
   readonly kind: PluginKindRef;
+  /** Optional presentation semantics for portable renderers accepted by this owner. */
+  readonly presentation?: import("./plugin-ui").PluginUiPresentation;
   /** Previous IDs accepted for contributions of this version. Mounts still use id. */
   readonly contributionAliases?: readonly string[];
 }
@@ -82,6 +84,12 @@ export type PluginSlotRequest =
       /** Narrow this invocation to commands declared read-only. */
       readOnly?: boolean | undefined;
     }
+  | {
+      operation: "renderView";
+      mount: string;
+      handle: string;
+      action?: import("./plugin-ui").PluginUiRequest["action"] | undefined;
+    }
   | { operation: "module"; mount: string; handle: string }
   | {
       operation: "service";
@@ -111,6 +119,10 @@ export interface PluginSlotMount {
   update(input: {
     context: Readonly<Record<string, unknown>>;
   }): Promise<PluginSlotSnapshot>;
+  renderView(
+    item: PluginSlotItem,
+    action?: NonNullable<import("./plugin-ui").PluginUiRequest["action"]>,
+  ): Promise<import("./plugin-ui").PluginUiView>;
   invoke(
     item: PluginSlotItem,
     request: {

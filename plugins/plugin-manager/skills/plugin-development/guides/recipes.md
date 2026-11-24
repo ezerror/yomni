@@ -9,7 +9,7 @@ Use these routes to avoid reading every declaration. Start with a working packag
 | The same panel plus a model-facing summary | complete project-panel-node source map     | ToolDefinition, declaredTool, toolProviderContributions                                  |
 | A shared counter other plugins can update  | counter-service.ts + counter-manifest.json | provides/consumes, method/event permissions, scoped revisions                            |
 | A custom composable data location          | data-slot.ts                               | exact kind/context/content schema, contribution target and mount lifecycle               |
-| A sidebar/settings/composer entry          | Node template + ui-slots                   | live slot/kind, PluginUiDescriptor, matching extensions/declarations/runtime UI          |
+| A sidebar/settings/composer entry          | Node template + ui-slots                   | live slot/kind, PluginUiDescriptor, a named slot target and its renderer declaration          |
 | Project file read/write                    | public filesystem provider                 | filesystem SDK/commands, directory grants, project/session/workspace scope               |
 | A conversation list or operation           | conversation catalog/operations            | exact request DTO, revision/conflict behavior and notice-versus-snapshot event semantics |
 | A task continuing after a short RPC        | public task API or owner lifetime          | task context, cancellation, progress, restart/persistence promise                        |

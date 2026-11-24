@@ -94,10 +94,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         }
       },
       slots: manifest.declarations.provides.slots,
-      ui: [
+      renderers: [
         {
           id: "yomni.project-actions.header",
-          slot: "yomni.conversation.header",
           hostRenderer: "entry",
           requiredPermissions: [
             "yomni.fs.read",

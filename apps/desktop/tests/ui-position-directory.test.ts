@@ -239,6 +239,190 @@ describe("UI position directory", () => {
     }
   });
 
+  it("binds named renderers when their actual owner arrives and revokes them across disable, version change and restore", async () => {
+    const runtime = new PluginRuntime(
+      [],
+      () => true,
+      async () => "unused",
+    );
+    const provider = "example.provider";
+    const layout = "example.layout";
+    const slotId = layout + ".nested";
+    const id = provider + ".action";
+    const binding = {
+      id,
+      target: { slot: slotId, version: 2 },
+      content: { renderer: id },
+    };
+    const render = vi.fn(async () => ({ title: "Ready", children: [] }));
+    const cleanup = vi.fn();
+    const source = (
+      name: string,
+      declarations: NonNullable<
+        import("@yomni/contracts").PluginManifest["declarations"]
+      >,
+      activate: () => import("@yomni/contracts").PluginContributions,
+    ): PluginSource => ({
+      manifest: parsePluginManifest({
+        id: name,
+        name,
+        version: "1.0.0",
+        apiVersion: 1,
+        main: "embedded",
+        permissions: [],
+        declarations,
+      }),
+      load: async () => ({ activate: async () => activate() }),
+    });
+    const addLayout = (version: number) => {
+      const slots = [
+        { id: slotId, version, kind: { id: "yomni.ui.renderer", version: 1 } },
+      ];
+      runtime.add(source(layout, { provides: { slots } }, () => ({ slots })));
+    };
+    const enabled = new Set([provider, layout]);
+    try {
+      runtime.add(
+        source(provider, { consumes: { slots: [binding] } }, () => ({
+          renderers: [
+            { id, requiredPermissions: [], render, unmount: cleanup },
+          ],
+        })),
+      );
+      await runtime.reconcile(enabled);
+      expect(runtime.available(provider)).toBe(true);
+      expect(runtime.ui.list("p")).toEqual([]);
+      addLayout(1);
+      await runtime.reconcile(enabled);
+      expect(runtime.ui.list("p")).toEqual([]);
+      await runtime.remove(layout);
+      addLayout(2);
+      await runtime.reconcile(enabled);
+      const snapshot = runtime.slots.catalogSlot(slotId, 2, "p");
+      expect(snapshot.contributions).toHaveLength(1);
+      expect(snapshot.contributions[0]?.content.descriptor).toMatchObject({
+        id,
+        slotId,
+        slot: "yomni.ui.inline",
+      });
+      expect(
+        runtime.slots.catalog(
+          { id: "yomni.conversation.welcome.body", version: 1 },
+          "p",
+        ).contributions,
+      ).toEqual([]);
+      expect(render).not.toHaveBeenCalled();
+      const caller = {
+        key: "ui",
+        owner: layout,
+        context: {
+          sessionId: "s",
+          projectId: "p",
+          runId: "",
+          signal: new AbortController().signal,
+        },
+        request: { id: slotId, sessionId: "s", locale: "en" },
+      };
+      const call = (request: import("@yomni/contracts").PluginSlotRequest) =>
+        runtime.slotInstances.call(caller, request, async () => "");
+      const mount = (await call({
+        operation: "mount",
+        slot: slotId,
+        context: { projectId: "p" },
+      })) as {
+        id: string;
+        snapshot: import("@yomni/contracts").PluginSlotSnapshot;
+      };
+      const handle = mount.snapshot.contributions[0]!.handle;
+      await expect(
+        call({ operation: "renderView", mount: mount.id, handle }),
+      ).resolves.toMatchObject({ title: "Ready" });
+      await runtime.reconcile(new Set([provider]));
+      expect(runtime.ui.list("p")).toEqual([]);
+      expect(cleanup).toHaveBeenCalledTimes(1);
+      expect(runtime.available(provider)).toBe(true);
+      await expect(
+        call({ operation: "renderView", mount: mount.id, handle }),
+      ).rejects.toThrow();
+      await runtime.reconcile(enabled);
+      expect(
+        runtime.slots.catalogSlot(slotId, 2, "p").contributions,
+      ).toHaveLength(1);
+      expect(
+        runtime.slots.catalogSlot(slotId, 2, "p").contributions[0]?.generation,
+      ).not.toBe(snapshot.contributions[0]?.generation);
+    } finally {
+      await runtime.close();
+    }
+  });
+
+  it("mounts a legacy executable and a component in one sidebar without granting executable behavior to component handles", async () => {
+    const runtime = new PluginRuntime(
+      [],
+      () => true,
+      async () => "unused",
+    );
+    const owner = "yomni.app-conversations";
+    const slot = owner + ".sidebar-footer";
+    const slots = [
+      {
+        id: slot,
+        version: 1,
+        kind: { id: "yomni.ui.floating-widget", version: 1 },
+      },
+    ];
+    const native = portable("example.actions.old");
+    const direct = {
+      id: "example.actions.widget",
+      target: { slot, version: 1 },
+      content: { component: { module: "main", export: "default" }, props: {} },
+    };
+    const add = (
+      id: string,
+      declarations: NonNullable<
+        import("@yomni/contracts").PluginManifest["declarations"]
+      >,
+      activate: () => import("@yomni/contracts").PluginContributions,
+    ) =>
+      runtime.add({
+        manifest: parsePluginManifest({
+          id,
+          name: id,
+          version: "1.0.0",
+          apiVersion: 1,
+          main: "embedded",
+          permissions: [],
+          declarations,
+        }),
+        load: async () => ({ activate: async () => activate() }),
+      });
+    try {
+      add(owner, { provides: { slots } }, () => ({ slots }));
+      add(
+        "example.actions",
+        {
+          provides: { ui: [{ id: native.id, slot: native.slot }] },
+          consumes: { slots: [direct] },
+        },
+        () => ({ ui: [native], slotContributions: [direct] }),
+      );
+      await runtime.reconcile(new Set([owner, "example.actions"]));
+      const actual = runtime.slots.resolve(owner, slot, {}, "p");
+      expect(actual.mode).toBe("ui");
+      expect(actual.matches.map((m) => m.contribution.id)).toEqual([
+        native.id,
+        direct.id,
+      ]);
+      expect(actual.matches[0]?.contribution.content.descriptor).toMatchObject({
+        id: native.id,
+        slotId: slot,
+      });
+      expect(actual.matches[1]?.presentation).toBeUndefined();
+    } finally {
+      await runtime.close();
+    }
+  });
+
   it("routes SDK compatibility and position reads through the scoped slot directory", async () => {
     const descriptor = {
       id: "fixture.footer",

@@ -43,7 +43,11 @@ it("connects the shipped application regions through their public declarations",
           manifest.id,
           [],
           [],
-          manifest.declarations?.consumes?.slots ?? [],
+          // The runtime binds executable renderers separately. This fixture
+          // exercises application components and data submitted to SlotRegistry.
+          (manifest.declarations?.consumes?.slots ?? []).filter(
+            (entry) => entry.content.renderer !== entry.id,
+          ),
         ),
       );
     const context = {

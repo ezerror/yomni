@@ -1,3 +1,4 @@
+import { uiDescriptorSlotId } from "@yomni/contracts";
 import { profileStartup } from "../infrastructure/startup-profile";
 import { registerAttachmentCapabilities } from "./commands/attachment-capabilities";
 import { ProviderDelegationService } from "./providers/provider-delegation-service";
@@ -635,8 +636,13 @@ export class PluginService {
       );
     return this.runtime.ui.list(projectId);
   }
-  slotCatalog(kind: { id: string; version: number }, projectId?: string) {
-    return this.runtime.slots.catalog(kind, projectId);
+  slotCatalog(
+    target: { id: string; version: number } | { slot: string; version: number },
+    projectId?: string,
+  ) {
+    return "slot" in target
+      ? this.runtime.slots.catalogSlot(target.slot, target.version, projectId)
+      : this.runtime.slots.catalog(target, projectId);
   }
   developmentCatalog(
     projectId = "",
@@ -2682,7 +2688,9 @@ export class PluginService {
   ): Promise<boolean> {
     context.signal.throwIfAborted();
     const panel = this.uiList(context.projectId ?? "", context.sessionId).find(
-      (item) => item.owner === id && item.slot === "yomni.ui.panel",
+      (item) =>
+        item.owner === id &&
+        uiDescriptorSlotId(item) === "yomni.app-conversations.panels",
     );
     if (!panel || !this.panels) return false;
     await this.panels(id, panel.id, undefined, context);

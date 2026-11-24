@@ -1,3 +1,4 @@
+import { uiDescriptorSlotId } from "@yomni/contracts";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useTabReorder } from "./use-tab-reorder";
 import { showPanelMenu, showPanelTabList } from "./panel-menu";
@@ -85,7 +86,7 @@ export function Pane({
     setNewOpen(false);
   };
   const available = descriptors.filter(
-    (item) => item.slot === "yomni.ui.panel" && item.launcher,
+    (item) => uiDescriptorSlotId(item) === "yomni.app-conversations.panels" && item.launcher,
   );
   const otherRegion: DockRegion = region === "right" ? "bottom" : "right";
   return (

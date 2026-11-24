@@ -162,38 +162,18 @@ async function prune(prefix) {
 await prune("api");
 // One build owns the versioned API/position map and the portable example source maps.
 // Runtime resources remain usable after the package is relocated away from this checkout.
-const positionSource = program.getSourceFile(
-  join(packages, "contracts/src/plugin-ui.ts"),
-);
-let positions;
-const findPositions = (node) => {
-  if (
-    ts.isVariableDeclaration(node) &&
-    node.name.getText() === "PLUGIN_UI_POSITIONS"
-  ) {
-    let value = node.initializer;
-    while (
-      value &&
-      !ts.isArrayLiteralExpression(value) &&
-      "expression" in value
-    )
-      value = value.expression;
-    if (value && ts.isArrayLiteralExpression(value))
-      positions = value.elements.map((item) => {
-        if (!ts.isStringLiteral(item))
-          throw new Error("UI position must be a literal");
-        return item.text;
-      });
-  }
-  ts.forEachChild(node, findPositions);
-};
-if (!positionSource) throw new Error("Public UI contract missing");
-findPositions(positionSource);
-if (!positions?.length) throw new Error("Public UI position map missing");
+const bundled = JSON.parse(await readFile(join(repo, "apps/desktop/plugin-packages/lock.json"), "utf8"));
+const slots = [];
+for (const { id, source } of bundled.plugins) {
+  const manifest = JSON.parse(await readFile(join(repo, source.directory, "yomni-manifest.json"), "utf8"));
+  for (const slot of manifest.declarations?.provides?.slots ?? [])
+    slots.push({ ...slot, owner: id });
+}
+slots.sort((a, b) => a.id.localeCompare(b.id));
 const apiMap = [
-  "# Generated API and UI position map",
+  "# Generated API and named slot reference",
   "",
-  "Generated from this build's public package exports and PLUGIN_UI_POSITIONS. Do not hand-edit. Read quick-reference.md for task choices; use live services/events/slots/kinds/commands/permissions for availability, payload requirements and authority. A listed import is a public path, not a permission grant.",
+  "Generated from this build's public package exports and bundled plugin slot declarations. Do not hand-edit. Read quick-reference.md for task choices; use live services/events/slots/kinds/commands/permissions for availability, payload requirements and authority. A listed import is a public path, not a permission grant.",
   "",
   "## Build versions",
   ...Object.entries(versions).map(([name, version]) => `- ${name}: ${version}`),
@@ -211,16 +191,15 @@ const apiMap = [
   "",
   "The SDK root has browser and backend conditions. Use the browser condition for HTML panels. An api file without public imports is a type dependency, not an importable npm subpath. These installed declarations, rather than another checkout, are the version-matched reference.",
   "",
-  "## Portable UI positions",
+  "## Named slots provided by bundled plugins",
   "",
-  "| Position / version-1 kind | Required discovery |",
-  "| --- | --- |",
-  ...positions.map(
-    (position) =>
-      `| \`${position}\` | Read ui-slots.md and the current kind/slot/descriptor. |`,
+  "| Slot | Version | Owner | Kind |",
+  "| --- | --- | --- | --- |",
+  ...slots.map((slot) =>
+    `| \`${slot.id}\` | ${slot.version} | \`${slot.owner}\` | \`${slot.kind.id}\` |`,
   ),
   "",
-  "This table covers the portable UI position contract. Ordinary plugins can additionally publish concrete slots and kinds; query the live directory for them. An extensions entry alone does not register UI. A position's presence does not grant host rendering or native capabilities.",
+  "Query the live slot directory for availability, schemas and third-party slots. The owner mounts a slot when its view is shown. See ui-slots.md for renderer, permission and lifecycle requirements.",
   "",
 ].join("\n");
 await writeFile(join(skill, "guides/api-map.md"), apiMap);

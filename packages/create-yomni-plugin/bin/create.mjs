@@ -68,7 +68,16 @@ const pkg = {
 const manifest = {
   title: name,
   permissions: [],
-  extensions: ["yomni.ui.panel"],
+  requiresHost: { "yomni.ui.named-slots": 1 },
+  declarations: {
+    consumes: {
+      slots: [{
+        id: id + ".panel",
+        target: { slot: "yomni.app-conversations.panels", version: 1 },
+        content: { renderer: id + ".panel" },
+      }],
+    },
+  },
   frontends: { main: { root: "dist/ui", entry: "index.html" } },
   tools: [
     {

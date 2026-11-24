@@ -1,3 +1,4 @@
+import { namedUiOwner } from "./fixtures/named-ui-owner";
 import { expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -100,7 +101,13 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
   };
   const h = await startConversationRuntime({
     root: storage,
-    sources: [protocol, source, await builtSource("agent-tools"), consumer],
+    sources: [
+      protocol,
+      source,
+      await builtSource("agent-tools"),
+      consumer,
+      namedUiOwner("conversation-views"),
+    ],
   });
   const runtime = h.runtime;
   try {

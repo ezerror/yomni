@@ -1,3 +1,4 @@
+import { uiDescriptorSlotId } from "@yomni/contracts";
 import type { NativeWorkbenchSource } from "./native-workbench-source";
 import type { ComposerInputsClient } from "@yomni/plugin-sdk/composer";
 import { conversationPageContext } from "./conversation-page-context";
@@ -78,6 +79,7 @@ export interface Surface {
   owner: string;
   projectId: string;
   slot: string;
+  slotId?: string | undefined;
   persistentSession?: boolean;
   pendingNativeMount?: boolean;
   startNativeFrontend?: () => void;
@@ -1320,7 +1322,7 @@ export class SurfaceService {
           .map((item) => ({
             ...item,
             owner: item.id,
-            slot: "yomni.ui.settings",
+            slot: "yomni.ui.settings" as const,
           }))
           .find((item) => item.id === request.id)
       : this.plugins
@@ -1429,6 +1431,9 @@ export class SurfaceService {
         owner: descriptor.owner,
         projectId,
         slot: descriptor.slot,
+        ...(descriptor.slot !== "yomni.ui.settings"
+          ? { slotId: uiDescriptorSlotId(descriptor) }
+          : {}),
         ...(descriptor.slot === "yomni.ui.panel"
           ? {
               panelBinding: new PanelBinding(),
@@ -2020,6 +2025,7 @@ export class SurfaceService {
       return {
         locale: entry.request.locale,
         slot: entry.slot,
+        ...(entry.slotId ? { slotId: entry.slotId } : {}),
         view,
         ...(entry.pendingBounds
           ? {
@@ -2834,7 +2840,9 @@ export class SurfaceService {
     )
       throw new Error("Source plugin unavailable");
     const target = descriptors.find(
-      (item) => item.slot === "yomni.ui.panel" && item.accepts === "file",
+      (item) =>
+        uiDescriptorSlotId(item) === "yomni.app-conversations.panels" &&
+        item.accepts === "file",
     );
     if (!target)
       throw new Error("没有可用的文件浏览器 / No file viewer enabled");

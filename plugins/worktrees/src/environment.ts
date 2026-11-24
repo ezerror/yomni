@@ -1,11 +1,11 @@
-import type { PluginUiContribution, ToolContext } from "@yomni/contracts";
+import type { PluginUiRenderer, ToolContext } from "@yomni/contracts";
 import type { ComposerSettingsStore } from "./composer-settings";
 import { WorktreeError, type WorktreeManager } from "./worktrees";
 
 export function worktreeEnvironment(
   manager: WorktreeManager,
   composerSettings: ComposerSettingsStore,
-): PluginUiContribution {
+): PluginUiRenderer {
   const screens = new Map<string, "main" | "branches">();
   const repository = (context: ToolContext) =>
     context.workspacePath
@@ -13,7 +13,6 @@ export function worktreeEnvironment(
       : Promise.resolve(false);
   return {
     id: "yomni.worktrees.environment",
-    slot: "yomni.composer.environment",
     requiredPermissions: [
       "yomni.fs.read",
       "yomni.process.spawn",

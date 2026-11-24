@@ -666,15 +666,24 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
                     );
                   }),
                   slotCatalog: read((raw, context) => {
-                    const { kind } = z
-                      .object({
-                        kind: z
-                          .object({ id, version: z.number().int().positive() })
+                    const ref = z
+                      .object({ id, version: z.number().int().positive() })
+                      .strict();
+                    const target = z
+                      .union([
+                        z.object({ kind: ref }).strict(),
+                        z
+                          .object({
+                            slot: id,
+                            version: z.number().int().positive(),
+                          })
                           .strict(),
-                      })
-                      .strict()
+                      ])
                       .parse(raw);
-                    return plugins.slotCatalog(kind, context.projectId);
+                    return plugins.slotCatalog(
+                      "kind" in target ? target.kind : target,
+                      context.projectId,
+                    );
                   }),
                   ui: read((raw, context) => {
                     empty.parse(raw);

@@ -37,7 +37,7 @@ export async function pluginFixture(options = {}) {
     await readPluginManifest(new URL("..", import.meta.url)),
   );
   const plugin = provider.contributions,
-    ui = plugin.ui[0];
+    ui = plugin.renderers[0];
   const context = (projectId = "project-a", sessionId = "") => ({
     projectId,
     sessionId,

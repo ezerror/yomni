@@ -24,11 +24,6 @@
     "yomni.conversation-workflow.read",
     "yomni.executors.read"
   ],
-  "extensions": [
-    "yomni.conversation.before-composer",
-    "yomni.ui.panel",
-    "yomni.ui.workbench"
-  ],
   "hostRenderers": {
     "workflow-presentation": {
       "root": "dist/ui",
@@ -61,7 +56,8 @@
     "yomni.context.lifetime": 2,
     "yomni.context.selectService": 1,
     "yomni.context.catalog": 1,
-    "yomni.tasks.start": 1
+    "yomni.tasks.start": 1,
+    "yomni.ui.named-slots": 1
   },
   "tools": [
     {
@@ -735,23 +731,6 @@
             ]
           }
         }
-      ],
-      "ui": [
-        {
-          "id": "yomni.workflow.toggle",
-          "slot": "yomni.conversation.before-composer",
-          "description": "Toggle workflow mode in a conversation"
-        },
-        {
-          "id": "yomni.workflow.canvas",
-          "slot": "yomni.ui.panel",
-          "description": "Open a conversation workflow canvas in a side panel"
-        },
-        {
-          "id": "yomni.workflow.workbench",
-          "slot": "yomni.ui.workbench",
-          "description": "Create and manually run reusable workflows"
-        }
       ]
     },
     "consumes": {
@@ -777,6 +756,39 @@
             "yomni.workflow.presentation.read",
             "yomni.workflow.presentation.act"
           ]
+        },
+        {
+          "id": "yomni.workflow.toggle",
+          "target": {
+            "slot": "yomni.composer.before-input",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.workflow.toggle",
+            "description": "Toggle workflow mode in a conversation"
+          }
+        },
+        {
+          "id": "yomni.workflow.canvas",
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.workflow.canvas",
+            "description": "Open a conversation workflow canvas in a side panel"
+          }
+        },
+        {
+          "id": "yomni.workflow.workbench",
+          "target": {
+            "slot": "yomni.app-conversations.workbenches",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.workflow.workbench",
+            "description": "Create and manually run reusable workflows"
+          }
         }
       ],
       "commands": [

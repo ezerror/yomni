@@ -646,7 +646,8 @@
     "yomni.context.selectService": 1,
     "yomni.context.catalog": 1,
     "yomni.tasks.start": 1,
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.named-slots": 1
   },
   "declarations": {
     "provides": {
@@ -1518,13 +1519,6 @@
             "additionalProperties": false
           }
         }
-      ],
-      "ui": [
-        {
-          "id": "yomni.terminal.panel",
-          "slot": "yomni.ui.panel",
-          "description": "固定在打开时会话和工作目录的交互终端。"
-        }
       ]
     },
     "consumes": {
@@ -1578,6 +1572,17 @@
             "yomni.terminal.presentation.read",
             "yomni.terminal.presentation.act"
           ]
+        },
+        {
+          "id": "yomni.terminal.panel",
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.terminal.panel",
+            "description": "固定在打开时会话和工作目录的交互终端。"
+          }
         }
       ],
       "commands": [

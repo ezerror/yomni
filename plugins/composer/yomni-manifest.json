@@ -22,6 +22,7 @@
     "yomni.browser.control"
   ],
   "requiresHost": {
+    "yomni.ui.named-slots": 1,
     "yomni.services.callerAuthority": 1,
     "yomni.context.lifetime": 2,
     "yomni.context.catalog": 1,
@@ -490,6 +491,33 @@
         }
       ],
       "slots": [
+        {
+          "id": "yomni.composer.before-input",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "conversation.before-composer"
+        },
+        {
+          "id": "yomni.composer.controls",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "conversation.composer"
+        },
+        {
+          "id": "yomni.composer.dock",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "conversation.composer.dock"
+        },
         {
           "id": "yomni.composer.approval-menu",
           "version": 1,

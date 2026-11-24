@@ -1,3 +1,4 @@
+import { uiDescriptorSlotId } from "@yomni/contracts";
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import type {
   PluginUiDescriptor,
@@ -97,7 +98,7 @@ export async function resolveConversationRoute(
       (item) =>
         item.owner === source.owner &&
         item.id === source.workbenchId &&
-        item.slot === "yomni.conversation.header",
+        uiDescriptorSlotId(item) === "yomni.app-conversations.header",
     );
     const panel = source.presentation?.panel;
     const panelDescriptor =
@@ -106,13 +107,13 @@ export async function resolveConversationRoute(
         (item) =>
           item.owner === source.owner &&
           item.id === panel.id &&
-          item.slot === "yomni.ui.panel",
+          uiDescriptorSlotId(item) === "yomni.app-conversations.panels",
       );
     const workbench = descriptors.find(
       (item) =>
         item.owner === source.owner &&
         item.id === source.workbenchId &&
-        item.slot === "yomni.ui.workbench",
+        uiDescriptorSlotId(item) === "yomni.app-conversations.workbenches",
     );
     if (
       source.conversationMode !== "native" &&

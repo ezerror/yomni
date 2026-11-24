@@ -80,7 +80,7 @@ const plugin = await module.activate({
     inspect: async () => ({ busy: false, outcome: "completed" }),
   },
 });
-const ui = plugin.ui[0],
+const ui = plugin.renderers[0],
   request = { id: ui.id, sessionId: "", projectId: "default", locale: "zh-CN" };
 const snapshot = async () => ({
   locale,

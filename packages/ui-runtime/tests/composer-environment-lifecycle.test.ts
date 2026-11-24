@@ -59,7 +59,7 @@ vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({
   usePluginUi: () => hooks.context,
-  useUiPosition: () => hooks.descriptors,
+  useMountedUiSlot: () => hooks.descriptors,
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: hooks.language } }),

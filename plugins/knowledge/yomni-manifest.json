@@ -10,12 +10,9 @@
     "yomni.context.withCallPolicy": 1,
     "yomni.context.lifetime": 2,
     "yomni.context.selectService": 1,
-    "yomni.context.catalog": 1
+    "yomni.context.catalog": 1,
+    "yomni.ui.named-slots": 1
   },
-  "extensions": [
-    "yomni.ui.workbench",
-    "yomni.conversation.before-composer"
-  ],
   "locales": {
     "zh-CN": {
       "name": "知识库",
@@ -57,18 +54,6 @@
   ],
   "declarations": {
     "provides": {
-      "ui": [
-        {
-          "id": "yomni.knowledge.conversation-selection",
-          "slot": "yomni.conversation.before-composer",
-          "description": "选择当前对话检索的知识库"
-        },
-        {
-          "id": "yomni.knowledge.workbench",
-          "slot": "yomni.ui.workbench",
-          "description": "编写、管理和检索项目知识文档"
-        }
-      ],
       "access": [
         {
           "id": "yomni.knowledge.tools.catalog",
@@ -340,6 +325,28 @@
             "props": {}
           },
           "commands": []
+        },
+        {
+          "id": "yomni.knowledge.conversation-selection",
+          "target": {
+            "slot": "yomni.composer.before-input",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.knowledge.conversation-selection",
+            "description": "选择当前对话检索的知识库"
+          }
+        },
+        {
+          "id": "yomni.knowledge.workbench",
+          "target": {
+            "slot": "yomni.app-conversations.workbenches",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.knowledge.workbench",
+            "description": "编写、管理和检索项目知识文档"
+          }
         }
       ]
     }

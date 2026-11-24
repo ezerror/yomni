@@ -12,7 +12,6 @@
     "yomni.composer.read",
     "yomni.composer.coordinate"
   ],
-  "extensions": ["yomni.conversation.composer", "yomni.conversation.composer.dock"],
   "locales": {
     "zh-CN": {
       "name": "本地语音输入",
@@ -471,16 +470,6 @@
           "id": "yomni.voice-input.transcribe-attachment"
         }
       ],
-      "ui": [
-        {
-          "id": "yomni.voice-input.microphone",
-          "slot": "yomni.conversation.composer"
-        },
-        {
-          "id": "yomni.voice-input.decoder-setup",
-          "slot": "yomni.conversation.composer.dock"
-        }
-      ],
       "providers": [
         {
           "title": "Local speech recognition",
@@ -519,6 +508,28 @@
           "reason": "Read authorized generated resources or attachments from the current conversation.",
           "id": "yomni.content.resources-read.read"
         }
+      ],
+      "slots": [
+        {
+          "id": "yomni.voice-input.microphone",
+          "target": {
+            "slot": "yomni.composer.controls",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.voice-input.microphone"
+          }
+        },
+        {
+          "id": "yomni.voice-input.decoder-setup",
+          "target": {
+            "slot": "yomni.composer.dock",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.voice-input.decoder-setup"
+          }
+        }
       ]
     }
   },
@@ -533,7 +544,8 @@
     "yomni.plugin.providers": 1,
     "yomni.host.attachments.transcribe-audio": 1,
     "yomni.services.callerAuthority": 1,
-    "yomni.context.withCallPolicy": 1
+    "yomni.context.withCallPolicy": 1,
+    "yomni.ui.named-slots": 1
   },
   "provides": {
     "yomni.voice-input.composer-source": {

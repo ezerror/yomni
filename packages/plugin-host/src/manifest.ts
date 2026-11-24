@@ -655,7 +655,17 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       parsed.tools?.length ||
       parsed.connectors?.length ||
       parsed.skills?.length ||
-      parsed.contributions?.length ||
+      parsed.contributions?.some(
+        (kind) =>
+          kind !== "slotContributions" ||
+          !parsed.declarations?.consumes?.slots?.length,
+      ) ||
+      (parsed.declarations?.consumes?.slots?.length &&
+        (parsed.declarations.consumes.slots.length !== 1 ||
+          !parsed.declarations.consumes.slots.every(
+            (slot) =>
+              "slot" in slot.target && slot.id === slot.content.renderer,
+          ))) ||
       parsed.provides ||
       parsed.httpRoutes?.length ||
       parsed.settings ||
@@ -671,7 +681,9 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       )
     )
       throw new Error("Lightweight panels can only consume clone services");
-    return { ...parsed, extensions: ["yomni.ui.panel"] };
+    return parsed.declarations?.consumes?.slots?.length
+      ? parsed
+      : { ...parsed, extensions: ["yomni.ui.panel"] };
   }
   if (!parsed.main) throw new Error("Plugin entry required");
   if (parsed.hostInjection) {

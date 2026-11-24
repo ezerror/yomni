@@ -30,7 +30,7 @@ import {
   Settings,
 } from "@yomni/ui/icons";
 import type { PluginUiNode } from "@yomni/contracts";
-import { usePluginUi, useUiPosition } from "./PluginUiProvider";
+import { usePluginUi, useUiSlotDirectory } from "./PluginUiProvider";
 import { PluginDiff } from "./PluginDiff";
 import { PluginChoiceForm } from "./PluginChoiceForm";
 import "./console.css";
@@ -688,10 +688,10 @@ function PluginForm({
 function OpenUiSlot({ target, label }: { target: string; label: string }) {
   const { open } = usePluginUi();
   const panels = usePanels();
-  const panel = useUiPosition("yomni.ui.panel").find(
+  const panel = useUiSlotDirectory("yomni.app-conversations.panels").find(
     (item) => item.id === target,
   );
-  const header = useUiPosition("yomni.conversation.header").find(
+  const header = useUiSlotDirectory("yomni.app-conversations.header").find(
     (item) => item.id === target,
   );
   return (

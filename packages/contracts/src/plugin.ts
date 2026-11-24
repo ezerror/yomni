@@ -42,6 +42,7 @@ export type {
 export type { MetadataLocales } from "./localization";
 export type {
   PluginUiContribution,
+  PluginUiRenderer,
   PluginUiNode,
   PluginUiRequest,
   PluginUiView,

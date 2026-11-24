@@ -91,7 +91,7 @@ it("defaults to final-only recognition and cheap local cleanup", async () => {
     .mockResolvedValue("你好 世界");
   const { contributions, execute } = await plugin();
   expect(
-    await contributions.ui![0]!.render(
+    await contributions.renderers![0]!.render(
       { id: "yomni.voice-input.microphone", sessionId: "s", locale: "zh-CN" },
       context,
     ),

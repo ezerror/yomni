@@ -4,7 +4,7 @@ import type {
   PluginServiceMethod,
   ServiceCallContext,
 } from "@yomni/contracts/plugin";
-import type { PluginPermissionDefinition } from "@yomni/contracts";
+import type { PluginPermissionDefinition, PluginSlotDefinition } from "@yomni/contracts";
 import {
   AGENT_TOOLS_CATALOG_CONTRACT,
   AGENT_TOOLS_EXECUTION_CONTRACT,
@@ -36,7 +36,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       .slots as import("@yomni/contracts").PluginSlotContribution[],
     kinds: declaration.declarations.provides
       .kinds as import("@yomni/contracts").PluginKindDefinition[],
-    slots: declaration.declarations.provides.slots,
+    slots: declaration.declarations.provides.slots as PluginSlotDefinition[],
     permissions: declaration.declarations.provides
       .permissions as readonly PluginPermissionDefinition[],
     services: {

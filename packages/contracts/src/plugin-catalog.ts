@@ -162,7 +162,9 @@ export interface PluginCatalogOperations {
   list: { input: PluginCatalogRequest; output: PluginCatalogSnapshot };
   ui: { input: Record<string, never>; output: readonly PluginUiDescriptor[] };
   slotCatalog: {
-    input: { kind: import("./plugin-slots").PluginKindRef };
+    input:
+      | { kind: import("./plugin-slots").PluginKindRef }
+      | { slot: string; version: number };
     output: import("./plugin-slots").PluginSlotCatalogSnapshot;
   };
   settings: {

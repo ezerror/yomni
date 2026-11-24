@@ -29,6 +29,7 @@ export type {
   PluginFrontendApi,
   MetadataLocales,
   PluginUiContribution,
+  PluginUiRenderer,
   PluginUiNode,
   PluginUiRequest,
   PluginUiView,

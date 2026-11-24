@@ -41,6 +41,17 @@ export const slotRequestSchema: z.ZodType<PluginSlotRequest> =
       .strict(),
     z
       .object({
+        operation: z.literal("renderView"),
+        mount,
+        handle: z.string().uuid(),
+        action: z
+          .object({ id: z.string().min(1), value: z.string().optional() })
+          .strict()
+          .optional(),
+      })
+      .strict(),
+    z
+      .object({
         operation: z.literal("module"),
         mount,
         handle: z.string().uuid(),

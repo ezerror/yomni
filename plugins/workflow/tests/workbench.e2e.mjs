@@ -172,9 +172,9 @@ const plugin = await pluginModule.activate({
     stop: async () => {},
   },
 });
-const ui = plugin.ui.find((entry) => entry.id === "yomni.workflow.workbench");
+const ui = plugin.renderers.find((entry) => entry.id === "yomni.workflow.workbench");
 assert(ui);
-assert(!plugin.ui.some((entry) => entry.id === "yomni.workflow.panel"));
+assert(!plugin.renderers.some((entry) => entry.id === "yomni.workflow.panel"));
 const request = { id: ui.id, projectId: "default", sessionId: "", locale };
 const snapshot = async () => ({
   locale,

@@ -1,6 +1,16 @@
+import { PLUGIN_UI_POSITIONS } from "@yomni/contracts";
 import { z } from "zod";
 const id = z.string().regex(/^[a-z][a-z0-9.-]*$/);
 const ref = z.object({ id, version: z.number().int().positive() }).strict();
+const presentationRole = z.custom<
+  import("@yomni/contracts").PluginUiPresentation
+>((role) => {
+  if (typeof role !== "string") return false;
+  return (
+    role === "ui.inline" ||
+    PLUGIN_UI_POSITIONS.some((position) => position === "yomni." + role)
+  );
+});
 export const capabilitySchema = ref
   .extend({
     title: z.string().min(1),
@@ -148,6 +158,7 @@ export const declarationsSchema = z
                 id,
                 version: z.number().int().positive(),
                 kind: ref,
+                presentation: presentationRole.optional(),
                 contributionAliases: z.array(id).optional(),
               })
               .strict(),

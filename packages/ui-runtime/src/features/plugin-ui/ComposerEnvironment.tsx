@@ -8,7 +8,7 @@ import { PopoverMorph } from "@yomni/ui/popover-morph";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { Settings } from "@yomni/ui/icons";
 import type { PluginUiDescriptor, PluginUiView } from "@yomni/contracts";
-import { usePluginUi, useUiPosition } from "./PluginUiProvider";
+import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
 import { PluginView } from "./PluginView";
 import {
   environmentRefreshKey,
@@ -28,7 +28,7 @@ export function ComposerEnvironment({
   const platform = useApplicationPlatform();
   const { i18n } = useTranslation();
   const { revisions, resolveProjectId } = usePluginUi();
-  const descriptors = useUiPosition("yomni.composer.environment", {
+  const descriptors = useMountedUiSlot("yomni.app-conversations.composer-environment", {
     projectId,
     sessionId,
     active: !sessionId,
