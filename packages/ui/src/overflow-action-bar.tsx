@@ -1,0 +1,339 @@
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import { placeActionBarItems } from "./action-bar-placement.js";
+import { ArrowDown, ArrowUp, Ellipsis, GripVertical } from "./icons.js";
+import { PopoverMorph } from "./popover-morph.js";
+import { Button, IconButton } from "./primitives.js";
+
+export interface OverflowActionBarItem {
+  id: string;
+  grow?: number | undefined;
+  minInlineSize?: number | undefined;
+  children: ReactNode;
+}
+
+interface Preference {
+  id: string;
+  placement: "auto" | "pinned" | "hidden";
+}
+
+export interface OverflowActionBarLabels {
+  more: string;
+  edit: string;
+  done: string;
+  reset: string;
+  pinned: string;
+  hidden: string;
+  up: string;
+  down: string;
+  unnamed: string;
+}
+
+function readPreference(key: string | undefined): Preference[] {
+  if (!key) return [];
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(saved)
+      ? saved.filter(
+          (item): item is Preference =>
+            typeof item?.id === "string" &&
+            ["auto", "pinned", "hidden"].includes(item.placement),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function ManagedAction({
+  item,
+  register,
+}: {
+  item: OverflowActionBarItem;
+  register: (id: string, element: HTMLDivElement | null) => void;
+}) {
+  const [host] = useState(() => {
+    if (typeof document === "undefined") return null;
+    const node = document.createElement("div");
+    node.className = "yomni-overflow-action";
+    node.dataset.actionId = item.id;
+    return node;
+  });
+  useLayoutEffect(() => {
+    register(item.id, host);
+    return () => register(item.id, null);
+  }, [host, item.id, register]);
+  return host ? createPortal(item.children, host) : item.children;
+}
+
+export function OverflowActionBar({
+  items,
+  labels,
+  orientation = "horizontal",
+  placement,
+  preferenceKey,
+  widthBudget,
+  className,
+}: {
+  items: readonly OverflowActionBarItem[];
+  labels: OverflowActionBarLabels;
+  orientation?: "horizontal" | "vertical";
+  placement?: "above-end" | "right-end" | undefined;
+  preferenceKey?: string | undefined;
+  widthBudget?: number | undefined;
+  className?: string | undefined;
+}) {
+  const [preferences, setPreferences] = useState(() =>
+    readPreference(preferenceKey),
+  );
+  const [visible, setVisible] = useState<ReadonlySet<string>>();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [overflowHost, setOverflowHost] = useState<HTMLDivElement | null>(null);
+  const [dragged, setDragged] = useState<string>();
+  const bar = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  const parking = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const ownEvents = useRef(new WeakSet<Event>());
+  const nodes = useRef(new Map<string, HTMLDivElement>());
+  const popupId = useId();
+  const vertical = orientation === "vertical";
+  const editable = !!preferenceKey;
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const saved = new Map(preferences.map((item) => [item.id, item.placement]));
+  const order = [...new Set([...saved.keys(), ...byId.keys()])];
+  const ordered = order.flatMap((id) => byId.get(id) ?? []);
+  const available = ordered.filter((item) => saved.get(item.id) !== "hidden");
+  const overflow = available.filter((item) => visible && !visible.has(item.id));
+  const showMore = items.length > 0 && (editable || overflow.length > 0);
+
+  const register = useCallback((id: string, node: HTMLDivElement | null) => {
+    if (node) nodes.current.set(id, node);
+    else {
+      nodes.current.get(id)?.remove();
+      nodes.current.delete(id);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    const destinations = new Map<HTMLElement, HTMLDivElement[]>();
+    for (const item of ordered) {
+      const node = nodes.current.get(item.id);
+      const hidden = saved.get(item.id) === "hidden";
+      const inline = !hidden && (!visible || visible.has(item.id));
+      const overflowTarget = open && !editing ? overflowHost : null;
+      const target = inline
+        ? row.current
+        : (hidden ? parking.current : overflowTarget ?? parking.current);
+      if (!node || !target) continue;
+      node.style.setProperty("--action-grow", String(item.grow ?? 0));
+      node.toggleAttribute("data-growing", !!item.grow);
+      if (node.parentNode !== target) target.appendChild(node);
+      const siblings = destinations.get(target) ?? [];
+      siblings.push(node);
+      destinations.set(target, siblings);
+    }
+    for (const [target, siblings] of destinations) {
+      let before = target.firstChild;
+      for (const node of siblings) {
+        if (node !== before) target.insertBefore(node, before);
+        before = node.nextSibling;
+      }
+    }
+  });
+
+  useLayoutEffect(() => {
+    const container = bar.current;
+    if (!container || !row.current) return;
+    const measure = () => {
+      const candidates = available.map((item) => {
+        const node = nodes.current.get(item.id);
+        return {
+          id: item.id,
+          size: Math.ceil(
+            vertical ? node?.offsetHeight ?? 0 : item.minInlineSize ?? node?.offsetWidth ?? 0,
+          ),
+          priority:
+            (item.grow ? 2 : 0) + (saved.get(item.id) === "pinned" ? 1 : 0),
+        };
+      });
+      const total = candidates.reduce((sum, item) => sum + item.size + 4, 0);
+      const naturalSize = editable || open ? total + 28 : Math.max(0, total - 4);
+      const limits = vertical ? 124 : widthBudget;
+      if (limits !== undefined) {
+        container.style.setProperty(
+          "--action-bar-size",
+          `${Math.min(limits, naturalSize)}px`,
+        );
+      } else {
+        container.style.removeProperty("--action-bar-size");
+      }
+      const bounds = container.getBoundingClientRect();
+      const size = vertical ? bounds.height : bounds.width;
+      if (!size) return;
+      const next = placeActionBarItems(
+        candidates,
+        Math.floor(size),
+        4,
+        28,
+        editable || open,
+      );
+      setVisible((previous) =>
+        previous?.size === next.size && [...next].every((id) => previous.has(id))
+          ? previous
+          : next,
+      );
+    };
+    const observer = typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(measure);
+    observer?.observe(container);
+    for (const item of available) {
+      const node = nodes.current.get(item.id);
+      if (node) observer?.observe(node);
+    }
+    measure();
+    return () => observer?.disconnect();
+  });
+
+  useLayoutEffect(() => {
+    if (open) popup.current?.focus({ preventScroll: true });
+  }, [open, editing]);
+
+  const save = (next: Preference[]) => {
+    setPreferences(next);
+    if (!preferenceKey) return;
+    try {
+      localStorage.setItem(preferenceKey, JSON.stringify(next));
+    } catch {
+      // Keep the current layout usable if browser storage is unavailable.
+    }
+  };
+  const setPlacement = (id: string, value: Preference["placement"]) =>
+    save(order.map((idInOrder) => ({
+      id: idInOrder,
+      placement: idInOrder === id ? value : saved.get(idInOrder) ?? "auto",
+    })));
+  const move = (source: string, destination: string) => {
+    if (source === destination || !byId.has(source) || !byId.has(destination)) return;
+    const next = order.filter((id) => id !== source);
+    next.splice(order.indexOf(destination), 0, source);
+    save(next.map((id) => ({ id, placement: saved.get(id) ?? "auto" })));
+  };
+  const close = (next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setEditing(false);
+      if (popup.current?.contains(document.activeElement)) trigger.current?.focus();
+    }
+  };
+  const itemName = (item: OverflowActionBarItem, index: number) =>
+    [...(nodes.current.get(item.id)?.querySelectorAll("button[aria-label]") ?? [])]
+      .map((button) => button.getAttribute("aria-label"))
+      .filter(Boolean)
+      .join(" · ") || `${labels.unnamed} ${index + 1}`;
+
+  if (!items.length) return null;
+  return (
+    <div
+      className={`yomni-overflow-action-bar ${className ?? ""}`}
+      data-orientation={orientation}
+      ref={bar}
+      onPointerDownCapture={(event) => {
+        if (!bar.current?.contains(event.target as Node)) ownEvents.current.add(event.nativeEvent);
+      }}
+      onKeyDownCapture={(event) => {
+        const target = event.target as Node;
+        if (!bar.current?.contains(target) && !popup.current?.contains(target)) {
+          ownEvents.current.add(event.nativeEvent);
+        }
+      }}
+    >
+      <div className="yomni-overflow-action-row" ref={row} />
+      <div className="yomni-overflow-action-parking" aria-hidden="true" inert ref={parking} />
+      {ordered.map((item) => <ManagedAction key={item.id} item={item} register={register} />)}
+      <IconButton
+        ref={trigger}
+        className="yomni-overflow-action-more"
+        hidden={!showMore && !open}
+        variant="ghost"
+        size="icon"
+        title={labels.more}
+        aria-label={labels.more}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-controls={open ? popupId : undefined}
+        onClick={() => close(!open)}
+      >
+        <Ellipsis size={16} aria-hidden />
+      </IconButton>
+      <PopoverMorph
+        open={open}
+        onOpenChange={close}
+        anchor={trigger.current}
+        className="yomni-overflow-action-popup"
+        ownsInteraction={(event) => ownEvents.current.has(event)}
+        {...(placement ? { placement } : {})}
+      >
+        <div
+          id={popupId}
+          role="dialog"
+          ref={popup}
+          tabIndex={-1}
+          aria-label={editing ? labels.edit : labels.more}
+          className="yomni-overflow-action-popover yomni-menu-surface"
+        >
+          {!editing && <div className="yomni-overflow-action-list" ref={setOverflowHost} />}
+          {editable && !editing && <Button size="small" variant="ghost" onClick={() => setEditing(true)}>{labels.edit}</Button>}
+          {editing && <>
+            <div className="yomni-overflow-action-editor">
+              {ordered.map((item, index) => (
+                <div
+                  key={item.id}
+                  className="yomni-overflow-action-edit-row"
+                  data-dragging={dragged === item.id || undefined}
+                  onDragOver={(event) => { if (dragged) event.preventDefault(); }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (dragged) move(dragged, item.id);
+                    setDragged(undefined);
+                  }}
+                >
+                  <span
+                    className="yomni-overflow-action-grip"
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData("text/plain", item.id);
+                      event.dataTransfer.effectAllowed = "move";
+                      setDragged(item.id);
+                    }}
+                    onDragEnd={() => setDragged(undefined)}
+                    aria-hidden="true"
+                  ><GripVertical size={14} /></span>
+                  <span className="yomni-overflow-action-name">{itemName(item, index)}</span>
+                  <IconButton variant="ghost" size="icon" aria-label={labels.up} title={labels.up} disabled={index === 0} onClick={() => move(item.id, ordered[index - 1]!.id)}><ArrowUp size={14} /></IconButton>
+                  <IconButton variant="ghost" size="icon" aria-label={labels.down} title={labels.down} disabled={index === ordered.length - 1} onClick={() => move(item.id, ordered[index + 1]!.id)}><ArrowDown size={14} /></IconButton>
+                  <Button variant="ghost" size="small" aria-pressed={saved.get(item.id) === "pinned"} onClick={() => setPlacement(item.id, saved.get(item.id) === "pinned" ? "auto" : "pinned")}>{labels.pinned}</Button>
+                  <Button variant="ghost" size="small" aria-pressed={saved.get(item.id) === "hidden"} onClick={() => setPlacement(item.id, saved.get(item.id) === "hidden" ? "auto" : "hidden")}>{labels.hidden}</Button>
+                </div>
+              ))}
+            </div>
+            <div className="yomni-overflow-action-editor-footer">
+              <Button variant="ghost" size="small" onClick={() => save([])}>{labels.reset}</Button>
+              <Button variant="primary" size="small" onClick={() => close(false)}>{labels.done}</Button>
+            </div>
+          </>}
+        </div>
+      </PopoverMorph>
+    </div>
+  );
+}

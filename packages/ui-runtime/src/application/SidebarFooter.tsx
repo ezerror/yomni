@@ -1,11 +1,16 @@
 import { useApplicationContributions } from "../ApplicationContribution";
-import { ChatSidebarFooter, ChatSidebarFooterExtensions } from "@yomni/ui/chat";
+import {
+  ChatSidebarFooter,
+  ChatSidebarFooterExtensions,
+  OverflowActionBar,
+} from "@yomni/ui/chat";
 import {
   PluginUiProvider,
   slotRenderer,
 } from "../features/plugin-ui/PluginUiProvider";
 import { PluginDocument } from "../features/plugin-ui/PluginDocument";
 import type { PluginSlotItem } from "@yomni/contracts";
+import { useActionBarLabels } from "../action-bar-labels";
 
 function footerOrder(item: PluginSlotItem): number {
   if (typeof item.content.order === "number") return item.content.order;
@@ -27,6 +32,7 @@ export function SidebarFooter({
   onSettings: (section: string) => void;
   openConversation: (id: string, messageId?: string) => Promise<boolean>;
 }) {
+  const labels = useActionBarLabels();
   const state = useApplicationContributions({
     slot: "yomni.app-conversations.sidebar-footer",
     context: {
@@ -39,35 +45,33 @@ export function SidebarFooter({
   );
   return (
     <ChatSidebarFooter orientation={expanded ? "horizontal" : "vertical"}>
-      {items.map((item) => (
-        <div
-          key={item.handle}
-          className="yomni-chat-sidebar-footer-item"
-          style={
-            expanded && Number(item.content.grow) > 0
-              ? {
-                  flexGrow: Number(item.content.grow),
-                  flexBasis: 0,
-                  minWidth: 40,
-                }
-              : undefined
-          }
-        >
-          {slotRenderer(item) ? (
-            <PluginUiProvider
-              projectId={projectId ?? ""}
-              sessionId={sessionId ?? ""}
-              openConversation={openConversation}
-            >
-              <ChatSidebarFooterExtensions>
-                <PluginDocument id={item.id} projectScope />
-              </ChatSidebarFooterExtensions>
-            </PluginUiProvider>
-          ) : (
-            state.render([item], { projectId, sessionId, expanded, onSettings })
-          )}
-        </div>
-      ))}
+      <OverflowActionBar
+        orientation={expanded ? "horizontal" : "vertical"}
+        placement={expanded ? "above-end" : "right-end"}
+        preferenceKey="yomni.slot-layout.sidebar-footer.v1"
+        labels={labels}
+        items={items.map((item) => {
+          const grow = Number(item.content.grow);
+          return {
+            id: item.id,
+            grow: grow > 0 ? grow : undefined,
+            minInlineSize: grow > 0 ? 112 : undefined,
+            children: slotRenderer(item) ? (
+              <PluginUiProvider
+                projectId={projectId ?? ""}
+                sessionId={sessionId ?? ""}
+                openConversation={openConversation}
+              >
+                <ChatSidebarFooterExtensions>
+                  <PluginDocument id={item.id} projectScope />
+                </ChatSidebarFooterExtensions>
+              </PluginUiProvider>
+            ) : (
+              state.render([item], { projectId, sessionId, expanded, onSettings })
+            ),
+          };
+        })}
+      />
     </ChatSidebarFooter>
   );
 }

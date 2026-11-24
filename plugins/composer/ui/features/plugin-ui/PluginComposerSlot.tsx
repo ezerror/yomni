@@ -1,7 +1,11 @@
 import type { ModelSelection } from "@yomni/contracts";
-import { ChatComposerAccessoryDock } from "@yomni/ui/chat";
+import { ChatComposerAccessoryDock, OverflowActionBar } from "@yomni/ui/chat";
 import { useLayoutEffect, useRef } from "react";
-import { usePluginUi, useMountedUiSlot } from "@yomni/ui-runtime";
+import {
+  useActionBarLabels,
+  useMountedUiSlot,
+  usePluginUi,
+} from "@yomni/ui-runtime";
 import { PluginDocument } from "@yomni/ui-runtime";
 import {
   PluginAudioInput,
@@ -17,6 +21,7 @@ export function PluginComposerSlot({
   disabled: boolean;
 }) {
   const { sessionId } = usePluginUi();
+  const labels = useActionBarLabels();
   const accessories = useRef<HTMLDivElement>(null);
   const items = useMountedUiSlot("yomni.composer.controls").filter(item => sessionId && !item.audioInput);
   const itemKey = items.map((item) => item.id).join(",");
@@ -40,14 +45,22 @@ export function PluginComposerSlot({
   if (!items.length) return null;
   return (
     <div ref={accessories} className="plugin-composer-accessories">
-      {items.map((item) => (
-        <PluginDocument
-          key={`${sessionId}:${item.id}`}
-          id={item.id}
-          selection={selection}
-          disabled={disabled}
-        />
-      ))}
+      <OverflowActionBar
+        labels={labels}
+        placement="above-end"
+        widthBudget={100}
+        items={items.map((item) => ({
+          id: item.id,
+          children: (
+            <PluginDocument
+              key={`${sessionId}:${item.id}`}
+              id={item.id}
+              selection={selection}
+              disabled={disabled}
+            />
+          ),
+        }))}
+      />
     </div>
   );
 }

@@ -25,6 +25,8 @@ export interface PopoverMorphProps {
   repositionKey?: unknown;
   /** Other plugin-owned portals that belong to this popup's interaction tree. */
   interactionBoundary?: HTMLElement | undefined;
+  /** Interaction from descendants rendered through separate portals. */
+  ownsInteraction?: ((event: Event) => boolean) | undefined;
 }
 
 /** A portal that grows from its trigger or a pointer position. */
@@ -38,6 +40,7 @@ export function PopoverMorph({
   placement,
   repositionKey,
   interactionBoundary,
+  ownsInteraction,
 }: PopoverMorphProps) {
   const { portal } = useUi();
   const panel = useRef<HTMLDivElement>(null);
@@ -114,6 +117,7 @@ export function PopoverMorph({
     const close = (event: PointerEvent) => {
       const path = event.composedPath();
       if (
+        !ownsInteraction?.(event) &&
         !(interactionBoundary && path.includes(interactionBoundary)) &&
         !path.includes(panel.current as EventTarget) &&
         !(anchor instanceof HTMLElement && path.includes(anchor)) &&
@@ -127,6 +131,7 @@ export function PopoverMorph({
     const escape = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
+        ownsInteraction?.(event) ||
         interactionBoundary?.querySelector(
           '[role="dialog"], [role="alertdialog"], [role="menu"]',
         )
@@ -140,7 +145,7 @@ export function PopoverMorph({
       window.removeEventListener("pointerdown", close);
       window.removeEventListener("keydown", escape);
     };
-  }, [anchor, onOpenChange, open, interactionBoundary]);
+  }, [anchor, onOpenChange, open, interactionBoundary, ownsInteraction]);
   if (typeof document === "undefined") return null;
   const bounds =
     anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null;

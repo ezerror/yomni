@@ -361,6 +361,9 @@ export function ChatComposerAccessoryDock({
     </div>
   );
 }
+export { OverflowActionBar } from "./overflow-action-bar.js";
+export type { OverflowActionBarLabels } from "./overflow-action-bar.js";
+
 export function ChatSidebarFooter({
   children,
   className,

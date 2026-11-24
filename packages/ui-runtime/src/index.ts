@@ -1,5 +1,6 @@
 import "./application/workbench.css";
 export * from "./features/plugin-ui/browser-guest-host";
+export * from "./action-bar-labels";
 export * from "./features/plugin-ui/browser-panel-layout";
 export * from "./features/plugin-ui/catalog-refresh";
 export * from "./features/plugin-ui/composer-slot";
