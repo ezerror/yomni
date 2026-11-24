@@ -442,3 +442,6 @@
 .picker-config-engines { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:5px; padding-top:5px; border-top:1px solid var(--yomni-line); }
 .yomni-model-selector-popover .picker-config-engines > button { width:auto; justify-content:space-between; }
 .picker-config-engines button[aria-pressed=true] { background:var(--yomni-soft); }
+
+/* Animated indicators must not enlarge the tab strip's scrollable content. */
+.yomni-tabs-list { overflow:clip; }

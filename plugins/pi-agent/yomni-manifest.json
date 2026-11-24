@@ -48,6 +48,15 @@
               "title": "运行 Pi 引擎",
               "description": "使用所选模型连接及 Yomni 已授权工具运行 Pi。"
             }
+          },
+          "group": {
+            "id": "yomni.pi-agent",
+            "title": "Pi Harness",
+            "locales": {
+              "zh-CN": {
+                "title": "Pi 引擎"
+              }
+            }
           }
         },
         {
@@ -65,6 +74,69 @@
             "zh-CN": {
               "title": "读取 Pi 引擎",
               "description": "读取 Pi 引擎信息。"
+            }
+          },
+          "group": {
+            "id": "yomni.pi-agent",
+            "title": "Pi Harness",
+            "locales": {
+              "zh-CN": {
+                "title": "Pi 引擎"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.pi-agent.packages.read",
+          "group": {
+            "id": "yomni.pi-agent.extensions",
+            "title": "Pi extensions",
+            "locales": {
+              "zh-CN": {
+                "title": "Pi 扩展"
+              }
+            }
+          },
+          "title": "Read Pi extensions",
+          "description": "Read installed Pi extensions and their enabled state.",
+          "effect": "read",
+          "effects": ["read"],
+          "scope": "global",
+          "target": {
+            "kind": "command",
+            "id": "yomni.pi-agent.packages.read"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取 Pi 扩展",
+              "description": "查看已安装的 Pi 扩展及其启用状态。"
+            }
+          }
+        },
+        {
+          "id": "yomni.pi-agent.packages.mutate",
+          "group": {
+            "id": "yomni.pi-agent.extensions",
+            "title": "Pi extensions",
+            "locales": {
+              "zh-CN": {
+                "title": "Pi 扩展"
+              }
+            }
+          },
+          "title": "Manage Pi extensions",
+          "description": "Install, update, remove, enable or disable Pi extensions. Package changes can run a process and access the extension source.",
+          "effect": "write",
+          "effects": ["write", "execute", "external"],
+          "scope": "global",
+          "target": {
+            "kind": "command",
+            "id": "yomni.pi-agent.packages.mutate"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "管理 Pi 扩展",
+              "description": "安装、更新、移除、启用或禁用 Pi 扩展；包变更可能运行进程并访问扩展来源。"
             }
           }
         }

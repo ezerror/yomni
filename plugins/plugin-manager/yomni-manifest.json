@@ -359,6 +359,146 @@
             "contract": "yomni.agent-support.prompt-provider",
             "operation": "provide"
           }
+        },
+        {
+          "id": "yomni.plugin-manager.skills.catalog",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh-CN": {
+                "title": "技能"
+              }
+            }
+          },
+          "title": "List plugin-creation instructions",
+          "description": "List the bundled plugin-creation skill and its current source revision.",
+          "effect": "read",
+          "effects": ["read"],
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "catalog"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "列出插件创作指引",
+              "description": "列出随应用提供的插件创作技能及其当前资料版本。"
+            }
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.skills.validate",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh-CN": {
+                "title": "技能"
+              }
+            }
+          },
+          "title": "Validate plugin-creation instructions",
+          "description": "Check whether plugin-creation instructions are available at the requested revision.",
+          "effect": "read",
+          "effects": ["read"],
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "validate"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "检查插件创作指引",
+              "description": "检查请求版本的插件创作指引是否仍然可用。"
+            }
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.skills.read",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh-CN": {
+                "title": "技能"
+              }
+            }
+          },
+          "title": "Read plugin-creation instructions",
+          "description": "Read plugin-creation instructions on demand.",
+          "effect": "read",
+          "effects": ["read"],
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "read"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取插件创作指引",
+              "description": "按需读取插件创作技能的指引。"
+            }
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.skills.resources",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh-CN": {
+                "title": "技能"
+              }
+            }
+          },
+          "title": "List plugin-development resources",
+          "description": "List the bundled plugin-development guides, type references and examples.",
+          "effect": "read",
+          "effects": ["read"],
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "resources"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "列出插件开发资料",
+              "description": "列出随应用提供的插件开发指南、类型参考和示例。"
+            }
+          }
+        },
+        {
+          "id": "yomni.plugin-manager.skills.resource",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh-CN": {
+                "title": "技能"
+              }
+            }
+          },
+          "title": "Read a plugin-development resource",
+          "description": "Read one page from a bundled plugin-development resource.",
+          "effect": "read",
+          "effects": ["read"],
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "resource"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取插件开发资料",
+              "description": "分页读取随应用提供的插件开发资料。"
+            }
+          }
         }
       ]
     },

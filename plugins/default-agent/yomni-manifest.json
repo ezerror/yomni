@@ -209,6 +209,21 @@
             "kind": "service-method",
             "contract": "yomni.agent.harness",
             "operation": "describe"
+          },
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh-CN": {
+                "title": "运行"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取 Yomni 引擎",
+              "description": "读取 Yomni 引擎的执行能力信息。"
+            }
           }
         }
       ],

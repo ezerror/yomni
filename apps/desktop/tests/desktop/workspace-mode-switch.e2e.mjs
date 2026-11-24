@@ -218,6 +218,10 @@ try {
     await switcher().getByRole("tab", { name: "编程", exact: true }).click();
     await switcher().getByRole("tab", { name: "伙伴", exact: true }).click();
   }
+  await expect(switcher().locator(".yomni-tabs-scroll-button")).toHaveCount(0);
+  result.checks.push(
+    "Repeated mode switches do not create scroll arrows over tabs that fit",
+  );
   await expect(page.locator(".yomni-assistant-list")).toBeVisible();
   result.transition = await page.evaluate(() => {
     const audit = globalThis.__modeTransitionAudit;

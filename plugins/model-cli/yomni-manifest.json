@@ -143,6 +143,15 @@
               "title": "读取可用的 CLI 引擎",
               "description": "检查已安装的 CLI 及其原生模型协议。"
             }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
           }
         },
         {
@@ -160,6 +169,15 @@
             "zh": {
               "title": "使用所选 API 运行 CLI 引擎",
               "description": "使用选定的 API 连接执行本次会话中的原生 CLI 回合。"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
             }
           }
         },

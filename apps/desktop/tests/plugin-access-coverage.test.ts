@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { readPluginManifest } from "./fixtures/plugin-package";
 import { collectPluginAccess } from "@yomni/ui/plugin-access-catalog";
+import { createSkillSource } from "@yomni/plugin-sdk/skill-source";
+import type { PluginContext } from "@yomni/contracts";
 
 const directory = fileURLToPath(new URL("../../../plugins", import.meta.url));
 const manifests = readdirSync(directory, { withFileTypes: true })
@@ -15,6 +17,35 @@ const manifests = readdirSync(directory, { withFileTypes: true })
   .map((entry) => readPluginManifest(join(directory, entry.name)));
 
 describe("built-in plugin access coverage", () => {
+  it("describes every operation of the plugin-creation skill source as read-only", () => {
+    const manifest = manifests.find(
+      (row) => row.id === "yomni.plugin-manager",
+    )!;
+    const source = createSkillSource(
+      {
+        pluginId: manifest.id,
+        signal: new AbortController().signal,
+      } as PluginContext,
+      [],
+      "coverage",
+    );
+    const definitions = (manifest.declarations?.provides?.access ?? []).filter(
+      (row) =>
+        row.target.kind === "service-method" &&
+        row.target.contract === source.contract,
+    );
+    expect(
+      definitions
+        .map(
+          (row) => row.target.kind === "service-method" && row.target.operation,
+        )
+        .sort(),
+    ).toEqual(Object.keys(source.methods ?? {}).sort());
+    for (const definition of definitions) {
+      expect(definition.effect).toBe("read");
+      expect(definition.effects).toEqual(["read"]);
+    }
+  });
   it.each(manifests)(
     "$id describes every registered command, including private commands",
     (manifest) => {
