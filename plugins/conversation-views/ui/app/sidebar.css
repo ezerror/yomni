@@ -7,18 +7,15 @@
   flex: 1;
   min-width: 0;
 }
-.app-sidebar-logo {
-  display: inline-flex;
-  align-items: center;
+.app-sidebar .app-sidebar-logo {
   gap: 9px;
-  max-width: 100%;
-  color: var(--yomni-ink);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.35px;
 }
-.app-sidebar-logo > svg {
-  flex: none;
+.app-sidebar-logo .yomni-brand-icon {
+  width: 24px;
+  height: 24px;
+}
+.app-sidebar-logo .yomni-brand-wordmark {
+  width: 70px;
 }
 .app-sidebar-mode {
   padding: 0 4px 12px;

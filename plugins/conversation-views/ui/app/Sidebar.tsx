@@ -8,6 +8,7 @@ import { AnimatedSidebarHeader } from "@yomni/ui/animated-sidebar";
 import { Button } from "@yomni/ui/primitives";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { MessageSquarePlus, Search } from "@yomni/ui/icons";
+import { YomniBrand } from "@yomni/ui/yomni-brand";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { ApplicationContribution } from "@yomni/ui-runtime";
@@ -22,7 +23,6 @@ const NotificationEntry = (props: Record<string, unknown>) => (
     ownerProps={props}
   />
 );
-import { YomniBrand } from "./YomniBrand";
 import {
   ConversationList,
   type ConversationListProps,
@@ -113,7 +113,7 @@ export function Sidebar({
     <>
       <AnimatedSidebarHeader>
         <span className="app-sidebar-brand">
-          <YomniBrand />
+          <YomniBrand className="app-sidebar-logo" />
         </span>
         {showNotifications && (
           <NotificationEntry anchored clientId={notificationClientId} />

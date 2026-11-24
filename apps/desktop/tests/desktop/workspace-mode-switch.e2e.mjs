@@ -87,7 +87,9 @@ const sharedShell = async () => {
   await expect(page.locator(".application-layout")).toHaveCount(1);
   await expect(page.locator(".yomni-chat-app")).toHaveCount(1);
   const sidebar = page.locator(".app-sidebar");
-  await expect(sidebar.locator(".app-sidebar-brand")).toHaveText("Yomni");
+  await expect(
+    sidebar.getByRole("img", { name: "Yomni", exact: true }),
+  ).toBeVisible();
   await expect(
     sidebar.getByRole("button", { name: "搜索对话", exact: true }),
   ).toBeVisible();
