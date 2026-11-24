@@ -1,14 +1,16 @@
 import type { ModelSelection } from "@yomni/contracts";
 import { ChatComposerAccessoryDock, OverflowActionBar } from "@yomni/ui/chat";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
+  PluginDocument,
   useActionBarLabels,
   useMountedUiSlot,
   usePluginUi,
+  useSlotOwnerNames,
 } from "@yomni/ui-runtime";
-import { PluginDocument } from "@yomni/ui-runtime";
 import {
   PluginAudioInput,
+  type AudioPreview,
   type AudioComposerCallbacks,
 } from "./PluginAudioInput";
 import "./plugin-slots.css";
@@ -20,10 +22,11 @@ export function PluginComposerSlot({
   selection: ModelSelection;
   disabled: boolean;
 }) {
-  const { sessionId } = usePluginUi();
-  const labels = useActionBarLabels();
+  const { projectId, sessionId } = usePluginUi();
+  const labels = useActionBarLabels("composer");
   const accessories = useRef<HTMLDivElement>(null);
   const items = useMountedUiSlot("yomni.composer.controls").filter(item => sessionId && !item.audioInput);
+  const names = useSlotOwnerNames(items, projectId, sessionId);
   const itemKey = items.map((item) => item.id).join(",");
   useLayoutEffect(() => {
     const element = accessories.current;
@@ -47,10 +50,12 @@ export function PluginComposerSlot({
     <div ref={accessories} className="plugin-composer-accessories">
       <OverflowActionBar
         labels={labels}
+        preferenceKey="yomni.slot-layout.composer-controls.v1"
         placement="above-end"
         widthBudget={100}
         items={items.map((item) => ({
           id: item.id,
+          label: names.get(item.owner),
           children: (
             <PluginDocument
               key={`${sessionId}:${item.id}`}
@@ -71,37 +76,70 @@ export function PluginComposerActionsSlot({
   onVoiceChange,
   onInsertText,
 }: { disabled: boolean } & AudioComposerCallbacks) {
-  const { sessionId } = usePluginUi();
+  const { projectId, sessionId } = usePluginUi();
+  const labels = useActionBarLabels("voice");
   const items = useMountedUiSlot("yomni.composer.controls").filter(item => item.audioInput);
+  const names = useSlotOwnerNames(items, projectId, sessionId);
+  const [expanded, setExpanded] = useState<string>();
+  const active = useRef<string | undefined>(undefined);
+  const changeVoice = (id: string, preview: AudioPreview | null) => {
+    if (!preview && active.current !== id) return;
+    if (active.current && active.current !== id) return;
+    active.current = preview ? id : undefined;
+    setExpanded(active.current);
+    onVoiceChange?.(preview);
+  };
   if (!items.length) return null;
   return (
     <div className="plugin-composer-actions">
-      {items.map((item) => (
-        <PluginAudioInput
-          key={`${sessionId}:${item.id}`}
-          descriptor={item}
-          disabled={disabled}
-          onVoiceChange={onVoiceChange}
-          onInsertText={onInsertText}
-        />
-      ))}
+      <OverflowActionBar
+        labels={labels}
+        placement="above-end"
+        widthBudget={100}
+        expandedItemId={expanded}
+        preferenceKey="yomni.slot-layout.composer-voice.v1"
+        items={items.map((item) => ({
+          id: item.id,
+          label: names.get(item.owner),
+          children: (
+            <PluginAudioInput
+              key={`${sessionId}:${item.id}`}
+              descriptor={item}
+              disabled={disabled}
+              onVoiceChange={(preview) => changeVoice(item.id, preview)}
+              onInsertText={onInsertText}
+            />
+          ),
+        }))}
+      />
     </div>
   );
 }
 /** Shared position below the composer; every active plugin uses the same rules. */
 export function PluginComposerDockSlot() {
-  const { sessionId } = usePluginUi();
+  const { projectId, sessionId } = usePluginUi();
+  const labels = useActionBarLabels("dock");
   const items = useMountedUiSlot("yomni.composer.dock");
+  const names = useSlotOwnerNames(items, projectId, sessionId);
   if (!items.length) return null;
   return (
     <ChatComposerAccessoryDock>
-      {items.map((item) => (
-        <PluginDocument
-          key={`${sessionId}:${item.id}`}
-          id={item.id}
-          projectScope
-        />
-      ))}
+      <OverflowActionBar
+        labels={labels}
+        placement="above-end"
+        preferenceKey="yomni.slot-layout.composer-dock.v1"
+        items={items.map((item) => ({
+          id: item.id,
+          label: names.get(item.owner),
+          children: (
+            <PluginDocument
+              key={`${sessionId}:${item.id}`}
+              id={item.id}
+              projectScope
+            />
+          ),
+        }))}
+      />
     </ChatComposerAccessoryDock>
   );
 }

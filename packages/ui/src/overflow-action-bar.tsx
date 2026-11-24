@@ -14,6 +14,7 @@ import { Button, IconButton } from "./primitives.js";
 
 export interface OverflowActionBarItem {
   id: string;
+  label?: string | undefined;
   grow?: number | undefined;
   minInlineSize?: number | undefined;
   children: ReactNode;
@@ -80,6 +81,8 @@ export function OverflowActionBar({
   placement,
   preferenceKey,
   widthBudget,
+  stackLimit,
+  expandedItemId,
   className,
 }: {
   items: readonly OverflowActionBarItem[];
@@ -88,6 +91,10 @@ export function OverflowActionBar({
   placement?: "above-end" | "right-end" | undefined;
   preferenceKey?: string | undefined;
   widthBudget?: number | undefined;
+  /** Number of block contributions to keep inline before opening the popup. */
+  stackLimit?: number | undefined;
+  /** Give an active interaction the entire row until it finishes. */
+  expandedItemId?: string | undefined;
   className?: string | undefined;
 }) {
   const [preferences, setPreferences] = useState(() =>
@@ -107,12 +114,14 @@ export function OverflowActionBar({
   const nodes = useRef(new Map<string, HTMLDivElement>());
   const popupId = useId();
   const vertical = orientation === "vertical";
+  const stacked = stackLimit !== undefined;
   const editable = !!preferenceKey;
   const byId = new Map(items.map((item) => [item.id, item]));
   const saved = new Map(preferences.map((item) => [item.id, item.placement]));
   const order = [...new Set([...saved.keys(), ...byId.keys()])];
   const ordered = order.flatMap((id) => byId.get(id) ?? []);
   const available = ordered.filter((item) => saved.get(item.id) !== "hidden");
+  const expanded = available.find((item) => item.id === expandedItemId);
   const overflow = available.filter((item) => visible && !visible.has(item.id));
   const showMore = items.length > 0 && (editable || overflow.length > 0);
 
@@ -129,8 +138,10 @@ export function OverflowActionBar({
     for (const item of ordered) {
       const node = nodes.current.get(item.id);
       const hidden = saved.get(item.id) === "hidden";
-      const inline = !hidden && (!visible || visible.has(item.id));
-      const overflowTarget = open && !editing ? overflowHost : null;
+      const inline = expanded
+        ? expanded.id === item.id
+        : !hidden && (!visible || visible.has(item.id));
+      const overflowTarget = open && !expanded && !editing ? overflowHost : null;
       const target = inline
         ? row.current
         : (hidden ? parking.current : overflowTarget ?? parking.current);
@@ -153,40 +164,48 @@ export function OverflowActionBar({
 
   useLayoutEffect(() => {
     const container = bar.current;
-    if (!container || !row.current) return;
+    if (!container || !row.current || expanded) return;
     const measure = () => {
       const candidates = available.map((item) => {
         const node = nodes.current.get(item.id);
         return {
           id: item.id,
           size: Math.ceil(
-            vertical ? node?.offsetHeight ?? 0 : item.minInlineSize ?? node?.offsetWidth ?? 0,
+            vertical || stacked ? node?.offsetHeight ?? 0 : item.minInlineSize ?? node?.offsetWidth ?? 0,
           ),
           priority:
             (item.grow ? 2 : 0) + (saved.get(item.id) === "pinned" ? 1 : 0),
         };
       });
-      const total = candidates.reduce((sum, item) => sum + item.size + 4, 0);
-      const naturalSize = editable || open ? total + 28 : Math.max(0, total - 4);
-      const limits = vertical ? 124 : widthBudget;
-      if (limits !== undefined) {
-        container.style.setProperty(
-          "--action-bar-size",
-          `${Math.min(limits, naturalSize)}px`,
-        );
+      let next: ReadonlySet<string>;
+      if (stackLimit !== undefined) {
+        const filled = candidates.filter((item) => item.size > 0);
+        const empty = candidates.filter((item) => item.size === 0);
+        filled.sort((a, b) => b.priority - a.priority);
+        next = new Set([...filled.slice(0, stackLimit), ...empty].map((item) => item.id));
       } else {
-        container.style.removeProperty("--action-bar-size");
+        const total = candidates.reduce((sum, item) => sum + item.size + 4, 0);
+        const naturalSize = editable || open ? total + 28 : Math.max(0, total - 4);
+        const limit = vertical ? 124 : widthBudget;
+        if (limit !== undefined) {
+          container.style.setProperty(
+            "--action-bar-size",
+            `${Math.min(limit, naturalSize)}px`,
+          );
+        } else {
+          container.style.removeProperty("--action-bar-size");
+        }
+        const bounds = container.getBoundingClientRect();
+        const size = vertical ? bounds.height : bounds.width;
+        if (!size) return;
+        next = placeActionBarItems(
+          candidates,
+          Math.floor(size),
+          4,
+          28,
+          editable || open,
+        );
       }
-      const bounds = container.getBoundingClientRect();
-      const size = vertical ? bounds.height : bounds.width;
-      if (!size) return;
-      const next = placeActionBarItems(
-        candidates,
-        Math.floor(size),
-        4,
-        28,
-        editable || open,
-      );
       setVisible((previous) =>
         previous?.size === next.size && [...next].every((id) => previous.has(id))
           ? previous
@@ -204,6 +223,13 @@ export function OverflowActionBar({
     measure();
     return () => observer?.disconnect();
   });
+
+  useLayoutEffect(() => {
+    if (expanded) {
+      setOpen(false);
+      setEditing(false);
+    }
+  }, [expanded?.id]);
 
   useLayoutEffect(() => {
     if (open) popup.current?.focus({ preventScroll: true });
@@ -237,16 +263,18 @@ export function OverflowActionBar({
     }
   };
   const itemName = (item: OverflowActionBarItem, index: number) =>
-    [...(nodes.current.get(item.id)?.querySelectorAll("button[aria-label]") ?? [])]
-      .map((button) => button.getAttribute("aria-label"))
+    [...(nodes.current.get(item.id)?.querySelectorAll("button") ?? [])]
+      .map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim())
       .filter(Boolean)
-      .join(" · ") || `${labels.unnamed} ${index + 1}`;
+      .join(" · ") || item.label || `${labels.unnamed} ${index + 1}`;
 
   if (!items.length) return null;
   return (
     <div
       className={`yomni-overflow-action-bar ${className ?? ""}`}
       data-orientation={orientation}
+      data-stacked={stacked || undefined}
+      data-expanded-item={!!expanded || undefined}
       ref={bar}
       onPointerDownCapture={(event) => {
         if (!bar.current?.contains(event.target as Node)) ownEvents.current.add(event.nativeEvent);
@@ -264,7 +292,7 @@ export function OverflowActionBar({
       <IconButton
         ref={trigger}
         className="yomni-overflow-action-more"
-        hidden={!showMore && !open}
+        hidden={!!expanded || (!showMore && !open)}
         variant="ghost"
         size="icon"
         title={labels.more}
@@ -277,7 +305,7 @@ export function OverflowActionBar({
         <Ellipsis size={16} aria-hidden />
       </IconButton>
       <PopoverMorph
-        open={open}
+        open={open && !expanded}
         onOpenChange={close}
         anchor={trigger.current}
         className="yomni-overflow-action-popup"
@@ -291,6 +319,7 @@ export function OverflowActionBar({
           tabIndex={-1}
           aria-label={editing ? labels.edit : labels.more}
           className="yomni-overflow-action-popover yomni-menu-surface"
+          data-stacked={stacked || undefined}
         >
           {!editing && <div className="yomni-overflow-action-list" ref={setOverflowHost} />}
           {editable && !editing && <Button size="small" variant="ghost" onClick={() => setEditing(true)}>{labels.edit}</Button>}

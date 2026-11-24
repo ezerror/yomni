@@ -85,6 +85,58 @@
   min-inline-size: 0;
 }
 
+.yomni-overflow-action-bar[data-stacked] {
+  align-items: flex-start;
+}
+
+.yomni-overflow-action-bar[data-stacked] .yomni-overflow-action-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.yomni-overflow-action-bar[data-stacked] .yomni-overflow-action-row > .yomni-overflow-action,
+.yomni-overflow-action-popover[data-stacked] .yomni-overflow-action-list > .yomni-overflow-action {
+  inline-size: 100%;
+}
+
+.yomni-overflow-action-bar[data-stacked] .yomni-overflow-action:empty {
+  display: none;
+}
+
+.yomni-overflow-action-bar[data-expanded-item] {
+  inline-size: 100%;
+}
+
+.yomni-overflow-action-bar[data-expanded-item] .yomni-overflow-action-row > .yomni-overflow-action {
+  flex: 1 1 0;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+.yomni-overflow-action-popover[data-stacked] {
+  inline-size: min(360px, calc(100vw - 24px));
+}
+
+.yomni-contribution-disclosure {
+  display: grid;
+  justify-items: stretch;
+  min-inline-size: 0;
+}
+
+.yomni-contribution-disclosure-trigger {
+  justify-self: start;
+}
+
+.yomni-contribution-disclosure-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.yomni-contribution-disclosure-list {
+  max-block-size: min(240px, 34vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .yomni-overflow-action-bar[data-orientation="vertical"],
 .yomni-overflow-action-bar[data-orientation="vertical"] .yomni-overflow-action-row {
   flex-direction: column;

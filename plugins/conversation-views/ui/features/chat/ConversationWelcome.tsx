@@ -1,15 +1,20 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ConversationWelcome as Welcome,
   ConversationWelcomeIdentity,
+  InlineChoice,
 } from "@yomni/ui/conversation-welcome";
+import { ContributionDisclosure, OverflowActionBar } from "@yomni/ui/chat";
 import type { PluginUiDescriptor } from "@yomni/contracts";
-import { useMountedUiSlot } from "@yomni/ui-runtime";
+import { useActionBarLabels, useMountedUiSlot, useSlotOwnerNames } from "@yomni/ui-runtime";
 import { usePluginView } from "@yomni/ui-runtime";
 import { PluginView } from "@yomni/ui-runtime";
 import { composerDraftKey } from "@yomni/plugin-sdk/composer-ui";
 import { ConversationExecutorPicker } from "./ConversationExecutorPicker";
+
+const heroPreference = "yomni.slot-layout.welcome-hero.v1";
+const builtInHero = "yomni";
 
 function WelcomeContribution({
   item,
@@ -64,25 +69,33 @@ export function ConversationWelcome({
   draftGeneration: number;
   disabled?: boolean;
 }) {
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
+  const contextLabels = useActionBarLabels("welcome");
   const zh = i18n.language.startsWith("zh");
   const heroes = useMountedUiSlot("yomni.app-conversations.welcome.hero");
+  const heroNames = useSlotOwnerNames(heroes, projectId, sessionId);
   const contextItems = useMountedUiSlot("yomni.app-conversations.welcome.context");
   const bodyItems = useMountedUiSlot("yomni.app-conversations.welcome.body");
+  const [heroChoice, setHeroChoice] = useState(() => localStorage.getItem(heroPreference));
   const draftId = `${composerDraftKey(projectId, sessionId)}:${draftGeneration}`;
   const slot = (name: "hero" | "context" | "body") =>
     (name === "hero" ? heroes : name === "context" ? contextItems : bodyItems)
       .filter(() => contributionsEnabled)
       .sort((a, b) => a.id.localeCompare(b.id));
-  const render = (items: readonly PluginUiDescriptor[]) =>
-    items.map((item) => (
-      <WelcomeContribution
-        key={`${draftId}:${item.id}`}
-        item={item}
-        draftId={draftId}
-      />
-    ));
+  const render = (item: PluginUiDescriptor) => (
+    <WelcomeContribution key={`${draftId}:${item.id}`} item={item} draftId={draftId} />
+  );
   const heroItems = slot("hero");
+  const contextContributions = slot("context");
+  const bodyContributions = slot("body");
+  const heroItem = heroChoice === builtInHero
+    ? undefined
+    : heroItems.find((item) => item.id === heroChoice) ?? heroItems[0];
+  const identity = <ConversationWelcomeIdentity icon={icon} brand={brand} />;
+  const chooseHero = (id: string) => {
+    localStorage.setItem(heroPreference, id);
+    setHeroChoice(id);
+  };
   return (
     <Welcome
       className={className ?? "empty-state"}
@@ -90,17 +103,36 @@ export function ConversationWelcome({
       brand={brand}
       title={title}
       hero={
-        heroItems.length ? (
-          <WelcomeContribution
-            key={`${draftId}:${heroItems[0]!.id}`}
-            item={heroItems[0]!}
-            draftId={draftId}
-            fallback={<ConversationWelcomeIdentity icon={icon} brand={brand} />}
-          />
-        ) : undefined
+        heroItems.length > 0 && (
+          <>
+            {heroItem ? (
+              <WelcomeContribution
+                key={`${draftId}:${heroItem.id}`}
+                item={heroItem}
+                draftId={draftId}
+                fallback={identity}
+              />
+            ) : identity}
+            {(heroItems.length > 1 || heroChoice === builtInHero) && (
+              <InlineChoice
+                label={t("welcome.hero", "Welcome appearance")}
+                value={heroItem?.id ?? builtInHero}
+                options={[
+                  { value: builtInHero, label: t("welcome.defaultHero", "Yomni") },
+                  ...heroItems.map((item, index) => ({
+                    value: item.id,
+                    label: heroNames.get(item.owner) ||
+                      `${contextLabels.unnamed} ${index + 1}`,
+                  })),
+                ]}
+                onChange={chooseHero}
+              />
+            )}
+          </>
+        ) || undefined
       }
       context={
-        projectSelector || executorEnabled || slot("context").length ? (
+        projectSelector || executorEnabled || contextContributions.length ? (
           <>
             {projectSelector && (
               <>
@@ -122,15 +154,28 @@ export function ConversationWelcome({
                 )}
               </>
             )}
-            {render(slot("context"))}
+            <OverflowActionBar
+              labels={contextLabels}
+              widthBudget={200}
+              items={contextContributions.map((item) => ({
+                id: item.id,
+                children: render(item),
+              }))}
+            />
           </>
         ) : undefined
       }
       body={
-        actions || slot("body").length ? (
+        actions || bodyContributions.length ? (
           <>
             {actions}
-            {render(slot("body"))}
+            <ContributionDisclosure
+              items={bodyContributions}
+              visibleCount={2}
+              render={render}
+              moreLabel={(count) => t("welcome.showMore", { count, defaultValue: "Show {{count}} more" })}
+              lessLabel={t("welcome.showLess", "Show fewer")}
+            />
           </>
         ) : undefined
       }

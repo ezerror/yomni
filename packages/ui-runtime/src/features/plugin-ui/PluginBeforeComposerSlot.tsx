@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PluginUiDescriptor } from "@yomni/contracts";
+import { OverflowActionBar } from "@yomni/ui/chat";
+import { useActionBarLabels, useSlotOwnerNames } from "../../action-bar-labels";
 import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
 import { usePluginView } from "./usePluginView";
 import { PluginView } from "./PluginView";
@@ -8,30 +10,42 @@ import { HostToolRenderer } from "./HostToolRenderer";
 
 /** Session-scoped inline plugin surfaces above the native chat input. */
 export function PluginBeforeComposerSlot() {
-  const { sessionId } = usePluginUi();
+  const { projectId, sessionId } = usePluginUi();
+  const inlineLabels = useActionBarLabels("inline");
+  const floatingLabels = useActionBarLabels("floating");
   const items = useMountedUiSlot("yomni.composer.before-input", {
     active: !!sessionId,
   });
+  const names = useSlotOwnerNames(items, projectId, sessionId);
   if (!sessionId) return null;
   const floating = items.filter(
     (item) => item.beforeComposerLayout === "floating",
   );
+  const inline = items.filter((item) => item.beforeComposerLayout !== "floating");
+  const render = (descriptors: readonly PluginUiDescriptor[]) =>
+    descriptors.map((item) => ({
+      id: item.id,
+      label: names.get(item.owner),
+      children: <InlineItem key={`${sessionId}:${item.id}`} item={item} />,
+    }));
   return (
     <div className="plugin-before-composer">
-      {items
-        .filter((item) => item.beforeComposerLayout !== "floating")
-        .map((item) => (
-          <InlineItem key={`${sessionId}:${item.id}`} item={item} />
-        ))}
-      {floating.length > 0 && (
-        <div className="plugin-before-composer-floating">
-          <div className="plugin-before-composer-floating-row">
-            {floating.map((item) => (
-              <InlineItem key={`${sessionId}:${item.id}`} item={item} />
-            ))}
-          </div>
-        </div>
-      )}
+      <OverflowActionBar
+        className="plugin-before-composer-card-slot"
+        labels={inlineLabels}
+        stackLimit={2}
+        placement="above-end"
+        preferenceKey="yomni.slot-layout.composer-before-input.v1"
+        items={render(inline)}
+      />
+      <OverflowActionBar
+        className="plugin-before-composer-floating-row"
+        labels={floatingLabels}
+        widthBudget={280}
+        placement="above-end"
+        preferenceKey="yomni.slot-layout.composer-floating.v1"
+        items={render(floating)}
+      />
     </div>
   );
 }

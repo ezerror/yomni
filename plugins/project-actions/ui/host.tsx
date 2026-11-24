@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { PluginHostEntryProps } from "@yomni/contracts";
 import { useSlots } from "@yomni/plugin-sdk/react";
+import { ContributionDisclosure } from "@yomni/ui/chat";
 import {
   Button,
   Dialog,
@@ -9,6 +10,7 @@ import {
   ToggleRow,
   Tooltip,
   UiProvider,
+  useLabel,
   PopoverMorph,
   MenuSurface,
   MenuPanel,
@@ -201,6 +203,9 @@ function ProjectCard({
   act(id: string, value?: string): Promise<boolean>;
   error: string;
 }) {
+  const label = useLabel();
+  const more = (count: number) => label(`展开其余 ${count} 项`, `Show ${count} more`);
+  const less = label("收起", "Show fewer");
   const workspace = useSlots({
     api,
     slot: "yomni.project-actions.workspace",
@@ -280,7 +285,13 @@ function ProjectCard({
       <MenuSurface className="project-card" aria-label="项目操作卡片">
         <div className="project-group">
           {workspace.contributions.length ? (
-            workspace.render()
+            <ContributionDisclosure
+              items={workspace.contributions}
+              visibleCount={1}
+              render={(item) => workspace.render([item])}
+              moreLabel={more}
+              lessLabel={less}
+            />
           ) : (
             <div className="project-row workspace-fallback">
               <Folder size={16} />
@@ -417,12 +428,26 @@ function ProjectCard({
                   ]}
                 />
               </div>
-              {review.render()}
+              <ContributionDisclosure
+                items={review.contributions}
+                visibleCount={1}
+                render={(item) => review.render([item])}
+                moreLabel={more}
+                lessLabel={less}
+              />
             </>
           )}
         </div>
         {!!actions.contributions.length && (
-          <div className="project-group">{actions.render()}</div>
+          <div className="project-group">
+            <ContributionDisclosure
+              items={actions.contributions}
+              visibleCount={2}
+              render={(item) => actions.render([item])}
+              moreLabel={more}
+              lessLabel={less}
+            />
+          </div>
         )}
         {(error ||
           data.error ||

@@ -4,13 +4,14 @@ import "./plugin-ui.css";
 import { HostPanelRenderer } from "./HostPanelRenderer";
 import { useTranslation } from "react-i18next";
 import { OverflowActionBar } from "@yomni/ui/chat";
-import { useActionBarLabels } from "../../action-bar-labels";
+import { useActionBarLabels, useSlotOwnerNames } from "../../action-bar-labels";
 
 export function PluginHeaderSlot(): React.JSX.Element | null {
   const { sessionId, projectId, actions, revisions } = usePluginUi();
   const { i18n } = useTranslation();
-  const labels = useActionBarLabels();
+  const labels = useActionBarLabels("header");
   const descriptors = useMountedUiSlot("yomni.app-conversations.header");
+  const names = useSlotOwnerNames(descriptors, projectId, sessionId);
   const [binding, setBinding] = useState({ scope: "", path: "" });
   const scope = JSON.stringify([projectId, sessionId]);
   useEffect(() => {
@@ -29,11 +30,13 @@ export function PluginHeaderSlot(): React.JSX.Element | null {
     <OverflowActionBar
       className="plugin-header-slot"
       labels={labels}
+      preferenceKey="yomni.slot-layout.conversation-header.v1"
       widthBudget={200}
       items={descriptors
         .filter((item) => item.hostRenderer)
         .map((item) => ({
           id: item.id,
+          label: names.get(item.owner),
           children: (
             <HostPanelRenderer
               key={`${scope}:${binding.path}:${item.id}`}

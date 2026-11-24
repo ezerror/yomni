@@ -363,6 +363,7 @@ export function ChatComposerAccessoryDock({
 }
 export { OverflowActionBar } from "./overflow-action-bar.js";
 export type { OverflowActionBarLabels } from "./overflow-action-bar.js";
+export { ContributionDisclosure } from "./contribution-disclosure.js";
 
 export function ChatSidebarFooter({
   children,
