@@ -202,8 +202,9 @@ try {
   await enableDefaultAgent(application, page);
   const status = await page.evaluate(() => window.yomni.plugins.list(null));
   assert.equal(
-    status.plugins.find((plugin) => plugin.manifest.id === "yomni.app-assistants")
-      ?.state,
+    status.plugins.find(
+      (plugin) => plugin.manifest.id === "yomni.app-assistants",
+    )?.state,
     "active",
     JSON.stringify(
       status.plugins
@@ -232,7 +233,7 @@ try {
   );
   await page.reload();
   await page.getByRole("combobox", { name: "工作模式", exact: true }).click();
-  await page.getByRole("option", { name: "助理", exact: true }).click();
+  await page.getByRole("option", { name: "伙伴", exact: true }).click();
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await expect(
     page.locator(".assistant-plugin-native .composer textarea"),
@@ -554,7 +555,7 @@ try {
   await page.getByRole("option", { name: "项目", exact: true }).click();
   await expect(page.locator(".assistant-plugin-content")).toHaveCount(0);
   await page.getByRole("combobox", { name: "工作模式", exact: true }).click();
-  await page.getByRole("option", { name: "助理", exact: true }).click();
+  await page.getByRole("option", { name: "伙伴", exact: true }).click();
   await expect(
     page.locator(".assistant-plugin-native .composer textarea"),
   ).toBeEditable();

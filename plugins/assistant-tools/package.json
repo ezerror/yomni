@@ -2,7 +2,7 @@
   "name": "@yomni/plugin-assistant-tools",
   "version": "1.0.0",
   "type": "module",
-  "description": "Personal assistants, agents, teams and prompt configuration.",
+  "description": "Personal companions, agents, teams and prompt configuration.",
   "license": "GPL-3.0-only",
   "files": [
     "yomni-manifest.json"

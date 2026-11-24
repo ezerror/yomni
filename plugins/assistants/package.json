@@ -2,7 +2,7 @@
   "name": "@yomni/plugin-assistants",
   "version": "1.0.0",
   "type": "module",
-  "description": "Personal assistants, workspaces, conversations and embedded local memory",
+  "description": "Personal companions, workspaces, conversations and embedded local memory",
   "license": "MIT",
   "files": [
     "yomni-manifest.json",

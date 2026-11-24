@@ -58,7 +58,9 @@ afterEach(async () => {
   );
 });
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), "yomni-assistant-activation-"));
+  const directory = await mkdtemp(
+    join(tmpdir(), "yomni-assistant-activation-"),
+  );
   roots.push(directory);
   const controller = new AbortController();
   const signal = controller.signal;
@@ -220,7 +222,8 @@ async function fixture() {
       { operation, input },
       execution(scope),
     );
-  const methods = contributions.services!["yomni.app-assistants.domain"]!.methods;
+  const methods =
+    contributions.services!["yomni.app-assistants.domain"]!.methods;
   return {
     provider,
     directory,
@@ -495,7 +498,7 @@ it("activates through its declared module and saves multiple ordinary chats from
 it("persists large assistant selections and forwards an explicit wait deadline without a fixed ceiling", async () => {
   const f = await fixture();
   const input = {
-    name: "Assistant".repeat(20),
+    name: "Companion".repeat(20),
     prompt: "instructions ".repeat(3000),
     tools: Array.from({ length: 300 }, (_, i) => `tool-${i}`),
     childAgents: Array.from({ length: 40 }, (_, i) => ({

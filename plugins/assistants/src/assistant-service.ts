@@ -167,9 +167,9 @@ export class AssistantService {
       if (!loaded)
         this.state.assistants.push(
           await this.newIdentity({
-            name: "My assistant",
+            name: "My companion",
             prompt:
-              "You are a personal assistant. Help the user complete their work and follow their current instructions and preferences.",
+              "You are a personal companion. Help the user complete their work and follow their current instructions and preferences.",
           }),
         );
       for (const assistant of this.state.assistants) {

@@ -219,7 +219,7 @@ export function useAssistantControls({
     setCatalogFailed(results.some((result) => result.status === "rejected"));
     for (const result of results)
       if (result.status === "rejected")
-        console.warn("Assistant options unavailable", result.reason);
+        console.warn("Companion options unavailable", result.reason);
     setCatalogLoading(false);
   }, []);
   useEffect(() => {
@@ -372,7 +372,7 @@ export function useAssistantControls({
         setHistory(entries.filter((entry) => !entry.deletedAt));
     } catch (cause) {
       if (version === historyVersion.current) setHistoryFailed(true);
-      console.warn("Assistant history unavailable", cause);
+      console.warn("Companion history unavailable", cause);
     } finally {
       if (version === historyVersion.current) setHistoryLoading(false);
     }

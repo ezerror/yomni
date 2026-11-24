@@ -82,7 +82,9 @@ describe("built-in plugin access coverage", () => {
   );
 
   it("keeps agent configuration operations in one readable business group", () => {
-    const agents = manifests.find((manifest) => manifest.id === "yomni.agents")!;
+    const agents = manifests.find(
+      (manifest) => manifest.id === "yomni.agents",
+    )!;
     const { provided } = collectPluginAccess(agents, [], undefined, "zh-CN");
     expect(
       new Set(
@@ -103,8 +105,8 @@ describe("built-in plugin access coverage", () => {
   });
 
   it.each([
-    ["en", "Assistants", "Read assistant data", "Manage assistant data"],
-    ["zh-CN", "助理", "读取助理资料", "管理助理资料"],
+    ["en", "Companions", "Read companion data", "Manage companion data"],
+    ["zh-CN", "伙伴", "读取伙伴资料", "管理伙伴资料"],
   ])(
     "presents complete assistant capabilities in %s",
     (locale, group, read, write) => {
@@ -127,8 +129,8 @@ describe("built-in plugin access coverage", () => {
         ]),
       );
       expect(
-        result.provided.find((row) => row.id === "yomni.app-assistants.ui")?.group
-          .title,
+        result.provided.find((row) => row.id === "yomni.app-assistants.ui")
+          ?.group.title,
       ).toBe(group);
       for (const [suffix, title, effect] of [
         ["read", read, "read"],

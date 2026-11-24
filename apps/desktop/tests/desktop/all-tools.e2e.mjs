@@ -38,10 +38,7 @@ const timeout = Number(
 const focusedBrowser =
   (process.env.YOMNI_ALL_TOOLS_FOCUSED_BROWSER ??
     process.env.YOMNI_ALL_TOOLS_FOCUSED_BROWSER) === "1";
-const requestedCases = (
-  process.env.YOMNI_ALL_TOOLS_CASES
-)
-  ?.split(",")
+const requestedCases = process.env.YOMNI_ALL_TOOLS_CASES?.split(",")
   .map((value) => value.trim())
   .filter(Boolean);
 if (!plugins) {
@@ -1060,7 +1057,11 @@ try {
         async ({ input, projectId }) => {
           const slot = "yomni.app-shell.workspace-modes";
           const root = (request) =>
-            globalThis.yomniPlatform.ui.slotCall({ slot, locale: "en", request });
+            globalThis.yomniPlatform.ui.slotCall({
+              slot,
+              locale: "en",
+              request,
+            });
           const mounted = await root({
             operation: "mount",
             slot,
@@ -1103,7 +1104,7 @@ try {
         name: /^(工作模式|Workspace mode)$/,
       });
       await picker.click();
-      await page.getByRole("option", { name: /^(助理|Assistants)$/ }).click();
+      await page.getByRole("option", { name: /^(伙伴|Companions)$/ }).click();
       const item = page
         .locator(".yomni-assistant-list-item")
         .filter({ hasText: input.name })

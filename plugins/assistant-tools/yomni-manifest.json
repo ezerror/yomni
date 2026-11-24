@@ -1,5 +1,5 @@
 {
-  "title": "Agents and assistants",
+  "title": "Agents and companions",
   "icon": "brain",
   "category": "productivity",
   "author": "Yomni",
@@ -8,8 +8,8 @@
   },
   "locales": {
     "zh": {
-      "name": "智能体与助理",
-      "description": "个人助理、智能体与团队，以及交互和提示词配置。"
+      "name": "智能体与伙伴",
+      "description": "个人伙伴、智能体与团队，以及交互和提示词配置。"
     }
   },
   "bundle": {

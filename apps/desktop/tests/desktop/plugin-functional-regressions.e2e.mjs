@@ -246,7 +246,7 @@ try {
   await page.screenshot({ path: join(artifacts, "file-reference.png") });
 
   await page.getByRole("combobox", { name: "工作模式", exact: true }).click();
-  await page.getByRole("option", { name: "助理", exact: true }).click();
+  await page.getByRole("option", { name: "伙伴", exact: true }).click();
   const newChat = page.getByRole("button", {
     name: "新聊天: My assistant",
     exact: true,

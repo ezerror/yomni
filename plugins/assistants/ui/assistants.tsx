@@ -66,7 +66,7 @@ export function AssistantModeSwitch({
   const copy = {
     label: "Workspace mode",
     project: "Projects",
-    assistant: "Assistants",
+    assistant: "Companions",
     ...labels,
   };
   return (
@@ -166,15 +166,15 @@ export function AssistantList({
   className,
 }: AssistantListProps) {
   const copy = {
-    actions: "Assistant actions",
+    actions: "Companion actions",
     expand: "Expand chats",
     collapse: "Collapse chats",
-    title: "Assistants",
-    create: "New assistant",
-    empty: "No assistants yet",
+    title: "Companions",
+    create: "New companion",
+    empty: "No companions yet",
     loading: "Loading…",
     retry: "Retry",
-    profile: "Assistant profile",
+    profile: "Companion profile",
     newConversation: "New chat",
     conversations: "Chats",
     emptyConversations: "No chats yet",
@@ -443,13 +443,13 @@ export function AssistantSettingsDialog({
   childrenControl,
 }: AssistantSettingsDialogProps) {
   const copy = {
-    title: "Assistant settings",
+    title: "Companion settings",
     name: "Name",
     prompt: "Standing instructions",
     memoryEnabled: "Long-term memory",
     cancel: "Cancel",
     save: "Save",
-    saveFailed: "Couldn't save the assistant. Try again.",
+    saveFailed: "Couldn't save the companion. Try again.",
     ...labels,
   };
   const [draft, setDraft] = useState(value);
@@ -621,7 +621,7 @@ export function AssistantMemoryEditor({
   resetKey,
 }: AssistantMemoryEditorProps) {
   const copy: AssistantMemoryLabels = {
-    title: "Assistant memory",
+    title: "Companion memory",
     add: "Add memory",
     edit: "Edit memory",
     remove: "Remove memory",
@@ -833,7 +833,7 @@ export function AssistantMemoryDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={props.labels?.title ?? "Assistant memory"}
+      title={props.labels?.title ?? "Companion memory"}
       icon={<Brain size={16} />}
       size="form"
       className="yomni-assistant-dialog yomni-assistant-memory-dialog"
@@ -903,8 +903,8 @@ export function AssistantProfileLayout({
   labels,
 }: AssistantProfileLayoutProps) {
   const copy = {
-    title: "Assistant profile",
-    navigation: "Assistant profile sections",
+    title: "Companion profile",
+    navigation: "Companion profile sections",
     back: "Back to chat",
     ...labels,
   };
@@ -987,7 +987,7 @@ export function AssistantProfileForm({
     prompt: "Standing instructions",
     memoryEnabled: "Long-term memory",
     save: "Save",
-    saveFailed: "Couldn't save the assistant. Try again.",
+    saveFailed: "Couldn't save the companion. Try again.",
     ...labels,
   };
   const [draft, setDraft] = useState(value);

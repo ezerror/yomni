@@ -158,19 +158,19 @@ try {
     globalThis.__modeTransitionAudit = audit;
   });
 
-  const general = switcher().getByRole("tab", { name: "助理", exact: true });
+  const general = switcher().getByRole("tab", { name: "伙伴", exact: true });
   await expect(general).toHaveText("");
   await expect(async () => {
     await page.mouse.move(600, 20);
     await general.locator(".workspace-mode-option").first().hover();
     await expect(
-      page.getByRole("tooltip", { name: "助理", exact: true }),
+      page.getByRole("tooltip", { name: "伙伴", exact: true }),
     ).toBeVisible({ timeout: 1200 });
   }).toPass({ timeout: 10000, intervals: [500] });
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   await general.click();
-  await selected("助理");
+  await selected("伙伴");
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await expect(
     page.locator(".app-sidebar-work-scroll .yomni-assistant-list"),
@@ -185,11 +185,8 @@ try {
   await sidebar.getByRole("button", { name: "新对话", exact: true }).click();
   await expect(page.locator(".plugins-workbench:visible")).toHaveCount(0);
   await expect(page.locator(".assistant-plugin-native")).toBeVisible();
-  await page
-    .locator(".assistant-plugin-content")
-    .getByRole("button", { name: "个人档案", exact: true })
-    .first()
-    .click();
+  await sidebar.getByRole("button", { name: /^伙伴操作:/ }).click();
+  await page.getByRole("menuitem", { name: "个人档案", exact: true }).click();
   await expect(page.locator(".yomni-assistant-profile")).toBeVisible();
   await sharedShell();
   await capture("assistant-profile");
@@ -212,12 +209,12 @@ try {
   for (let round = 0; round < 3; round++) {
     await switcher().getByRole("tab", { name: "编程", exact: true }).click();
     await expect(page.locator(".project-picker").first()).toBeVisible();
-    await switcher().getByRole("tab", { name: "助理", exact: true }).click();
+    await switcher().getByRole("tab", { name: "伙伴", exact: true }).click();
     await expect(page.locator(".yomni-assistant-list")).toBeVisible();
   }
   for (let round = 0; round < 4; round++) {
     await switcher().getByRole("tab", { name: "编程", exact: true }).click();
-    await switcher().getByRole("tab", { name: "助理", exact: true }).click();
+    await switcher().getByRole("tab", { name: "伙伴", exact: true }).click();
   }
   await expect(page.locator(".yomni-assistant-list")).toBeVisible();
   result.transition = await page.evaluate(() => {
@@ -238,26 +235,26 @@ try {
     "The same application shell and sidebar remain mounted through cold and repeated mode switches, with zero blank frames",
   );
   await page.reload();
-  await selected("助理");
+  await selected("伙伴");
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await sharedShell();
   result.checks.push(
     "Pointer switching, icon tooltip/Escape, and existing mode identity persisted through reload",
   );
 
-  await switcher().getByRole("tab", { name: "助理", exact: true }).focus();
+  await switcher().getByRole("tab", { name: "伙伴", exact: true }).focus();
   await page.keyboard.press("ArrowLeft");
   await selected("编程");
   await expect(page.locator(".project-picker").first()).toBeVisible();
-  await switcher().getByRole("tab", { name: "助理", exact: true }).focus();
+  await switcher().getByRole("tab", { name: "伙伴", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await selected("助理");
+  await selected("伙伴");
   result.checks.push(
     "Arrow keys and Enter switch the actual project and assistant workspaces",
   );
 
   await appearance("en", "light");
-  await selected("Assistant");
+  await selected("Companion");
   await capture("assistant-light-en");
   await switcher().getByRole("tab", { name: "Coding", exact: true }).click();
   await selected("Coding");
@@ -277,8 +274,8 @@ try {
     ),
   ).toBe(false);
   await capture("coding-light-zh-narrow");
-  await switcher().getByRole("tab", { name: "助理", exact: true }).click();
-  await selected("助理");
+  await switcher().getByRole("tab", { name: "伙伴", exact: true }).click();
+  await selected("伙伴");
   await sharedShell();
   await capture("assistant-light-zh-narrow");
   expect(
@@ -293,7 +290,7 @@ try {
   await page.getByRole("button", { name: "新对话", exact: true }).click();
   await sharedShell();
   await expect(page.locator(".yomni-assistant-list")).toBeVisible();
-  await selected("助理");
+  await selected("伙伴");
   result.checks.push(
     "Shared collapse/restore and new chat keep the assistant mode and sidebar contents",
   );

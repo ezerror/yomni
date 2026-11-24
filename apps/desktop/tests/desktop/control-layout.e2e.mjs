@@ -59,15 +59,19 @@ async function capture(name, target = page) {
 }
 async function settings(label) {
   const compact = page.locator(".yomni-settings-compact-navigation");
-  if (await compact.isVisible()) {
-    await compact.getByRole("combobox").click();
-    await page.getByRole("option", { name: label, exact: true }).click();
-  } else {
-    await page
-      .locator(".settings-nav")
-      .getByRole("button", { name: label, exact: true })
-      .click();
-  }
+  await expect(async () => {
+    if (await compact.isVisible()) {
+      await compact.getByRole("combobox").click({ timeout: 1500 });
+      await page
+        .getByRole("option", { name: label, exact: true })
+        .click({ timeout: 1500 });
+    } else {
+      await page
+        .locator(".settings-nav")
+        .getByRole("button", { name: label, exact: true })
+        .click({ timeout: 1500 });
+    }
+  }).toPass({ timeout: 15000, intervals: [100, 300, 500] });
   let selected;
   await expect
     .poll(
@@ -248,11 +252,11 @@ try {
     await capture(`${name}-pets`, pets);
     await page.getByRole("button", { name: "新对话", exact: true }).click();
     await expect(page.locator(".composer textarea")).toBeVisible();
-    await page.getByRole("tab", { name: "助理", exact: true }).click();
+    await page.getByRole("tab", { name: "伙伴", exact: true }).click();
     await expect(
-      page.getByRole("button", { name: /^助理操作:/ }),
+      page.getByRole("button", { name: /^伙伴操作:/ }),
     ).toBeVisible();
-    await page.getByRole("button", { name: /^助理操作:/ }).click();
+    await page.getByRole("button", { name: /^伙伴操作:/ }).click();
     await page.getByRole("menuitem", { name: "个人档案", exact: true }).click();
     const navigation = page.locator(".yomni-assistant-profile-sidebar > nav");
     await expect(navigation).toBeVisible();

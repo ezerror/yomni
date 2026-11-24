@@ -180,7 +180,7 @@ function AssistantWorkspace({
         const conversation = await assistants.open(id);
         if (conversation.assistant?.id !== id)
           throw new Error(
-            "The assistant chat is unavailable. Reopen the assistant and try again.",
+            "The companion chat is unavailable. Reopen the companion and try again.",
           );
         const target = {
           projectId: conversation.projectId,

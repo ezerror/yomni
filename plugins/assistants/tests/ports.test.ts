@@ -28,12 +28,12 @@ it("uses the workflow catalog and a registered directory without inventing a pro
       workspaceResources: { call: resources },
     },
   } as unknown as PluginContext);
-  expect(await ports.resources.register(binding.path, "Assistant")).toEqual(
+  expect(await ports.resources.register(binding.path, "Companion")).toEqual(
     binding,
   );
   expect(resources).toHaveBeenCalledWith(
     "register",
-    { path: binding.path, label: "Assistant" },
+    { path: binding.path, label: "Companion" },
     { signal },
   );
   expect(await ports.conversations.create(undefined, binding)).toBe(row);

@@ -80,7 +80,7 @@ try {
     .locator(".workspace-mode-switch")
     .filter({ visible: true })
     .first()
-    .getByRole("tab", { name: "助理", exact: true })
+    .getByRole("tab", { name: "伙伴", exact: true })
     .click();
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   record(

@@ -27,11 +27,11 @@ export function configureClient(
   current = { api, snapshot };
 }
 export function currentSnapshot(): WorkspaceModeSnapshot {
-  if (!current) throw new Error("Assistant interface is unavailable");
+  if (!current) throw new Error("Companion interface is unavailable");
   return current.snapshot;
 }
 async function call<T>(operation: string, input?: unknown): Promise<T> {
-  if (!current) throw new Error("Assistant interface is unavailable");
+  if (!current) throw new Error("Companion interface is unavailable");
   return executeAssistantOperation<T>(current.api, operation, input);
 }
 async function result<T>(

@@ -138,8 +138,8 @@ try {
   await page.getByRole("menuitem", { name: "代码审查员", exact: true }).click();
   await expect(executor()).toHaveText("代码审查员");
 
-  await mode("助理").click();
-  await expect(mode("助理")).toHaveAttribute("aria-selected", "true");
+  await mode("伙伴").click();
+  await expect(mode("伙伴")).toHaveAttribute("aria-selected", "true");
   await expect(bar()).toHaveCount(0);
   await mode("编程").click();
   await expect(executor()).toHaveText("代码审查员");

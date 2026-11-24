@@ -56,20 +56,20 @@
       }
     },
     {
+      "sha256": "6db7263965cc3ffdc9f857c5621bdcf998fc271d8f91226c0487d9599f7a763e",
+      "generation": "bb2971cd6b4c518f5debb21c55cdab0865c153011d4e569c4138326864957ad5",
       "id": "yomni.app-assistants",
       "version": "1.0.0",
-      "directory": "app-assistants",
-      "package": "yomni.app-assistants-1.0.0-win32-x64-149-60273cdab55b.yomni.tgz",
+      "package": "yomni.app-assistants-1.0.0-win32-x64-149-bb2971cd6b4c.yomni.tgz",
       "packageName": "@yomni/plugin-assistants",
-      "sha256": "0c0d470601c6114c37f56b13828392f900168e6e9bba7b8fa66a3520b0bedd39",
-      "generation": "60273cdab55b225cba22e3345da1dde4d9a7be5afb73ce74e86fe6e3e2a43df7",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "app-assistants",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/assistants",
-        "commit": "c5065d8c81994ea0b2d54e80a7319ae6f2692cc6",
+        "commit": "aba2d308db3951734e0329594db26a64ae3971ad",
         "dirty": true
       }
     },
@@ -149,17 +149,17 @@
       "id": "yomni.assistant-tools",
       "version": "1.0.0",
       "directory": "assistant-tools",
-      "package": "yomni.assistant-tools-1.0.0-win32-x64-149-6acc0bdd8717.yomni.tgz",
+      "package": "yomni.assistant-tools-1.0.0-win32-x64-149-75aafb73aa82.yomni.tgz",
       "packageName": "@yomni/plugin-assistant-tools",
-      "sha256": "cd16cae09e981839353adcce1fb43aa25d1fa17f620382bc1d80cfd7240b2be0",
-      "generation": "6acc0bdd871775a940c4c554bf8ac23cc995fc94589be1318cd9beef2df1f33c",
+      "sha256": "a2fa56e5bafe26f0144db8cf595b5608ce99a31d20bf2e58b2b3143987dade74",
+      "generation": "75aafb73aa82502480d39a680d30b85272c076db447a38880f9a3ec540bdf931",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/assistant-tools",
-        "commit": "a45f86cff1d3bdee27a79663eb35cbb5809727aa",
+        "commit": "aba2d308db3951734e0329594db26a64ae3971ad",
         "dirty": true
       }
     },

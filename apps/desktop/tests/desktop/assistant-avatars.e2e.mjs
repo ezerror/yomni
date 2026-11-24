@@ -76,7 +76,7 @@ try {
     .locator(".workspace-mode-switch")
     .filter({ visible: true })
     .first()
-    .getByRole("tab", { name: "助理", exact: true })
+    .getByRole("tab", { name: "伙伴", exact: true })
     .click();
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   record(
@@ -245,7 +245,9 @@ try {
   record(
     "Light and dark chat/profile/picker, narrow window, dialog cancellation and popup bounds verified",
   );
-  const savedCount = await sidebar.locator(".yomni-assistant-list-item").count();
+  const savedCount = await sidebar
+    .locator(".yomni-assistant-list-item")
+    .count();
   await showBadge();
   await badge.getByRole("button", { name: "个人档案", exact: true }).click();
   await profilePanel

@@ -259,7 +259,7 @@ try {
     .getByRole("combobox", { name: /^(工作模式|Workspace mode)$/ })
     .first()
     .click();
-  await page.getByRole("option", { name: /^(助理|Assistants)$/ }).click();
+  await page.getByRole("option", { name: /^(伙伴|Companions)$/ }).click();
   await expect(page.locator(".assistant-plugin-content")).toBeVisible({
     timeout: 30000,
   });

@@ -124,7 +124,7 @@ try {
     .locator(".workspace-mode-switch")
     .filter({ visible: true })
     .first()
-    .getByRole("tab", { name: "助理", exact: true })
+    .getByRole("tab", { name: "伙伴", exact: true })
     .click();
   const textbox = page.locator(".assistant-plugin-native .composer textarea");
   await expect(textbox).toBeEditable();
@@ -200,10 +200,12 @@ try {
   const firstId = chats[0].id;
   const secondId = (await list()).find((chat) => chat.id !== firstId).id;
   const row = (id) =>
-    page.locator(`.yomni-assistant-conversations [data-sidebar-session="${id}"]`);
+    page.locator(
+      `.yomni-assistant-conversations [data-sidebar-session="${id}"]`,
+    );
   const group = page
     .locator(".yomni-assistant-contact")
-    .filter({ hasText: "My assistant" })
+    .filter({ hasText: "My companion" })
     .first();
   const action = async (id, name) => {
     await row(id).click({ button: "right" });
@@ -211,7 +213,7 @@ try {
   };
   const groupAction = async (name) => {
     await group
-      .getByRole("button", { name: "助理操作: My assistant", exact: true })
+      .getByRole("button", { name: "伙伴操作: My assistant", exact: true })
       .click();
     await page.getByRole("menuitem", { name, exact: true }).click();
   };
@@ -327,7 +329,7 @@ try {
   await action(firstId, "取消归档");
   await groupAction("当前对话");
   await group
-    .getByRole("button", { name: "助理操作: My assistant", exact: true })
+    .getByRole("button", { name: "伙伴操作: My assistant", exact: true })
     .click();
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(artifacts, "assistant-menu-light.png") });
@@ -339,11 +341,11 @@ try {
     .click();
   await expect(textbox).toHaveValue("Unsent draft belonging to A");
   await groupB
-    .getByRole("button", { name: "助理操作: Assistant B", exact: true })
+    .getByRole("button", { name: "伙伴操作: Assistant B", exact: true })
     .click();
-  await page.getByRole("menuitem", { name: "移除助理", exact: true }).click();
+  await page.getByRole("menuitem", { name: "移除伙伴", exact: true }).click();
   const removeAssistant = page.getByRole("dialog", {
-    name: "移除助理",
+    name: "移除伙伴",
     exact: true,
   });
   await expect(removeAssistant).toContainText("工作区文件将保留");
@@ -352,11 +354,11 @@ try {
     .click();
   await expect(groupB).toBeVisible();
   await groupB
-    .getByRole("button", { name: "助理操作: Assistant B", exact: true })
+    .getByRole("button", { name: "伙伴操作: Assistant B", exact: true })
     .click();
-  await page.getByRole("menuitem", { name: "移除助理", exact: true }).click();
+  await page.getByRole("menuitem", { name: "移除伙伴", exact: true }).click();
   await removeAssistant
-    .getByRole("button", { name: "移除助理", exact: true })
+    .getByRole("button", { name: "移除伙伴", exact: true })
     .click();
   await expect(groupB).toHaveCount(0);
   assert.equal((await list()).length, 1);
@@ -413,7 +415,7 @@ try {
     .locator(".workspace-mode-switch")
     .filter({ visible: true })
     .first()
-    .getByRole("tab", { name: "助理", exact: true })
+    .getByRole("tab", { name: "伙伴", exact: true })
     .click();
   await expect(textbox).toBeEditable();
   await expect(row(firstId)).toBeVisible();
@@ -443,7 +445,7 @@ try {
     true,
   );
   await group
-    .getByRole("button", { name: "助理操作: My assistant", exact: true })
+    .getByRole("button", { name: "伙伴操作: My assistant", exact: true })
     .click();
   await page.waitForTimeout(250);
   await page.screenshot({
@@ -482,18 +484,18 @@ try {
     })
     .click();
   await page
-    .getByRole("menuitem", { name: "Remove assistant", exact: true })
+    .getByRole("menuitem", { name: "Remove companion", exact: true })
     .click();
   await page
-    .getByRole("dialog", { name: "Remove assistant", exact: true })
-    .getByRole("button", { name: "Remove assistant", exact: true })
+    .getByRole("dialog", { name: "Remove companion", exact: true })
+    .getByRole("button", { name: "Remove companion", exact: true })
     .click();
   const empty = page.locator(".assistant-plugin-empty");
   await expect(
-    empty.getByRole("button", { name: "New assistant", exact: true }),
+    empty.getByRole("button", { name: "New companion", exact: true }),
   ).toBeVisible();
   await empty
-    .getByRole("button", { name: "New assistant", exact: true })
+    .getByRole("button", { name: "New companion", exact: true })
     .click();
   await expect(page.locator(".yomni-assistant-settings-dialog")).toBeVisible();
   await page

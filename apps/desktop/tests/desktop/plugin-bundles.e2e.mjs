@@ -85,7 +85,7 @@ const bundleGroups = [
   ["开发工具包", "Development tools", 8],
   ["浏览与电脑操作", "Web and computer tools", 3],
   ["知识与记忆", "Knowledge and memory", 3],
-  ["智能体与助理", "Agents and assistants", 6],
+  ["智能体与伙伴", "Agents and companions", 6],
   ["模型与连接", "Models and connections", 8],
   ["自动化与消息", "Automation and messaging", 6],
   ["创作与个性化", "Creation and personalization", 4],
@@ -247,13 +247,13 @@ try {
         "true",
       );
       await card("变更审查").getByText("变更审查", { exact: true }).click();
-      await expect(page.locator(".yomni-extension-identity-copy h1")).toHaveText(
-        "变更审查",
-      );
+      await expect(
+        page.locator(".yomni-extension-identity-copy h1"),
+      ).toHaveText("变更审查");
       await page.locator(".yomni-extension-back").click();
-      await expect(page.locator(".yomni-extension-identity-copy h1")).toHaveText(
-        "开发工具包",
-      );
+      await expect(
+        page.locator(".yomni-extension-identity-copy h1"),
+      ).toHaveText("开发工具包");
       await page.locator(".yomni-extension-back").click();
       await expect(card("开发工具包")).toBeVisible();
       await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(
@@ -276,13 +276,13 @@ try {
       const component = page.locator(".yomni-extension-catalog-item").first();
       const componentName = await component.locator("strong").textContent();
       await component.press("Enter");
-      await expect(page.locator(".yomni-extension-identity-copy h1")).toHaveText(
-        componentName,
-      );
+      await expect(
+        page.locator(".yomni-extension-identity-copy h1"),
+      ).toHaveText(componentName);
       await page.locator(".yomni-extension-back").click();
-      await expect(page.locator(".yomni-extension-identity-copy h1")).toHaveText(
-        "系统组件",
-      );
+      await expect(
+        page.locator(".yomni-extension-identity-copy h1"),
+      ).toHaveText("系统组件");
       await page.locator(".yomni-extension-back").click();
       result.cases.push({
         dark,
@@ -316,8 +316,9 @@ try {
   await expect
     .poll(
       async () =>
-        (await catalog()).plugins.find((item) => item.manifest.id === "yomni.git")
-          .enabled,
+        (await catalog()).plugins.find(
+          (item) => item.manifest.id === "yomni.git",
+        ).enabled,
     )
     .toBe(false);
   await capture("bundle-stopped-shared-members-retained");

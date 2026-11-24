@@ -60,8 +60,8 @@ export function assistantUi(
         return operations.start(
           execution.context,
           execution.request.locale.startsWith("zh")
-            ? "助理记忆"
-            : "Assistant memory",
+            ? "伙伴记忆"
+            : "Companion memory",
           (backgroundSignal) =>
             method.call(input, { ...context, signal: backgroundSignal }),
         );
@@ -80,7 +80,7 @@ export function assistantUi(
       const catalog = host.services?.toolsCatalog;
       if (!catalog)
         throw new Error(
-          "Tool settings are unavailable. Enable the tools provider and reopen assistant settings.",
+          "Tool settings are unavailable. Enable the tools provider and reopen companion settings.",
         );
       return new AgentToolsClient({ catalog }, scope).settings({
         scope: {
@@ -119,7 +119,7 @@ export function assistantUi(
       );
       if (!conversation?.assistant)
         throw new Error(
-          "This conversation is unavailable. Choose another assistant conversation.",
+          "This conversation is unavailable. Choose another companion conversation.",
         );
       if (value.operation === "conversationGet") return conversation;
       const client = conversationWorkflowClient(
@@ -160,7 +160,7 @@ export function assistantUi(
       );
     }
     throw new Error(
-      "This operation is unavailable. Reopen the assistant and try again.",
+      "This operation is unavailable. Reopen the companion and try again.",
     );
   };
 }

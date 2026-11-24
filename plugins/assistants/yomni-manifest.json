@@ -23,9 +23,9 @@
   "tools": [
     {
       "id": "assistant_memory",
-      "title": "Assistant memory",
+      "title": "Companion memory",
       "contextCategory": "tools",
-      "description": "Search, save or forget this assistant's local memory. Use save with kind=preference only for an explicit preference in the current direct user message. Task and child-agent output can be saved as sourced facts or notes, never as user preferences. No assistant identity or source can be supplied through arguments.",
+      "description": "Search, save or forget this companion's local memory. Use save with kind=preference only for an explicit preference in the current direct user message. Task and child-agent output can be saved as sourced facts or notes, never as user preferences. No companion identity or source can be supplied through arguments.",
       "requiredPermissions": ["yomni.storage.read", "yomni.storage.write"],
       "inputSchema": {
         "type": "object",
@@ -53,7 +53,7 @@
       },
       "locales": {
         "zh-CN": {
-          "title": "助理记忆"
+          "title": "伙伴记忆"
         }
       }
     },
@@ -107,7 +107,7 @@
   "promptSections": [
     {
       "id": "yomni.app-assistants.guidance",
-      "description": "Use persistent assistant context and configured child agents",
+      "description": "Use persistent companion context and configured child agents",
       "mode": "dynamic",
       "when": {
         "anyToolAvailable": ["assistant_memory", "assistant_agents"]
@@ -150,21 +150,21 @@
       "permissions": [
         {
           "id": "yomni.app-assistants.read",
-          "title": "Read assistants",
-          "description": "Read assistant settings, conversations and local memories",
+          "title": "Read companions",
+          "description": "Read companion settings, conversations and local memories",
           "scope": "global"
         },
         {
           "id": "yomni.app-assistants.write",
-          "title": "Manage assistants",
-          "description": "Manage assistants and local memories",
+          "title": "Manage companions",
+          "description": "Manage companions and local memories",
           "scope": "global"
         }
       ],
       "commands": [
         {
           "id": "yomni.app-assistants.conversation.resolve",
-          "title": "Locate assistant conversation",
+          "title": "Locate companion conversation",
           "readOnly": true,
           "visibility": "private",
           "requiredPermissions": ["yomni.app-assistants.read"],
@@ -186,7 +186,7 @@
         },
         {
           "id": "yomni.app-assistants.ui",
-          "title": "Manage assistants",
+          "title": "Manage companions",
           "readOnly": false,
           "visibility": "private",
           "requiredPermissions": [
@@ -203,8 +203,8 @@
       "access": [
         {
           "id": "yomni.app-assistants.list",
-          "title": "List assistants",
-          "description": "Read the names and settings of available assistants.",
+          "title": "List companions",
+          "description": "Read the names and settings of available companions.",
           "effect": "read",
           "scope": "global",
           "target": {
@@ -214,24 +214,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "列出助理",
-              "description": "查看可用助理的名称和设置。"
+              "title": "列出伙伴",
+              "description": "查看可用伙伴的名称和设置。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.get",
-          "title": "Read assistant settings",
-          "description": "Read one assistant's instructions, model, tools and child agents.",
+          "title": "Read companion settings",
+          "description": "Read one companion's instructions, model, tools and child agents.",
           "effect": "read",
           "scope": "global",
           "target": {
@@ -241,24 +241,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "读取助理设置",
-              "description": "查看单个助理的指令、模型、工具和子智能体。"
+              "title": "读取伙伴设置",
+              "description": "查看单个伙伴的指令、模型、工具和子智能体。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.conversations",
-          "title": "List assistant chats",
-          "description": "Read the chat list belonging to an assistant.",
+          "title": "List companion chats",
+          "description": "Read the chat list belonging to an companion.",
           "effect": "read",
           "scope": "global",
           "target": {
@@ -268,24 +268,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "列出助理聊天",
-              "description": "查看属于某个助理的聊天列表。"
+              "title": "列出伙伴聊天",
+              "description": "查看属于某个伙伴的聊天列表。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.memory-list",
-          "title": "List assistant memories",
-          "description": "Read the saved memories belonging to an assistant.",
+          "title": "List companion memories",
+          "description": "Read the saved memories belonging to an companion.",
           "effect": "read",
           "scope": "global",
           "target": {
@@ -295,24 +295,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "列出助理记忆",
-              "description": "查看属于某个助理的已保存记忆。"
+              "title": "列出伙伴记忆",
+              "description": "查看属于某个伙伴的已保存记忆。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.memory-inspect",
-          "title": "Inspect assistant memory",
-          "description": "Search and inspect an assistant's memories, source chats, documents, settings and storage status, or export a copy.",
+          "title": "Inspect companion memory",
+          "description": "Search and inspect an companion's memories, source chats, documents, settings and storage status, or export a copy.",
           "effect": "read",
           "scope": "global",
           "target": {
@@ -322,24 +322,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "查看助理记忆资料",
-              "description": "搜索和查看助理的记忆、来源聊天、文档、设置及存储状态，或导出副本。"
+              "title": "查看伙伴记忆资料",
+              "description": "搜索和查看伙伴的记忆、来源聊天、文档、设置及存储状态，或导出副本。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.create",
-          "title": "Create assistants",
-          "description": "Create an assistant with its own settings and workspace.",
+          "title": "Create companions",
+          "description": "Create an companion with its own settings and workspace.",
           "effect": "write",
           "scope": "global",
           "target": {
@@ -349,24 +349,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "创建助理",
-              "description": "创建具有独立设置和工作区的助理。"
+              "title": "创建伙伴",
+              "description": "创建具有独立设置和工作区的伙伴。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.update",
-          "title": "Change assistant settings",
-          "description": "Change an assistant's name, instructions, model, tools, child agents and memory settings.",
+          "title": "Change companion settings",
+          "description": "Change an companion's name, instructions, model, tools, child agents and memory settings.",
           "effect": "write",
           "scope": "global",
           "target": {
@@ -376,24 +376,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "修改助理设置",
-              "description": "修改助理的名称、指令、模型、工具、子智能体和记忆设置。"
+              "title": "修改伙伴设置",
+              "description": "修改伙伴的名称、指令、模型、工具、子智能体和记忆设置。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.remove",
-          "title": "Remove assistants",
-          "description": "Remove an assistant and its local memories.",
+          "title": "Remove companions",
+          "description": "Remove an companion and its local memories.",
           "effect": "write",
           "scope": "global",
           "target": {
@@ -403,24 +403,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "移除助理",
-              "description": "移除助理及其本地记忆。"
+              "title": "移除伙伴",
+              "description": "移除伙伴及其本地记忆。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.open",
-          "title": "Open assistant chats",
-          "description": "Open an assistant's existing chat or create a new chat in its workspace.",
+          "title": "Open companion chats",
+          "description": "Open an companion's existing chat or create a new chat in its workspace.",
           "effect": "write",
           "scope": "global",
           "target": {
@@ -430,24 +430,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "打开助理聊天",
-              "description": "打开助理已有的聊天，或在其工作区中创建新聊天。"
+              "title": "打开伙伴聊天",
+              "description": "打开伙伴已有的聊天，或在其工作区中创建新聊天。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.memory-save",
-          "title": "Save assistant memories",
-          "description": "Add or update a memory belonging to an assistant.",
+          "title": "Save companion memories",
+          "description": "Add or update a memory belonging to an companion.",
           "effect": "write",
           "scope": "global",
           "target": {
@@ -457,24 +457,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "保存助理记忆",
-              "description": "添加或更新属于某个助理的记忆。"
+              "title": "保存伙伴记忆",
+              "description": "添加或更新属于某个伙伴的记忆。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.memory-remove",
-          "title": "Remove assistant memories",
-          "description": "Delete a saved memory belonging to an assistant.",
+          "title": "Remove companion memories",
+          "description": "Delete a saved memory belonging to an companion.",
           "effect": "write",
           "scope": "global",
           "target": {
@@ -484,23 +484,23 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "移除助理记忆",
-              "description": "删除属于某个助理的已保存记忆。"
+              "title": "移除伙伴记忆",
+              "description": "删除属于某个伙伴的已保存记忆。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.memory-manage",
-          "title": "Manage assistant memory",
+          "title": "Manage companion memory",
           "description": "Edit memories and documents, extract memories from chats, change memory settings, and manage backups or imports.",
           "effect": "write",
           "scope": "global",
@@ -511,24 +511,24 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "管理助理记忆资料",
+              "title": "管理伙伴记忆资料",
               "description": "编辑记忆和文档、从聊天提取记忆、修改记忆设置，以及管理备份或导入资料。"
             }
           }
         },
         {
           "id": "yomni.app-assistants.changed",
-          "title": "Watch assistant changes",
-          "description": "Receive updates when assistant settings or local memories change.",
+          "title": "Watch companion changes",
+          "description": "Receive updates when companion settings or local memories change.",
           "effect": "observe",
           "scope": "global",
           "target": {
@@ -538,17 +538,17 @@
           },
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "订阅助理变化",
-              "description": "在助理设置或本地记忆变化时接收更新。"
+              "title": "订阅伙伴变化",
+              "description": "在伙伴设置或本地记忆变化时接收更新。"
             }
           }
         },
@@ -560,21 +560,21 @@
             "kind": "permission",
             "id": "yomni.app-assistants.read"
           },
-          "title": "Read assistant data",
-          "description": "Read assistant settings, chat lists and local memories.",
+          "title": "Read companion data",
+          "description": "Read companion settings, chat lists and local memories.",
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "读取助理资料",
-              "description": "查看助理设置、聊天列表和本地记忆。"
+              "title": "读取伙伴资料",
+              "description": "查看伙伴设置、聊天列表和本地记忆。"
             }
           }
         },
@@ -586,21 +586,21 @@
             "kind": "permission",
             "id": "yomni.app-assistants.write"
           },
-          "title": "Manage assistant data",
-          "description": "Create, change or remove assistants, open their chats, and manage their local memories.",
+          "title": "Manage companion data",
+          "description": "Create, change or remove companions, open their chats, and manage their local memories.",
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "管理助理资料",
-              "description": "创建、修改或移除助理，打开助理聊天，并管理其本地记忆。"
+              "title": "管理伙伴资料",
+              "description": "创建、修改或移除伙伴，打开伙伴聊天，并管理其本地记忆。"
             }
           }
         },
@@ -612,21 +612,21 @@
             "kind": "command",
             "id": "yomni.app-assistants.conversation.resolve"
           },
-          "title": "Locate assistant chats",
-          "description": "Identify which assistant owns a chat so it opens in the matching assistant workspace.",
+          "title": "Locate companion chats",
+          "description": "Identify which companion owns a chat so it opens in the matching companion workspace.",
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "定位助理聊天",
-              "description": "识别聊天所属的助理，以便在对应的助理工作区中打开。"
+              "title": "定位伙伴聊天",
+              "description": "识别聊天所属的伙伴，以便在对应的伙伴工作区中打开。"
             }
           }
         },
@@ -639,21 +639,21 @@
             "id": "yomni.app-assistants.ui"
           },
           "effects": ["read", "write"],
-          "title": "Use the assistant workspace",
-          "description": "View and manage assistants, open their chats, and inspect or change their local memories from the assistant workspace.",
+          "title": "Use the companion workspace",
+          "description": "View and manage companions, open their chats, and inspect or change their local memories from the companion workspace.",
           "group": {
             "id": "yomni.app-assistants",
-            "title": "Assistants",
+            "title": "Companions",
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             }
           },
           "locales": {
             "zh-CN": {
-              "title": "使用助理工作区",
-              "description": "在助理工作区中查看和管理助理、打开聊天，以及查看或修改本地记忆。"
+              "title": "使用伙伴工作区",
+              "description": "在伙伴工作区中查看和管理伙伴、打开聊天，以及查看或修改本地记忆。"
             }
           }
         },
@@ -1064,8 +1064,8 @@
         },
         {
           "id": "yomni.app-assistants.source.changed",
-          "title": "Observe selectable assistant changes",
-          "description": "Observe changes to available assistant entries and policies.",
+          "title": "Observe selectable companion changes",
+          "description": "Observe changes to available companion entries and policies.",
           "locales": {
             "zh": {
               "title": "订阅可选助手变化",
@@ -1127,13 +1127,13 @@
             "version": 1
           },
           "content": {
-            "title": "Assistant",
+            "title": "Companion",
             "layout": "shared",
             "icon": "bot",
             "order": 20,
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "伙伴"
               }
             },
             "component": {
@@ -1153,11 +1153,11 @@
   },
   "locales": {
     "zh-CN": {
-      "name": "个人助理",
-      "description": "管理助理、个人工作区、聊天与本地记忆。"
+      "name": "个人伙伴",
+      "description": "管理伙伴、个人工作区、聊天与本地记忆。"
     }
   },
-  "title": "Personal assistants",
+  "title": "Personal companions",
   "author": "Yomni",
   "hostRenderers": {
     "assistant-mode": {

@@ -175,7 +175,7 @@ try {
   await composer.press("Enter");
   await expectHistory("CODING");
   await capture("coding-history");
-  await mode("助理").click();
+  await mode("伙伴").click();
   composer = page.locator(".assistant-plugin-content .composer textarea");
   await expect(composer).toBeEditable({ timeout: 45000 });
   await composer.fill("ASSISTANT_HISTORY_MARKER");
@@ -225,7 +225,7 @@ try {
   for (let round = 0; round < 5; round++) {
     await mode("编程").click();
     await expectHistory("CODING");
-    await mode("助理").click();
+    await mode("伙伴").click();
     await expectHistory("ASSISTANT");
   }
   result.transition = await page.evaluate(() => {
@@ -252,14 +252,14 @@ try {
       .getByRole("button", { name: "新对话", exact: true });
   await fresh().click();
   await page.locator(".composer textarea").fill("UNSAVED_CODING_DRAFT");
-  await mode("助理").click();
+  await mode("伙伴").click();
   await expectHistory("ASSISTANT");
   await mode("编程").click();
   await expect(page.locator(".composer textarea")).toHaveValue(
     "UNSAVED_CODING_DRAFT",
   );
   await expect(page.locator(".message-row.assistant:visible")).toHaveCount(0);
-  await mode("助理").click();
+  await mode("伙伴").click();
   await fresh().click();
   await expect(page.locator(".composer textarea")).toBeEditable();
   await page.locator(".composer textarea").fill("UNSAVED_ASSISTANT_DRAFT");
@@ -267,7 +267,7 @@ try {
   await expect(page.locator(".composer textarea")).toHaveValue(
     "UNSAVED_CODING_DRAFT",
   );
-  await mode("助理").click();
+  await mode("伙伴").click();
   await expect(page.locator(".composer textarea")).toHaveValue(
     "UNSAVED_ASSISTANT_DRAFT",
   );
