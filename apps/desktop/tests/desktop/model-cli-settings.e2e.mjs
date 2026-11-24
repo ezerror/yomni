@@ -222,40 +222,56 @@ try {
     await capture("real-codex-path");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await page.reload();
-    await expect(page.locator(".composer textarea")).toBeVisible({ timeout: 45000 });
   }
+  await page.evaluate(() =>
+    localStorage.setItem("yomni.modelSelection", JSON.stringify({
+      profileId: "10000000-0000-8000-8000-000000000001",
+      model: "default",
+      reasoningEffort: "default",
+    })),
+  );
+  await page.reload();
+  await expect(page.locator(".composer textarea")).toBeVisible({ timeout: 45000 });
   {
-    const { menu, search } = await openComposerModels();
-    await menu.locator('button[data-model-id$="/deepseek-flash"]').click();
+    const { trigger, menu, search } = await openComposerModels();
+    const modelRows = menu.locator("button[data-model-id]");
+    await expect(trigger).toContainText("deepseek-flash");
+    await expect(modelRows).toHaveCount(2);
     const engine = menu.getByRole("button", { name: "运行引擎", exact: true });
+    await engine.click();
+    const codex = page.getByRole("menuitemradio", { name: /Codex/ });
+    const claude = page.getByRole("menuitemradio", { name: /Claude Code/ });
     if (realCodex) {
-      const detectedCodex = menu.locator('button[data-model-id$="/default"]')
-        .filter({ hasText: "Codex" });
-      await expect(detectedCodex).toBeVisible({ timeout: 25000 });
-      await capture("real-codex-detected");
-      await engine.click();
-      await expect(page.getByRole("menuitemradio", { name: /Codex/ })).toBeVisible();
+      await expect(codex).toBeVisible();
       await capture("real-codex-api-engine");
-      await page.keyboard.press("Escape");
-      report.checks.push("Locally installed Codex is visible with its install directory excluded from the inherited PATH");
+      report.checks.push("Locally installed Codex appears only as a runtime with its install directory excluded from the inherited PATH");
     }
-    const detectedOpenCode = menu.locator('button[data-model-id$="/default"]')
-      .filter({ hasText: "OpenCode" });
-    await expect(detectedOpenCode).toHaveCount(0);
+    const claudeBeforeInstall = await claude.isVisible();
     await writeFile(join(bin, "acp.cjs"), "process.exit(1)");
     await writeFile(openCodeShim, '@"%~dp0\\acp.cjs" %*\r\n');
     await writeFile(claudeShim, '@"%~dp0\\acp.cjs" %*\r\n');
-    await expect(detectedOpenCode).toBeVisible({ timeout: 30000 });
-    await engine.click();
-    await expect(page.getByRole("menuitemradio", { name: /Claude Code/ })).toBeVisible();
+    await expect(claude).toBeVisible({ timeout: 30000 });
+    await expect(page.getByRole("menuitemradio", { name: /Pi.*直连/ })).toBeVisible();
+    await expect(modelRows).toHaveCount(2);
     await capture("automatically-refreshed-cli-engines");
-    await page.keyboard.press("Escape");
+    await claude.click();
+    await expect(engine).toContainText("Claude Code");
+    await expect(trigger).toContainText("deepseek-flash");
+    await expect(modelRows).toHaveCount(2);
     await search.press("Escape");
-    report.checks.push("An installed ACP and a native API harness appear in the already-open picker without restarting the app");
+    report.checks.push(claudeBeforeInstall
+      ? "An existing Claude Code runtime can be selected without changing the model or adding a model row"
+      : "Newly installed Claude Code appears in the open runtime menu without restarting, adding a model row, or changing the selected model");
+    report.checks.push("A previous unavailable default selection resolves to a real model");
   }
   await writeFile(codexShim, '@"%~dp0\\codex.cjs" %*\r\n');
   await openModels(true);
+  await openEditor(true, false, /OpenCode/);
+  await expect(page.locator(".cli-discovery [role=status]")).toContainText("已检测");
+  await capture("preset-acp-detected-in-settings");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  report.checks.push("A newly installed preset ACP is detected in connection settings");
   await openEditor(true, false, /自定义 ACP|Custom ACP/);
   await page.getByRole("textbox", { name: "CLI 程序路径", exact: true })
     .fill(join(bin, "missing-acp.cjs"));

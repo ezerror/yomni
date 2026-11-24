@@ -86,7 +86,8 @@ export class ClaudeRuntime implements AgentRuntime {
     const args = [
       "--include-partial-messages",
       ...(this.ports.apiRoute ? ["--setting-sources", ""] : []),
-      ...(this.ports.useCliDefaultModel ? [] : ["--model", this.selection.model]),
+      "--model",
+      this.selection.model,
       ...(this.selection.cliReasoning
         ? ["--effort", this.selection.cliReasoning]
         : []),

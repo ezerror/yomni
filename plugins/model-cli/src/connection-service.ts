@@ -23,13 +23,6 @@ import type { ApiCliRoute, ApiHarnessId } from "./api-harness";
 import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
 import { isDeepStrictEqual } from "node:util";
 
-const cliDefaultModel = "default";
-
-function detectedConnectionId(adapter: string) {
-  const hex = createHash("sha256").update("yomni.model-cli:" + adapter).digest("hex");
-  return hex.replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, "$1-$2-8$3-8$4-$5");
-}
-
 export class ConnectionService {
   approvalMode: () => import("@yomni/contracts").ApprovalMode = () => "ask";
   private readonly registry = new Map<string, ConnectionAdapter>();
@@ -104,11 +97,9 @@ export class ConnectionService {
     await adapter.login(connection);
   }
   async modelOptions(id: string, model: string) {
-    const connection = await this.runtimeConnection(id);
+    const connection = await this.store.get(id);
     if (!connection.models.includes(model))
       throw new Error("CLI model is disabled");
-    if (connection.id === detectedConnectionId(connection.adapterId))
-      return { id: model, name: model, reasoningEfforts: [] };
     const cached = (await this.store.metadata(id))?.models.find(
       (item) => item.id === model,
     );
@@ -142,33 +133,9 @@ export class ConnectionService {
     const connection = await this.store.get(id);
     await this.adapter(connection.adapterId).cancelLogin?.(id);
   }
-  private detectedConnections(configured: readonly AgentConnection[]): AgentConnection[] {
-    const configuredAdapters = new Set(configured.map((item) => item.adapterId));
-    return this.installations.flatMap(({ adapterId, executable }) => {
-      if (!executable || configuredAdapters.has(adapterId)) return [];
-      return [{
-        id: detectedConnectionId(adapterId),
-        adapterId,
-        name: this.adapter(adapterId).descriptor.name,
-        executable,
-        authentication: "cli",
-        enabled: true,
-        models: [cliDefaultModel],
-        updatedAt: new Date(0).toISOString(),
-      }];
-    });
-  }
-  private async runtimeConnection(id: string): Promise<AgentConnection> {
-    const configured = await this.store.list();
-    const connection = configured.find((item) => item.id === id) ??
-      this.detectedConnections(configured).find((item) => item.id === id);
-    if (!connection) throw new Error("Connection not found");
-    return connection;
-  }
   async profiles(): Promise<ModelProfile[]> {
-    const configured = await this.store.list();
     return Promise.all(
-      [...configured, ...this.detectedConnections(configured)].map(async (c) => {
+      (await this.store.list()).map(async (c) => {
         const info = await this.store.metadata(c.id);
         return {
           id: c.id,
@@ -211,7 +178,7 @@ export class ConnectionService {
   async runtime(id: string, input: StartRunInput): Promise<AgentRuntime> {
     if (isRemotePath(input.workspacePath))
       throw new Error("SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型");
-    const connection = await this.runtimeConnection(id);
+    const connection = await this.store.get(id);
     if (
       !connection.enabled ||
       !connection.models.includes(input.selection.model)
@@ -300,7 +267,6 @@ export class ConnectionService {
       input,
       {
         ...(apiRoute ? { apiRoute } : {}),
-        ...(id === detectedConnectionId(connection.adapterId) ? { useCliDefaultModel: true } : {}),
         ...(this.image ? { image: this.image } : {}),
         ...(this.file ? { file: this.file } : {}),
         ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),

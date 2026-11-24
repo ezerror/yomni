@@ -47,7 +47,6 @@ export class ModelCliOwner {
   private publication: Promise<unknown> = Promise.resolve();
   private discovery: Promise<void> | undefined;
   private discoveryTimer?: ReturnType<typeof setInterval>;
-  private discoveryPublicationPending = false;
   private readonly discoveryListeners = new Set<(value: unknown) => void>();
   constructor(private readonly host: PluginContext) {
     this.store = new ConnectionStore(
@@ -225,15 +224,8 @@ export class ModelCliOwner {
     this.discovery = (async () => {
       if (this.host.signal.aborted) return;
       const changed = await this.connections.refreshInstallations();
-      this.discoveryPublicationPending ||= changed;
-      if (!this.discoveryPublicationPending || this.host.signal.aborted) return;
-      try {
-        await this.publish();
-        this.discoveryPublicationPending = false;
-      } finally {
-        if (changed && !this.host.signal.aborted)
-          for (const emit of this.discoveryListeners) emit({});
-      }
+      if (changed && !this.host.signal.aborted)
+        for (const emit of this.discoveryListeners) emit({});
     })().finally(() => {
       this.discovery = undefined;
     });

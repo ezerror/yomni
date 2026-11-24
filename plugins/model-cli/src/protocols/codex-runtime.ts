@@ -83,7 +83,7 @@ export class CodexRuntime implements AgentRuntime {
             : (this.ports.approvalMode?.() ?? "ask");
       const threadParams = {
         ...(this.ports.imageTask ? { ephemeral: false } : {}),
-        ...(this.ports.useCliDefaultModel ? {} : { model: this.selection.model }),
+        model: this.selection.model,
         cwd: physicalPath(request.workspacePath),
         approvalPolicy: approvalMode === "full" ? "never" : "on-request",
         approvalsReviewer: "user",
@@ -165,7 +165,7 @@ export class CodexRuntime implements AgentRuntime {
         "turn/start",
         {
           threadId,
-          ...(this.ports.useCliDefaultModel ? {} : { model: this.selection.model }),
+          model: this.selection.model,
           ...(this.selection.fastMode !== undefined
             ? { serviceTier: this.selection.fastMode ? "priority" : "default" }
             : {}),
