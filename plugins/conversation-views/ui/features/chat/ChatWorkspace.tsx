@@ -6,7 +6,6 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "../../app/project-scope";
 import { recordWorkbenchTiming } from "../../app/timing";
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
-import { MODEL_CONNECTION_ERRORS } from "@yomni/contracts/model-inference";
 import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
@@ -37,6 +36,7 @@ import { followupNeedsDraft } from "./followup-reference-scope";
 import { workbenchContextReferences } from "./workbench-context-references";
 import { syncWorkbenchDraftReferences } from "./sync-workbench-draft-references";
 import { nativeDetailTurn } from "./native-detail-turn";
+import { modelRunError } from "./model-run-error";
 import {
   ChatComposerDock,
   ChatMessageList,
@@ -1071,9 +1071,7 @@ export function ChatWorkspace({
   }, []);
   const stream = streams[conversation?.id ?? ""] ?? emptyStream;
   const runError = error || stream.error;
-  const connectionError = MODEL_CONNECTION_ERRORS.find(
-    (code) => runError === code || runError?.endsWith(`: ${code}`),
-  );
+  const connectionError = modelRunError(runError);
   const displayedRunError = connectionError
     ? t(`conversation.modelError.${connectionError}`)
     : runError;

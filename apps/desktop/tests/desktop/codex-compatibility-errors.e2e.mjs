@@ -9,18 +9,25 @@ import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 
-// Uses the local Codex CLI with a loopback fixture, never an external model endpoint.
+// Uses a loopback fixture. Pass --direct to exercise the standard API path.
+const direct = process.argv.includes("--direct");
+const runtime = direct ? "Yomni" : "Codex";
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const artifacts = join(host, "artifacts/desktop", "codex-compatibility-errors-" + Date.now());
+const artifacts = join(
+  host,
+  "artifacts/desktop",
+  (direct ? "direct-model-errors-" : "codex-compatibility-errors-") + Date.now(),
+);
 const profile = join(artifacts, "profile");
 const model = "deepseek-flash";
+const successfulReply = "The answer is 2.";
 const cases = [
   { status: 402, request: "YOMNI-BALANCE 1+1", message: "模型服务提示余额不足", attempts: 1 },
-  { status: 503, request: "YOMNI-UNAVAILABLE 1+1", message: "模型请求未能完成", attempts: 1 },
-  { status: 200, request: "YOMNI-SUCCESS 1+1", message: "The answer is 2.", attempts: 1 },
+  ...(!direct ? [{ status: 503, request: "YOMNI-UNAVAILABLE 1+1", message: "模型请求未能完成", attempts: 1 }] : []),
+  { status: 200, request: "YOMNI-SUCCESS 1+1", message: successfulReply, attempts: 1 },
 ];
 const requests = [];
-const report = { artifacts, cases: [], pageErrors: [] };
+const report = { artifacts, runtime, cases: [], pageErrors: [] };
 console.log(artifacts);
 await mkdir(profile, { recursive: true });
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
@@ -33,12 +40,20 @@ const server = createServer(async (request, response) => {
   const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   const messages = JSON.stringify(body.messages ?? []);
   const native = messages.includes("Use the selected third-party model endpoint");
-  const matched = native && cases.find((item) => messages.includes(item.request));
+  const matched = cases.find((item) =>
+    direct
+      ? !native && body.messages?.some((message) => message.role === "user" && message.content === item.request)
+      : native && messages.includes(item.request),
+  );
   const status = matched?.status ?? 200;
   if (matched) requests.push({ status, model: body.model, path: request.url });
   if (status !== 200) {
     response.writeHead(status, { "content-type": "application/json" }).end(
-      JSON.stringify({ error: { message: "private-upstream-diagnostic" } }),
+      JSON.stringify({ error: {
+        message: status === 402
+          ? "Insufficient Balance (request_id: fixture-request-id)"
+          : "private-upstream-diagnostic",
+      } }),
     );
     return;
   }
@@ -50,7 +65,7 @@ const server = createServer(async (request, response) => {
   };
   response.writeHead(200, { "content-type": "text/event-stream" });
   for (const choice of [
-    { delta: { role: "assistant", content: cases[2].message }, finish_reason: null },
+    { delta: { role: "assistant", content: successfulReply }, finish_reason: null },
     { delta: {}, finish_reason: "stop" },
   ])
     response.write("data: " + JSON.stringify({
@@ -110,7 +125,7 @@ try {
   const composer = page.locator(".composer textarea").last();
   await expect(composer).toBeVisible({ timeout: 45000 });
   for (const item of cases) {
-    if (item.status === 503) {
+    if (item.status === 503 || (direct && item.status === 402)) {
       await nativeContributionCall(
         page, ["yomni.app-shell.workspace"], "appearance", "setMode", { mode: "dark" },
       );
@@ -119,9 +134,11 @@ try {
     const menu = page.locator(".yomni-model-selector-card");
     await trigger.click();
     await menu.getByRole("button", { name: "运行引擎", exact: true }).click();
-    const codex = page.getByRole("menuitemradio", { name: /Codex.*兼容/ });
-    await expect(codex).toBeVisible({ timeout: 15000 });
-    await codex.click();
+    const engine = page.getByRole("menuitemradio", {
+      name: direct ? /Yomni.*直连/ : /Codex.*兼容/,
+    });
+    await expect(engine).toBeVisible({ timeout: 15000 });
+    await engine.click();
     await page.keyboard.press("Escape");
     await composer.fill(item.request);
     const started = performance.now();
@@ -136,7 +153,9 @@ try {
     assert.ok(seen.length >= 1 && seen.length <= item.attempts, JSON.stringify(seen));
     assert.ok(seen.every((record) => record.model === model && record.path === "/v1/chat/completions"));
     if (item.status !== 200)
-      await expect(answer).not.toContainText(/private-upstream|127\.0\.0\.1|CODEX_REQUEST_FAILED/);
+      await expect(answer).not.toContainText(
+        /fixture-request-id|private-upstream|127\.0\.0\.1|CODEX_REQUEST_FAILED|MODEL_REQUEST_REJECTED/,
+      );
     await page.screenshot({ path: join(artifacts, `status-${item.status}.png`), animations: "disabled" });
     if (item.status !== 200)
       await page.getByRole("button", { name: "新对话", exact: true }).first().click();
