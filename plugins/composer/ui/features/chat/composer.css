@@ -958,6 +958,14 @@
   min-width: 0;
 }
 
+.composer-with-accessory:has(> .composer-project-bar) {
+  --composer-context-surface: color-mix(
+    in srgb,
+    var(--yomni-page) 60%,
+    var(--yomni-soft)
+  );
+}
+
 .composer-project-bar {
   display: flex;
   align-items: center;
@@ -967,7 +975,30 @@
   border: 1px solid var(--yomni-line);
   border-bottom: 0;
   border-radius: 12px 12px 0 0;
-  background: color-mix(in srgb, var(--yomni-page) 60%, var(--yomni-soft));
+  background: var(--composer-context-surface);
+}
+
+.composer-with-accessory:has(> .composer-project-bar)
+  .plugin-before-composer:has(
+    > .yomni-overflow-action-bar:not([data-empty])
+      :is(
+        .yomni-overflow-action-row > .yomni-overflow-action:not(:empty),
+        .yomni-overflow-action-more:not([hidden])
+      )
+  ) {
+  border-inline: 1px solid var(--yomni-line);
+  padding: 2px 8px 6px;
+  background: var(--composer-context-surface);
+}
+
+.composer-with-accessory:has(> .composer-project-bar)
+  .plugin-before-composer-inline-item {
+  margin-bottom: 0;
+}
+
+.composer-with-accessory:has(> .composer-project-bar)
+  .plugin-before-composer-floating-row {
+  margin-block: 4px 0;
 }
 .composer-with-accessory:has(> .composer-project-bar)
   .composer-stack
