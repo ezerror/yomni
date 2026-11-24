@@ -21,12 +21,16 @@ export class CodexRpc extends StdioRpc {
     const args = ["app-server", "--listen", "stdio://"];
     if (route) {
       env.YOMNI_MODEL_TOKEN = route.apiKey;
+      // The compatibility gateway already owns the upstream request. Avoid nested retry loops.
+      const retries = route.compatibility
+        ? ",request_max_retries=0,stream_max_retries=0"
+        : "";
       // The provider ID stays stable across turns while each HTTP lease gets a fresh URL.
       args.push(
         "-c",
         'model_provider="yomni_api"',
         "-c",
-        `model_providers.yomni_api={name="Yomni API",base_url=${JSON.stringify(route.baseUrl)},env_key="YOMNI_MODEL_TOKEN",wire_api="responses",requires_openai_auth=false,supports_websockets=false}`,
+        `model_providers.yomni_api={name="Yomni API",base_url=${JSON.stringify(route.baseUrl)},env_key="YOMNI_MODEL_TOKEN",wire_api="responses",requires_openai_auth=false,supports_websockets=false${retries}}`,
         "-c",
         'web_search="disabled"',
         "-c",

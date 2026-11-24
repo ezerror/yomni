@@ -7,6 +7,7 @@ import type {
   StartRunInput,
   ToolContext,
 } from "@yomni/contracts";
+import { MODEL_CONNECTION_ERRORS } from "@yomni/contracts/model-inference";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
 import { codexUsage } from "./usage";
@@ -36,6 +37,13 @@ export class CodexRuntime implements AgentRuntime {
     private readonly selection: StartRunInput["selection"],
     private readonly executionMode: StartRunInput["executionMode"] = "default",
   ) {}
+  private requestError(detail: string, prefix = ""): Error {
+    if (this.ports.apiRoute?.compatibility) {
+      const code = MODEL_CONNECTION_ERRORS.find((value) => detail.includes(value));
+      return new Error(code ?? "MODEL_CONNECTION_UNAVAILABLE");
+    }
+    return new Error(prefix + detail);
+  }
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
     await this.ports.imageTask?.progress?.("connecting", "", "");
@@ -216,7 +224,7 @@ export class CodexRuntime implements AgentRuntime {
             detail,
           );
           if (!params.willRetry)
-            throw new Error(`CODEX_REQUEST_FAILED: ${detail}`);
+            throw this.requestError(detail, "CODEX_REQUEST_FAILED: ");
         }
         if (message.id !== undefined && message.method) {
           if (
@@ -274,8 +282,8 @@ export class CodexRuntime implements AgentRuntime {
           params.turn?.id === turnId
         ) {
           if (params.turn.status !== "completed")
-            throw new Error(
-              params.turn.error?.message ?? `Codex turn ${params.turn.status}`,
+            throw this.requestError(
+              String(params.turn.error?.message ?? `Codex turn ${params.turn.status}`),
             );
           await this.ports.save(request.sessionId, {
             threadId,

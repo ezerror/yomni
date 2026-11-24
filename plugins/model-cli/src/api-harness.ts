@@ -36,6 +36,7 @@ export type ApiCliRoute = Pick<
   "baseUrl" | "apiKey" | "model"
 > & {
   home: string;
+  compatibility?: boolean;
   history?: HandoffFiles;
 };
 
@@ -94,7 +95,7 @@ export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
               request.signal,
             ]);
             const scope = { ...context, signal };
-            const { lease, endpointIdentity } = await leaseApiModel(
+            const { lease, endpointIdentity, compatibility } = await leaseApiModel(
               host,
               api.selection,
               adapter,
@@ -119,6 +120,7 @@ export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
                   executable,
                   lease,
                   endpointIdentity,
+                  compatibility,
                   history,
                 },
               );
@@ -203,6 +205,7 @@ async function leaseApiModel(
   )) as ModelWorkerTransportLease;
   return {
     lease,
+    compatibility: !endpoint && selected.profile.protocol !== protocol,
     endpointIdentity: JSON.stringify([
       provider.owner,
       endpoint?.baseUrl ?? selected.profile.baseUrl,

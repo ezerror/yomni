@@ -17,6 +17,11 @@ import type {
   ResolvedModelCredentials,
 } from "@yomni/contracts/model-profiles";
 import {
+  ModelLimitError,
+  ModelRequestFailedError,
+  modelConnectionError,
+} from "@yomni/contracts/model-inference";
+import {
   MODEL_EMBEDDINGS_CONTRACT,
   MODEL_WORKER_TRANSPORT_CONTRACT,
   type ModelWorkerTransportLease,
@@ -506,18 +511,32 @@ export class ApiBackgroundTransport {
     } catch (error) {
       if (response.destroyed) return;
       const unsupported = error instanceof UnsupportedHarnessRequest;
+      const compatible = harness !== undefined && harness !== profile.protocol;
+      const upstreamStatus =
+        compatible && error instanceof ModelRequestFailedError
+          ? error.httpStatus
+          : undefined;
+      const status =
+        unsupported ||
+        (compatible && error instanceof ModelLimitError && error.kind === "context")
+          ? 400
+          : upstreamStatus !== undefined && upstreamStatus >= 400 && upstreamStatus <= 599
+            ? upstreamStatus
+            : 502;
+      const code = compatible ? modelConnectionError(status) : undefined;
       if (!response.headersSent)
-        response.writeHead(unsupported ? 400 : 502, {
+        response.writeHead(status, {
           "content-type": "application/json",
         });
       response.end(
         JSON.stringify({
           ...(harness === "anthropic-messages" ? { type: "error" } : {}),
           error: {
-            type: unsupported ? "invalid_request_error" : "api_error",
+            type: status < 500 ? "invalid_request_error" : "api_error",
+            ...(code ? { code } : {}),
             message: unsupported
-              ? error.message
-              : "Model request did not finish; check the selected model connection",
+              ? (code ? `${code}: ${error.message}` : error.message)
+              : (code ?? "Model request did not finish; check the selected model connection"),
           },
         }),
       );

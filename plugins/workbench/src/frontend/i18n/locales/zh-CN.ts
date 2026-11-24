@@ -681,6 +681,18 @@ export const zhCN = {
   "conversation.thinking": "正在思考",
   "conversation.noModel": "请先在设置中添加模型配置",
   "conversation.error": "运行失败",
+  "conversation.modelError.MODEL_CONNECTION_AUTH":
+    "模型服务拒绝了访问。请在模型设置中检查 API 密钥和权限。",
+  "conversation.modelError.MODEL_CONNECTION_BALANCE":
+    "模型服务提示余额不足。请查看服务余额，或切换到其他连接。",
+  "conversation.modelError.MODEL_CONNECTION_MODEL":
+    "找不到模型端点。请在模型设置中检查连接地址和模型 ID。",
+  "conversation.modelError.MODEL_CONNECTION_RATE_LIMIT":
+    "模型服务正在限流。请稍后重试。",
+  "conversation.modelError.MODEL_CONNECTION_REQUEST":
+    "模型服务拒绝了请求。请检查模型设置，或切换到 Yomni 引擎后重试。",
+  "conversation.modelError.MODEL_CONNECTION_UNAVAILABLE":
+    "模型请求未能完成。请检查连接后重试。",
   "model.profile": "模型服务",
   "model.model": "模型",
   "model.reasoning": "思考强度",

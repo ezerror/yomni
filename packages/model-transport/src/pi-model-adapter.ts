@@ -334,7 +334,7 @@ export class PiModelAdapter implements ModelAdapter {
         throw new ModelRequestFailedError(
           status !== undefined && status >= 400 ? "rejected" : "unknown",
           detail,
-          { cause: error },
+          { cause: error, httpStatus: status },
         );
       const calls =
         snapshot?.content?.filter((block) => block.type === "toolCall") ?? [];

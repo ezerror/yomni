@@ -204,6 +204,7 @@ export class ConnectionService {
     input: StartRunInput,
     endpointIdentity: string,
     history?: ApiCliRoute["history"],
+    compatibility = false,
   ): Promise<AgentRuntime> {
     if (isRemotePath(input.workspacePath))
       throw new Error("Choose Yomni or Pi for a remote workspace");
@@ -249,6 +250,7 @@ export class ConnectionService {
       },
       {
         baseUrl: lease.baseUrl,
+        compatibility,
         ...(history ? { history } : {}),
         apiKey: lease.apiKey,
         model: lease.model,

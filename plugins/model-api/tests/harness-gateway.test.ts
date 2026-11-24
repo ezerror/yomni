@@ -181,6 +181,7 @@ async function fixture(
   protocol: ModelProtocol,
   modelConfigurations?: ModelProfile["modelConfigurations"],
   respond?: (path: string, body: Wire) => string,
+  status = 200,
 ) {
   const requests: { path: string; headers: Wire; body: Wire }[] = [];
   const server = createServer(async (req, res) => {
@@ -192,7 +193,9 @@ async function fixture(
       body: JSON.parse(Buffer.concat(chunks).toString()),
     });
     res
-      .writeHead(200, { "content-type": "text/event-stream" })
+      .writeHead(status, {
+        "content-type": status === 200 ? "text/event-stream" : "application/json",
+      })
       .end(
         respond?.(req.url!, requests.at(-1)!.body) ??
           providerTurn(protocol, requests.length > 1),
@@ -520,5 +523,28 @@ describe("provider-owned native harness endpoints", () => {
     expect(response.status).toBe(400);
     expect(await response.text()).toContain("web_search");
     expect(f.requests).toHaveLength(0);
+  });
+  it.each([
+    [400, "MODEL_CONNECTION_REQUEST"],
+    [401, "MODEL_CONNECTION_AUTH"],
+    [402, "MODEL_CONNECTION_BALANCE"],
+    [404, "MODEL_CONNECTION_MODEL"],
+    [429, "MODEL_CONNECTION_RATE_LIMIT"],
+    [503, "MODEL_CONNECTION_UNAVAILABLE"],
+  ])("preserves upstream HTTP %i with a safe error and one upstream request", async (status, code) => {
+    const f = await fixture("openai-chat", undefined, () => JSON.stringify({
+      error: { message: "provider diagnostic with private endpoint" },
+    }), status);
+    const lease = await f.lease("openai-responses");
+    const response = await fetch(lease.baseUrl + "/responses", {
+      method: "POST",
+      headers: { authorization: `Bearer ${lease.apiKey}` },
+      body: JSON.stringify({ input: "1+1", stream: true }),
+    });
+    expect(response.status).toBe(status);
+    const body = await response.json();
+    expect(body.error).toMatchObject({ code, message: code });
+    expect(JSON.stringify(body)).not.toContain("private endpoint");
+    expect(f.requests).toHaveLength(1);
   });
 });

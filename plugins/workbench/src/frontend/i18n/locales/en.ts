@@ -727,6 +727,18 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.thinking": "Thinking",
   "conversation.noModel": "Add a model profile in Settings first",
   "conversation.error": "Run failed",
+  "conversation.modelError.MODEL_CONNECTION_AUTH":
+    "The model service denied access. Check the API key and permissions in Models settings.",
+  "conversation.modelError.MODEL_CONNECTION_BALANCE":
+    "The model service reports insufficient balance. Check your provider balance or choose another connection.",
+  "conversation.modelError.MODEL_CONNECTION_MODEL":
+    "The model endpoint was not found. Check the connection URL and model ID in Models settings.",
+  "conversation.modelError.MODEL_CONNECTION_RATE_LIMIT":
+    "The model service is limiting requests. Wait a moment before retrying.",
+  "conversation.modelError.MODEL_CONNECTION_REQUEST":
+    "The model service rejected the request. Check the model settings or retry with the Yomni runtime.",
+  "conversation.modelError.MODEL_CONNECTION_UNAVAILABLE":
+    "The model request could not finish. Check the connection and try again.",
   "model.profile": "Provider",
   "model.model": "Model",
   "model.reasoning": "Reasoning effort",

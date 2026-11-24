@@ -6,6 +6,7 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "../../app/project-scope";
 import { recordWorkbenchTiming } from "../../app/timing";
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
+import { MODEL_CONNECTION_ERRORS } from "@yomni/contracts/model-inference";
 import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
@@ -1069,6 +1070,13 @@ export function ChatWorkspace({
       element.scrollTop = element.scrollHeight;
   }, []);
   const stream = streams[conversation?.id ?? ""] ?? emptyStream;
+  const runError = error || stream.error;
+  const connectionError = MODEL_CONNECTION_ERRORS.find(
+    (code) => runError === code || runError?.endsWith(`: ${code}`),
+  );
+  const displayedRunError = connectionError
+    ? t(`conversation.modelError.${connectionError}`)
+    : runError;
   const running = Boolean(stream.runId);
   const restoredFollowupKey = followupStageKey(references);
   useEffect(() => {
@@ -2391,7 +2399,7 @@ export function ChatWorkspace({
               live={liveMessage}
               stream={stream}
               waiting={stageWaiting || !!interactions.length}
-              error={error || stream.error}
+              error={displayedRunError}
             />,
             stageElement,
           )}
@@ -2519,7 +2527,7 @@ export function ChatWorkspace({
               live={liveMessage}
               stream={stream}
               waiting={stageWaiting}
-              error={error || stream.error}
+              error={displayedRunError}
               contextId={conversation?.id ?? "draft"}
               placement="immersive"
               composerHeight={0}
@@ -2661,9 +2669,9 @@ export function ChatWorkspace({
                     {[...stream.toolProgress.values()].at(-1)}
                   </p>
                 )}
-                {(error || stream.error) && (
+                {displayedRunError && (
                   <p role="alert" className="run-error">
-                    {t("conversation.error")}：{error || stream.error}
+                    {t("conversation.error")}：{displayedRunError}
                   </p>
                 )}
                 {presentation.showMetrics !== false &&

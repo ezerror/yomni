@@ -1,5 +1,8 @@
 import type { ReasoningEffort } from "./model-profiles";
 export {
+  MODEL_CONNECTION_ERRORS,
+  modelConnectionError,
+  type ModelConnectionError,
   ModelLimitError,
   ModelRequestFailedError,
   ModelStreamInterruptedError,

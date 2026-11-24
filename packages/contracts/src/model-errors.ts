@@ -27,20 +27,43 @@ export type ModelInterruptionState =
 
 export class ModelRequestFailedError extends Error {
   readonly protocol = "yomni.model-error.v1";
+  readonly httpStatus?: number;
   static [Symbol.hasInstance](value: unknown): boolean {
     return isModelError(value, "ModelRequestFailedError");
   }
   constructor(
     readonly acceptance: "rejected" | "unknown",
     message: string,
-    options?: ErrorOptions,
+    options?: ErrorOptions & { readonly httpStatus?: number | undefined },
   ) {
     super(
       `MODEL_REQUEST_${acceptance === "rejected" ? "REJECTED" : "ACCEPTANCE_UNKNOWN"}: ${message}`,
       options,
     );
     this.name = "ModelRequestFailedError";
+    if (options?.httpStatus !== undefined) this.httpStatus = options.httpStatus;
   }
+}
+
+export const MODEL_CONNECTION_ERRORS = [
+  "MODEL_CONNECTION_AUTH",
+  "MODEL_CONNECTION_BALANCE",
+  "MODEL_CONNECTION_MODEL",
+  "MODEL_CONNECTION_RATE_LIMIT",
+  "MODEL_CONNECTION_REQUEST",
+  "MODEL_CONNECTION_UNAVAILABLE",
+] as const;
+
+export type ModelConnectionError = (typeof MODEL_CONNECTION_ERRORS)[number];
+
+export function modelConnectionError(status?: number): ModelConnectionError {
+  if (status === 401 || status === 403) return "MODEL_CONNECTION_AUTH";
+  if (status === 402) return "MODEL_CONNECTION_BALANCE";
+  if (status === 404) return "MODEL_CONNECTION_MODEL";
+  if (status === 429) return "MODEL_CONNECTION_RATE_LIMIT";
+  if (status !== undefined && status >= 400 && status < 500 && status !== 408)
+    return "MODEL_CONNECTION_REQUEST";
+  return "MODEL_CONNECTION_UNAVAILABLE";
 }
 
 /** Adapter-reported stream facts. The kernel alone decides whether to recover. */
