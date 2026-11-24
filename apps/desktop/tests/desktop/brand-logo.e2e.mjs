@@ -99,7 +99,7 @@ try {
     await expect(welcome).toBeVisible();
     await expect(icon).toHaveCSS("width", "24px");
     await expect(icon).toHaveCSS("height", "24px");
-    await expect(wordmark).toHaveCSS("width", "70px");
+    await expect(wordmark).toHaveCSS("width", "56px");
     await expect(welcomeWordmark).toHaveCSS("width", "117px");
     await expect(wordmark.locator("path").first()).toHaveAttribute(
       "d",
