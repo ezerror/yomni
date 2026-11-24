@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { access, appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "@playwright/test";
 import { parse, stringify } from "yaml";
@@ -27,7 +27,13 @@ await writeFile(
   'if (process.argv.includes("--version")) { console.log("codex-cli fixture"); process.exit(0); }\n' +
     fixture,
 );
-await writeFile(join(bin, "codex.cmd"), '@"%~dp0\\codex.cjs" %*\r\n');
+const codexShim = join(bin, "codex.cmd");
+const openCodeShim = join(bin, "opencode.cmd");
+const claudeShim = join(bin, "claude.cmd");
+const realCodex = process.env.YOMNI_TEST_REAL_CODEX;
+if (realCodex) await access(realCodex);
+const launchPath = (process.env.PATH ?? process.env.Path ?? "").split(delimiter)
+  .filter((directory) => !realCodex || !/codex|windowsapps/i.test(directory));
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
 config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
 const configFile = join(artifacts, "fixture.yml");
@@ -35,7 +41,7 @@ await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
 const env = {
   ...process.env,
-  PATH: `${bin};${process.env.PATH ?? process.env.Path ?? ""}`,
+  PATH: [bin, ...launchPath].join(delimiter),
   YOMNI_DATA_DIR: profile,
   YOMNI_TEST_DATA: profile,
   YOMNI_DEFAULT_CONFIG: configFile,
@@ -79,7 +85,7 @@ async function openModels(zh) {
     await wide.click();
   }
 }
-async function openEditor(zh, existing = false) {
+async function openEditor(zh, existing = false, provider = /Codex/) {
   const back = page.getByRole("button", {
     name: zh ? "供应商" : "Providers",
     exact: true,
@@ -110,7 +116,7 @@ async function openEditor(zh, existing = false) {
       .click();
     await page
       .locator(".model-provider-grid")
-      .getByRole("button", { name: /Codex/ })
+      .getByRole("button", { name: provider })
       .click();
   }
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -205,6 +211,62 @@ try {
       reasoningEffort: "none",
     },
   });
+  if (realCodex) {
+    await openModels(true);
+    await openEditor(true);
+    await expect(page.locator(".cli-discovery [role=status]")).toContainText("已检测");
+    await page.getByRole("button", { name: "检测本机 CLI", exact: true }).click();
+    await expect(page.locator(".cli-discovery [role=status]")).toContainText("codex-cli");
+    await expect(page.getByRole("textbox", { name: "CLI 程序路径", exact: true }))
+      .toHaveValue(realCodex);
+    await capture("real-codex-path");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator(".composer textarea")).toBeVisible({ timeout: 45000 });
+  }
+  {
+    const { menu, search } = await openComposerModels();
+    await menu.locator('button[data-model-id$="/deepseek-flash"]').click();
+    const engine = menu.getByRole("button", { name: "运行引擎", exact: true });
+    if (realCodex) {
+      const detectedCodex = menu.locator('button[data-model-id$="/default"]')
+        .filter({ hasText: "Codex" });
+      await expect(detectedCodex).toBeVisible({ timeout: 25000 });
+      await capture("real-codex-detected");
+      await engine.click();
+      await expect(page.getByRole("menuitemradio", { name: /Codex/ })).toBeVisible();
+      await capture("real-codex-api-engine");
+      await page.keyboard.press("Escape");
+      report.checks.push("Locally installed Codex is visible with its install directory excluded from the inherited PATH");
+    }
+    const detectedOpenCode = menu.locator('button[data-model-id$="/default"]')
+      .filter({ hasText: "OpenCode" });
+    await expect(detectedOpenCode).toHaveCount(0);
+    await writeFile(join(bin, "acp.cjs"), "process.exit(1)");
+    await writeFile(openCodeShim, '@"%~dp0\\acp.cjs" %*\r\n');
+    await writeFile(claudeShim, '@"%~dp0\\acp.cjs" %*\r\n');
+    await expect(detectedOpenCode).toBeVisible({ timeout: 30000 });
+    await engine.click();
+    await expect(page.getByRole("menuitemradio", { name: /Claude Code/ })).toBeVisible();
+    await capture("automatically-refreshed-cli-engines");
+    await page.keyboard.press("Escape");
+    await search.press("Escape");
+    report.checks.push("An installed ACP and a native API harness appear in the already-open picker without restarting the app");
+  }
+  await writeFile(codexShim, '@"%~dp0\\codex.cjs" %*\r\n');
+  await openModels(true);
+  await openEditor(true, false, /自定义 ACP|Custom ACP/);
+  await page.getByRole("textbox", { name: "CLI 程序路径", exact: true })
+    .fill(join(bin, "missing-acp.cjs"));
+  await expect(page.locator(".cli-discovery [role=status]")).toContainText("未找到");
+  await page.getByRole("textbox", { name: "CLI 程序路径", exact: true })
+    .fill(join(bin, "acp.cjs"));
+  await expect(page.locator(".cli-discovery [role=status]")).toContainText("已检测");
+  await capture("custom-acp-automatic-detection");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  report.checks.push("Custom ACP reports both missing and present executable paths without pressing Detect or running --version");
   await openModels(true);
   await openEditor(true);
   await scan(true);

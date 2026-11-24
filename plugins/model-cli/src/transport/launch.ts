@@ -23,16 +23,19 @@ function file(path: string) {
 }
 /** Codex Desktop installs versioned native binaries outside npm and the usual PATH. */
 function codexDesktopBins(executable: string, env: NodeJS.ProcessEnv) {
-  if (!/^codex(?:\.exe)?$/i.test(executable)) return [];
+  if (process.platform !== "win32" || !/^codex(?:\.exe)?$/i.test(executable))
+    return [];
   const localAppData = env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local");
   const bin = join(localAppData, "OpenAI", "Codex", "bin");
+  const locations = [bin, join(localAppData, "Programs", "OpenAI", "Codex", "bin")];
   try {
-    return readdirSync(bin, { withFileTypes: true })
+    locations.push(...readdirSync(bin, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .map((entry) => join(bin, entry.name));
+      .map((entry) => join(bin, entry.name)));
   } catch {
-    return [];
+    // The installer can expose only an unversioned directory.
   }
+  return locations;
 }
 /** Resolve npm's Windows shims to their Node entrypoint; never concatenate shell commands. */
 export function resolveLaunchCandidates(

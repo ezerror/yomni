@@ -20,6 +20,7 @@ export interface ThreadBinding {
 }
 export interface RuntimePorts {
   apiRoute?: import("./api-harness").ApiCliRoute;
+  useCliDefaultModel?: boolean;
   inspectImage?(bytes: Buffer): Promise<boolean>;
   imageTask?: {
     references: readonly string[];

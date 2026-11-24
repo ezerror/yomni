@@ -128,6 +128,9 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
     let active = true;
     setLoading(true);
     setError("");
+    void services.connections.discover({ version: false }).catch((cause: unknown) =>
+      console.warn("Local CLI detection failed", cause),
+    );
     void Promise.allSettled([
       services.connections.list(),
       services.accounts.list(),

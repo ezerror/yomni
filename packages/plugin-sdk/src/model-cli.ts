@@ -5,6 +5,7 @@ import type {
   AgentConnection,
   AgentConnectionInput,
   AgentModel,
+  CliDiscoveryInput,
   CliInstallation,
   ConnectionAdapterDescriptor,
   ConnectionInspection,
@@ -102,8 +103,8 @@ export class ModelCliClient {
       readonly ConnectionAdapterDescriptor[]
     >;
   }
-  discover(): Promise<readonly CliInstallation[]> {
-    return this.handles.catalog.call("discover", {}, this.scope) as Promise<
+  discover(input: CliDiscoveryInput = {}): Promise<readonly CliInstallation[]> {
+    return this.handles.catalog.call("discover", input, this.scope) as Promise<
       readonly CliInstallation[]
     >;
   }

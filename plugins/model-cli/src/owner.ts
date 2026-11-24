@@ -26,7 +26,7 @@ import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { ConnectionService } from "./connection-service";
 import { ConnectionStore } from "./connection-store";
 import { CliProcessScope } from "./transport/process-scope";
-import { connectionInput, identifier, runInput } from "./schemas";
+import { connectionInput, discoveryInput, identifier, runInput } from "./schemas";
 import type { ApiHarnessId } from "./api-harness";
 import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
 
@@ -45,6 +45,10 @@ export class ModelCliOwner {
   private readonly store: ConnectionStore;
   private readonly connections: ConnectionService;
   private publication: Promise<unknown> = Promise.resolve();
+  private discovery: Promise<void> | undefined;
+  private discoveryTimer?: ReturnType<typeof setInterval>;
+  private discoveryPublicationPending = false;
+  private readonly discoveryListeners = new Set<(value: unknown) => void>();
   constructor(private readonly host: PluginContext) {
     this.store = new ConnectionStore(
       host.storagePath,
@@ -187,7 +191,7 @@ export class ModelCliOwner {
     );
   }
   async publish(): Promise<void> {
-    this.publication = this.publication.then(async () => {
+    const next = this.publication.then(async () => {
       await this.host.services!.registry!.call("publish", {
         id: "connections",
         kind: "cli",
@@ -198,7 +202,42 @@ export class ModelCliOwner {
         },
       });
     });
-    await this.publication;
+    this.publication = next.catch(() => undefined);
+    await next;
+  }
+  startDiscovery(): void {
+    const refresh = () => {
+      void this.refreshDiscovery().catch((error) => {
+        if (!this.host.signal.aborted)
+          console.warn("Local CLI detection failed", error);
+      });
+    };
+    refresh();
+    this.discoveryTimer = setInterval(refresh, 15_000);
+    this.discoveryTimer.unref();
+  }
+  onDiscoveryChanged(emit: (value: unknown) => void): () => void {
+    this.discoveryListeners.add(emit);
+    return () => this.discoveryListeners.delete(emit);
+  }
+  private refreshDiscovery(): Promise<void> {
+    if (this.discovery) return this.discovery;
+    this.discovery = (async () => {
+      if (this.host.signal.aborted) return;
+      const changed = await this.connections.refreshInstallations();
+      this.discoveryPublicationPending ||= changed;
+      if (!this.discoveryPublicationPending || this.host.signal.aborted) return;
+      try {
+        await this.publish();
+        this.discoveryPublicationPending = false;
+      } finally {
+        if (changed && !this.host.signal.aborted)
+          for (const emit of this.discoveryListeners) emit({});
+      }
+    })().finally(() => {
+      this.discovery = undefined;
+    });
+    return this.discovery;
   }
   private async invoke<T>(
     context: ServiceCallContext,
@@ -312,7 +351,11 @@ export class ModelCliOwner {
       this.requireProcess(context);
     return this.invoke(context, async () => {
       if (method === "adapters") return this.connections.adapters();
-      if (method === "discover") return this.connections.discover();
+      if (method === "discover") {
+        const input = discoveryInput.parse(raw);
+        await this.refreshDiscovery();
+        return this.connections.discover(input);
+      }
       if (method === "list") return this.store.list();
       if (method === "profiles") return this.connections.profiles();
       const { id, model } = raw as { id: string; model: string };
@@ -522,6 +565,9 @@ export class ModelCliOwner {
     }
   }
   async close(): Promise<void> {
+    clearInterval(this.discoveryTimer);
+    await this.discovery?.catch(() => undefined);
+    this.discoveryListeners.clear();
     for (const items of this.active.values())
       for (const value of items) value.abort();
     this.connections.close();

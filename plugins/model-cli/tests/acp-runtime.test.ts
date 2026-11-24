@@ -154,6 +154,25 @@ describe("ACP adapter lifecycle", () => {
     expect(saved.map((s) => Boolean(s.pending))).toEqual([true, false]);
     expect(rpc.closed).toBe(true);
   });
+  it("prompts with the CLI default even when the agent has no model selection method", async () => {
+    const rpc = new AcpFixture();
+    const runtime = new AcpRuntime(
+      () => rpc,
+      {
+        useCliDefaultModel: true,
+        load: async () => undefined,
+        save: async () => {},
+        approve: async () => false,
+      },
+      { ...selection, model: "default" },
+    );
+    expect(await collect(runtime)).toContainEqual({ type: "completed" });
+    expect(rpc.calls.map(({ method }) => method)).toEqual([
+      "initialize",
+      "session/new",
+      "session/prompt",
+    ]);
+  });
   it("uses full conversation when the server cannot load sessions", async () => {
     const rpc = new AcpFixture();
     rpc.resume = false;

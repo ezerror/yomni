@@ -1,5 +1,10 @@
 import { z } from "zod";
 export const identifier = z.string().uuid();
+export const discoveryInput = z.object({
+  adapterId: z.string().min(1).max(80).optional(),
+  executable: z.string().trim().min(1).max(4096).optional(),
+  version: z.boolean().optional(),
+}).strict().refine((input) => !input.executable || !!input.adapterId);
 export const connectionInput = z.object({
   id: identifier.optional(),
   name: z.string().trim().min(1).max(80),

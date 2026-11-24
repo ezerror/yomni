@@ -87,6 +87,26 @@ export const activate: PluginModule["activate"] = async (host) => {
   host.lifetime.finalize(flush);
   if (host.catalog) {
     let directoryKey = harnessCatalogKey(host);
+    let cliDiscovery: AbortController | undefined;
+    const observeCliDiscovery = () => {
+      const handle = host.services?.connections;
+      if (!handle || cliDiscovery) return;
+      const controller = new AbortController();
+      cliDiscovery = controller;
+      void (async () => {
+        try {
+          const signal = AbortSignal.any([host.signal, controller.signal]);
+          for await (const _change of handle.subscribe("discoveryChanged", { signal }))
+            owner.changed();
+        } catch (error) {
+          if (!host.signal.aborted && !controller.signal.aborted)
+            console.warn("CLI discovery subscription ended", error);
+        } finally {
+          if (cliDiscovery === controller) cliDiscovery = undefined;
+        }
+      })();
+    };
+    observeCliDiscovery();
     void (async () => {
       try {
         for await (const _revision of host.catalog!.changes(host.signal)) {
@@ -94,7 +114,10 @@ export const activate: PluginModule["activate"] = async (host) => {
           if (next !== directoryKey) {
             directoryKey = next;
             owner.changed();
+            cliDiscovery?.abort();
+            cliDiscovery = undefined;
           }
+          observeCliDiscovery();
         }
       } catch (error) {
         if (!host.signal.aborted)

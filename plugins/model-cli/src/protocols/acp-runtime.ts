@@ -109,7 +109,8 @@ export class AcpRuntime implements AgentRuntime {
       }
       session = { ...session, ...configuration };
       if (!sessionId) throw new Error("ACP did not return a session ID");
-      session = await selectAcpModel(rpc, session, this.selection.model);
+      if (!this.ports.useCliDefaultModel)
+        session = await selectAcpModel(rpc, session, this.selection.model);
       await selectAcpReasoning(rpc, session, this.selection.cliReasoning);
       request.signal.throwIfAborted();
       await this.ports.save(request.sessionId, {

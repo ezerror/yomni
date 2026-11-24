@@ -1,3 +1,6 @@
+import { execFile } from "node:child_process";
+import { delimiter, join } from "node:path";
+import { promisify } from "node:util";
 import type {
   CliInstallation,
   ConnectionAdapterDescriptor,
@@ -5,57 +8,83 @@ import type {
 import { resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
 import { probeCli } from "./transport/probe";
 
-/** No login or model calls. Limit concurrent cold starts on Windows. */
-export async function discoverClis(
+const exec = promisify(execFile);
+
+/** Windows GUI processes can retain an old PATH after an installer updates it. */
+export async function discoveryEnvironment(env = process.env) {
+  if (process.platform !== "win32") return env;
+  const reg = join(env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe");
+  const values = new Map(
+    Object.entries(env).map(([key, value]) => [key.toLowerCase(), value]),
+  );
+  const paths = await Promise.all(
+    [
+      "HKCU\\Environment",
+      "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment",
+    ].map(async (key) => {
+      try {
+        const { stdout } = await exec(reg, ["query", key, "/v", "Path"], {
+          windowsHide: true,
+          timeout: 2_000,
+          env,
+        });
+        const value = stdout.match(
+          /^\s*Path\s+REG_(?:EXPAND_)?SZ\s+([^\r\n]+)/im,
+        )?.[1];
+        return value?.trim().replace(/%([^%]+)%/g, (token, name: string) =>
+          values.get(name.toLowerCase()) ?? token,
+        );
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  const result = { ...env };
+  for (const key of Object.keys(result))
+    if (key.toLowerCase() === "path") delete result[key];
+  result.PATH = [values.get("path"), ...paths].filter(Boolean).join(delimiter);
+  return result;
+}
+
+export function findCli(
+  adapterId: string,
+  command: string,
+  env: NodeJS.ProcessEnv = process.env,
+): CliInstallation {
+  if (command) {
+    for (const candidate of resolveLaunchCandidates(command, env)) {
+      try {
+        const launch = resolveLaunch(candidate, env);
+        return { adapterId, executable: launch.args[0] ?? launch.executable };
+      } catch {
+        // Another candidate may have a supported launcher.
+      }
+    }
+  }
+  return { adapterId, error: "CLI executable not found or unsupported" };
+}
+
+/** Version reporting is optional. A failed probe does not make the binary disappear. */
+export async function withCliVersion(
+  installation: CliInstallation,
+  env: NodeJS.ProcessEnv,
+): Promise<CliInstallation> {
+  if (!installation.executable || installation.version) return installation;
+  try {
+    const result = await probeCli(installation.executable, ["--version"], env);
+    const version = result.stdout.trim().split(/\r?\n/)[0]?.slice(0, 200);
+    if (result.code === 0 && version) return { ...installation, version };
+  } catch {
+    // Some ACP executables only support starting the protocol.
+  }
+  return installation;
+}
+
+export function discoverClis(
   descriptors: readonly ConnectionAdapterDescriptor[],
   env: NodeJS.ProcessEnv = process.env,
-) {
-  const results: CliInstallation[] = [];
-  const pending = descriptors.filter((item) => item.id !== "custom-acp");
-  for (let index = 0; index < pending.length; index += 2) {
-    results.push(
-      ...(await Promise.all(
-        pending.slice(index, index + 2).map(async (descriptor) => {
-          try {
-            const candidates = resolveLaunchCandidates(
-              descriptor.executable,
-              env,
-            );
-            if (!candidates.length)
-              throw new Error(
-                `CLI executable not found: ${descriptor.executable}`,
-              );
-            let lastError: unknown;
-            for (const candidate of candidates.slice(0, 8)) {
-              try {
-                const launch = resolveLaunch(candidate, env);
-                const executable = launch.args[0] ?? launch.executable;
-                const result = await probeCli(executable, ["--version"], env);
-                if (result.code !== 0)
-                  throw new Error("CLI version probe failed");
-                return {
-                  adapterId: descriptor.id,
-                  executable,
-                  version:
-                    result.stdout.trim().split(/\r?\n/)[0]?.slice(0, 200) ?? "",
-                };
-              } catch (error) {
-                lastError = error;
-              }
-            }
-            throw lastError ?? new Error("CLI inspection failed");
-          } catch (error) {
-            return {
-              adapterId: descriptor.id,
-              error:
-                error instanceof Error
-                  ? error.message
-                  : "CLI inspection failed",
-            };
-          }
-        }),
-      )),
-    );
-  }
-  return results;
+): CliInstallation[] {
+  return descriptors
+    .filter((item) => item.executable)
+    .map((item) => findCli(item.id, item.executable, env));
 }

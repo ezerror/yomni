@@ -689,17 +689,17 @@
       "id": "yomni.model-cli",
       "version": "1.0.0",
       "directory": "model-cli",
-      "package": "yomni.model-cli-1.0.0-win32-x64-149-724e95c435ef.yomni.tgz",
+      "package": "yomni.model-cli-1.0.0-win32-x64-149-26c33940522f.yomni.tgz",
       "packageName": "@yomni/plugin-model-cli",
-      "sha256": "c159b2bf71eef5d860ce112588446209ab45b9cfdb3d707a005ef1621e285527",
-      "generation": "724e95c435ef3c3077fff909c7863ee183fbbefdf1c02ebd4cbf713d047fc7a5",
+      "sha256": "2adc73b06d4bb927e1dcefefdcabaec8e61463a42763ba4146cd8d7f9c9d04b7",
+      "generation": "26c33940522f02aeb3ca309b7c06052a69ed013ee52a9b4b5c1bf229a3890c98",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/model-cli",
-        "commit": "f2e20b25af793044af8f0c885bc446a0a62fdc54",
+        "commit": "00081fecb6e07dff700f4017eefcc450779386d7",
         "dirty": true
       }
     },
@@ -722,20 +722,20 @@
       }
     },
     {
+      "sha256": "e0c9716ed5c1333804b294754d7ed756e0af1bdb3950933152e51cd21e3f9f78",
+      "generation": "362c36dd474f7bb58de0a984f5d9715e296e03236751fb785c3e94649cae02fd",
       "id": "yomni.models",
       "version": "1.0.0",
-      "directory": "models",
-      "package": "yomni.models-1.0.0-win32-x64-149-bb0ea846a23f.yomni.tgz",
+      "package": "yomni.models-1.0.0-win32-x64-149-362c36dd474f.yomni.tgz",
       "packageName": "@yomni/plugin-models",
-      "sha256": "bb9f62fde5634204ed8d5d6c3feb3c757df500425725a812018a85d5f92a2225",
-      "generation": "bb0ea846a23fc6cafc236607a3112596d4fe26dacc85a91eba7a7283674c1f8f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "models",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/models",
-        "commit": "73cf831214644c3f4f5bef97eaf0f599ac57a9bd",
+        "commit": "00081fecb6e07dff700f4017eefcc450779386d7",
         "dirty": true
       }
     },

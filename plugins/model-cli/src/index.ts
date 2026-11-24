@@ -19,6 +19,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   host.lifetime.defer(() => owner.close());
   await HandoffFiles.cleanAbandoned(join(host.storagePath, "handoffs"));
   await owner.publish();
+  owner.startDiscovery();
   return {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
@@ -26,6 +27,12 @@ export const activate: PluginModule["activate"] = async (host) => {
       ...apiHarnessServices(host, owner),
       [`${host.pluginId}.catalog`]: {
         ...MODEL_CLI_CATALOG_CONTRACT,
+        events: {
+          discoveryChanged: {
+            requiredPermissions: ["yomni.model-cli.read"],
+            subscribe: (emit) => owner.onDiscoveryChanged(emit),
+          },
+        },
         methods: Object.fromEntries(
           ["adapters", "discover", "list", "profiles", "modelOptions"].map(
             (method) => [

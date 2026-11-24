@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { StdioRpc } from "../src/transport/stdio-rpc";
 import { workspaceUri } from "@yomni/plugin-sdk/workspace-path";
 import { spawnCli, resolveLaunch } from "../src/transport/launch";
-import { discoverClis } from "../src/discovery";
+import { discoverClis, withCliVersion } from "../src/discovery";
 
 it("performs stdio RPC against a real child and rejects disconnected requests", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-rpc-"));
@@ -53,6 +53,13 @@ it("finds Codex Desktop's versioned binary outside PATH", async () => {
     expect(
       resolveLaunch("codex", { PATH: "", LOCALAPPDATA: root }).executable,
     ).toBe(executable);
+    const programs = join(root, "Programs", "OpenAI", "Codex", "bin");
+    await mkdir(programs, { recursive: true });
+    const installed = join(programs, "codex.exe");
+    await writeFile(installed, "");
+    expect(
+      resolveLaunch("codex", { PATH: "", LOCALAPPDATA: root }).executable,
+    ).toBe(installed);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -70,12 +77,14 @@ it("scans past a broken wrapper to a working CLI", async () => {
       '@"node" "%dp0%\\entry.js" %*',
     );
     await writeFile(join(working, "entry.js"), 'console.log("fixture 1.2.3")');
-    const result = await discoverClis(
-      [{ id: "fixture", executable: "fixture" } as never],
-      { PATH: `${broken};${working}`, LOCALAPPDATA: root, APPDATA: root },
+    const env = { PATH: `${broken};${working}`, LOCALAPPDATA: root, APPDATA: root };
+    const [installation] = discoverClis(
+      [{ id: "fixture", executable: "fixture" } as never], env,
     );
-    expect(result[0]?.executable).toBe(join(working, "entry.js"));
-    expect(result[0]?.version).toBe("fixture 1.2.3");
+    expect(installation?.executable).toBe(join(working, "entry.js"));
+    expect((await withCliVersion(installation!, env)).version).toBe("fixture 1.2.3");
+    await writeFile(join(working, "entry.js"), "process.exit(1)");
+    expect(await withCliVersion(installation!, env)).toEqual(installation);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

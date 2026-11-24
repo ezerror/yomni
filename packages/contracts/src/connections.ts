@@ -39,7 +39,7 @@ export interface ConnectionInspection {
   models: readonly AgentModel[];
 }
 export interface ConnectionsApi {
-  discover(): Promise<readonly CliInstallation[]>;
+  discover(input?: CliDiscoveryInput): Promise<readonly CliInstallation[]>;
   adapters(): Promise<readonly ConnectionAdapterDescriptor[]>;
   list(): Promise<readonly AgentConnection[]>;
   save(input: AgentConnectionInput): Promise<AgentConnection>;
@@ -49,6 +49,11 @@ export interface ConnectionsApi {
   logout(id: string): Promise<void>;
   cancelLogin(id: string): Promise<void>;
   remove(id: string): Promise<void>;
+}
+export interface CliDiscoveryInput {
+  adapterId?: string | undefined;
+  executable?: string | undefined;
+  version?: boolean | undefined;
 }
 export interface CliInstallation {
   adapterId: string;

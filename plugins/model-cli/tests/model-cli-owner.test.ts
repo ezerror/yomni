@@ -41,7 +41,6 @@ import type {
 import { activate } from "../src/index";
 import pkg from "../package.json";
 import manifest from "../yomni-manifest.json";
-import * as discovery from "../src/discovery";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -441,21 +440,14 @@ describe("native CLI owner", () => {
     const installation = {
       adapterId: "codex",
       executable: connection.executable,
-      version: "fixture",
     };
-    const discover = vi
-      .spyOn(discovery, "discoverClis")
-      .mockResolvedValue([installation]);
-    try {
-      await expect(settings.discover()).resolves.toEqual([installation]);
-      await expect(settings.inspect(connection.id)).resolves.toMatchObject({
-        connected: true,
-        models: [expect.objectContaining({ id: "fixture" })],
-      });
-      expect(await f.logs()).not.toHaveLength(0);
-    } finally {
-      discover.mockRestore();
-    }
+    await expect(settings.discover({ ...installation, version: false }))
+      .resolves.toEqual([installation]);
+    await expect(settings.inspect(connection.id)).resolves.toMatchObject({
+      connected: true,
+      models: [expect.objectContaining({ id: "fixture" })],
+    });
+    expect(await f.logs()).not.toHaveLength(0);
   });
   it("does not select native execution for a model-only caller without process permission", async () => {
     const f = await fixture(undefined, { spawn: false });

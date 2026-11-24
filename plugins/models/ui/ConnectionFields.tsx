@@ -107,15 +107,16 @@ export function ConnectionFields({
           onCheckedChange={(enabled) => setForm({ ...form, enabled })}
         />
       </div>
-      {form.adapterId !== "custom-acp" && (
-        <CliDiscovery
-          adapterId={form.adapterId}
-          onFound={(executable) => {
-            setForm({ ...form, executable });
-            onIdentityChange();
-          }}
-        />
-      )}
+      <CliDiscovery
+        adapterId={form.adapterId}
+        executable={form.executable}
+        presetExecutable={descriptor?.executable}
+        onFound={(executable) => {
+          if (form.executable === executable) return;
+          setForm({ ...form, executable });
+          onIdentityChange();
+        }}
+      />
     </div>
   );
 }

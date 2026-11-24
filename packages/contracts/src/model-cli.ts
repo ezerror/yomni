@@ -4,6 +4,7 @@ export type {
   AgentConnection,
   AgentConnectionInput,
   AgentModel,
+  CliDiscoveryInput,
   CliInstallation,
   ConnectionAdapterDescriptor,
   ConnectionInspection,
