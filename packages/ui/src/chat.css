@@ -89,6 +89,19 @@
   align-items: flex-start;
 }
 
+.yomni-overflow-action-bar[data-empty],
+.yomni-chat-composer-accessory-dock:has(> .yomni-overflow-action-bar[data-empty]) {
+  display: none;
+}
+
+.yomni-action-bar-layout-dialog .yomni-overflow-action-editor {
+  padding-block: 4px;
+}
+
+.yomni-action-bar-layout-dialog .yomni-overflow-action-name {
+  max-inline-size: none;
+}
+
 .yomni-overflow-action-bar[data-stacked] .yomni-overflow-action-row {
   flex-direction: column;
   align-items: stretch;

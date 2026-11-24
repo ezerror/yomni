@@ -14,6 +14,7 @@ import {
   PromptInputSubmit,
   ComposerModeMenuItem,
   ComposerModeChip,
+  useActionBarLayoutMenu,
 } from "@yomni/ui/chat";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -25,6 +26,7 @@ import {
   Brain,
   Gauge,
   Plus,
+  SlidersHorizontal,
   Target,
 } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
@@ -222,6 +224,7 @@ export function ChatComposer({
     slashMatch?.[1] ?? null,
   );
   const pluginModes = usePluginComposerModes();
+  const inputLayout = useActionBarLayoutMenu();
   const activePluginMode = pluginModes.modes.find((mode) => mode.enabled);
   const changePluginMode = async (id: string, enabled: boolean) => {
     try {
@@ -1432,6 +1435,21 @@ export function ChatComposer({
                   }}
                 />
               ))}
+              {inputLayout.hasGroups && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (utilityMenu.current) {
+                      utilityMenu.current.open = false;
+                      utilityMenu.current.querySelector("summary")?.focus();
+                    }
+                    inputLayout.open();
+                  }}
+                >
+                  <SlidersHorizontal size={15} />
+                  <span>{t("actionBar.editInput", "Edit input area")}</span>
+                </button>
+              )}
             </div>
           </details>
           {toolbarContext}

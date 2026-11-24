@@ -36,6 +36,7 @@ export function PluginBeforeComposerSlot() {
         stackLimit={2}
         placement="above-end"
         preferenceKey="yomni.slot-layout.composer-before-input.v1"
+        editorGroup={{ title: inlineLabels.edit, order: 0 }}
         items={render(inline)}
       />
       <OverflowActionBar
@@ -44,6 +45,7 @@ export function PluginBeforeComposerSlot() {
         widthBudget={280}
         placement="above-end"
         preferenceKey="yomni.slot-layout.composer-floating.v1"
+        editorGroup={{ title: floatingLabels.edit, order: 1 }}
         items={render(floating)}
       />
     </div>

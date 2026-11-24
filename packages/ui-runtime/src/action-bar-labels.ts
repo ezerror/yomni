@@ -10,11 +10,11 @@ type ActionBarArea = "footer" | "header" | "composer" | "voice" | "inline" | "fl
 const messages: Record<ActionBarArea, readonly [string, string, string, string]> = {
   footer: ["actionBar.more", "More actions", "actionBar.editFooter", "Edit sidebar footer"],
   header: ["actionBar.moreHeader", "More conversation actions", "actionBar.editHeader", "Edit conversation toolbar"],
-  composer: ["actionBar.moreComposer", "More input controls", "actionBar.editComposer", "Edit input controls"],
-  voice: ["actionBar.moreVoice", "More voice controls", "actionBar.editVoice", "Edit voice controls"],
-  inline: ["actionBar.moreInline", "More input cards", "actionBar.editInline", "Edit input cards"],
-  floating: ["actionBar.moreFloating", "More floating controls", "actionBar.editFloating", "Edit floating controls"],
-  dock: ["actionBar.moreDock", "More dock controls", "actionBar.editDock", "Edit input dock"],
+  composer: ["actionBar.moreComposer", "More input controls", "actionBar.groupControls", "Controls"],
+  voice: ["actionBar.moreVoice", "More voice controls", "actionBar.groupVoice", "Voice"],
+  inline: ["actionBar.moreInline", "More input cards", "actionBar.groupInline", "Cards"],
+  floating: ["actionBar.moreFloating", "More floating controls", "actionBar.groupFloating", "Floating"],
+  dock: ["actionBar.moreDock", "More dock controls", "actionBar.groupDock", "Dock"],
   welcome: ["actionBar.moreWelcome", "More choices", "", ""],
 };
 

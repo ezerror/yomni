@@ -32,11 +32,13 @@ export function PluginComposerSlot({
     const element = accessories.current;
     const workspace = element?.closest<HTMLElement>(".workspace");
     if (!element || !workspace) return;
-    const measure = () =>
+    const measure = () => {
+      const width = element.getBoundingClientRect().width;
       workspace.style.setProperty(
         "--chat-accessory-reserve",
-        `${Math.ceil(element.getBoundingClientRect().width + 12) * 2}px`,
+        `${width ? Math.ceil(width + 12) * 2 : 0}px`,
       );
+    };
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     measure();
@@ -51,6 +53,7 @@ export function PluginComposerSlot({
       <OverflowActionBar
         labels={labels}
         preferenceKey="yomni.slot-layout.composer-controls.v1"
+        editorGroup={{ title: labels.edit, order: 2 }}
         placement="above-end"
         widthBudget={100}
         items={items.map((item) => ({
@@ -98,6 +101,7 @@ export function PluginComposerActionsSlot({
         widthBudget={100}
         expandedItemId={expanded}
         preferenceKey="yomni.slot-layout.composer-voice.v1"
+        editorGroup={{ title: labels.edit, order: 3 }}
         items={items.map((item) => ({
           id: item.id,
           label: names.get(item.owner),
@@ -128,6 +132,7 @@ export function PluginComposerDockSlot() {
         labels={labels}
         placement="above-end"
         preferenceKey="yomni.slot-layout.composer-dock.v1"
+        editorGroup={{ title: labels.edit, order: 4 }}
         items={items.map((item) => ({
           id: item.id,
           label: names.get(item.owner),

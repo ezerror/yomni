@@ -362,6 +362,7 @@ export function ChatComposerAccessoryDock({
   );
 }
 export { OverflowActionBar } from "./overflow-action-bar.js";
+export { ActionBarLayoutProvider, useActionBarLayoutMenu } from "./action-bar-layout.js";
 export type { OverflowActionBarLabels } from "./overflow-action-bar.js";
 export { ContributionDisclosure } from "./contribution-disclosure.js";
 

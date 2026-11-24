@@ -8,7 +8,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { placeActionBarItems } from "./action-bar-placement.js";
-import { ArrowDown, ArrowUp, Ellipsis, GripVertical } from "./icons.js";
+import { ActionBarEditor, useActionBarLayoutStore, type ActionBarPlacement } from "./action-bar-layout.js";
+import { Ellipsis } from "./icons.js";
 import { PopoverMorph } from "./popover-morph.js";
 import { Button, IconButton } from "./primitives.js";
 
@@ -22,7 +23,7 @@ export interface OverflowActionBarItem {
 
 interface Preference {
   id: string;
-  placement: "auto" | "pinned" | "hidden";
+  placement: ActionBarPlacement;
 }
 
 export interface OverflowActionBarLabels {
@@ -80,6 +81,7 @@ export function OverflowActionBar({
   orientation = "horizontal",
   placement,
   preferenceKey,
+  editorGroup,
   widthBudget,
   stackLimit,
   expandedItemId,
@@ -90,6 +92,8 @@ export function OverflowActionBar({
   orientation?: "horizontal" | "vertical";
   placement?: "above-end" | "right-end" | undefined;
   preferenceKey?: string | undefined;
+  /** Participate in the surrounding dialog instead of exposing a local editor. */
+  editorGroup?: { title: string; order: number } | undefined;
   widthBudget?: number | undefined;
   /** Number of block contributions to keep inline before opening the popup. */
   stackLimit?: number | undefined;
@@ -104,7 +108,7 @@ export function OverflowActionBar({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [overflowHost, setOverflowHost] = useState<HTMLDivElement | null>(null);
-  const [dragged, setDragged] = useState<string>();
+  const layout = useActionBarLayoutStore();
   const bar = useRef<HTMLDivElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const parking = useRef<HTMLDivElement>(null);
@@ -115,13 +119,15 @@ export function OverflowActionBar({
   const popupId = useId();
   const vertical = orientation === "vertical";
   const stacked = stackLimit !== undefined;
-  const editable = !!preferenceKey;
+  const combined = !!layout && !!editorGroup && !!preferenceKey;
+  const editable = !!preferenceKey && !combined;
   const byId = new Map(items.map((item) => [item.id, item]));
   const saved = new Map(preferences.map((item) => [item.id, item.placement]));
   const order = [...new Set([...saved.keys(), ...byId.keys()])];
   const ordered = order.flatMap((id) => byId.get(id) ?? []);
   const available = ordered.filter((item) => saved.get(item.id) !== "hidden");
   const expanded = available.find((item) => item.id === expandedItemId);
+  const groupKey = combined && items.length && !expanded ? preferenceKey : undefined;
   const overflow = available.filter((item) => visible && !visible.has(item.id));
   const showMore = items.length > 0 && (editable || overflow.length > 0);
 
@@ -185,7 +191,7 @@ export function OverflowActionBar({
         next = new Set([...filled.slice(0, stackLimit), ...empty].map((item) => item.id));
       } else {
         const total = candidates.reduce((sum, item) => sum + item.size + 4, 0);
-        const naturalSize = editable || open ? total + 28 : Math.max(0, total - 4);
+        const naturalSize = editable ? total + 28 : Math.max(0, total - 4);
         const limit = vertical ? 124 : widthBudget;
         if (limit !== undefined) {
           container.style.setProperty(
@@ -203,7 +209,7 @@ export function OverflowActionBar({
           Math.floor(size),
           4,
           28,
-          editable || open,
+          editable,
         );
       }
       setVisible((previous) =>
@@ -223,6 +229,10 @@ export function OverflowActionBar({
     measure();
     return () => observer?.disconnect();
   });
+
+  useLayoutEffect(() => {
+    if (open && !editable && overflow.length === 0) setOpen(false);
+  }, [open, editable, overflow.length]);
 
   useLayoutEffect(() => {
     if (expanded) {
@@ -267,6 +277,33 @@ export function OverflowActionBar({
       .map((button) => button.getAttribute("aria-label") ?? button.textContent?.trim())
       .filter(Boolean)
       .join(" · ") || item.label || `${labels.unnamed} ${index + 1}`;
+  const renderEditor = () => (
+    <ActionBarEditor
+      items={ordered.map((item, index) => ({
+        id: item.id,
+        label: itemName(item, index),
+        placement: saved.get(item.id) ?? "auto",
+      }))}
+      labels={labels}
+      onMove={move}
+      onPlacement={setPlacement}
+    />
+  );
+
+  useLayoutEffect(() => {
+    if (layout && groupKey) return () => layout.remove(groupKey);
+  }, [layout, groupKey]);
+
+  useLayoutEffect(() => {
+    if (!layout || !groupKey || !editorGroup) return;
+    layout.publish({
+      key: groupKey,
+      title: editorGroup.title,
+      order: editorGroup.order,
+      render: renderEditor,
+      reset: () => save([]),
+    });
+  });
 
   if (!items.length) return null;
   return (
@@ -275,6 +312,7 @@ export function OverflowActionBar({
       data-orientation={orientation}
       data-stacked={stacked || undefined}
       data-expanded-item={!!expanded || undefined}
+      data-empty={(combined && available.length === 0) || undefined}
       ref={bar}
       onPointerDownCapture={(event) => {
         if (!bar.current?.contains(event.target as Node)) ownEvents.current.add(event.nativeEvent);
@@ -324,38 +362,7 @@ export function OverflowActionBar({
           {!editing && <div className="yomni-overflow-action-list" ref={setOverflowHost} />}
           {editable && !editing && <Button size="small" variant="ghost" onClick={() => setEditing(true)}>{labels.edit}</Button>}
           {editing && <>
-            <div className="yomni-overflow-action-editor">
-              {ordered.map((item, index) => (
-                <div
-                  key={item.id}
-                  className="yomni-overflow-action-edit-row"
-                  data-dragging={dragged === item.id || undefined}
-                  onDragOver={(event) => { if (dragged) event.preventDefault(); }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    if (dragged) move(dragged, item.id);
-                    setDragged(undefined);
-                  }}
-                >
-                  <span
-                    className="yomni-overflow-action-grip"
-                    draggable
-                    onDragStart={(event) => {
-                      event.dataTransfer.setData("text/plain", item.id);
-                      event.dataTransfer.effectAllowed = "move";
-                      setDragged(item.id);
-                    }}
-                    onDragEnd={() => setDragged(undefined)}
-                    aria-hidden="true"
-                  ><GripVertical size={14} /></span>
-                  <span className="yomni-overflow-action-name">{itemName(item, index)}</span>
-                  <IconButton variant="ghost" size="icon" aria-label={labels.up} title={labels.up} disabled={index === 0} onClick={() => move(item.id, ordered[index - 1]!.id)}><ArrowUp size={14} /></IconButton>
-                  <IconButton variant="ghost" size="icon" aria-label={labels.down} title={labels.down} disabled={index === ordered.length - 1} onClick={() => move(item.id, ordered[index + 1]!.id)}><ArrowDown size={14} /></IconButton>
-                  <Button variant="ghost" size="small" aria-pressed={saved.get(item.id) === "pinned"} onClick={() => setPlacement(item.id, saved.get(item.id) === "pinned" ? "auto" : "pinned")}>{labels.pinned}</Button>
-                  <Button variant="ghost" size="small" aria-pressed={saved.get(item.id) === "hidden"} onClick={() => setPlacement(item.id, saved.get(item.id) === "hidden" ? "auto" : "hidden")}>{labels.hidden}</Button>
-                </div>
-              ))}
-            </div>
+            {renderEditor()}
             <div className="yomni-overflow-action-editor-footer">
               <Button variant="ghost" size="small" onClick={() => save([])}>{labels.reset}</Button>
               <Button variant="primary" size="small" onClick={() => close(false)}>{labels.done}</Button>
