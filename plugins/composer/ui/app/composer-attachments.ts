@@ -28,18 +28,22 @@ export function mountComposerAttachments(controller: ComposerDraftController, pl
               ...current,
               attachments: current.attachments.filter(
                 (file) =>
-                  file.browserAnnotation?.id !== value.removeAnnotationId,
+                  file.browserAnnotation?.id !== value.removeAnnotationId &&
+                  file.codeReviewAnnotation?.id !== value.removeAnnotationId,
               ),
             });
           } else if ("attachment" in value) {
             const attachment = value.attachment;
             const index = current.attachments.findIndex(
               (file) =>
-                file.id === attachment.id ||
-                (attachment.browserAnnotation &&
-                  file.browserAnnotation?.id ===
-                    attachment.browserAnnotation.id),
+                value.replaceAttachmentId
+                  ? file.id === value.replaceAttachmentId &&
+                    file.codeReviewAnnotation?.id === attachment.codeReviewAnnotation?.id
+                  : file.id === attachment.id ||
+                    (attachment.browserAnnotation &&
+                      file.browserAnnotation?.id === attachment.browserAnnotation.id),
             );
+            if (value.replaceAttachmentId && index < 0) return;
             accepted = updateComposerDraft(key, {
               ...current,
               attachments:

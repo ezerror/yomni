@@ -5,9 +5,10 @@ import type {
   ToolImage,
 } from "./domain";
 import type { RunAttachmentPort } from "./run-attachment-port";
+import { formatCodeReviewAnnotation } from "@yomni/contracts/attachments";
 
 /** Read only host-persisted metadata; renderer attachment objects are not authoritative. */
-export async function withBrowserAnnotationContext(
+export async function withAnnotationContext(
   request: ModelRequest,
   attachments: Pick<RunAttachmentPort, "resolve">,
 ): Promise<ModelRequest> {
@@ -32,8 +33,10 @@ export async function withBrowserAnnotationContext(
       if (message.role !== "user") return message;
       const context =
         message.attachments?.flatMap((file) => {
-          const annotation = persisted.get(file.id)?.browserAnnotation;
-          return annotation?.context ? [annotation.context] : [];
+          const saved = persisted.get(file.id);
+          if (saved?.codeReviewAnnotation)
+            return [formatCodeReviewAnnotation(saved.codeReviewAnnotation)];
+          return saved?.browserAnnotation?.context ? [saved.browserAnnotation.context] : [];
         }) ?? [];
       return context.length
         ? {
@@ -63,7 +66,7 @@ export function withUserImages(
   return {
     async *stream(request: ModelRequest) {
       const enriched = attachments.resolve
-        ? await withBrowserAnnotationContext(request, {
+        ? await withAnnotationContext(request, {
             resolve: attachments.resolve.bind(attachments),
           })
         : request;

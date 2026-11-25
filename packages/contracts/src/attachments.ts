@@ -1,4 +1,4 @@
-import type { Attachment, AttachmentExtraction, ToolImage } from "./session";
+import type { Attachment, AttachmentExtraction, CodeReviewAnnotation, ToolImage } from "./session";
 import type { BrowserAnnotationMetadata } from "./web-preview";
 export type { Attachment, AttachmentExtraction, ToolImage } from "./session";
 
@@ -33,6 +33,20 @@ export interface AttachmentUpload {
   readonly previewText?: string | undefined;
   readonly mimeType?: string | undefined;
   readonly browserAnnotation?: BrowserAnnotationMetadata | undefined;
+  readonly codeReviewAnnotation?: CodeReviewAnnotation | undefined;
+}
+
+export function formatCodeReviewAnnotation(annotation: CodeReviewAnnotation): string {
+  const { path, side, startLine, endLine, comment, excerpt } = annotation;
+  return [
+    "Code review feedback",
+    `File: ${path}`,
+    `Diff side: ${side === "before" ? "before change" : "after change"}`,
+    `Lines: ${startLine === endLine ? startLine : `${startLine}–${endLine}`}`,
+    `User comment: ${comment}`,
+    "Code as shown during review:",
+    excerpt,
+  ].join("\n");
 }
 export interface AttachmentMaterialScope {
   readonly owner: string;

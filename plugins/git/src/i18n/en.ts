@@ -1,4 +1,11 @@
 export const en = {
+  "review.annotation.add": "Add code annotation",
+  "review.annotation.feedback": "Add feedback…",
+  "review.annotation.cancel": "Cancel",
+  "review.annotation.save": "Save annotation",
+  "review.annotation.edit": "Edit annotation",
+  "review.annotation.remove": "Remove annotation",
+  "review.annotation.failed": "Could not update the draft. Check that the conversation is open and try again.",
   "review.error.gitDiscovery":
     "Git ranges could not be loaded. Refresh to retry.",
   "review.summary.label": "Files changed this turn",

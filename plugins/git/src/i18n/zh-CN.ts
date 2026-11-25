@@ -1,5 +1,12 @@
 import type { ReviewMessages } from "./index";
 export const zhCN: ReviewMessages = {
+  "review.annotation.add": "添加代码批注",
+  "review.annotation.feedback": "添加反馈…",
+  "review.annotation.cancel": "取消",
+  "review.annotation.save": "保存批注",
+  "review.annotation.edit": "编辑批注",
+  "review.annotation.remove": "移除批注",
+  "review.annotation.failed": "草稿更新失败。请确认会话仍打开，然后重试。",
   "review.error.gitDiscovery": "未能加载 Git 范围，请刷新重试。",
   "review.summary.label": "本轮文件变更",
   "review.summary.single": "已编辑 $",

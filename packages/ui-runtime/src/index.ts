@@ -5,6 +5,7 @@ export * from "./features/plugin-ui/browser-panel-layout";
 export * from "./features/plugin-ui/catalog-refresh";
 export * from "./features/plugin-ui/composer-slot";
 export * from "./features/plugin-ui/ComposerEnvironment";
+export * from "./features/plugin-ui/CodeReviewAnnotations";
 export * from "./features/plugin-ui/EmbeddedStage";
 export * from "./features/plugin-ui/frontend-layout";
 export * from "./features/plugin-ui/host-panel-menu";

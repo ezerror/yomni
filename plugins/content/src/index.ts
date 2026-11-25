@@ -19,7 +19,7 @@ import {
 import { AttachmentService } from "./attachment-service";
 import { AttachmentTextClient } from "./attachment-text-client";
 import { AttachmentReader } from "./attachment-reader";
-import { annotationSchema } from "./attachment-schema";
+import { annotationSchema, codeReviewAnnotationSchema } from "./attachment-schema";
 
 const id = z.string().uuid();
 const target = z.object({ id }).strict();
@@ -31,6 +31,7 @@ const file = z
     previewText: z.string().max(120).optional(),
     mimeType: z.string().max(200).optional(),
     browserAnnotation: annotationSchema.optional(),
+    codeReviewAnnotation: codeReviewAnnotationSchema.optional(),
   })
   .strict();
 const materialScope = z
@@ -175,6 +176,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 | import("@yomni/contracts").BrowserAnnotationMetadata
                 | undefined,
               value.mimeType,
+              value.codeReviewAnnotation,
             );
           }),
           uploadMany: write(async (input) =>

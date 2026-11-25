@@ -25,7 +25,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { ChatMessage } from "@yomni/contracts";
 import { formatTokens } from "./RunStatistics";
-import { AttachmentThumbnail } from "@yomni/ui-runtime";
+import { AttachmentThumbnail, CodeReviewAnnotations } from "@yomni/ui-runtime";
 import { AttachmentImagePreview } from "@yomni/ui-runtime";
 import { SubagentReport } from "./SubagentReport";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
@@ -114,9 +114,10 @@ export const MessageView = memo(function MessageView({
     >
       <ChatAttachments
         items={(message.attachments ?? []).filter(
-          (file) => !file.mimeType.startsWith("image/"),
+          (file) => !file.mimeType.startsWith("image/") && !file.codeReviewAnnotation,
         )}
       />
+      <CodeReviewAnnotations files={message.attachments ?? []} locale={i18n.language} />
       {(message.attachments ?? []).some((file) =>
         file.mimeType.startsWith("image/"),
       ) && (

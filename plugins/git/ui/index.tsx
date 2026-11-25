@@ -12,7 +12,7 @@ import React, {
   type ButtonHTMLAttributes,
 } from "react";
 import { RetainedReview } from "./RetainedReview";
-import { ReviewDiff } from "./diff/ReviewDiff";
+import { ReviewDiff, type AnnotationTarget } from "./diff/ReviewDiff";
 import { Tooltip } from "@yomni/ui/tooltip";
 import "@yomni/ui/tooltip.css";
 import {
@@ -49,6 +49,7 @@ import { NavigationResize } from "./NavigationResize";
 import { RenderedPreview, supportsPreview } from "./RenderedPreview";
 import { ReviewNavigation } from "./ReviewNavigation";
 import { useReviewController } from "./use-review-controller";
+import { useReviewAnnotations } from "./use-review-annotations";
 
 type FileChange = RunChangedFile & {
   before?: string;
@@ -79,6 +80,7 @@ type Data = {
   reviewScope: string;
   gitError?: boolean;
   navigation?: { path: string };
+  annotation?: AnnotationTarget;
   runId?: string;
   scope?: { kind: string; ref?: string };
   git?: {
@@ -163,9 +165,11 @@ export default function App({
   );
   const [local, setLocal] = useState<Data>();
   const data = local ?? (snapshot.view.data as Data | undefined);
+  const draftAnnotations = useReviewAnnotations((snapshot.view.data as Data | undefined)?.reviewScope);
   const reviewRunId =
     data?.runId || (snapshot.view.data as Data | undefined)?.runId;
   const [canOpenFile, setCanOpenFile] = useState(false);
+  const [canAnnotate, setCanAnnotate] = useState(false);
   useEffect(() => {
     let alive = true;
     let sequence = 0;
@@ -176,11 +180,13 @@ export default function App({
       // effect has queued resume; inactive panels must not query capabilities.
       await Promise.resolve();
       if (!alive || current !== sequence) return;
-      try {
-        const value = await yomni.command.isAvailable("yomni.files.open");
-        if (alive && current === sequence) setCanOpenFile(value);
-      } catch {
-        if (alive && current === sequence) setCanOpenFile(false);
+      const [file, annotation] = await Promise.all([
+        yomni.command.isAvailable("yomni.files.open").catch(() => false),
+        yomni.services?.call<boolean>("reviewAnnotations", "available", {}).catch(() => false),
+      ]);
+      if (alive && current === sequence) {
+        setCanOpenFile(file);
+        setCanAnnotate(annotation === true);
       }
     };
     void refresh();
@@ -1020,8 +1026,17 @@ export default function App({
                             split={fileSplit(file)}
                             dark={snapshot.theme?.mode === "dark"}
                             words={words}
-                            full={full}
+                            full={full || (!!data?.annotation && data.navigation?.path === file.path)}
                             whitespace={whitespace}
+                            review={data?.scope?.kind === "turn" && data.runId ? {
+                              enabled: panelActive && draftAnnotations.ready && canAnnotate,
+                              files: draftAnnotations.files.filter(({ codeReviewAnnotation }) =>
+                                codeReviewAnnotation && codeReviewAnnotation.runId === data.runId && codeReviewAnnotation.path === file.path),
+                              target: data.navigation?.path === file.path ? data.annotation : undefined,
+                              t,
+                              save: (input) => yomni.services.call("reviewAnnotations", "save", { ...input, runId: data.runId, path: file.path }),
+                              remove: (id) => yomni.services.call("reviewAnnotations", "remove", { id }),
+                            } : undefined}
                           />
                         )}
                       </>

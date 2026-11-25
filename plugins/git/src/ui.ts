@@ -53,6 +53,7 @@ export function registerReviewPanel(
             preview?: boolean;
             runId?: string;
             path?: string;
+            annotation?: import("./review-annotations").AnnotationSelection & { id: string; edit?: boolean };
           })
         : undefined;
       const data =
@@ -66,6 +67,7 @@ export function registerReviewPanel(
         children: [],
         data: {
           ...data,
+          ...(resource?.path && resource.annotation ? { annotation: resource.annotation } : {}),
           reviewScope: JSON.stringify([
             execution.context.projectId,
             execution.context.sessionId,

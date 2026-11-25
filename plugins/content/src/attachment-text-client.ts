@@ -2,7 +2,7 @@ import { Worker } from "node:worker_threads";
 import { z } from "zod";
 import type { Attachment, AttachmentExtraction } from "@yomni/contracts";
 import { attachmentTextRevision } from "./attachment-text";
-import { annotationSchema } from "./attachment-schema";
+import { annotationSchema, codeReviewAnnotationSchema } from "./attachment-schema";
 
 const resultSchema = z
   .object({
@@ -14,6 +14,7 @@ const resultSchema = z
         size: z.number().int().nonnegative(),
         previewText: z.string().max(120).optional(),
         browserAnnotation: annotationSchema.optional(),
+        codeReviewAnnotation: codeReviewAnnotationSchema.optional(),
       })
       .strict(),
     revision: z.string().regex(/^[0-9a-f]{64}$/),
@@ -105,7 +106,7 @@ export class AttachmentTextClient {
           )
             throw new Error("Attachment extraction source mismatch");
           const { pages, ...result } = reply.result;
-          const { previewText, browserAnnotation, ...attachment } =
+          const { previewText, browserAnnotation, codeReviewAnnotation, ...attachment } =
             result.attachment;
           finish(undefined, {
             ...result,
@@ -118,6 +119,7 @@ export class AttachmentTextClient {
                       browserAnnotation as import("@yomni/contracts").BrowserAnnotationMetadata,
                   }
                 : {}),
+              ...(codeReviewAnnotation ? { codeReviewAnnotation } : {}),
             },
             ...(pages !== undefined ? { pages } : {}),
           });

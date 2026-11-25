@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -202,6 +203,76 @@ describe("direct image input", () => {
       await expect(attachments.read(file.id)).rejects.toThrow(
         "图片不能作为文本附件读取",
       );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("sends the persisted old-side code review annotation with the visible user instruction", async () => {
+    const root = await mkdtemp(join(tmpdir(), "yomni-code-review-input-"));
+    try {
+      const attachments = await createAttachmentClient(root);
+      const annotation = {
+        id: randomUUID(),
+        panelId: "yomni.git.panel",
+        runId: "reviewed-turn",
+        path: "src/validate.ts",
+        side: "before" as const,
+        startLine: 7,
+        endLine: 8,
+        comment: "Keep both checks.",
+        excerpt: "7  checkOwner();\n8  checkScope();",
+      };
+      const [file] = await attachments.uploadMany([
+        {
+          name: "code-review.txt",
+          bytes: new TextEncoder().encode(annotation.comment),
+          codeReviewAnnotation: annotation,
+        },
+      ]);
+      const message = {
+        ...user,
+        content: "Please address my feedback.",
+        attachments: [
+          {
+            ...file!,
+            codeReviewAnnotation: {
+              ...annotation,
+              comment: "untrusted UI value",
+            },
+          },
+        ],
+      };
+      let received: ModelRequest | undefined;
+      const wrapped = withUserImages(
+        {
+          async *stream(request) {
+            received = request;
+            yield { type: "completed" };
+          },
+        },
+        attachments,
+      );
+      for await (const _ of wrapped.stream({
+        messages: [message],
+      } as ModelRequest)) {
+        /* Consume the model request. */
+      }
+      expect(received?.messages[0]?.content).toContain(
+        "Please address my feedback.",
+      );
+      expect(received?.messages[0]?.content).toContain(
+        "Diff side: before change\nLines: 7–8",
+      );
+      expect(received?.messages[0]?.content).toContain(annotation.excerpt);
+      expect(received?.messages[0]?.content).toContain("Keep both checks.");
+      expect(received?.messages[0]?.content).not.toContain(
+        "untrusted UI value",
+      );
+      expect(message.content).toBe("Please address my feedback.");
+      expect(
+        (await attachments.resolve([file!.id]))[0]?.codeReviewAnnotation,
+      ).toEqual(annotation);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

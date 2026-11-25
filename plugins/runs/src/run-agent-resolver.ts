@@ -11,7 +11,7 @@ import type { RunToolExecutors as ToolExecutor } from "./run-tool-executors";
 import { resolveModelBudget } from "@yomni/model-catalog";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import {
-  withBrowserAnnotationContext,
+  withAnnotationContext,
   withUserImages,
 } from "./user-image-adapter";
 import type { ModelProfileService } from "./model-profile-service";
@@ -156,7 +156,7 @@ export class RunAgentResolver {
           return {
             async *run(request) {
               yield* runtime.run(
-                await withBrowserAnnotationContext(request, { resolve }),
+                await withAnnotationContext(request, { resolve }),
               );
             },
           };

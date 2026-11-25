@@ -25,6 +25,18 @@ export const annotationSchema = z
     ...value,
     ...(selector === undefined ? {} : { selector }),
   }));
+export const codeReviewAnnotationSchema = z.object({
+  id: z.string().uuid(),
+  panelId: z.string().min(1).max(200),
+  runId: z.string().min(1).max(200),
+  path: z.string().min(1).max(2000),
+  side: z.enum(["before", "after"]),
+  startLine: z.number().int().positive(),
+  endLine: z.number().int().positive(),
+  comment: z.string().min(1).max(4000),
+  excerpt: z.string().max(8000),
+}).strict().refine((value) => value.startLine <= value.endLine);
+
 export const attachmentSchema = z
   .object({
     id: z.string().uuid(),
@@ -33,5 +45,6 @@ export const attachmentSchema = z
     size: z.number().int().nonnegative(),
     previewText: z.string().max(120).optional(),
     browserAnnotation: annotationSchema.optional(),
+    codeReviewAnnotation: codeReviewAnnotationSchema.optional(),
   })
   .strict();

@@ -5,6 +5,7 @@ import type {
   Attachment,
   AttachmentExtraction,
   BrowserAnnotationMetadata,
+  CodeReviewAnnotation,
   ToolImage,
 } from "@yomni/contracts";
 import {
@@ -14,7 +15,7 @@ import {
 import { readJson, writeJson } from "./atomic-json";
 import { readExactFile } from "./read-exact-file";
 import { detectAttachmentMime } from "./attachment-format";
-import { type AttachmentTextPage } from "@yomni/contracts/attachments";
+import type { AttachmentTextPage, AttachmentUpload } from "@yomni/contracts/attachments";
 import { attachmentSchema } from "./attachment-schema";
 
 export type AttachmentExtractor = (
@@ -40,13 +41,7 @@ export class AttachmentService {
     ) => Promise<AttachmentExtraction> = extractAttachmentText,
   ) {}
   async uploadMany(
-    files: readonly {
-      name: string;
-      bytes: Uint8Array;
-      mimeType?: string | undefined;
-      previewText?: string | undefined;
-      browserAnnotation?: BrowserAnnotationMetadata | undefined;
-    }[],
+    files: readonly AttachmentUpload[],
   ): Promise<Attachment[]> {
     return this.collectBatch(files, (file) =>
       this.upload(
@@ -55,6 +50,7 @@ export class AttachmentService {
         file.previewText,
         file.browserAnnotation,
         file.mimeType,
+        file.codeReviewAnnotation,
       ),
     );
   }
@@ -171,6 +167,7 @@ export class AttachmentService {
     previewText?: string,
     browserAnnotation?: BrowserAnnotationMetadata,
     mimeType?: string,
+    codeReviewAnnotation?: CodeReviewAnnotation,
   ): Promise<Attachment> {
     if (!name || name.length > 255 || /[\\/\x00-\x1f]/.test(name))
       throw new Error("Invalid attachment filename");
@@ -180,6 +177,7 @@ export class AttachmentService {
       size: bytes.byteLength,
       ...(previewText ? { previewText: previewText.trim().slice(0, 120) } : {}),
       ...(browserAnnotation ? { browserAnnotation } : {}),
+      ...(codeReviewAnnotation ? { codeReviewAnnotation } : {}),
       mimeType: await detectAttachmentMime(name, bytes, mimeType),
     };
     const directory = join(this.root, attachment.id);
@@ -223,6 +221,7 @@ export class AttachmentService {
         original.previewText,
         original.browserAnnotation,
         original.mimeType,
+        original.codeReviewAnnotation,
       );
     } finally {
       await file.close();

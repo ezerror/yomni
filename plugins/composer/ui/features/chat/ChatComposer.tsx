@@ -1,4 +1,5 @@
 import { useComposerServices } from "../../services";
+import { CodeReviewAnnotations } from "@yomni/ui-runtime";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { domainProjectId } from "../../app/project-scope";
 import { useStableEvent } from "./useStableEvent";
@@ -729,10 +730,16 @@ export function ChatComposer({
           zh={i18n.language.startsWith("zh")}
           onError={onAttachmentError}
         />
-        {attachments.some((file) => !file.browserAnnotation) && (
+        <CodeReviewAnnotations
+          files={attachments}
+          locale={i18n.language}
+          disabled={pending || uploading || commandBusy}
+          onRemove={(id) => onAttachments?.(attachments.filter((file) => file.id !== id))}
+        />
+        {attachments.some((file) => !file.browserAnnotation && !file.codeReviewAnnotation) && (
           <div className="attachment-list">
             {attachments
-              .filter((file) => !file.browserAnnotation)
+              .filter((file) => !file.browserAnnotation && !file.codeReviewAnnotation)
               .map((file) => {
                 const pasted =
                   file.name.startsWith("pasted-text-") &&

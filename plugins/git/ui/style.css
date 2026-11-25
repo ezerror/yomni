@@ -665,3 +665,65 @@ button svg {
   padding: 12px;
   color: var(--review-muted);
 }
+
+.review-annotation-card {
+  width: min(480px, 100%);
+  padding: 6px 8px;
+  color: var(--yomni-ink);
+  background: var(--yomni-card);
+  border: 1px solid var(--yomni-line);
+  border-radius: 6px;
+  font: 12px var(--yomni-font-ui, system-ui);
+}
+
+.review-annotation-card form textarea {
+  width: 100%;
+  min-height: 54px;
+  padding: 5px 7px;
+  color: inherit;
+  background: var(--yomni-control);
+  border: 1px solid var(--yomni-line);
+  border-radius: 5px;
+  outline: none;
+  font: inherit;
+  resize: vertical;
+}
+
+.review-annotation-card .yomni-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.review-annotation-card button {
+  min-height: 24px;
+  padding-inline: 6px;
+}
+
+.review-annotation-actions,
+.review-annotation-saved {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.review-annotation-actions {
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.review-annotation-saved p,
+.review-annotation-error {
+  flex: 1;
+  min-width: 0;
+  margin: 3px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-annotation-error {
+  color: var(--yomni-danger-ink, var(--yomni-ink));
+}

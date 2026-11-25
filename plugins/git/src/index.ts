@@ -11,6 +11,7 @@ import { registerReviewPanel } from "./ui";
 import { withCommands as executeWithCommands } from "./adapters/host";
 import { repository } from "./git-backend";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { ReviewAnnotations } from "./review-annotations";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 const activateContributions: PluginModule<DomainPluginContext>["activate"] =
@@ -18,6 +19,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     workspaceServices(host);
     const changes = new WorkspaceChangeReview(host.storagePath);
     const commands = new ReviewCommands(changes);
+    const annotations = new ReviewAnnotations(host, changes);
     const plugin = definePlugin<DomainPluginContext>((yomni) => {
       for (const definition of manifest.declarations.provides.commands) {
         yomni.command.register({
@@ -60,12 +62,12 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             if (definition.id === "yomni.git.review.preview")
               return commands.preview(input as ReviewInput, execution);
             if (definition.id === "yomni.git.review.open") {
-              const { runId } = input as ReviewInput;
+              const { runId, path } = input as ReviewInput;
               if (!runId || !host.panels)
                 throw new Error("Review navigation unavailable");
               await host.panels.open(
                 "yomni.git.panel",
-                undefined,
+                JSON.stringify({ runId, ...(path ? { path } : {}) }),
                 execution.context,
               );
               return { opened: true };
@@ -82,6 +84,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     });
     return {
       ...(await plugin.activate(host)),
+      services: { "yomni.git.review-annotations": annotations.service() },
       async sessionDeleted(event, signal) {
         await changes.deleteSession(event.sessionId, signal);
         host.invalidateUi?.(event.sessionId);

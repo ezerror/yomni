@@ -32,7 +32,10 @@ export function TurnChangesCard({
           ...(path ? { path } : {}),
         },
         () =>
-          api.command.execute("yomni.git.review.open", { runId: summary.runId }),
+          api.command.execute("yomni.git.review.open", {
+            runId: summary.runId,
+            ...(path ? { path } : {}),
+          }),
       );
     } catch {
       await api.toast

@@ -21,6 +21,7 @@
     "@yomni/plugin-build": "0.1.0",
     "@yomni/plugin-sdk": "0.1.0",
     "@yomni/ui": "0.1.0",
+    "@yomni/ui-runtime": "0.1.0",
     "@pierre/diffs": "1.5.2",
     "@pierre/theme": "2.0.0",
     "@pierre/theming": "1.0.1",

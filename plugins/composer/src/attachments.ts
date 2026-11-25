@@ -14,7 +14,10 @@ import {
 } from "@yomni/contracts/composer-attachments";
 
 const input = z.union([
-  z.object({ attachmentId: z.string().uuid() }).strict(),
+  z.object({
+    attachmentId: z.string().uuid(),
+    replaceAttachmentId: z.string().uuid().optional(),
+  }).strict(),
   z.object({ removeAnnotationId: z.string().uuid() }).strict(),
 ]);
 const scope = (context: ServiceCallContext): ServiceCallScope => ({
@@ -40,7 +43,7 @@ export function composerAttachments(host: PluginContext): PluginService {
             );
           let change: Pick<ComposerAttachmentDraft, "projectId" | "sessionId"> &
             (
-              | { attachment: import("@yomni/contracts").Attachment }
+              | { attachment: import("@yomni/contracts").Attachment; replaceAttachmentId?: string }
               | { removeAnnotationId: string }
             );
           if ("attachmentId" in value) {
@@ -53,7 +56,10 @@ export function composerAttachments(host: PluginContext): PluginService {
               { catalog },
               scope(context),
             ).get(value.attachmentId);
-            change = { attachment };
+            change = {
+              attachment,
+              ...(value.replaceAttachmentId ? { replaceAttachmentId: value.replaceAttachmentId } : {}),
+            };
           } else change = value;
           const payload: ComposerAttachmentDraft = {
             ...change,

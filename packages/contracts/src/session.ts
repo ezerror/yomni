@@ -37,12 +37,25 @@ export interface ToolImage {
 }
 export interface Attachment {
   readonly browserAnnotation?: import("./web-preview").BrowserAnnotationMetadata;
+  readonly codeReviewAnnotation?: CodeReviewAnnotation;
   readonly id: string;
   readonly name: string;
   readonly mimeType: string;
   readonly size: number;
   /** Short display-only excerpt for text pasted into the composer. */
   readonly previewText?: string;
+}
+
+export interface CodeReviewAnnotation {
+  readonly id: string;
+  readonly panelId: string;
+  readonly runId: string;
+  readonly path: string;
+  readonly side: "before" | "after";
+  readonly startLine: number;
+  readonly endLine: number;
+  readonly comment: string;
+  readonly excerpt: string;
 }
 
 /** Host-derived text; never a model summary or an execution instruction. */

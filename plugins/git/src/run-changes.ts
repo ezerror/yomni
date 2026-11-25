@@ -487,7 +487,7 @@ export class WorkspaceChangeReview {
       ...(review.incomplete ? { incomplete: true } : {}),
     };
   }
-  async load(context: ToolContext, runId: string): Promise<ChangeReview> {
+  async load(context: Pick<ToolContext, "projectId" | "sessionId">, runId: string): Promise<ChangeReview> {
     const active = this.active.get(context.sessionId);
     if (active?.runId === runId && active.projectId === context.projectId)
       return structuredClone(active);

@@ -1478,13 +1478,14 @@ export function ChatWorkspace({
     setPending(true);
     setError("");
     const sendingAttachments = override === undefined ? attachments : [];
-    if (
-      !content.trim() &&
-      sendingAttachments.some((file) => file.browserAnnotation)
-    )
-      content = i18n.language.startsWith("zh")
-        ? "请查看网页批注。"
-        : "Please review the browser annotations.";
+    if (!content.trim()) {
+      const browser = sendingAttachments.some((file) => file.browserAnnotation);
+      const code = sendingAttachments.some((file) => file.codeReviewAnnotation);
+      const zh = i18n.language.startsWith("zh");
+      if (code && browser) content = zh ? "请处理附带的批注。" : "Please address the attached feedback.";
+      else if (code) content = zh ? "请处理代码批注。" : "Please address the code review comments.";
+      else if (browser) content = zh ? "请查看网页批注。" : "Please review the browser annotations.";
+    }
     if (!draft && !workbenchView && !running)
       setSubmission({
         sessionId: conversation?.id,

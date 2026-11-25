@@ -1,9 +1,57 @@
-import React, { useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { File, FileDiff, type FileDiffOptions } from "@pierre/diffs/react";
+import type { DiffLineAnnotation, SelectedLineRange } from "@pierre/diffs";
+import type { Attachment } from "@yomni/contracts";
 import { pierreThemeStyles, pierreThemeVariables } from "@yomni/ui/files";
 import { createReviewDiff, type ReviewDiffFile } from "./diff-model";
 import { getFiletypeFromFileName } from "@pierre/diffs";
 import { bundledLanguages } from "./shiki-runtime";
+import type {
+  AnnotationSelection,
+  SaveAnnotation,
+} from "../../src/review-annotations";
+import type { Translate } from "../../src/i18n";
+import { ReviewAnnotationCard } from "./ReviewAnnotationCard";
+
+export type AnnotationTarget = AnnotationSelection & {
+  id: string;
+  edit?: boolean;
+};
+type CommentFile = Attachment & {
+  codeReviewAnnotation: NonNullable<Attachment["codeReviewAnnotation"]>;
+};
+type Row = {
+  selection: AnnotationSelection;
+  file?: CommentFile;
+  editing?: boolean;
+  focus?: boolean;
+};
+const pierreSide = (side: AnnotationSelection["side"]) =>
+  side === "before" ? "deletions" : "additions";
+const annotationStyles = `${pierreThemeStyles}
+:host, [data-diff] {
+  --diffs-selection-base: color-mix(in srgb, var(--yomni-ink) 42%, var(--yomni-control));
+}
+[data-utility-button] {
+  background: var(--yomni-control);
+  color: var(--yomni-ink);
+  border: 1px solid var(--yomni-line);
+}
+[data-utility-button]:hover {
+  background: var(--yomni-soft);
+}
+`;
+
+function toSelection(
+  range: SelectedLineRange,
+): AnnotationSelection | undefined {
+  if (!range.side || (range.endSide && range.side !== range.endSide)) return;
+  return {
+    side: range.side === "deletions" ? "before" : "after",
+    startLine: Math.min(range.start, range.end),
+    endLine: Math.max(range.start, range.end),
+  };
+}
 
 /** Converts review snapshots to the renderer's file inputs; no data fetching here. */
 export const ReviewDiff = React.memo(function ReviewDiff({
@@ -14,6 +62,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
   full,
   whitespace,
   label,
+  review,
 }: {
   file: ReviewDiffFile;
   split: boolean;
@@ -22,7 +71,37 @@ export const ReviewDiff = React.memo(function ReviewDiff({
   full: boolean;
   whitespace: boolean;
   label: string;
+  review?:
+    | {
+        enabled: boolean;
+        files: readonly Attachment[];
+        target?: AnnotationTarget | undefined;
+        t: Translate;
+        save(input: Omit<SaveAnnotation, "runId" | "path">): Promise<unknown>;
+        remove(id: string): Promise<unknown>;
+      }
+    | undefined;
 }) {
+  const [editing, setEditing] = useState<Row>();
+  const target = review?.target;
+  const notes = (review?.files ?? []).filter(
+    (item): item is CommentFile => !!item.codeReviewAnnotation,
+  );
+  const focused = notes.find(
+    (item) => item.codeReviewAnnotation.id === target?.id,
+  );
+  const editable = review?.enabled === true;
+  const showTarget = !!target;
+  const addLabel = review?.t("review.annotation.add");
+  useEffect(() => {
+    if (!target?.edit || !focused || !editable) return;
+    setEditing({ selection: focused.codeReviewAnnotation, file: focused });
+  }, [target, focused, editable]);
+  const start = useCallback((range: SelectedLineRange) => {
+    const selection = toSelection(range);
+    if (!selection) return;
+    setEditing((current) => current ?? { selection });
+  }, []);
   const fileDiff = useMemo(() => {
     if (file.unavailable === "complex") return undefined;
     const language = getFiletypeFromFileName(file.path);
@@ -40,7 +119,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
     file.unavailable,
     whitespace,
   ]);
-  const options = useMemo<FileDiffOptions<undefined, undefined>>(
+  const options = useMemo<FileDiffOptions<Row[], undefined>>(
     () => ({
       theme: { light: "pierre-light", dark: "pierre-dark" },
       themeType: dark ? "dark" : "light",
@@ -52,17 +131,113 @@ export const ReviewDiff = React.memo(function ReviewDiff({
       hunkSeparators: "simple",
       overflow: "scroll",
       preferredHighlighter: "shiki-js",
-      unsafeCSS: pierreThemeStyles,
+      unsafeCSS: editable || showTarget ? annotationStyles : pierreThemeStyles,
+      ...(editable
+        ? {
+            enableGutterUtility: true,
+            enableLineSelection: true,
+            lineHoverHighlight: "both",
+            onGutterUtilityClick: start,
+            onPostRender: (element) => {
+              if (addLabel)
+                element.shadowRoot
+                  ?.querySelector("[data-utility-button]")
+                  ?.setAttribute("aria-label", addLabel);
+            },
+            onLineSelectionEnd: (range) => {
+              if (range && range.start !== range.end) start(range);
+            },
+          }
+        : {}),
     }),
-    [split, dark, words, full],
+    [split, dark, words, full, editable, showTarget, addLabel, start],
   );
+  const rows = new Map<string, DiffLineAnnotation<Row[]>>();
+  const addRow = (row: Row) => {
+    const side = pierreSide(row.selection.side);
+    const lineNumber = row.selection.endLine;
+    const key = `${side}:${lineNumber}`;
+    const existing = rows.get(key);
+    if (existing) existing.metadata.push(row);
+    else rows.set(key, { side, lineNumber, metadata: [row] });
+  };
+  for (const note of notes) {
+    if (note.id !== editing?.file?.id || !editable)
+      addRow({
+        selection: note.codeReviewAnnotation,
+        file: note,
+        focus: note === focused,
+      });
+  }
+  if (target && !focused) addRow({ selection: target, focus: true });
+  if (editing && editable) addRow({ ...editing, editing: true });
+  const highlighted = editing?.selection ?? target;
   return (
     <div className="review-diff" data-status={file.status} aria-label={label}>
       {fileDiff ? (
-        <FileDiff
+        <FileDiff<Row[]>
           key={`${full}:${words}:${whitespace}`}
           fileDiff={fileDiff}
           options={options}
+          lineAnnotations={[...rows.values()]}
+          selectedLines={
+            highlighted
+              ? {
+                  start: highlighted.startLine,
+                  end: highlighted.endLine,
+                  side: pierreSide(highlighted.side),
+                }
+              : null
+          }
+          renderAnnotation={
+            review
+              ? ({ metadata }) =>
+                  metadata.map((row) => {
+                    const saved = row.file;
+                    const comment = saved?.codeReviewAnnotation;
+                    return (
+                      <ReviewAnnotationCard
+                        key={`${row.editing ? "edit" : "view"}:${saved?.id ?? row.selection.endLine}`}
+                        t={review.t}
+                        focus={row.focus}
+                        comment={comment?.comment ?? ""}
+                        edit={
+                          editable && saved ? () => setEditing(row) : undefined
+                        }
+                        remove={
+                          editable && comment
+                            ? () => review.remove(comment.id)
+                            : undefined
+                        }
+                        cancel={() => setEditing(undefined)}
+                        save={
+                          row.editing
+                            ? async (body) => {
+                                const { side, startLine, endLine } =
+                                  row.selection;
+                                await review.save({
+                                  side,
+                                  startLine,
+                                  endLine,
+                                  comment: body,
+                                  ...(comment && saved
+                                    ? {
+                                        replacement: {
+                                          id: comment.id,
+                                          attachmentId: saved.id,
+                                        },
+                                      }
+                                    : {}),
+                                });
+                                setEditing(undefined);
+                              }
+                            : undefined
+                        }
+                      />
+                    );
+                  })
+              : undefined
+          }
           style={
             {
               ...pierreThemeVariables,
@@ -82,7 +257,10 @@ export const ReviewDiff = React.memo(function ReviewDiff({
           ).map((contents, index) => (
             <File
               key={index}
-              style={{ ...pierreThemeVariables, background: "var(--yomni-page)" }}
+              style={{
+                ...pierreThemeVariables,
+                background: "var(--yomni-page)",
+              }}
               file={{ name: file.path, contents, lang: "text" }}
               options={{
                 theme: options.theme,

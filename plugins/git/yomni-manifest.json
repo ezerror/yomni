@@ -6,6 +6,8 @@
   ],
   "permissions": [
     "yomni.runs.observe",
+    "yomni.fs.write",
+    "yomni.composer.write",
     "yomni.agent-support.manage"
   ],
   "author": "Yomni",
@@ -26,6 +28,34 @@
     "services"
   ],
   "consumes": {
+    "reviewAnnotations": {
+      "contract": "yomni.git.review-annotations",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentUploads": {
+      "contract": "yomni.attachments.uploads",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentContent": {
+      "contract": "yomni.attachments.content",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "composerAttachments": {
+      "contract": "yomni.composer.attachments",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "fileChanges": {
       "contract": "yomni.filesystem.changes",
       "apiVersion": 1,
@@ -642,6 +672,10 @@
     }
   },
   "provides": {
+    "yomni.git.review-annotations": {
+      "contract": "yomni.git.review-annotations",
+      "apiVersion": 1
+    },
     "yomni.git.agent-support.changes": {
       "contract": "yomni.agent-support.change-provider",
       "apiVersion": 1
@@ -652,6 +686,8 @@
     }
   },
   "optionalPermissions": [
+    "yomni.fs.write",
+    "yomni.composer.write",
     "yomni.agent-support.manage"
   ]
 }
