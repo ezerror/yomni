@@ -7,13 +7,59 @@ import { MenuSurface } from "@yomni/ui/menu";
 import { PopoverMorph } from "@yomni/ui/popover-morph";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { Settings } from "@yomni/ui/icons";
+import { OverflowActionBar } from "@yomni/ui/chat";
 import type { PluginUiDescriptor, PluginUiView } from "@yomni/contracts";
+import { useActionBarLabels, useSlotOwnerNames } from "../../action-bar-labels";
 import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
+import { ComposerContribution } from "./ComposerContribution";
 import { PluginView } from "./PluginView";
 import {
   environmentRefreshKey,
   loadEnvironmentViews,
 } from "./composer-environment";
+
+const environmentSlot = "yomni.app-conversations.composer-environment";
+
+/** Trusted controls in the environment bar operate on the current conversation. */
+export function ComposerSessionEnvironment({
+  projectId,
+  sessionId,
+}: {
+  projectId: string;
+  sessionId: string;
+}) {
+  const { i18n } = useTranslation();
+  const labels = useActionBarLabels("environment");
+  const items = useMountedUiSlot(environmentSlot, { projectId, sessionId })
+    .filter((item) => item.hostRenderer);
+  const names = useSlotOwnerNames(items, projectId, sessionId);
+  const errorMessage = i18n.language.startsWith("zh")
+    ? "无法加载环境控件，请检查插件状态后重试"
+    : "Could not load the environment control. Check the plugin and retry.";
+  return (
+    <OverflowActionBar
+      className="composer-environment-bar"
+      placement="above-end"
+      widthBudget={320}
+      preferenceKey="yomni.slot-layout.composer-environment.v1"
+      editorGroup={{ title: labels.edit, order: 5 }}
+      labels={labels}
+      items={items.map((item) => ({
+        id: item.id,
+        label: names.get(item.owner),
+        children: (
+          <ComposerContribution
+            key={`${projectId}:${sessionId}:${item.id}`}
+            item={item}
+            className="composer-environment-control"
+            sessionId={sessionId}
+            errorMessage={errorMessage}
+          />
+        ),
+      }))}
+    />
+  );
+}
 
 /** Generic project environment controls. Repository policy lives in plugins. */
 export function ComposerEnvironment({
@@ -28,11 +74,11 @@ export function ComposerEnvironment({
   const platform = useApplicationPlatform();
   const { i18n } = useTranslation();
   const { revisions, resolveProjectId } = usePluginUi();
-  const descriptors = useMountedUiSlot("yomni.app-conversations.composer-environment", {
+  const descriptors = useMountedUiSlot(environmentSlot, {
     projectId,
     sessionId,
     active: !sessionId,
-  });
+  }).filter((item) => !item.hostRenderer);
   const [items, setItems] = useState<readonly PluginUiDescriptor[]>([]);
   const [open, setOpen] = useState(false);
   const [views, setViews] = useState<Record<string, PluginUiView>>({});

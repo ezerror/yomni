@@ -5,7 +5,7 @@ import type { OverflowActionBarLabels } from "@yomni/ui/chat";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-type ActionBarArea = "footer" | "header" | "composer" | "voice" | "inline" | "floating" | "dock" | "welcome";
+type ActionBarArea = "footer" | "header" | "composer" | "voice" | "inline" | "floating" | "dock" | "environment" | "welcome";
 
 const messages: Record<ActionBarArea, readonly [string, string, string, string]> = {
   footer: ["actionBar.more", "More actions", "actionBar.editFooter", "Edit sidebar footer"],
@@ -15,6 +15,7 @@ const messages: Record<ActionBarArea, readonly [string, string, string, string]>
   inline: ["actionBar.moreInline", "More input cards", "actionBar.groupInline", "Cards"],
   floating: ["actionBar.moreFloating", "More floating controls", "actionBar.groupFloating", "Floating"],
   dock: ["actionBar.moreDock", "More dock controls", "actionBar.groupDock", "Dock"],
+  environment: ["actionBar.moreEnvironment", "More environment controls", "actionBar.groupEnvironment", "Environment"],
   welcome: ["actionBar.moreWelcome", "More choices", "", ""],
 };
 

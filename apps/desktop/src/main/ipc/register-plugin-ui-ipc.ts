@@ -120,6 +120,7 @@ export function registerPluginUiIpc(
         "yomni.ui.workbench",
         "yomni.tool.result",
         "yomni.tool.approval",
+        "yomni.composer.environment",
         "yomni.conversation.before-composer",
         "yomni.conversation.header",
       ].includes(descriptor.slot) ||

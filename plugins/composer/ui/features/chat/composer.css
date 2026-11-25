@@ -958,17 +958,51 @@
   min-width: 0;
 }
 
-.composer-with-accessory:has(> .composer-project-bar) {
+.composer-with-accessory:has(
+  > .composer-project-bar > .composer-project-bar-context,
+  > .composer-project-bar .yomni-overflow-action-row .composer-environment-control,
+  > .composer-project-bar .yomni-overflow-action-more:not([hidden])
+) {
   --composer-context-surface: color-mix(
     in srgb,
     var(--yomni-page) 60%,
     var(--yomni-soft)
   );
+
+  & > .composer-project-bar {
+    display: flex;
+  }
+  & .plugin-before-composer:has(
+    > .yomni-overflow-action-bar:not([data-empty])
+      :is(
+        .yomni-overflow-action-row > .yomni-overflow-action:not(:empty),
+        .yomni-overflow-action-more:not([hidden])
+      )
+  ) {
+    border-inline: 1px solid var(--yomni-line);
+    padding: 2px 8px 6px;
+    background: var(--composer-context-surface);
+  }
+  & .plugin-before-composer-inline-item {
+    margin-bottom: 0;
+  }
+  & .plugin-before-composer-floating-row {
+    margin-block: 4px 0;
+  }
+  & .composer-stack > .composer {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-color: var(--yomni-line);
+  }
+  & .composer :is(textarea, .composer-rich-input) {
+    min-height: 48px;
+  }
 }
 
 .composer-project-bar {
-  display: flex;
+  display: none;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 0;
   padding: 4px 8px;
@@ -977,46 +1011,17 @@
   border-radius: 12px 12px 0 0;
   background: var(--composer-context-surface);
 }
-
-.composer-with-accessory:has(> .composer-project-bar)
-  .plugin-before-composer:has(
-    > .yomni-overflow-action-bar:not([data-empty])
-      :is(
-        .yomni-overflow-action-row > .yomni-overflow-action:not(:empty),
-        .yomni-overflow-action-more:not([hidden])
-      )
-  ) {
-  border-inline: 1px solid var(--yomni-line);
-  padding: 2px 8px 6px;
-  background: var(--composer-context-surface);
-}
-
-.composer-with-accessory:has(> .composer-project-bar)
-  .plugin-before-composer-inline-item {
-  margin-bottom: 0;
-}
-
-.composer-with-accessory:has(> .composer-project-bar)
-  .plugin-before-composer-floating-row {
-  margin-block: 4px 0;
-}
-.composer-with-accessory:has(> .composer-project-bar)
-  .composer-stack
-  > .composer {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-  border-color: var(--yomni-line);
-}
-.composer-with-accessory:has(> .composer-project-bar)
-  .composer
-  :is(textarea, .composer-rich-input) {
-  min-height: 48px;
+.composer-project-bar > .composer-environment-bar {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
 }
 .composer-project-bar-context {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
   min-width: 0;
 }
 .composer-project-bar .composer-project-picker {

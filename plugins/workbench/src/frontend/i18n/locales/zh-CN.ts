@@ -41,6 +41,8 @@ export const zhCN = {
   "actionBar.groupFloating": "浮动",
   "actionBar.moreDock": "更多停靠控件",
   "actionBar.groupDock": "下栏",
+  "actionBar.moreEnvironment": "更多环境控件",
+  "actionBar.groupEnvironment": "环境",
   "actionBar.editInput": "编辑输入区",
   "actionBar.resetGroup": "恢复本组默认",
   "actionBar.moreWelcome": "更多选项",

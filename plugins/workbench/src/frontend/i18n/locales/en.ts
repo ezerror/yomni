@@ -45,6 +45,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "actionBar.groupFloating": "Floating",
   "actionBar.moreDock": "More dock controls",
   "actionBar.groupDock": "Dock",
+  "actionBar.moreEnvironment": "More environment controls",
+  "actionBar.groupEnvironment": "Environment",
   "actionBar.editInput": "Edit input area",
   "actionBar.resetGroup": "Restore group defaults",
   "actionBar.moreWelcome": "More choices",

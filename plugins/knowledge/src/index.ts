@@ -839,7 +839,6 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         {
           id: "yomni.knowledge.conversation-selection",
           hostRenderer: "knowledge-presentation",
-          beforeComposerLayout: "floating",
           requiredPermissions: [],
           actions: ["choose"],
           async render(_request, context) {

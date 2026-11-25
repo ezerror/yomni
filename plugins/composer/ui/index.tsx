@@ -3,8 +3,6 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 import { useApplicationServices, observeServiceEvents } from "@yomni/plugin-sdk/application-clients";
 import { getComposerDraftController, publishComposerDraftController, type ChatComposerProps, type ComposerDraftController } from "@yomni/plugin-sdk/composer-ui";
 import { PluginBeforeComposerSlot } from "@yomni/ui-runtime";
-import { ActionBarLayoutProvider } from "@yomni/ui/chat";
-import { useTranslation } from "react-i18next";
 import { createComposerDraftStore } from "./app/composer-draft-store";
 import { mountComposerAttachments } from "./app/composer-attachments";
 import { mountComposerDraftEdits } from "./app/composer-draft-edits";
@@ -14,7 +12,6 @@ import "./features/chat/composer.css";
 
 /** One data-owning controller is shared by this window/account's mounted input views. */
 export default function ComposerView(props: ChatComposerProps) {
-  const { t } = useTranslation();
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
   const accountKey = props.accountKey ?? "";
@@ -50,17 +47,11 @@ export default function ComposerView(props: ChatComposerProps) {
   }, [controller, services]);
   const pending = props.pending || !controller || controller.signal.aborted;
   return (
-    <ActionBarLayoutProvider
-      labels={{
-        title: t("actionBar.editInput", "Edit input area"),
-        resetGroup: t("actionBar.resetGroup", "Restore group defaults"),
-        done: t("actionBar.done", "Done"),
-      }}
-    >
+    <>
       <PluginComposerSlot selection={props.selection} disabled={props.running || pending} />
       {props.showPluginSurfaces !== false && <PluginBeforeComposerSlot />}
       <ChatComposer {...props} pending={pending} />
       {props.showPluginSurfaces !== false && <PluginComposerDockSlot />}
-    </ActionBarLayoutProvider>
+    </>
   );
 }

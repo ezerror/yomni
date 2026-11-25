@@ -233,6 +233,7 @@
 .activity-bar {
   flex: 0 0 52px;
   box-sizing: border-box;
+  min-width: 0;
   padding: 8px;
 }
 .activity-bar button {

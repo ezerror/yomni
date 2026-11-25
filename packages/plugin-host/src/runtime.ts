@@ -2605,6 +2605,7 @@ export class PluginRuntime {
               "yomni.ui.workbench",
               "yomni.tool.result",
               "yomni.tool.approval",
+              "yomni.composer.environment",
               "yomni.conversation.before-composer",
               "yomni.conversation.header",
             ].includes(ui.slot))

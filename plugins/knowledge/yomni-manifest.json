@@ -329,7 +329,7 @@
         {
           "id": "yomni.knowledge.conversation-selection",
           "target": {
-            "slot": "yomni.composer.before-input",
+            "slot": "yomni.app-conversations.composer-environment",
             "version": 1
           },
           "content": {

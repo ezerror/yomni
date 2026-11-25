@@ -291,6 +291,18 @@ try {
   ).toBe(false);
   await page.getByRole("button", { name: "切换侧边栏", exact: true }).click();
   await expect(page.locator(".activity-bar:visible")).toHaveCount(1);
+  await expect(page.locator(".activity-bar:visible")).toHaveCSS(
+    "width",
+    "52px",
+  );
+  await expect
+    .poll(async () => {
+      const main = await page
+        .locator(".application-layout > .shell > .yomni-chat-app-main")
+        .boundingBox();
+      return main?.x;
+    })
+    .toBe(52);
   await expect(page.locator(".yomni-assistant-list:visible")).toHaveCount(0);
   await capture("assistant-sidebar-collapsed");
   await page.getByRole("button", { name: "新对话", exact: true }).click();
@@ -314,6 +326,18 @@ try {
   await expectNativeWorkbenchViewport(app, page);
   await capture("native-window-maximized");
   await resizeNativeWorkbench(app, page, 1180, 820);
+  const titlebar = page.locator(".window-titlebar");
+  await expect(titlebar.locator(".window-titlebar-drag-space")).toHaveCSS(
+    "app-region",
+    "drag",
+  );
+  await expect(titlebar.locator(".window-titlebar-controls")).toHaveCSS(
+    "app-region",
+    "drag",
+  );
+  await expect(
+    titlebar.getByRole("button", { name: "文件", exact: true }),
+  ).toHaveCSS("app-region", "no-drag");
   result.checks.push(
     "Native resizing, maximizing and restoring keep the renderer fitted to the full client area",
   );

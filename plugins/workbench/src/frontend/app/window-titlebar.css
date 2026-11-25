@@ -13,7 +13,15 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+.window-titlebar-controls button,
+.window-titlebar-menu-panel {
   -webkit-app-region: no-drag;
+}
+.window-titlebar-drag-space {
+  flex: 1;
+  align-self: stretch;
+  -webkit-app-region: drag;
 }
 .window-caption-controls {
   position: fixed;
@@ -43,7 +51,7 @@ body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
   visibility: hidden;
 }
 body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
-  .window-titlebar {
+  :is(.window-titlebar, .window-titlebar-drag-space) {
   -webkit-app-region: no-drag;
 }
 .window-titlebar-menu > button {

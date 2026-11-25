@@ -18,7 +18,10 @@ import {
   conversationModelLocked,
   saveConversationModel,
 } from "./conversation-model";
-import { ComposerEnvironment } from "@yomni/ui-runtime";
+import {
+  ComposerEnvironment,
+  ComposerSessionEnvironment,
+} from "@yomni/ui-runtime";
 import {
   useCallback,
   useEffect,
@@ -38,6 +41,7 @@ import { syncWorkbenchDraftReferences } from "./sync-workbench-draft-references"
 import { nativeDetailTurn } from "./native-detail-turn";
 import { modelRunError } from "./model-run-error";
 import {
+  ActionBarLayoutProvider,
   ChatComposerDock,
   ChatMessageList,
   ChatTopbar,
@@ -2862,22 +2866,32 @@ export function ChatWorkspace({
                 />
               </>
             )}
-            {showComposerContextBar && (
+            {(showComposerContextBar || (!activeComposerDraft && conversation?.id)) && (
               <div className="composer-project-bar">
-                <div className="composer-project-bar-context">
-                  {projectSelector?.("composer")}
-                  {executorEnabled && (
-                    <ConversationExecutorPicker
-                      projectId={projectId}
-                      sessionId={conversation?.id}
-                      disabled={conversationPending || pending || running}
-                    />
-                  )}
-                </div>
-                <ComposerEnvironment
-                  projectId={domainProjectId(projectId) ?? ""}
-                  disabled={running || pending}
-                />
+                {showComposerContextBar && (
+                  <div className="composer-project-bar-context">
+                    {projectSelector?.("composer")}
+                    {executorEnabled && (
+                      <ConversationExecutorPicker
+                        projectId={projectId}
+                        sessionId={conversation?.id}
+                        disabled={conversationPending || pending || running}
+                      />
+                    )}
+                  </div>
+                )}
+                {!activeComposerDraft && conversation?.id && (
+                  <ComposerSessionEnvironment
+                    projectId={projectId}
+                    sessionId={conversation.id}
+                  />
+                )}
+                {showComposerContextBar && (
+                  <ComposerEnvironment
+                    projectId={domainProjectId(projectId) ?? ""}
+                    disabled={running || pending}
+                  />
+                )}
               </div>
             )}
             {workbenchView &&
@@ -3267,5 +3281,17 @@ function WorkbenchComposerPlacement({
   target: HTMLElement | null;
   children: React.ReactNode;
 }): React.ReactNode {
-  return enabled ? (target ? createPortal(children, target) : null) : children;
+  const { t } = useTranslation();
+  const composer = (
+    <ActionBarLayoutProvider
+      labels={{
+        title: t("actionBar.editInput", "Edit input area"),
+        resetGroup: t("actionBar.resetGroup", "Restore group defaults"),
+        done: t("actionBar.done", "Done"),
+      }}
+    >
+      {children}
+    </ActionBarLayoutProvider>
+  );
+  return enabled ? (target ? createPortal(composer, target) : null) : composer;
 }

@@ -187,6 +187,7 @@ export function WindowTitlebar(): React.JSX.Element {
           ))}
         </nav>
       </div>
+      <span className="window-titlebar-drag-space" aria-hidden="true" />
     </header>
   );
 }
