@@ -23,6 +23,21 @@ export interface DailyUsage {
   runs: number;
 }
 
+export interface TodayUsage {
+  date: string;
+  tokens: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  reasoningTokens: number;
+  groups: readonly {
+    name: string;
+    tokens: number;
+    models: readonly { name: string; tokens: number }[];
+  }[];
+}
+
 export const dayKey = (value: string): string => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value.slice(0, 10);
@@ -33,6 +48,24 @@ const ranked = <T extends { tokens: number }>(values: Iterable<T>): T[] =>
 
 export function aggregate(records: readonly UsageRecord[], now = new Date()) {
   const daily = new Map<string, DailyUsage>();
+  const today = dayKey(now.toISOString());
+  const todayUsage: Omit<TodayUsage, "groups"> = {
+    date: today,
+    tokens: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    reasoningTokens: 0,
+  };
+  const todayGroups = new Map<
+    string,
+    {
+      name: string;
+      tokens: number;
+      models: Map<string, { name: string; tokens: number }>;
+    }
+  >();
   const models = new Map<
     string,
     { name: string; tokens: number; runs: number }
@@ -113,6 +146,42 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
     current.outputTokens += record.outputTokens;
     current.runs += 1;
     daily.set(date, current);
+    if (date === today) {
+      // Cached input and reasoning output are already included in provider totals.
+      const read = Math.max(
+        0,
+        Math.min(record.cacheReadTokens ?? 0, record.inputTokens),
+      );
+      const write = Math.max(
+        0,
+        Math.min(record.cacheWriteTokens ?? 0, record.inputTokens - read),
+      );
+      const reasoning = Math.max(
+        0,
+        Math.min(record.reasoningTokens ?? 0, record.outputTokens),
+      );
+      todayUsage.tokens += tokens;
+      todayUsage.inputTokens += record.inputTokens - read - write;
+      todayUsage.outputTokens += record.outputTokens - reasoning;
+      todayUsage.cacheReadTokens += read;
+      todayUsage.cacheWriteTokens += write;
+      todayUsage.reasoningTokens += reasoning;
+
+      const name = record.profileName ?? "";
+      const group = todayGroups.get(name) ?? {
+        name,
+        tokens: 0,
+        models: new Map(),
+      };
+      const model = group.models.get(record.model) ?? {
+        name: record.model,
+        tokens: 0,
+      };
+      group.tokens += tokens;
+      model.tokens += tokens;
+      group.models.set(record.model, model);
+      todayGroups.set(name, group);
+    }
   }
   const activeDays = [...daily.keys()].sort();
   let longestStreak = 0,
@@ -125,7 +194,6 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
     longestStreak = Math.max(longestStreak, streak);
     previous = date;
   }
-  const today = dayKey(now.toISOString());
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   const latest = activeDays.at(-1);
@@ -166,5 +234,12 @@ export function aggregate(records: readonly UsageRecord[], now = new Date()) {
       .sort((a, b) => b.runs - a.runs),
     tools: [...tools.values()].sort((a, b) => b.runs - a.runs),
     daily: [...daily.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    today: {
+      ...todayUsage,
+      groups: ranked(todayGroups.values()).map(({ models, ...group }) => ({
+        ...group,
+        models: ranked(models.values()),
+      })),
+    },
   };
 }

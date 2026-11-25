@@ -14,12 +14,8 @@ import type {
 import type { ModelEndpointUsageEntry } from "@yomni/contracts/model-endpoint";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { createFrontendServiceHandle } from "@yomni/plugin-sdk/frontend-services";
-import {
-  UsagePopover,
-  type UsageQuotaAccount,
-  type UsageToday,
-} from "@yomni/ui";
-import { dayKey, type DailyUsage } from "../src/statistics";
+import { UsagePopover, type UsageQuotaAccount } from "@yomni/ui";
+import type { TodayUsage } from "../src/statistics";
 
 type Result<T> = { value?: T; loading: boolean; error: boolean };
 
@@ -51,7 +47,7 @@ export default function UsageEntry({
     loading: false,
     error: false,
   });
-  const [today, setToday] = useState<Result<UsageToday>>({
+  const [today, setToday] = useState<Result<TodayUsage>>({
     loading: false,
     error: false,
   });
@@ -112,18 +108,11 @@ export default function UsageEntry({
     );
 
     read(async () => {
-      const { daily } = await api.command.execute<{ daily: DailyUsage[] }>(
+      const { today } = await api.command.execute<{ today: TodayUsage }>(
         "yomni.usage.snapshot",
         {},
       );
-      const date = dayKey(new Date().toISOString());
-      return (
-        daily.find((entry) => entry.date === date) ?? {
-          tokens: 0,
-          inputTokens: 0,
-          outputTokens: 0,
-        }
-      );
+      return today;
     }, setToday);
   }
 

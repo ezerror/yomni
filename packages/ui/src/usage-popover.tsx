@@ -6,12 +6,15 @@ import type {
   ModelProviderUsage,
 } from "@yomni/contracts/model-endpoint";
 import { formatProviderBalance, QuotaRow } from "./account-usage.js";
-import { ArrowUpRight, BarChart3, RefreshCw } from "./icons.js";
+import { BarChart3, RefreshCw } from "./icons.js";
 import { ModelBrandIcon } from "./model-brand-icon.js";
 import { focusPopoverSurface } from "./popover-focus.js";
 import { IconButton } from "./primitives.js";
 import { useUi } from "./provider.js";
 import { Tooltip } from "./tooltip.js";
+import { UsageDailySummary, type UsageToday } from "./usage-daily-summary.js";
+
+export type { UsageToday } from "./usage-daily-summary.js";
 
 export interface UsageQuotaAccount {
   id: string;
@@ -20,17 +23,10 @@ export interface UsageQuotaAccount {
   status: ModelAccountStatus;
 }
 
-export interface UsageToday {
-  tokens: number;
-  inputTokens: number;
-  outputTokens: number;
-}
-
 const messages = {
   en: {
     title: "Model usage",
     refresh: "Refresh usage",
-    details: "Open usage statistics",
     quotas: "Subscription limits and balances",
     noQuotas: "No subscription limits or balances available.",
     quotaError: "Couldn't load subscription limits. Try refreshing.",
@@ -44,16 +40,10 @@ const messages = {
     unavailableBalance: "Insufficient balance",
     balance: "Balance",
     loading: "Loading…",
-    today: "Today in Yomni",
-    total: "Total tokens",
-    input: "Input",
-    output: "Output",
-    usageError: "Couldn't load today's usage. Try refreshing.",
   },
   zh: {
     title: "模型用量",
     refresh: "刷新用量",
-    details: "打开用量统计",
     quotas: "订阅额度和余额",
     noQuotas: "暂无可显示的订阅额度或余额。",
     quotaError: "无法读取订阅额度，请刷新重试。",
@@ -67,11 +57,6 @@ const messages = {
     unavailableBalance: "余额不足",
     balance: "账户余额",
     loading: "正在加载…",
-    today: "今日 Yomni 用量",
-    total: "Token 总量",
-    input: "输入",
-    output: "输出",
-    usageError: "无法读取今日用量，请刷新重试。",
   },
 };
 
@@ -145,19 +130,6 @@ export function UsagePopover({
       usage,
     })),
   ];
-  const numberLocale = locale === "zh" ? "zh-CN" : "en";
-  const exact = new Intl.NumberFormat(numberLocale);
-  const compact = new Intl.NumberFormat(numberLocale, {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  });
-  const breakdown = today
-    ? ([
-        ["input", copy.input, today.inputTokens],
-        ["output", copy.output, today.outputTokens],
-      ] as const)
-    : [];
-
   return (
     <Popover.Root
       open={open}
@@ -190,30 +162,22 @@ export function UsagePopover({
         >
           <header className="yomni-usage-header">
             <strong>{copy.title}</strong>
-            <IconButton
-              aria-label={copy.details}
-              title={copy.details}
-              onClick={onDetails}
-              size="icon"
-              variant="secondary"
-            >
-              <ArrowUpRight size={15} aria-hidden="true" />
-            </IconButton>
-            <IconButton
-              aria-label={copy.refresh}
-              title={copy.refresh}
-              aria-disabled={busy || undefined}
-              onClick={() => {
-                if (!busy) onRefresh();
-              }}
-              size="icon"
-              variant="secondary"
-            >
-              <RefreshCw
-                size={15}
-                className={busy ? "yomni-spin" : undefined}
-              />
-            </IconButton>
+            <Tooltip content={copy.refresh}>
+              <IconButton
+                aria-label={copy.refresh}
+                aria-disabled={busy || undefined}
+                onClick={() => {
+                  if (!busy) onRefresh();
+                }}
+                size="icon"
+                variant="secondary"
+              >
+                <RefreshCw
+                  size={15}
+                  className={busy ? "yomni-spin" : undefined}
+                />
+              </IconButton>
+            </Tooltip>
           </header>
           <div className="yomni-usage-body">
             <section
@@ -293,46 +257,14 @@ export function UsagePopover({
                 </span>
               )}
             </section>
-            <section className="yomni-usage-today" aria-busy={todayLoading}>
-              <header>
-                <strong>{copy.today}</strong>
-              </header>
-              {today && (
-                <>
-                  <dl className="yomni-usage-total">
-                    <dt>{copy.total}</dt>
-                    <dd aria-label={exact.format(today.tokens)}>
-                      {compact.format(today.tokens)}
-                    </dd>
-                  </dl>
-                  <div className="yomni-usage-token-share" aria-hidden="true">
-                    {breakdown.map(([kind, , value]) => (
-                      <span
-                        key={kind}
-                        data-kind={kind}
-                        data-nonzero={value > 0 || undefined}
-                        style={{ flexGrow: value }}
-                      />
-                    ))}
-                  </div>
-                  <dl className="yomni-usage-token-breakdown">
-                    {breakdown.map(([kind, label, value]) => (
-                      <div key={kind} data-kind={kind}>
-                        <dt>{label}</dt>
-                        <dd aria-label={exact.format(value)}>
-                          {compact.format(value)}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>
-              )}
-              {todayError || !today ? (
-                <span className="yomni-usage-notice" role="status">
-                  {todayError ? copy.usageError : copy.loading}
-                </span>
-              ) : null}
-            </section>
+            <UsageDailySummary
+              locale={locale}
+              now={now}
+              today={today}
+              loading={todayLoading}
+              error={todayError}
+              onDetails={onDetails}
+            />
           </div>
         </Popover.Content>
       </Popover.Portal>
