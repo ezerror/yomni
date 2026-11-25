@@ -6,8 +6,14 @@ import {
   type SetStateAction,
 } from "react";
 import { useTranslation } from "react-i18next";
-import type { ModelAccountStatus, PluginFrontendApi } from "@yomni/contracts";
+import type {
+  ModelAccountStatus,
+  PluginFrontendApi,
+  PluginSlotComponentApi,
+} from "@yomni/contracts";
+import type { ModelEndpointUsageEntry } from "@yomni/contracts/model-endpoint";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { createFrontendServiceHandle } from "@yomni/plugin-sdk/frontend-services";
 import {
   UsagePopover,
   type UsageQuotaAccount,
@@ -28,13 +34,20 @@ export default function UsageEntry({
   api,
   onSettings,
 }: {
-  api: Pick<PluginFrontendApi, "command"> & { signal: AbortSignal };
+  api: Pick<PluginFrontendApi, "command"> &
+    Pick<PluginSlotComponentApi, "services"> & { signal: AbortSignal };
   onSettings(section: string): void;
 }) {
   const { i18n } = useTranslation("core");
   const { accounts: accountService } = useApplicationServices();
   const [open, setOpen] = useState(false);
   const [accounts, setAccounts] = useState<Result<UsageQuotaAccount[]>>({
+    loading: false,
+    error: false,
+  });
+  const [apiUsage, setApiUsage] = useState<
+    Result<readonly ModelEndpointUsageEntry[]>
+  >({
     loading: false,
     error: false,
   });
@@ -88,6 +101,16 @@ export default function UsageEntry({
       return rows.filter(({ status }) => status.state !== "unsupported");
     }, setAccounts);
 
+    read(
+      () =>
+        createFrontendServiceHandle(api.services, "apiUsage").call(
+          "snapshot",
+          { forceRefresh },
+          { signal },
+        ) as Promise<readonly ModelEndpointUsageEntry[]>,
+      setApiUsage,
+    );
+
     read(async () => {
       const { daily } = await api.command.execute<{ daily: DailyUsage[] }>(
         "yomni.usage.snapshot",
@@ -118,6 +141,9 @@ export default function UsageEntry({
       accounts={accounts.value}
       accountsLoading={accounts.loading}
       accountsError={accounts.error}
+      apiUsage={apiUsage.value}
+      apiUsageLoading={apiUsage.loading}
+      apiUsageError={apiUsage.error}
       today={today.value}
       todayLoading={today.loading}
       todayError={today.error}

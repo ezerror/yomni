@@ -6,7 +6,12 @@ import type {
   ServiceCallContext,
 } from "@yomni/contracts/plugin";
 import type { ResolvedModelCredentials } from "@yomni/contracts/model-profiles";
-import type { ModelProviderUsage } from "@yomni/contracts/model-endpoint";
+import type {
+  ModelEndpointUsageEntry,
+  ModelProviderUsage,
+  ModelProviderUsageRequest,
+} from "@yomni/contracts/model-endpoint";
+import type { ModelProfile } from "@yomni/contracts/model-profiles";
 import type { ModelQuotaWindow } from "@yomni/contracts/model-account-status";
 
 type Integration = {
@@ -214,6 +219,8 @@ type Cache = {
   attemptedAt: number;
   promise?: Promise<ModelProviderUsage>;
 };
+export const API_USAGE_READ = "yomni.model-api.usage.read";
+
 export class ProviderUsageService {
   private cache = new Map<string, Cache>();
   constructor(
@@ -232,23 +239,83 @@ export class ProviderUsageService {
     const input = z
       .object({
         profileId: z.string().trim().min(1).max(200),
-        forceRefresh: z.boolean().optional(),
+        forceRefresh: z.boolean().default(false),
       })
       .strict()
       .parse(raw);
+    return this.readProfile(input, context.signal);
+  }
+
+  async snapshot(
+    raw: unknown,
+    context: ServiceCallContext,
+  ): Promise<readonly ModelEndpointUsageEntry[]> {
+    assertServiceCallPermissions(context, [API_USAGE_READ], { readOnly: true });
+    const { forceRefresh } = z
+      .object({ forceRefresh: z.boolean().default(false) })
+      .strict()
+      .parse(raw);
+    const { signal } = context;
+    const profiles = (await this.host.services!.profiles!.call(
+      "list",
+      {},
+      { signal },
+    )) as readonly ModelProfile[];
+    const supported = profiles.flatMap((profile) => {
+      if (!profile.enabled) return [];
+      const integration = this.integration(profile);
+      return integration ? [{ profile, integration }] : [];
+    });
+    const entries = await Promise.all(
+      supported.map(async ({ profile, integration }) => {
+        const usage = await this.readProfile(
+          { profileId: profile.id, forceRefresh },
+          signal,
+          profile.updatedAt,
+        ).catch((): ModelProviderUsage => {
+          signal.throwIfAborted();
+          return {
+            state: "unavailable",
+            providerName: integration.providerName,
+            error: "network",
+          };
+        });
+        return { profileId: profile.id, profileName: profile.name, usage };
+      }),
+    );
+    signal.throwIfAborted();
+    return entries.filter(({ usage }) => usage.state !== "unsupported");
+  }
+
+  private integration(profile: ModelProfile) {
+    if (profile.connection && profile.connection.kind !== "api") return;
+    const runtime = profile.runtimeProvider;
+    if (
+      runtime &&
+      (runtime.owner !== this.host.pluginId || runtime.id !== "api")
+    )
+      return;
+    return usageIntegration(profile.baseUrl);
+  }
+
+  private async readProfile(
+    input: ModelProviderUsageRequest,
+    signal: AbortSignal,
+    expectedRevision?: string,
+  ): Promise<ModelProviderUsage> {
     const credentials = (await this.host.services!.credentials!.call(
       "resolve",
       { id: input.profileId, purpose: "configuration" },
-      { signal: context.signal },
+      { signal },
     )) as ResolvedModelCredentials;
+    signal.throwIfAborted();
     const { profile, apiKey } = credentials;
     if (
-      profile.runtimeProvider &&
-      (profile.runtimeProvider.owner !== this.host.pluginId ||
-        profile.runtimeProvider.id !== "api")
+      expectedRevision !== undefined &&
+      (!profile.enabled || profile.updatedAt !== expectedRevision)
     )
       return { state: "unsupported" };
-    const integration = usageIntegration(profile.baseUrl);
+    const integration = this.integration(profile);
     if (!integration) return { state: "unsupported" };
     const metadata = {
       providerName: integration.providerName,

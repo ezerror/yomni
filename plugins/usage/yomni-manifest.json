@@ -208,6 +208,7 @@
     "yomni.storage.write",
     "yomni.runs.observe",
     "yomni.model-accounts.read",
+    "yomni.model-api.usage.read",
     "yomni.agent-support.observe"
   ],
   "provides": {
@@ -218,11 +219,20 @@
   },
   "optionalPermissions": [
     "yomni.agent-support.observe",
-    "yomni.model-accounts.read"
+    "yomni.model-accounts.read",
+    "yomni.model-api.usage.read"
   ],
   "consumes": {
     "accounts": {
       "contract": "yomni.models.accounts",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "apiUsage": {
+      "contract": "yomni.models.endpoint-usage",
       "apiVersion": 1,
       "transport": "clone",
       "autoBind": true,

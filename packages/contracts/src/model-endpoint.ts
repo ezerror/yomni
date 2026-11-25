@@ -16,6 +16,11 @@ export const MODEL_ENDPOINT_CONTRACT = {
   contract: "yomni.models.endpoint",
   apiVersion: 1,
 } as const;
+/** Read-only usage for an API provider's configured connections. */
+export const MODEL_ENDPOINT_USAGE_CONTRACT = {
+  contract: "yomni.models.endpoint-usage",
+  apiVersion: 1,
+} as const;
 export interface ModelEndpointSelection {
   readonly profileId?: string;
   readonly protocol: ModelProtocol;
@@ -81,4 +86,9 @@ export interface ModelProviderUsage {
 export interface ModelProviderUsageRequest {
   readonly profileId: string;
   readonly forceRefresh?: boolean;
+}
+export interface ModelEndpointUsageEntry {
+  readonly profileId: string;
+  readonly profileName: string;
+  readonly usage: ModelProviderUsage;
 }

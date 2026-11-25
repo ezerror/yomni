@@ -4,6 +4,7 @@ import type {
   ServiceCallContext,
 } from "@yomni/contracts/plugin";
 import {
+  API_USAGE_READ,
   ProviderUsageService,
   parseProviderUsage,
   usageIntegration,
@@ -24,16 +25,21 @@ function fixture(baseUrl = "https://api.deepseek.com/v1") {
   const signal = new AbortController().signal;
   const profile = {
     id: "one",
+    name: "Primary",
+    enabled: true,
     baseUrl,
     updatedAt: "v1",
     protocol: "openai-chat",
   };
   const credentials = { profile, apiKey: "private-key" };
-  const resolve = vi.fn(async () => credentials);
+  const resolve = vi.fn(
+    async (_method: string, _input: { id: string }) => credentials,
+  );
+  const list = vi.fn(async () => [profile]);
   const host = {
     signal,
     pluginId: "yomni.model-api",
-    services: { credentials: { call: resolve } },
+    services: { credentials: { call: resolve }, profiles: { call: list } },
   } as unknown as PluginContext;
   const context = {
     signal,
@@ -49,9 +55,19 @@ function fixture(baseUrl = "https://api.deepseek.com/v1") {
   return {
     service: new ProviderUsageService(host, fetcher, () => now),
     context,
+    readOnlyContext: {
+      ...context,
+      callerAuthority: {
+        ...context.callerAuthority!,
+        grantedPermissions: [API_USAGE_READ],
+        permissionBudget: [API_USAGE_READ],
+        readOnly: true,
+      },
+    },
     profile,
     credentials,
     resolve,
+    list,
     fetcher,
     advance: (ms: number) => {
       now += ms;
@@ -258,5 +274,75 @@ describe("official provider account usage", () => {
       } as unknown as ServiceCallContext),
     ).rejects.toMatchObject({ code: "PERMISSION" });
     expect(f.resolve).not.toHaveBeenCalled();
+  });
+  it("allows listing quotas with the read grant alone and keeps model management separate", async () => {
+    const f = fixture();
+    await expect(f.service.snapshot({}, f.context)).rejects.toMatchObject({
+      code: "PERMISSION",
+    });
+    await expect(
+      f.service.read({ profileId: "one" }, f.readOnlyContext),
+    ).rejects.toMatchObject({ code: "PERMISSION" });
+    expect(f.list).not.toHaveBeenCalled();
+    expect(f.resolve).not.toHaveBeenCalled();
+
+    const entries = await f.service.snapshot({}, f.readOnlyContext);
+    expect(entries).toMatchObject([
+      {
+        profileId: "one",
+        profileName: "Primary",
+        usage: { providerName: "DeepSeek", balances: [{ total: "1.70" }] },
+      },
+    ]);
+    expect(JSON.stringify(entries)).not.toContain("private-key");
+  });
+
+  it("skips disabled and unsupported profiles and keeps results when one connection fails", async () => {
+    const f = fixture();
+    const kimi = {
+      ...f.profile,
+      id: "kimi",
+      baseUrl: "https://api.kimi.com/coding/v1",
+    };
+    const go = {
+      ...f.profile,
+      id: "go",
+      baseUrl: "https://opencode.ai/zen/go/v1",
+    };
+    f.list.mockResolvedValueOnce([
+      kimi,
+      go,
+      { ...f.profile, id: "disabled", enabled: false },
+      { ...f.profile, id: "proxy", baseUrl: "https://proxy.example/v1" },
+    ]);
+    f.resolve.mockImplementation(async (_method, { id }) => {
+      if (id === "go") throw new Error("Could not open connection credentials");
+      return { profile: kimi, apiKey: "kimi-test-key" };
+    });
+    f.fetcher.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ usages: { limit_7d: { used_ratio: 0.25 } } }),
+      ),
+    );
+    await expect(
+      f.service.snapshot({}, f.readOnlyContext),
+    ).resolves.toMatchObject([
+      {
+        profileId: "kimi",
+        usage: {
+          providerName: "Kimi Code",
+          account: { windows: [{ remainingPercent: 75 }] },
+        },
+      },
+      {
+        profileId: "go",
+        usage: { providerName: "OpenCode Go", state: "unavailable" },
+      },
+    ]);
+    expect(f.resolve.mock.calls.map(([, input]) => input.id)).toEqual([
+      "kimi",
+      "go",
+    ]);
+    expect(f.fetcher).toHaveBeenCalledOnce();
   });
 });

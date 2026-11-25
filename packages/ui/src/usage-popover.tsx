@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { Popover } from "radix-ui";
 import type { ModelAccountStatus } from "@yomni/contracts";
-import { QuotaRow } from "./account-usage.js";
+import type {
+  ModelEndpointUsageEntry,
+  ModelProviderUsage,
+} from "@yomni/contracts/model-endpoint";
+import { formatProviderBalance, QuotaRow } from "./account-usage.js";
 import { ArrowUpRight, BarChart3, RefreshCw } from "./icons.js";
 import { ModelBrandIcon } from "./model-brand-icon.js";
 import { focusPopoverSurface } from "./popover-focus.js";
@@ -27,11 +31,18 @@ const messages = {
     title: "Model usage",
     refresh: "Refresh usage",
     details: "Open usage statistics",
-    quotas: "Subscription limits",
-    noQuotas: "No subscription limits available.",
+    quotas: "Subscription limits and balances",
+    noQuotas: "No subscription limits or balances available.",
     quotaError: "Couldn't load subscription limits. Try refreshing.",
     quotaStale: "Showing the last available limits. Try refreshing.",
     signIn: "Sign in again in Model settings to see limits.",
+    providerError: "Couldn't load API usage. Try refreshing.",
+    providerStale: "Showing the last available usage. Try refreshing.",
+    apiKey: "Check the API key in Model settings.",
+    noPlan: "No active plan",
+    noUsage: "No usage reported",
+    unavailableBalance: "Insufficient balance",
+    balance: "Balance",
     loading: "Loading…",
     today: "Today in Yomni",
     total: "Total tokens",
@@ -43,11 +54,18 @@ const messages = {
     title: "模型用量",
     refresh: "刷新用量",
     details: "打开用量统计",
-    quotas: "订阅额度",
-    noQuotas: "暂无可显示的订阅额度。",
+    quotas: "订阅额度和余额",
+    noQuotas: "暂无可显示的订阅额度或余额。",
     quotaError: "无法读取订阅额度，请刷新重试。",
     quotaStale: "当前显示上次获取的额度，请刷新重试。",
     signIn: "请在模型设置中重新登录，查看订阅额度。",
+    providerError: "无法读取 API 用量，请刷新重试。",
+    providerStale: "当前显示上次获取的用量，请刷新重试。",
+    apiKey: "请在模型设置中检查 API 密钥。",
+    noPlan: "未开通套餐",
+    noUsage: "服务暂未返回用量",
+    unavailableBalance: "余额不足",
+    balance: "账户余额",
     loading: "正在加载…",
     today: "今日 Yomni 用量",
     total: "Token 总量",
@@ -57,6 +75,20 @@ const messages = {
   },
 };
 
+function apiUsageNotice(
+  usage: ModelProviderUsage,
+  copy: (typeof messages)["en"],
+) {
+  if (usage.stale) return copy.providerStale;
+  if (usage.error === "auth" || usage.error === "no-credentials")
+    return copy.apiKey;
+  if (usage.state === "unavailable") return copy.providerError;
+  if (usage.noPlan) return copy.noPlan;
+  if (usage.available === false) return copy.unavailableBalance;
+  if (!usage.balances?.length && !usage.account?.windows.length)
+    return copy.noUsage;
+}
+
 export function UsagePopover({
   locale = "en",
   open,
@@ -64,6 +96,9 @@ export function UsagePopover({
   accounts,
   accountsLoading,
   accountsError,
+  apiUsage,
+  apiUsageLoading = false,
+  apiUsageError = false,
   today,
   todayLoading,
   todayError,
@@ -76,6 +111,9 @@ export function UsagePopover({
   accounts?: readonly UsageQuotaAccount[] | undefined;
   accountsLoading: boolean;
   accountsError: boolean;
+  apiUsage?: readonly ModelEndpointUsageEntry[] | undefined;
+  apiUsageLoading?: boolean;
+  apiUsageError?: boolean;
   today?: UsageToday | undefined;
   todayLoading: boolean;
   todayError: boolean;
@@ -91,7 +129,22 @@ export function UsagePopover({
   }, [open]);
 
   const copy = messages[locale];
-  const busy = accountsLoading || todayLoading;
+  const quotaLoading = accountsLoading || apiUsageLoading;
+  const busy = quotaLoading || todayLoading;
+  const rows = [
+    ...(accounts ?? []).map(({ id, ...account }) => ({
+      ...account,
+      key: `account:${id}`,
+      usage: undefined,
+    })),
+    ...(apiUsage ?? []).map(({ profileId, profileName, usage }) => ({
+      key: `api:${profileId}`,
+      vendor: usage.providerName ?? profileName,
+      label: profileName,
+      status: usage.account,
+      usage,
+    })),
+  ];
   const numberLocale = locale === "zh" ? "zh-CN" : "en";
   const exact = new Intl.NumberFormat(numberLocale);
   const compact = new Intl.NumberFormat(numberLocale, {
@@ -160,18 +213,25 @@ export function UsagePopover({
             <section
               className="yomni-usage-quotas"
               aria-label={copy.quotas}
-              aria-busy={accountsLoading}
+              aria-busy={quotaLoading}
             >
-              {accounts?.map(({ id, vendor, label, status }) => {
-                const name = status.product || vendor;
+              {rows.map(({ key, vendor, label, status, usage }) => {
+                const name = status?.product || vendor;
                 const needsLogin =
-                  status.state === "signed-out" || status.error === "auth";
+                  status?.state === "signed-out" || status?.error === "auth";
+                let notice: string | undefined;
+                if (usage) notice = apiUsageNotice(usage, copy);
+                else if (needsLogin) notice = copy.signIn;
+                else if (status?.state === "unavailable")
+                  notice = status.windows.length
+                    ? copy.quotaStale
+                    : copy.quotaError;
                 return (
-                  <section key={id} className="yomni-usage-account">
+                  <section key={key} className="yomni-usage-account">
                     <header>
                       <ModelBrandIcon model={vendor} size={20} />
                       <strong>{name}</strong>
-                      {status.plan && (
+                      {status?.plan && (
                         <span className="yomni-usage-plan">
                           {status.plan.replaceAll("_", " ")}
                         </span>
@@ -182,7 +242,7 @@ export function UsagePopover({
                         </span>
                       )}
                     </header>
-                    {status.windows.map((window) => (
+                    {status?.windows.map((window) => (
                       <QuotaRow
                         key={window.id}
                         value={window}
@@ -191,27 +251,41 @@ export function UsagePopover({
                         compact
                       />
                     ))}
-                    {needsLogin ? (
-                      <span className="yomni-usage-notice">{copy.signIn}</span>
-                    ) : status.state === "unavailable" ? (
-                      <span className="yomni-usage-notice">
-                        {status.windows.length
-                          ? copy.quotaStale
-                          : copy.quotaError}
-                      </span>
-                    ) : null}
+                    {!!usage?.balances?.length && (
+                      <dl className="yomni-usage-balances">
+                        {usage.balances.map(({ currency, total }) => (
+                          <div key={currency}>
+                            <dt>
+                              {copy.balance} · {currency}
+                            </dt>
+                            <dd>
+                              {formatProviderBalance(total, currency, locale)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                    {notice && (
+                      <span className="yomni-usage-notice">{notice}</span>
+                    )}
                   </section>
                 );
               })}
-              {accountsError || !accounts?.length ? (
+              {accountsError && (
                 <span className="yomni-usage-notice" role="status">
-                  {accountsError
-                    ? copy.quotaError
-                    : accountsLoading
-                      ? copy.loading
-                      : copy.noQuotas}
+                  {copy.quotaError}
                 </span>
-              ) : null}
+              )}
+              {apiUsageError && (
+                <span className="yomni-usage-notice" role="status">
+                  {copy.providerError}
+                </span>
+              )}
+              {!rows.length && !accountsError && !apiUsageError && (
+                <span className="yomni-usage-notice" role="status">
+                  {quotaLoading ? copy.loading : copy.noQuotas}
+                </span>
+              )}
             </section>
             <section className="yomni-usage-today" aria-busy={todayLoading}>
               <header>

@@ -297,6 +297,20 @@ export function AccountUsage({
 }
 
 /** Provider-owned balances and API allowances; independent of subscription identity. */
+export function formatProviderBalance(
+  amount: string,
+  currency: string,
+  locale: "en" | "zh",
+) {
+  return new Intl.NumberFormat(locale === "zh" ? "zh-CN" : "en", {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(amount));
+}
+
 export function ProviderUsageCard({
   value,
   busy,
@@ -336,13 +350,7 @@ export function ProviderUsageCard({
         "no-credentials": "Add an API key in connection settings.",
       };
   const money = (amount: string, currency: string) =>
-    new Intl.NumberFormat(zh ? "zh-CN" : "en", {
-      style: "currency",
-      currency,
-      currencyDisplay: "narrowSymbol",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(Number(amount));
+    formatProviderBalance(amount, currency, locale);
   return (
     <section
       className={`yomni-provider-usage${compact ? " yomni-provider-usage-compact" : ""}`}

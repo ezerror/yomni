@@ -8,6 +8,7 @@
     "yomni.network.fetch",
     "yomni.models.generate",
     "yomni.models.read",
+    "yomni.model-api.usage.read",
     "yomni.models.write"
   ],
   "provides": {
@@ -17,6 +18,10 @@
     },
     "yomni.model-api.endpoints": {
       "contract": "yomni.models.endpoint",
+      "apiVersion": 1
+    },
+    "yomni.model-api.endpoint-usage": {
+      "contract": "yomni.models.endpoint-usage",
       "apiVersion": 1
     },
     "yomni.model-api.embeddings": {
@@ -45,6 +50,11 @@
       "apiVersion": 1,
       "autoBind": true
     },
+    "profiles": {
+      "contract": "yomni.models.profiles",
+      "apiVersion": 1,
+      "autoBind": true
+    },
     "catalog": {
       "optional": true,
       "contract": "yomni.models.catalog",
@@ -55,8 +65,57 @@
   },
   "declarations": {
     "provides": {
-      "permissions": [],
+      "permissions": [
+        {
+          "id": "yomni.model-api.usage.read",
+          "title": "Read API model usage",
+          "description": "Read provider balances and subscription limits for configured API connections",
+          "scope": "global"
+        }
+      ],
       "access": [
+        {
+          "id": "yomni.model-api.usage.read",
+          "title": "Read API model usage",
+          "description": "Read provider balances and subscription limits for configured API connections",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": { "zh": { "title": "模型" } }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取 API 模型用量",
+              "description": "读取已配置 API 连接的账户余额和订阅额度"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": { "kind": "permission", "id": "yomni.model-api.usage.read" }
+        },
+        {
+          "id": "yomni.model-api.endpoint-usage.snapshot",
+          "title": "Read API connection usage",
+          "description": "List provider balances and subscription limits for configured API connections",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": { "zh": { "title": "模型" } }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取 API 连接用量",
+              "description": "列出已配置 API 连接的账户余额和订阅额度"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.endpoint-usage",
+            "operation": "snapshot"
+          }
+        },
         {
           "id": "yomni.model-api.generate",
           "title": "Generate model responses",

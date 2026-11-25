@@ -14,7 +14,7 @@ const brands: readonly [RegExp, string][] = [
   [/mistral/i, assets.mistral],
   [/minimax/i, assets.minimax],
   [/doubao|volcengine/i, assets.doubao],
-  [/zhipu|glm/i, assets.zhipu],
+  [/zhipu|glm|\bz\.ai\b/i, assets.zhipu],
   [/baidu|qianfan|ernie/i, assets.baidu],
   [/nvidia/i, assets.nvidia],
   [/huggingface/i, assets.huggingface],

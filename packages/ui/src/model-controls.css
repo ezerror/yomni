@@ -826,6 +826,26 @@
 .yomni-usage-account .yomni-account-quota-track > svg {
   height: 14px;
 }
+.yomni-usage-balances {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.yomni-usage-balances > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.yomni-usage-balances dt {
+  color: var(--usage-secondary-ink);
+}
+.yomni-usage-balances dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 .yomni-usage-today dl {
   margin: 0;
 }

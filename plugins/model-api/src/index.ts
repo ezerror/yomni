@@ -10,8 +10,11 @@ import {
 } from "@yomni/contracts/model-inference";
 import manifest from "../yomni-manifest.json";
 import { inference } from "./inference";
-import { MODEL_ENDPOINT_CONTRACT } from "@yomni/contracts/model-endpoint";
-import { ProviderUsageService } from "./account-usage";
+import {
+  MODEL_ENDPOINT_CONTRACT,
+  MODEL_ENDPOINT_USAGE_CONTRACT,
+} from "@yomni/contracts/model-endpoint";
+import { API_USAGE_READ, ProviderUsageService } from "./account-usage";
 import { discover, test } from "./configuration";
 import { ApiBackgroundTransport } from "./background-transport";
 import {
@@ -67,6 +70,15 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.inference`]: modelInferenceService((input, context) =>
         inference(host, input, context),
       ),
+      [`${host.pluginId}.endpoint-usage`]: {
+        ...MODEL_ENDPOINT_USAGE_CONTRACT,
+        methods: {
+          snapshot: {
+            requiredPermissions: [API_USAGE_READ],
+            call: (input, context) => usage.snapshot(input, context),
+          },
+        },
+      },
       [`${host.pluginId}.endpoints`]: {
         ...MODEL_ENDPOINT_CONTRACT,
         methods: {
