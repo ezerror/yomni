@@ -113,6 +113,18 @@ export class RunLiveState {
         };
         break;
       case "run.step.saved":
+        if (event.preserveDraft) {
+          const saved = new Set(
+            event.messages.flatMap((message) => message.toolCalls?.map((call) => call.id) ?? []),
+          );
+          next = {
+            ...next,
+            phase: "model",
+            toolCalls: next.toolCalls?.filter((call) => !saved.has(call.id)) ?? [],
+            toolResults: next.toolResults?.filter((result) => !saved.has(result.toolCallId ?? "")) ?? [],
+          };
+          break;
+        }
         next = {
           ...next,
           awaitingInput: [],

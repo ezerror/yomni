@@ -17,6 +17,7 @@
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
     "@yomni/contracts": "0.1.0",
     "@yomni/plugin-sdk": "0.1.0",
     "@yomni/plugin-host": "0.1.0",

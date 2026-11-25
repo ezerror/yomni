@@ -13,6 +13,11 @@ import { claudeUsage } from "./usage";
 import { claudeTools } from "./tool-events";
 import { harnessAttachments } from "./file-input";
 import { harnessTurnInput } from "./session-input";
+import {
+  claudeHostToolPrefix,
+  hostToolServerName,
+  hostToolTokenEnv,
+} from "./host-tool-gateway";
 
 function apiEnvironment(
   route: ApiCliRoute,
@@ -83,6 +88,7 @@ export class ClaudeRuntime implements AgentRuntime {
       ((await this.ports.apiRoute?.history?.text(input, request)) ??
         input.text) + references;
     const threadId = binding?.threadId ?? randomUUID();
+    const hostTools = this.ports.hostTools;
     const args = [
       "--include-partial-messages",
       ...(this.ports.apiRoute ? ["--setting-sources", ""] : []),
@@ -93,15 +99,36 @@ export class ClaudeRuntime implements AgentRuntime {
         : []),
       binding ? `--resume=${threadId}` : `--session-id=${threadId}`,
     ];
+    let env = this.ports.apiRoute
+      ? apiEnvironment(this.ports.apiRoute, this.selection.reasoningEffort)
+      : undefined;
+    if (hostTools) {
+      args.push(
+        "--mcp-config",
+        JSON.stringify({
+          mcpServers: {
+            [hostToolServerName]: {
+              type: "http",
+              url: hostTools.url,
+              headers: { Authorization: "Bearer ${" + hostToolTokenEnv + "}" },
+            },
+          },
+        }),
+        "--allowedTools",
+        `${claudeHostToolPrefix}*`,
+      );
+      env = { ...(env ?? process.env), [hostToolTokenEnv]: hostTools.token };
+    }
     const channel = new ClaudeChannel(
       this.executable,
       args,
       request.workspacePath,
       this.spawn,
-      this.ports.apiRoute
-        ? apiEnvironment(this.ports.apiRoute, this.selection.reasoningEffort)
-        : undefined,
+      env,
     );
+    const gatewayCalls = new Set<string>();
+    const isGatewayTool = (name?: string) =>
+      !!hostTools && !!name?.startsWith(claudeHostToolPrefix);
     let streamedText = false;
     let streamedThinking = false;
     let beganWork = false;
@@ -161,6 +188,7 @@ export class ClaudeRuntime implements AgentRuntime {
         if (message.type === "control_request") {
           if (message.request?.subtype === "can_use_tool") {
             const allowed =
+              isGatewayTool(message.request.tool_name) ||
               request.workspaceGuard === "allow" ||
               (await this.ports.approve(message.request, request));
             request.signal.throwIfAborted();
@@ -173,20 +201,29 @@ export class ClaudeRuntime implements AgentRuntime {
           } else channel.reject(message.request_id);
           continue;
         }
-        for (const tool of claudeTools(message)) yield tool;
+        for (const tool of claudeTools(message)) {
+          if (tool.status === "running" && isGatewayTool(tool.name))
+            gatewayCalls.add(tool.id);
+          if (gatewayCalls.has(tool.id)) continue;
+          yield tool;
+        }
         if (message.type === "stream_event") {
           const stream = message.event;
           if (
             stream?.type === "content_block_start" &&
             stream.content_block?.type === "tool_use" &&
             stream.content_block.id
-          )
-            yield {
-              type: "external-tool",
-              id: stream.content_block.id,
-              name: stream.content_block.name ?? "tool",
-              status: "running",
-            };
+          ) {
+            if (isGatewayTool(stream.content_block.name))
+              gatewayCalls.add(stream.content_block.id);
+            else
+              yield {
+                type: "external-tool",
+                id: stream.content_block.id,
+                name: stream.content_block.name ?? "tool",
+                status: "running",
+              };
+          }
           const delta = stream?.delta;
           if (delta?.type === "text_delta") {
             streamedText = true;

@@ -39,13 +39,15 @@ export class ModelProviders {
       throw new Error("A model provider must publish its own service");
     if (input.endpoints && !input.endpoints.id.startsWith(`${context.caller}.`))
       throw new Error("A model provider must publish its own endpoint service");
-    for (const ref of [input.embeddings, input.workerTransport])
+    for (const ref of [input.embeddings, input.workerTransport, input.agentRuntime])
       if (ref && !ref.id.startsWith(`${context.caller}.`))
         throw new Error(
           "A model provider must publish its own transport service",
         );
     if (input.kind === "api" && !input.protocols?.length)
       throw new Error("An API provider must declare supported protocols");
+    if (input.agentRuntime && input.kind !== "cli")
+      throw new Error("A native agent runtime requires a CLI model provider");
     const key = JSON.stringify([context.caller, input.id]);
     const claimed = new Set(localIds);
     for (const [otherKey, entry] of this.entries)
@@ -79,6 +81,7 @@ export class ModelProviders {
         id: input.id,
         kind: input.kind,
         service: input.service,
+        ...(input.agentRuntime ? { agentRuntime: input.agentRuntime } : {}),
         ...(input.embeddings ? { embeddings: input.embeddings } : {}),
         ...(input.workerTransport
           ? { workerTransport: input.workerTransport }

@@ -1,4 +1,5 @@
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
+import { AGENT_RUNTIME_CONTRACT, type AgentRunInvocation } from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -8,6 +9,7 @@ import type {
   ServiceCallScope,
 } from "@yomni/contracts/plugin";
 import type {
+  AgentToolExecutor,
   ApprovalMode,
   ToolContext,
   StartRunInput,
@@ -29,6 +31,7 @@ import { CliProcessScope } from "./transport/process-scope";
 import { connectionInput, discoveryInput, identifier, runInput } from "./schemas";
 import type { ApiHarnessId } from "./api-harness";
 import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
+import { HostToolGateway } from "./protocols/host-tool-gateway";
 
 interface Operation {
   readonly context: ServiceCallContext;
@@ -198,6 +201,10 @@ export class ModelCliOwner {
         service: {
           id: `${this.host.pluginId}.runtime`,
           ...MODEL_CLI_RUNTIME_CONTRACT,
+        },
+        agentRuntime: {
+          id: `${this.host.pluginId}.native-runtime`,
+          ...AGENT_RUNTIME_CONTRACT,
         },
       });
     });
@@ -465,6 +472,28 @@ export class ModelCliOwner {
   harnessExecutable(adapter: ApiHarnessId) {
     return this.connections.harnessExecutable(adapter);
   }
+  async *runNative({ dependencies, request }: AgentRunInvocation, context: ServiceCallContext) {
+    const connection = dependencies.nativeConnection;
+    if (
+      !connection ||
+      !dependencies.nativeProcessAllowed ||
+      !dependencies.externalToolsAllowed
+    )
+      throw new Error("This run does not permit native CLI tools");
+    const profileId = identifier.parse(connection.selection.profileId);
+    if (request.sessionId !== context.sessionId || request.projectId !== context.projectId)
+      throw new Error("CLI request does not match its calling scope");
+    const { adapterId } = await this.store.get(profileId);
+    const executor = dependencies.executor;
+    yield* this.runSelected(
+      { ...connection, profileId, request },
+      { ...context, signal: AbortSignal.any([context.signal, request.signal]) },
+      undefined,
+      executor && (adapterId === "codex" || adapterId === "claude")
+        ? { executor, maxResultTokens: dependencies.context?.maxToolResultTokens }
+        : undefined,
+    );
+  }
   harnessFastModels(adapter: ApiHarnessId, executable: string) {
     return this.connections.fastModels(adapter, executable);
   }
@@ -480,6 +509,7 @@ export class ModelCliOwner {
       subscription?: boolean;
       history?: import("./protocols/handoff-files").HandoffFiles;
     },
+    tools?: { executor: AgentToolExecutor; maxResultTokens: number | undefined },
   ): AsyncIterable<ModelCliEvent> {
     if (
       input.profileId !== input.selection.profileId ||
@@ -506,6 +536,7 @@ export class ModelCliOwner {
       sessionId: input.request.sessionId,
     };
     let iterator: AsyncIterator<ModelCliEvent> | undefined;
+    let gateway: HostToolGateway | undefined;
     try {
       const mode = this.host.services?.approvals
         ? await new AgentToolsClient(
@@ -528,6 +559,10 @@ export class ModelCliOwner {
         selection: input.selection,
         ...(input.executionMode ? { executionMode: input.executionMode } : {}),
       } as StartRunInput;
+      const request = { ...input.request, signal } as ModelRequest;
+      if (tools)
+        gateway = new HostToolGateway(request, tools.executor, tools.maxResultTokens);
+      const endpoint = await gateway?.open();
       const runtime = await within(() =>
         api
           ? this.connections.apiRuntime(
@@ -539,20 +574,25 @@ export class ModelCliOwner {
               api.history,
               api.compatibility,
               api.subscription,
+              endpoint,
             )
-          : this.connections.runtime(input.profileId, start),
+          : this.connections.runtime(input.profileId, start, endpoint),
       );
-      // Decoder access is private per run and comes from an ordinary optional service.
-      const request = { ...input.request, signal } as ModelRequest;
       iterator = runtime.run(request)[Symbol.asyncIterator]();
+      const nextEvent = () => within(() => iterator!.next());
+      if (gateway) {
+        yield* gateway.merge(nextEvent);
+        return;
+      }
       while (true) {
-        const next = await within(() => iterator!.next());
+        const next = await nextEvent();
         signal.throwIfAborted();
         if (next.done) break;
         yield next.value;
       }
     } finally {
       controller.abort();
+      gateway?.close();
       try {
         await iterator?.return?.();
       } finally {

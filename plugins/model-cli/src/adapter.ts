@@ -20,6 +20,7 @@ export interface ThreadBinding {
 }
 export interface RuntimePorts {
   apiRoute?: import("./api-harness").ApiCliRoute;
+  hostTools?: import("./protocols/host-tool-gateway").HostToolEndpoint;
   inspectImage?(bytes: Buffer): Promise<boolean>;
   imageTask?: {
     references: readonly string[];

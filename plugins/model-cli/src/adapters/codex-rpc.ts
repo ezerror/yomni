@@ -1,5 +1,10 @@
 import { StdioRpc } from "../transport/stdio-rpc";
 import type { ApiCliRoute } from "../api-harness";
+import {
+  hostToolServerName,
+  hostToolTokenEnv,
+  type HostToolEndpoint,
+} from "../protocols/host-tool-gateway";
 export type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 /** Codex handshake and environment policy; transport is protocol independent. */
 export class CodexRpc extends StdioRpc {
@@ -8,6 +13,7 @@ export class CodexRpc extends StdioRpc {
     home?: string,
     cwd?: string,
     route?: ApiCliRoute,
+    hostTools?: HostToolEndpoint,
   ) {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
@@ -35,6 +41,16 @@ export class CodexRpc extends StdioRpc {
         'web_search="disabled"',
         "-c",
         "features.image_generation=false",
+      );
+    }
+    if (hostTools) {
+      env[hostToolTokenEnv] = hostTools.token;
+      // MCP calls to this server still go through the host executor's approval policy.
+      args.push(
+        "-c",
+        `mcp_servers.${hostToolServerName}={url=${JSON.stringify(hostTools.url)},bearer_token_env_var="${hostToolTokenEnv}",default_tools_approval_mode="approve",omit_tools_from=["code_mode","deferred"],tool_timeout_sec=1800}`,
+        "-c",
+        "mcp_optional_startup_grace_ms=10000",
       );
     }
     // A single 25 MiB generated image is about 35 million base64 characters.

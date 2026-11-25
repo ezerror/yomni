@@ -138,7 +138,18 @@ export class RunAgentResolver {
             false,
           );
         {
-          const runtime = await this.connections.runtime(profile.id, input);
+          const runtime = await this.connections.runtime(profile.id, input, {
+            nativeConnection: {
+              selection: input.selection,
+              ...(input.executionMode ? { executionMode: input.executionMode } : {}),
+            },
+            externalToolsAllowed: true,
+            model: {
+              stream: (request) => this.createAdapter(profile, input).stream(request),
+            },
+            context: resolveModelBudget(profile, input.selection.model),
+            ...(this.executor ? { executor: new ToolCatalogExecutor(this.executor) } : {}),
+          });
           const attachments = this.attachments;
           if (!attachments?.resolve) return runtime;
           const resolve = attachments.resolve.bind(attachments);

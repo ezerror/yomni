@@ -176,6 +176,15 @@ export const publication = z
       })
       .strict()
       .optional(),
+    agentRuntime: z
+      .object({
+        id,
+        contract: z.literal("yomni.agent.runtime"),
+        apiVersion: z.literal(1),
+        transport: z.literal("reference"),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export const selection = z

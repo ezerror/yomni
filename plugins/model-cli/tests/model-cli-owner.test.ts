@@ -24,6 +24,7 @@ import {
   ModelConnectionTasksClient,
 } from "@yomni/plugin-sdk/model-cli";
 import { ModelProfilesClient } from "@yomni/plugin-sdk/model-profiles";
+import { AGENT_RUNTIME_CONTRACT, type AgentRunInvocation } from "@yomni/contracts";
 import {
   MODEL_CLI_CATALOG_CONTRACT,
   MODEL_CLI_OPERATIONS_CONTRACT,
@@ -277,6 +278,12 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
         },
         runtime: {
           ...MODEL_CLI_RUNTIME_CONTRACT,
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
+        agentRuntime: {
+          ...AGENT_RUNTIME_CONTRACT,
           optional: true,
           autoBind: true,
           bindingMode: "dynamic",
@@ -735,6 +742,49 @@ describe("native CLI owner", () => {
         .every((row) => row.isolated),
     ).toBe(true);
     expect(JSON.stringify(await f.client.list())).not.toContain("accessToken");
+  });
+  it("opens the same host tools for a standalone native profile", async () => {
+    const f = await fixture();
+    const connection = await f.save("mcp");
+    const { selection, request } = await f.open(connection.id);
+    const selected = await f.models.resolveSelection(selection);
+    expect(selected.provider.agentRuntime).toMatchObject(AGENT_RUNTIME_CONTRACT);
+    const scope = {
+      signal: request.signal,
+      sessionId: request.sessionId,
+      projectId: request.projectId!,
+    };
+    const handle = await f.consumer.selectService!("agentRuntime", {
+      provider: selected.provider.owner,
+      service: selected.provider.agentRuntime!.id,
+    }, scope);
+    const execute = vi.fn(async () => "fixture search result");
+    const events = await drain(handle.stream("run", {
+      request,
+      dependencies: {
+        nativeConnection: { selection },
+        nativeProcessAllowed: true,
+        externalToolsAllowed: true,
+        model: { stream() { throw new Error("Native CLI owns inference"); } },
+        executor: {
+          definitions: () => [{
+            id: "web_search", title: "Web search", description: "Search", inputSchema: { type: "object" }, requiredPermissions: [],
+          }],
+          execute,
+          title: (name) => name,
+          completedCall: () => undefined,
+        },
+      },
+    } satisfies AgentRunInvocation, scope));
+    expect(events).toContainEqual(expect.objectContaining({
+      type: "tool-finished",
+      message: expect.objectContaining({ content: "fixture search result" }),
+    }));
+    expect(events).not.toContainEqual(expect.objectContaining({
+      type: "external-tool", name: "yomni/web_search",
+    }));
+    expect(events.at(-1)).toMatchObject({ type: "completed" });
+    expect(execute).toHaveBeenCalledOnce();
   });
   it("cancels a live subprocess when its connection is disabled and rejects the old stream after re-enable", async () => {
     const f = await fixture();

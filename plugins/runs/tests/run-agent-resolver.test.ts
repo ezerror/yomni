@@ -235,7 +235,14 @@ describe("RunAgentResolver", () => {
     expect(await resolver.resolve(profile, input, runId, async () => [])).toBe(
       runtime,
     );
-    expect(external).toHaveBeenCalledWith("profile", input);
+    expect(external).toHaveBeenCalledWith(
+      "profile",
+      input,
+      expect.objectContaining({
+        nativeConnection: { selection: input.selection },
+        externalToolsAllowed: true,
+      }),
+    );
     expect(createAgent).not.toHaveBeenCalled();
     expect(createAdapter).not.toHaveBeenCalled();
   });

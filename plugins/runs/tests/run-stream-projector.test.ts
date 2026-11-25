@@ -96,6 +96,27 @@ describe("RunStreamProjector", () => {
     expect(projector.modelBlocks).toBeUndefined();
   });
 
+  it("persists tools called during a native model stream without dropping its draft", async () => {
+    const { projector, store } = harness(true);
+    const assistant = { ...user, role: "assistant" as const };
+    await projector.accept({ type: "text-delta", text: "I will look it up." });
+    await projector.accept({ type: "thinking-delta", text: "Search first." });
+    await projector.accept({
+      type: "tool-round-prepared",
+      assistant,
+      preserveDraft: true,
+    });
+    await projector.accept({
+      type: "messages",
+      messages: [assistant],
+      preserveDraft: true,
+    });
+    expect(projector.content).toBe("I will look it up.");
+    expect(projector.thinking).toBe("Search first.");
+    expect(store.saveToolExecution).toHaveBeenCalledOnce();
+    expect(store.appendToolTurn).toHaveBeenCalledOnce();
+  });
+
   it("shows the request estimate live and persists attribution with provider usage", async () => {
     const { projector, store, notify, publish } = harness();
     const breakdown = {

@@ -19,11 +19,12 @@ import { resizeNativeWorkbench } from "./native-window.mjs";
 
 // Run with real claude and codex executables on PATH (or set YOMNI_QA_CLI_BIN).
 const subscription = process.argv.includes("--subscription");
+const hostTools = process.argv.includes("--host-tools");
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const artifacts = join(
   host,
   "artifacts/desktop",
-  `${subscription ? "subscription" : "api"}-harness-roundtrip-${Date.now()}`,
+  `${subscription ? "subscription" : "api"}-harness-roundtrip${hostTools ? "-host-tools" : ""}-${Date.now()}`,
 );
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
@@ -45,6 +46,10 @@ const sequence = [
   "Pi",
 ];
 const replies = sequence.map(() => "reply-" + randomUUID());
+const searchQueries = sequence
+  .slice(0, 4)
+  .map((engine) => `MDN Array map JavaScript ${engine}`);
+const searched = new Set();
 const model = subscription ? "gpt-6-luna" : "roundtrip-model";
 const accountId = "subscription-" + randomUUID();
 const workspaceId = randomUUID();
@@ -58,6 +63,7 @@ const key = subscription
 const report = {
   artifacts,
   subscription,
+  hostTools,
   model,
   turns: [],
   requests: [],
@@ -74,10 +80,11 @@ function sendResponses(res, content, tool) {
   const id = "resp_" + randomUUID();
   const item = tool
     ? {
-        id: "fc_roundtrip",
+        id: "fc_" + randomUUID(),
         type: "function_call",
-        call_id: "call_roundtrip",
+        call_id: "call_" + randomUUID(),
         name: tool.name,
+        ...(tool.namespace ? { namespace: tool.namespace } : {}),
         arguments: tool.arguments,
         status: "completed",
       }
@@ -195,19 +202,28 @@ const server = createServer(async (req, res) => {
       ...(subscription
         ? messages.flatMap((message) => message.tools ?? [])
         : []),
-    ].map((tool) => tool.name ?? tool.function?.name);
+    ].flatMap((tool) =>
+      tool.type === "namespace"
+        ? tool.tools.map((child) => ({
+            name: child.name,
+            namespace: tool.name,
+          }))
+        : [{ name: tool.name ?? tool.function?.name }],
+    );
     const isTurn = turn >= 0 && history.includes(`YOMNI-ROUND-${turn + 1}`);
     const row = {
       turn: turn + 1,
       primary: isTurn,
       roles: messages.map((m) => m.role ?? m.type),
-      tools: wireTools,
+      tools: wireTools.map(({ name, namespace }) =>
+        namespace ? `${namespace}/${name}` : name,
+      ),
     };
     report.requests.push(row);
     if (isTurn && turn === 0) {
       await finishFirstTurn.promise;
     }
-    const askTool = isTurn && turn === 1 && !issued;
+    const askTool = !hostTools && isTurn && turn === 1 && !issued;
     const delta = { role: "assistant" };
     if (isTurn) {
       for (const reply of replies.slice(0, turn))
@@ -215,7 +231,7 @@ const server = createServer(async (req, res) => {
           history.includes(reply),
           `Turn ${turn + 1} missed earlier reply ${reply}`,
         );
-      if (turn >= 2 || (issued && turn === 1)) {
+      if (!hostTools && (turn >= 2 || (issued && turn === 1))) {
         const receipt = (await readFile(ledger, "utf8")).trim();
         assert.match(receipt, /^[a-f0-9-]{36}$/);
         assert.ok(
@@ -225,8 +241,59 @@ const server = createServer(async (req, res) => {
         row.sawReceipt = true;
       }
     }
-    if (askTool) {
-      const shell = wireTools.find((name) => /^(Bash|PowerShell)$/i.test(name));
+    if (hostTools && isTurn) {
+      const search = wireTools.find(({ name }) =>
+        /(?:^|__)web_search(?:_[a-f0-9]{16})?$/.test(name ?? ""),
+      );
+      if (turn >= searchQueries.length) {
+        assert.equal(
+          search,
+          undefined,
+          `${sequence[turn]} still exposes disabled web_search`,
+        );
+        delta.content = replies[turn];
+      } else if (!searched.has(turn)) {
+        assert.ok(search, `${sequence[turn]} did not advertise web_search`);
+        searched.add(turn);
+        delta.tool_calls = [
+          {
+            index: 0,
+            id: "call_" + randomUUID(),
+            type: "function",
+            function: {
+              ...search,
+              arguments: JSON.stringify({
+                query: searchQueries[turn],
+                maxResults: 2,
+              }),
+            },
+          },
+        ];
+      } else {
+        const result = messages
+          .filter(
+            (message) =>
+              message.type === "function_call_output" ||
+              message.role === "tool",
+          )
+          .at(-1);
+        const output = JSON.stringify(result ?? {});
+        assert.ok(
+          output.includes(searchQueries[turn]),
+          `${sequence[turn]} missed its host search result: ${output.slice(0, 500)}`,
+        );
+        const status = output.match(
+          /\\?"status\\?"\s*:\s*\\?"(ok|no_results|challenge|layout_changed)\\?"/,
+        )?.[1];
+        assert.ok(status, output.slice(0, 500));
+        row.sawSearchResult = true;
+        row.searchStatus = status;
+        delta.content = replies[turn];
+      }
+    } else if (askTool) {
+      const shell = wireTools.find(({ name }) =>
+        /^(Bash|PowerShell)$/i.test(name ?? ""),
+      );
       assert.ok(shell, "Claude advertised a native shell tool");
       issued = true;
       delta.tool_calls = [
@@ -235,7 +302,7 @@ const server = createServer(async (req, res) => {
           id: "toolu_roundtrip",
           type: "function",
           function: {
-            name: shell,
+            name: shell.name,
             arguments: JSON.stringify({
               command,
               description: "Append an isolated test receipt",
@@ -267,7 +334,7 @@ const server = createServer(async (req, res) => {
             {
               index: 0,
               message: delta,
-              finish_reason: askTool ? "tool_calls" : "stop",
+              finish_reason: delta.tool_calls ? "tool_calls" : "stop",
             },
           ],
         }),
@@ -278,7 +345,7 @@ const server = createServer(async (req, res) => {
         `data: ${JSON.stringify({ ...response, object: "chat.completion.chunk", choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
       res.end(
         chunk(delta, null) +
-          chunk({}, askTool ? "tool_calls" : "stop") +
+          chunk({}, delta.tool_calls ? "tool_calls" : "stop") +
           "data: [DONE]\n\n",
       );
     }
@@ -433,16 +500,28 @@ try {
     selection: { profileId: api.id, model, reasoningEffort: "none" },
   });
   await page.reload();
+  if (hostTools)
+    await call("toolsManagement", "setLoadingMode", {
+      tools: ["web_search"],
+      mode: "resident",
+    });
   for (const [index, engine] of sequence.entries()) {
     turn = index;
     if (turn === 4) {
-      await app.close();
-      app = undefined;
-      await launch();
-      await page
-        .locator(`[data-sidebar-session="${report.sessionId}"]`)
-        .first()
-        .click();
+      if (hostTools) {
+        await call("toolsManagement", "setLoadingMode", {
+          tools: ["web_search"],
+          mode: "off",
+        });
+      } else {
+        await app.close();
+        app = undefined;
+        await launch();
+        await page
+          .locator(`[data-sidebar-session="${report.sessionId}"]`)
+          .first()
+          .click();
+      }
     }
     const trigger = page.locator(".composer .yomni-model-trigger").last();
     const card = page.locator(".yomni-model-selector-card");
@@ -560,19 +639,69 @@ try {
     report.sessionId = journals[0].replace(/\.events\.jsonl$/, "");
     report.turns.push({ engine, reply: replies[index], confirmed: true });
     console.log("Completed", index + 1, engine);
+    if (hostTools && index < searchQueries.length) {
+      const activity = page
+        .locator(".process-turn")
+        .filter({ has: answer })
+        .locator(".yomni-agent-activity-toggle");
+      await expect(activity).toBeVisible();
+      if ((await activity.getAttribute("aria-expanded")) === "false")
+        await activity.click();
+      await expect(
+        page.getByText(searchQueries[index], { exact: true }).last(),
+      ).toBeVisible();
+      await page.waitForTimeout(300);
+      const screenshot = `search-${index + 1}.png`;
+      await page.screenshot({
+        path: join(artifacts, screenshot),
+        animations: "disabled",
+      });
+      report.screenshots.push(screenshot);
+    }
     if (index === 0) await call("appearance", "setMode", { mode: "dark" });
     if (index === 1) await resizeNativeWorkbench(app, page, 860, 760);
   }
-  assert.equal(
-    (await readFile(ledger, "utf8")).trim().split(/\r?\n/).length,
-    1,
-  );
-  for (let turn = 3; turn <= sequence.length; turn++)
-    assert.ok(
-      report.requests.some((req) => req.turn === turn && req.sawReceipt),
+  if (hostTools) {
+    assert.equal(searched.size, searchQueries.length);
+    assert.equal(
+      report.requests.filter((req) => req.sawSearchResult).length,
+      searchQueries.length,
     );
+    const journal = await readFile(
+      join(
+        profile,
+        "data/plugins/storage/yomni.run-state/state",
+        `${report.sessionId}.events.jsonl`,
+      ),
+      "utf8",
+    );
+    const toolStarts = journal
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+      .filter(
+        (event) =>
+          event.type === "tool.started" &&
+          /(?:web_search|mcp__yomni__)/.test(JSON.stringify(event.payload)),
+      );
+    assert.equal(
+      toolStarts.length,
+      searchQueries.length,
+      "Each web search has one host tool event",
+    );
+    report.executionCount = searched.size;
+  } else {
+    assert.equal(
+      (await readFile(ledger, "utf8")).trim().split(/\r?\n/).length,
+      1,
+    );
+    for (let turn = 3; turn <= sequence.length; turn++)
+      assert.ok(
+        report.requests.some((req) => req.turn === turn && req.sawReceipt),
+      );
+    report.executionCount = 1;
+  }
   assert.deepEqual(report.errors, []);
-  report.executionCount = 1;
   await page.screenshot({
     path: join(artifacts, "completed.png"),
     animations: "disabled",

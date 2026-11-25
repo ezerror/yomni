@@ -89,8 +89,9 @@ export class CodexAdapter implements ConnectionAdapter {
       home?: string,
       cwd?: string,
       route?: ApiCliRoute,
+      hostTools?: RuntimePorts["hostTools"],
     ): Promise<AgentRpc> => {
-      const rpc = new CodexRpc(connection.executable, home, cwd, route);
+      const rpc = new CodexRpc(connection.executable, home, cwd, route, hostTools);
       try {
         await rpc.initialize();
         return rpc;
@@ -100,13 +101,20 @@ export class CodexAdapter implements ConnectionAdapter {
       }
     },
   ) {}
-  private async connect(connection: AgentConnection, cwd?: string, route?: ApiCliRoute) {
-    if (route) return this.transport(connection, route.home, cwd, route);
+  private async connect(
+    connection: AgentConnection,
+    cwd?: string,
+    route?: ApiCliRoute,
+    hostTools?: RuntimePorts["hostTools"],
+  ) {
+    if (route) return this.transport(connection, route.home, cwd, route, hostTools);
     const home =
       !isRemotePath(cwd) && connection.authentication === "isolated-cli"
         ? join(this.root, "cli-homes", connection.id)
         : undefined;
     if (home) await mkdir(home, { recursive: true });
+    if (hostTools)
+      return this.transport(connection, home, undefined, undefined, hostTools);
     return isRemotePath(cwd)
       ? this.transport(connection, home, cwd)
       : this.transport(connection, home);
@@ -242,7 +250,11 @@ export class CodexAdapter implements ConnectionAdapter {
     ports: RuntimePorts,
   ) {
     return new CodexRuntime(
-      { ...ports, connect: (cwd?: string) => this.connect(connection, cwd, ports.apiRoute) },
+      {
+        ...ports,
+        connect: (cwd?: string) =>
+          this.connect(connection, cwd, ports.apiRoute, ports.hostTools),
+      },
       input.selection,
       input.executionMode,
     );

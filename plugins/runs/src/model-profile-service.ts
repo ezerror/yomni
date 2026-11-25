@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type {
   AgentRuntime,
+  AgentRuntimeDependencies,
   ModelAdapter,
   ModelProfile,
   StartRunInput,
@@ -28,6 +29,7 @@ export class ModelProfileService {
       cliRuntime?: (
         profileId: string,
         input: StartRunInput,
+        dependencies?: AgentRuntimeDependencies,
       ) => Promise<AgentRuntime>;
       authorizeExecution?: (profile: ModelProfile, harness?: string) => void;
     },
@@ -37,12 +39,12 @@ export class ModelProfileService {
   }
   get connections() {
     return {
-      runtime: async (profileId: string, input: StartRunInput) => {
+      runtime: async (profileId: string, input: StartRunInput, dependencies?: AgentRuntimeDependencies) => {
         if (!this.handles.cliRuntime)
           throw new Error(
             "Enable a CLI model runtime provider before using this connection",
           );
-        return this.handles.cliRuntime(profileId, input);
+        return this.handles.cliRuntime(profileId, input, dependencies);
       },
     };
   }

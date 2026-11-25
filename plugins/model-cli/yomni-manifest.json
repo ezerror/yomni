@@ -47,6 +47,11 @@
       "contract": "yomni.models.cli-runtime",
       "apiVersion": 1
     },
+    "yomni.model-cli.native-runtime": {
+      "contract": "yomni.agent.runtime",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
     "yomni.model-cli.image-tasks": {
       "contract": "yomni.models.connection-tasks",
       "apiVersion": 1
@@ -156,8 +161,8 @@
         },
         {
           "id": "yomni.model-cli.api-harness.run",
-          "title": "Run a CLI harness with the selected API",
-          "description": "Use the selected API connection for this conversation's native CLI run.",
+          "title": "Run the selected native CLI",
+          "description": "Use the model connection and approved tools for this conversation's native CLI run.",
           "scope": "conversation",
           "effect": "execute",
           "target": {
@@ -167,8 +172,8 @@
           },
           "locales": {
             "zh": {
-              "title": "使用所选 API 运行 CLI 引擎",
-              "description": "使用选定的 API 连接执行本次会话中的原生 CLI 回合。"
+              "title": "运行所选原生 CLI",
+              "description": "使用本会话的模型连接和已授权工具执行原生 CLI 回合。"
             }
           },
           "group": {

@@ -49,6 +49,23 @@ function complete() {
     turn: { id: "fixture-turn", status: "completed" },
   });
 }
+async function callHostTool() {
+  const config = process.argv.find((argument) => argument.startsWith("mcp_servers.yomni="));
+  const url = config?.match(/url="([^"]+)"/)?.[1];
+  const token = process.env[config?.match(/bearer_token_env_var="([^"]+)"/)?.[1]];
+  if (!url || !token) throw new Error("Missing host MCP configuration");
+  notify("item/started", { item: { id: "host-tool", type: "mcpToolCall", server: "yomni", tool: "web_search" } });
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { authorization: "Bearer " + token, "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "web_search", arguments: { query: "fixture" } } }),
+  });
+  const reply = await response.json();
+  if (reply.result?.content[0]?.text !== "fixture search result")
+    throw new Error("Missing host MCP result");
+  notify("item/completed", { item: { id: "host-tool", type: "mcpToolCall", server: "yomni", tool: "web_search", status: "completed" } });
+  complete();
+}
 readline.createInterface({ input: process.stdin }).on("line", (line) => {
   const input = JSON.parse(line);
   record({ kind: "rpc", ...input });
@@ -105,6 +122,10 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   send({ id: input.id, result });
   if (input.method === "turn/start") {
     if (mode === "stall") return;
+    if (mode === "mcp") {
+      void callHostTool().catch(() => process.exit(1));
+      return;
+    }
     if (mode === "approve") {
       send({
         id: 700,

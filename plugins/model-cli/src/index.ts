@@ -2,6 +2,7 @@ import type {
   PluginModule,
   PluginPermissionDefinition,
 } from "@yomni/contracts/plugin";
+import { AGENT_RUNTIME_CONTRACT, type AgentRunInvocation } from "@yomni/contracts";
 import {
   MODEL_CLI_CATALOG_CONTRACT,
   MODEL_CLI_OPERATIONS_CONTRACT,
@@ -77,6 +78,19 @@ export const activate: PluginModule["activate"] = async (host) => {
               throw new Error("Use the native CLI event stream");
             },
             stream: (input, context) => owner.run(input, context),
+          },
+        },
+      },
+      [`${host.pluginId}.native-runtime`]: {
+        ...AGENT_RUNTIME_CONTRACT,
+        methods: {
+          run: {
+            timeoutMs: 0,
+            requiredPermissions: ["yomni.models.generate", "yomni.process.spawn"],
+            call: async () => {
+              throw new Error("Use the native CLI event stream");
+            },
+            stream: (input, context) => owner.runNative(input as AgentRunInvocation, context),
           },
         },
       },

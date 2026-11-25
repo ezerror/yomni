@@ -132,10 +132,7 @@ export class RunStreamProjector {
       }
       await this.publishMetrics();
     } else if (event.type === "tool-round-prepared") {
-      this.blocksValue = undefined;
-      this.phaseValue = undefined;
-      this.contentValue = "";
-      this.thinkingValue = "";
+      if (!event.preserveDraft) this.clearDraft();
       await this.store.saveToolExecution(this.sessionId, this.runId, {
         type: "prepared",
         assistant: event.assistant,
@@ -165,13 +162,11 @@ export class RunStreamProjector {
         throughMessageId: event.checkpoint.throughMessageId,
       });
     } else if (event.type === "messages") {
-      this.blocksValue = undefined;
-      this.phaseValue = undefined;
       await this.store.appendToolTurn(this.sessionId, event.messages);
-      this.contentValue = "";
-      this.thinkingValue = "";
+      if (!event.preserveDraft) this.clearDraft();
       await this.events.publish({
         type: "run.step.saved",
+        ...(event.preserveDraft ? { preserveDraft: true } : {}),
         messages: event.messages,
         sessionId: this.sessionId,
         runId: this.runId,
@@ -247,5 +242,12 @@ export class RunStreamProjector {
     if (performance.now() - this.lastMetricsAt >= 250)
       await this.publishMetrics();
     return false;
+  }
+
+  private clearDraft(): void {
+    this.blocksValue = undefined;
+    this.phaseValue = undefined;
+    this.contentValue = "";
+    this.thinkingValue = "";
   }
 }

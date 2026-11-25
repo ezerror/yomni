@@ -225,12 +225,21 @@ export const activate: PluginModule["activate"] = async (host) => {
         throw new Error("Model provider selection is unavailable");
       return host.selectService(alias, binding, scope);
     },
-    async cliRuntime(profileId, input) {
+    async cliRuntime(profileId, input, dependencies) {
       const selected = (await service("modelSelection").call(
         "resolve",
         input.selection,
       )) as import("@yomni/contracts/model-profiles").ResolvedModelSelection;
       const provider = selected.provider;
+      if (
+        dependencies &&
+        provider.kind === "cli" &&
+        provider.agentRuntime?.contract === AGENT_RUNTIME_CONTRACT.contract &&
+        provider.agentRuntime.apiVersion === AGENT_RUNTIME_CONTRACT.apiVersion &&
+        provider.agentRuntime.transport === AGENT_RUNTIME_CONTRACT.transport &&
+        provider.agentRuntime.id.startsWith(`${provider.owner}.`)
+      )
+        return createAgent(dependencies, provider.agentRuntime.id);
       if (
         provider.service.contract !== MODEL_CLI_RUNTIME_CONTRACT.contract ||
         provider.service.apiVersion !== MODEL_CLI_RUNTIME_CONTRACT.apiVersion ||

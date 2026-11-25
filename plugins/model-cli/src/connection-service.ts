@@ -178,7 +178,11 @@ export class ConnectionService {
       }),
     );
   }
-  async runtime(id: string, input: StartRunInput): Promise<AgentRuntime> {
+  async runtime(
+    id: string,
+    input: StartRunInput,
+    hostTools?: RuntimePorts["hostTools"],
+  ): Promise<AgentRuntime> {
     if (isRemotePath(input.workspacePath))
       throw new Error("SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型");
     const connection = await this.store.get(id);
@@ -187,7 +191,7 @@ export class ConnectionService {
       !connection.models.includes(input.selection.model)
     )
       throw new Error("CLI model is disabled");
-    return this.boundRuntime(id, connection, input);
+    return this.boundRuntime(id, connection, input, undefined, hostTools);
   }
   async harnessExecutable(adapter: ApiHarnessId): Promise<string | undefined> {
     const configured = (await this.store.list())
@@ -209,6 +213,7 @@ export class ConnectionService {
     history?: ApiCliRoute["history"],
     compatibility = false,
     subscription = false,
+    hostTools?: RuntimePorts["hostTools"],
   ): Promise<AgentRuntime> {
     if (isRemotePath(input.workspacePath))
       throw new Error("Choose Yomni or Pi for a remote workspace");
@@ -261,6 +266,7 @@ export class ConnectionService {
         model: lease.model,
         home,
       },
+      hostTools,
     );
   }
   private boundRuntime(
@@ -268,12 +274,14 @@ export class ConnectionService {
     connection: AgentConnection,
     input: StartRunInput,
     apiRoute?: ApiCliRoute,
+    hostTools?: RuntimePorts["hostTools"],
   ): AgentRuntime {
     const runtime = this.adapter(connection.adapterId).runtime(
       connection,
       input,
       {
         ...(apiRoute ? { apiRoute } : {}),
+        ...(hostTools ? { hostTools } : {}),
         ...(this.image ? { image: this.image } : {}),
         ...(this.file ? { file: this.file } : {}),
         ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),

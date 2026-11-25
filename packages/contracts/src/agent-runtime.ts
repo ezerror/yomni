@@ -77,6 +77,11 @@ export interface AgentRuntimeDependencies {
     readonly selection: import("./model-profiles").ModelSelection;
     readonly executionMode?: import("./models").StartRunInput["executionMode"];
   };
+  /** Selected profile for a provider-owned native agent connection. */
+  readonly nativeConnection?: Pick<
+    import("./models").StartRunInput,
+    "selection" | "executionMode"
+  >;
   /** True when the caller authorized starting a native CLI for this run. */
   readonly nativeProcessAllowed?: boolean;
   /** External/native tools are disabled for host-controlled role/delegation runs. */
@@ -121,7 +126,12 @@ export type AgentEvent =
       readonly inputBudget: number;
       readonly usage?: TokenUsage;
     }
-  | { readonly type: "tool-round-prepared"; readonly assistant: ChatMessage }
+  | {
+      readonly type: "tool-round-prepared";
+      readonly assistant: ChatMessage;
+      /** The tool runs alongside a model stream and does not own its draft. */
+      readonly preserveDraft?: boolean;
+    }
   | {
       readonly type: "context-compacted";
       readonly checkpoint: ContextCheckpoint;
@@ -129,7 +139,11 @@ export type AgentEvent =
   | ModelStreamEvent
   | { readonly type: "tool-finished"; readonly message: ChatMessage }
   | { readonly type: "tool-started"; readonly call: ToolCall }
-  | { readonly type: "messages"; readonly messages: readonly ChatMessage[] };
+  | {
+      readonly type: "messages";
+      readonly messages: readonly ChatMessage[];
+      readonly preserveDraft?: boolean;
+    };
 
 export interface AgentRuntime {
   /** Consume with backpressure: persist checkpoint events before requesting the next event. */

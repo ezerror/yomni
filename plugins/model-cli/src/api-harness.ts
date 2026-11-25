@@ -128,6 +128,12 @@ export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
                   subscription,
                   history,
                 },
+                dependencies.executor
+                  ? {
+                      executor: dependencies.executor,
+                      maxResultTokens: dependencies.context?.maxToolResultTokens,
+                    }
+                  : undefined,
               );
             } finally {
               try {

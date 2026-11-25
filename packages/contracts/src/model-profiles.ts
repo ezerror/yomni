@@ -212,6 +212,8 @@ export interface ModelProviderPublication {
   readonly endpoints?: ModelProviderPublication["service"];
   readonly embeddings?: ModelProviderPublication["service"];
   readonly workerTransport?: ModelProviderPublication["service"];
+  /** Optional reference runtime for a CLI provider that accepts scoped host capabilities. */
+  readonly agentRuntime?: ModelProviderPublication["service"];
 }
 export interface ModelProviderReference {
   readonly workerProtocols?: readonly ModelProtocol[];
@@ -221,6 +223,7 @@ export interface ModelProviderReference {
   readonly service: ModelProviderPublication["service"];
   readonly embeddings?: ModelProviderPublication["service"];
   readonly workerTransport?: ModelProviderPublication["service"];
+  readonly agentRuntime?: ModelProviderPublication["service"];
 }
 export interface ModelProviderKey {
   readonly owner: string;
