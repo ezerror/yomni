@@ -2,15 +2,18 @@ import type { Page } from "puppeteer-core";
 import { abortable, webUrl } from "@yomni/plugin-sdk";
 import { readSiteFavicon } from "./page-icon";
 import { observeBingSearch } from "./bing-diagnostics";
+import { searchAdditionalEngine } from "./additional-engines";
+import type { EngineId } from "./search-engines";
 const BING_READY_TIMEOUT_MS = 10_000;
 const BING_ICON_TIMEOUT_MS = 800;
-export type EngineId = "duckduckgo" | "bing";
+export type { EngineId } from "./search-engines";
 export interface SearchResult {
   title: string;
   url: string;
   snippet: string;
   source: string;
   icon?: string;
+  engines?: EngineId[];
 }
 export interface SearchResponse {
   query: string;
@@ -322,6 +325,8 @@ export async function searchWeb(
   signal: AbortSignal,
   trace?: SearchTrace,
 ) {
+  if (engine !== "bing" && engine !== "duckduckgo")
+    return searchAdditionalEngine(page, engine, query, limit, signal);
   const observation =
     engine === "bing" && trace
       ? await observeBingSearch(page, trace)

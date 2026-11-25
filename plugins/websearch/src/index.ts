@@ -9,9 +9,9 @@ import { type ToolContribution } from "@yomni/plugin-sdk/agent";
 import { SearchDiagnostics } from "./diagnostics";
 import { scanBrowsers } from "@yomni/plugin-sdk/browser";
 import { BrowserDriver } from "@yomni/plugin-sdk/browser";
-import { config, settings } from "./config";
+import { settings } from "./config";
 import { fetchDefinition, fetchPage } from "./fetch";
-import { searchDefinition } from "./search";
+import { searchConfiguredEngines, searchDefinition } from "./search";
 import { searchWeb } from "./engines";
 import manifest from "../yomni-manifest.json";
 let drivers: BrowserDriver[] = [];
@@ -31,7 +31,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         const trace = diagnostics.operation("search");
         const options = await settings(host, context.projectId);
         trace("start", {
-          engine: options.engine,
+          engines: options.engines,
           proxySource: "application",
           timeoutMs: options.timeoutMs,
           scope: context.projectId ?? "global",
@@ -41,42 +41,54 @@ const activateContributions: PluginModule["activate"] = async (host) => {
           host.signal,
           AbortSignal.timeout(options.timeoutMs),
         ]);
-        return selectBrowser()
-          .withPage(
-            options.browserPath,
-            signal,
-            (page) =>
-              searchWeb(
-                page,
-                options.engine,
-                input.query.trim(),
-                input.maxResults ?? 5,
+        const limit = input.maxResults ?? 5;
+        const query = input.query.trim();
+        const candidates = Math.min(20, Math.max(10, limit * 2));
+        return searchConfiguredEngines(
+          query,
+          limit,
+          options.engines,
+          options.blocked,
+          async (engine) => {
+            const engineTrace: typeof trace = (phase, details) =>
+              trace(phase, { ...details, engine });
+            return selectBrowser()
+              .withPage(
+                options.browserPath,
                 signal,
-                trace,
-              ),
-            {
-              dynamic: true,
-              resolveProxy: options.resolveProxy,
-              blocked: options.blocked,
-              trace,
-            },
-          )
+                (page) =>
+                  searchWeb(
+                    page,
+                    engine,
+                    query,
+                    candidates,
+                    signal,
+                    engineTrace,
+                  ),
+                {
+                  dynamic: true,
+                  resolveProxy: options.resolveProxy,
+                  blocked: options.blocked,
+                  trace: engineTrace,
+                },
+              )
+              .catch((error: unknown) => {
+                engineTrace("engine.failed", { error: String(error) });
+                throw error;
+              });
+          },
+          () => {
+            context.signal.throwIfAborted();
+            host.signal.throwIfAborted();
+          },
+        )
           .then((result) => {
             trace("complete", {
               status: result.status,
               count: result.results.length,
+              outcomes: result.outcomes,
             });
-            const results = result.results.filter(
-              (item) => !options.blocked.some((rule) => rule.test(item.url)),
-            );
-            return {
-              ...result,
-              results,
-              status:
-                result.status === "ok" && !results.length
-                  ? ("no_results" as const)
-                  : result.status,
-            };
+            return result;
           })
           .catch((cause: unknown) => {
             trace("failed", {
@@ -92,7 +104,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
                 ? cause.message
                 : String(cause);
             throw new Error(
-              `WEB_SEARCH_FAILED [${options.engine}]: ${detail}. Check the network or change Search engine in plugin settings / 请检查网络，或在插件配置中切换搜索引擎。`,
+              `WEB_SEARCH_FAILED [${options.engines.join(", ")}]: ${detail}. Check the network or change the search engines in plugin settings / 请检查网络，或在插件配置中切换搜索引擎。`,
             );
           });
       },

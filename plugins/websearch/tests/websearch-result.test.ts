@@ -60,14 +60,14 @@ it.each([searchUi, fetchUi])(
     }
   },
 );
-it("defaults to Bing without overriding an explicit engine choice", async () => {
+it("defaults to DuckDuckGo without overriding an existing Bing choice", async () => {
   const host = {
     pluginId: "test",
     storagePath: "",
     signal: context.signal,
     grantedPermissions: new Set<never>(),
   };
-  expect((await settings(host)).engine).toBe("bing");
+  expect((await settings(host)).engines).toEqual(["duckduckgo"]);
   expect(
     (
       await settings({
@@ -75,15 +75,15 @@ it("defaults to Bing without overriding an explicit engine choice", async () => 
         config: {
           read: async () => ({
             revision: 1,
-            values: { searchEngine: "duckduckgo" },
+            values: { searchEngine: "bing" },
             overrides: {},
             inherited: {},
             sources: {},
           }),
         },
       })
-    ).engine,
-  ).toBe("duckduckgo");
+    ).engines,
+  ).toEqual(["bing"]);
 });
 
 it("uses the declared application network service even when legacy search proxy values remain", async () => {

@@ -10,3 +10,17 @@
 .search-settings-ui.yomni-settings-codex .yomni-settings-panel-body > .yomni-button { margin: 10px 16px; }
 
 .search-settings-ui .yomni-settings-panel-body > .yomni-form + .yomni-form { border-top: 1px solid var(--yomni-settings-divider, var(--yomni-line)); }
+
+.search-engine-options {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+  gap: 4px 12px;
+}
+
+.search-engine-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+}

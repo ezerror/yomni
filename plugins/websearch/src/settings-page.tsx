@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { FolderOpen, Globe, ScanSearch } from "@yomni/ui/icons";
 import {
   Button,
+  Checkbox,
   DialogNotice,
   Input,
-  Select,
   Textarea,
   UiProvider,
 } from "@yomni/ui";
@@ -19,6 +19,7 @@ import {
 import { useSettings } from "@yomni/plugin-sdk/react";
 import { yomni } from "@yomni/plugin-sdk";
 import { ChromeLogo, ChromiumLogo, EdgeLogo } from "./browser-logos";
+import { engineNames, searchEngines, selectedEngines } from "./search-engines";
 
 export function SearchSettings() {
   const s = useSettings({ autoSave: true });
@@ -31,6 +32,7 @@ export function SearchSettings() {
   const t = (zh: string, en: string) => (s.zh ? zh : en);
   const change = (key: string, value: string | number | boolean) =>
     s.setValues((current) => ({ ...current, [key]: value }));
+  const engines = selectedEngines(s.values);
   return (
     <UiProvider
       density="compact"
@@ -58,20 +60,42 @@ export function SearchSettings() {
           <>
             <SettingsColumns columns={1}>
               <SettingsPanel title={t("搜索", "Search")}>
-                <Form columns={2}>
+                <Form>
                   <FormItem
-                    variant="inline"
-                    label={t("搜索引擎", "Search engine")}
+                    variant="stacked"
+                    label={t("搜索引擎", "Search engines")}
                   >
-                    <Select
-                      label={t("搜索引擎", "Search engine")}
-                      value={String(s.values.searchEngine ?? "bing")}
-                      onValueChange={(value) => change("searchEngine", value)}
-                      options={[
-                        { value: "bing", label: "Bing" },
-                        { value: "duckduckgo", label: "DuckDuckGo" },
-                      ]}
-                    />
+                    <div
+                      className="search-engine-options"
+                      role="group"
+                      aria-label={t("搜索引擎", "Search engines")}
+                    >
+                      {searchEngines.map((id) => (
+                        <div key={id} className="search-engine-option">
+                          <Checkbox
+                            label={engineNames[id]}
+                            checked={engines.includes(id)}
+                            disabled={engines.length === 1 && engines[0] === id}
+                            onCheckedChange={(checked) =>
+                              s.setValues((current) => {
+                                const next = new Set(selectedEngines(current));
+                                if (checked) next.add(id);
+                                else next.delete(id);
+                                return next.size
+                                  ? {
+                                      ...current,
+                                      searchEngines: searchEngines
+                                        .filter((value) => next.has(value))
+                                        .join(","),
+                                    }
+                                  : current;
+                              })
+                            }
+                          />
+                          <span aria-hidden="true">{engineNames[id]}</span>
+                        </div>
+                      ))}
+                    </div>
                   </FormItem>
                   <FormItem
                     variant="inline"

@@ -1,8 +1,25 @@
 import { z } from "zod";
 import { invalidResult, readResult, partialResult } from "./result-view";
+import { engineNames, searchEngines } from "../src/search-engines";
 const resultSchema = z.object({
   query: z.string().max(500),
-  engine: z.enum(["bing", "duckduckgo"]),
+  engine: z.enum(searchEngines),
+  engines: z.array(z.enum(searchEngines)).max(searchEngines.length).optional(),
+  outcomes: z
+    .array(
+      z.object({
+        engine: z.enum(searchEngines),
+        status: z.enum([
+          "ok",
+          "no_results",
+          "challenge",
+          "layout_changed",
+          "error",
+        ]),
+      }),
+    )
+    .max(searchEngines.length)
+    .optional(),
   status: z.enum(["ok", "no_results", "challenge", "layout_changed"]),
   results: z
     .array(
@@ -48,6 +65,15 @@ export function searchView(
       ? partialResult(title, parsed.value, zh)
       : invalidResult(title, zh);
   const result = validated.data;
+  const unavailable = (result.outcomes ?? [])
+    .filter(
+      ({ status }) =>
+        status === "challenge" ||
+        status === "layout_changed" ||
+        status === "error",
+    )
+    .map(({ engine }) => engineNames[engine])
+    .join(", ");
   const input = request.tool?.input as { maxResults?: number } | undefined;
   const statuses = zh
     ? {
@@ -68,9 +94,17 @@ export function searchView(
     data: {
       kind: "search",
       ...result,
+      engine: (result.engines ?? [result.engine])
+        .map((id) => engineNames[id])
+        .join(", "),
       partial: !!parsed.partial,
       limit: input?.maxResults ?? 5,
-      message: statuses[result.status],
+      message:
+        result.status === "ok" && unavailable
+          ? zh
+            ? `${unavailable} 未返回结果`
+            : `Results unavailable from ${unavailable}`
+          : statuses[result.status],
     },
     children: [],
   };

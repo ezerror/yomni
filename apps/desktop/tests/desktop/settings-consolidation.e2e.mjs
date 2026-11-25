@@ -211,8 +211,21 @@ try {
   await expect(
     frame.getByRole("switch", { name: "自定义 HTTP 代理", exact: true }),
   ).toHaveCount(0);
-  await frame.getByRole("combobox", { name: "搜索引擎", exact: true }).click();
-  await frame.getByRole("option", { name: "DuckDuckGo", exact: true }).click();
+  const engineChoices = frame.getByRole("group", {
+    name: "搜索引擎",
+    exact: true,
+  });
+  await expect(engineChoices.getByRole("checkbox")).toHaveCount(8);
+  assert.ok(await engineChoices.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length > 1));
+  await expect(
+    engineChoices.getByRole("checkbox", { name: "DuckDuckGo", exact: true }),
+  ).toBeChecked();
+  await engineChoices
+    .getByRole("checkbox", { name: "Google", exact: true })
+    .press("Space");
+  await expect(
+    engineChoices.getByRole("checkbox", { name: "Google", exact: true }),
+  ).toBeChecked();
   await capture("search-light");
   report.checks.push(
     "Search engine settings has no proxy controls and still saves the selected engine",
@@ -222,6 +235,30 @@ try {
   await capture("search-dark-narrow");
   await nav("常规").click();
   await capture("general-dark-narrow");
+  await nav("搜索引擎设置").click();
+  let reopenedSearch;
+  await expect
+    .poll(() => {
+      reopenedSearch = app
+        .context()
+        .pages()
+        .find(
+          (candidate) =>
+            candidate.url().startsWith("yomni-plugin-ui:") &&
+            candidate.url().includes("settings.html"),
+        );
+      return !!reopenedSearch;
+    })
+    .toBe(true);
+  await expect(
+    reopenedSearch.getByRole("checkbox", { name: "Google", exact: true }),
+  ).toBeChecked();
+  assert.equal(
+    await reopenedSearch.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth,
+    ),
+    false,
+  );
   await nav("网络").click();
   await capture("network-dark-narrow");
   const overflow = await page.evaluate(
@@ -233,7 +270,11 @@ try {
     .getByRole("combobox", { name: "settings.language" })
     .count()
     .catch(() => 0);
-  await page.locator(".yomni-settings-page").getByRole("combobox").nth(1).click();
+  await page
+    .locator(".yomni-settings-page")
+    .getByRole("combobox")
+    .nth(1)
+    .click();
   await page.getByRole("option", { name: "English", exact: true }).click();
   // Locale changes rebuild the declared application frontend; reopen after it is ready.
   await expect(page.locator(".composer textarea")).toBeVisible({
