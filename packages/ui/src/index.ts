@@ -16,6 +16,7 @@ export * from "./settings-workspace.js";
 export * from "./settings.js";
 export * from "./settings-records.js";
 export * from "./usage-charts.js";
+export * from "./usage-popover.js";
 export * from "./charts.js";
 export * from "./chat.js";
 export * from "./conversation-welcome.js";

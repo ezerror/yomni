@@ -39,7 +39,7 @@ it("composes built-in and independent footer entries through one slot and revoke
     footer as readonly PluginSlotDefinition[],
     [],
   );
-  const contributors = ["user-accounts", "plugin-manager", "updates"];
+  const contributors = ["user-accounts", "plugin-manager", "updates", "usage"];
   for (const name of contributors) {
     const manifest = JSON.parse(
       await readFile(`../../plugins/${name}/yomni-manifest.json`, "utf8"),
@@ -69,12 +69,12 @@ it("composes built-in and independent footer entries through one slot and revoke
       "",
     );
   expect(resolve().mode).toBe("ui");
-  expect(resolve().matches).toHaveLength(4);
+  expect(resolve().matches).toHaveLength(contributors.length + 1);
   disabled.add("example.intro");
-  expect(resolve().matches).toHaveLength(3);
+  expect(resolve().matches).toHaveLength(contributors.length);
   disabled.delete("example.intro");
-  expect(resolve().matches).toHaveLength(4);
+  expect(resolve().matches).toHaveLength(contributors.length + 1);
   remove();
-  expect(resolve().matches).toHaveLength(3);
+  expect(resolve().matches).toHaveLength(contributors.length);
   expect(resolve().diagnostics).toEqual([]);
 });

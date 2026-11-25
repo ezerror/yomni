@@ -25,7 +25,7 @@ function resetLabel(timestamp: number | undefined, now: number, zh: boolean) {
         ? `${rest}分`
         : `${rest}m`;
 }
-function QuotaRow({
+export function QuotaRow({
   value,
   now,
   zh,

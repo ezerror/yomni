@@ -656,6 +656,141 @@
 .yomni-account-reset svg {
   flex-shrink: 0;
 }
+
+.yomni-usage-trigger.yomni-icon-button {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  color: var(--yomni-muted);
+}
+.yomni-usage-trigger.yomni-icon-button:hover,
+.yomni-usage-trigger.yomni-icon-button[data-state="open"] {
+  color: var(--yomni-ink);
+  background: var(--yomni-soft);
+}
+.yomni-usage-popover {
+  z-index: var(--yomni-z-popup, 30);
+  width: min(318px, calc(100vw - 20px));
+  max-width: var(--radix-popover-content-available-width);
+  max-height: var(--radix-popover-content-available-height);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  outline: none;
+  border: 1px solid var(--yomni-line);
+  border-radius: 12px;
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
+  box-shadow: 0 12px 36px light-dark(#0000001f, #00000060);
+  font: var(--yomni-font-ui-weight, 430) 12px/1.5 var(--yomni-font);
+}
+.yomni-usage-header,
+.yomni-usage-today > header,
+.yomni-usage-account > header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.yomni-usage-header {
+  flex: none;
+  padding: 7px 9px 7px 12px;
+  border-bottom: 1px solid var(--yomni-line);
+}
+.yomni-usage-header strong {
+  font-size: 13px;
+}
+.yomni-usage-header strong,
+.yomni-usage-today header strong {
+  margin-right: auto;
+}
+.yomni-usage-popover strong {
+  font-weight: 550;
+}
+.yomni-usage-header .yomni-icon-button,
+.yomni-usage-today .yomni-icon-button {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  flex: none;
+}
+.yomni-usage-body {
+  display: grid;
+  gap: 7px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+}
+.yomni-usage-quotas,
+.yomni-usage-today {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 8px;
+}
+.yomni-usage-account {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.yomni-usage-account + .yomni-usage-account {
+  padding-top: 8px;
+  border-top: 1px solid var(--yomni-line);
+}
+.yomni-usage-account > header strong,
+.yomni-usage-account > header .yomni-model-brand-icon {
+  flex: none;
+}
+.yomni-usage-plan,
+.yomni-usage-account-label,
+.yomni-usage-notice,
+.yomni-usage-today dt {
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
+.yomni-usage-plan {
+  text-transform: capitalize;
+}
+.yomni-usage-account-label {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.yomni-usage-account .yomni-account-quota-row {
+  gap: 3px;
+}
+.yomni-usage-account .yomni-account-quota-track,
+.yomni-usage-account .yomni-account-quota-track > svg {
+  height: 10px;
+}
+.yomni-usage-today dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+.yomni-usage-today dl > div {
+  display: grid;
+  gap: 2px;
+}
+.yomni-usage-today dd {
+  grid-row: 1;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.yomni-usage-today dl > div:first-child dd {
+  font-size: 20px;
+}
+
 @container yomni-quota-card (max-width: 520px) {
   .yomni-account-quota {
     grid-template-columns: minmax(0, 1fr);

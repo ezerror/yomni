@@ -1,4 +1,5 @@
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
+import type { PluginSlotContribution } from "@yomni/contracts";
 import { aggregate, type UsageRecord } from "./statistics";
 import { UsageStore } from "./store";
 import manifest from "../yomni-manifest.json";
@@ -21,6 +22,8 @@ const activateContributions: PluginModule["activate"] = async (host) => {
   }).activate(host);
   return {
     ...registered,
+    slotContributions: manifest.declarations.consumes
+      .slots as PluginSlotContribution[],
     async runCompleted(event) {
       if (event.trigger === "manual") return;
       const metrics = event.metrics;

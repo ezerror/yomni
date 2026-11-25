@@ -20,6 +20,12 @@
       "entry": "index.html"
     }
   },
+  "hostRenderers": {
+    "usage-entry": {
+      "root": "dist/ui",
+      "entry": "UsageEntry.js"
+    }
+  },
   "locales": {
     "zh-CN": {
       "name": "用量统计",
@@ -37,6 +43,7 @@
     "yomni.context.lifetime": 2,
     "yomni.context.withCallPolicy": 1,
     "yomni.services.callerAuthority": 1,
+    "yomni.ui.workbench.hostRenderer": 2,
     "yomni.context.selectService": 1
   },
   "declarations": {
@@ -175,12 +182,32 @@
           "id": "yomni.frontend.settings",
           "reason": "使用已声明前端的宿主能力"
         }
+      ],
+      "slots": [
+        {
+          "id": "yomni.usage.sidebar-entry",
+          "target": {
+            "kind": "yomni.app-shell.sidebar-footer-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "usage-entry",
+              "export": "default"
+            },
+            "props": {},
+            "order": 25,
+            "grow": 0
+          },
+          "commands": ["yomni.usage.snapshot"]
+        }
       ]
     }
   },
   "permissions": [
     "yomni.storage.write",
     "yomni.runs.observe",
+    "yomni.model-accounts.read",
     "yomni.agent-support.observe"
   ],
   "provides": {
@@ -189,6 +216,18 @@
       "apiVersion": 1
     }
   },
-  "optionalPermissions": ["yomni.agent-support.observe"],
-  "consumes": {}
+  "optionalPermissions": [
+    "yomni.agent-support.observe",
+    "yomni.model-accounts.read"
+  ],
+  "consumes": {
+    "accounts": {
+      "contract": "yomni.models.accounts",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  }
 }

@@ -23,7 +23,7 @@ export interface DailyUsage {
   runs: number;
 }
 
-const dayKey = (value: string): string => {
+export const dayKey = (value: string): string => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value.slice(0, 10);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
