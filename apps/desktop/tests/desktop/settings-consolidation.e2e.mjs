@@ -216,10 +216,17 @@ try {
     exact: true,
   });
   await expect(engineChoices.getByRole("checkbox")).toHaveCount(8);
-  assert.ok(await engineChoices.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length > 1));
-  await expect(
-    engineChoices.getByRole("checkbox", { name: "DuckDuckGo", exact: true }),
-  ).toBeChecked();
+  assert.ok(
+    await engineChoices.evaluate(
+      (element) =>
+        getComputedStyle(element).gridTemplateColumns.split(" ").length > 1,
+    ),
+  );
+  for (const name of ["Bing", "Startpage"]) {
+    await expect(
+      engineChoices.getByRole("checkbox", { name, exact: true }),
+    ).toBeChecked();
+  }
   await engineChoices
     .getByRole("checkbox", { name: "Google", exact: true })
     .press("Space");

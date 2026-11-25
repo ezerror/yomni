@@ -60,14 +60,14 @@ it.each([searchUi, fetchUi])(
     }
   },
 );
-it("defaults to DuckDuckGo without overriding an existing Bing choice", async () => {
+it("defaults to Bing and Startpage without overriding an existing Bing choice", async () => {
   const host = {
     pluginId: "test",
     storagePath: "",
     signal: context.signal,
     grantedPermissions: new Set<never>(),
   };
-  expect((await settings(host)).engines).toEqual(["duckduckgo"]);
+  expect((await settings(host)).engines).toEqual(["bing", "startpage"]);
   expect(
     (
       await settings({

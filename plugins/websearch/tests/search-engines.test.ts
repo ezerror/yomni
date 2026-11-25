@@ -5,9 +5,15 @@ import { selectedEngines } from "../src/search-engines";
 import { searchConfiguredEngines } from "../src/search";
 import type { SearchResponse, SearchResult } from "../src/engines";
 
-it("preserves explicit single-engine settings and defaults to DuckDuckGo", () => {
-  expect(selectedEngines({})).toEqual(["duckduckgo"]);
+it("defaults to Bing and Startpage while preserving explicit engine choices", () => {
+  expect(selectedEngines({})).toEqual(["bing", "startpage"]);
+  expect(
+    selectedEngines({ searchEngine: "default", searchEngines: "" }),
+  ).toEqual(["bing", "startpage"]);
   expect(selectedEngines({ searchEngine: "bing" })).toEqual(["bing"]);
+  expect(selectedEngines({ searchEngine: "duckduckgo" })).toEqual([
+    "duckduckgo",
+  ]);
   expect(
     selectedEngines({
       searchEngine: "bing",

@@ -1175,17 +1175,17 @@
       "id": "yomni.websearch",
       "version": "0.1.2",
       "directory": "websearch",
-      "package": "yomni.websearch-0.1.2-win32-x64-149-b8de9aa698b1.yomni.tgz",
+      "package": "yomni.websearch-0.1.2-win32-x64-149-a6e5b986d35e.yomni.tgz",
       "packageName": "@yomni/plugin-websearch",
-      "sha256": "a83f20f9c7a368893b72e97ac1b445836d8759a2f6844b1f22cc6f06a0f1ff61",
-      "generation": "b8de9aa698b1c047eb891a7a81f3bd555261be25fd620dcb393ca0d9e84155ed",
+      "sha256": "dce11f8f0d9b5d9e77abea6753d38be0c51f4eacd2a17d8725cb87bd5736709a",
+      "generation": "a6e5b986d35e25263ecff5f77e3beea7cc04b07fe3e2e502b6fb201aedc50d42",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/websearch",
-        "commit": "c3681e751ddabde1ca9c8ab03ab2958993a60b4c",
+        "commit": "102d2885674ec1214d72f146878036b6fdf6f4a0",
         "dirty": true
       }
     },

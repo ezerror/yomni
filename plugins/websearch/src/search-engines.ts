@@ -10,6 +10,10 @@ export const searchEngines = [
 ] as const;
 
 export type EngineId = (typeof searchEngines)[number];
+const defaultEngines = [
+  "bing",
+  "startpage",
+] as const satisfies readonly EngineId[];
 
 export const engineNames: Record<EngineId, string> = {
   duckduckgo: "DuckDuckGo",
@@ -26,5 +30,7 @@ export function selectedEngines(values: Record<string, unknown>): EngineId[] {
   const selected = new Set(String(values.searchEngines ?? "").split(","));
   const engines = searchEngines.filter((id) => selected.has(id));
   if (engines.length) return engines;
-  return [values.searchEngine === "bing" ? "bing" : "duckduckgo"];
+  const legacy = values.searchEngine;
+  if (legacy === "bing" || legacy === "duckduckgo") return [legacy];
+  return [...defaultEngines];
 }

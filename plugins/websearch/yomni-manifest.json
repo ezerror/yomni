@@ -45,8 +45,8 @@
           "title": "原搜索引擎设置"
         }
       },
-      "default": "duckduckgo",
-      "options": ["duckduckgo", "bing"],
+      "default": "default",
+      "options": ["default", "duckduckgo", "bing"],
       "title": "Legacy search engine",
       "type": "enum"
     },
