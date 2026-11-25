@@ -1,11 +1,7 @@
 import { it, expect } from "vitest";
 import { systemProxy } from "@yomni/plugin-sdk/browser";
 import { BrowserDriver } from "@yomni/plugin-sdk/browser";
-import {
-  extractSearch,
-  resultUrl,
-  searchWeb,
-} from "../src/engines";
+import { extractSearch, resultUrl, searchWeb } from "../src/engines";
 import { searchView } from "../ui/search-view";
 const searchUi = { id: "yomni.websearch.result", render: searchView };
 
@@ -30,7 +26,7 @@ it("unwraps search redirects and rejects unsafe or malformed destinations", () =
   ])
     expect(resultUrl(raw, "bing")).toBeUndefined();
 });
-it.runIf((process.env.YOMNI_LIVE_WEB) === "1")(
+it.runIf(process.env.YOMNI_LIVE_WEB === "1")(
   "reports the actual live search engine state without hiding network failures",
   async () => {
     const driver = new BrowserDriver();
@@ -61,7 +57,77 @@ it.runIf((process.env.YOMNI_LIVE_WEB) === "1")(
   },
   45000,
 );
-it.runIf((process.env.YOMNI_SYSTEM_BROWSER) === "1")(
+
+it.runIf(process.env.YOMNI_SYSTEM_BROWSER === "1")(
+  "waits for Bing results or their terminal state within the cancellation scope",
+  async () => {
+    const driver = new BrowserDriver();
+    const signal = AbortSignal.timeout(15_000);
+    try {
+      await driver.withPage("", signal, async (page) => {
+        await page.setJavaScriptEnabled(true);
+        const phases: string[] = [];
+        const options = {
+          signal,
+          trace: (phase: string) => phases.push(phase),
+        };
+        await page.setContent(
+          '<ul id="b_results"><li class="b_algo b_ad"><h2><a href="https://example.com/ad">Ad</a></h2></li></ul>',
+        );
+        await page.evaluate(() => {
+          setTimeout(() => {
+            document
+              .querySelector("#b_results")!
+              .insertAdjacentHTML(
+                "beforeend",
+                '<li class="b_algo"><h2><a href="https://example.com/article">Delayed result</a></h2></li>',
+              );
+          }, 2300);
+        });
+        const delayed = await extractSearch(
+          page,
+          "bing",
+          "fixture",
+          5,
+          options,
+        );
+        expect(delayed.results.map(({ title }) => title)).toEqual([
+          "Delayed result",
+        ]);
+        expect(phases).toContain("navigation.results-ready");
+
+        await page.setContent(
+          '<form id="challenge-form">Verify you are human</form>',
+        );
+        expect(
+          (await extractSearch(page, "bing", "fixture", 5, options)).status,
+        ).toBe("challenge");
+        await page.setContent('<div class="b_no">No results found</div>');
+        expect(
+          (await extractSearch(page, "bing", "fixture", 5, options)).status,
+        ).toBe("no_results");
+        await page.setContent("<h1>Unrecognized layout</h1>");
+
+        const controller = new AbortController();
+        const pending = expect(
+          extractSearch(page, "bing", "fixture", 5, {
+            signal: controller.signal,
+          }),
+        ).rejects.toThrow("cancelled Bing wait");
+        const abort = setTimeout(
+          () => controller.abort(new Error("cancelled Bing wait")),
+          50,
+        );
+        await pending;
+        clearTimeout(abort);
+      });
+    } finally {
+      await driver.close();
+    }
+  },
+  20_000,
+);
+it.runIf(process.env.YOMNI_SYSTEM_BROWSER === "1")(
   "uses a real system browser for engine fixtures, scripts isolation, reuse and cancellation",
   async () => {
     const driver = new BrowserDriver();
@@ -97,7 +163,9 @@ it.runIf((process.env.YOMNI_SYSTEM_BROWSER) === "1")(
           },
           { sessionId: "s", runId: "r", signal },
         );
-        expect(view.data).toMatchObject({ results: [{ url: "https://example.com/one" }] });
+        expect(view.data).toMatchObject({
+          results: [{ url: "https://example.com/one" }],
+        });
         await page.setContent(
           `<ul id="b_results"><li class="b_algo b_ad"><h2><a href="https://ads.example.com">Ad</a></h2></li><li class="b_algo"><h2><a href="https://example.com">Bing title</a></h2><div class="b_caption"><p>Summary</p></div></li></ul>`,
         );
