@@ -125,7 +125,7 @@ export function UsagePopover({
           side="top"
           align="start"
           sideOffset={8}
-          collisionPadding={10}
+          collisionPadding={{ top: 36, right: 10, bottom: 10, left: 10 }}
           aria-label={copy.title}
           onOpenAutoFocus={focusPopoverSurface}
         >
@@ -160,7 +160,7 @@ export function UsagePopover({
                 return (
                   <section key={id} className="yomni-usage-account">
                     <header>
-                      <ModelBrandIcon model={vendor} size={16} />
+                      <ModelBrandIcon model={vendor} size={20} />
                       <strong>{name}</strong>
                       {status.plan && (
                         <span className="yomni-usage-plan">
@@ -217,22 +217,39 @@ export function UsagePopover({
                 </IconButton>
               </header>
               {today && (
-                <dl>
-                  {(
-                    [
-                      [copy.total, today.tokens],
-                      [copy.input, today.inputTokens],
-                      [copy.output, today.outputTokens],
-                    ] as const
-                  ).map(([label, value]) => (
-                    <div key={label}>
-                      <dt>{label}</dt>
-                      <dd aria-label={exact.format(value)}>
-                        {compact.format(value)}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+                <>
+                  <dl className="yomni-usage-total">
+                    <dt>{copy.total}</dt>
+                    <dd aria-label={exact.format(today.tokens)}>
+                      {compact.format(today.tokens)}
+                    </dd>
+                  </dl>
+                  <div className="yomni-usage-token-share" aria-hidden="true">
+                    <span
+                      data-kind="input"
+                      style={{ flexGrow: today.inputTokens }}
+                    />
+                    <span
+                      data-kind="output"
+                      style={{ flexGrow: today.outputTokens }}
+                    />
+                  </div>
+                  <dl className="yomni-usage-token-breakdown">
+                    {(
+                      [
+                        ["input", copy.input, today.inputTokens],
+                        ["output", copy.output, today.outputTokens],
+                      ] as const
+                    ).map(([kind, label, value]) => (
+                      <div key={kind} data-kind={kind}>
+                        <dt>{label}</dt>
+                        <dd aria-label={exact.format(value)}>
+                          {compact.format(value)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </>
               )}
               {todayError || !today ? (
                 <span className="yomni-usage-notice" role="status">

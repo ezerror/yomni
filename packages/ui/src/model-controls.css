@@ -670,19 +670,30 @@
   background: var(--yomni-soft);
 }
 .yomni-usage-popover {
+  --usage-quota-primary: color-mix(
+    in srgb,
+    var(--yomni-accent) 34%,
+    light-dark(#3e85d2, #85b8fb)
+  );
+  --usage-quota-secondary: light-dark(#b9674e, #e29b82);
+  --usage-token-input: var(--usage-quota-primary);
+  --usage-token-output: light-dark(#328e80, #61baa7);
   z-index: var(--yomni-z-popup, 30);
-  width: min(318px, calc(100vw - 20px));
+  width: min(368px, calc(100vw - 20px));
   max-width: var(--radix-popover-content-available-width);
-  max-height: var(--radix-popover-content-available-height);
+  max-height: min(620px, var(--radix-popover-content-available-height));
   display: flex;
   flex-direction: column;
   overflow: hidden;
   outline: none;
   border: 1px solid var(--yomni-line);
-  border-radius: 12px;
-  background: var(--yomni-page);
+  border-radius: 14px;
+  background: light-dark(
+    color-mix(in srgb, var(--yomni-page) 95%, var(--yomni-ink)),
+    var(--yomni-page)
+  );
   color: var(--yomni-ink);
-  box-shadow: 0 12px 36px light-dark(#0000001f, #00000060);
+  box-shadow: 0 14px 44px light-dark(#00000024, #00000066);
   font: var(--yomni-font-ui-weight, 430) 12px/1.5 var(--yomni-font);
 }
 .yomni-usage-header,
@@ -694,14 +705,14 @@
 }
 .yomni-usage-header {
   flex: none;
-  padding: 7px 9px 7px 12px;
-  border-bottom: 1px solid var(--yomni-line);
+  padding: 8px 11px 3px 15px;
 }
-.yomni-usage-header strong {
+.yomni-usage-header strong,
+.yomni-usage-today > header strong {
   font-size: 13px;
 }
 .yomni-usage-header strong,
-.yomni-usage-today header strong {
+.yomni-usage-today > header strong {
   margin-right: auto;
 }
 .yomni-usage-popover strong {
@@ -709,41 +720,57 @@
 }
 .yomni-usage-header .yomni-icon-button,
 .yomni-usage-today .yomni-icon-button {
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
-  min-height: 24px;
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
   flex: none;
+}
+.yomni-usage-header .yomni-icon-button {
+  border-radius: 50%;
+  background: light-dark(
+    var(--yomni-page),
+    color-mix(in srgb, var(--yomni-page) 93%, var(--yomni-ink))
+  );
+}
+.yomni-usage-header .yomni-icon-button:hover {
+  background: var(--yomni-soft);
 }
 .yomni-usage-body {
   display: grid;
-  gap: 7px;
+  gap: 10px;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 8px;
+  padding: 7px 10px 10px;
 }
 .yomni-usage-quotas,
 .yomni-usage-today {
   min-width: 0;
   display: grid;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--yomni-line);
-  border-radius: 8px;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: light-dark(
+    var(--yomni-page),
+    color-mix(in srgb, var(--yomni-page) 95%, var(--yomni-ink))
+  );
 }
 .yomni-usage-account {
   display: grid;
-  gap: 8px;
+  gap: 11px;
   min-width: 0;
 }
 .yomni-usage-account + .yomni-usage-account {
-  padding-top: 8px;
+  padding-top: 12px;
   border-top: 1px solid var(--yomni-line);
 }
 .yomni-usage-account > header strong,
 .yomni-usage-account > header .yomni-model-brand-icon {
   flex: none;
+}
+.yomni-usage-account > header strong {
+  font-size: 14px;
 }
 .yomni-usage-plan,
 .yomni-usage-account-label,
@@ -753,6 +780,10 @@
   font-size: 11px;
 }
 .yomni-usage-plan {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--yomni-soft);
+  font-weight: 550;
   text-transform: capitalize;
 }
 .yomni-usage-account-label {
@@ -763,32 +794,113 @@
   text-overflow: ellipsis;
 }
 .yomni-usage-account .yomni-account-quota-row {
-  gap: 3px;
+  gap: 4px;
+}
+.yomni-usage-account .yomni-account-quota-row:not([data-low="true"]) {
+  --quota-color: var(--usage-quota-primary);
+}
+.yomni-usage-account:nth-of-type(even)
+  .yomni-account-quota-row:not([data-low="true"]) {
+  --quota-color: var(--usage-quota-secondary);
+}
+.yomni-usage-account .yomni-account-quota-heading {
+  font-size: 12px;
+}
+.yomni-usage-account .yomni-account-quota-remaining strong {
+  font-weight: 650;
 }
 .yomni-usage-account .yomni-account-quota-track,
 .yomni-usage-account .yomni-account-quota-track > svg {
-  height: 10px;
+  height: 14px;
 }
 .yomni-usage-today dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: baseline;
-  gap: 8px;
   margin: 0;
-}
-.yomni-usage-today dl > div {
-  display: grid;
-  gap: 2px;
 }
 .yomni-usage-today dd {
-  grid-row: 1;
   margin: 0;
-  font-size: 16px;
-  font-weight: 550;
   font-variant-numeric: tabular-nums;
 }
-.yomni-usage-today dl > div:first-child dd {
-  font-size: 20px;
+.yomni-usage-total {
+  display: grid;
+  gap: 3px;
+}
+.yomni-usage-total dd {
+  grid-row: 1;
+  font-size: 29px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.yomni-usage-token-share {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--yomni-soft);
+}
+.yomni-usage-token-share > span {
+  flex-basis: 0;
+  background: var(--usage-token-color);
+}
+.yomni-usage-today [data-kind="input"] {
+  --usage-token-color: var(--usage-token-input);
+}
+.yomni-usage-today [data-kind="output"] {
+  --usage-token-color: var(--usage-token-output);
+}
+.yomni-usage-token-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+.yomni-usage-token-breakdown > div,
+.yomni-usage-token-breakdown dt {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.yomni-usage-token-breakdown dt::before {
+  content: "";
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--usage-token-color);
+}
+.yomni-usage-token-breakdown dd {
+  font-weight: 550;
+}
+@media (max-height: 700px) {
+  .yomni-usage-header {
+    padding-top: 6px;
+  }
+  .yomni-usage-body {
+    gap: 8px;
+    padding-block: 5px 8px;
+  }
+  .yomni-usage-quotas,
+  .yomni-usage-today {
+    gap: 8px;
+    padding-block: 9px;
+  }
+  .yomni-usage-account {
+    gap: 7px;
+  }
+  .yomni-usage-account + .yomni-usage-account {
+    padding-top: 8px;
+  }
+  .yomni-usage-account .yomni-account-quota-row {
+    gap: 3px;
+  }
+  .yomni-usage-account .yomni-account-quota-heading,
+  .yomni-usage-account .yomni-account-reset {
+    line-height: 1.25;
+  }
+  .yomni-usage-today {
+    gap: 7px;
+  }
+  .yomni-usage-total dd {
+    font-size: 26px;
+  }
 }
 
 @container yomni-quota-card (max-width: 520px) {
