@@ -21,6 +21,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async original => {
   const actual = await original<typeof import("@yomni/plugin-sdk/application-clients")>();
   return { ...actual, useApplicationServices: () => actual.applicationServices(), observeServiceEvents: (_read: unknown, accept: typeof state.accept) => { state.accept = accept; return () => { state.accept = undefined; }; } };
 });
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (_key: string, fallback: string) => fallback }) }));
 vi.mock("@yomni/ui-runtime", () => ({ PluginBeforeComposerSlot: () => null }));
 vi.mock("../ui/features/chat/ChatComposer", () => ({ ChatComposer: () => null }));
 vi.mock("../ui/features/plugin-ui/PluginComposerSlot", () => ({ PluginComposerSlot: () => null, PluginComposerDockSlot: () => null }));
@@ -129,7 +130,7 @@ it("discards only the removed project's composer drafts after host confirmation"
   publishComposerDraftController("fixture", drafts);
   state.drafts = drafts;
   ComposerView({ accountKey: "fixture" } as ChatComposerProps);
-  await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+  state.accept?.(projectEvent(["removed", "removed-other"]));
   await applicationServices().projects.remove("removed");
   expect([...entries.keys()]).toEqual([
     "yomni.composer.draft.v1:removed-other:new",

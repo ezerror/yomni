@@ -7,6 +7,7 @@ import { ActionBarLayoutProvider } from "@yomni/ui/chat";
 import { useTranslation } from "react-i18next";
 import { createComposerDraftStore } from "./app/composer-draft-store";
 import { mountComposerAttachments } from "./app/composer-attachments";
+import { mountComposerDraftEdits } from "./app/composer-draft-edits";
 import { ChatComposer } from "./features/chat/ChatComposer";
 import { PluginComposerSlot, PluginComposerDockSlot } from "./features/plugin-ui/PluginComposerSlot";
 import "./features/chat/composer.css";
@@ -22,8 +23,10 @@ export default function ComposerView(props: ChatComposerProps) {
     let selected = getComposerDraftController(accountKey);
     if (!selected) {
       selected = createComposerDraftStore(accountKey);
-      const stop = mountComposerAttachments(selected, platform);
-      selected.signal.addEventListener("abort", stop, { once: true });
+      const stopAttachments = mountComposerAttachments(selected, platform);
+      const stopEdits = mountComposerDraftEdits(selected, platform);
+      selected.signal.addEventListener("abort", stopAttachments, { once: true });
+      selected.signal.addEventListener("abort", stopEdits, { once: true });
       publishComposerDraftController(accountKey, selected);
     }
     const release = selected.retain();

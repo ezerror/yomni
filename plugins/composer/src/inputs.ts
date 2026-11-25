@@ -68,7 +68,11 @@ export function createComposerInputs(host: PluginContext) {
       ? { write: host.services.workflowWrite }
       : {}),
   });
-  async function directory(context: ServiceCallContext, definitionId?: string) {
+  async function directory(
+    context: ServiceCallContext,
+    definitionId?: string,
+    ownedBy?: string,
+  ) {
     context.signal.throwIfAborted();
     const catalog = host.catalog?.list() ?? [];
     const sources: Promise<{
@@ -80,6 +84,7 @@ export function createComposerInputs(host: PluginContext) {
     for (const row of catalog) {
       if (!row.enabled || (!row.available && !row.demandable)) continue;
       const owner = row.manifest.id;
+      if (ownedBy && ownedBy !== owner) continue;
       if (definitionId && !definitionId.startsWith(owner + ".")) continue;
       for (const [service, offer] of Object.entries(
         row.manifest.provides ?? {},
@@ -295,5 +300,14 @@ export function createComposerInputs(host: PluginContext) {
       },
     },
   };
-  return { services, list };
+  return {
+    services,
+    list,
+    async ownsReference(id: string, context: ServiceCallContext) {
+      return (await directory(context, id, context.caller)).some(
+        ({ definition }) =>
+          definition.id === id && definition.kind === "mentionProvider",
+      );
+    },
+  };
 }

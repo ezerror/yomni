@@ -1,4 +1,5 @@
 import { composerAttachments } from "./attachments";
+import { composerDraftEdits } from "./draft-edits";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import { z } from "zod";
@@ -219,6 +220,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     services: {
       ...inputs.services,
       "yomni.composer.attachments": composerAttachments(host),
+      "yomni.composer.draft-edits": composerDraftEdits(host, inputs.ownsReference),
       "yomni.composer.drafts": {
         ...COMPOSER_DRAFTS_CONTRACT,
         methods: {

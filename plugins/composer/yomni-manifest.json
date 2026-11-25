@@ -50,6 +50,11 @@
       "contract": "yomni.composer.attachments",
       "apiVersion": 1,
       "transport": "clone"
+    },
+    "yomni.composer.draft-edits": {
+      "contract": "yomni.composer.draft-edits",
+      "apiVersion": 1,
+      "transport": "clone"
     }
   },
   "consumes": {
@@ -487,6 +492,33 @@
             "kind": "service-method",
             "contract": "yomni.composer.attachments",
             "operation": "stage"
+          }
+        },
+        {
+          "id": "yomni.composer.draft-edits.apply",
+          "title": "Edit a conversation draft",
+          "description": "Append text or an owned reference to the current scoped composer draft",
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "编辑会话草稿",
+              "description": "向当前会话的输入框追加文本或插件自己的引用"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.composer.draft-edits",
+            "operation": "apply"
           }
         }
       ],

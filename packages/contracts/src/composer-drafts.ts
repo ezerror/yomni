@@ -3,6 +3,30 @@ import type {
   NativeConversationReceipt,
 } from "./plugin-surface";
 import type { RunExecutionInput } from "./run-execution";
+import type { ComposerContextReference } from "./composer";
+
+export const COMPOSER_DRAFT_EDITS_CONTRACT = {
+  contract: "yomni.composer.draft-edits",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const COMPOSER_DRAFT_EDIT_TOPIC = "composer.draft.edit";
+
+export type ComposerDraftEdit =
+  | {
+      readonly text: string;
+      readonly textWhenEmpty?: string;
+      readonly submitIfEmpty?: boolean;
+    }
+  | { readonly reference: ComposerContextReference };
+export type ComposerDraftEditResult = {
+  readonly status: "staged" | "submitted";
+};
+
+export type ScopedComposerDraftEdit = ComposerDraftEdit & {
+  readonly projectId?: string;
+  readonly sessionId?: string;
+};
 export const COMPOSER_DRAFTS_OWNER = "yomni.composer";
 export const COMPOSER_DRAFTS_CONTRACT = {
   contract: "yomni.composer.drafts",
