@@ -151,6 +151,12 @@ export function UsagePopover({
     notation: "compact",
     maximumFractionDigits: 1,
   });
+  const breakdown = today
+    ? ([
+        ["input", copy.input, today.inputTokens],
+        ["output", copy.output, today.outputTokens],
+      ] as const)
+    : [];
 
   return (
     <Popover.Root
@@ -300,22 +306,17 @@ export function UsagePopover({
                     </dd>
                   </dl>
                   <div className="yomni-usage-token-share" aria-hidden="true">
-                    <span
-                      data-kind="input"
-                      style={{ flexGrow: today.inputTokens }}
-                    />
-                    <span
-                      data-kind="output"
-                      style={{ flexGrow: today.outputTokens }}
-                    />
+                    {breakdown.map(([kind, , value]) => (
+                      <span
+                        key={kind}
+                        data-kind={kind}
+                        data-nonzero={value > 0 || undefined}
+                        style={{ flexGrow: value }}
+                      />
+                    ))}
                   </div>
                   <dl className="yomni-usage-token-breakdown">
-                    {(
-                      [
-                        ["input", copy.input, today.inputTokens],
-                        ["output", copy.output, today.outputTokens],
-                      ] as const
-                    ).map(([kind, label, value]) => (
+                    {breakdown.map(([kind, label, value]) => (
                       <div key={kind} data-kind={kind}>
                         <dt>{label}</dt>
                         <dd aria-label={exact.format(value)}>

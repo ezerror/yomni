@@ -846,6 +846,9 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.yomni-usage-today {
+  gap: 10px;
+}
 .yomni-usage-today dl {
   margin: 0;
 }
@@ -855,7 +858,7 @@
 }
 .yomni-usage-total {
   display: grid;
-  gap: 3px;
+  gap: 2px;
 }
 .yomni-usage-total dd {
   grid-row: 1;
@@ -874,6 +877,9 @@
   flex-basis: 0;
   background: var(--usage-token-color);
 }
+.yomni-usage-token-share > span[data-nonzero="true"] {
+  min-inline-size: 2px;
+}
 .yomni-usage-today [data-kind="input"] {
   --usage-token-color: var(--usage-token-input);
 }
@@ -883,17 +889,23 @@
 .yomni-usage-token-breakdown {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 16px;
+  gap: 8px 12px;
 }
-.yomni-usage-token-breakdown > div,
-.yomni-usage-token-breakdown dt {
+.yomni-usage-token-breakdown > div {
   display: flex;
   align-items: baseline;
+  min-width: 0;
+  gap: 6px;
+}
+.yomni-usage-token-breakdown dt {
+  display: flex;
+  align-items: center;
+  flex: none;
   gap: 6px;
 }
 .yomni-usage-token-breakdown dt::before {
   content: "";
-  align-self: center;
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -902,6 +914,7 @@
 .yomni-usage-token-breakdown dd {
   font-size: 13px;
   font-weight: 550;
+  overflow-wrap: anywhere;
 }
 @media (max-height: 700px) {
   .yomni-usage-header {
