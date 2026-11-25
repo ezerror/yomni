@@ -15,8 +15,9 @@ import type {
 import {
   WorkerEndpoints,
   workerRequest,
+  type WorkerNativeToolPath,
 } from "@yomni/model-transport/worker-endpoint";
-import { chatgptAccountId } from "./account-usage";
+import { accountIdentity, chatgptAccountId } from "./account-usage";
 import type { AccountService } from "./account-service";
 import { z } from "zod";
 
@@ -36,6 +37,19 @@ const projectedApis = new Set([
   "openai-responses",
   "pi-messages",
 ]);
+const imagePlans = new Set([
+  "plus",
+  "pro",
+  "prolite",
+  "pro_lite",
+  "proplus",
+  "pro_plus",
+  "team",
+  "business",
+  "enterprise",
+  "edu",
+]);
+const codexBackend = "https://chatgpt.com/backend-api/codex";
 
 export function accountWorkerRoutes(
   vendorId: string,
@@ -69,14 +83,6 @@ async function sendChatgpt(
   fastMode: boolean | undefined,
   signal: AbortSignal,
 ): Promise<Response> {
-  signal.throwIfAborted();
-  const accountId = chatgptAccountId(access);
-  if (!access || !accountId)
-    throw new ModelRequestFailedError(
-      "rejected",
-      "Sign in to the selected ChatGPT account",
-      { httpStatus: 401 },
-    );
   // The subscription HTTP endpoint is stateless. Codex supplies the complete input.
   if (body.previous_response_id || body.conversation || body.stream !== true)
     throw new ModelRequestFailedError(
@@ -90,33 +96,56 @@ async function sendChatgpt(
     service_tier: _tier,
     ...payload
   } = body;
-  const result = await fetch(
-    "https://chatgpt.com/backend-api/codex/responses",
+  return sendCodexRequest(
+    "/responses",
     {
-      method: "POST",
-      redirect: "error",
-      headers: {
-        authorization: `Bearer ${access}`,
-        "chatgpt-account-id": accountId,
-        "content-type": "application/json",
-        accept: "text/event-stream",
-        "openai-beta": "responses=experimental",
-        originator: "yomni",
-      },
-      body: JSON.stringify({
-        ...payload,
-        ...(fastMode === undefined
-          ? {}
-          : { service_tier: fastMode ? "priority" : "default" }),
-        store: false,
-        instructions:
-          typeof body.instructions === "string" && body.instructions.trim()
-            ? body.instructions
-            : "You are a helpful assistant.",
-      }),
-      signal,
+      ...payload,
+      ...(fastMode === undefined
+        ? {}
+        : { service_tier: fastMode ? "priority" : "default" }),
+      store: false,
+      instructions:
+        typeof body.instructions === "string" && body.instructions.trim()
+          ? body.instructions
+          : "You are a helpful assistant.",
     },
+    access,
+    signal,
   );
+}
+
+async function sendCodexRequest(
+  path: "/responses" | WorkerNativeToolPath,
+  body: Record<string, unknown>,
+  access: string | undefined,
+  signal: AbortSignal,
+  imageTurnId?: string,
+): Promise<Response> {
+  signal.throwIfAborted();
+  const accountId = chatgptAccountId(access);
+  if (!access || !accountId)
+    throw new ModelRequestFailedError(
+      "rejected",
+      "Sign in to the selected ChatGPT account",
+      { httpStatus: 401 },
+    );
+  const result = await fetch(codexBackend + path, {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      authorization: `Bearer ${access}`,
+      "chatgpt-account-id": accountId,
+      "content-type": "application/json",
+      accept: path === "/responses" ? "text/event-stream" : "application/json",
+      ...(path === "/responses"
+        ? { "openai-beta": "responses=experimental" }
+        : {}),
+      ...(imageTurnId ? { "x-codex-image-turn-id": imageTurnId } : {}),
+      originator: "yomni",
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
   if (!result.ok) {
     await result.body?.cancel();
     throw new ModelRequestFailedError(
@@ -204,41 +233,92 @@ export class AccountWorkerTransport {
         "The subscription model does not offer this engine route",
       );
     const connection = { ...input, protocol: input.protocol };
+    if (route === "direct") {
+      const accessFor = async (signal: AbortSignal) => {
+        try {
+          return await this.accounts.chatgptAccess(
+            accountId,
+            input.model,
+            signal,
+          );
+        } catch {
+          signal.throwIfAborted();
+          throw new ModelRequestFailedError(
+            "rejected",
+            "Sign in to the selected ChatGPT account",
+            { httpStatus: 401 },
+          );
+        }
+      };
+      const access = await accessFor(active);
+      const supportsImages =
+        profile.modelConfigurations?.[input.model]?.supportsImages ??
+        model.supportsImages;
+      const canGenerateImages = (token: string | undefined) =>
+        supportsImages === true &&
+        imagePlans.has(
+          accountIdentity({ access: token }).plan?.toLowerCase() ?? "",
+        );
+      const sendTool =
+        (path: WorkerNativeToolPath) =>
+        async (
+          body: Record<string, unknown>,
+          headers: import("node:http").IncomingHttpHeaders,
+          signal: AbortSignal,
+        ) => {
+          const token = await accessFor(signal);
+          const image = path !== "/alpha/search";
+          if (image && !canGenerateImages(token))
+            throw new ModelRequestFailedError(
+              "rejected",
+              "The selected ChatGPT account does not offer image generation",
+              { httpStatus: 403 },
+            );
+          const turnId = headers["x-codex-image-turn-id"];
+          return sendCodexRequest(
+            path,
+            body,
+            token,
+            signal,
+            image && typeof turnId === "string" ? turnId : undefined,
+          );
+        };
+      return this.endpoints.open(
+        connection,
+        {
+          send: async (body, _headers, _countTokens, signal) =>
+            sendChatgpt(body, await accessFor(signal), input.fastMode, signal),
+          ...(chatgptAccountId(access)
+            ? {
+                nativeToolRoutes: {
+                  "/alpha/search": sendTool("/alpha/search"),
+                  ...(canGenerateImages(access)
+                    ? {
+                        "/images/generations": sendTool("/images/generations"),
+                        "/images/edits": sendTool("/images/edits"),
+                      }
+                    : {}),
+                },
+              }
+            : {}),
+        },
+        lifetime,
+        context.signal,
+      );
+    }
     return this.endpoints.open(
       connection,
-      route === "direct"
-        ? {
-            send: async (body, _headers, _countTokens, signal) => {
-              let access: string | undefined;
-              try {
-                access = await this.accounts.chatgptAccess(
-                  accountId,
-                  input.model,
-                  signal,
-                );
-              } catch {
-                signal.throwIfAborted();
-                throw new ModelRequestFailedError(
-                  "rejected",
-                  "Sign in to the selected ChatGPT account",
-                  { httpStatus: 401 },
-                );
-              }
-              return sendChatgpt(body, access, input.fastMode, signal);
-            },
-          }
-        : {
-            upstreamProtocol: projectionProtocol(model.api),
-            maxOutputTokens:
-              profile.modelBudgets?.[input.model]?.maxOutputTokens,
-            adapter: ({ reasoningEffort, signal }) =>
-              this.accounts.adapter(
-                accountId,
-                input.model,
-                reasoningEffort,
-                signal,
-              ),
-          },
+      {
+        upstreamProtocol: projectionProtocol(model.api),
+        maxOutputTokens: profile.modelBudgets?.[input.model]?.maxOutputTokens,
+        adapter: ({ reasoningEffort, signal }) =>
+          this.accounts.adapter(
+            accountId,
+            input.model,
+            reasoningEffort,
+            signal,
+          ),
+      },
       lifetime,
       context.signal,
     );

@@ -603,7 +603,10 @@ describe("model account owner", () => {
     const token = (account: string) =>
       `fixture.${Buffer.from(
         JSON.stringify({
-          "https://api.openai.com/auth": { chatgpt_account_id: account },
+          "https://api.openai.com/auth": {
+            chatgpt_account_id: account,
+            chatgpt_plan_type: account === "first-workspace" ? "plus" : "free",
+          },
         }),
       ).toString("base64url")}.signature`;
     const first = await f.connect(token("first-workspace"));
@@ -617,6 +620,15 @@ describe("model account owner", () => {
     const codex = await acquire(first, "openai-responses");
     const claude = await acquire(first, "anthropic-messages");
     const other = await acquire(second, "openai-responses");
+    expect(codex.nativeTools).toEqual({
+      webSearch: true,
+      imageGeneration: true,
+    });
+    expect(other.nativeTools).toEqual({
+      webSearch: true,
+      imageGeneration: false,
+    });
+    expect(claude.nativeTools).toBeUndefined();
     const clientFetch = globalThis.fetch;
     const calls: { url: string; account: string | null }[] = [];
     vi.stubGlobal(
@@ -626,10 +638,23 @@ describe("model account owner", () => {
         const headers = new Headers(request.headers);
         const workspace = headers.get("chatgpt-account-id");
         calls.push({ url, account: workspace });
-        expect(JSON.parse(String(request.body)).model).toBe(model.id);
+        const body = JSON.parse(String(request.body));
         expect(headers.get("authorization")).toBe(
           `Bearer ${token(workspace ?? "first-workspace")}`,
         );
+        expect(headers.get("x-openai-actor-authorization")).toBeNull();
+        if (url.endsWith("/alpha/search")) {
+          expect(body.model).toBe(model.id);
+          return Response.json({ output: "search result" });
+        }
+        if (
+          url.endsWith("/images/generations") ||
+          url.endsWith("/images/edits")
+        ) {
+          expect(body.model).toBe("gpt-image-2");
+          return Response.json({ data: [] });
+        }
+        expect(body.model).toBe(model.id);
         if (!workspace) return response();
         expect(url).toBe("https://chatgpt.com/backend-api/codex/responses");
         expect(JSON.parse(String(request.body))).toMatchObject({
@@ -648,7 +673,10 @@ describe("model account owner", () => {
     ) =>
       clientFetch(lease.baseUrl + path, {
         method: "POST",
-        headers: { authorization: `Bearer ${lease.apiKey}` },
+        headers: {
+          authorization: `Bearer ${lease.apiKey}`,
+          "x-openai-actor-authorization": "local marker",
+        },
         body: JSON.stringify(body),
       });
     expect(
@@ -683,6 +711,35 @@ describe("model account owner", () => {
     });
     expect(invalid.status).toBe(401);
     expect(calls).toHaveLength(2);
+    expect(
+      (await send(codex, "/alpha/search", { model: "wrong-model" })).status,
+    ).toBe(200);
+    expect(
+      (await send(codex, "/images/generations", { model: "gpt-image-2" }))
+        .status,
+    ).toBe(200);
+    expect(
+      (await send(codex, "/images/edits", { model: "gpt-image-2" })).status,
+    ).toBe(200);
+    expect((await send(other, "/images/generations", {})).status).toBe(404);
+    expect((await send(claude, "/alpha/search", {})).status).toBe(404);
+    expect(
+      calls
+        .slice(2)
+        .map(({ url, account }) => [new URL(url).pathname, account]),
+    ).toEqual([
+      ["/backend-api/codex/alpha/search", "first-workspace"],
+      ["/backend-api/codex/images/generations", "first-workspace"],
+      ["/backend-api/codex/images/edits", "first-workspace"],
+    ]);
+    await f.client.configure(first, model.id, { supportsImages: false }, {});
+    const textOnly = await acquire(first, "openai-responses");
+    expect(textOnly.nativeTools).toEqual({
+      webSearch: true,
+      imageGeneration: false,
+    });
+    expect((await send(textOnly, "/images/generations", {})).status).toBe(404);
+    await textOnly.release();
     await f.client.setEnabled(first, false);
     expect(codex.signal.aborted).toBe(true);
     expect(claude.signal.aborted).toBe(true);

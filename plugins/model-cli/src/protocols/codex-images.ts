@@ -47,6 +47,7 @@ export async function completeCodexImage(
   request: ModelRequest,
   model: string,
   decode: (bytes: Buffer) => Promise<boolean> = decodeImage,
+  cliHome?: string,
 ): Promise<ExternalTool> {
   if (event.status === "failed" || item.failure)
     return {
@@ -59,14 +60,23 @@ export async function completeCodexImage(
     };
   try {
     request.signal.throwIfAborted();
-    if (!request.workspacePath) throw new Error("IMAGE_PROJECT_REQUIRED");
+    if (!request.workspacePath && !cliHome)
+      throw new Error("IMAGE_PROJECT_REQUIRED");
     let bytes: Buffer;
-    if (typeof item.result === "string" && item.result.length) {
+    const nativePath =
+      cliHome &&
+      typeof item.savedPath === "string" &&
+      isAbsolute(item.savedPath)
+        ? relative(cliHome, item.savedPath)
+        : undefined;
+    if (cliHome && nativePath?.split(/[\\/]/)[0] === "generated_images") {
+      bytes = (await readProjectImage(cliHome, nativePath)).bytes;
+    } else if (typeof item.result === "string" && item.result.length) {
       const base64 = item.result.replace(/^data:image\/(png|jpeg);base64,/, "");
       if (base64.length > 35_000_000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64))
         throw new Error("IMAGE_RESPONSE_INVALID");
       bytes = Buffer.from(base64, "base64");
-    } else if (typeof item.savedPath === "string") {
+    } else if (typeof item.savedPath === "string" && request.workspacePath) {
       const path = isAbsolute(item.savedPath)
         ? relative(request.workspacePath, item.savedPath)
         : item.savedPath;

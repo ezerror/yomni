@@ -67,6 +67,16 @@ interface Projection {
 
 interface Passthrough {
   countTokens?: boolean;
+  nativeToolRoutes?: Partial<
+    Record<
+      WorkerNativeToolPath,
+      (
+        body: Record<string, unknown>,
+        headers: IncomingMessage["headers"],
+        signal: AbortSignal,
+      ) => Promise<Response>
+    >
+  >;
   send(
     body: Record<string, unknown>,
     headers: IncomingMessage["headers"],
@@ -74,6 +84,11 @@ interface Passthrough {
     signal: AbortSignal,
   ): Promise<Response>;
 }
+
+export type WorkerNativeToolPath =
+  | "/alpha/search"
+  | "/images/generations"
+  | "/images/edits";
 
 /** A lease owns its loopback server, secret, and all connected upstream requests. */
 export class WorkerEndpoints {
@@ -120,10 +135,24 @@ export class WorkerEndpoints {
         await Promise.allSettled([...requests]);
       }));
     const onAbort = () => void release();
+    const tools =
+      connection.protocol === "openai-responses" && "send" in route
+        ? route.nativeToolRoutes
+        : undefined;
     const lease: ModelWorkerTransportLease = {
       baseUrl: "",
       apiKey: token,
       model: connection.model,
+      ...(tools
+        ? {
+            nativeTools: {
+              webSearch: Boolean(tools["/alpha/search"]),
+              imageGeneration: Boolean(
+                tools["/images/generations"] && tools["/images/edits"],
+              ),
+            },
+          }
+        : {}),
       signal: lifetime,
       release,
     };
@@ -183,13 +212,24 @@ async function forward(
     "send" in route &&
     route.countTokens === true &&
     path === "/messages/count_tokens";
+  const nativeTool =
+    protocol === "openai-responses" &&
+    "send" in route &&
+    (path === "/alpha/search" ||
+      path === "/images/generations" ||
+      path === "/images/edits")
+      ? route.nativeToolRoutes?.[path]
+      : undefined;
   const expected =
     protocol === "anthropic-messages"
       ? "/messages"
       : protocol === "openai-responses"
         ? "/responses"
         : "/chat/completions";
-  if (request.method !== "POST" || (path !== expected && !countTokens)) {
+  if (
+    request.method !== "POST" ||
+    (path !== expected && !countTokens && !nativeTool)
+  ) {
     response.writeHead(404).end();
     return;
   }
@@ -222,7 +262,7 @@ async function forward(
     } catch {
       throw new UnsupportedHarnessRequest("Send a JSON model request");
     }
-    body.model = model;
+    if (!nativeTool || path === "/alpha/search") body.model = model;
     if ("adapter" in route && protocol) {
       const decoded = decodeHarnessRequest(
         body,
@@ -268,9 +308,17 @@ async function forward(
     }
     if (!("send" in route))
       throw new UnsupportedHarnessRequest("Choose a native model protocol");
-    const result = await route.send(body, request.headers, countTokens, signal);
+    const result = nativeTool
+      ? await nativeTool(body, request.headers, signal)
+      : await route.send(body, request.headers, countTokens, signal);
+    const imageRequestId = nativeTool
+      ? result.headers.get("x-codex-imagegen-request-id")
+      : null;
     response.writeHead(result.status, {
       "content-type": result.headers.get("content-type") ?? "application/json",
+      ...(imageRequestId
+        ? { "x-codex-imagegen-request-id": imageRequestId }
+        : {}),
     });
     reader = result.body?.getReader();
     if (reader)

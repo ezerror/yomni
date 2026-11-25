@@ -33,7 +33,7 @@ export const directReasoningEfforts = {
 /** The native process receives only this run's loopback credential. */
 export type ApiCliRoute = Pick<
   ModelWorkerTransportLease,
-  "baseUrl" | "apiKey" | "model"
+  "baseUrl" | "apiKey" | "model" | "nativeTools"
 > & {
   home: string;
   compatibility?: boolean;

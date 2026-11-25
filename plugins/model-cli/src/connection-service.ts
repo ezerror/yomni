@@ -261,6 +261,9 @@ export class ConnectionService {
         baseUrl: lease.baseUrl,
         compatibility,
         subscription,
+        ...(subscription && !compatibility && lease.nativeTools
+          ? { nativeTools: lease.nativeTools }
+          : {}),
         ...(history ? { history } : {}),
         apiKey: lease.apiKey,
         model: lease.model,

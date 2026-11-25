@@ -31,17 +31,25 @@ export class CodexRpc extends StdioRpc {
       const retries = route.compatibility || route.subscription
         ? ",request_max_retries=0,stream_max_retries=0"
         : "";
+      const webSearch = route.nativeTools?.webSearch === true;
+      const imageGeneration = route.nativeTools?.imageGeneration === true;
+      // Codex uses this local capability marker for provider-routed image requests.
+      const nativeSearch = webSearch ? ",supports_standalone_web_search=true" : "";
+      const imageActor = imageGeneration
+        ? ',http_headers={"x-openai-actor-authorization"="local-image-transport"}'
+        : "";
       // The provider ID stays stable across turns while each HTTP lease gets a fresh URL.
       args.push(
         "-c",
         'model_provider="yomni_api"',
         "-c",
-        `model_providers.yomni_api={name="Yomni API",base_url=${JSON.stringify(route.baseUrl)},env_key="YOMNI_MODEL_TOKEN",wire_api="responses",requires_openai_auth=false,supports_websockets=false${retries}}`,
+        `model_providers.yomni_api={name="Yomni API",base_url=${JSON.stringify(route.baseUrl)},env_key="YOMNI_MODEL_TOKEN",wire_api="responses",requires_openai_auth=false,supports_websockets=false${retries}${nativeSearch}${imageActor}}`,
         "-c",
-        'web_search="disabled"',
+        `web_search="${webSearch ? "cached" : "disabled"}"`,
         "-c",
-        "features.image_generation=false",
+        `features.image_generation=${imageGeneration}`,
       );
+      if (webSearch) args.push("-c", "features.standalone_web_search=true");
     }
     if (hostTools) {
       env[hostToolTokenEnv] = hostTools.token;

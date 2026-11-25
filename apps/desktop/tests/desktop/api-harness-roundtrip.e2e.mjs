@@ -19,15 +19,25 @@ import { resizeNativeWorkbench } from "./native-window.mjs";
 
 // Run with real claude and codex executables on PATH (or set YOMNI_QA_CLI_BIN).
 const subscription = process.argv.includes("--subscription");
-const hostTools = process.argv.includes("--host-tools");
+const nativeTools = process.argv.includes("--native-tools");
+assert.ok(
+  !nativeTools || subscription,
+  "Native tool acceptance needs the subscription fixture",
+);
+const hostTools = nativeTools || process.argv.includes("--host-tools");
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const artifacts = join(
   host,
   "artifacts/desktop",
-  `${subscription ? "subscription" : "api"}-harness-roundtrip${hostTools ? "-host-tools" : ""}-${Date.now()}`,
+  `${subscription ? "subscription" : "api"}-harness-roundtrip${nativeTools ? "-native-tools" : hostTools ? "-host-tools" : ""}-${Date.now()}`,
 );
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
+const sampleImage = nativeTools
+  ? await readFile(join(host, "assets/yomni.png"), "base64")
+  : undefined;
+const workspace = join(artifacts, "workspace");
+if (nativeTools) await mkdir(workspace, { recursive: true });
 const ledger = join(artifacts, "executions.txt");
 const helper = join(artifacts, "record.cjs");
 await writeFile(
@@ -56,7 +66,10 @@ const workspaceId = randomUUID();
 const key = subscription
   ? `fixture.${Buffer.from(
       JSON.stringify({
-        "https://api.openai.com/auth": { chatgpt_account_id: workspaceId },
+        "https://api.openai.com/auth": {
+          chatgpt_account_id: workspaceId,
+          ...(nativeTools ? { chatgpt_plan_type: "plus" } : {}),
+        },
       }),
     ).toString("base64url")}.signature`
   : "local-" + randomUUID();
@@ -64,6 +77,8 @@ const report = {
   artifacts,
   subscription,
   hostTools,
+  nativeTools,
+  nativeRequests: [],
   model,
   turns: [],
   requests: [],
@@ -73,19 +88,41 @@ const report = {
 console.log(artifacts);
 let turn = -1,
   issued = false,
+  nativeStage = 0,
   app,
   page;
 const finishFirstTurn = Promise.withResolvers();
+function callTool(tool, args) {
+  return [
+    {
+      index: 0,
+      id: "call_" + randomUUID(),
+      type: "function",
+      function: { ...tool, arguments: JSON.stringify(args) },
+    },
+  ];
+}
+function callNativeTool(tool, name, args) {
+  if (tool) return callTool(tool, args);
+  const source =
+    name === "web__run"
+      ? `const result = await tools.web__run(${JSON.stringify(args)}); text(result);`
+      : `await tools.image_gen__imagegen(${JSON.stringify(args)}); text("Native image call completed");`;
+  return [
+    { function: { name: "exec", namespace: "functions", input: source } },
+  ];
+}
 function sendResponses(res, content, tool) {
   const id = "resp_" + randomUUID();
+  const custom = typeof tool?.input === "string";
   const item = tool
     ? {
         id: "fc_" + randomUUID(),
-        type: "function_call",
+        type: custom ? "custom_tool_call" : "function_call",
         call_id: "call_" + randomUUID(),
         name: tool.name,
         ...(tool.namespace ? { namespace: tool.namespace } : {}),
-        arguments: tool.arguments,
+        ...(custom ? { input: tool.input } : { arguments: tool.arguments }),
         status: "completed",
       }
     : {
@@ -107,48 +144,67 @@ function sendResponses(res, content, tool) {
       item: {
         ...item,
         status: "in_progress",
-        ...(tool ? { arguments: "" } : { content: [] }),
+        ...(tool
+          ? custom
+            ? { input: "" }
+            : { arguments: "" }
+          : { content: [] }),
       },
     },
-    ...(tool
+    ...(custom
       ? [
           {
-            type: "response.function_call_arguments.delta",
+            type: "response.custom_tool_call_input.delta",
             output_index: 0,
             item_id: item.id,
-            delta: tool.arguments,
+            delta: tool.input,
           },
           {
-            type: "response.function_call_arguments.done",
+            type: "response.custom_tool_call_input.done",
             output_index: 0,
             item_id: item.id,
-            arguments: tool.arguments,
-            name: tool.name,
+            input: tool.input,
           },
         ]
-      : [
-          {
-            type: "response.content_part.added",
-            output_index: 0,
-            content_index: 0,
-            item_id: item.id,
-            part: { type: "output_text", text: "", annotations: [] },
-          },
-          {
-            type: "response.output_text.delta",
-            output_index: 0,
-            content_index: 0,
-            item_id: item.id,
-            delta: content,
-          },
-          {
-            type: "response.output_text.done",
-            output_index: 0,
-            content_index: 0,
-            item_id: item.id,
-            text: content,
-          },
-        ]),
+      : tool
+        ? [
+            {
+              type: "response.function_call_arguments.delta",
+              output_index: 0,
+              item_id: item.id,
+              delta: tool.arguments,
+            },
+            {
+              type: "response.function_call_arguments.done",
+              output_index: 0,
+              item_id: item.id,
+              arguments: tool.arguments,
+              name: tool.name,
+            },
+          ]
+        : [
+            {
+              type: "response.content_part.added",
+              output_index: 0,
+              content_index: 0,
+              item_id: item.id,
+              part: { type: "output_text", text: "", annotations: [] },
+            },
+            {
+              type: "response.output_text.delta",
+              output_index: 0,
+              content_index: 0,
+              item_id: item.id,
+              delta: content,
+            },
+            {
+              type: "response.output_text.done",
+              output_index: 0,
+              content_index: 0,
+              item_id: item.id,
+              text: content,
+            },
+          ]),
     { type: "response.output_item.done", output_index: 0, item },
     {
       type: "response.completed",
@@ -178,10 +234,6 @@ const server = createServer(async (req, res) => {
         .end(JSON.stringify({ data: [{ id: model }] }));
       return;
     }
-    assert.equal(
-      req.url,
-      subscription ? "/backend-api/codex/responses" : "/v1/chat/completions",
-    );
     assert.equal(req.headers.authorization, "Bearer " + key);
     if (subscription)
       assert.equal(req.headers["chatgpt-account-id"], workspaceId);
@@ -194,11 +246,51 @@ const server = createServer(async (req, res) => {
         : bytes
       ).toString(),
     );
+    if (nativeTools && req.url === "/backend-api/codex/alpha/search") {
+      assert.equal(body.model, model);
+      assert.equal(
+        body.commands?.search_query?.[0]?.q,
+        "Yomni native search acceptance",
+      );
+      assert.equal(req.headers["x-openai-actor-authorization"], undefined);
+      report.nativeRequests.push("search");
+      res.writeHead(200, { "content-type": "application/json" }).end(
+        JSON.stringify({
+          output: "Native search receipt",
+          results: [
+            {
+              type: "text_result",
+              ref_id: "turn0search0",
+              url: "https://example.org/native-search",
+            },
+          ],
+        }),
+      );
+      return;
+    }
+    if (nativeTools && req.url === "/backend-api/codex/images/generations") {
+      assert.match(body.model, /^gpt-image-/);
+      assert.equal(body.prompt, "Render the acceptance fixture");
+      assert.equal(req.headers["x-openai-actor-authorization"], undefined);
+      report.nativeRequests.push("image");
+      res.writeHead(200, { "content-type": "application/json" }).end(
+        JSON.stringify({
+          created: 1,
+          data: [{ b64_json: sampleImage }],
+        }),
+      );
+      return;
+    }
+    assert.equal(
+      req.url,
+      subscription ? "/backend-api/codex/responses" : "/v1/chat/completions",
+    );
     assert.equal(body.model, model);
     const messages = subscription ? body.input : body.messages;
     const history = JSON.stringify(messages);
     const wireTools = [
       ...(body.tools ?? []),
+      ...(body.additional_tools ?? []),
       ...(subscription
         ? messages.flatMap((message) => message.tools ?? [])
         : []),
@@ -245,6 +337,36 @@ const server = createServer(async (req, res) => {
       const search = wireTools.find(({ name }) =>
         /(?:^|__)web_search(?:_[a-f0-9]{16})?$/.test(name ?? ""),
       );
+      const nativeSearch = wireTools.find(
+        ({ name, namespace }) => namespace === "web" && name === "run",
+      );
+      const nativeImage = wireTools.find(
+        ({ name, namespace }) =>
+          namespace === "image_gen" && name === "imagegen",
+      );
+      const findTool = wireTools.find(({ name }) =>
+        /(?:^|__)yomni_tool_search$/.test(name ?? ""),
+      );
+      if (nativeTools && sequence[turn] === "Codex") {
+        const codeMode = wireTools.some(
+          ({ name, namespace }) => namespace === "functions" && name === "exec",
+        );
+        assert.ok(
+          nativeSearch || codeMode,
+          "Codex subscription exposes native search or Code Mode",
+        );
+        assert.ok(
+          nativeImage || codeMode,
+          "Codex subscription exposes native image generation or Code Mode",
+        );
+        assert.ok(
+          findTool,
+          "The Yomni on-demand tool catalog remains available",
+        );
+      } else if (nativeTools) {
+        assert.equal(nativeSearch, undefined);
+        assert.equal(nativeImage, undefined);
+      }
       if (turn >= searchQueries.length) {
         assert.equal(
           search,
@@ -255,20 +377,43 @@ const server = createServer(async (req, res) => {
       } else if (!searched.has(turn)) {
         assert.ok(search, `${sequence[turn]} did not advertise web_search`);
         searched.add(turn);
-        delta.tool_calls = [
-          {
-            index: 0,
-            id: "call_" + randomUUID(),
-            type: "function",
-            function: {
-              ...search,
-              arguments: JSON.stringify({
-                query: searchQueries[turn],
-                maxResults: 2,
-              }),
+        delta.tool_calls = callTool(search, {
+          query: searchQueries[turn],
+          maxResults: 2,
+        });
+      } else if (nativeTools && turn === 2 && nativeStage > 0) {
+        if (nativeStage === 1) {
+          nativeStage = 2;
+          assert.match(
+            history,
+            /name\\"\s*:\s*\\"image_generate/,
+            "Yomni still offers its image plugin",
+          );
+          delta.tool_calls = callNativeTool(nativeSearch, "web__run", {
+            search_query: [{ q: "Yomni native search acceptance" }],
+          });
+        } else if (nativeStage === 2) {
+          nativeStage = 3;
+          assert.ok(
+            history.includes("Native search receipt"),
+            "The native search result reached the model",
+          );
+          delta.tool_calls = callNativeTool(
+            nativeImage,
+            "image_gen__imagegen",
+            {
+              prompt: "Render the acceptance fixture",
             },
-          },
-        ];
+          );
+        } else {
+          assert.deepEqual(report.nativeRequests, ["search", "image"]);
+          assert.match(
+            history,
+            /generated_images|Native image call completed/,
+            "The native image result reached the model",
+          );
+          delta.content = replies[turn];
+        }
       } else {
         const result = messages
           .filter(
@@ -288,7 +433,10 @@ const server = createServer(async (req, res) => {
         assert.ok(status, output.slice(0, 500));
         row.sawSearchResult = true;
         row.searchStatus = status;
-        delta.content = replies[turn];
+        if (nativeTools && turn === 2) {
+          nativeStage = 1;
+          delta.tool_calls = callTool(findTool, { query: "image_generate" });
+        } else delta.content = replies[turn];
       }
     } else if (askTool) {
       const shell = wireTools.find(({ name }) =>
@@ -382,6 +530,7 @@ if (subscription) {
         name: "GPT-6 Luna",
         api: "openai-codex-responses",
         baseUrl: "https://chatgpt.com/backend-api",
+        ...(nativeTools ? { supportsImages: true } : {}),
         contextWindow: 272000,
         maxTokens: 128000,
         reasoningEfforts: ["none", "low"],
@@ -421,7 +570,7 @@ if (subscription) {
     const fixtureFetch = (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input);
       if (url.origin !== "https://chatgpt.com") return fetch(input, init);
-      if (url.pathname !== "/backend-api/codex/responses")
+      if (!["/backend-api/codex/responses", "/backend-api/codex/alpha/search", "/backend-api/codex/images/generations"].includes(url.pathname))
         return Promise.resolve(new Response(null, { status: 404 }));
       return fetch(${JSON.stringify("http://127.0.0.1:" + server.address().port)} + url.pathname, init);
     };
@@ -436,7 +585,8 @@ if (subscription) {
   );
 }
 try {
-  const plugins = await prepareBundledPlugins();
+  const plugins =
+    process.env.YOMNI_E2E_PLUGINS ?? (await prepareBundledPlugins());
   const env = {
     ...process.env,
     YOMNI_TEST_DATA: profile,
@@ -496,6 +646,11 @@ try {
         defaultModel: model,
         enabled: true,
       });
+  if (nativeTools)
+    await call("projectOperations", "importDirectory", {
+      path: workspace,
+      displayName: "Native subscription tools",
+    });
   await call("modelOperations", "setDefault", {
     selection: { profileId: api.id, model, reasoningEffort: "none" },
   });
@@ -650,6 +805,22 @@ try {
       await expect(
         page.getByText(searchQueries[index], { exact: true }).last(),
       ).toBeVisible();
+      if (nativeTools && index === 2) {
+        const nativeTurn = page
+          .locator(".process-turn")
+          .filter({ has: answer });
+        const imageTool = nativeTurn
+          .locator(".yomni-tool-execution-summary")
+          .filter({ hasText: /生成图片|Image generation|Generate image/i });
+        await expect(imageTool).toBeVisible();
+        if ((await imageTool.getAttribute("aria-expanded")) === "false")
+          await imageTool.click();
+        const image = nativeTurn.getByRole("img", {
+          name: /^(工具图片|Tool image)$/,
+        });
+        await expect(image).toBeVisible();
+        await image.scrollIntoViewIfNeeded();
+      }
       await page.waitForTimeout(300);
       const screenshot = `search-${index + 1}.png`;
       await page.screenshot({

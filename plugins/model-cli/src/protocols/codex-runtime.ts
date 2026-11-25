@@ -263,6 +263,9 @@ export class CodexRuntime implements AgentRuntime {
                 request,
                 this.selection.model,
                 this.ports.inspectImage,
+                this.ports.apiRoute?.nativeTools?.imageGeneration
+                  ? this.ports.apiRoute.home
+                  : undefined,
               );
             } else yield tool;
           } else yield tool;

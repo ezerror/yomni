@@ -98,6 +98,40 @@ it("never serializes CLI base64 into ordinary tool text, including failed result
   expect(event?.status).toBe("failed");
   expect(event?.output).not.toContain(png.toString("base64"));
 });
+it("imports only generated artifacts from the private Codex home", async () => {
+  const output = join(profile, "generated_images");
+  await mkdir(output);
+  const savedPath = join(output, "output.png");
+  await writeFile(savedPath, png);
+  const outside = join(profile, "unrelated.png");
+  await writeFile(outside, png);
+  const { workspacePath: _workspacePath, ...chat } = request;
+  const decode = async () => true;
+  expect(
+    await completeImage(
+      tool,
+      { savedPath },
+      chat,
+      "codex-model",
+      decode,
+      profile,
+    ),
+  ).toMatchObject({
+    status: "completed",
+    images: [{ data: png.toString("base64") }],
+  });
+  expect(
+    await completeImage(
+      tool,
+      { savedPath: outside },
+      chat,
+      "codex-model",
+      decode,
+      profile,
+    ),
+  ).toMatchObject({ status: "failed" });
+});
+
 it("supports the CLI savedPath field only inside the authorized project", async () => {
   await writeFile(join(workspace, "source.png"), png);
   expect(

@@ -34,6 +34,11 @@ export interface ModelWorkerTransportLease {
   readonly baseUrl: string;
   readonly apiKey: string;
   readonly model: string;
+  /** Native tool routes operated by this model connection for the life of the lease. */
+  readonly nativeTools?: {
+    readonly webSearch?: boolean;
+    readonly imageGeneration?: boolean;
+  };
   readonly signal: AbortSignal;
   release(): Promise<void>;
 }
