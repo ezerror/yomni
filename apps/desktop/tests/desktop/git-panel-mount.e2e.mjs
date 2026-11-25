@@ -22,7 +22,8 @@ const harness = await build({
     contents: `
       import * as React from "react";
       import { createRoot } from "react-dom/client";
-      import { loadPluginComponent as loadTrustedComponent } from "@yomni/ui/plugin-module";
+      import { configurePluginModules, loadPluginComponent as loadTrustedComponent } from "@yomni/ui/plugin-module";
+      configurePluginModules({ uiRuntime: { usePluginUi: () => ({ accountKey: "" }) } });
       window.mountErrors = [];
       window.workerMessages = [];
       const NativeWorker = window.Worker;
