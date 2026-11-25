@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button, Textarea, Tooltip } from "@yomni/ui";
-import { Pencil, Trash2 } from "@yomni/ui/icons";
+import { MessageSquare, Pencil, Trash2 } from "@yomni/ui/icons";
 import type { Translate } from "../../src/i18n";
+import type { AnnotationSelection } from "../../src/review-annotations";
 
 export function ReviewAnnotationCard({
   t,
+  selection,
   comment,
   focus,
   edit,
@@ -13,6 +15,7 @@ export function ReviewAnnotationCard({
   remove,
 }: {
   t: Translate;
+  selection: AnnotationSelection;
   comment: string;
   focus?: boolean | undefined;
   edit?: (() => void) | undefined;
@@ -32,6 +35,9 @@ export function ReviewAnnotationCard({
     return () => cancelAnimationFrame(frame);
   }, [focus]);
   if (!comment && !save) return <div ref={card} />;
+  const { side, startLine, endLine } = selection;
+  const lines = startLine === endLine ? `${startLine}` : `${startLine}–${endLine}`;
+  const location = t(`review.annotation.${side}`).replace("$", lines);
   const perform = async (action: () => Promise<unknown>) => {
     if (busy) return;
     setBusy(true);
@@ -50,6 +56,10 @@ export function ReviewAnnotationCard({
       ref={card}
       data-review-annotation=""
     >
+      <header className="review-annotation-location">
+        <MessageSquare size={14} aria-hidden="true" />
+        <span>{location}</span>
+      </header>
       {save ? (
         <form
           onSubmit={(event) => {

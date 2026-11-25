@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { uiDescriptorSlotId, type Attachment } from "@yomni/contracts";
 import { Button, PopoverMorph, Tooltip } from "@yomni/ui";
+import { PierreFileIcon } from "@yomni/ui/files";
 import { FileDiff, Pencil, Trash2 } from "@yomni/ui/icons";
 import { usePanels } from "../panels/PanelProvider";
 import { usePluginUi } from "./PluginUiProvider";
@@ -81,7 +82,13 @@ export function CodeReviewAnnotations({
               item.id === panelId &&
               uiDescriptorSlotId(item) === "yomni.app-conversations.panels",
           );
-          const location = `${path} · ${text[side]} ${startLine}${startLine === endLine ? "" : `–${endLine}`}`;
+          const filenameStart =
+            Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
+          const filename = path.slice(filenameStart);
+          const directory = path.slice(0, filenameStart);
+          const lines =
+            startLine === endLine ? `L${startLine}` : `L${startLine}–${endLine}`;
+          const location = `${path} · ${text[side]} ${lines}`;
           const navigate = (edit: boolean) => {
             if (!panel) return;
             panels.open(
@@ -110,9 +117,18 @@ export function CodeReviewAnnotations({
                     variant="ghost"
                     disabled={!panel}
                     onClick={() => navigate(false)}
+                    aria-label={location}
                     className="code-review-attachment-location"
                   >
-                    {location}
+                    <PierreFileIcon path={path} />
+                    <span className="code-review-attachment-file">
+                      <strong>{filename}</strong>
+                      {directory && <small>{directory}</small>}
+                    </span>
+                    <span className="code-review-attachment-lines">
+                      <span>{text[side]}</span>
+                      <span>{lines}</span>
+                    </span>
                   </Button>
                 </Tooltip>
                 <p>{comment}</p>

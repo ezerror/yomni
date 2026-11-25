@@ -14,7 +14,7 @@
   display: flex;
   align-items: flex-start;
   gap: 4px;
-  padding: 4px;
+  padding: 5px;
 }
 
 .code-review-attachment-row + .code-review-attachment-row {
@@ -27,19 +27,55 @@
 }
 
 .code-review-attachment-content p {
-  margin: 2px 6px;
-  font-size: 12px;
+  margin: 3px 6px 2px;
+  color: var(--yomni-ink);
+  font-size: 13px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.code-review-attachment-location {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
+.code-review-attachment-location.yomni-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 3px 6px;
+  line-height: 1.3;
   text-align: left;
+}
+
+.code-review-attachment-file {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.code-review-attachment-file :is(strong, small) {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.code-review-attachment-file strong {
+  font-weight: 550;
+}
+
+.code-review-attachment-file small,
+.code-review-attachment-lines {
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
+
+.code-review-attachment-lines {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .code-review-attachment-actions {

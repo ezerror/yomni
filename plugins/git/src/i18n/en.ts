@@ -1,5 +1,7 @@
 export const en = {
   "review.annotation.add": "Add code annotation",
+  "review.annotation.before": "Before · L$",
+  "review.annotation.after": "After · L$",
   "review.annotation.feedback": "Add feedback…",
   "review.annotation.cancel": "Cancel",
   "review.annotation.save": "Save annotation",

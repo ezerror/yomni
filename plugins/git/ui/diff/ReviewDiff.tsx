@@ -30,15 +30,29 @@ const pierreSide = (side: AnnotationSelection["side"]) =>
   side === "before" ? "deletions" : "additions";
 const annotationStyles = `${pierreThemeStyles}
 :host, [data-diff] {
-  --diffs-selection-base: color-mix(in srgb, var(--yomni-ink) 42%, var(--yomni-control));
+  --diffs-selection-base: var(--yomni-ink);
+  --diffs-bg-selection-override: color-mix(in srgb, var(--yomni-ink) 60%, var(--yomni-page));
+  --diffs-bg-selection-number-override: color-mix(in srgb, var(--yomni-ink) 55%, var(--yomni-page));
+}
+[data-line-annotation][data-selected-line] {
+  --diffs-bg-selection-override: color-mix(in srgb, var(--yomni-ink) 22%, var(--yomni-page));
+}
+`;
+const editableAnnotationStyles = `${annotationStyles}
+[data-diff] :is([data-column-number], [data-gutter-buffer]) {
+  padding-right: calc(var(--diffs-line-height, 20px) + 5px);
+}
+[data-diff] [data-gutter-utility-slot] {
+  right: 2px;
 }
 [data-utility-button] {
-  background: var(--yomni-control);
-  color: var(--yomni-ink);
-  border: 1px solid var(--yomni-line);
+  margin-right: 0;
+  border-radius: 5px;
+  background: var(--yomni-ink);
+  color: var(--yomni-page);
 }
 [data-utility-button]:hover {
-  background: var(--yomni-soft);
+  background: color-mix(in srgb, var(--yomni-ink) 88%, var(--yomni-page));
 }
 `;
 
@@ -131,7 +145,11 @@ export const ReviewDiff = React.memo(function ReviewDiff({
       hunkSeparators: "simple",
       overflow: "scroll",
       preferredHighlighter: "shiki-js",
-      unsafeCSS: editable || showTarget ? annotationStyles : pierreThemeStyles,
+      unsafeCSS: editable
+        ? editableAnnotationStyles
+        : showTarget
+          ? annotationStyles
+          : pierreThemeStyles,
       ...(editable
         ? {
             enableGutterUtility: true,
@@ -199,6 +217,7 @@ export const ReviewDiff = React.memo(function ReviewDiff({
                       <ReviewAnnotationCard
                         key={`${row.editing ? "edit" : "view"}:${saved?.id ?? row.selection.endLine}`}
                         t={review.t}
+                        selection={row.selection}
                         focus={row.focus}
                         comment={comment?.comment ?? ""}
                         edit={

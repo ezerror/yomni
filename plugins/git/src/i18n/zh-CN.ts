@@ -1,6 +1,8 @@
 import type { ReviewMessages } from "./index";
 export const zhCN: ReviewMessages = {
   "review.annotation.add": "添加代码批注",
+  "review.annotation.before": "修改前 · 第 $ 行",
+  "review.annotation.after": "修改后 · 第 $ 行",
   "review.annotation.feedback": "添加反馈…",
   "review.annotation.cancel": "取消",
   "review.annotation.save": "保存批注",
