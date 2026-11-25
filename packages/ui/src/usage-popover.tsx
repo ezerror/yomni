@@ -132,6 +132,15 @@ export function UsagePopover({
           <header className="yomni-usage-header">
             <strong>{copy.title}</strong>
             <IconButton
+              aria-label={copy.details}
+              title={copy.details}
+              onClick={onDetails}
+              size="icon"
+              variant="secondary"
+            >
+              <ArrowUpRight size={15} aria-hidden="true" />
+            </IconButton>
+            <IconButton
               aria-label={copy.refresh}
               title={copy.refresh}
               aria-disabled={busy || undefined}
@@ -139,10 +148,10 @@ export function UsagePopover({
                 if (!busy) onRefresh();
               }}
               size="icon"
-              variant="ghost"
+              variant="secondary"
             >
               <RefreshCw
-                size={14}
+                size={15}
                 className={busy ? "yomni-spin" : undefined}
               />
             </IconButton>
@@ -179,6 +188,7 @@ export function UsagePopover({
                         value={window}
                         now={now}
                         zh={locale === "zh"}
+                        compact
                       />
                     ))}
                     {needsLogin ? (
@@ -206,15 +216,6 @@ export function UsagePopover({
             <section className="yomni-usage-today" aria-busy={todayLoading}>
               <header>
                 <strong>{copy.today}</strong>
-                <IconButton
-                  aria-label={copy.details}
-                  title={copy.details}
-                  onClick={onDetails}
-                  size="icon"
-                  variant="ghost"
-                >
-                  <ArrowUpRight size={14} aria-hidden="true" />
-                </IconButton>
               </header>
               {today && (
                 <>

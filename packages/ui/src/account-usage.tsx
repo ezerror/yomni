@@ -29,10 +29,12 @@ export function QuotaRow({
   value,
   now,
   zh,
+  compact = false,
 }: {
   value: ModelQuotaWindow;
   now: number;
   zh: boolean;
+  compact?: boolean;
 }) {
   const id = useId().replaceAll(":", "");
   const patternId = `quota-stripes-${id}`;
@@ -90,7 +92,7 @@ export function QuotaRow({
           <defs>
             <pattern
               id={patternId}
-              width="6"
+              width={compact ? 5 : 6}
               height="16"
               patternUnits="userSpaceOnUse"
             >

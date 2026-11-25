@@ -672,10 +672,16 @@
 .yomni-usage-popover {
   --usage-quota-primary: color-mix(
     in srgb,
-    var(--yomni-accent) 34%,
-    light-dark(#3e85d2, #85b8fb)
+    var(--yomni-accent) 12%,
+    light-dark(#549bf4, #8bb7ff)
   );
-  --usage-quota-secondary: light-dark(#b9674e, #e29b82);
+  --usage-quota-secondary: light-dark(#c47d66, #e3a088);
+  --usage-quota-low: light-dark(#d78b35, #f3ad63);
+  --usage-secondary-ink: color-mix(
+    in srgb,
+    var(--yomni-muted) 72%,
+    var(--yomni-ink)
+  );
   --usage-token-input: var(--usage-quota-primary);
   --usage-token-output: light-dark(#328e80, #61baa7);
   z-index: var(--yomni-z-popup, 30);
@@ -697,7 +703,6 @@
   font: var(--yomni-font-ui-weight, 430) 12px/1.5 var(--yomni-font);
 }
 .yomni-usage-header,
-.yomni-usage-today > header,
 .yomni-usage-account > header {
   display: flex;
   align-items: center;
@@ -709,32 +714,27 @@
 }
 .yomni-usage-header strong,
 .yomni-usage-today > header strong {
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 600;
 }
-.yomni-usage-header strong,
-.yomni-usage-today > header strong {
+.yomni-usage-header strong {
   margin-right: auto;
 }
-.yomni-usage-popover strong {
-  font-weight: 550;
-}
-.yomni-usage-header .yomni-icon-button,
-.yomni-usage-today .yomni-icon-button {
+.yomni-usage-popover > .yomni-usage-header
+  .yomni-button.yomni-control-button.yomni-icon-button[type] {
+  --button-height: 26px;
+  --button-face: light-dark(
+    var(--yomni-page),
+    color-mix(in srgb, var(--yomni-page) 93%, var(--yomni-ink))
+  );
+  --button-edge: var(--yomni-line);
+  --button-hover: color-mix(in srgb, var(--button-face) 93%, var(--yomni-ink));
   width: 26px;
   min-width: 26px;
   height: 26px;
   min-height: 26px;
   flex: none;
-}
-.yomni-usage-header .yomni-icon-button {
   border-radius: 50%;
-  background: light-dark(
-    var(--yomni-page),
-    color-mix(in srgb, var(--yomni-page) 93%, var(--yomni-ink))
-  );
-}
-.yomni-usage-header .yomni-icon-button:hover {
-  background: var(--yomni-soft);
 }
 .yomni-usage-body {
   display: grid;
@@ -752,7 +752,7 @@
   padding: 12px 14px;
   border-radius: 10px;
   background: light-dark(
-    var(--yomni-page),
+    color-mix(in srgb, var(--yomni-page) 98%, var(--yomni-ink)),
     color-mix(in srgb, var(--yomni-page) 95%, var(--yomni-ink))
   );
 }
@@ -770,13 +770,14 @@
   flex: none;
 }
 .yomni-usage-account > header strong {
-  font-size: 14px;
+  font-size: 15px;
+  font-weight: 600;
 }
 .yomni-usage-plan,
 .yomni-usage-account-label,
 .yomni-usage-notice,
 .yomni-usage-today dt {
-  color: var(--yomni-muted);
+  color: var(--usage-secondary-ink);
   font-size: 11px;
 }
 .yomni-usage-plan {
@@ -803,8 +804,20 @@
   .yomni-account-quota-row:not([data-low="true"]) {
   --quota-color: var(--usage-quota-secondary);
 }
+.yomni-usage-account .yomni-account-quota-row[data-low="true"] {
+  --quota-color: var(--usage-quota-low);
+}
+.yomni-usage-account .yomni-account-quota-heading,
+.yomni-usage-account .yomni-account-reset {
+  color: var(--usage-secondary-ink);
+  font-weight: 470;
+}
 .yomni-usage-account .yomni-account-quota-heading {
   font-size: 12px;
+}
+.yomni-usage-account .yomni-account-reset {
+  font-size: 11px;
+  line-height: 14px;
 }
 .yomni-usage-account .yomni-account-quota-remaining strong {
   font-weight: 650;
@@ -867,6 +880,7 @@
   background: var(--usage-token-color);
 }
 .yomni-usage-token-breakdown dd {
+  font-size: 13px;
   font-weight: 550;
 }
 @media (max-height: 700px) {
