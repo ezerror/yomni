@@ -43,7 +43,7 @@
         ],
         "additionalProperties": false
       },
-      "requiredPermissions": [],
+      "requiredPermissions": ["yomni.models.read", "yomni.models.generate"],
       "concurrency": "independent-read",
       "locales": {
         "zh-CN": {

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { test } from "node:test";
 import { pluginFixture } from "./plugin-fixture.mjs";
 
@@ -66,6 +67,56 @@ test("retrieval searches project/shared libraries and honours a conversation's s
     assert.deepEqual(widget.children, []);
     assert.equal(selector.hostRenderer, "knowledge-presentation");
     assert.equal(widget.data.groups.length, 3);
+  } finally {
+    await h.close();
+  }
+});
+
+test("conversation retrieval can request embeddings and falls back when the model is disabled", async (t) => {
+  const policy = new AsyncLocalStorage();
+  const model = { id: "provider/vector", label: "Vector", provider: "Fixture" };
+  let enabled = true;
+  const h = await pluginFixture({
+    host: {
+      withCallPolicy: (value, operation) => policy.run(value, operation),
+      services: {
+        backgroundCatalog: { call: async () => (enabled ? [model] : []) },
+        backgroundInference: {
+          call: async (_method, { texts }) => {
+            const budget = policy.getStore()?.permissionBudget;
+            if (budget && !budget.includes("yomni.models.generate")) {
+              throw new Error("Tool call cannot use model inference");
+            }
+            if (!enabled) throw new Error("Embedding model is disabled");
+            return texts.map(() => [1, 0]);
+          },
+        },
+      },
+    },
+  });
+  try {
+    await h.act("createLibrary", { area: "project", name: "Release notes" });
+    await h.act("import", {
+      title: "Release.md",
+      content: "Launch code cobaltclasp",
+    });
+    await h.act("setModel", model.id);
+    await t.waitFor(async () => {
+      assert.equal((await h.state()).vector.status, "ready");
+    });
+
+    const session = h.context("project-a", "session-a");
+    const search = (query) =>
+      h.provider.invoke("knowledge_search", { query }, session);
+    const semantic = await search("silentzeppelin");
+    assert.equal(semantic.matches[0]?.title, "Release.md");
+    assert.equal(semantic.matches[0]?.semanticScore, 1);
+
+    enabled = false;
+    assert.deepEqual((await search("silentzeppelin")).matches, []);
+    const lexical = await search("cobaltclasp");
+    assert.equal(lexical.matches[0]?.title, "Release.md");
+    assert.equal(lexical.matches[0]?.semanticScore, undefined);
   } finally {
     await h.close();
   }

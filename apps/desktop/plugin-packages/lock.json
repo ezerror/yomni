@@ -560,20 +560,20 @@
       }
     },
     {
+      "sha256": "d2d5835096d7d6b17528add8968129171c921525874ac000fc4409d40a48d1af",
+      "generation": "bfcddf8726cfa63ba933aecd4227b720a8e015e26cdac9211ec6a2fb6232ca36",
       "id": "yomni.knowledge",
       "version": "0.14.0",
-      "directory": "knowledge",
-      "package": "yomni.knowledge-0.14.0-win32-x64-149-f0b6b486bb7a.yomni.tgz",
+      "package": "yomni.knowledge-0.14.0-win32-x64-149-bfcddf8726cf.yomni.tgz",
       "packageName": "@yomni/plugin-knowledge",
-      "sha256": "2747fbecacb875768bd473feac68ad62c70e37750370cc6e4daef65ddc6bfd02",
-      "generation": "f0b6b486bb7a0ee0d01b6c93dbeadce521096bdea7cc109da2583fc43207f63a",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "knowledge",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/knowledge",
-        "commit": "b5f80fe68eae4140df8f196986c8d8da7d9be784",
+        "commit": "a8b1fddf43906152b493d0ea39908d209c5d0e84",
         "dirty": true
       }
     },
