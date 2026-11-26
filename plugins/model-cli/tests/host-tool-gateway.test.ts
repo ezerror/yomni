@@ -77,7 +77,9 @@ it("authorizes discovery, commits the tool intent before execution, and returns 
     expect((await events.next()).value).toMatchObject({
       type: "tool-round-prepared",
       preserveDraft: true,
-      assistant: { toolCalls: [{ name: "web_search" }] },
+      assistant: {
+        toolCalls: [{ name: "web_search", executionOrigin: "yomni-plugin" }],
+      },
     });
     expect((await events.next()).value).toMatchObject({ type: "tool-started" });
     expect(execute).not.toHaveBeenCalled();
@@ -88,6 +90,7 @@ it("authorizes discovery, commits the tool intent before execution, and returns 
     expect((await events.next()).value).toMatchObject({
       type: "messages",
       preserveDraft: true,
+      messages: [{ toolCalls: [{ executionOrigin: "yomni-plugin" }] }, {}],
     });
     finishNative({ done: true, value: undefined });
     expect((await events.next()).done).toBe(true);

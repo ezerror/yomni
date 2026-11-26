@@ -19,6 +19,7 @@ it("persists CLI tool evidence without asking Yomni to execute it or clearing th
     id: "1",
     name: "Bash",
     status: "running",
+    executionOrigin: "codex-native",
   });
   await projection.accept({
     type: "external-tool",
@@ -55,6 +56,11 @@ it("persists CLI tool evidence without asking Yomni to execute it or clearing th
   expect(messages[1]?.content).toBe("fixture");
   expect(messages[0]?.toolCalls?.[0]?.input).toEqual({
     command: "echo fixture",
+  });
+  expect(messages[0]?.toolCalls?.[0]?.executionOrigin).toBe("codex-native");
+  expect(events[0]).toMatchObject({
+    type: "tool.started",
+    call: { executionOrigin: "codex-native" },
   });
   expect(events.at(-1)).toMatchObject({
     type: "run.step.saved",

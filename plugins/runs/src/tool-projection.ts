@@ -48,6 +48,7 @@ export class CliToolProjection {
         title: event.name,
         input: event.input ?? {},
         ...(event.order === undefined ? {} : { activityOrder: event.order }),
+        ...(event.executionOrigin ? { executionOrigin: event.executionOrigin } : {}),
       };
       this.pending.set(event.id, call);
       await this.publish({

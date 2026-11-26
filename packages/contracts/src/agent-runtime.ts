@@ -125,6 +125,7 @@ export type AgentEvent =
       readonly type: "external-tool";
       readonly id: string;
       readonly name: string;
+      readonly executionOrigin?: Exclude<ToolCall["executionOrigin"], "yomni-plugin" | undefined>;
       readonly input?: unknown;
       readonly status: "running" | "completed" | "failed";
       readonly output?: string;

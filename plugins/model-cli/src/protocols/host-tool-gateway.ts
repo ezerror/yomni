@@ -223,7 +223,12 @@ export class HostToolGateway {
       return errorResult(
         "This tool is unavailable in the current conversation.",
       );
-    const call: ToolCall = { id: randomUUID(), name, input };
+    const call: ToolCall = {
+      id: randomUUID(),
+      name,
+      input,
+      executionOrigin: "yomni-plugin",
+    };
     const message = () => ({
       id: randomUUID(),
       sourceRunId: this.request.runId,

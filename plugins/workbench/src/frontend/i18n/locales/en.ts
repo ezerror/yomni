@@ -421,6 +421,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "extensions.tab.mcp": "MCP",
   "extensions.tab.skill": "Skills",
   "tools.count": "{{count}} tools",
+  "tools.source.codexNative": "Codex native",
+  "tools.source.yomniPlugin": "Yomni plugin",
   "tools.arguments": "Arguments",
   "pluginUi.originalArguments": "Original call arguments",
   "pluginUi.diff": "File diff",

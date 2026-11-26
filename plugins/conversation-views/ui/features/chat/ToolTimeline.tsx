@@ -2,6 +2,7 @@ import { delegationResultId } from "./delegation-result";
 import { VirtualTurn } from "./VirtualTurn";
 import { ChevronRight } from "@yomni/ui/icons";
 import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
+import { ToolExecutionSource } from "@yomni/ui/tool-execution";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -20,6 +21,7 @@ import { ToolCard } from "./ToolCard";
 import { cliToolPresentation } from "./cliToolPresentation";
 import { DelegationToolCard } from "./DelegationToolCard";
 import { parsedResult } from "./toolPresentation";
+import { toolExecutionOrigin } from "./tool-execution-origin";
 export function ToolTimeline({
   calls,
   results,
@@ -91,6 +93,13 @@ export function ToolTimeline({
         const definition = (definitions ?? tools).find(
           (tool) => tool.id === call.name.replace(/-/g, "_"),
         );
+        const origin = toolExecutionOrigin(call, !!definition, message);
+        const source =
+          origin === "codex"
+            ? t("tools.source.codexNative")
+            : origin === "yomni"
+              ? t("tools.source.yomniPlugin")
+              : undefined;
         const awaitingInput = awaitingInteraction(call);
         const cli = cliToolPresentation(
           call.name,
@@ -144,13 +153,15 @@ export function ToolTimeline({
               initialVisible={index >= calls.length - 4}
               pinned={!message || expanded.has(call.id)}
             >
-              <DelegationToolCard
-                call={call}
-                childId={childId}
-                open={expanded.has(call.id)}
-                onToggle={(value) => toggle(call.id, value)}
-                fallback={fallback}
-              />
+              <ToolExecutionSource label={source}>
+                <DelegationToolCard
+                  call={call}
+                  childId={childId}
+                  open={expanded.has(call.id)}
+                  onToggle={(value) => toggle(call.id, value)}
+                  fallback={fallback}
+                />
+              </ToolExecutionSource>
             </VirtualTurn>
           );
         const streaming =
@@ -185,7 +196,7 @@ export function ToolTimeline({
             initialVisible={index >= calls.length - 4}
             pinned={!message || expanded.has(call.id)}
           >
-            {card}
+            <ToolExecutionSource label={source}>{card}</ToolExecutionSource>
           </VirtualTurn>
         );
       })}

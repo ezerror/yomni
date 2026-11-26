@@ -151,6 +151,12 @@ export interface ChatMessage {
 export interface ToolCall {
   /** Position at which an external tool first appeared within its run. */
   readonly activityOrder?: number;
+  /** Execution origin recorded by the host or external runtime. */
+  readonly executionOrigin?:
+    | "yomni-plugin"
+    | "codex-native"
+    | "external-mcp"
+    | "external-client";
   /** Live output only. Completed tool messages store the authoritative result. */
   readonly outputPreview?: string;
   /** Host-generated approval snapshot, never model-provided. */

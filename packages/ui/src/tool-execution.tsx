@@ -36,6 +36,27 @@ export function useToolHeaderActions() {
   return useContext(ToolHeaderActions);
 }
 
+const ToolSource = createContext<string | undefined>(undefined);
+
+/** Shares the execution label with built-in and contributed tool cards. */
+export function ToolExecutionSource({
+  label,
+  children,
+}: {
+  label: string | undefined;
+  children: ReactNode;
+}) {
+  if (!label) return <>{children}</>;
+  return (
+    <ToolSource.Provider value={label}>
+      <div className="yomni-tool-source-scope">
+        <small className="yomni-tool-source yomni-tool-source-fallback">{label}</small>
+        {children}
+      </div>
+    </ToolSource.Provider>
+  );
+}
+
 /** Gives tool previews and composed flows one shared rail and content inset. */
 export function ToolExecutionChain({
   children,
@@ -140,6 +161,7 @@ export function ToolExecution({
   variant,
   awaitingInput = false,
 }: ToolExecutionProps) {
+  const source = useContext(ToolSource);
   if (
     name === "terminal_execute" &&
     state === "done" &&
@@ -411,6 +433,7 @@ export function ToolExecution({
               {icon ?? <Glyph size={13} />}
               {displayTitle}
             </span>
+            {source && <small className="yomni-tool-source yomni-tool-source-header">{source}</small>}
             {state === "running" && (
               <LoaderCircle
                 size={13}

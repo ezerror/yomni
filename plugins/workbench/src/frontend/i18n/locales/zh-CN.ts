@@ -391,6 +391,8 @@ export const zhCN = {
   "extensions.tab.mcp": "MCP",
   "extensions.tab.skill": "技能",
   "tools.count": "{{count}} 个工具",
+  "tools.source.codexNative": "Codex 原生",
+  "tools.source.yomniPlugin": "Yomni 插件",
   "tools.arguments": "调用参数",
   "pluginUi.originalArguments": "原始调用参数",
   "pluginUi.diff": "文件差异",

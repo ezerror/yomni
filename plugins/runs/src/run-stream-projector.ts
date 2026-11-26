@@ -244,7 +244,7 @@ export class RunStreamProjector {
         sessionId: this.sessionId,
         runId: this.runId,
         name: event.call.name,
-        call: event.call,
+        call: { ...event.call, executionOrigin: "yomni-plugin" },
       });
     } else if (event.type === "tool-input-delta") {
       await this.events.publish({

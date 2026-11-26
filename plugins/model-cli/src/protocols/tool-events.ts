@@ -24,6 +24,7 @@ export function codexTool(
       type: "external-tool",
       id: item.id,
       name: item.type,
+      executionOrigin: "codex-native",
       input:
         typeof item.revisedPrompt === "string"
           ? { prompt: item.revisedPrompt.slice(0, 32000) }
@@ -44,6 +45,12 @@ export function codexTool(
   return {
     type: "external-tool",
     id: item.id,
+    executionOrigin:
+      item.type === "mcpToolCall"
+        ? "external-mcp"
+        : item.type === "dynamicToolCall"
+          ? "external-client"
+          : "codex-native",
     name:
       item.type === "mcpToolCall"
         ? `${item.server ?? "mcp"}/${item.tool ?? "tool"}`
