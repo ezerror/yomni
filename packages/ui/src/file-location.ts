@@ -21,7 +21,7 @@ export function parseFileReference(href: string): FileLocation | undefined {
   if (path.startsWith("file:")) {
     try {
       const url = new URL(path);
-      path = decodeURIComponent(url.pathname).replace(/^\/([a-z]:\/)/i, "$1");
+      path = decodeURIComponent(url.pathname);
       if (url.host && url.host !== "localhost") path = `//${url.host}${path}`;
     } catch {
       return;
@@ -31,6 +31,8 @@ export function parseFileReference(href: string): FileLocation | undefined {
     (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("//"))
   )
     return;
+  // Markdown links can use a URL pathname for a Windows drive path.
+  path = path.replace(/^\/([a-z]:[\\/])/i, "$1");
   if (!path || /[\r\n\0?#]/.test(path)) return;
   if (!/^(?:[a-z]:[\\/]|\/|\.\.?[\\/])/i.test(path)) {
     if (!path.includes("/") && !path.includes("\\") && !path.includes("."))

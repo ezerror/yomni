@@ -38,3 +38,22 @@ it("separates named link targets from positions", () => {
   expect(parseFileReference("app.ts:0")).toBeUndefined();
   expect(parseFileReference("app.ts:10-2")).toBeUndefined();
 });
+
+it("opens Windows drive links written as URL pathnames", () => {
+  expect(parseFileReference("/D:/pals/todo/keyboard.txt")).toEqual({
+    path: "D:/pals/todo/keyboard.txt",
+  });
+  expect(parseFileReference("/d:/My%20Project/app.ts#L12C3-L15C8")).toEqual({
+    path: "d:/My Project/app.ts",
+    line: 12,
+    column: 3,
+    endLine: 15,
+    endColumn: 8,
+  });
+  expect(parseFileReference("/home/user/app.ts")).toEqual({
+    path: "/home/user/app.ts",
+  });
+  expect(parseFileReference("file://server/share/app.ts")).toEqual({
+    path: "//server/share/app.ts",
+  });
+});
