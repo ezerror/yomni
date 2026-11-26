@@ -80,9 +80,9 @@ export class ToolCatalogExecutor implements AgentToolExecutor {
   }
 
   title(name: string): string {
-    return name === TOOL_SEARCH_NAME
-      ? toolSearchDefinition.title
-      : this.executor.title(name);
+    if (name === TOOL_SEARCH_NAME) return toolSearchDefinition.title;
+    if (name === TOOL_CALL_NAME) return toolCallDefinition.title;
+    return this.executor.title(name);
   }
 
   observeToolInput: NonNullable<AgentToolExecutor["observeToolInput"]> = async (
@@ -110,6 +110,32 @@ export class ToolCatalogExecutor implements AgentToolExecutor {
     maxResultTokens?: number,
   ): Promise<string> {
     context.signal.throwIfAborted();
+    if (call.name === TOOL_CALL_NAME) {
+      const args = call.input as { tool?: unknown; input?: unknown } | null;
+      if (
+        typeof args?.tool !== "string" ||
+        !args.tool ||
+        !args.input ||
+        typeof args.input !== "object" ||
+        Array.isArray(args.input) ||
+        Object.keys(args).length !== 2
+      )
+        return JSON.stringify({
+          error: "INVALID_ARGUMENTS",
+          message: "Provide the exact tool name and an input object.",
+        });
+      if (
+        args.tool === TOOL_CALL_NAME ||
+        args.tool === TOOL_SEARCH_NAME ||
+        !this.catalog(context).some(({ id }) => id === args.tool)
+      )
+        return JSON.stringify({
+          error: "TOOL_UNAVAILABLE",
+          message:
+            "Use yomni_tool_search to find a tool available in this conversation.",
+        });
+      call = { ...call, name: args.tool, input: args.input };
+    }
     if (call.name === resultReadDefinition.id) {
       try {
         return JSON.stringify(

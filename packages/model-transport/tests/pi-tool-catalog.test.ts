@@ -88,6 +88,35 @@ it("discovers all 198 tools without sending their schemas, and preserves local r
   expect(executions).toEqual(["tool_197"]);
 });
 
+it("dispatches the advertised call tool through the target schema and approval", async () => {
+  const { executor, registry, approvals, executions } = fixture(2);
+  const dispatch = async (tool: string, input: unknown) =>
+    JSON.parse(
+      await executor.execute(
+        { id: "dispatch", name: TOOL_CALL_NAME, input: { tool, input } },
+        context,
+      ),
+    );
+
+  expect(await dispatch("tool_0", [])).toMatchObject({
+    error: "INVALID_ARGUMENTS",
+  });
+  expect(await dispatch("tool_0", { value: 8 })).toMatchObject({
+    error: expect.any(String),
+  });
+  registry.setEnabled("tool_1", false);
+  for (const name of ["tool_1", TOOL_CALL_NAME, TOOL_SEARCH_NAME])
+    expect(await dispatch(name, { value: "ok" })).toMatchObject({
+      error: "TOOL_UNAVAILABLE",
+    });
+  expect(approvals).toEqual([]);
+  expect(executions).toEqual([]);
+
+  expect(await dispatch("tool_0", { value: "ok" })).toEqual({ done: true });
+  expect(approvals).toEqual(["tool_0"]);
+  expect(executions).toEqual(["tool_0"]);
+});
+
 it("limits discovery pages and preserves stable paging", async () => {
   const { executor } = fixture();
   const search = async (input: unknown) =>

@@ -433,7 +433,6 @@ export function ToolExecution({
               {icon ?? <Glyph size={13} />}
               {displayTitle}
             </span>
-            {source && <small className="yomni-tool-source yomni-tool-source-header">{source}</small>}
             {state === "running" && (
               <LoaderCircle
                 size={13}
@@ -507,6 +506,11 @@ export function ToolExecution({
                   : "yomni-tool-execution-chevron"
               }
             />
+            {source && (
+              <small className="yomni-tool-source yomni-tool-source-header">
+                {source}
+              </small>
+            )}
           </button>
           <div
             className="yomni-tool-execution-header-actions"

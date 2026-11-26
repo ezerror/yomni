@@ -103,11 +103,12 @@
 .yomni-tool-source-scope { display: contents; }
 .yomni-tool-source {
   flex: none;
-  color: var(--yomni-muted);
-  font-size: calc(var(--yomni-ui-size, 14px) - 3px);
+  color: color-mix(in srgb, var(--yomni-muted) 90%, var(--yomni-page));
+  font-size: max(10px, calc(var(--yomni-ui-size, 14px) - 4px));
   font-weight: 400;
   white-space: nowrap;
 }
+.yomni-tool-source-header { margin-inline-start: 4px; }
 .yomni-tool-source-fallback { display: inline-block; margin-inline-start: 26px; }
 .yomni-tool-source-scope:has(.yomni-tool-source-header) > .yomni-tool-source-fallback { display: none; }
 .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-target {
