@@ -695,6 +695,51 @@ describe("standard API model provider", () => {
     ).toBeLessThan(events.findIndex((event) => event.type === "tool-call"));
   });
 
+  it("continues a conversation with a named image in a saved tool result", async () => {
+    const f = await fixture();
+    const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      expect(JSON.stringify(body.messages)).toContain(
+        "data:image/jpeg;base64,aGVsbG8=",
+      );
+      expect(JSON.stringify(body.messages)).not.toContain("preview.jpg");
+      return response();
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const events = await collect(
+      f.api.stream("generate", {
+        ...f.input,
+        messages: [
+          message,
+          {
+            ...message,
+            id: "capture-call",
+            role: "assistant",
+            content: "",
+            toolCalls: [{ id: "call_a", name: "capture", input: {} }],
+          },
+          {
+            ...message,
+            id: "capture-result",
+            role: "tool",
+            content: "Captured",
+            toolCallId: "call_a",
+            images: [
+              {
+                data: "aGVsbG8=",
+                mimeType: "image/jpeg",
+                filename: "preview.jpg",
+              },
+            ],
+          },
+          { ...message, id: "continue", content: "Continue with the preview" },
+        ],
+      }),
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(events.at(-1)).toMatchObject({ type: "completed" });
+  });
+
   it("supports the real Anthropic serializer and cache usage without application fields", async () => {
     const f = await fixture("anthropic-messages");
     const wire = [

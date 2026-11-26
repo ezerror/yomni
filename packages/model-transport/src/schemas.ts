@@ -12,8 +12,14 @@ const message = z
     images: z
       .array(
         z
-          .object({ data: z.string(), mimeType: z.string().min(1).max(100) })
-          .strict(),
+          .object({
+            data: z.string(),
+            mimeType: z.string().min(1).max(100),
+            filename: z.string().optional(),
+          })
+          .strict()
+          // Older tool results saved display metadata alongside the image.
+          .transform(({ data, mimeType }) => ({ data, mimeType })),
       )
       .max(32)
       .optional(),

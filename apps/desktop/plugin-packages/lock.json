@@ -668,20 +668,20 @@
       }
     },
     {
+      "sha256": "3ae30dd40d221459b4064b4a664a40fe2116b95913c0cb0a629d95b5d3373930",
+      "generation": "19b40c70c89df8b105cfe13e81a9c45a39f86475696ed4afd46584c0a8da4d0c",
       "id": "yomni.model-api",
       "version": "1.0.0",
-      "directory": "model-api",
-      "package": "yomni.model-api-1.0.0-win32-x64-149-33bf0cec404a.yomni.tgz",
+      "package": "yomni.model-api-1.0.0-win32-x64-149-19b40c70c89d.yomni.tgz",
       "packageName": "@yomni/plugin-model-api",
-      "sha256": "7cbc8a257c4f59d35cab7ffbf425d2711dfb2e03a06e1cee449a95778bbf0895",
-      "generation": "33bf0cec404ae8ff6cbfbbeecb9b9cd271911df31c048d50b918b3de720376a8",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "model-api",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/model-api",
-        "commit": "220dfc40675e468fe90398f8977334fac7cba9ea",
+        "commit": "e5ee2446ff343958333c1ea1d4ee5c4af4feebcd",
         "dirty": true
       }
     },
