@@ -28,7 +28,9 @@ export function ComposerContribution({
   const message = error ? (errorMessage ?? error) : "";
   if (!view) return message ? <p role="alert">{message}</p> : null;
   if (view.hidden) return null;
-  const fallback = <PluginView nodes={view.children} busy={busy} act={act} />;
+  const fallback = view.children.length ? (
+    <PluginView nodes={view.children} busy={busy} act={act} />
+  ) : null;
   return (
     <div className={className}>
       {item.hostRenderer ? (

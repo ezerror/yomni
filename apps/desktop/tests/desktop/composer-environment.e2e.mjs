@@ -1,5 +1,6 @@
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
@@ -26,7 +27,8 @@ const config = parse(
 config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
 const configFile = join(artifacts, "fixture.yml");
 await writeFile(configFile, stringify(config));
-const plugins = await prepareBundledPlugins();
+const plugins =
+  process.env.YOMNI_E2E_PLUGINS ?? (await prepareBundledPlugins());
 const env = {
   ...process.env,
   YOMNI_DATA_DIR: profile,
@@ -129,6 +131,15 @@ try {
     "Knowledge conversation fixture",
   );
   await expect(chooser).toContainText("全部知识库");
+  await expect
+    .poll(async () => {
+      const header = await bar.boundingBox();
+      const composer = await page
+        .locator(".composer-stack:visible")
+        .boundingBox();
+      return Math.abs(composer.y - header.y - header.height);
+    })
+    .toBeLessThanOrEqual(1);
   await expect(
     page.locator(".plugin-before-composer .knowledge-conversation-selector"),
   ).toHaveCount(0);
@@ -179,6 +190,68 @@ try {
     "light",
   );
   await capture("knowledge-environment-light");
+
+  let requestStarted = false;
+  const release = Promise.withResolvers();
+  const modelServer = createServer(async (request, response) => {
+    if (request.method === "GET") {
+      response.end(JSON.stringify({ data: [{ id: "fixture" }] }));
+      return;
+    }
+    for await (const _chunk of request) {
+      // Keep the real turn active after receiving the full request.
+    }
+    response.writeHead(200, { "Content-Type": "text/event-stream" });
+    response.write(
+      'data: {"choices":[{"index":0,"delta":{"content":"Environment run fixture"},"finish_reason":null}]}\n\n',
+    );
+    requestStarted = true;
+    await release.promise;
+    response.end(
+      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+    );
+  });
+  await new Promise((done) => modelServer.listen(0, "127.0.0.1", done));
+  try {
+    const saved = await call("modelOperations", "save", {
+      name: "Environment run fixture",
+      protocol: "openai-chat",
+      baseUrl: `http://127.0.0.1:${modelServer.address().port}/v1`,
+      apiKey: "fixture",
+      defaultModel: "fixture",
+      models: ["fixture"],
+      enabled: true,
+    });
+    await call("modelOperations", "setDefault", {
+      selection: {
+        profileId: saved.id,
+        model: "fixture",
+        reasoningEffort: "none",
+      },
+    });
+    await resizeNativeWorkbench(app, page, 760, 720);
+    await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
+    const input = page.getByRole("textbox", { name: "消息", exact: true });
+    await expect(input).toBeEditable();
+    await input.fill("Run the environment fixture");
+    await input.press("Enter");
+    await expect(
+      page
+        .locator(".composer")
+        .getByRole("button", { name: "停止", exact: true }),
+    ).toBeVisible();
+    await expect.poll(() => requestStarted).toBe(true);
+    await expect(bar).toHaveCount(0);
+    await expect(page.locator(".composer")).toBeVisible();
+    await capture("environment-collapsed-during-run");
+    release.resolve();
+    await expect(chooser).toContainText("当前项目全部知识库");
+    await capture("environment-restored-after-run");
+  } finally {
+    release.resolve();
+    modelServer.closeAllConnections();
+    await new Promise((done) => modelServer.close(done));
+  }
   console.log(`Composer environment acceptance passed. Evidence: ${artifacts}`);
 } finally {
   await app.close();

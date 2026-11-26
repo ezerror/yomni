@@ -958,6 +958,16 @@
   min-width: 0;
 }
 
+.plugin-before-composer .yomni-overflow-action:is(:empty, :has(> :only-child:empty)) {
+  display: none;
+}
+.plugin-before-composer > .plugin-before-composer-floating-row:not(:has(
+  > .yomni-overflow-action-row > .yomni-overflow-action > :not(:empty),
+  > .yomni-overflow-action-more:not([hidden])
+)) {
+  display: none;
+}
+
 .composer-with-accessory:has(
   > .composer-project-bar > .composer-project-bar-context,
   > .composer-project-bar .yomni-overflow-action-row .composer-environment-control,
@@ -975,7 +985,7 @@
   & .plugin-before-composer:has(
     > .yomni-overflow-action-bar:not([data-empty])
       :is(
-        .yomni-overflow-action-row > .yomni-overflow-action:not(:empty),
+        .yomni-overflow-action-row > .yomni-overflow-action > :not(:empty),
         .yomni-overflow-action-more:not([hidden])
       )
   ) {

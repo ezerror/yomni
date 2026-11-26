@@ -1918,6 +1918,10 @@ export function ChatWorkspace({
   // Allocating an unsent session must not change the welcome-page controls.
   const showComposerContextBar =
     !workbenchView && showWelcome && !!projectSelector;
+  const environmentSessionId =
+    !conversationPending && !pending && !running && !activeComposerDraft
+      ? conversation?.id
+      : undefined;
   const executorEnabled =
     !presentation.executor &&
     !workbenchView &&
@@ -2867,7 +2871,7 @@ export function ChatWorkspace({
                 />
               </>
             )}
-            {(showComposerContextBar || (!activeComposerDraft && conversation?.id)) && (
+            {(showComposerContextBar || environmentSessionId) && (
               <div className="composer-project-bar">
                 {showComposerContextBar && (
                   <div className="composer-project-bar-context">
@@ -2881,10 +2885,10 @@ export function ChatWorkspace({
                     )}
                   </div>
                 )}
-                {!activeComposerDraft && conversation?.id && (
+                {environmentSessionId && (
                   <ComposerSessionEnvironment
                     projectId={projectId}
-                    sessionId={conversation.id}
+                    sessionId={environmentSessionId}
                   />
                 )}
                 {showComposerContextBar && (
