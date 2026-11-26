@@ -24,6 +24,7 @@
   min-height: var(--button-height);
   border: 0;
   border-radius: 6px;
+  corner-shape: superellipse(1.5);
   background: transparent;
   color: var(--button-ink);
   box-shadow: none;
@@ -40,6 +41,7 @@
   inset: 0;
   border: 1px solid var(--button-edge);
   border-radius: inherit;
+  corner-shape: inherit;
   background: var(--button-face);
   pointer-events: none;
   transition:
@@ -89,6 +91,20 @@
 .yomni-control-button[aria-pressed="true"]:not(.yomni-button-primary)::before {
   background: var(--yomni-soft);
 }
+.yomni-control-button:is(.yomni-button-icon, .yomni-icon-button)::before {
+  box-sizing: border-box;
+  inset: 50% auto auto 50%;
+  width: min(100%, var(--button-height, 26px));
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  corner-shape: round;
+  transition-property: scale, background-color, border-color;
+}
+.yomni-control-button:is(.yomni-button-icon, .yomni-icon-button):active:not(:disabled)::before {
+  inset: 50% auto auto 50%;
+  scale: 0.92;
+}
 .yomni-control-button:disabled {
   opacity: 0.45;
   cursor: default;
@@ -112,6 +128,7 @@
   padding: 0 9px;
   border: 1px solid var(--yomni-line);
   border-radius: 6px;
+  corner-shape: superellipse(1.5);
   background: var(--yomni-control);
   color: var(--yomni-ink);
   box-shadow: none;

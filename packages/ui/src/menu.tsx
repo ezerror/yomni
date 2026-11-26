@@ -18,6 +18,7 @@ import { Check, ChevronRight, MoreHorizontal } from "./icons.js";
 import { useIsPresent } from "motion/react";
 import { PopoverMorph } from "./popover-morph.js";
 import { cx } from "./provider.js";
+import { hasTextLabel } from "./tooltip.js";
 
 const MENU_SAFE_LIMIT = 350;
 const MENU_SAFE_CHECK = 40;
@@ -588,6 +589,7 @@ export function Menu({
           ref={trigger}
           type="button"
           className="yomni-menu-trigger"
+          data-icon-only={!hasTextLabel(triggerContent) || undefined}
           aria-label={label}
           aria-haspopup="menu"
           aria-expanded={open}

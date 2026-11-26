@@ -688,12 +688,14 @@ export function ChatToolbarButton({
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "quiet" | "outline";
 }) {
+  const iconOnly = !hasTextLabel(children);
   const button = (
     <button
       {...props}
       aria-label={props["aria-label"] ?? title}
       type="button"
       data-variant={variant}
+      data-icon-only={iconOnly || undefined}
       className={cx("yomni-chat-toolbar-button", className)}
     >
       {props["aria-pressed"] === undefined ? (
@@ -709,7 +711,7 @@ export function ChatToolbarButton({
       )}
     </button>
   );
-  return title && !hasTextLabel(children) ? (
+  return title && iconOnly ? (
     <Tooltip content={title}>{button}</Tooltip>
   ) : (
     button

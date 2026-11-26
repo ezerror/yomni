@@ -45,6 +45,9 @@
   background: color-mix(in srgb, var(--yomni-chrome-ink) 10%, transparent);
   color: var(--yomni-chrome-ink);
 }
+.window-caption-controls > .yomni-icon-button::before {
+  content: none;
+}
 /* Full-window surfaces own this area, including pointer and keyboard input. */
 body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
   .window-caption-controls {
@@ -135,7 +138,7 @@ body:has(.yomni-chat-overlay-stack > iframe[data-plugin-document])
   min-height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 9.375px;
+  border-radius: 50%;
   color: var(--yomni-chrome-muted);
   font-size: 13px;
   font-weight: 400;

@@ -319,3 +319,7 @@
   margin-top: 3px;
   color: var(--yomni-muted);
 }
+
+:where(.turn-changes, .turn-changes-icon, .turn-changes-preview-popover) {
+  corner-shape: superellipse(1.5);
+}

@@ -6,6 +6,7 @@ import {
   CapsuleGroup,
   Card,
   CatalogCard,
+  ChatToolbarButton,
   Checkbox,
   ColorPicker,
   Combobox,
@@ -13,6 +14,7 @@ import {
   Dialog,
   IconButton,
   Input,
+  Menu,
   ModelCard,
   MultiSelect,
   PromptInputSurface,
@@ -93,6 +95,14 @@ function Preview() {
             <IconButton aria-label="Icon action">
               <File />
             </IconButton>
+            <ChatToolbarButton aria-label="Chat icon action">
+              <File />
+            </ChatToolbarButton>
+            <ChatToolbarButton>
+              <File />
+              Chat text action
+            </ChatToolbarButton>
+            <Menu label="More actions" items={[{ label: "Open file" }]} />
             <Button variant="primary">Primary action</Button>
             <Button disabled>Disabled action</Button>
             <CapsuleGroup aria-label="Toolbar">

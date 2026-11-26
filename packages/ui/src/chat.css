@@ -286,6 +286,31 @@
 .yomni-chat-toolbar-button[data-variant=outline]{border:1px solid var(--yomni-line);background:var(--yomni-card);font-weight:600}
 .yomni-chat-toolbar-button img{width:20px;height:20px;border-radius:5px;object-fit:contain}
 .yomni-prompt-input-attachments button:hover,.yomni-chat-toolbar-button:hover{background:var(--yomni-soft);color:var(--yomni-ink)}
+.yomni-chat-toolbar-button,
+.yomni-prompt-input {
+  corner-shape: superellipse(1.5);
+}
+.yomni-chat-toolbar-button[data-icon-only][data-variant=quiet] {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
+.yomni-chat-toolbar-button[data-icon-only][data-variant=quiet]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: min(100%, 26px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.yomni-chat-toolbar-button[data-icon-only][data-variant=quiet]:is(
+  :hover, :focus-visible, [aria-pressed=true], [aria-expanded=true]
+):not(:disabled)::before {
+  background: var(--yomni-soft);
+}
 .yomni-prompt-input-submit{display:grid;place-items:center;flex:none;width:30px;height:30px;border:0;border-radius:50%;background:var(--yomni-accent);color:white;cursor:pointer}
 .yomni-prompt-input-submit:disabled{opacity:.38;cursor:not-allowed}
 .yomni-chat-app .yomni-model-selector-trigger{min-height:30px;font-size:calc(var(--yomni-ui-size,14px) - 2px)}

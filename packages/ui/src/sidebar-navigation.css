@@ -23,10 +23,51 @@
 .yomni-sidebar-navigation[data-dragging] {
   min-height: 32px;
 }
+.yomni-sidebar-conversation-row.yomni-menu-host {
+  border-radius: calc(var(--yomni-sidebar-row-height, 30px) * .4);
+  corner-shape: superellipse(1.5);
+}
+.yomni-sidebar-chat-preview-heading,
+.yomni-sidebar-chat-preview-detail,
+.yomni-sidebar-chat-preview-detail > span {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.yomni-sidebar-chat-preview-heading {
+  justify-content: space-between;
+}
+.yomni-sidebar-chat-preview-heading strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-weight: 550;
+}
+.yomni-sidebar-chat-preview-heading time {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--yomni-muted, light-dark(#77736c, #a3a3a6));
+}
+.yomni-sidebar-chat-preview-detail {
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: 12px;
+  color: var(--yomni-muted, light-dark(#77736c, #a3a3a6));
+}
+.yomni-sidebar-chat-preview-detail > span {
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.yomni-sidebar-chat-preview-detail svg { flex: none; }
 .yomni-sidebar-navigation-row {
   position: relative;
   min-width: 0;
   border-radius: var(--yomni-sidebar-row-radius, 8px);
+  corner-shape: superellipse(1.5);
 }
 .yomni-sidebar-navigation-menu {
   min-width: 0;
@@ -43,6 +84,7 @@
   padding: 4px 30px 4px 8px;
   border: 0;
   border-radius: var(--yomni-sidebar-row-radius, 8px);
+  corner-shape: superellipse(1.5);
   background: transparent;
   color: var(--yomni-ink);
   font: inherit;

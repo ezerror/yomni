@@ -25,6 +25,16 @@
 }
 .yomni-tooltip[data-align="start"] { text-align: start; }
 .yomni-tooltip[data-density="compact"] { padding: 4px 8px; }
+.yomni-tooltip[data-variant="preview"] {
+  width: min(320px, var(--radix-tooltip-content-available-width, 320px));
+  max-width: calc(100vw - 16px);
+  padding: 8px 10px;
+  border-radius: 15px;
+  border-color: var(--yomni-line, light-dark(#dedbd6, #3a3a3c));
+  background: var(--yomni-page, light-dark(#f8f7f5, #212123));
+  color: var(--yomni-ink, light-dark(#292927, #ececea));
+  box-shadow: 0 3px 12px light-dark(#201d1614, #0005);
+}
 .yomni-tooltip[data-theme="light"] { color-scheme: light; }
 .yomni-tooltip[data-theme="dark"] { color-scheme: dark; }
 @keyframes yomni-tooltip-enter {

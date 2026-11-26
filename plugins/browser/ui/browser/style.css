@@ -68,6 +68,7 @@
   min-width: 100px;
   padding: 2px 3px;
   border-radius: 9px;
+  corner-shape: superellipse(1.5);
 }
 .browser-tab:hover,
 .browser-tab.selected {
@@ -103,9 +104,10 @@
   display: grid;
   gap: 16px;
 }
-.browser-tab > button:last-child {
+.browser-tab > button:not([role="tab"]) {
   width: 24px;
   height: 24px;
+  border-radius: 50%;
 }
 .browser-toolbar {
   display: flex;
@@ -185,6 +187,7 @@
   text-align: left;
 }
 .browser-address .browser-go {
+  border-radius: 50%;
   opacity: 0;
   pointer-events: none;
 }

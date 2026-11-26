@@ -29,7 +29,7 @@
   height: 26px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 50%;
   color: var(--yomni-muted);
   background: transparent;
   cursor: pointer;
@@ -51,6 +51,7 @@
   padding: 4.5px 8px;
   border: 0;
   border-radius: var(--yomni-sidebar-row-radius, 12.5px);
+  corner-shape: superellipse(1.5);
   background: transparent;
   color: var(--yomni-ink);
   font: inherit;
@@ -320,7 +321,6 @@
 .app-sidebar .conversation-row {
   margin: 0;
   border: 0;
-  border-radius: var(--yomni-sidebar-row-radius, 12.5px);
 }
 .app-sidebar .conversation {
   height: var(--yomni-sidebar-row-height, 30px);

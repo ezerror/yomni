@@ -450,12 +450,12 @@
   pointer-events: auto;
 }
 
-:root[data-theme="dark"] .composer-footer button:not(.send-button) {
+:root[data-theme="dark"] .composer-footer button:not(.send-button, .yomni-chat-toolbar-button[data-icon-only], .yomni-button-icon, .yomni-icon-button) {
   background: transparent;
   color: var(--text-secondary);
   border-radius: 8px;
 }
-:root[data-theme="dark"] .composer-footer button:not(.send-button):hover {
+:root[data-theme="dark"] .composer-footer button:not(.send-button, .yomni-chat-toolbar-button[data-icon-only], .yomni-button-icon, .yomni-icon-button):hover {
   background: var(--surface-hover);
   color: var(--text);
 }

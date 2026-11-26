@@ -17,9 +17,9 @@ import {
 } from "@yomni/ui/icons";
 import type { MenuItem } from "@yomni/ui/menu";
 import {
+  SidebarConversationPreview,
   SidebarConversationRow,
   SidebarOverflowTitle,
-  Tooltip,
 } from "@yomni/ui";
 import { useTranslation } from "react-i18next";
 
@@ -57,6 +57,28 @@ interface Props {
   readonly onAction: (action: ConversationAction) => void;
 }
 
+const relativeTime = {
+  en: new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" }),
+  zh: new Intl.RelativeTimeFormat("zh", { numeric: "auto", style: "short" }),
+};
+const ageUnits = [
+  [365 * 86400, "year"],
+  [30 * 86400, "month"],
+  [7 * 86400, "week"],
+  [86400, "day"],
+  [3600, "hour"],
+  [60, "minute"],
+] as const;
+
+function conversationAge(value: string, locale: string) {
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return;
+  const age = Math.max(0, Math.floor((Date.now() - time) / 1000));
+  const [unitSeconds, unit] = ageUnits.find(([size]) => age >= size) ?? [1, "second"];
+  const formatter = relativeTime[locale.startsWith("zh") ? "zh" : "en"];
+  return { value, label: formatter.format(-Math.floor(age / unitSeconds), unit) };
+}
+
 export function ConversationRow({
   pinScopeEnabled = true,
   unread,
@@ -77,7 +99,7 @@ export function ConversationRow({
   onSelect,
   onAction,
 }: Props): React.JSX.Element {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
   const [menuOpen, setMenuOpen] = useState(false);
   const actions = [
     { action: "rename", label: "rename", Icon: Pencil },
@@ -104,15 +126,12 @@ export function ConversationRow({
         />
       ) : (
         <>
-          <Tooltip
-            open={menuOpen ? false : undefined}
-            content={[
-              item.title,
-              activity && t(`conversations.activity.${activity}`),
-              projectLabel,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+          <SidebarConversationPreview
+            open={menuOpen || selecting ? false : undefined}
+            title={item.title}
+            project={projectLabel}
+            activity={activity && t(`conversations.activity.${activity}`)}
+            time={conversationAge(item.updatedAt, i18n.language)}
           >
             <button
               type="button"
@@ -158,7 +177,7 @@ export function ConversationRow({
                 )}
               </span>
             </button>
-          </Tooltip>
+          </SidebarConversationPreview>
         </>
       )}
     </>

@@ -12,6 +12,43 @@ const paint = (node: Locator) =>
       filter: style.filter,
     };
   });
+
+for (const theme of ["light", "dark"]) {
+  test(`${theme}: icon hover paints a centered circle and text controls use continuous corners`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width: 420, height: 720 });
+    await page.goto(`/tests/fixtures/neutral-controls.html?theme=${theme}&shadow=1`);
+    const actions = page.getByRole("region", { name: "Buttons" });
+    for (const name of ["Icon action", "Chat icon action"]) {
+      const action = actions.getByRole("button", { name, exact: true });
+      await action.hover();
+      await expect.poll(() =>
+        action.evaluate((button) => {
+          const style = getComputedStyle(button, "::before");
+          return {
+            circle: style.width === style.height && style.borderTopLeftRadius === "50%",
+            centered: style.translate === "-50% -50%",
+            painted: style.backgroundColor !== "rgba(0, 0, 0, 0)",
+          };
+        }),
+      ).toEqual({ circle: true, centered: true, painted: true });
+    }
+    await expect(actions.getByRole("button", { name: "Chat text action" })).toHaveCSS("corner-shape", "superellipse(1.5)");
+    const menu = actions.getByRole("button", { name: "More actions" });
+    await expect(menu).toHaveCSS("border-radius", "50%");
+    await menu.press("Enter");
+    await expect(page.locator(".yomni-menu-popover")).toHaveCSS("corner-shape", "superellipse(1.5)");
+    await menu.press("Escape");
+    await expect(page.getByRole("menu")).not.toBeVisible();
+    await actions.getByRole("button", { name: "Chat icon action" }).hover();
+    await actions.screenshot({
+      path: info.outputPath(`corner-shapes-${theme}.png`),
+      animations: "disabled",
+    });
+  });
+}
+
 for (const surface of ["plain", "settings", "shadow"])
   for (const theme of ["light", "dark"]) {
     test(`${surface} ${theme}: ordinary controls stay neutral while keyboard actions and semantic colors work`, async ({

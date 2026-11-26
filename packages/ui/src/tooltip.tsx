@@ -26,6 +26,7 @@ export function Tooltip({
   delay = 120,
   theme,
   align = "center",
+  variant,
   open,
   onOpenChange,
 }: {
@@ -35,6 +36,7 @@ export function Tooltip({
   delay?: number;
   theme?: "light" | "dark";
   align?: "center" | "start";
+  variant?: "preview";
   open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
@@ -52,8 +54,10 @@ export function Tooltip({
             data-theme={theme ?? context.theme}
             data-density={context.density}
             data-align={align}
+            data-variant={variant}
             side={side}
-            sideOffset={8}
+            align={variant === "preview" ? align : undefined}
+            sideOffset={variant === "preview" ? 6 : 8}
             collisionPadding={8}
           >
             {content}

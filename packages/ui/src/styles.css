@@ -445,3 +445,12 @@
 
 /* Animated indicators must not enlarge the tab strip's scrollable content. */
 .yomni-tabs-list { overflow:clip; }
+
+:where(.yomni-card, .yomni-dialog, .yomni-panel-dock, .yomni-panel-dock-tab, .yomni-panel-dock-launcher-item, .yomni-panel-tab-list-row) {
+  corner-shape: superellipse(1.5);
+}
+.yomni-panel-dock-action,
+.yomni-panel-dock-tab-close,
+.yomni-dialog-close {
+  border-radius: 50%;
+}

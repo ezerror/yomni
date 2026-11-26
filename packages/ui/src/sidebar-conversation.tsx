@@ -1,9 +1,57 @@
 "use client";
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { Menu, type MenuItem } from "./menu.js";
 import { Tooltip } from "./tooltip.js";
-import { ChevronDown, ChevronRight } from "./icons.js";
+import { ChevronDown, ChevronRight, Folder } from "./icons.js";
 import { cx } from "./provider.js";
+
+/** Neutral sidebar preview with room for the full title and its context. */
+export function SidebarConversationPreview({
+  title,
+  project,
+  activity,
+  time,
+  open,
+  children,
+}: {
+  title: string;
+  project?: string | undefined;
+  activity?: string | undefined;
+  time?: { value: string; label: string } | undefined;
+  open?: boolean | undefined;
+  children: ReactElement;
+}) {
+  return (
+    <Tooltip
+      variant="preview"
+      side="right"
+      align="start"
+      delay={400}
+      open={open}
+      content={
+        <div className="yomni-sidebar-chat-preview">
+          <div className="yomni-sidebar-chat-preview-heading">
+            <strong>{title}</strong>
+            {time && <time dateTime={time.value}>{time.label}</time>}
+          </div>
+          {(project || activity) && (
+            <div className="yomni-sidebar-chat-preview-detail">
+              {project && (
+                <span>
+                  <Folder size={14} aria-hidden="true" />
+                  {project}
+                </span>
+              )}
+              {activity && <span>{activity}</span>}
+            </div>
+          )}
+        </div>
+      }
+    >
+      {children}
+    </Tooltip>
+  );
+}
 
 /** Controlled disclosure; selecting the group remains an independent action. */
 export function SidebarGroupToggle({

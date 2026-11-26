@@ -687,6 +687,7 @@ nav {
   flex: none;
   align-items: center;
   border-radius: 6px;
+  corner-shape: superellipse(1.5);
   max-width: 220px;
 }
 .file-tab.selected {
@@ -1044,7 +1045,7 @@ nav {
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 50%;
   background: transparent;
   color: var(--text);
   cursor: pointer;
