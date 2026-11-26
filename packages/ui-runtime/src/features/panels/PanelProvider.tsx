@@ -26,6 +26,7 @@ import {
   useResponsivePanelVisibility,
 } from "./useResponsivePanelVisibility";
 import { keysToClose } from "./panel-tab-operations";
+import { panelFileKey, panelFileTarget } from "./panel-file-target";
 import {
   closeTabs,
   focusPane,
@@ -365,7 +366,19 @@ export function PanelProvider({
         });
         return;
       }
-      const key = JSON.stringify([id, resource ?? ""]);
+      const target = descriptor.accepts === "file" ? panelFileTarget(resource) : undefined;
+      const fileKey = target && panelFileKey(target.path);
+      const match = fileKey && tabs.find((tab) => {
+        const openTarget = tab.id === id && tab.sessionId === sessionId
+          ? panelFileTarget(tab.resource)
+          : undefined;
+        return openTarget && panelFileKey(openTarget.path) === fileKey;
+      });
+      const key = match
+        ? match.key
+        : fileKey
+          ? JSON.stringify([id, "file", sessionId, fileKey])
+          : JSON.stringify([id, resource ?? ""]);
       setTabs((current) =>
         current.some((tab) => tab.key === key)
           ? current.map((tab) =>
@@ -373,6 +386,7 @@ export function PanelProvider({
                 ? {
                     ...tab,
                     title,
+                    ...(target?.located && resource ? { resource } : {}),
                     // An explicit open request admits a previously restored tab again.
                     restored: false,
                     frontend: Boolean(descriptor.frontend),

@@ -18,6 +18,7 @@ import { useUiSlotDirectory } from "@yomni/ui-runtime";
 import { usePanels } from "@yomni/ui-runtime";
 import { collectCommands, type HostCommand } from "./command-catalog";
 import { conversationApi } from "./conversation-api";
+import { QuickOpenFiles } from "./QuickOpenFiles";
 
 const RECENT_KEY = "yomni.recent-commands";
 
@@ -57,6 +58,7 @@ export function CommandPalette({
   const descriptors = useUiSlotDirectory("yomni.app-conversations.panels");
   const panels = usePanels();
   const [open, setOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const [recent, setRecent] = useState(readRecent);
   const [pluginCommands, setPluginCommands] = useState<
     readonly PluginCommandDescriptor[]
@@ -78,12 +80,18 @@ export function CommandPalette({
         !event.altKey &&
         !event.isComposing &&
         !event.repeat &&
-        ((!event.shiftKey && event.key.toLowerCase() === "k") ||
-          (event.shiftKey && event.key.toLowerCase() === "p"))
+        (event.key.toLowerCase() === "p" ||
+          (!event.shiftKey && event.key.toLowerCase() === "k"))
       ) {
         event.preventDefault();
         event.stopPropagation();
-        setOpen((value) => !value);
+        if (!event.shiftKey && event.key.toLowerCase() === "p") {
+          setOpen(false);
+          setFilesOpen((value) => !value);
+        } else {
+          setFilesOpen(false);
+          setOpen((value) => !value);
+        }
       }
     };
     const show = () => setOpen(true);
@@ -170,6 +178,12 @@ export function CommandPalette({
   const zh = i18n.language.startsWith("zh");
   const items = useMemo<CommandMenuItem[]>(
     () => [
+      {
+        id: "quick-open-files",
+        label: zh ? "快速打开文件" : "Quick open file",
+        shortcut: /Mac/.test(navigator.platform) ? "⌘P" : "Ctrl+P",
+        kind: "navigation" as const,
+      },
       ...conversations.map((item) => ({
         id: `conversation:${item.id}`,
         label: item.title || (zh ? "未命名对话" : "Untitled conversation"),
@@ -226,6 +240,7 @@ export function CommandPalette({
     [zh, items],
   );
   return (
+    <>
     <CommandMenuDialog
       open={open}
       onOpenChange={setOpen}
@@ -244,6 +259,11 @@ export function CommandPalette({
       selectLabel={zh ? "选择" : "Select"}
       closeLabel={zh ? "关闭" : "Close"}
       onSelect={async (item) => {
+        if (item.id === "quick-open-files") {
+          setOpen(false);
+          setFilesOpen(true);
+          return;
+        }
         if (item.id.startsWith("conversation:")) {
           const found = conversations.find(
             (entry) => `conversation:${entry.id}` === item.id,
@@ -268,5 +288,14 @@ export function CommandPalette({
         }
       }}
     />
+    {filesOpen && (
+      <QuickOpenFiles
+        key={JSON.stringify([projectId, sessionId])}
+        projectId={projectId}
+        sessionId={sessionId}
+        onClose={() => setFilesOpen(false)}
+      />
+    )}
+    </>
   );
 }

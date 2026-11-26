@@ -46,6 +46,7 @@ export * from "./features/panels/PanelBoundary";
 export * from "./features/panels/PanelDock";
 export * from "./features/panels/PanelLayoutControls";
 export * from "./features/panels/PanelProvider";
+export * from "./features/panels/panel-file-target";
 export * from "./features/panels/PanelTabIcon";
 export * from "./features/panels/PersistentTabContent";
 export * from "./features/panels/PreviewLink";

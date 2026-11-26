@@ -3,8 +3,10 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTML
 import { cx, useUi } from "./provider.js";
 import { ArrowDown } from "./icons.js";
 
+type NavigationAction = { label: string; onSelect: () => void };
 export interface MessageScrollerProps extends HTMLAttributes<HTMLDivElement> {
   navigation?: "rail" | undefined;
+  navigationActions?: ReadonlyMap<string, NavigationAction> | undefined;
   followOutput?: boolean;
   followThreshold?: number;
   onFollowChange?: (following: boolean) => void;
@@ -65,7 +67,7 @@ function visibleAnchor(view: HTMLElement, body: HTMLElement, top: number): HTMLE
 export const MESSAGE_SCROLLER_RAIL_LIMIT = 64;
 
 /** Transcript viewport with live-edge following and message preview navigation. */
-export function MessageScroller({ children, navigation, followOutput = true, followThreshold = 56, onFollowChange, label, busy, viewportRef, viewportClassName, contentClassName, viewportProps, className, ...props }: MessageScrollerProps) {
+export function MessageScroller({ children, navigation, navigationActions, followOutput = true, followThreshold = 56, onFollowChange, label, busy, viewportRef, viewportClassName, contentClassName, viewportProps, className, ...props }: MessageScrollerProps) {
   const { locale } = useUi();
   const zh = locale !== "en";
   const viewport = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null);
@@ -199,6 +201,7 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
     window.clearTimeout(timer.current); timer.current = window.setTimeout(() => { scrolling.current = false; measure(); }, 400);
   };
   const current = entries.find(entry => entry.id === preview);
+  const previewAction = current && navigationActions?.get(current.id);
   const returnToBottom = () => {
     const view = viewport.current; if (!view) return;
     window.clearTimeout(timer.current);
@@ -231,17 +234,34 @@ export function MessageScroller({ children, navigation, followOutput = true, fol
         {[0, 1, 2, 3, 4].map(index => <span key={index} style={{ "--yomni-signal-index": index } as CSSProperties} />)}
       </span>
     </button>}
-    {navigation === "rail" && entries.length > 5 && <nav className="yomni-message-scroller-rail" aria-label={zh ? "消息导航" : "Message navigation"} onMouseLeave={() => setPreview(null)}>
+    {navigation === "rail" && entries.length >= (navigationActions ? 2 : 6) && <nav className="yomni-message-scroller-rail" aria-label={navigationActions ? (zh ? "回合导航" : "Turn navigation") : (zh ? "消息导航" : "Message navigation")} onMouseLeave={() => setPreview(null)} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setPreview(null);
+    }}>
       <div ref={rail} className="yomni-message-scroller-ticks" style={{ "--yomni-rail-count": Math.min(railEntries.length, MESSAGE_SCROLLER_RAIL_LIMIT) } as CSSProperties}
         onWheel={event => { event.stopPropagation(); setPreview(null); }}
         onScroll={event => { const view = event.currentTarget; railFollowing.current = view.scrollHeight - view.scrollTop - view.clientHeight < 8; setPreview(null); }}>
       {railEntries.map((entry, index) => {
         const distance = hoveredIndex < 0 ? Infinity : Math.abs(index - hoveredIndex);
         const width = [20, 15, 11, 8, 6][distance] ?? 5;
-        return <button key={entry.id} type="button" style={{ "--yomni-rail-tick-width": `${width}px` } as CSSProperties} data-visible={visibleIds.includes(entry.id) || undefined} aria-label={`${zh ? "跳转到消息" : "Go to message"} ${entries.length - railEntries.length + index + 1}: ${entry.label}`} aria-current={active === entry.id ? "location" : undefined} onMouseEnter={event => showPreview(entry, event.currentTarget)} onFocus={event => showPreview(entry, event.currentTarget)} onBlur={() => setPreview(null)} onClick={() => jump(entry)}><span /></button>;
+        const action = navigationActions?.get(entry.id);
+        return <button key={entry.id} type="button" style={{ "--yomni-rail-tick-width": `${width}px` } as CSSProperties} data-visible={visibleIds.includes(entry.id) || undefined} data-has-action={!!action || undefined} aria-label={`${zh ? "跳转到消息" : "Go to message"} ${index + 1}: ${entry.label}`} aria-keyshortcuts={action ? "Shift+Enter" : undefined} aria-current={active === entry.id ? "location" : undefined} onMouseEnter={event => showPreview(entry, event.currentTarget)} onFocus={event => showPreview(entry, event.currentTarget)} onClick={() => jump(entry)} onKeyDown={event => {
+          if (action && event.shiftKey && event.key === "Enter") {
+            event.preventDefault();
+            action.onSelect();
+          }
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            const next = event.key === "ArrowDown" ? event.currentTarget.nextElementSibling : event.currentTarget.previousElementSibling;
+            if (next instanceof HTMLButtonElement) next.focus();
+          }
+        }}><span /></button>;
       })}
       </div>
+      {current && <div className="yomni-message-scroller-preview" data-action={!!previewAction || undefined} style={{ top: `clamp(72px, calc(50% + ${previewOffset}px), calc(100% - 72px))` }}>
+        <strong>{current.label}</strong>
+        {current.description && <p>{current.description}</p>}
+        {previewAction && <button type="button" className="yomni-message-scroller-preview-action" onClick={previewAction.onSelect}>{previewAction.label}</button>}
+      </div>}
     </nav>}
-    {navigation === "rail" && entries.length > 5 && current && <div className="yomni-message-scroller-preview" style={{ top: `clamp(72px, calc(50% + ${previewOffset}px), calc(100% - 72px))` }}><strong>{current.label}</strong>{current.description && <p>{current.description}</p>}</div>}
   </div>;
 }

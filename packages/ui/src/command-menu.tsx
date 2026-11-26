@@ -35,6 +35,8 @@ export interface CommandMenuProps {
   className?: string;
   onClose?: () => void;
   onQueryChange?: (query: string) => void;
+  /** Search-driven callers can supply already ranked and filtered results. */
+  filterItems?: boolean;
 }
 
 export function filterCommandMenuItems(items: readonly CommandMenuItem[], query: string): CommandMenuItem[] {
@@ -46,7 +48,7 @@ export function filterCommandMenuItems(items: readonly CommandMenuItem[], query:
   });
 }
 
-export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabsLabel = "Command categories", tabsHintLabel = "Tabs", suggestionsLabel = "Recent", placeholder = "Search commands…", emptyLabel = "No matching commands", selectLabel = "Select", closeLabel = "Close", className, onClose, onQueryChange }: CommandMenuProps) {
+export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabsLabel = "Command categories", tabsHintLabel = "Tabs", suggestionsLabel = "Recent", placeholder = "Search commands…", emptyLabel = "No matching commands", selectLabel = "Select", closeLabel = "Close", className, onClose, onQueryChange, filterItems = true }: CommandMenuProps) {
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState(tabs[0]?.id ?? "");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -57,8 +59,9 @@ export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabs
   const listId = useId();
   const visible = useMemo(() => {
     const kind = tabs.find(tab => tab.id === activeTab)?.kind;
-    return filterCommandMenuItems(kind ? items.filter(item => item.kind === kind) : items, query);
-  }, [items, query, tabs, activeTab]);
+    const candidates = kind ? items.filter(item => item.kind === kind) : items;
+    return filterItems ? filterCommandMenuItems(candidates, query) : candidates;
+  }, [items, query, tabs, activeTab, filterItems]);
   const sections = useMemo(() => {
     const result: { heading: string | null; items: CommandMenuItem[] }[] = [];
     const byGroup = new Map<string | null, CommandMenuItem[]>();

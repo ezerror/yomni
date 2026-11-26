@@ -55,6 +55,15 @@ test("provides and consumes are the single source of command metadata", () =>
     );
   }));
 
+test("quick searches can qualify the file name with a directory", () =>
+  fixture(async ({ a, run, lifetime }) => {
+    await mkdir(join(a, "todo"));
+    await writeFile(join(a, "index.html"), "root");
+    await writeFile(join(a, "todo", "index.html"), "todo");
+    const search = await run("search", { query: "todo\\index.html" }, a, lifetime.signal);
+    assert.deepEqual(search.result.entries.map(({ path }) => path), ["todo/index.html"]);
+  }));
+
 test("directory references display and read the referenced directory instead of the project root", () =>
   fixture(async ({ a, b, run, contributions, lifetime }) => {
     await writeFile(join(a, "project.txt"), "project");

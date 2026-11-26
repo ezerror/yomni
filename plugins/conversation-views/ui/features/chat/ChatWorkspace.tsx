@@ -48,6 +48,7 @@ import {
   ChatToolbarButton,
 } from "@yomni/ui/chat";
 import { MessageScroller } from "@yomni/ui/message-scroller";
+import { groupTurns } from "./processProjection";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -1169,6 +1170,20 @@ export function ChatWorkspace({
     ],
   );
   const detailRunning = running && (!scopedDetail || scopedDetail.latest);
+  const changeActions = useMemo(() => {
+    const actions = new Map<string, { label: string; onSelect: () => void }>();
+    const label = i18n.language.startsWith("zh") ? "查看此轮变更" : "View changes for this turn";
+    for (const { user, steps } of groupTurns(scopedDetail?.messages ?? optimisticMessages)) {
+      if (!user) continue;
+      const changes = steps.findLast((message) => message.changes?.length)?.changes?.[0];
+      if (changes)
+        actions.set(user.id, {
+          label,
+          onSelect: () => panels.open(changes.panelId, label, changes.resource),
+        });
+    }
+    return actions;
+  }, [scopedDetail?.messages, optimisticMessages, i18n.language, panels.open]);
   useEffect(() => {
     setError("");
     setComposerCollapsed(false);
@@ -2484,6 +2499,7 @@ export function ChatWorkspace({
           key={conversation?.id ?? "draft"}
           className="conversation-scroller"
           navigation={!stageActive && !immersive ? "rail" : undefined}
+          navigationActions={changeActions}
           followOutput={false}
           busy={running}
           onFollowChange={(following) => {

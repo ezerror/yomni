@@ -310,7 +310,7 @@ async function search(
 ): Promise<Result> {
   const query = text(value, "query").trim();
   if (query.length > 200) throw new Error("搜索词过长");
-  const needle = query.toLocaleLowerCase();
+  const needle = query.replace(/\\/g, "/").toLocaleLowerCase();
   const rules = await ignoreRules(root);
   const base = scope ? await existing(root, scope) : { rel: "", target: root };
   const queue = [{ path: base.rel, target: base.target }];
@@ -338,7 +338,7 @@ async function search(
         continue;
       if (item.isDirectory())
         queue.push({ path, target: join(current.target, item.name) });
-      else if (item.name.toLocaleLowerCase().includes(needle)) {
+      else if ((needle.includes("/") ? path : item.name).toLocaleLowerCase().includes(needle)) {
         const listedSize = (item as typeof item & { size?: number }).size;
         const size =
           isRemotePath(root) && typeof listedSize === "number"
