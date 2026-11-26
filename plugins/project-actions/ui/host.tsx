@@ -4,6 +4,7 @@ import { useSlots } from "@yomni/plugin-sdk/react";
 import { ContributionDisclosure } from "@yomni/ui/chat";
 import {
   Button,
+  CapsuleButton,
   Dialog,
   Input,
   Textarea,
@@ -37,6 +38,7 @@ import {
   Check,
 } from "@yomni/ui/icons";
 import css from "@yomni/ui/styles.css";
+import capsuleCss from "@yomni/ui/capsule-toolbar.css";
 import menuCss from "@yomni/ui/menu.css";
 import tooltipCss from "@yomni/ui/tooltip.css";
 import styles from "./style.css";
@@ -136,6 +138,9 @@ export default function ProjectEntry({
   }, [open, active, api]);
   const data = snapshot.view.data as ProjectState;
   const theme = initial.theme ?? snapshot.theme;
+  const entryLabel = snapshot.locale.startsWith("zh")
+    ? "项目操作"
+    : "Project actions";
   const vars = Object.entries(theme?.colors ?? {})
     .map(([key, value]) => `--yomni-${key}:${value};`)
     .join("");
@@ -143,6 +148,7 @@ export default function ProjectEntry({
     <>
       <style>
         {css.replaceAll(":root", ":host") +
+          capsuleCss +
           menuCss +
           tooltipCss +
           styles +
@@ -156,19 +162,14 @@ export default function ProjectEntry({
         portalContainer={overlayRoot}
       >
         {!snapshot.view.hidden && (
-          <Tooltip content="项目操作">
-            <Button
-              ref={trigger}
-              variant="ghost"
-              size="icon"
-              className="project-entry"
-              aria-label="项目操作"
-              aria-expanded={open}
-              onClick={() => setOpen((value) => !value)}
-            >
-              <List size={16} />
-            </Button>
-          </Tooltip>
+          <CapsuleButton
+            ref={trigger}
+            title={entryLabel}
+            aria-expanded={open}
+            onClick={() => setOpen((value) => !value)}
+          >
+            <List size={16} />
+          </CapsuleButton>
         )}
         <PopoverMorph
           open={open && active}

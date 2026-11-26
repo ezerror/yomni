@@ -177,14 +177,23 @@ async function verify(page, projectId, git, sessionId) {
     .getByRole("button", { name: "项目操作", exact: true });
   await expect(entry).toBeVisible({ timeout: 20000 });
   await expect(entry).toHaveText("");
+  await expect(entry).toHaveCSS("width", "28px");
+  await expect(entry).toHaveCSS("height", "28px");
+  await entry.hover();
+  await expect(entry).toHaveCSS("border-radius", "50%");
+  const hoverBackground = await entry.evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(hoverBackground).not.toBe("rgba(0, 0, 0, 0)");
   await expect(page.locator(".plugin-popover")).toHaveCount(0);
   await entry.click();
   await expect(page.locator(".project-card")).toBeVisible();
+  await expect(entry).toHaveAttribute("aria-expanded", "true");
   const workspaces = page.getByRole("button", {
     name: "选择工作区",
     exact: true,
   });
   await expect(workspaces).toBeVisible();
+  await workspaces.hover();
+  await expect(entry).toHaveCSS("background-color", hoverBackground);
   await expect(
     page.getByRole("button", { name: "选择分支", exact: true }),
   ).toContainText("main");
