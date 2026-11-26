@@ -62,12 +62,16 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             if (definition.id === "yomni.git.review.preview")
               return commands.preview(input as ReviewInput, execution);
             if (definition.id === "yomni.git.review.open") {
-              const { runId, path } = input as ReviewInput;
+              const { runId, path, view } = input as ReviewInput;
               if (!runId || !host.panels)
                 throw new Error("Review navigation unavailable");
               await host.panels.open(
                 "yomni.git.panel",
-                JSON.stringify({ runId, ...(path ? { path } : {}) }),
+                JSON.stringify({
+                  runId,
+                  ...(path ? { path } : {}),
+                  ...(view ? { view } : {}),
+                }),
                 execution.context,
               );
               return { opened: true };

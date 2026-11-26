@@ -49,6 +49,7 @@ describe("per-turn Git changes", () => {
   it("captures shell writes from the turn baseline and merges explicit file events", async () => {
     const changes = new WorkspaceChangeReview(storage);
     const turn = context();
+    expect(await changes.history(turn)).toEqual([]);
     await writeFile(join(workspace, "file.ts"), "before turn\n");
     await writeFile(join(workspace, "pre-existing.txt"), "leave this alone\n");
     const snapshot = await changes.captureWorkspace(turn);
@@ -81,12 +82,13 @@ describe("per-turn Git changes", () => {
     await writeFile(join(workspace, "new.txt"), "first write\nshell appended\n");
     await writeFile(join(workspace, "file.ts"), "after turn\n");
     await writeFile(join(workspace, "shell only.txt"), "untracked\n");
+    await writeFile(join(workspace, "todo.html"), "<h1>Todo</h1>\n");
     git("add", "file.ts");
     git("commit", "-qm", "Commit during the turn");
     const summary = await capture.finish(turn.signal);
     expect(summary?.incomplete).toBeUndefined();
     expect(summary?.files.map(({ path }) => path).sort()).toEqual([
-      "file.ts", "new.txt", "shell only.txt",
+      "file.ts", "new.txt", "shell only.txt", "todo.html",
     ]);
     const saved = await changes.load(turn, turn.runId);
     expect(saved.files).toEqual(expect.arrayContaining([
@@ -94,6 +96,15 @@ describe("per-turn Git changes", () => {
       expect.objectContaining({ path: "new.txt", status: "added", added: 2 }),
       expect.objectContaining({ path: "shell only.txt", status: "added", added: 1 }),
     ]));
+    expect(await changes.history(turn)).toMatchObject([
+      { runId: turn.runId, recordedAt: expect.any(Number), files: 4 },
+    ]);
+    expect(await changes.history({ ...turn, projectId: "other" })).toEqual([]);
+    expect(
+      await new ReviewCommands(changes).card({ runId: turn.runId }, {
+        context: turn,
+      } as PluginCommandExecution),
+    ).toMatchObject({ artifact: "todo.html" });
   });
   it("tracks all project files regardless of visualization-like names", async () => {
     const changes = new WorkspaceChangeReview(storage);

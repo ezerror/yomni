@@ -17,6 +17,8 @@ import { Tooltip } from "@yomni/ui/tooltip";
 import "@yomni/ui/tooltip.css";
 import {
   ReviewScopeMenu,
+  reviewTurnTime,
+  type ReviewTurnItem,
   ReviewOptionsMenu,
   ReviewBranchMenu,
 } from "./ReviewMenus";
@@ -79,9 +81,11 @@ function ReviewButton({
 type Data = {
   reviewScope: string;
   gitError?: boolean;
-  navigation?: { path: string };
+  navigation?: { path: string; view?: "preview" };
   annotation?: AnnotationTarget;
   runId?: string;
+  recordedAt?: number;
+  turns?: ReviewTurnItem[];
   scope?: { kind: string; ref?: string };
   git?: {
     commits: { ref: string; label: string; date?: string }[];
@@ -140,7 +144,7 @@ export default function App({
           words?: boolean;
           full?: boolean;
           whitespace?: boolean;
-          preview?: boolean;
+          preview?: boolean | "file";
           closed?: Record<string, boolean>;
           scroll?: number;
         })
@@ -295,7 +299,13 @@ export default function App({
     [whitespace, setWhitespace] = useState(
       restored.current?.whitespace ?? false,
     ),
-    [preview, setPreview] = useState(restored.current?.preview ?? false);
+    [preview, setPreview] = useState<boolean | "file">(
+      navigation?.view === "preview"
+        ? "file"
+        : navigation
+          ? false
+          : (restored.current?.preview ?? false),
+    );
   const highlighter = useWorkerPool();
   useEffect(() => {
     void highlighter
@@ -470,7 +480,13 @@ export default function App({
   }, [data?.selected?.path, data?.overview, snapshot.view, cacheGeneration]);
   const scopeLabel = (
     {
-      turn: t("review.scope.lastTurn"),
+      turn:
+        data?.recordedAt === undefined
+          ? t("review.scope.lastTurn")
+          : t("review.scope.recordedTurn").replace(
+              "$",
+              reviewTurnTime(data.recordedAt, locale),
+            ),
       uncommitted: t("review.scope.uncommitted"),
       unstaged: t("review.scope.unstaged"),
       staged: t("review.scope.staged"),
@@ -478,6 +494,13 @@ export default function App({
       branch: t("review.scope.branch"),
     } as Record<string, string>
   )[data?.scope?.kind ?? "turn"];
+  const tabTitle =
+    preview === "file" && file && supportsPreview(file.path)
+      ? t("review.tab.preview").replace(
+          "$",
+          file.path.split("/").at(-1) ?? file.path,
+        )
+      : scopeLabel;
   useEffect(() => {
     const saved = restored.current;
     if (!panelActive || !saved || restoreReady.current) return;
@@ -529,7 +552,7 @@ export default function App({
     const request = ++sequence.current;
     setBusy(true);
     setError(undefined);
-    setPreview(false);
+    setPreview(target.view === "preview" ? "file" : false);
     setQuery("");
     void Promise.resolve()
       .then(() => {
@@ -568,7 +591,7 @@ export default function App({
     };
   }, [shared.controller, shared.navigation, panelActive, yomni]);
   useEffect(() => {
-    yomni.workspace?.updateMetadata({ title: scopeLabel });
+    yomni.workspace?.updateMetadata({ title: tabTitle });
     if (!restoreReady.current || !data) return;
     yomni.workspace?.saveState({
       version: 1,
@@ -590,7 +613,7 @@ export default function App({
   }, [
     yomni,
     data,
-    scopeLabel,
+    tabTitle,
     mode,
     tree,
     navigationWidth,
@@ -649,9 +672,11 @@ export default function App({
       branchTarget.current = ref;
     }
     setClosed({});
+    setPreview(false);
     void act("scope", JSON.stringify({ kind, ref }));
   };
-  const displayed = data?.overview ?? (file ? [file] : []);
+  const displayed =
+    (preview !== "file" ? data?.overview : undefined) ?? (file ? [file] : []);
   const copyPatch = async () => {
     setError(undefined);
     try {
@@ -701,6 +726,13 @@ export default function App({
               scope={data?.scope}
               label={scopeLabel}
               onSelect={scope}
+              turns={data?.turns ?? []}
+              runId={data?.runId}
+              onSelectTurn={(runId) => {
+                void shared.controller.navigate({ runId }, () =>
+                  yomni.command.execute("yomni.git.review.open", { runId }),
+                ).catch((cause) => reportError(cause, "review.error.load"));
+              }}
               t={t}
               locale={locale}
             />
@@ -798,7 +830,7 @@ export default function App({
                     (!item.unavailable || item.unavailable === "complex"),
                 )
               }
-              aria-pressed={preview}
+              aria-pressed={!!preview}
               onClick={() => setPreview(!preview)}
             >
               <Image />
@@ -1009,7 +1041,7 @@ export default function App({
                         ) : preview && supportsPreview(file.path) ? (
                           <RenderedPreview
                             file={file}
-                            split={fileSplit(file)}
+                            split={preview !== "file" && fileSplit(file)}
                             t={t}
                             copyCode={(source) =>
                               yomni.command

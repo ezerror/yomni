@@ -535,6 +535,9 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 2000
+              },
+              "view": {
+                "enum": ["preview"]
               }
             },
             "required": [

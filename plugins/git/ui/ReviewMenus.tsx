@@ -12,6 +12,20 @@ import {
 import type { Translate } from "../src/i18n";
 type Scope = { kind: string; ref?: string };
 type GitOptions = import("../src/review-scopes").GitReviewOptions;
+export type ReviewTurnItem = {
+  runId: string;
+  recordedAt: number;
+  files: number;
+};
+export function reviewTurnTime(value: number, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(value);
+}
 type ScopeProps = {
   git: GitOptions;
   scope?: Scope;
@@ -27,7 +41,16 @@ export function ReviewScopeMenu({
   locale,
   onSelect,
   t,
-}: Omit<ScopeProps, "git"> & { label: string; git?: GitOptions }) {
+  turns,
+  runId,
+  onSelectTurn,
+}: Omit<ScopeProps, "git"> & {
+  label: string;
+  git?: GitOptions;
+  turns: readonly ReviewTurnItem[];
+  runId?: string;
+  onSelectTurn: (runId: string) => void;
+}) {
   const names = {
     turn: t("review.scope.lastTurn"),
     uncommitted: t("review.scope.uncommitted"),
@@ -36,11 +59,30 @@ export function ReviewScopeMenu({
   };
   const items: MenuItem[] = Object.entries(names).map(([kind, label]) => ({
     label,
-    checked: scope?.kind === kind,
+    checked:
+      scope?.kind === kind &&
+      (kind !== "turn" || !turns.length || runId === turns[0]?.runId),
     disabled: kind !== "turn" && !git,
     separatorBefore: kind === "uncommitted",
-    onSelect: () => onSelect(kind),
+    onSelect: () => {
+      if (kind === "turn" && turns[0]) onSelectTurn(turns[0].runId);
+      else onSelect(kind);
+    },
   }));
+  if (turns.length > 1) {
+    items.splice(1, 0, {
+      label: t("review.scope.history"),
+      submenuWidth: 260,
+      children: turns.map((turn) => ({
+        label: reviewTurnTime(turn.recordedAt, locale),
+        shortcut: t(
+          turn.files === 1 ? "review.summary.edited_one" : "review.summary.edited_other",
+        ).replace("$", String(turn.files)),
+        checked: scope?.kind === "turn" && runId === turn.runId,
+        onSelect: () => onSelectTurn(turn.runId),
+      })),
+    });
+  }
   items.push({
     label: t("review.scope.commits"),
     submenuWidth: 380,

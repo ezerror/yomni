@@ -15,6 +15,8 @@ export const zhCN: ReviewMessages = {
   "review.summary.edited_one": "已编辑 $ 个文件",
   "review.summary.edited_other": "已编辑 $ 个文件",
   "review.summary.view": "查看变更",
+  "review.summary.openPage": "预览页面",
+  "review.tab.preview": "预览 · $",
   "review.summary.incomplete": "部分变更未记录。",
   "review.summary.collapse": "收起文件",
   "review.summary.more_one": "再显示 $ 个文件",
@@ -25,6 +27,8 @@ export const zhCN: ReviewMessages = {
 
   "review.diff.unchanged": "$ 行未变",
   "review.scope.lastTurn": "最近一轮",
+  "review.scope.history": "历史轮次",
+  "review.scope.recordedTurn": "轮次 · $",
   "review.scope.uncommitted": "未提交",
   "review.scope.unstaged": "未暂存",
   "review.scope.staged": "已暂存",

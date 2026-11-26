@@ -296,7 +296,7 @@ try {
   await page.waitForTimeout(700);
   await expect(third.locator(".review-diff")).toContainText("file2line0");
   await page.screenshot({ path: join(artifacts, "message-navigation.png") });
-  const reviewTab = page.locator(".panel-tab").filter({ hasText: "最近一轮" });
+  const reviewTab = page.locator(".panel-tab").filter({ hasText: "轮次 ·" });
   for (let attempt = 0; attempt < 2; attempt++) {
     await third.getByRole("button", { name: "打开文件", exact: true }).click();
     if (attempt === 0)
@@ -319,7 +319,7 @@ try {
   await page.screenshot({ path: join(artifacts, "return-from-file.png") });
   await page
     .locator(".panel-tab")
-    .filter({ hasNotText: "最近一轮" })
+    .filter({ hasNotText: "轮次 ·" })
     .getByRole("button", { name: /关闭|Close/ })
     .click();
   await page

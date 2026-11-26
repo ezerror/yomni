@@ -1,6 +1,7 @@
 export interface ReviewTarget {
   runId: string;
   path?: string;
+  view?: "preview";
 }
 type Navigation = ReviewTarget & { sequence: number };
 type State = {

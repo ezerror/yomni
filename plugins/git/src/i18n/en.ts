@@ -15,6 +15,8 @@ export const en = {
   "review.summary.edited_one": "Edited $ file",
   "review.summary.edited_other": "Edited $ files",
   "review.summary.view": "View changes",
+  "review.summary.openPage": "Preview page",
+  "review.tab.preview": "Preview · $",
   "review.summary.incomplete": "Some changes were not recorded.",
   "review.summary.collapse": "Collapse files",
   "review.summary.more_one": "Show $ more file",
@@ -26,6 +28,8 @@ export const en = {
 
   "review.diff.unchanged": "$ unchanged lines",
   "review.scope.lastTurn": "Last turn",
+  "review.scope.history": "Turn history",
+  "review.scope.recordedTurn": "Turn · $",
   "review.scope.uncommitted": "Uncommitted",
   "review.scope.unstaged": "Unstaged",
   "review.scope.staged": "Staged",

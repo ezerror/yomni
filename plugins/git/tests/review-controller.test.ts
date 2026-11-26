@@ -11,15 +11,21 @@ it("retains first navigation until mount and coalesces concurrent opens to the l
       }),
   );
   const first = state.navigate({ runId: "turn", path: "one.ts" }, open);
-  const second = state.navigate({ runId: "turn", path: "two.ts" }, open);
+  const second = state.navigate(
+    { runId: "turn", path: "todo.html", view: "preview" },
+    open,
+  );
   await Promise.resolve();
   expect(open).toHaveBeenCalledTimes(1);
-  expect(state.getSnapshot().navigation?.path).toBe("two.ts");
+  expect(state.getSnapshot().navigation).toMatchObject({
+    path: "todo.html",
+    view: "preview",
+  });
   const panel = state.mount(true);
   finish();
   await Promise.all([first, second]);
   state.consume(1);
-  expect(state.getSnapshot().navigation?.path).toBe("two.ts");
+  expect(state.getSnapshot().navigation?.path).toBe("todo.html");
   state.consume(2);
   expect(state.getSnapshot().navigation).toBeUndefined();
   await state.navigate({ runId: "next", path: "three.ts" }, open);

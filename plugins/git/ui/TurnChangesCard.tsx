@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Button } from "@yomni/ui";
-import { ChevronDown, FileDiff } from "@yomni/ui/icons";
+import { ChevronDown, FileDiff, Globe } from "@yomni/ui/icons";
 
 import type {
   PluginFrontendApi,
@@ -20,22 +20,22 @@ export function TurnChangesCard({
 }) {
   const summary = snapshot.view.data as RunChangesSummary & {
     reviewScope: string;
+    artifact?: string;
   };
   const { controller, panels } = useReviewController(summary.reviewScope);
   const t = reviewTranslator(snapshot.locale);
   const [all, setAll] = useState(false);
-  const open = async (path?: string) => {
+  const open = async (path?: string, view?: "preview") => {
     try {
+      const target = {
+        runId: summary.runId,
+        ...(path ? { path } : {}),
+        ...(view ? { view } : {}),
+      };
       await controller.navigate(
-        {
-          runId: summary.runId,
-          ...(path ? { path } : {}),
-        },
+        target,
         () =>
-          api.command.execute("yomni.git.review.open", {
-            runId: summary.runId,
-            ...(path ? { path } : {}),
-          }),
+          api.command.execute("yomni.git.review.open", target),
       );
     } catch {
       await api.toast
@@ -87,14 +87,27 @@ export function TurnChangesCard({
               </span>
             </span>
           </Button>
-          <Button
-            variant="ghost"
-            size="small"
-            className="turn-changes-review"
-            onClick={() => void open()}
-          >
-            {t("review.summary.view")}
-          </Button>
+          <div className="turn-changes-actions">
+            {summary.artifact && (
+              <Button
+                variant="ghost"
+                size="small"
+                className="turn-changes-artifact"
+                onClick={() => void open(summary.artifact, "preview")}
+              >
+                <Globe size={13} />
+                {t("review.summary.openPage")}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="small"
+              className="turn-changes-review"
+              onClick={() => void open()}
+            >
+              {t("review.summary.view")}
+            </Button>
+          </div>
         </header>
       </TurnChangePreview>
       {!single && (

@@ -12,6 +12,21 @@ export interface ReviewInput {
   scope?: ReviewScope;
   path?: string;
   runId?: string;
+  view?: "preview";
+}
+function artifactPage(files: ChangedFile[]): string | undefined {
+  const pages = files.filter(
+    (file) =>
+      file.status !== "deleted" &&
+      typeof file.after === "string" &&
+      file.after.length > 0 &&
+      /\.html?$/i.test(file.path),
+  );
+  if (pages.length === 1) return pages[0]?.path;
+  const entries = pages.filter((file) =>
+    /(?:^|\/)index\.html?$/i.test(file.path),
+  );
+  return entries.length === 1 ? entries[0]?.path : undefined;
 }
 export class ReviewCommands {
   constructor(private readonly changes: WorkspaceChangeReview) {}
@@ -20,7 +35,8 @@ export class ReviewCommands {
     const review = await this.changes.load(execution.context, input.runId);
     execution.context.signal.throwIfAborted();
     const summary = this.changes.summary(review);
-    return { ...summary, runId: review.runId };
+    const artifact = artifactPage(review.files);
+    return { ...summary, runId: review.runId, ...(artifact ? { artifact } : {}) };
   }
   /** Hover only reads the captured turn; it never queries the working tree. */
   async preview(input: ReviewInput, execution: PluginCommandExecution) {
@@ -57,6 +73,10 @@ export class ReviewCommands {
         ? (JSON.parse(execution.request.resource) as ReviewInput)
         : {};
       const runId = input.runId ?? resource.runId;
+      const resourcePath =
+        !input.runId || input.runId === resource.runId
+          ? resource.path
+          : undefined;
       // Reuse repository discovery within this request only; never cache authorization.
       let gitError = false;
       const failedGit = (cause: unknown) => {
@@ -105,7 +125,7 @@ export class ReviewCommands {
                 removed: 0,
               })
             : await this.changes.current(context, scope, root, options);
-      const requested = input.path ?? resource.path;
+      const requested = input.path ?? resourcePath;
       const path = review.files.some((file) => file.path === requested)
         ? requested
         : review.files[0]?.path;
@@ -155,12 +175,23 @@ export class ReviewCommands {
           2 * 1024 * 1024
           ? complete
           : undefined;
-      const resolvedOptions = options ?? (await optionsPending);
+      const [resolvedOptions, history] = await Promise.all([
+        options ?? optionsPending,
+        this.changes.history(context),
+      ]);
       context.signal.throwIfAborted();
       return {
         mode: review.runId ? "turn" : "workspace",
-        ...(resource.path ? { navigation: { path: resource.path } } : {}),
+        ...(resourcePath
+          ? { navigation: { path: resourcePath, ...(resource.view ? { view: resource.view } : {}) } }
+          : {}),
         runId: review.runId,
+        recordedAt: review.recordedAt,
+        turns: history.map(({ runId, recordedAt, files }) => ({
+          runId,
+          recordedAt,
+          files,
+        })),
         scope,
         ...(resolvedOptions ? { git: resolvedOptions } : {}),
         ...(gitError ? { gitError: true } : {}),

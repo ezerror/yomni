@@ -11,6 +11,7 @@ import {
   rename,
   rm,
   rmdir,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { dirname, join } from "@yomni/plugin-sdk/workspace-path";
@@ -56,6 +57,7 @@ export interface ChangeReview {
   projectId?: string | undefined;
   sessionId: string;
   runId: string;
+  recordedAt?: number;
   files: ChangedFile[];
   added: number;
   removed: number;
@@ -67,6 +69,12 @@ export interface ChangeReview {
   }[];
   incomplete?: boolean;
 }
+export type ReviewTurn = {
+  runId: string;
+  projectId: string | undefined;
+  recordedAt: number;
+  files: number;
+};
 function content(buffer: Buffer): Content {
   const hash = digest(buffer);
   const mime = buffer
@@ -224,6 +232,7 @@ export class WorkspaceChangeReview {
   private readonly deleted = new Set<string>();
   private readonly writes = new Map<string, Promise<void>>();
   private readonly snapshots = new Map<string, Set<WorkspaceSnapshot>>();
+  private readonly histories = new Map<string, Promise<ReviewTurn[]>>();
 
   async captureWorkspace(context: RunChangesContext) {
     const root = await repository(context).catch(() => undefined);
@@ -324,6 +333,7 @@ export class WorkspaceChangeReview {
   async deleteSession(sessionId: string, signal: AbortSignal): Promise<void> {
     this.deleted.add(sessionId);
     this.active.delete(sessionId);
+    this.histories.delete(sessionId);
     await this.writes.get(sessionId)?.catch(() => {});
     signal.throwIfAborted();
     const directory = dirname(this.path(sessionId, ""));
@@ -349,12 +359,14 @@ export class WorkspaceChangeReview {
         const target = this.path(sessionId, runId);
         await mkdir(dirname(target), { recursive: true });
         const temporary = `${target}.${randomUUID()}.tmp`;
+        review.recordedAt ??= Date.now();
         await writeFile(temporary, JSON.stringify(review));
         await rename(temporary, target);
         await writeFile(
           join(dirname(target), "latest.json"),
           JSON.stringify({ runId }),
         );
+        this.histories.delete(sessionId);
       });
     this.writes.set(sessionId, writing);
     try {
@@ -648,16 +660,65 @@ export class WorkspaceChangeReview {
     const active = this.active.get(context.sessionId);
     if (active?.runId === runId && active.projectId === context.projectId)
       return structuredClone(active);
-    const review = JSON.parse(
-      await readFile(this.path(context.sessionId, runId), "utf8"),
-    ) as ChangeReview;
+    const target = this.path(context.sessionId, runId);
+    const review = JSON.parse(await readFile(target, "utf8")) as ChangeReview;
     if (
       review.projectId !== context.projectId ||
       review.sessionId !== context.sessionId ||
       review.runId !== runId
     )
       throw new Error("Change review scope mismatch");
+    review.recordedAt ??= (await stat(target)).mtimeMs;
     return review;
+  }
+  async history(context: Pick<ToolContext, "projectId" | "sessionId">) {
+    const { sessionId, projectId } = context;
+    if (this.deleted.has(sessionId)) return [];
+    let history = this.histories.get(sessionId);
+    if (!history) {
+      history = this.readHistory(sessionId).catch((error) => {
+        if (this.histories.get(sessionId) === history)
+          this.histories.delete(sessionId);
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+          console.warn("Could not read change review history", error);
+        return [];
+      });
+      this.histories.set(sessionId, history);
+      if (this.histories.size > 30)
+        this.histories.delete(this.histories.keys().next().value!);
+    }
+    return (await history).filter((entry) => entry.projectId === projectId);
+  }
+
+  private async readHistory(sessionId: string): Promise<ReviewTurn[]> {
+    const directory = dirname(this.path(sessionId, ""));
+    const candidates: { path: string; modified: number }[] = [];
+    const entries = await readdir(directory);
+    for (const name of entries) {
+      if (!/^[a-f0-9]{64}\.json$/.test(name)) continue;
+      const path = join(directory, name);
+      const info = await stat(path).catch(() => undefined);
+      if (info?.isFile()) candidates.push({ path, modified: info.mtimeMs });
+    }
+    const turns: ReviewTurn[] = [];
+    for (const { path, modified } of candidates.sort((a, b) =>
+      b.modified - a.modified,
+    ).slice(0, 20)) {
+      try {
+        const review = JSON.parse(await readFile(path, "utf8")) as ChangeReview;
+        if (review.sessionId !== sessionId || !review.runId || !review.files.length)
+          continue;
+        turns.push({
+          runId: review.runId,
+          projectId: review.projectId,
+          recordedAt: review.recordedAt ?? modified,
+          files: review.files.length,
+        });
+      } catch {
+        // An unreadable snapshot should not hide the rest of the history.
+      }
+    }
+    return turns.sort((a, b) => b.recordedAt - a.recordedAt);
   }
   async current(
     context: ToolContext,

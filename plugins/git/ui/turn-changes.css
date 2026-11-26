@@ -86,9 +86,22 @@
 .turn-changes header:focus-within .turn-changes-hover {
   visibility: visible;
 }
+.turn-changes-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.turn-changes .turn-changes-artifact {
+  gap: 5px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 9px;
+  padding: 3px 8px;
+  font-size: 12px;
+  background: var(--yomni-soft);
+}
 .turn-changes .turn-changes-review {
   flex: none;
-  margin-inline-start: auto;
   border: 1px solid var(--yomni-line);
   border-radius: 9px;
   padding: 3px 8px;
@@ -200,9 +213,7 @@
     height: 28px;
     border-radius: 7px;
   }
-  .turn-changes .turn-changes-review {
-    margin-inline-start: 36px;
-  }
+  .turn-changes-actions { margin-inline-start: auto; }
 }
 
 .turn-changes .turn-changes-files .turn-changes-file:hover:not(:disabled) {
