@@ -6,10 +6,14 @@ import type {
   SessionId,
   ToolCall,
 } from "./domain";
-type ExternalToolEvent = Extract<AgentEvent, { type: "external-tool" }>;
+type ExternalToolEvent = Extract<
+  AgentEvent,
+  { type: "external-tool" | "external-tool-output" }
+>;
 /** External tool results are evidence, never jobs in Yomni's tool execution/recovery queue. */
 export class CliToolProjection {
   private pending = new Map<string, ToolCall>();
+  private output = new Map<string, string>();
   private finished = new Set<string>();
   constructor(
     private readonly sessionId: SessionId,
@@ -22,12 +26,28 @@ export class CliToolProjection {
   async accept(event: ExternalToolEvent) {
     if (this.finished.has(event.id)) return;
     let call = this.pending.get(event.id);
+    if (event.type === "external-tool-output") {
+      if (!call || !event.delta) return;
+      this.output.set(
+        event.id,
+        (this.output.get(event.id) ?? "") + event.delta,
+      );
+      await this.publish({
+        type: "tool.output.delta",
+        sessionId: this.sessionId,
+        runId: this.runId,
+        toolCallId: call.id,
+        delta: event.delta,
+      });
+      return;
+    }
     if (!call) {
       call = {
         id: `${this.runId}:${event.id}`,
         name: `cli.${event.name}`,
         title: event.name,
         input: event.input ?? {},
+        ...(event.order === undefined ? {} : { activityOrder: event.order }),
       };
       this.pending.set(event.id, call);
       await this.publish({
@@ -59,13 +79,16 @@ export class CliToolProjection {
       role: "assistant",
       content: "",
       toolCalls: [call],
+      ...(call.activityOrder === undefined
+        ? {}
+        : { activityOrder: call.activityOrder }),
       createdAt,
     };
     const result: ChatMessage = {
       id: `${call.id}:result`,
       sourceRunId: this.runId,
       role: "tool",
-      content: event.output ?? "",
+      content: event.output || this.output.get(event.id) || "",
       toolCallId: call.id,
       createdAt,
       outcome: event.status,
@@ -75,6 +98,7 @@ export class CliToolProjection {
     };
     await this.persist([assistant, result]);
     this.pending.delete(event.id);
+    this.output.delete(event.id);
     this.finished.add(event.id);
     await this.publish({
       type: "tool.finished",
@@ -97,7 +121,8 @@ export class CliToolProjection {
         id,
         name: call.title ?? call.name,
         status: "failed",
-        output: "The CLI ended before reporting the outcome. This tool may already have run. Inspect the existing result before retrying.",
+        output:
+          "The CLI ended before reporting the outcome. This tool may already have run. Inspect the existing result before retrying.",
       });
   }
 }

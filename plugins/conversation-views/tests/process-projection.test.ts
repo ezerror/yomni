@@ -79,6 +79,56 @@ it("shows one tool card while persisted and live snapshots overlap", () => {
   ).toHaveLength(1);
 });
 
+it("places ordered activity by start position even when archived in completion order", () => {
+  const sourceRunId = "native-run" as ChatMessage["sourceRunId"];
+  const { items, final } = projectProcess(
+    [
+      message("second", "Writing", {
+        phase: "commentary",
+        sourceRunId,
+        activityOrder: 2,
+      }),
+      message("third", "", {
+        thinking: "Check",
+        phase: "commentary",
+        sourceRunId,
+        activityOrder: 3,
+      }),
+      message("first", "", {
+        sourceRunId,
+        activityOrder: 1,
+        toolCalls: [{ id: "list", name: "cli.commandExecution", input: {} }],
+      }),
+      message("answer", "Done", { phase: "final_answer" }),
+    ],
+    false,
+  );
+  expect(items.map((item) => item.id)).toEqual([
+    "list-tools",
+    "second",
+    "third-thinking",
+  ]);
+  expect(final?.id).toBe("answer");
+});
+
+it("keeps the final answer visible while an ordered command settles", () => {
+  expect(
+    isLiveFinalAnswer(
+      message("answer", "Done", {
+        phase: "final_answer",
+        toolCalls: [
+          {
+            id: "cmd",
+            name: "cli.commandExecution",
+            input: {},
+            activityOrder: 1,
+          },
+        ],
+      }),
+    ),
+  ).toBe(true);
+});
+
 it("keeps unphased text in the process until the round completes", () => {
   const progress = message("live", "Searching now");
   expect(isLiveFinalAnswer(progress)).toBe(false);

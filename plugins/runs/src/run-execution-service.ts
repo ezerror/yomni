@@ -309,6 +309,7 @@ export class RunExecutionService {
           });
         }
       }
+      await projection.finishActivity();
       await cliTools.finish();
       if (controller.signal.aborted)
         throw new DOMException("Aborted", "AbortError");
@@ -403,6 +404,7 @@ export class RunExecutionService {
         error instanceof CommittedRunJournalError
       )
         throw error;
+      await projection.finishActivity();
       await cliTools.finish();
       const abortReason = controller.signal.reason;
       const timedOut =

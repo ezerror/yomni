@@ -29,3 +29,36 @@ export function codexUsage(value: any): TokenUsage | undefined {
       : {}),
   };
 }
+
+/** last is one response. The cumulative thread total deduplicates repeated updates. */
+export class CodexTurnUsage {
+  value: TokenUsage | undefined;
+  private previousTotal: TokenUsage | undefined;
+
+  accept(update: { last?: unknown; total?: unknown } | undefined): void {
+    const last = codexUsage(update?.last);
+    const total = codexUsage(update?.total);
+    const previous = this.previousTotal;
+    this.previousTotal = total ?? previous;
+    if (!last) return;
+    const difference = (current = 0, before = 0, fallback = 0) =>
+      current >= before ? current - before : fallback;
+    const count = (key: keyof TokenUsage) => {
+      if (last[key] === undefined && total?.[key] === undefined)
+        return undefined;
+      const increment =
+        previous && total
+          ? difference(total[key], previous[key], last[key])
+          : (last[key] ?? 0);
+      return (this.value?.[key] ?? 0) + increment;
+    };
+    const cacheReadTokens = count("cacheReadTokens");
+    const reasoningTokens = count("reasoningTokens");
+    this.value = {
+      inputTokens: count("inputTokens") ?? 0,
+      outputTokens: count("outputTokens") ?? 0,
+      ...(cacheReadTokens === undefined ? {} : { cacheReadTokens }),
+      ...(reasoningTokens === undefined ? {} : { reasoningTokens }),
+    };
+  }
+}

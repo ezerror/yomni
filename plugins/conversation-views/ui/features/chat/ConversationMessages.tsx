@@ -38,6 +38,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   sourceMessageId,
   messages,
   live,
+  liveActivity,
   running = false,
   liveResults,
   compaction,
@@ -62,6 +63,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   messages: readonly ChatMessage[];
   live?: ChatMessage | undefined;
+  liveActivity?: readonly ChatMessage[] | undefined;
   running?: boolean;
   liveResults?: ReadonlyMap<string, ChatMessage> | undefined;
   compaction?: "running" | "completed" | undefined;
@@ -94,6 +96,7 @@ export const ConversationMessages = memo(function ConversationMessages({
         definitions={definitions}
         steps={[]}
         live={live}
+        liveActivity={liveActivity}
         running={running}
         compaction={compaction}
         liveResults={liveResults}
@@ -165,6 +168,9 @@ export const ConversationMessages = memo(function ConversationMessages({
               stopped={index === turns.length - 1 && stoppedByHost}
               steps={turn.steps}
               live={index === turns.length - 1 ? live : undefined}
+              liveActivity={
+                index === turns.length - 1 ? liveActivity : undefined
+              }
               running={index === turns.length - 1 && running}
               compaction={index === turns.length - 1 ? compaction : undefined}
               liveResults={index === turns.length - 1 ? liveResults : undefined}
@@ -298,6 +304,7 @@ const ProcessTurn = memo(function ProcessTurn({
   onQuote,
   steps,
   live,
+  liveActivity,
   running,
   liveResults,
   compaction,
@@ -319,6 +326,7 @@ const ProcessTurn = memo(function ProcessTurn({
   runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   steps: readonly ChatMessage[];
   live?: ChatMessage | undefined;
+  liveActivity?: readonly ChatMessage[] | undefined;
   running: boolean;
   liveResults?: ReadonlyMap<string, ChatMessage> | undefined;
   compaction?: "running" | "completed" | undefined;
@@ -342,21 +350,43 @@ const ProcessTurn = memo(function ProcessTurn({
   const savedCallIds = new Set(
     steps.flatMap((message) => message.toolCalls?.map((call) => call.id) ?? []),
   );
-  const liveProcess =
-    live && !liveFinalAnswer
-      ? {
-          ...live,
-          toolCalls:
-            live.toolCalls?.filter((call) => !savedCallIds.has(call.id)) ?? [],
-        }
-      : live?.thinking
-        ? { ...live, content: "", toolCalls: [] }
-        : undefined;
-  const { items, final, last } = useMemo(
-    () =>
-      projectProcess(liveProcess ? [...steps, liveProcess] : steps, running),
-    [steps, live, running],
+  const liveProcess = live
+    ? {
+        ...live,
+        content: liveFinalAnswer ? "" : live.content,
+        toolCalls:
+          live.toolCalls?.filter((call) => !savedCallIds.has(call.id)) ?? [],
+      }
+    : undefined;
+  const pendingActivity = (liveActivity ?? []).filter(
+    (message) => !steps.some((step) => step.id === message.id),
   );
+  const pendingIds = new Set(pendingActivity.map((message) => message.id));
+  const { items, final, last } = useMemo(() => {
+    const process = [...steps, ...pendingActivity];
+    if (liveProcess) {
+      const orderedCalls = (liveProcess.toolCalls ?? []).filter(
+        (call) => call.activityOrder !== undefined,
+      );
+      for (const call of orderedCalls)
+        process.push({
+          ...liveProcess,
+          id: `${call.id}:call`,
+          activityOrder: call.activityOrder!,
+          content: "",
+          thinking: "",
+          toolCalls: [call],
+        });
+      process.push({
+        ...liveProcess,
+        toolCalls:
+          liveProcess.toolCalls?.filter(
+            (call) => call.activityOrder === undefined,
+          ) ?? [],
+      });
+    }
+    return projectProcess(process, running);
+  }, [steps, live, liveActivity, running]);
   const finalView = useMemo(
     () => (final ? { ...final, thinking: "" } : undefined),
     [final],
@@ -381,6 +411,12 @@ const ProcessTurn = memo(function ProcessTurn({
     [attachments],
   );
   const metrics = live?.metrics ?? runMetrics ?? last?.metrics;
+  const firstSummary = items.find(
+    (item) =>
+      item.kind === "message" &&
+      item.message.activityOrder !== undefined &&
+      item.message.thinking,
+  );
   const stopped = !running && (stoppedByHost || last?.outcome === "cancelled");
   const elapsed = useProcessElapsed({
     durationMs: metrics?.durationMs ?? 0,
@@ -409,16 +445,22 @@ const ProcessTurn = memo(function ProcessTurn({
         item.kind === "message" ? (
           <VirtualTurn
             initialVisible={index >= segment.length - 3}
-            pinned={item.message.id === live?.id}
+            pinned={
+              item.message.id === live?.id || pendingIds.has(item.message.id)
+            }
           >
             <MessageView
               message={item.message}
-              reasoningOpen={detail}
+              reasoningOpen={detail || item.message.activityOrder !== undefined}
+              summaryMetrics={
+                item === firstSummary && !running ? metrics : undefined
+              }
               live={
-                item.message.id === live?.id &&
-                running &&
-                !live?.toolCalls?.length &&
-                (!item.message.thinking || !live?.content)
+                pendingIds.has(item.message.id) ||
+                (item.message.id === live?.id &&
+                  running &&
+                  !live?.toolCalls?.length &&
+                  (!item.message.thinking || !live?.content))
               }
               intermediate
             />

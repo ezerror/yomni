@@ -1864,6 +1864,7 @@ export function ChatWorkspace({
       running || stream.content || stream.thinking
         ? {
             id: `stream:${stream.runId}:${stream.savedMessages?.filter((message) => message.role === "assistant").length ?? 0}`,
+            ...(stream.runId ? { sourceRunId: stream.runId } : {}),
             ...(stream.messagePhase ? { phase: stream.messagePhase } : {}),
             role: "assistant" as const,
             content: stream.content,
@@ -2652,6 +2653,7 @@ export function ChatWorkspace({
                     messages={scopedDetail?.messages ?? optimisticMessages}
                     running={detailRunning}
                     liveResults={stream.toolResults}
+                    liveActivity={!scopedDetail || scopedDetail.latest ? stream.activityMessages : undefined}
                     compaction={stream.compaction}
                     live={
                       scopedDetail && !scopedDetail.latest
@@ -2668,8 +2670,9 @@ export function ChatWorkspace({
                 {detailRunning &&
                   !stream.content &&
                   !stream.thinking &&
+                  !stream.activityMessages?.length &&
                   !stream.toolCalls.length && (
-                    <p className="waiting">{t("conversation.waiting")}</p>
+                    <p className="waiting" role="status">{t("conversation.waiting")}</p>
                   )}
                 {detailRunning && stream.toolProgress.size > 0 && (
                   <p className="waiting" role="status">

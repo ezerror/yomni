@@ -53,6 +53,25 @@ export class RunLiveState {
       case "model.thinking.delta":
         next = { ...next, thinking: (next.thinking ?? "") + event.delta };
         break;
+      case "model.activity":
+        next = {
+          ...next,
+          activityMessages: [
+            ...(next.activityMessages ?? []).filter((item) => item.id !== event.message.id),
+            event.message,
+          ],
+        };
+        break;
+      case "tool.output.delta":
+        next = {
+          ...next,
+          toolCalls: (next.toolCalls ?? []).map((call) =>
+            call.id === event.toolCallId
+              ? { ...call, outputPreview: (call.outputPreview ?? "") + event.delta }
+              : call,
+          ),
+        };
+        break;
       case "run.metrics":
         next = { ...next, metrics: event.metrics };
         break;
@@ -114,12 +133,14 @@ export class RunLiveState {
         break;
       case "run.step.saved":
         if (event.preserveDraft) {
+          const savedMessages = new Set(event.messages.map((message) => message.id));
           const saved = new Set(
             event.messages.flatMap((message) => message.toolCalls?.map((call) => call.id) ?? []),
           );
           next = {
             ...next,
-            phase: "model",
+            phase: saved.size && !next.toolCalls?.some((call) => !saved.has(call.id)) ? "model" : next.phase,
+            activityMessages: (next.activityMessages ?? []).filter((item) => !savedMessages.has(item.id)),
             toolCalls: next.toolCalls?.filter((call) => !saved.has(call.id)) ?? [],
             toolResults: next.toolResults?.filter((result) => !saved.has(result.toolCallId ?? "")) ?? [],
           };
@@ -132,6 +153,7 @@ export class RunLiveState {
           phase: "model",
           content: "",
           thinking: "",
+          activityMessages: [],
           toolCalls: [],
           toolResults: [],
         };
@@ -144,6 +166,7 @@ export class RunLiveState {
           awaitingChildren: false,
           content: "",
           thinking: "",
+          activityMessages: [],
           toolCalls: [],
           toolResults: [],
         };
@@ -156,6 +179,7 @@ export class RunLiveState {
           awaitingChildren: false,
           content: "",
           thinking: "",
+          activityMessages: [],
           toolCalls: [],
           toolResults: [],
         };
@@ -169,6 +193,7 @@ export class RunLiveState {
           error: event.message,
           content: "",
           thinking: "",
+          activityMessages: [],
           toolCalls: [],
           toolResults: [],
         };

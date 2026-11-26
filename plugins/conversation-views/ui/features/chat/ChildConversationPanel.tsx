@@ -51,6 +51,7 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
   const live = running
     ? {
         id: "stream",
+        ...(stream.runId ? { sourceRunId: stream.runId } : {}),
         role: "assistant" as const,
         content: stream.content,
         thinking: stream.thinking,
@@ -139,6 +140,7 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
             detail
             messages={messages}
             live={live}
+            liveActivity={stream.activityMessages}
             running={running}
             liveResults={stream.toolResults}
             runMetrics={stream.metrics ?? conversation.run?.metrics}
@@ -150,6 +152,7 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
           {running &&
             !stream.content &&
             !stream.thinking &&
+            !stream.activityMessages?.length &&
             !stream.toolCalls.length && (
               <p className="waiting" role="status">
                 {zh ? "正在等待模型输出…" : "Waiting for model output…"}

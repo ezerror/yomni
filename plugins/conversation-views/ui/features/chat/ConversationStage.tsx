@@ -131,6 +131,7 @@ export function ConversationStage({
             goal={goal}
             running={!!stream.runId}
             live={live}
+            liveActivity={stream.activityMessages}
             liveResults={stream.toolResults}
             stopped={stream.outcome === "cancelled"}
             compaction={stream.compaction}

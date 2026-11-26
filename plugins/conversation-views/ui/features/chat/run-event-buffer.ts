@@ -17,7 +17,9 @@ export function bufferRunEvents(
     push(event: RunEvent) {
       if (
         event.type !== "model.text.delta" &&
-        event.type !== "model.thinking.delta"
+        event.type !== "model.thinking.delta" &&
+        event.type !== "tool.output.delta" &&
+        event.type !== "model.activity"
       ) {
         flush();
         deliver(event);
@@ -25,10 +27,23 @@ export function bufferRunEvents(
       }
       const last = pending.at(-1);
       if (
+        last?.type === "model.activity" &&
+        event.type === "model.activity" &&
+        last.sessionId === event.sessionId &&
+        last.runId === event.runId &&
+        last.message.id === event.message.id
+      ) {
+        pending[pending.length - 1] = event;
+        return;
+      }
+      if (
         last &&
+        event.type !== "model.activity" &&
         last.type === event.type &&
         last.sessionId === event.sessionId &&
         last.runId === event.runId &&
+        (event.type !== "tool.output.delta" ||
+          (last.type === event.type && last.toolCallId === event.toolCallId)) &&
         "delta" in last
       )
         pending[pending.length - 1] = {

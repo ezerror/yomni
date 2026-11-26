@@ -54,12 +54,26 @@ export interface RunSnapshot extends RunLifecycle {
   readonly eventSequence?: number;
   readonly toolCalls?: readonly import("./session").ToolCall[];
   readonly toolResults?: readonly ChatMessage[];
+  readonly activityMessages?: readonly ChatMessage[];
   readonly projectId: string;
   readonly sessionId: SessionId;
 }
 
 export type RunEvent = RunEventPayload & { readonly eventSequence?: number };
 type RunEventPayload =
+  | {
+      readonly type: "model.activity";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly message: ChatMessage;
+    }
+  | {
+      readonly type: "tool.output.delta";
+      readonly sessionId: SessionId;
+      readonly runId: RunId;
+      readonly toolCallId: string;
+      readonly delta: string;
+    }
   | {
       readonly type: "run.input.wait";
       readonly waiting: boolean;

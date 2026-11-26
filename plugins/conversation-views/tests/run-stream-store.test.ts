@@ -68,6 +68,49 @@ function harness(
   };
 }
 
+it("restores a live summary and partial command output from a reconnect snapshot", () => {
+  const live = new RunLiveState();
+  live.begin(snapshot);
+  const activity = {
+    ...step,
+    content: "",
+    thinking: "Inspecting",
+    activityOrder: 0,
+  };
+  const call = {
+    id: "cmd",
+    name: "cli.commandExecution",
+    input: {},
+    activityOrder: 1,
+  };
+  live.apply({ type: "model.activity", ...ids, message: activity });
+  live.apply({ type: "tool.started", ...ids, name: call.name, call });
+  live.apply({
+    type: "tool.output.delta",
+    ...ids,
+    toolCallId: call.id,
+    delta: "first\r\n",
+  });
+  const store = new RunStreamStore();
+  store.restore([live.read(ids.sessionId, ids.runId)!]);
+  expect(store.getSession(ids.sessionId).activityMessages).toEqual([activity]);
+  expect(store.getSession(ids.sessionId).toolCalls[0]?.outputPreview).toBe(
+    "first\r\n",
+  );
+  store.accept(
+    live.apply({
+      type: "run.step.saved",
+      ...ids,
+      preserveDraft: true,
+      messages: [activity],
+    }),
+  );
+  expect(store.getSession(ids.sessionId).activityMessages).toEqual([]);
+  expect(store.getSession(ids.sessionId).toolCalls[0]?.outputPreview).toBe(
+    "first\r\n",
+  );
+});
+
 it.each(["completed", "cancelled", "failed"] as const)(
   "settles a previous live run from a %s snapshot when its covered terminal event is filtered on reconnect",
   async (status) => {

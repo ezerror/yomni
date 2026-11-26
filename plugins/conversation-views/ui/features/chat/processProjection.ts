@@ -83,7 +83,9 @@ export function groupTurns(messages: readonly ChatMessage[]) {
 /** Unphased streaming text may still be followed by tool calls. */
 export function isLiveFinalAnswer(message?: ChatMessage): boolean {
   return (
-    !!message && !message.toolCalls?.length && message.phase === "final_answer"
+    !!message &&
+    message.phase === "final_answer" &&
+    !message.toolCalls?.some((call) => call.activityOrder === undefined)
   );
 }
 
@@ -100,7 +102,20 @@ export function projectProcess(
       : undefined;
   const items: ProcessItem[] = [];
   const seenCallIds = new Set<string>();
+  const ordered = new Map<string, ChatMessage[]>();
   for (const message of assistants) {
+    if (message.activityOrder === undefined || !message.sourceRunId) continue;
+    const run = ordered.get(message.sourceRunId) ?? [];
+    run.push(message);
+    ordered.set(message.sourceRunId, run);
+  }
+  for (const run of ordered.values())
+    run.sort((a, b) => b.activityOrder! - a.activityOrder!);
+  for (const source of assistants) {
+    const message =
+      source.activityOrder !== undefined && source.sourceRunId
+        ? (ordered.get(source.sourceRunId)?.pop() ?? source)
+        : source;
     if (message.thinking)
       items.push({
         kind: "message",

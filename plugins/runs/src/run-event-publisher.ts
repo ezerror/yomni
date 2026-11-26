@@ -33,6 +33,8 @@ export class RunEventPublisher {
     if (
       event.type === "model.text.delta" ||
       event.type === "model.thinking.delta" ||
+      event.type === "model.activity" ||
+      event.type === "tool.output.delta" ||
       event.type === "tool.input.delta"
     ) {
       this.notify(event);

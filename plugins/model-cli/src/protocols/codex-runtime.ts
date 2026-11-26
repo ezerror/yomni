@@ -10,7 +10,8 @@ import type {
 import { MODEL_CONNECTION_ERRORS } from "@yomni/contracts/model-inference";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
-import { codexUsage } from "./usage";
+import { CodexTurnUsage } from "./usage";
+import { CodexTurnActivity } from "./codex-turn-activity";
 import { harnessTurnInput } from "./session-input";
 import { codexTool } from "./tool-events";
 import { completeCodexImage } from "./codex-images";
@@ -52,8 +53,8 @@ export class CodexRuntime implements AgentRuntime {
     let wake: (() => void) | undefined;
     const queue: RpcMessage[] = [];
     const processedImages = new Set<string>();
-    let usage: ReturnType<typeof codexUsage>;
-    let reasoningSource: "summary" | "text" | undefined;
+    const usage = new CodexTurnUsage();
+    const activity = new CodexTurnActivity();
     let threadId = "";
     let turnId = "";
     let watchdog: ReturnType<typeof setTimeout> | undefined;
@@ -241,13 +242,24 @@ export class CodexRuntime implements AgentRuntime {
           continue;
         }
         if (message.method === "thread/tokenUsage/updated")
-          usage = codexUsage(params.tokenUsage?.last);
+          usage.accept(params.tokenUsage);
+        if (
+          message.method === "item/commandExecution/outputDelta" &&
+          typeof params.itemId === "string" &&
+          typeof params.delta === "string"
+        )
+          yield {
+            type: "external-tool-output",
+            id: params.itemId,
+            delta: params.delta,
+          };
         const gatewayEcho =
           this.ports.hostTools &&
           params.item?.type === "mcpToolCall" &&
           params.item.server === hostToolServerName;
-        const tool = gatewayEcho ? undefined : codexTool(message.method ?? "", params);
-        if (tool) {
+        const mappedTool = gatewayEcho ? undefined : codexTool(message.method ?? "", params);
+        if (mappedTool) {
+          const tool = { ...mappedTool, order: activity.order(mappedTool.id) };
           if (tool.name === "imageGeneration") {
             await this.ports.imageTask?.progress?.(
               tool.status === "running" ? "generating" : "image-returned",
@@ -270,22 +282,8 @@ export class CodexRuntime implements AgentRuntime {
             } else yield tool;
           } else yield tool;
         }
-        if (message.method === "item/agentMessage/delta") {
-          yield { type: "text-delta", text: String(params.delta ?? "") };
-        } else if (message.method === "item/reasoning/summaryTextDelta") {
-          if (!reasoningSource || reasoningSource === "summary") {
-            reasoningSource = "summary";
-            yield { type: "thinking-delta", text: String(params.delta ?? "") };
-          }
-        } else if (message.method === "item/reasoning/textDelta") {
-          if (!reasoningSource || reasoningSource === "text") {
-            reasoningSource = "text";
-            yield { type: "thinking-delta", text: String(params.delta ?? "") };
-          }
-        } else if (message.method === "item/reasoning/summaryPartAdded") {
-          if (reasoningSource === "summary")
-            yield { type: "thinking-delta", text: "\n\n" };
-        } else if (
+        yield* activity.accept(message.method ?? "", params);
+        if (
           message.method === "turn/completed" &&
           params.turn?.id === turnId
         ) {
@@ -298,7 +296,10 @@ export class CodexRuntime implements AgentRuntime {
             ...input.checkpoint,
             lastTurnId: turnId,
           });
-          yield { type: "completed", ...(usage ? { usage } : {}) };
+          yield {
+            type: "completed",
+            ...(usage.value ? { usage: usage.value } : {}),
+          };
           break;
         }
       }

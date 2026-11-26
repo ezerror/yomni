@@ -103,6 +103,10 @@ export function ToolTimeline({
           : running
             ? "running"
             : "interrupted";
+        const open =
+          manual.current.get(call.id) ??
+          (expanded.has(call.id) ||
+            (call.name === "cli.commandExecution" && state === "running"));
         const fallback = (
           <ToolCard
             key={call.id}
@@ -119,7 +123,7 @@ export function ToolTimeline({
             state={state}
             awaitingInput={awaitingInput}
             zh={i18n.language.startsWith("zh")}
-            open={expanded.has(call.id)}
+            open={open}
             onToggle={(value) => toggle(call.id, value)}
             renderResult={(fallback) =>
               renderResult ? renderResult(call, fallback) : fallback
@@ -169,7 +173,7 @@ export function ToolTimeline({
               (!running || !preview || !Object.keys(preview).length)
             }
             state={state}
-            open={awaitingInput || expanded.has(call.id)}
+            open={awaitingInput || open}
             onOpenChange={(value) => toggle(call.id, value)}
             fallback={fallback}
           />

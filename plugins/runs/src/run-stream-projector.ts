@@ -26,6 +26,7 @@ export class RunStreamProjector {
   private phaseValue: ChatMessage["phase"];
   private reasoningValue: ChatMessage["reasoning"];
   private blocksValue: ChatMessage["modelBlocks"];
+  private readonly activity = new Map<string, ChatMessage>();
   private lastMetricsAt = 0;
   private warnedDraftConflict = false;
 
@@ -39,7 +40,10 @@ export class RunStreamProjector {
     private readonly events: Pick<RunEventPublisher, "publish" | "notify"> &
       Partial<Pick<RunEventPublisher, "flush">>,
     private readonly acceptExternalTool: (
-      event: Extract<AgentEvent, { type: "external-tool" }>,
+      event: Extract<
+        AgentEvent,
+        { type: "external-tool" | "external-tool-output" }
+      >,
     ) => Promise<void>,
     private readonly persistContextCheckpoint = true,
   ) {
@@ -98,6 +102,23 @@ export class RunStreamProjector {
     await this.events.publish(event);
   }
 
+  private async saveActivity(message: ChatMessage): Promise<void> {
+    await this.store.appendToolTurn(this.sessionId, [message]);
+    this.activity.delete(message.id);
+    await this.events.publish({
+      type: "run.step.saved",
+      preserveDraft: true,
+      sessionId: this.sessionId,
+      runId: this.runId,
+      messages: [message],
+    });
+  }
+
+  async finishActivity(): Promise<void> {
+    for (const message of this.activity.values())
+      await this.saveActivity(message);
+  }
+
   /** Returns true only when the model completed its stream. */
   async accept(event: AgentEvent): Promise<boolean> {
     if (
@@ -109,10 +130,41 @@ export class RunStreamProjector {
       event.type === "completed"
     )
       await this.events.flush?.(this.sessionId);
-    if (event.type === "external-tool") {
+    if (
+      event.type === "external-tool" ||
+      event.type === "external-tool-output"
+    ) {
       if (!this.external)
         throw new Error("External tool events require a CLI connection");
       await this.acceptExternalTool(event);
+      if (event.type === "external-tool-output") return false;
+    } else if (event.type === "activity-message") {
+      const id = `${this.runId}:activity:${event.id}`;
+      const previous = this.activity.get(id);
+      if (!event.text && !previous) return false;
+      const message: ChatMessage = {
+        id,
+        role: "assistant",
+        phase: "commentary",
+        sourceRunId: this.runId,
+        activityOrder: event.order,
+        createdAt: previous?.createdAt ?? new Date().toISOString(),
+        content: event.kind === "commentary" ? event.text : "",
+        ...(event.kind === "reasoning" ? { thinking: event.text } : {}),
+      };
+      const previousText = previous?.thinking ?? previous?.content ?? "";
+      const added = event.text.slice(previousText.length);
+      if (added && event.kind === "reasoning") this.metrics.addThinking(added);
+      else if (added) this.metrics.addText(added);
+      this.activity.set(id, message);
+      if (event.done) await this.saveActivity(message);
+      else
+        await this.events.publish({
+          type: "model.activity",
+          sessionId: this.sessionId,
+          runId: this.runId,
+          message,
+        });
     } else if (event.type === "context-usage") {
       this.metrics.setContext(
         {

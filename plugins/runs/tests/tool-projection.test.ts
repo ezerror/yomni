@@ -28,6 +28,16 @@ it("persists CLI tool evidence without asking Yomni to execute it or clearing th
     status: "running",
   });
   await projection.accept({
+    type: "external-tool-output",
+    id: "1",
+    delta: "fixture\r\n",
+  });
+  expect(events.at(-1)).toMatchObject({
+    type: "tool.output.delta",
+    toolCallId: "run:1",
+    delta: "fixture\r\n",
+  });
+  await projection.accept({
     type: "external-tool",
     id: "1",
     name: "Bash",

@@ -37,6 +37,10 @@ export function codexTool(
             : "completed",
       output: method === "item/started" ? "" : "Codex image generation result",
     };
+  const commandAction =
+    item.type === "commandExecution" && item.commandActions?.length === 1
+      ? item.commandActions[0]?.command
+      : undefined;
   return {
     type: "external-tool",
     id: item.id,
@@ -47,7 +51,13 @@ export function codexTool(
           ? (item.tool ?? item.type)
           : item.type,
     input: item.command
-      ? { command: item.command }
+      ? {
+          command: item.command,
+          ...(item.cwd ? { cwd: item.cwd } : {}),
+          ...(typeof commandAction === "string" && commandAction.trim()
+            ? { displayCommand: commandAction }
+            : {}),
+        }
       : (item.arguments ??
         (item.changes ? { changes: item.changes } : undefined) ??
         item.action ??

@@ -131,6 +131,8 @@ export interface ChatMessage {
   };
   /** Provider phase, when supplied; absent for providers without phase metadata. */
   readonly phase?: "commentary" | "final_answer";
+  /** Position at which an external activity first appeared within its run. */
+  readonly activityOrder?: number;
   readonly images?: readonly ToolImage[];
   readonly toolCalls?: readonly ToolCall[];
   /** Provider-native blocks needed for signed thinking replay. */
@@ -147,6 +149,10 @@ export interface ChatMessage {
 }
 
 export interface ToolCall {
+  /** Position at which an external tool first appeared within its run. */
+  readonly activityOrder?: number;
+  /** Live output only. Completed tool messages store the authoritative result. */
+  readonly outputPreview?: string;
   /** Host-generated approval snapshot, never model-provided. */
   readonly approvalPreview?: unknown;
   readonly title?: string;

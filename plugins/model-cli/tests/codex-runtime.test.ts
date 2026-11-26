@@ -50,9 +50,42 @@ class FixtureRpc implements AgentRpc {
         });
       if (this.mode === "complete") this.complete();
       if (this.mode === "process") {
+        const item = (
+          method: "started" | "completed",
+          value: Record<string, unknown>,
+        ) =>
+          this.emit({
+            method: `item/${method}`,
+            params: { threadId: "thread-1", item: value },
+          });
+        item("started", {
+          id: "intro",
+          type: "agentMessage",
+          phase: "commentary",
+          text: "",
+        });
+        this.emit({
+          method: "item/agentMessage/delta",
+          params: {
+            threadId: "thread-1",
+            itemId: "intro",
+            delta: "Inspecting",
+          },
+        });
+        item("completed", {
+          id: "intro",
+          type: "agentMessage",
+          phase: "commentary",
+          text: "Inspecting",
+        });
         this.emit({
           method: "item/reasoning/summaryTextDelta",
-          params: { threadId: "thread-1", delta: "Thinking" },
+          params: {
+            threadId: "thread-1",
+            itemId: "reason-1",
+            summaryIndex: 0,
+            delta: "Thinking",
+          },
         });
         this.emit({
           method: "item/started",
@@ -62,9 +95,19 @@ class FixtureRpc implements AgentRpc {
               id: "cmd-1",
               type: "commandExecution",
               command: "pwd",
+              commandActions: [{ type: "unknown", command: "pwd" }],
               status: "inProgress",
             },
           },
+        });
+        this.emit({
+          method: "item/commandExecution/outputDelta",
+          params: { threadId: "thread-1", itemId: "cmd-1", delta: "D:/\r\n" },
+        });
+        item("completed", {
+          id: "reason-1",
+          type: "reasoning",
+          summary: ["Thinking", "Next part"],
         });
         this.emit({
           method: "item/completed",
@@ -74,12 +117,49 @@ class FixtureRpc implements AgentRpc {
               id: "cmd-1",
               type: "commandExecution",
               command: "pwd",
+              commandActions: [{ type: "unknown", command: "pwd" }],
               status: "completed",
               aggregatedOutput: "D:/yomni",
             },
           },
         });
-        this.complete();
+        item("completed", {
+          id: "final",
+          type: "agentMessage",
+          phase: "final_answer",
+          text: "answer",
+        });
+        const first = {
+          inputTokens: 100,
+          outputTokens: 25,
+          reasoningOutputTokens: 9,
+        };
+        const second = {
+          inputTokens: 120,
+          outputTokens: 15,
+          reasoningOutputTokens: 0,
+        };
+        const total = {
+          inputTokens: 220,
+          outputTokens: 40,
+          reasoningOutputTokens: 9,
+        };
+        for (const tokenUsage of [
+          { last: first, total: first },
+          { last: second, total },
+          { last: second, total },
+        ])
+          this.emit({
+            method: "thread/tokenUsage/updated",
+            params: { threadId: "thread-1", turnId: "turn-1", tokenUsage },
+          });
+        this.emit({
+          method: "turn/completed",
+          params: {
+            threadId: "thread-1",
+            turn: { id: "turn-1", status: "completed" },
+          },
+        });
       }
       return { turn: { id: "turn-1" } } as T;
     }
@@ -286,25 +366,63 @@ describe("Codex external runtime", () => {
       ),
     );
     expect(events).toEqual([
-      { type: "thinking-delta", text: "Thinking" },
+      {
+        type: "activity-message",
+        id: "intro",
+        order: 0,
+        kind: "commentary",
+        text: "Inspecting",
+        done: false,
+      },
+      {
+        type: "activity-message",
+        id: "intro",
+        order: 0,
+        kind: "commentary",
+        text: "Inspecting",
+        done: true,
+      },
+      {
+        type: "activity-message",
+        id: "reason-1",
+        order: 1,
+        kind: "reasoning",
+        text: "Thinking",
+        done: false,
+      },
       {
         type: "external-tool",
         id: "cmd-1",
+        order: 2,
         name: "commandExecution",
-        input: { command: "pwd" },
+        input: { command: "pwd", displayCommand: "pwd" },
         status: "running",
         output: "",
       },
+      { type: "external-tool-output", id: "cmd-1", delta: "D:/\r\n" },
+      {
+        type: "activity-message",
+        id: "reason-1",
+        order: 1,
+        kind: "reasoning",
+        text: "Thinking\n\nNext part",
+        done: true,
+      },
       {
         type: "external-tool",
         id: "cmd-1",
+        order: 2,
         name: "commandExecution",
-        input: { command: "pwd" },
+        input: { command: "pwd", displayCommand: "pwd" },
         status: "completed",
         output: "D:/yomni",
       },
+      { type: "message-phase", phase: "final_answer" },
       { type: "text-delta", text: "answer" },
-      { type: "completed" },
+      {
+        type: "completed",
+        usage: { inputTokens: 220, outputTokens: 40, reasoningTokens: 9 },
+      },
     ]);
   });
   it("retries a transient Codex writer conflict when resuming the next turn", async () => {

@@ -14,6 +14,7 @@ import {
 } from "./toolPresentation";
 import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
+import { displayCodexCommand } from "./commandDisplay";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
 export function ToolCard({
   call,
@@ -41,7 +42,25 @@ export function ToolCard({
   renderResult?: (fallback: React.ReactNode) => React.ReactNode;
 }) {
   const presentation = definition?.presentation;
-  const output = parsedResult(message);
+  const nativeCommand = call.name === "cli.commandExecution";
+  const commandInput = nativeCommand
+    ? (call.input as
+        | { command?: unknown; displayCommand?: unknown; cwd?: unknown }
+        | undefined)
+    : undefined;
+  const command =
+    typeof commandInput?.command === "string"
+      ? displayCodexCommand(
+          commandInput.command,
+          typeof commandInput.displayCommand === "string"
+            ? commandInput.displayCommand
+            : undefined,
+        )
+      : undefined;
+  const kind = nativeCommand ? "terminal" : presentation?.kind;
+  const output = nativeCommand
+    ? (message?.content ?? call.outputPreview)
+    : parsedResult(message);
   const metric = toolMetric(output, presentation, zh);
   const status =
     state === "running"
@@ -71,62 +90,74 @@ export function ToolCard({
         })
       : undefined;
   const target =
-    streamingPreview?.path ?? toolTarget(call, message, presentation);
-  const fallback =
-    state === "failed" ? (
-      <div className="tool-failure">
-        <AlertCircle size={18} />
-        <div>
-          <strong>{status}</strong>
-          <p>{toolResult(message).preview}</p>
-        </div>
+    command?.split(/\r?\n/, 1)[0] ??
+    streamingPreview?.path ??
+    toolTarget(call, message, presentation);
+  const consoleOutput = nativeCommand
+    ? {
+        command,
+        cwd:
+          typeof commandInput?.cwd === "string" ? commandInput.cwd : undefined,
+        output,
+        status: state === "done" ? undefined : status,
+      }
+    : undefined;
+  const fallback = consoleOutput ? (
+    <ToolOutput name={call.name} value={consoleOutput} kind={kind} zh={zh} />
+  ) : state === "failed" ? (
+    <div className="tool-failure">
+      <AlertCircle size={18} />
+      <div>
+        <strong>{status}</strong>
+        <p>{toolResult(message).preview}</p>
       </div>
-    ) : streamingPreview ? (
-      <div className="tool-streaming-preview" role="status">
-        <strong>{zh ? "正在准备工具调用" : "Preparing tool call"}</strong>
-        {streamingPreview.path && <p>{streamingPreview.path}</p>}
-        {streamingPreview.text && <pre>{streamingPreview.text}</pre>}
+    </div>
+  ) : streamingPreview ? (
+    <div className="tool-streaming-preview" role="status">
+      <strong>{zh ? "正在准备工具调用" : "Preparing tool call"}</strong>
+      {streamingPreview.path && <p>{streamingPreview.path}</p>}
+      {streamingPreview.text && <pre>{streamingPreview.text}</pre>}
+    </div>
+  ) : message ? (
+    <ToolOutput
+      name={call.name}
+      input={call.input}
+      value={output}
+      kind={presentation?.kind}
+      zh={zh}
+    />
+  ) : (
+    <div className={`tool-live-stage ${state}`} role="status">
+      <div className="tool-live-orbit">
+        <ToolIcon name={presentation?.icon ?? icon} size={24} />
       </div>
-    ) : message ? (
-      <ToolOutput
-        name={call.name}
-        input={call.input}
-        value={output}
-        kind={presentation?.kind}
-        zh={zh}
-      />
-    ) : (
-      <div className={`tool-live-stage ${state}`} role="status">
-        <div className="tool-live-orbit">
-          <ToolIcon name={presentation?.icon ?? icon} size={24} />
-        </div>
-        <div>
-          <strong>
-            {state === "running"
-              ? presentation?.kind === "question"
-                ? zh
-                  ? "等待你的回答"
-                  : "Waiting for your answer"
-                : status
-              : status}
-          </strong>
-          <p>
-            {state === "running"
+      <div>
+        <strong>
+          {state === "running"
+            ? presentation?.kind === "question"
               ? zh
-                ? "工具仍在工作，结果返回后会自动更新"
-                : "Results will appear when the tool finishes"
-              : zh
-                ? "本次调用没有返回结果"
-                : "No result was returned"}
-          </p>
-        </div>
-        {state === "running" && <span className="tool-elapsed">…</span>}
+                ? "等待你的回答"
+                : "Waiting for your answer"
+              : status
+            : status}
+        </strong>
+        <p>
+          {state === "running"
+            ? zh
+              ? "工具仍在工作，结果返回后会自动更新"
+              : "Results will appear when the tool finishes"
+            : zh
+              ? "本次调用没有返回结果"
+              : "No result was returned"}
+        </p>
       </div>
-    );
+      {state === "running" && <span className="tool-elapsed">…</span>}
+    </div>
+  );
   return (
     <ToolExecution
       name={call.name}
-      kind={presentation?.kind}
+      kind={kind}
       title={label}
       target={target}
       metric={metric}
@@ -136,7 +167,7 @@ export function ToolCard({
       icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />}
       locale={zh ? "zh" : "en"}
       input={streamingPreview ? {} : call.input}
-      output={output}
+      output={state === "failed" && consoleOutput ? consoleOutput : output}
       open={open}
       onOpenChange={onToggle}
     >

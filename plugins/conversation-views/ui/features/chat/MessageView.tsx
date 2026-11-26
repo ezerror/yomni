@@ -42,6 +42,7 @@ export const MessageView = memo(function MessageView({
   live = false,
   intermediate = false,
   reasoningOpen,
+  summaryMetrics,
   onQuote,
   bookmarks,
   deletion,
@@ -53,6 +54,7 @@ export const MessageView = memo(function MessageView({
   readonly live?: boolean;
   readonly intermediate?: boolean;
   readonly reasoningOpen?: boolean | undefined;
+  readonly summaryMetrics?: ChatMessage["metrics"];
   readonly bookmarks?: MessageBookmarks | undefined;
   readonly deletion?: MessageDeletionContext | undefined;
   readonly onQuote?:
@@ -114,10 +116,14 @@ export const MessageView = memo(function MessageView({
     >
       <ChatAttachments
         items={(message.attachments ?? []).filter(
-          (file) => !file.mimeType.startsWith("image/") && !file.codeReviewAnnotation,
+          (file) =>
+            !file.mimeType.startsWith("image/") && !file.codeReviewAnnotation,
         )}
       />
-      <CodeReviewAnnotations files={message.attachments ?? []} locale={i18n.language} />
+      <CodeReviewAnnotations
+        files={message.attachments ?? []}
+        locale={i18n.language}
+      />
       {(message.attachments ?? []).some((file) =>
         file.mimeType.startsWith("image/"),
       ) && (
@@ -147,17 +153,27 @@ export const MessageView = memo(function MessageView({
           title={
             thinkingActive
               ? t("conversation.thinking")
-              : i18n.language.startsWith("zh")
-                ? "思考完毕"
-                : "Thought"
+              : message.activityOrder !== undefined
+                ? i18n.language.startsWith("zh")
+                  ? "推理摘要"
+                  : "Reasoning summary"
+                : i18n.language.startsWith("zh")
+                  ? "思考完毕"
+                  : "Thought"
           }
           running={thinkingActive}
-          {...(message.reasoning || message.metrics
+          {...(summaryMetrics
             ? {
-                duration: `${((message.reasoning?.durationMs ?? message.metrics?.thinkingDurationMs ?? 0) / 1000).toFixed(1)}s`,
-                tokens: `${(message.reasoning?.estimated ?? message.metrics?.thinkingTokensEstimated) ? "≈" : ""}${formatTokens(message.reasoning?.tokens ?? message.metrics?.thinkingTokens ?? 0)} tokens`,
+                tokens: i18n.language.startsWith("zh")
+                  ? `整轮 ${summaryMetrics.thinkingTokensEstimated ? "≈" : ""}${formatTokens(summaryMetrics.thinkingTokens)} tokens`
+                  : `${summaryMetrics.thinkingTokensEstimated ? "≈" : ""}${formatTokens(summaryMetrics.thinkingTokens)} tokens this turn`,
               }
-            : {})}
+            : message.reasoning || message.metrics
+              ? {
+                  duration: `${((message.reasoning?.durationMs ?? message.metrics?.thinkingDurationMs ?? 0) / 1000).toFixed(1)}s`,
+                  tokens: `${(message.reasoning?.estimated ?? message.metrics?.thinkingTokensEstimated) ? "≈" : ""}${formatTokens(message.reasoning?.tokens ?? message.metrics?.thinkingTokens ?? 0)} tokens`,
+                }
+              : {})}
           content={
             <div className="markdown" dir="auto">
               <MessageMarkdown

@@ -111,7 +111,7 @@ export function AgentToolOutput({ name, kind, value, input, locale = "zh" }: { n
   if (kind === "file") return <AgentFileResult value={value} zh={zh} />;
   if (kind === "search") return <AgentSearchResult value={value} zh={zh} />;
   if (kind === "browser") return <AgentBrowserOperationResult name={name} input={input} value={value} zh={zh} />;
-  if (kind === "terminal" && record(value)) return <AgentConsoleResult command={typeof value.command === "string" ? value.command : undefined} output={String(value.stdout ?? value.output ?? value.text ?? "")} status={typeof value.exitCode === "number" ? `${zh ? "退出码" : "Exit code"} ${value.exitCode}` : String(value.status ?? "")} description={typeof value.description === "string" ? value.description : undefined} />;
+  if (kind === "terminal" && record(value)) return <AgentConsoleResult command={typeof value.command === "string" ? value.command : undefined} cwd={typeof value.cwd === "string" ? value.cwd : undefined} output={String(value.stdout ?? value.output ?? value.text ?? "")} status={typeof value.exitCode === "number" ? `${zh ? "退出码" : "Exit code"} ${value.exitCode}` : String(value.status ?? "")} description={typeof value.description === "string" ? value.description : undefined} />;
   if (kind === "tasks" && record(value) && Array.isArray(value.todos)) return <AgentTaskResult items={value.todos.filter(record)} />;
   if (kind === "web" && record(value) && Array.isArray(value.results)) return <AgentWebResults items={value.results.filter(record)} query={typeof value.query === "string" ? value.query : undefined} queryLabel={zh ? "查询" : "Query"} countLabel={zh ? "条结果" : "results"} />;
   return <AgentDataResult value={value} zh={zh} />;

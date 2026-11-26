@@ -13,6 +13,7 @@ export interface StreamState {
   readonly awaitingChildren?: boolean;
   readonly outcome?: "completed" | "cancelled" | "failed";
   readonly savedMessages?: readonly ChatMessage[];
+  readonly activityMessages?: readonly ChatMessage[];
   readonly messagePhase?: "commentary" | "final_answer" | undefined;
   readonly compaction?: "running" | "completed";
   readonly toolResults: ReadonlyMap<string, ChatMessage>;
@@ -49,6 +50,25 @@ export function reduceRunStream(
     return current;
   let next = current;
   switch (event.type) {
+    case "model.activity":
+      next = {
+        ...current,
+        activityMessages: [
+          ...(current.activityMessages ?? []).filter((item) => item.id !== event.message.id),
+          event.message,
+        ],
+      };
+      break;
+    case "tool.output.delta":
+      next = {
+        ...current,
+        toolCalls: current.toolCalls.map((call) =>
+          call.id === event.toolCallId
+            ? { ...call, outputPreview: (call.outputPreview ?? "") + event.delta }
+            : call,
+        ),
+      };
+      break;
     case "run.delegation.wait":
       next = { ...current, awaitingChildren: event.waiting };
       break;
@@ -131,6 +151,7 @@ export function reduceRunStream(
       break;
     case "run.step.saved":
       if (event.preserveDraft) {
+        const savedMessages = new Set(event.messages.map((message) => message.id));
         const savedIds = new Set(
           event.messages.flatMap(
             (message) => message.toolCalls?.map((call) => call.id) ?? [],
@@ -139,6 +160,7 @@ export function reduceRunStream(
         next = {
           ...current,
           savedMessages: [...(current.savedMessages ?? []), ...event.messages],
+          activityMessages: (current.activityMessages ?? []).filter((item) => !savedMessages.has(item.id)),
           toolCalls: current.toolCalls.filter((call) => !savedIds.has(call.id)),
           toolResults: new Map(
             [...current.toolResults].filter(([id]) => !savedIds.has(id)),
@@ -152,6 +174,7 @@ export function reduceRunStream(
         messagePhase: undefined,
         content: "",
         thinking: "",
+        activityMessages: [],
         toolCalls: [],
         toolResults: new Map(),
         toolProgress: new Map(),
@@ -336,6 +359,7 @@ export class RunStreamStore {
           runId: snapshot.runId,
           awaitingChildren: snapshot.awaitingChildren ?? false,
           toolCalls: snapshot.toolCalls ?? [],
+          ...(snapshot.activityMessages ? { activityMessages: snapshot.activityMessages } : {}),
           toolResults: new Map(
             (snapshot.toolResults ?? []).map((item) => [
               item.toolCallId!,
