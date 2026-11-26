@@ -34,6 +34,8 @@ const FILE_LIMIT = 1024 * 1024;
 const contentLimit = (path: string) =>
   /\.(png|jpe?g|webp|gif)$/i.test(path) ? 8 * 1024 * 1024 : FILE_LIMIT;
 const TOTAL_LIMIT = 32 * 1024 * 1024;
+const TURN_PATH_LIMIT = 120;
+const TURN_CONTENT_LIMIT = 8 * 1024 * 1024;
 const digest = (value: string | Buffer) =>
   createHash("sha256").update(value).digest("hex");
 type Content = {
@@ -191,13 +193,134 @@ function changed(
   };
 }
 
-/** Turn reviews collect changes published by file writers. Separate Git queries
- * provide current and committed diffs without initializing a repository. */
+type WorkspaceSnapshot = {
+  root: string;
+  head: string | undefined;
+  paths: Set<string>;
+  files: Map<string, Content | null>;
+  overlapping: boolean;
+};
+
+async function dirtyPaths(root: string, signal: AbortSignal) {
+  const output = await git(
+    root,
+    [
+      "-c", "core.fsmonitor=false", "status", "--porcelain=v1",
+      "-z", "--no-renames", "--untracked-files=all",
+    ],
+    signal,
+  );
+  return new Set(output.split("\0").filter(Boolean).map((entry) => entry.slice(3)));
+}
+
+function contentBytes(value: Content | null) {
+  return Buffer.byteLength(value?.text ?? "") + (value?.image?.length ?? 0);
+}
+
+/** Collect explicit file writer events and compare the Git workspace across a turn. */
 export class WorkspaceChangeReview {
   constructor(private readonly storage: string) {}
   private readonly active = new Map<string, ChangeReview>();
   private readonly deleted = new Set<string>();
   private readonly writes = new Map<string, Promise<void>>();
+  private readonly snapshots = new Map<string, Set<WorkspaceSnapshot>>();
+
+  async captureWorkspace(context: RunChangesContext) {
+    const root = await repository(context).catch(() => undefined);
+    if (!root) return;
+    const snapshot: WorkspaceSnapshot = {
+      root,
+      head: undefined,
+      paths: new Set(),
+      files: new Map(),
+      overlapping: false,
+    };
+    const captures = this.snapshots.get(root) ?? new Set<WorkspaceSnapshot>();
+    for (const other of captures) {
+      other.overlapping = true;
+      snapshot.overlapping = true;
+    }
+    captures.add(snapshot);
+    this.snapshots.set(root, captures);
+    try {
+      [snapshot.head, snapshot.paths] = await Promise.all([
+        headOf(root, context.signal),
+        dirtyPaths(root, context.signal),
+      ]);
+      let bytes = 0;
+      for (const path of [...snapshot.paths].slice(0, TURN_PATH_LIMIT)) {
+        context.signal.throwIfAborted();
+        const before = await workingFile(root, path).catch(() => undefined);
+        if (before === undefined) continue;
+        bytes += contentBytes(before);
+        if (bytes > TURN_CONTENT_LIMIT) break;
+        snapshot.files.set(path, before);
+      }
+      return snapshot;
+    } catch {
+      this.releaseWorkspace(snapshot);
+    }
+  }
+
+  releaseWorkspace(snapshot: WorkspaceSnapshot | undefined) {
+    if (!snapshot) return;
+    const captures = this.snapshots.get(snapshot.root);
+    captures?.delete(snapshot);
+    if (captures?.size === 0) this.snapshots.delete(snapshot.root);
+  }
+
+  private async compareWorkspace(
+    snapshot: WorkspaceSnapshot,
+    signal: AbortSignal,
+    existing: ChangedFile[],
+  ) {
+    if (snapshot.overlapping) return;
+    const { root, head } = snapshot;
+    const [target, dirty] = await Promise.all([
+      headOf(root, signal),
+      dirtyPaths(root, signal),
+    ]);
+    const revisionPaths = target === head ? [] : (
+      await git(
+        root,
+        head && target
+          ? ["diff", "--no-renames", "--name-only", "-z", head, target, "--"]
+          : ["ls-tree", "--name-only", "-r", "-z", (target ?? head)!],
+        signal,
+      )
+    ).split("\0").filter(Boolean);
+    const paths = new Set([...dirty, ...revisionPaths, ...snapshot.paths]);
+    const files = new Map(existing.map((file) => [file.path, file]));
+    let incomplete = paths.size > TURN_PATH_LIMIT;
+    let bytes = 0;
+    for (const path of [...paths].slice(0, TURN_PATH_LIMIT)) {
+      signal.throwIfAborted();
+      try {
+        selectedPaths([path], true);
+        const before = snapshot.paths.has(path)
+          ? snapshot.files.get(path)
+          : await headFile(root, head, path, signal);
+        if (before === undefined) {
+          incomplete = true;
+          continue;
+        }
+        const after = await workingFile(root, path);
+        bytes += contentBytes(before) + contentBytes(after);
+        if (bytes > TURN_CONTENT_LIMIT) {
+          incomplete = true;
+          break;
+        }
+        const file = changed(path, before, after);
+        if (file) files.set(path, file);
+        else files.delete(path);
+      } catch (error) {
+        if (!signal.aborted) console.warn("Could not compare a turn file", error);
+        incomplete = true;
+      }
+    }
+    if (snapshot.overlapping) return;
+    return { files: [...files.values()], incomplete };
+  }
   async deleteSession(sessionId: string, signal: AbortSignal): Promise<void> {
     this.deleted.add(sessionId);
     this.active.delete(sessionId);
@@ -253,8 +376,9 @@ export class WorkspaceChangeReview {
   }
   beginEvents(
     context: RunChangesContext,
-    service: ServiceHandle,
+    service: ServiceHandle | undefined,
     changedUi: () => void,
+    snapshot?: WorkspaceSnapshot,
   ) {
     if (this.deleted.has(context.sessionId))
       throw new Error("This conversation was deleted.");
@@ -274,7 +398,7 @@ export class WorkspaceChangeReview {
     const virtualAfter = new Map<string, string>();
     const sizes = new Map<string, number>();
     let storedBytes = 0;
-    const stream = service.subscribe("applied", {
+    const stream = service?.subscribe("applied", {
       projectId: context.projectId,
       sessionId: context.sessionId,
       signal: context.lifetimeSignal ?? context.signal,
@@ -282,7 +406,8 @@ export class WorkspaceChangeReview {
     this.active.set(context.sessionId, review);
     let barrier: { token: string; done: () => void } | undefined;
     let incomplete = false;
-    void (async () => {
+    let closing = false;
+    if (stream) void (async () => {
       try {
         for await (const raw of stream) {
           let event = raw as
@@ -399,7 +524,10 @@ export class WorkspaceChangeReview {
           );
           changedUi();
         }
-      } catch {
+      } catch (error) {
+        if (closing) return;
+        if (!(context.lifetimeSignal ?? context.signal).aborted)
+          console.warn("Turn file change events interrupted", error);
         incomplete = true;
       }
     })();
@@ -409,6 +537,7 @@ export class WorkspaceChangeReview {
         review.pending = [];
         changedUi();
         if (
+          service &&
           !signal.aborted &&
           !(context.lifetimeSignal ?? context.signal).aborted
         ) {
@@ -440,15 +569,41 @@ export class WorkspaceChangeReview {
             } finally {
               clearTimeout(timer);
             }
-          } catch {
+          } catch (error) {
+            if (!signal.aborted) console.warn("Could not drain turn file changes", error);
             incomplete = true;
           }
-        } else incomplete = true;
+        } else if (service) incomplete = true;
+        closing = true;
         try {
-          await stream.return?.();
-        } catch {
+          await stream?.return?.();
+        } catch (error) {
+          if (!signal.aborted) console.warn("Could not close turn file change stream", error);
           incomplete = true;
         }
+        if (snapshot && !signal.aborted) {
+          try {
+            const result = await this.compareWorkspace(
+              snapshot,
+              signal,
+              review.files,
+            );
+            if (result) {
+              review.files = result.files;
+              review.added = review.files.reduce(
+                (sum, file) => sum + file.added, 0,
+              );
+              review.removed = review.files.reduce(
+                (sum, file) => sum + file.removed, 0,
+              );
+              incomplete ||= result.incomplete;
+            }
+          } catch (error) {
+            if (!signal.aborted) console.warn("Could not compare turn workspace", error);
+            incomplete = true;
+          }
+        }
+        this.releaseWorkspace(snapshot);
         if (this.active.get(context.sessionId) === review)
           this.active.delete(context.sessionId);
         changedUi();
@@ -460,7 +615,9 @@ export class WorkspaceChangeReview {
         return this.summary(review);
       },
       dispose: () => {
-        void stream.return?.();
+        closing = true;
+        this.releaseWorkspace(snapshot);
+        void stream?.return?.();
         if (this.active.get(context.sessionId) === review)
           this.active.delete(context.sessionId);
       },

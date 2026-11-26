@@ -103,7 +103,9 @@ export function gitBytes(
   return runGit(cwd, args, signal, true);
 }
 
-export async function repository(context: ToolContext): Promise<string> {
+export async function repository(
+  context: Pick<ToolContext, "workspacePath" | "signal">,
+): Promise<string> {
   if (!context.workspacePath)
     throw new Error("A project workspace is required");
   const workspace = await realpath(context.workspacePath);

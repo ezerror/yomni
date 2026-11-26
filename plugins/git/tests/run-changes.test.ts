@@ -10,7 +10,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ReviewCommands } from "../src/commands/review";
-import type { PluginCommandExecution } from "@yomni/plugin-sdk";
+import type { PluginCommandExecution, ServiceHandle } from "@yomni/plugin-sdk";
 import { WorkspaceChangeReview } from "../src/run-changes";
 
 let root: string, workspace: string, storage: string;
@@ -46,6 +46,55 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 describe("per-turn Git changes", () => {
+  it("captures shell writes from the turn baseline and merges explicit file events", async () => {
+    const changes = new WorkspaceChangeReview(storage);
+    const turn = context();
+    await writeFile(join(workspace, "file.ts"), "before turn\n");
+    await writeFile(join(workspace, "pre-existing.txt"), "leave this alone\n");
+    const snapshot = await changes.captureWorkspace(turn);
+    expect(snapshot).toBeDefined();
+
+    let sendBarrier!: (input: object) => void;
+    const barrier = new Promise<object>((resolve) => { sendBarrier = resolve; });
+    const stream = (async function* () {
+      yield { type: "change", runId: turn.runId, path: "new.txt", before: null, after: "first write\n" };
+      yield { type: "barrier", ...await barrier };
+    })();
+    const closed = Promise.withResolvers<never>();
+    void closed.promise.catch(() => {});
+    const subscription = {
+      [Symbol.asyncIterator]() { return this; },
+      async next() {
+        const event = await stream.next();
+        return event.done ? closed.promise : event;
+      },
+      async return() {
+        closed.reject(new Error("Service channel closed"));
+        return { done: true, value: undefined };
+      },
+    };
+    const service = {
+      subscribe: () => subscription,
+      call: async (_method: string, input: object) => sendBarrier(input),
+    } as unknown as ServiceHandle;
+    const capture = changes.beginEvents(turn, service, () => {}, snapshot);
+    await writeFile(join(workspace, "new.txt"), "first write\nshell appended\n");
+    await writeFile(join(workspace, "file.ts"), "after turn\n");
+    await writeFile(join(workspace, "shell only.txt"), "untracked\n");
+    git("add", "file.ts");
+    git("commit", "-qm", "Commit during the turn");
+    const summary = await capture.finish(turn.signal);
+    expect(summary?.incomplete).toBeUndefined();
+    expect(summary?.files.map(({ path }) => path).sort()).toEqual([
+      "file.ts", "new.txt", "shell only.txt",
+    ]);
+    const saved = await changes.load(turn, turn.runId);
+    expect(saved.files).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: "file.ts", before: "before turn\n", after: "after turn\n" }),
+      expect.objectContaining({ path: "new.txt", status: "added", added: 2 }),
+      expect.objectContaining({ path: "shell only.txt", status: "added", added: 1 }),
+    ]));
+  });
   it("tracks all project files regardless of visualization-like names", async () => {
     const changes = new WorkspaceChangeReview(storage);
     await mkdir(join(workspace, ".yomni/visualizations"), { recursive: true });

@@ -5,7 +5,7 @@ import { AgentTerminalControlResult } from "./agent-terminal-control.js";
 export { AgentTerminalControlResult } from "./agent-terminal-control.js";
 import { AgentExtensionResult } from "./agent-extension-result.js";
 import { AgentBrowserOperationResult } from "./agent-browser-operation.js";
-import { lineDiff } from "./line-diff.js";
+import { lineDiff, unifiedLineDiff } from "./line-diff.js";
 import { useLabel } from "./provider.js";
 import { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
 export { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
@@ -41,7 +41,7 @@ export function AgentDocumentResult({ label, meta, value, preview }: { label: st
   return <section className={`yomni-agent-document${long ? " expandable" : ""}${expanded ? " expanded" : ""}`}><header><span><FileTypeIcon path={label} />{label}</span><span className="yomni-agent-document-actions">{meta && <small>{meta}</small>}<button type="button" aria-label={t("复制", "Copy")} onClick={() => void copy()}>{copied ? <Check size={14} /> : <Copy size={14} />}</button></span></header><div className="yomni-agent-document-body">{expanded ? value : excerpt}</div>{long && <footer><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t("收起", "Collapse") : t("展开", "Expand")}</button></footer>}{error && <small role="status">{t("复制失败，请手动选择文本复制。", "Copy failed. Select the text to copy manually.")}</small>}</section>;
 }
 
-export function AgentDiffResult({ before = "", after, startLine = 1, truncated = false }: { before?: string; after: string; startLine?: number; truncated?: boolean }) {
+export function AgentDiffResult({ before = "", after = "", patch, startLine = 1, truncated = false }: { before?: string; after?: string; patch?: string; startLine?: number; truncated?: boolean }) {
   const container = useRef<HTMLElement>(null);
   const [unified, setUnified] = useState(true);
   useEffect(() => {
@@ -51,7 +51,10 @@ export function AgentDiffResult({ before = "", after, startLine = 1, truncated =
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  const diff = useMemo(() => lineDiff(before, after, startLine), [before, after, startLine]);
+  const diff = useMemo(
+    () => patch === undefined ? lineDiff(before, after, startLine) : unifiedLineDiff(patch),
+    [before, after, startLine, patch],
+  );
   const t = useLabel();
   const unifiedRows = useMemo(() => {
     const result: typeof diff.rows = [], removed: typeof diff.rows = [], added: typeof diff.rows = [];

@@ -5,6 +5,8 @@ export interface AgentFileChangeData {
   path?: string;
   before?: string;
   after?: string;
+  patch?: string;
+  movePath?: string;
   startLine?: number;
   reviewIsExcerpt?: boolean;
   bytes?: number;
@@ -24,7 +26,7 @@ export function AgentFileChange({
   const hasReview = (value.files ?? [value]).some((file) => typeof file.before === "string" && typeof file.after === "string");
   return (
     <section className="yomni-agent-tool-view yomni-filesystem-changes">
-      {!applied && hasReview && (
+      {!applied && value.status !== "running" && value.status !== "interrupted" && hasReview && (
         <small>
           {t(
             "仅预览，尚未修改文件。请检查差异，应用仍需宿主审批。",
@@ -37,14 +39,15 @@ export function AgentFileChange({
           {file.path && (
             <div className="yomni-filesystem-change-path" data-applied={applied}>
               <FileTypeIcon path={file.path} />{" "}
-              {file.path}
+              <span>{file.path}{file.movePath ? ` → ${file.movePath}` : ""}</span>
             </div>
           )}
-          {typeof file.before === "string" &&
-            typeof file.after === "string" && (
+          {(file.patch ||
+            (typeof file.before === "string" && typeof file.after === "string")) && (
               <AgentDiffResult
                 before={file.before}
                 after={file.after}
+                patch={file.patch}
                 startLine={file.startLine}
               />
             )}

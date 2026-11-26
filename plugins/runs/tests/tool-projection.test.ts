@@ -1,6 +1,34 @@
 import { expect, it } from "vitest";
 import type { ModelRequest, ChatMessage, RunEvent } from "../src/domain";
 import { CliToolProjection } from "../src/tool-projection";
+
+it("publishes patch updates under one tool ID and saves the final changes", async () => {
+  const messages: ChatMessage[] = [];
+  const events: RunEvent[] = [];
+  const projection = new CliToolProjection(
+    "session" as never, "run" as never,
+    async (items) => { messages.push(...items); },
+    async (event) => { events.push(event); },
+  );
+  const event = {
+    type: "external-tool" as const,
+    id: "patch",
+    name: "fileChange",
+    executionOrigin: "codex-native" as const,
+    status: "running" as const,
+    order: 4,
+  };
+  const input = { changes: [{ path: "todo.html", kind: { type: "add" }, diff: "draft\n" }] };
+  await projection.accept({ ...event, input: { changes: [] } });
+  await projection.accept({ ...event, input });
+  expect(events.at(-1)).toMatchObject({
+    type: "tool.started", call: { id: "run:patch", input, activityOrder: 4 },
+  });
+  const final = { changes: [{ ...input.changes[0], diff: "final\n" }] };
+  await projection.accept({ ...event, status: "completed", input: final });
+  expect(messages).toHaveLength(2);
+  expect(messages[0]?.toolCalls?.[0]).toMatchObject({ id: "run:patch", input: final });
+});
 it("persists CLI tool evidence without asking Yomni to execute it or clearing the draft", async () => {
   const messages: ChatMessage[] = [];
   const events: RunEvent[] = [];

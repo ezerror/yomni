@@ -92,16 +92,28 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       runChanges: {
         async begin(context) {
           const service = host.services?.fileChanges;
-          if (!service) return undefined;
-          const capture = changes.beginEvents(context, service, () =>
-            host.invalidateUi?.(context.sessionId),
-          );
-          if (!capture) return undefined;
-          return {
-            finish: (signal, commands) =>
-              withCommands(commands, () => capture.finish(signal)),
-            dispose: () => capture.dispose(),
-          };
+          const snapshot = context.command
+            ? await withCommands(context.command, () =>
+                changes.captureWorkspace(context),
+              )
+            : undefined;
+          if (!service && !snapshot) return undefined;
+          try {
+            const capture = changes.beginEvents(
+              context,
+              service,
+              () => host.invalidateUi?.(context.sessionId),
+              snapshot,
+            );
+            return {
+              finish: (signal, commands) =>
+                withCommands(commands, () => capture.finish(signal)),
+              dispose: () => capture.dispose(),
+            };
+          } catch (error) {
+            changes.releaseWorkspace(snapshot);
+            throw error;
+          }
         },
       },
     };

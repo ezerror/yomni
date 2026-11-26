@@ -10,6 +10,9 @@ type ExternalToolEvent = Extract<
   AgentEvent,
   { type: "external-tool" | "external-tool-output" }
 >;
+function patchChanges(input: unknown): unknown {
+  return (input as { changes?: unknown } | undefined)?.changes;
+}
 /** External tool results are evidence, never jobs in Yomni's tool execution/recovery queue. */
 export class CliToolProjection {
   private pending = new Map<string, ToolCall>();
@@ -41,6 +44,7 @@ export class CliToolProjection {
       });
       return;
     }
+    const changes = event.name === "fileChange" ? patchChanges(event.input) : undefined;
     if (!call) {
       call = {
         id: `${this.runId}:${event.id}`,
@@ -60,7 +64,11 @@ export class CliToolProjection {
       });
     } else if (
       event.input !== undefined &&
-      Object.keys(call.input ?? {}).length === 0
+      (Object.keys(call.input ?? {}).length === 0 ||
+        (call.name === "cli.fileChange" &&
+          Array.isArray(changes) &&
+          changes.length > 0 &&
+          JSON.stringify(patchChanges(call.input)) !== JSON.stringify(changes)))
     ) {
       call = { ...call, input: event.input };
       this.pending.set(event.id, call);

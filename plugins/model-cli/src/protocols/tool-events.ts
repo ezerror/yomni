@@ -4,6 +4,18 @@ export function codexTool(
   method: string,
   params: Record<string, any>,
 ): ToolEvent | undefined {
+  if (method === "item/fileChange/patchUpdated") {
+    if (typeof params.itemId !== "string" || !Array.isArray(params.changes))
+      return;
+    return {
+      type: "external-tool",
+      id: params.itemId,
+      name: "fileChange",
+      executionOrigin: "codex-native",
+      input: { changes: params.changes },
+      status: "running",
+    };
+  }
   const item = params.item;
   if (
     !["item/started", "item/completed"].includes(method) ||

@@ -2,6 +2,63 @@ export interface DiffRow {
   left?: { line: number; text: string; changed: boolean };
   right?: { line: number; text: string; changed: boolean };
 }
+
+/** Preserve the two line ranges reported by each unified diff hunk. */
+export function unifiedLineDiff(patch: string) {
+  const rows: DiffRow[] = [];
+  const removedRows: NonNullable<DiffRow["left"]>[] = [];
+  const addedRows: NonNullable<DiffRow["right"]>[] = [];
+  const limit = 200;
+  let left = 0, right = 0, leftRemaining = 0, rightRemaining = 0;
+  let added = 0, removed = 0, truncated = false;
+  function append(row: DiffRow) {
+    if (rows.length < limit) rows.push(row);
+    else truncated = true;
+  }
+  function flush() {
+    for (let i = 0; i < Math.max(removedRows.length, addedRows.length); i++)
+      append({ left: removedRows[i], right: addedRows[i] });
+    removedRows.length = 0;
+    addedRows.length = 0;
+  }
+  for (const line of patch.split(/\r?\n/)) {
+    const header = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
+    if (header) {
+      flush();
+      left = Number(header[1]);
+      leftRemaining = Number(header[2] ?? 1);
+      right = Number(header[3]);
+      rightRemaining = Number(header[4] ?? 1);
+      continue;
+    }
+    const value = line.slice(1);
+    if (line.startsWith("-") && leftRemaining > 0) {
+      removed++;
+      leftRemaining--;
+      if (removedRows.length < limit)
+        removedRows.push({ line: left, text: value, changed: true });
+      else truncated = true;
+      left++;
+    } else if (line.startsWith("+") && rightRemaining > 0) {
+      added++;
+      rightRemaining--;
+      if (addedRows.length < limit)
+        addedRows.push({ line: right, text: value, changed: true });
+      else truncated = true;
+      right++;
+    } else if (line.startsWith(" ") && leftRemaining > 0 && rightRemaining > 0) {
+      flush();
+      leftRemaining--;
+      rightRemaining--;
+      append({
+        left: { line: left++, text: value, changed: false },
+        right: { line: right++, text: value, changed: false },
+      });
+    }
+  }
+  flush();
+  return { rows, added, removed, truncated, newlineChanged: false };
+}
 /** Bounded line LCS: at most 201×201 cells; never quadratic in unbounded file size. */
 export function lineDiff(before: string, after: string, start = 1) {
   const split = (text: string) =>
@@ -58,8 +115,8 @@ export function lineDiff(before: string, after: string, start = 1) {
   }
   return {
     rows,
-    added,
-    removed,
+    added: original.length === 0 ? next.length : added,
+    removed: next.length === 0 ? original.length : removed,
     truncated: original.length > 200 || next.length > 200,
     newlineChanged:
       Boolean(before && after) &&

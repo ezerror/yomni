@@ -1,4 +1,5 @@
 import { ToolExecution } from "@yomni/ui/tool-execution";
+import { AgentFileChange, type AgentFileChangeData } from "@yomni/ui";
 import { AlertCircle } from "@yomni/ui/icons";
 import type {
   ChatMessage,
@@ -16,6 +17,33 @@ import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
 import { displayCodexCommand } from "./commandDisplay";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
+
+function codexFileChanges(input: unknown): AgentFileChangeData[] {
+  const changes = (input as { changes?: unknown } | undefined)?.changes;
+  if (!Array.isArray(changes)) return [];
+  return changes.flatMap((change): AgentFileChangeData[] => {
+    if (typeof change?.path !== "string" || typeof change.diff !== "string")
+      return [];
+    const path = change.path;
+    switch (change.kind?.type) {
+      case "add":
+        return [{ path, before: "", after: change.diff }];
+      case "delete":
+        return [{ path, before: change.diff, after: "" }];
+      case "update":
+        return [{
+          path,
+          patch: change.diff,
+          movePath: typeof change.kind.move_path === "string"
+            ? change.kind.move_path
+            : undefined,
+        }];
+      default:
+        return [{ path }];
+    }
+  });
+}
+
 export function ToolCard({
   call,
   message,
@@ -43,6 +71,7 @@ export function ToolCard({
 }) {
   const presentation = definition?.presentation;
   const nativeCommand = call.name === "cli.commandExecution";
+  const nativeFiles = call.name === "cli.fileChange" ? codexFileChanges(call.input) : [];
   const commandInput = nativeCommand
     ? (call.input as
         | { command?: unknown; displayCommand?: unknown; cwd?: unknown }
@@ -91,6 +120,11 @@ export function ToolCard({
       : undefined;
   const target =
     command?.split(/\r?\n/, 1)[0] ??
+    (nativeFiles.length === 1
+      ? nativeFiles[0]?.path?.split(/[\\/]/).at(-1)
+      : nativeFiles.length > 1
+        ? zh ? `${nativeFiles.length} 个文件` : `${nativeFiles.length} files`
+        : undefined) ??
     streamingPreview?.path ??
     toolTarget(call, message, presentation);
   const consoleOutput = nativeCommand
@@ -112,6 +146,11 @@ export function ToolCard({
         <p>{toolResult(message).preview}</p>
       </div>
     </div>
+  ) : nativeFiles.length > 0 ? (
+    <AgentFileChange
+      value={{ status: state === "done" ? "applied" : state, files: nativeFiles }}
+      locale={zh ? "zh" : "en"}
+    />
   ) : streamingPreview ? (
     <div className="tool-streaming-preview" role="status">
       <strong>{zh ? "正在准备工具调用" : "Preparing tool call"}</strong>
