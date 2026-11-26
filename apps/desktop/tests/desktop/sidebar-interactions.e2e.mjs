@@ -124,6 +124,8 @@ try {
     page.getByRole("menuitem", { name: "删除会话", exact: true }),
   ).toHaveCount(0);
   await page.getByRole("menuitem", { name: "标记为未读", exact: true }).click();
+  await page.locator(".topbar").hover();
+  await page.evaluate(() => document.activeElement?.blur());
   await expect(
     row("消息操作回归").locator(".conversation-unread-marker"),
   ).toBeVisible();
@@ -144,7 +146,8 @@ try {
     const title = element.querySelector(".conversation-row-title");
     return {
       right: row.right - status.right,
-      mask: getComputedStyle(title).maskImage,
+      titleGap: status.left - title.getBoundingClientRect().right,
+      mask: getComputedStyle(title.firstElementChild).maskImage,
       width: parseFloat(
         element.style.getPropertyValue("--sidebar-status-width"),
       ),
@@ -152,11 +155,12 @@ try {
   });
   assert.ok(Math.abs(statusGeometry.right - 5) < 1);
   assert.ok(statusGeometry.width > 0);
-  assert.notEqual(statusGeometry.mask, "none");
+  assert.ok(statusGeometry.titleGap >= 3);
+  assert.equal(statusGeometry.mask, "none");
   await row("消息操作回归").hover();
   await expect(
     row("消息操作回归").locator(".conversation-unread-marker"),
-  ).toHaveCSS("opacity", "0");
+  ).toHaveCSS("visibility", "hidden");
   await page.screenshot({ path: join(artifacts, "unread-hover.png") });
   await openMenu(row("消息操作回归"));
   await page.getByRole("menuitem", { name: "标记为已读", exact: true }).click();

@@ -154,11 +154,12 @@ try {
 
   const longRow = sidebar.locator(".conversation-row").first();
   const longTitle = longRow.locator(".conversation-row-title");
-  const longText = longRow.locator(".conversation-title-text");
+  const longText = longRow.locator(".yomni-sidebar-overflow-text");
+  const longClip = longRow.locator(".yomni-sidebar-overflow-clip");
   await page.locator(".topbar").hover();
-  await expect(longTitle).toHaveAttribute("data-overflow", "true");
+  await expect(longTitle).toHaveAttribute("data-overflow", "");
   assert.notEqual(
-    await longTitle.evaluate((node) => getComputedStyle(node).maskImage),
+    await longClip.evaluate((node) => getComputedStyle(node).maskImage),
     "none",
   );
   await expect(longRow.locator(".conversation")).toHaveCSS(
@@ -167,19 +168,20 @@ try {
   );
   const fullWidth = await longTitle.boundingBox();
   await longRow.hover();
-  assert.deepEqual(
-    await longTitle.boundingBox(),
-    fullWidth,
-    "hover tools do not reserve title width",
+  assert.ok(
+    (await longTitle.boundingBox()).width < fullWidth.width,
+    "the title reserves room for the visible hover tools",
   );
-  await expect(longText).toHaveCSS("animation-name", "sidebar-title-scroll");
+  await expect(longText).toHaveCSS(
+    "animation-name",
+    "yomni-sidebar-title-scroll",
+  );
 
   const endTranslation = await longText.evaluate(async (node) => {
     const animation = node.getAnimations()[0];
     if (!animation) throw new Error("missing title animation");
     animation.pause();
-    animation.currentTime =
-      Number(animation.effect.getComputedTiming().duration) * 0.9;
+    animation.currentTime = animation.effect.getComputedTiming().endTime;
     await new Promise(requestAnimationFrame);
     return new DOMMatrixReadOnly(getComputedStyle(node).transform).m41;
   });

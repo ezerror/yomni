@@ -1,5 +1,6 @@
 import { AppearanceIcon } from "@yomni/ui/icon-appearance";
 import { Tooltip } from "@yomni/ui/tooltip";
+import { SidebarOverflowTitle } from "@yomni/ui";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { relocateProject } from "../../app/project-actions";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
@@ -175,7 +176,7 @@ export function ProjectRow({
         />
       )}
       <Menu
-        className={`project-row ${active ? "active" : ""}`}
+        className={`project-row yomni-sidebar-title-row ${active ? "active" : ""}`}
         items={items}
         label={t("project.actions")}
         onOpenChange={(open) => {
@@ -213,7 +214,7 @@ export function ProjectRow({
               )
             }
           />
-          <span>{project.name}</span>
+          <SidebarOverflowTitle>{project.name}</SidebarOverflowTitle>
         </button>
         {unread && (
           <SidebarRowStatus>

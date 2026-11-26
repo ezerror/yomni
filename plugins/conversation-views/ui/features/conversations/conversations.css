@@ -232,13 +232,6 @@
   align-items: stretch;
   gap: 3px;
 }
-.conversation-row-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .conversation-row-meta {
   display: flex;
   align-items: center;

@@ -150,11 +150,6 @@
   flex-shrink: 0;
   color: var(--yomni-accent);
 }
-.project-select span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 .project-picker p {
   color: light-dark(#b42318, #e69089);
   font-size: 12px;

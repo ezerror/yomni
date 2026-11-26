@@ -326,7 +326,7 @@
   height: var(--yomni-sidebar-row-height, 30px);
   min-height: var(--yomni-sidebar-row-height, 30px);
   box-sizing: border-box;
-  padding: 5px 30px 5px 8px;
+  padding: 5px 8px;
   font-family: var(--font-ui-family);
   line-height: 20px;
   gap: 7px;
@@ -374,7 +374,6 @@
 }
 .app-sidebar .project-row {
   min-height: var(--yomni-sidebar-row-height, 30px);
-  padding-right: 32px;
   margin: 0;
   border-radius: var(--yomni-sidebar-row-radius, 12.5px);
 }
@@ -397,16 +396,6 @@
 }
 .app-sidebar .project-select > svg:first-child {
   width: 11px;
-}
-.app-sidebar .project-row > .yomni-menu-trigger,
-.app-sidebar .project-new {
-  opacity: 0;
-}
-.app-sidebar .project-row:hover > .yomni-menu-trigger,
-.app-sidebar .project-row:has(:focus-visible) > .yomni-menu-trigger,
-.app-sidebar .project-row:hover .project-new,
-.app-sidebar .project-row:has(:focus-visible) .project-new {
-  opacity: 1;
 }
 .app-sidebar .project-new {
   display: grid;
@@ -451,8 +440,6 @@
   font-size: 12px;
 }
 @media (pointer: coarse) {
-  .app-sidebar .project-row > .yomni-menu-trigger,
-  .app-sidebar .project-new,
   .app-sidebar .conversation-list-heading > .yomni-menu-trigger {
     opacity: 1;
   }
@@ -506,35 +493,18 @@
   .yomni-menu-trigger {
   opacity: 1;
 }
-.app-sidebar .project-row {
-  padding-right: 56px;
+.app-sidebar :is(.project-row, .conversation-row) {
   position: relative;
 }
 .app-sidebar .project-new {
   position: absolute;
-  right: 5px;
-  top: 4px;
   border: 0;
   background: transparent;
   border-radius: 5px;
   cursor: pointer;
 }
-.app-sidebar .project-row > .yomni-menu-trigger {
-  right: 29px;
-}
-.app-sidebar .conversation-row {
-  position: relative;
-}
-.app-sidebar .conversation {
-  padding-right: 56px;
-}
-.app-sidebar .conversation-row > .yomni-menu-trigger {
-  right: 29px;
-}
 .app-sidebar .conversation-pin {
   position: absolute;
-  right: 5px;
-  top: 4px;
   display: grid;
   place-items: center;
   width: 24px;
@@ -544,12 +514,7 @@
   padding: 0;
   background: transparent;
   color: var(--yomni-muted);
-  opacity: 0;
   cursor: pointer;
-}
-.app-sidebar .conversation-row:hover .conversation-pin,
-.app-sidebar .conversation-row:has(:focus-visible) .conversation-pin {
-  opacity: 1;
 }
 .app-sidebar .conversation-pin:hover,
 .app-sidebar .project-new:hover {
@@ -565,7 +530,6 @@
   color: var(--yomni-ink);
 }
 @media (pointer: coarse) {
-  .app-sidebar .conversation-pin,
   .app-sidebar .project-group-menu > .yomni-menu-trigger {
     opacity: 1;
   }
@@ -622,10 +586,6 @@
 .app-sidebar .conversation-list-heading > .yomni-menu-trigger {
   right: 5px;
 }
-.app-sidebar .project-row > .yomni-menu-trigger,
-.app-sidebar .conversation-row > .yomni-menu-trigger {
-  right: 33px;
-}
 .app-sidebar .project-new,
 .app-sidebar .conversation-pin {
   top: 50%;
@@ -634,11 +594,7 @@
 
 /* Pointer focus must not keep row actions visible after the mouse leaves. */
 .app-sidebar .project-picker .yomni-animated-sidebar-group-actions,
-.app-sidebar .conversation-list-heading > .yomni-menu-trigger,
-.app-sidebar .project-row > .yomni-menu-trigger,
-.app-sidebar .project-new,
-.app-sidebar .conversation-row > .yomni-menu-trigger,
-.app-sidebar .conversation-pin {
+.app-sidebar .conversation-list-heading > .yomni-menu-trigger {
   opacity: 0;
 }
 .app-sidebar
@@ -650,15 +606,7 @@
 .app-sidebar .conversation-list-heading:hover > .yomni-menu-trigger,
 .app-sidebar
   .conversation-list-heading:has(:focus-visible)
-  > .yomni-menu-trigger,
-.app-sidebar .project-row:hover > .yomni-menu-trigger,
-.app-sidebar .project-row:has(:focus-visible) > .yomni-menu-trigger,
-.app-sidebar .project-row:hover .project-new,
-.app-sidebar .project-row:has(:focus-visible) .project-new,
-.app-sidebar .conversation-row:hover > .yomni-menu-trigger,
-.app-sidebar .conversation-row:has(:focus-visible) > .yomni-menu-trigger,
-.app-sidebar .conversation-row:hover .conversation-pin,
-.app-sidebar .conversation-row:has(:focus-visible) .conversation-pin {
+  > .yomni-menu-trigger {
   opacity: 1;
 }
 
@@ -709,73 +657,6 @@
 .app-sidebar .conversation-row.active:hover,
 .app-sidebar .conversation-row.selected:hover {
   --conversation-row-surface: var(--conversation-selected-surface);
-}
-
-.app-sidebar .conversation-row > .conversation {
-  padding-right: 8px;
-}
-.app-sidebar .conversation-row-title {
-  display: block;
-  overflow: hidden;
-  text-overflow: clip;
-}
-.app-sidebar .conversation-row-title[data-overflow="true"] {
-  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-}
-.app-sidebar .conversation-row .conversation-title-text {
-  display: inline-block;
-  width: max-content;
-  max-width: none;
-  overflow: visible;
-  text-overflow: clip;
-}
-/* Avoid switching short labels into masked/grayscale text rendering on hover. */
-.app-sidebar
-  .conversation-row:hover
-  .conversation-row-title[data-scrollable="true"],
-.app-sidebar
-  .conversation-row:has(:focus-visible)
-  .conversation-row-title[data-scrollable="true"] {
-  mask-image: linear-gradient(
-    to right,
-    #000 calc(100% - 76px),
-    transparent calc(100% - 52px)
-  );
-}
-.app-sidebar
-  .conversation-row:hover
-  .conversation-row-title[data-scrollable="true"]
-  .conversation-title-text,
-.app-sidebar
-  .conversation-row:has(:focus-visible)
-  .conversation-row-title[data-scrollable="true"]
-  .conversation-title-text {
-  animation: sidebar-title-scroll var(--title-duration) linear infinite
-    alternate;
-}
-.app-sidebar .conversation-row:hover > .yomni-menu-trigger,
-.app-sidebar .conversation-row:hover .conversation-pin,
-.app-sidebar .conversation-row:has(:focus-visible) > .yomni-menu-trigger,
-.app-sidebar .conversation-row:has(:focus-visible) .conversation-pin {
-  background: var(
-    --conversation-row-surface,
-    var(--conversation-hover-surface)
-  );
-}
-@keyframes sidebar-title-scroll {
-  0%,
-  15% {
-    transform: translateX(0);
-  }
-  85%,
-  100% {
-    transform: translateX(var(--title-travel));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .app-sidebar .conversation-row .conversation-title-text {
-    animation: none !important;
-  }
 }
 
 .app-sidebar .conversation-row > .yomni-menu-trigger,
@@ -948,14 +829,6 @@
   top: 12px;
   pointer-events: none;
 }
-.app-sidebar .conversation-row:hover .conversation-unread-marker,
-.app-sidebar .conversation-row:has(:focus-visible) .conversation-unread-marker,
-.app-sidebar .project-row:hover .project-unread-marker,
-.app-sidebar .project-row:has(:focus-visible) .project-unread-marker,
-.app-sidebar .conversation-row:hover .conversation-activity,
-.app-sidebar .conversation-row:has(:focus-visible) .conversation-activity {
-  opacity: 0;
-}
 .activity-bar button {
   position: relative;
 }
@@ -1030,10 +903,89 @@
   height: 16px;
 }
 
-/* Reserve the same trailing edge for status indicators and hover actions. */
+/* The title viewport ends before the controls currently shown on the row. */
+.app-sidebar .yomni-sidebar-title-row {
+  --sidebar-row-control-size: 24px;
+  --sidebar-row-control-gap: 4px;
+  --sidebar-row-control-inset: 5px;
+  --sidebar-row-quick-action-offset: 0px;
+  --sidebar-row-visible-status: var(--sidebar-status-width, 0px);
+  --sidebar-row-visible-actions: 0px;
+}
+.app-sidebar
+  .yomni-sidebar-title-row:has(> :is(.project-new, .conversation-pin)) {
+  --sidebar-row-quick-action-offset: calc(
+    var(--sidebar-row-control-size) + var(--sidebar-row-control-gap)
+  );
+}
+.app-sidebar
+  .yomni-sidebar-title-row:has(
+    > .conversation-pin[data-project-pinned="true"]
+  ) {
+  --sidebar-row-visible-actions: calc(
+    var(--sidebar-row-control-inset) + var(--sidebar-row-control-size)
+  );
+}
+.app-sidebar
+  .yomni-sidebar-title-row:is(
+    :hover,
+    :has(:focus-visible),
+    :has(> .yomni-menu-trigger[aria-expanded="true"])
+  ) {
+  --sidebar-row-visible-actions: calc(
+    var(--sidebar-row-control-inset) + var(--sidebar-row-control-size) +
+      var(--sidebar-row-quick-action-offset)
+  );
+}
+.app-sidebar
+  .yomni-sidebar-title-row:is(
+    :hover,
+    :has(:focus-visible),
+    :has(> .yomni-menu-trigger[aria-expanded="true"])
+  ):not(:has(.conversation-background)) {
+  --sidebar-row-visible-status: 0px;
+}
+.app-sidebar .yomni-sidebar-title-row > :is(.project-select, .conversation) {
+  padding-inline-end: max(
+    8px,
+    calc(
+      var(--sidebar-row-visible-status) + var(--sidebar-row-visible-actions) +
+        var(--sidebar-row-control-gap)
+    )
+  );
+}
+.app-sidebar
+  .yomni-sidebar-title-row
+  > :is(.project-new, .conversation-pin, .yomni-menu-trigger) {
+  right: auto;
+  inset-inline-end: calc(
+    var(--sidebar-row-control-inset) + var(--sidebar-row-visible-status)
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+.app-sidebar .yomni-sidebar-title-row > .yomni-menu-trigger {
+  inset-inline-end: calc(
+    var(--sidebar-row-control-inset) + var(--sidebar-row-visible-status) +
+      var(--sidebar-row-quick-action-offset)
+  );
+}
+.app-sidebar
+  .yomni-sidebar-title-row:is(
+    :hover,
+    :has(:focus-visible),
+    :has(> .yomni-menu-trigger[aria-expanded="true"])
+  )
+  > :is(.project-new, .conversation-pin, .yomni-menu-trigger),
+.app-sidebar
+  .yomni-sidebar-title-row
+  > .conversation-pin[data-project-pinned="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}
 .app-sidebar .sidebar-row-status {
   position: absolute;
-  right: 5px;
+  inset-inline-end: var(--sidebar-row-control-inset, 5px);
   top: 0;
   bottom: 0;
   display: flex;
@@ -1060,98 +1012,26 @@
   margin: 0;
 }
 .app-sidebar
-  .conversation-row:has(> .sidebar-row-status)
-  .conversation-row-title,
-.app-sidebar .project-select > span {
-  mask-image: linear-gradient(
-    to right,
-    #000 calc(100% - var(--sidebar-status-width, 0px) - 16px),
-    transparent calc(100% - var(--sidebar-status-width, 0px))
-  );
-}
-.app-sidebar .project-select > span {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: clip;
-}
-.app-sidebar
-  .conversation-row:hover
-  .conversation-row-title[data-scrollable="true"],
-.app-sidebar
-  .conversation-row:has(:focus-visible)
-  .conversation-row-title[data-scrollable="true"],
-.app-sidebar .project-row:hover .project-select > span,
-.app-sidebar .project-row:has(:focus-visible) .project-select > span {
-  mask-image: linear-gradient(
-    to right,
-    #000 calc(100% - 68px),
-    transparent calc(100% - 52px)
-  );
-}
-.app-sidebar .conversation-row:hover > .sidebar-row-status,
-.app-sidebar .conversation-row:has(:focus-visible) > .sidebar-row-status,
-.app-sidebar .project-row:hover > .sidebar-row-status,
-.app-sidebar .project-row:has(:focus-visible) > .sidebar-row-status {
+  .yomni-sidebar-title-row:is(
+    :hover,
+    :has(:focus-visible),
+    :has(> .yomni-menu-trigger[aria-expanded="true"])
+  ):not(:has(.conversation-background))
+  > .sidebar-row-status {
   visibility: hidden;
   pointer-events: none;
 }
 
 /* Background task details remain clickable alongside row actions. */
 .app-sidebar
-  .conversation-row:has(.conversation-background)
-  > .sidebar-row-status {
-  visibility: visible;
-  pointer-events: auto;
-}
-.app-sidebar
-  .conversation-row:is(:hover, :has(:focus-visible)):has(
-    .conversation-background
-  )
-  .sidebar-status-unread,
-.app-sidebar
-  .conversation-row:is(:hover, :has(:focus-visible)):has(
-    .conversation-background
-  )
-  .conversation-activity {
-  display: none;
-}
-.app-sidebar .conversation-row:has(.conversation-background) .conversation-pin {
-  right: calc(var(--sidebar-status-width, 0px) + 5px);
-}
-.app-sidebar
-  .conversation-row:has(.conversation-background)
-  > .yomni-menu-trigger {
-  right: calc(var(--sidebar-status-width, 0px) + 33px);
-}
-.app-sidebar
-  .conversation-row:has(.conversation-background):is(
+  .yomni-sidebar-title-row:is(
     :hover,
-    :has(:focus-visible)
-  )
-  .conversation-row-title[data-scrollable="true"] {
-  mask-image: linear-gradient(
-    to right,
-    #000 calc(100% - var(--sidebar-status-width, 0px) - 68px),
-    transparent calc(100% - var(--sidebar-status-width, 0px) - 52px)
-  );
-}
-
-.app-sidebar .conversation-pin[data-project-pinned="true"] {
-  opacity: 1;
-}
-.app-sidebar
-  .conversation-row:has(.sidebar-row-status)
-  .conversation-pin[data-project-pinned="true"] {
-  right: calc(var(--sidebar-status-width, 0px) + 5px);
-}
-.app-sidebar
-  .conversation-row:has(.conversation-pin[data-project-pinned="true"]):has(
-    .sidebar-row-status
-  )
-  > .yomni-menu-trigger {
-  right: calc(var(--sidebar-status-width, 0px) + 33px);
+    :has(:focus-visible),
+    :has(> .yomni-menu-trigger[aria-expanded="true"])
+  ):has(.conversation-background)
+  .sidebar-row-status
+  > :is(.sidebar-status-unread, .conversation-activity) {
+  display: none;
 }
 
 /* Measured from Codex's painted text leaves, rather than its 13px wrappers. */

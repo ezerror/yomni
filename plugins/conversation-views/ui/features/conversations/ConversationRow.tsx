@@ -16,10 +16,13 @@ import {
   MessageSquare,
 } from "@yomni/ui/icons";
 import type { MenuItem } from "@yomni/ui/menu";
-import { SidebarConversationRow, Tooltip } from "@yomni/ui";
+import {
+  SidebarConversationRow,
+  SidebarOverflowTitle,
+  Tooltip,
+} from "@yomni/ui";
 import { useTranslation } from "react-i18next";
 
-import { ConversationTitle } from "./ConversationTitle";
 import { InlineConversationTitle } from "./InlineConversationTitle";
 import { BackgroundTasks } from "./BackgroundTasks";
 import type { TaskSnapshot } from "@yomni/contracts";
@@ -129,7 +132,9 @@ export function ConversationRow({
               <span
                 className={`conversation-row-content${activity ? " has-activity" : ""}`}
               >
-                <ConversationTitle title={item.title} />
+                <SidebarOverflowTitle className="conversation-row-title">
+                  {item.title}
+                </SidebarOverflowTitle>
                 {(activity || projectLabel || item.delegationSource) && (
                   <span className="conversation-row-meta">
                     {activity && (
@@ -188,7 +193,7 @@ export function ConversationRow({
     });
   return (
     <SidebarConversationRow
-      className={className}
+      className={`${className} yomni-sidebar-title-row`}
       actionsLabel={t("conversations.actions", { title: item.title })}
       onOpenChange={setMenuOpen}
       items={batchItems ?? menuItems}
