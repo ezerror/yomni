@@ -1521,6 +1521,15 @@
           "presentation": "composer.environment"
         },
         {
+          "id": "yomni.app-conversations.composer-edge",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "conversation.before-composer"
+        },
+        {
           "id": "yomni.app-conversations.window-overlays",
           "version": 1,
           "kind": {

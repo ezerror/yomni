@@ -9,7 +9,7 @@ import type {
   ApplicationLayoutRegions,
   WorkspaceModes,
 } from "@yomni/contracts/application-ui";
-import { PluginWorkbench } from "@yomni/ui-runtime";
+import { PluginComposerEdgeSlot, PluginWorkbench } from "@yomni/ui-runtime";
 import { useMountedUiSlot, useUiSlotDirectory } from "@yomni/ui-runtime";
 import type { PluginUiActions } from "@yomni/ui-runtime";
 import { runApi } from "./run-api";
@@ -1791,6 +1791,7 @@ function ProjectApp({
             <div className="workbench-chat">
               <StreamingChatWorkspace
                 accountKey={accountKey}
+                composerEdge={<PluginComposerEdgeSlot />}
                 conversationPending={
                   routingBusy ||
                   projectBusy ||

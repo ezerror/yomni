@@ -27,6 +27,25 @@
 .plugin-before-composer-floating-item {
   min-width: 0;
 }
+.plugin-composer-edge {
+  position: relative;
+  z-index: 2;
+  block-size: 0;
+  pointer-events: none;
+}
+.plugin-composer-edge-items {
+  position: absolute;
+  inset-inline: 12px;
+  inset-block-end: -1px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: end;
+  gap: 8px;
+  pointer-events: none;
+}
+.plugin-composer-edge-items > * {
+  min-inline-size: 0;
+}
 .plugin-composer-accessories {
   position: absolute;
   left: calc(100% + 12px);

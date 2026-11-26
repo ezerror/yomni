@@ -121,6 +121,7 @@ interface Props {
     | NativeConversationPresentation<React.ReactNode>
     | undefined;
   readonly accountKey?: string;
+  readonly composerEdge?: React.ReactNode;
   readonly conversationPending?: boolean | undefined;
   readonly projectName?: string | undefined;
   readonly attentionTarget?: { sessionId: string; key: number } | undefined;
@@ -176,6 +177,7 @@ interface Props {
 
 export function ChatWorkspace({
   accountKey = "",
+  composerEdge,
   presentation = {},
   conversationPending = false,
   projectName,
@@ -2890,6 +2892,9 @@ export function ChatWorkspace({
                 />
               </>
             )}
+            {!activeComposerDraft &&
+              (!immersive || !composerCollapsed) &&
+              composerEdge}
             {(showComposerContextBar || environmentSessionId) && (
               <div className="composer-project-bar">
                 {showComposerContextBar && (

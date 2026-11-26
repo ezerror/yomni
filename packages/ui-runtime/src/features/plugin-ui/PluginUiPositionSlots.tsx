@@ -4,6 +4,21 @@ import "./plugin-slots.css";
 import { SettingsExtensionItems } from "@yomni/ui/settings";
 import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
 import { PluginDocument } from "./PluginDocument";
+import { ComposerContribution } from "./ComposerContribution";
+
+export function PluginComposerEdgeSlot() {
+  const items = useMountedUiSlot("yomni.app-conversations.composer-edge");
+  if (!items.length) return null;
+  return (
+    <div className="plugin-composer-edge">
+      <div className="plugin-composer-edge-items">
+        {items.map((item) => (
+          <ComposerContribution key={item.id} item={item} />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function PluginSettingsItemSlot({
   section,
