@@ -210,6 +210,13 @@ export const en: Record<keyof typeof zhCN, string> = {
   "conversation.deleteTurnWarning":
     "Permanently delete all {{count}} messages in this user turn, including its replies. Later turns remain. This does not undo tool actions or erase plugin memory or run logs. This cannot be undone.",
   "conversation.bookmarks": "Message bookmarks",
+  "conversation.findInChat": "Find in chat",
+  "conversation.findPrevious": "Previous match",
+  "conversation.findNext": "Next match",
+  "conversation.findClose": "Close find",
+  "conversation.findNoResults": "No matches",
+  "conversation.findSearching": "Searching…",
+  "conversation.findUnavailable": "Search unavailable",
   "conversation.noBookmarks":
     "No bookmarks yet. Add one from a message's actions.",
   "conversation.bookmarkUser": "You",

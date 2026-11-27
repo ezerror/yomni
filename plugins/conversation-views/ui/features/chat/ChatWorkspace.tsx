@@ -47,6 +47,11 @@ import {
 } from "./conversation-reading-position";
 import { revealConversationSource } from "./conversation-source-target";
 import {
+  ConversationFindBar,
+  type ConversationFindTarget,
+} from "./ConversationFindBar";
+import { CapsuleButton } from "@yomni/ui/capsule-toolbar";
+import {
   ActionBarLayoutProvider,
   ChatComposerDock,
   ChatMessageList,
@@ -95,6 +100,7 @@ import {
   Clock,
   GitBranch,
   FileText,
+  Search,
   Plus,
   X,
   Target,
@@ -1198,6 +1204,42 @@ export function ChatWorkspace({
       ? [...visibleMessages, submission.message]
       : visibleMessages;
   }, [visibleMessages, submission, conversation?.id]);
+  const [findSession, setFindSession] = useState<string>();
+  const [findMatch, setFindMatch] = useState<ConversationFindTarget>();
+  const findInput = useRef<HTMLInputElement>(null);
+  const canFind =
+    !!conversation?.id &&
+    !conversationPending &&
+    !workbenchView &&
+    !activeConversationView &&
+    !stageActive &&
+    !immersive &&
+    !taskSource;
+  const findOpen = canFind && findSession === conversation?.id;
+  const activeFindMatch = findOpen ? findMatch : undefined;
+  const showFind = () => {
+    if (!canFind) return;
+    if (findOpen) {
+      findInput.current?.focus();
+      findInput.current?.select();
+    } else setFindSession(conversation?.id);
+  };
+  const closeFind = () => {
+    setFindSession(undefined);
+    setFindMatch(undefined);
+    messagesRef.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    setFindSession(undefined);
+    setFindMatch(undefined);
+  }, [conversation?.id, sourceTarget?.key]);
+  useEffect(() => {
+    const viewport = messagesRef.current;
+    if (!activeFindMatch || !viewport) return;
+    readingHistory.current = true;
+    stickToBottom.current = false;
+    return revealConversationSource(viewport, { ...activeFindMatch, focus: false });
+  }, [activeFindMatch]);
   useEffect(() => {
     setSubmission(undefined);
   }, [projectId, draftGeneration]);
@@ -2168,6 +2210,24 @@ export function ChatWorkspace({
   return (
     <section
       ref={detailLayout.ref}
+      onKeyDown={(event) => {
+        const target = event.target;
+        if (
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          event.altKey ||
+          event.shiftKey ||
+          !(event.ctrlKey || event.metaKey) ||
+          event.key.toLowerCase() !== "f" ||
+          !canFind ||
+          !(target instanceof Element) ||
+          target.closest(".workspace") !== event.currentTarget ||
+          target.closest('[role="dialog"], [role="menu"]')
+        )
+          return;
+        event.preventDefault();
+        showFind();
+      }}
       aria-busy={conversationPending || undefined}
       data-native-detail-narrow={
         workbenchView ? detailLayout.narrow : undefined
@@ -2299,6 +2359,16 @@ export function ChatWorkspace({
           <>
             {!workbenchView && presentation.headerActions}
             {conversationViewSwitch}
+            {canFind && (
+              <CapsuleButton
+                title={t("conversation.findInChat")}
+                aria-expanded={findOpen}
+                aria-keyshortcuts="Control+F Meta+F"
+                onClick={showFind}
+              >
+                <Search size={15} />
+              </CapsuleButton>
+            )}
             {workbenchView?.conversationView?.sessionMountAction &&
               modelKey &&
               workbenchBinding && (
@@ -2469,6 +2539,15 @@ export function ChatWorkspace({
           </>
         }
       />
+      {findOpen && (
+        <ConversationFindBar
+          messages={visibleMessages}
+          running={running}
+          input={findInput}
+          onMatch={setFindMatch}
+          onClose={closeFind}
+        />
+      )}
       {embedded && stageDescriptor && (
         <aside
           ref={stageHome}
@@ -2732,7 +2811,7 @@ export function ChatWorkspace({
                         ? sourceTarget?.messageId
                         : undefined)
                     }
-                    readingMessageId={readingPosition?.messageId}
+                    readingMessageId={activeFindMatch?.messageId ?? readingPosition?.messageId}
                     runMetrics={
                       scopedDetail && !scopedDetail.latest
                         ? undefined

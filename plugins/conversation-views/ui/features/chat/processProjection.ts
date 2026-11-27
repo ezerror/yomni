@@ -89,6 +89,12 @@ export function isLiveFinalAnswer(message?: ChatMessage): boolean {
   );
 }
 
+export function finalProcessAnswer(last: ChatMessage | undefined, running: boolean) {
+  return !running && last && !last.toolCalls?.length && last.phase !== "commentary"
+    ? last
+    : undefined;
+}
+
 /** Display-only projection. Never rewrites the stored or provider-facing history. */
 export function projectProcess(
   messages: readonly ChatMessage[],
@@ -96,10 +102,7 @@ export function projectProcess(
 ) {
   const assistants = messages.filter((m) => m.role === "assistant");
   const last = assistants.at(-1);
-  const final =
-    !running && last && !last.toolCalls?.length && last.phase !== "commentary"
-      ? last
-      : undefined;
+  const final = finalProcessAnswer(last, running);
   const items: ProcessItem[] = [];
   const seenCallIds = new Set<string>();
   const ordered = new Map<string, ChatMessage[]>();

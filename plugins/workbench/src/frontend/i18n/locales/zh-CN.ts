@@ -200,6 +200,13 @@ export const zhCN = {
   "conversation.deleteTurnWarning":
     "将永久删除所在轮次的 {{count}} 条消息（用户问题及其回复），保留后续对话。这不会撤销工具已执行的操作，也不会清除插件记忆或运行日志。此操作不可撤销。",
   "conversation.bookmarks": "消息书签",
+  "conversation.findInChat": "在对话中查找",
+  "conversation.findPrevious": "上一处匹配",
+  "conversation.findNext": "下一处匹配",
+  "conversation.findClose": "关闭查找",
+  "conversation.findNoResults": "没有匹配",
+  "conversation.findSearching": "正在查找…",
+  "conversation.findUnavailable": "暂时无法查找",
   "conversation.noBookmarks": "还没有收藏消息，可在消息操作中添加。",
   "conversation.bookmarkUser": "我",
   "conversation.bookmarkAssistant": "助手",

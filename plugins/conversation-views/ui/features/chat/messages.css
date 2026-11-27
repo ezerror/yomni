@@ -14,6 +14,46 @@
   background-color: color-mix(in srgb, var(--yomni-ink) 26%, var(--yomni-page));
   color: var(--yomni-ink);
 }
+.conversation-find-bar {
+  position: absolute;
+  inset-block-start: calc(var(--workspace-header-height, 52px) + 6px);
+  inset-inline-end: 14px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: min(336px, calc(100% - 28px));
+  padding: 3px 5px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 12px;
+  background: var(--yomni-card);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 10%);
+}
+.conversation-find-bar .yomni-field {
+  min-width: 0;
+  flex: 1;
+}
+.conversation-find-bar .yomni-input-shell {
+  min-height: 26px;
+  border: 0;
+  background: transparent;
+}
+.yomni-scope .conversation-find-bar .yomni-input-shell > .yomni-input.yomni-control-input {
+  min-height: 26px;
+  padding: 0 5px;
+  border: 0;
+  background: transparent;
+}
+.conversation-find-bar .yomni-input::-webkit-search-cancel-button {
+  display: none;
+}
+.conversation-find-count {
+  padding-inline: 4px;
+  color: var(--yomni-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .conversation-scroller .standard-conversation {
   width: min(
     var(--conversation-width),
