@@ -10,6 +10,14 @@ export default function CommandMenuPreview() {
       { id: "new", label: en ? "New conversation" : "新对话", group: en ? "Actions" : "操作", kind: "action", keywords: ["new", "chat"], shortcut: "Ctrl+N" },
       { id: "settings", label: en ? "Settings" : "设置", group: en ? "Go to" : "导航", kind: "navigation", keywords: ["preferences"] },
       { id: "plugins", label: en ? "Plugins" : "插件", group: en ? "Go to" : "导航", kind: "navigation", keywords: ["extensions"] },
+      {
+        id: "transcript",
+        label: en ? "Verify the full command output in the Todo project and confirm the results" : "在 Todo 项目中验证完整的命令输出，并确认每一轮的运行结果",
+        description: en ? "Todo project" : "Todo 项目",
+        excerpt: `…${"0123456789".repeat(6)} [Line_2250] ${"abc123".repeat(16)}…`,
+        group: en ? "Conversations" : "对话",
+        kind: "conversation",
+      },
     ]} onSelect={item => setLast(item.label)} />
   </div>;
 }

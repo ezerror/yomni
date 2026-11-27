@@ -201,14 +201,11 @@ export function CommandPalette({
           : zh
             ? "最近对话"
             : "Recent conversations",
-        description: [
+        description:
           (item.projectId ? projectLabels[item.projectId] : undefined) ??
-            (zh ? "独立对话" : "Independent"),
-          item.matchedContent,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        keywords: item.matchedContent ? [item.matchedContent] : [],
+          (zh ? "独立对话" : "Independent"),
+        excerpt: item.matchedContent,
+        keywords: item.matchedText ? [item.matchedText] : [],
         kind: "conversation" as const,
         icon: <MessageSquare size={16} />,
       })),

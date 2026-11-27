@@ -10,6 +10,8 @@ export interface CommandMenuItem {
   label: string;
   group?: string;
   description?: string;
+  /** A matching excerpt from the item's content, displayed below its label. */
+  excerpt?: string;
   keywords?: readonly string[];
   shortcut?: string;
   icon?: ReactNode;
@@ -43,9 +45,20 @@ export function filterCommandMenuItems(items: readonly CommandMenuItem[], query:
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [...items];
   return items.filter(item => {
-    const haystack = [item.label, item.group ?? "", item.description ?? "", item.id, ...(item.keywords ?? [])].join(" ").toLocaleLowerCase();
+    const haystack = [item.label, item.group ?? "", item.description ?? "", item.excerpt ?? "", item.id, ...(item.keywords ?? [])].join(" ").toLocaleLowerCase();
     return words.every(word => haystack.includes(word));
   });
+}
+
+function CommandMenuExcerpt({ text, query }: { text: string; query: string }) {
+  const term = query.trim().replace(/\s+/g, " ");
+  const match = term && new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "iu").exec(text);
+  if (!match) return <span className="yomni-command-menu-excerpt">{text}</span>;
+
+  const leading = Array.from(text.slice(0, match.index));
+  const before = leading.length > 12 ? `…${leading.slice(-12).join("")}` : leading.join("");
+  const after = text.slice(match.index + match[0].length);
+  return <span className="yomni-command-menu-excerpt">{before}<mark>{match[0]}</mark>{after}</span>;
 }
 
 export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabsLabel = "Command categories", tabsHintLabel = "Tabs", suggestionsLabel = "Recent", placeholder = "Search commands…", emptyLabel = "No matching commands", selectLabel = "Select", closeLabel = "Close", className, onClose, onQueryChange, filterItems = true }: CommandMenuProps) {
@@ -124,7 +137,10 @@ export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabs
           const index = rows.indexOf(item);
           return <div key={item.id} id={`${listId}-${index}`} data-command-id={item.id} role="option" aria-selected={item.id === active?.id} aria-disabled={item.disabled || undefined} className="yomni-command-menu-item" onMouseEnter={() => { if (!item.disabled) setActiveId(item.id); }} onClick={() => { void choose(item); }}>
             {item.icon && <span className="yomni-command-menu-icon">{item.icon}</span>}
-            <span className="yomni-command-menu-copy"><span>{item.label}</span>{item.description && <small>{item.description}</small>}</span>
+            <span className="yomni-command-menu-copy" data-has-excerpt={item.excerpt ? "" : undefined}>
+              <span className="yomni-command-menu-title-row"><span>{item.label}</span>{item.description && <small>{item.description}</small>}</span>
+              {item.excerpt && <CommandMenuExcerpt text={item.excerpt} query={query} />}
+            </span>
             {item.shortcut && <kbd>{item.shortcut}</kbd>}
           </div>;
         })}
