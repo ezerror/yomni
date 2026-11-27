@@ -1,3 +1,4 @@
+import { Buffer } from "node:buffer";
 import type {
   AgentEvent,
   ChatMessage,
@@ -13,6 +14,26 @@ type ExternalToolEvent = Extract<
 function patchChanges(input: unknown): unknown {
   return (input as { changes?: unknown } | undefined)?.changes;
 }
+
+function restoreCodexCommandOutput(output: string, streamed: string): string {
+  let bytes: Buffer | undefined;
+  for (const match of output.matchAll(/\n\.\.\. ([1-9]\d*) bytes omitted \.\.\.\n/g)) {
+    // Codex retains equally sized UTF-8 byte ranges at the start and end.
+    const omitted = Number(match[1]);
+    if (!Number.isSafeInteger(omitted)) continue;
+    bytes ??= Buffer.from(streamed);
+    const retained = bytes.length - omitted;
+    if (retained <= 0) continue;
+    const headLength = Math.floor(retained / 2);
+    const tailOffset = bytes.length - (retained - headLength);
+    const head = bytes.toString("utf8", 0, headLength);
+    const tail = bytes.toString("utf8", tailOffset);
+    if (match.index === head.length && output === head + match[0] + tail)
+      return streamed;
+  }
+  return output;
+}
+
 /** External tool results are evidence, never jobs in Yomni's tool execution/recovery queue. */
 export class CliToolProjection {
   private pending = new Map<string, ToolCall>();
@@ -81,8 +102,17 @@ export class CliToolProjection {
       });
     }
     if (event.status === "running") return;
+    const streamed = this.output.get(event.id) ?? "";
+    let content = event.output || streamed;
+    if (
+      event.output &&
+      streamed &&
+      call.name === "cli.commandExecution" &&
+      call.executionOrigin === "codex-native"
+    )
+      content = restoreCodexCommandOutput(event.output, streamed);
     await this.save(event.id, call, {
-      content: event.output || this.output.get(event.id) || "",
+      content,
       outcome: event.status,
       ...(event.commandOutcome ? { commandOutcome: event.commandOutcome } : {}),
       ...(event.status === "completed" && event.images

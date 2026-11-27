@@ -121,6 +121,48 @@ it("saves a command outcome alongside unchanged streamed output", async () => {
   });
 });
 
+const codexStream = "A中-missing-中Z";
+const codexTruncation = "A\uFFFD\n... 13 bytes omitted ...\n\uFFFDZ";
+
+it.each([
+  { label: "matching UTF-8 ranges", streamed: codexStream, output: codexTruncation, restored: true },
+  { label: "incomplete stream", streamed: "A中-missing-中", output: codexTruncation },
+  { label: "different tail", streamed: "A中-missing-中Y", output: codexTruncation },
+  { label: "different byte count", streamed: codexStream, output: codexTruncation.replace("13", "12") },
+  { label: "additional diagnostic", streamed: codexStream, output: codexTruncation + "\nProcess timed out" },
+  { label: "other provider", streamed: codexStream, output: codexTruncation, otherProvider: true },
+])("saves the right completed command output for $label", async ({
+  streamed, output, restored, otherProvider,
+}) => {
+  const messages: ChatMessage[] = [];
+  const events: RunEvent[] = [];
+  const projection = new CliToolProjection(
+    "session" as ModelRequest["sessionId"],
+    "run" as ModelRequest["runId"],
+    async (items) => { messages.push(...items); },
+    async (event) => { events.push(event); },
+  );
+  const command = {
+    type: "external-tool" as const,
+    name: "commandExecution",
+    id: "shell",
+    ...(otherProvider ? {} : { executionOrigin: "codex-native" as const }),
+  };
+  await projection.accept({ ...command, status: "running" });
+  await projection.accept({ type: "external-tool-output", id: "shell", delta: streamed.slice(0, 4) });
+  await projection.accept({ type: "external-tool-output", id: "shell", delta: streamed.slice(4) });
+  const commandOutcome = { exitCode: 0, durationMs: 1000 };
+  await projection.accept({ ...command, status: "completed", output, commandOutcome });
+  expect(messages[1]).toMatchObject({
+    content: restored ? streamed : output,
+    outcome: "completed",
+    commandOutcome,
+  });
+  expect(events.find((event) => event.type === "tool.finished")).toMatchObject({
+    message: messages[1],
+  });
+});
+
 it.each(["cancelled", "failed"] as const)(
   "keeps partial stdout when a CLI command is %s without an item result",
   async (status) => {
