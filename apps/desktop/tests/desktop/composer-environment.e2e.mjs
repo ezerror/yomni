@@ -93,6 +93,15 @@ try {
     exact: true,
   });
   const modeMenu = page.locator(".composer-utility-popover");
+  const modeEntry = modeMenu.getByRole("button", {
+    name: "知识库",
+    exact: true,
+  });
+  const openKnowledge = async (active) => {
+    await options.click();
+    await expect(modeEntry).toHaveAttribute("aria-pressed", String(active));
+    await modeEntry.click();
+  };
 
   await expect(bar.locator(".composer-environment-trigger")).toBeVisible({
     timeout: 45000,
@@ -113,9 +122,44 @@ try {
     displayName: "Knowledge environment fixture",
   });
   const projectId = (await call("projects", "snapshot")).snapshot.activeId;
+  const knowledgeAction = (id, value) =>
+    page.evaluate(
+      ({ id, value, projectId }) =>
+        window.yomniPlatform.ui.uiRequest({
+          id: "yomni.knowledge.workbench",
+          projectId,
+          sessionId: "",
+          locale: "zh-CN",
+          action: { id, value: JSON.stringify(value) },
+        }),
+      { id, value, projectId },
+    );
+  await knowledgeAction("createLibrary", { area: "project", name: "示例资料" });
+  await knowledgeAction("import", {
+    title: "Example.md",
+    content: "fixture code windchime",
+  });
+  await expect(chooser).toHaveCount(0);
+  await capture("knowledge-off-by-default");
+  await expect(bar.getByRole("button", { name: /知识库/ })).toHaveCount(0);
+  await options.click();
+  await expect(modeEntry).toHaveClass(/yomni-composer-mode-menu-item/);
+  await capture("knowledge-and-workflow-menu-light");
+  await modeEntry.press("Enter");
+  await expect(scope("当前项目全部知识库")).toBeVisible();
+  await expect(scope("不使用知识库")).toHaveCount(0);
+  await expect(scope("全部知识库")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(scope("当前项目全部知识库")).not.toBeVisible();
+  await expect(options).toBeFocused();
+  await expect(chooser).toHaveCount(0);
+
+  await openKnowledge(false);
+  await scope("全部知识库").click();
   await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
   await expect(chooser).toHaveAttribute("data-icon-only", "true");
   await expect(chooser).toHaveAttribute("data-active", "true");
+  await expect(chooser).toHaveAttribute("data-badge", "layers");
   await expect(chooser).toHaveText("");
   await chooser.hover();
   await expect(
@@ -123,22 +167,15 @@ try {
       .locator(".yomni-tooltip:visible")
       .filter({ hasText: "知识库 · 全部知识库" }),
   ).toBeVisible();
-  await expect(bar.getByRole("button", { name: /知识库/ })).toHaveCount(0);
-  await options.click();
-  const modeEntry = modeMenu.getByRole("button", {
-    name: "知识库",
-    exact: true,
-  });
-  await expect(modeEntry).toHaveClass(/yomni-composer-mode-menu-item/);
-  await capture("knowledge-and-workflow-menu-light");
-  await modeEntry.press("Enter");
-  await expect(scope("当前项目全部知识库")).toBeVisible();
-  await expect(scope("全部知识库")).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(scope("当前项目全部知识库")).not.toBeVisible();
-  await expect(chooser).toBeFocused();
-  await choose("不使用知识库");
-  await expect(chooser).toHaveAttribute("data-active", "false");
+  await choose("当前项目全部知识库");
+  await expect(chooser).toHaveAttribute("data-badge", "folder");
+  await choose("共享全部知识库");
+  await expect(chooser).toHaveAttribute("data-badge", "users");
+  await chooser.click();
+  await scope("项目").press("ArrowRight");
+  await scope("示例资料").click();
+  await expect(chooser).toHaveAccessibleName("知识库 · 示例资料");
+  await expect(chooser).toHaveAttribute("data-badge", "circle-dot");
 
   await call("projectOperations", "importDirectory", {
     path: otherProjectPath,
@@ -152,11 +189,12 @@ try {
     await projectTrigger.click();
     await scope("Other knowledge fixture").click();
   }
-  await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
+  await expect(chooser).toHaveCount(0);
   await projectTrigger.click();
   await scope("Knowledge environment fixture").click();
   await expect(projectTrigger).toContainText("Knowledge environment fixture");
-  await choose("不使用知识库");
+  await openKnowledge(false);
+  await scope("全部知识库").click();
 
   const catalog = () => call("workflowQuery", "catalog", { args: [] });
   const before = (await catalog()).map((session) => session.id);
@@ -166,7 +204,7 @@ try {
     "data-theme",
     "dark",
   );
-  await expect(chooser).toHaveAccessibleName("知识库 · 不使用知识库");
+  await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
   await expect
     .poll(async () => (await chooser.boundingBox()).width)
     .toBeLessThanOrEqual(28);
@@ -295,11 +333,11 @@ try {
     await expect(goal).toHaveCount(0);
     await expect(workflow).toBeVisible();
     await expect(workflow).toHaveText("");
-    await expect(chooser).toHaveAccessibleName("知识库 · 不使用知识库");
+    await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
     await capture("knowledge-with-workflow");
     await send(0);
     await finish(0);
-    await expect.poll(() => results.get(0)).toContain("此对话未启用知识库");
+    await expect.poll(() => results.get(0)).toContain("windchime");
     const session = (await catalog()).find(
       (item) => item.projectId === projectId && !before.includes(item.id),
     );
@@ -314,9 +352,8 @@ try {
       page.getByText("更改从下一轮生效", { exact: true }),
     ).toBeVisible();
     await capture("knowledge-menu-during-run");
-    await scope("全部知识库").click();
-    await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
-    await expect(chooser).toHaveAttribute("data-active", "true");
+    await scope("共享全部知识库").click();
+    await expect(chooser).toHaveAttribute("data-badge", "users");
     await expect(stopped).toBeVisible();
     await expect(bar).toHaveCount(0);
     await expect(workflow).toBeVisible();
@@ -330,19 +367,23 @@ try {
       })
       .toBeLessThanOrEqual(2);
     await capture("knowledge-edit-during-run");
+    await openKnowledge(true);
+    await expect(chooser).toHaveCount(0);
+    await expect(stopped).toBeVisible();
+    await expect(workflow).toBeVisible();
     release.resolve();
     await finish(1);
-    await expect.poll(() => results.get(1)).toContain("此对话未启用知识库");
+    await expect.poll(() => results.get(1)).toContain("windchime");
     await send(2);
     await finish(2);
-    await expect.poll(() => results.get(2)).toMatch(/"status"\s*:\s*"ok"/);
+    await expect.poll(() => results.get(2)).toContain("此对话未启用知识库");
     await page.reload();
     await expect(page.locator(".yomni-workspace-sidebar")).toBeVisible();
     await open(session.id);
     await expect(
       page.getByText("Lookup finished 2", { exact: true }),
     ).toBeVisible();
-    await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
+    await expect(chooser).toHaveCount(0);
     await expect(workflow).toBeVisible();
     await capture("knowledge-restored-with-workflow");
   } finally {

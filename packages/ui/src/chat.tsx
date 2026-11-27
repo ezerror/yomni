@@ -819,6 +819,8 @@ export function ComposerModePicker({
   disabled,
   active = true,
   hint,
+  badgeIcon,
+  onDisable,
 }: {
   title: string;
   value: string;
@@ -828,14 +830,19 @@ export function ComposerModePicker({
   disabled?: boolean | undefined;
   active?: boolean | undefined;
   hint?: string | undefined;
+  badgeIcon?: string | undefined;
+  onDisable?: (() => void) | undefined;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const open = !!anchor;
+  const BadgeIcon = badgeIcon ? resolveAppIcon(badgeIcon) : undefined;
   const Icon = resolveAppIcon(icon ?? "sliders-horizontal");
   const label = `${title} · ${value}`;
+  const summary = menu?.closest("details")?.querySelector("summary");
   const close = () => {
-    setOpen(false);
-    trigger.current?.focus({ preventScroll: true });
+    setAnchor(null);
+    (trigger.current ?? summary)?.focus({ preventScroll: true });
   };
   const escape = (event: KeyboardEvent) => {
     if (event.key !== "Escape" || !open) return;
@@ -850,37 +857,52 @@ export function ComposerModePicker({
           <ComposerModeMenuItem
             label={title}
             icon={icon ?? "sliders-horizontal"}
-            hasPopup="menu"
+            selected={onDisable ? active : undefined}
+            hasPopup={onDisable && active ? undefined : "menu"}
             disabled={disabled}
             onSelect={(event) => {
               const details = event.currentTarget.closest("details");
               if (details) details.open = false;
-              trigger.current?.focus({ preventScroll: true });
-              setOpen(true);
+              if (active && onDisable) {
+                summary?.focus({ preventScroll: true });
+                onDisable();
+              } else {
+                setAnchor(trigger.current ?? summary ?? null);
+              }
             }}
           />,
           menu,
         )}
-      <Tooltip content={label}>
-        <ChatToolbarButton
-          ref={trigger}
-          className="yomni-composer-mode-icon yomni-composer-mode-picker"
-          data-active={active}
-          aria-label={label}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          disabled={disabled}
-          onClick={() => setOpen((current) => !current)}
-          onKeyDownCapture={escape}
-        >
-          <Icon size={15} aria-hidden="true" />
-        </ChatToolbarButton>
-      </Tooltip>
+      {(!onDisable || active) && (
+        <Tooltip content={label}>
+          <ChatToolbarButton
+            ref={trigger}
+            className="yomni-composer-mode-icon yomni-composer-mode-picker"
+            data-active={active}
+            data-badge={badgeIcon}
+            aria-label={label}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            disabled={disabled}
+            onClick={(event) => setAnchor(open ? null : event.currentTarget)}
+            onKeyDownCapture={escape}
+          >
+            <Icon size={15} aria-hidden="true" />
+            {BadgeIcon && (
+              <span className="yomni-composer-mode-badge" aria-hidden="true">
+                <BadgeIcon size={10} />
+              </span>
+            )}
+          </ChatToolbarButton>
+        </Tooltip>
+      )}
       <PopoverMorph
         className="yomni-menu-popover yomni-menu-dropdown yomni-menu-compact"
         open={open}
-        onOpenChange={setOpen}
-        anchor={trigger.current}
+        onOpenChange={(next) => {
+          if (!next) setAnchor(null);
+        }}
+        anchor={anchor}
         placement="above-start"
       >
         <div onKeyDownCapture={escape}>

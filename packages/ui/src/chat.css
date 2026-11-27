@@ -358,6 +358,8 @@
 .yomni-composer-mode-chip .yomni-composer-mode-remove:hover { background:var(--yomni-card); color:var(--yomni-ink); }
 .yomni-composer-mode-icon { display:inline-flex; align-items:center; justify-content:center; flex:none; width:28px; height:28px; min-width:28px; min-height:28px; padding:0; border-radius:7px; color:var(--yomni-muted); }
 .yomni-composer-mode-icon[data-active=true], .yomni-chat-toolbar-button.yomni-composer-mode-icon[data-active=true] { background:var(--yomni-soft); color:var(--yomni-ink); }
+.yomni-composer-mode-picker[data-badge] > svg { margin-inline-end:4px; margin-block-end:4px; }
+.yomni-composer-mode-badge { position:absolute; inset-inline-end:1px; inset-block-end:1px; display:grid; place-items:center; width:13px; height:13px; border-radius:4px; background:var(--yomni-soft); }
 .yomni-composer-mode-hint { padding:4px 8px; color:var(--yomni-muted); font-size:11px; }
 .yomni-composer-mode-menu-item { width:100%; min-height:30px; gap:8px; padding:5px 8px; text-align:left; }
 .yomni-composer-mode-menu-item > span { flex:1; text-align:left; }

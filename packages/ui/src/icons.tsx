@@ -616,6 +616,8 @@ export function resolveAppIcon(name?: string): AppIcon {
         palette: Palette,
         plug: Plug,
         folder: Folder,
+        layers: Layers,
+        "circle-dot": CircleDot,
         globe: Globe2,
         shield: ShieldCheck,
         settings: SlidersHorizontal,

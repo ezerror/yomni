@@ -843,7 +843,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         {
           id: "yomni.knowledge.conversation-selection",
           requiredPermissions: ["yomni.conversation-workflow.read"],
-          actions: ["choose"],
+          actions: ["choose", "disable"],
           async render(request, context) {
             const zh = request.locale?.startsWith("zh");
             const title = zh ? "知识库" : "Knowledge";
@@ -855,13 +855,24 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 context.sessionId,
               );
             const common = [
-              { value: "all", label: zh ? "全部知识库" : "All libraries" },
-              { value: "project", label: zh ? "当前项目全部知识库" : "All project libraries" },
-              { value: "shared", label: zh ? "共享全部知识库" : "All shared libraries" },
-              { value: "none", label: zh ? "不使用知识库" : "No libraries" },
+              {
+                value: "all",
+                label: zh ? "全部知识库" : "All libraries",
+                badge: "layers",
+              },
+              {
+                value: "project",
+                label: zh ? "当前项目全部知识库" : "All project libraries",
+                badge: "folder",
+              },
+              {
+                value: "shared",
+                label: zh ? "共享全部知识库" : "All shared libraries",
+                badge: "users",
+              },
             ];
             const groups = [
-              { label: "", options: common },
+              { options: common.map(({ value, label }) => ({ value, label })) },
               ...(["project", "shared"] as const).map((area) => ({
                 label: area === "project" ? (zh ? "项目" : "Project") : (zh ? "共享" : "Shared"),
                 options: available
@@ -874,7 +885,10 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               data: {
                 icon: "book-open",
                 active: value !== "none",
+                badgeIcon:
+                  common.find((item) => item.value === value)?.badge ?? "circle-dot",
                 applyOnNextRun: true,
+                disableAction: "disable",
               },
               children: [{
                 type: "choice-list",
@@ -890,8 +904,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           async act(action, context) {
             if (!context.projectId || !context.sessionId)
               throw new Error("请先打开对话");
-            if (action.id === "choose") {
-              const value = string(action.value, "选择", 80);
+            if (action.id === "choose" || action.id === "disable") {
+              const value =
+                action.id === "disable" ? "none" : string(action.value, "选择", 80);
               if (!["all", "project", "shared", "none"].includes(value))
                 await libraries.get(context.projectId, value);
               const { projectId, sessionId, signal } = context;

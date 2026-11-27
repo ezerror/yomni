@@ -85,10 +85,14 @@ function ComposerModeSetting({
   const data = view?.data as
     | {
         icon?: unknown;
+        badgeIcon?: unknown;
         active?: unknown;
         applyOnNextRun?: unknown;
+        disableAction?: unknown;
       }
     | undefined;
+  const disableAction =
+    typeof data?.disableAction === "string" ? data.disableAction : undefined;
   const hint =
     running && data?.applyOnNextRun === true
       ? i18n.language.startsWith("zh")
@@ -119,6 +123,8 @@ function ComposerModeSetting({
         items={items}
         disabled={busy}
         active={data?.active !== false}
+        badgeIcon={typeof data?.badgeIcon === "string" ? data.badgeIcon : undefined}
+        onDisable={disableAction ? () => onAction(act(disableAction)) : undefined}
         hint={hint}
       />
       {message}

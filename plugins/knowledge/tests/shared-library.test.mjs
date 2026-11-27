@@ -30,6 +30,15 @@ test("retrieval searches project/shared libraries and honours a conversation's s
       selector.act({ id: "choose", value }, session);
     const search = () =>
       h.provider.invoke("knowledge_search", { query: "共同暗号" }, session);
+    assert.equal((await search()).status, "unavailable");
+    const initial = await selector.render({}, session);
+    assert.equal(initial.data.active, false);
+    assert.ok(
+      initial.children[0].groups.every((group) =>
+        group.options.every((option) => option.value !== "none"),
+      ),
+    );
+    await choose("all");
     assert.equal((await search()).matches.length, 3);
     await choose("project");
     assert.deepEqual(
@@ -41,7 +50,7 @@ test("retrieval searches project/shared libraries and honours a conversation's s
       (await search()).matches.map((item) => item.library),
       [shared],
     );
-    await choose("none");
+    await selector.act({ id: "disable" }, session);
     assert.equal((await search()).status, "unavailable");
     await choose(a);
     await h.act("deleteLibrary", a);
@@ -54,10 +63,12 @@ test("retrieval searches project/shared libraries and honours a conversation's s
         ),
       /不存在/,
     );
+    const otherSession = h.context("project-b", "session-b");
+    await selector.act({ id: "choose", value: "all" }, otherSession);
     const other = await h.provider.invoke(
       "knowledge_search",
       { query: "共同暗号" },
-      h.context("project-b", "session-b"),
+      otherSession,
     );
     assert.deepEqual(
       other.matches.map((item) => item.library),
@@ -87,16 +98,17 @@ test("edits during a run preserve its original retrieval scope", async () => {
         { query: "fixture" },
         { ...session, runId },
       );
-    await choose("none");
-    run = { runId: "current-run", status: "running" };
     await choose("shared");
+    run = { runId: "current-run", status: "running" };
     await choose("project");
-    assert.equal((await search("current-run")).status, "unavailable");
     assert.equal((await search("next-run")).status, "ok");
     assert.equal(
       (await selector.render({}, session)).children[0].selectedValue,
       "project",
     );
+    await selector.act({ id: "disable" }, session);
+    assert.equal((await search("current-run")).status, "ok");
+    assert.equal((await search("next-run")).status, "unavailable");
   } finally {
     await h.close();
   }
@@ -136,6 +148,7 @@ test("conversation retrieval can request embeddings and falls back when the mode
     });
 
     const session = h.context("project-a", "session-a");
+    await h.plugin.renderers[1].act({ id: "choose", value: "all" }, session);
     const search = (query) =>
       h.provider.invoke("knowledge_search", { query }, session);
     const semantic = await search("silentzeppelin");

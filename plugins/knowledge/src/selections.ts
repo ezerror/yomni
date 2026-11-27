@@ -36,7 +36,7 @@ export class SelectionStore {
       throw new Error("Could not read the conversation's knowledge selection");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT")
-        return { value: "all" };
+        return { value: "none" };
       throw error;
     }
   }
