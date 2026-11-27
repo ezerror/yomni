@@ -229,29 +229,35 @@ export function ChatComposer({
   const pluginModes = usePluginComposerModes();
   const inputLayout = useActionBarLayoutMenu();
   const activePluginMode = pluginModes.modes.find((mode) => mode.enabled);
-  const changePluginMode = async (id: string, enabled: boolean) => {
+  const changeComposerModes = async (
+    changes: Parameters<typeof pluginModes.changeModes>[0],
+    nextExecutionMode?: "default" | "goal",
+  ) => {
     try {
-      if (enabled) {
-        for (const mode of pluginModes.modes)
-          if (mode.enabled && mode.id !== id)
-            await pluginModes.setMode(mode.id, false);
-        onExecutionMode("default");
-      }
-      await pluginModes.setMode(id, enabled);
+      return await pluginModes.changeModes(
+        changes,
+        nextExecutionMode ? () => onExecutionMode(nextExecutionMode) : undefined,
+      );
     } catch {
       onAttachmentError?.(
         i18n.language.startsWith("zh")
           ? "无法切换输入模式，请重试。"
           : "Couldn't switch the input mode. Try again.",
       );
+      return false;
     }
   };
-  const changeExecutionMode = async (mode: "default" | "goal") => {
-    if (mode !== "default")
-      for (const item of pluginModes.modes)
-        if (item.enabled) await changePluginMode(item.id, false);
-    onExecutionMode(mode);
-  };
+  const disableActiveModes = (except?: string) =>
+    pluginModes.modes
+      .filter((mode) => mode.enabled && mode.id !== except)
+      .map((mode) => ({ id: mode.id, enabled: false }));
+  const changePluginMode = (id: string, enabled: boolean) =>
+    changeComposerModes(
+      [...(enabled ? disableActiveModes(id) : []), { id, enabled }],
+      enabled ? "default" : undefined,
+    );
+  const changeExecutionMode = (mode: "default" | "goal") =>
+    changeComposerModes(mode === "goal" ? disableActiveModes() : [], mode);
   const mentionNavigation = useRef<MentionNavigation>(null);
   const mention = /(?:^|\s)@([^\s@]*)$/.exec(beforeCaret);
   const [mentionDismissed, setMentionDismissed] = useState<string | null>(null);
@@ -374,6 +380,8 @@ export function ChatComposer({
   async function executeCommand(id: string) {
     if (commandBusy || uploading || pending) return;
     if (id === "host.goal" && (!advancedModeAvailable || running)) return;
+    if ((id === "host.goal" || id.startsWith("plugin-mode:")) && pluginModes.busy)
+      return;
     commands.dismiss();
     commands.remember(id);
     if (id.startsWith("skill:")) {
@@ -395,7 +403,7 @@ export function ChatComposer({
       return;
     }
     if (id === "host.goal") {
-      await changeExecutionMode("goal");
+      if (!(await changeExecutionMode("goal"))) return;
       onInput(input.replace(/^\/\S+\s*/, ""));
       textarea.current?.focus();
       return;
@@ -405,7 +413,7 @@ export function ChatComposer({
         (item) => item.id === id.slice("plugin-mode:".length),
       );
       if (!mode) return;
-      await changePluginMode(mode.id, !mode.enabled);
+      if (!(await changePluginMode(mode.id, !mode.enabled))) return;
       onInput(input.replace(/^\/\S+\s*/, ""));
       textarea.current?.focus();
       return;
@@ -988,7 +996,7 @@ export function ChatComposer({
                 !event.metaKey
               ) {
                 event.preventDefault();
-                if (!voice) onSend();
+                if (!voice && !pluginModes.busy) onSend();
               } else if (
                 event.key === "Enter" &&
                 (event.ctrlKey || event.metaKey)
@@ -1240,7 +1248,7 @@ export function ChatComposer({
                 !event.nativeEvent.isComposing
               ) {
                 event.preventDefault();
-                if (!uploading && !voice) onSend();
+                if (!uploading && !voice && !pluginModes.busy) onSend();
               } else if (event.key === "Enter") {
                 event.preventDefault();
                 const selection = richSelection(event.currentTarget);
@@ -1594,6 +1602,7 @@ export function ChatComposer({
                 (!running &&
                   (pending ||
                     commandBusy ||
+                    pluginModes.busy ||
                     uploading ||
                     (!input.trim() &&
                       !attachments.length &&

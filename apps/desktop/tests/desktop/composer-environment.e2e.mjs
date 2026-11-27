@@ -20,6 +20,7 @@ const artifacts = join(
 const profile = join(artifacts, "profile");
 const projectPath = join(artifacts, "project");
 const otherProjectPath = join(artifacts, "other-project");
+const modeDelay = 240;
 await mkdir(profile, { recursive: true });
 await mkdir(projectPath);
 await mkdir(otherProjectPath);
@@ -35,6 +36,7 @@ const env = {
   ...process.env,
   YOMNI_DATA_DIR: profile,
   YOMNI_TEST_DATA: profile,
+  YOMNI_TEST_COMPOSER_MODE_DELAY_MS: String(modeDelay),
   YOMNI_DEFAULT_CONFIG: configFile,
   YOMNI_PLUGINS_DIR: plugins,
   YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
@@ -97,6 +99,87 @@ try {
     name: "知识库",
     exact: true,
   });
+  const transitions = [];
+  const checkTransition = async (label, expectedModes, action) => {
+    await page.evaluate(() => {
+      const findToolbar = () =>
+        document.querySelector(".composer .yomni-prompt-input-toolbar");
+      const findBook = (toolbar) =>
+        toolbar?.querySelector(".yomni-composer-mode-picker");
+      const toolbar = findToolbar();
+      const book = findBook(toolbar);
+      const initialX = book?.getBoundingClientRect().x;
+      const samples = [];
+      const start = performance.now();
+      let frame;
+      const capture = (source) => {
+        const currentToolbar = findToolbar();
+        const currentBook = findBook(currentToolbar);
+        const activeModes = [
+          ...(currentToolbar?.querySelectorAll(
+            '.yomni-composer-mode-icon[role="img"]',
+          ) ?? []),
+        ].map((mode) => mode.getAttribute("aria-label"));
+        const x = currentBook?.getBoundingClientRect().x;
+        samples.push({
+          ms: Math.round(performance.now() - start),
+          source,
+          activeModes,
+          sameToolbar: currentToolbar === toolbar,
+          sameBook: currentBook === book,
+          bookShift:
+            x !== undefined && initialX !== undefined
+              ? Math.abs(x - initialX)
+              : null,
+        });
+      };
+      const draw = () => {
+        capture("frame");
+        frame = requestAnimationFrame(draw);
+      };
+      const observer = new MutationObserver(() => capture("mutation"));
+      observer.observe(toolbar, { childList: true, subtree: true });
+      capture("start");
+      frame = requestAnimationFrame(draw);
+      window.finishComposerTransition = () => {
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+        capture("end");
+        return samples;
+      };
+    });
+    let samples;
+    try {
+      await action();
+      await page.waitForTimeout(modeDelay * 2);
+    } finally {
+      samples = await page.evaluate(() => window.finishComposerTransition());
+      transitions.push({ label, samples });
+      await writeFile(
+        join(artifacts, "toolbar-transitions.json"),
+        JSON.stringify(transitions, null, 2),
+      );
+    }
+    expect(
+      samples.filter((sample) => sample.source === "frame").length,
+    ).toBeGreaterThan(5);
+    expect(
+      samples.filter(
+        (sample) =>
+          !sample.sameToolbar ||
+          !sample.sameBook ||
+          sample.bookShift === null ||
+          sample.bookShift > 1,
+      ),
+    ).toEqual([]);
+    expect(samples.filter((sample) => sample.activeModes.length !== 1)).toEqual(
+      [],
+    );
+    const actualModes = samples
+      .map((sample) => sample.activeModes[0])
+      .filter((mode, index, modes) => index === 0 || mode !== modes[index - 1]);
+    expect(actualModes).toEqual(expectedModes);
+  };
   const openKnowledge = async (active) => {
     await options.click();
     await expect(modeEntry).toHaveAttribute("aria-pressed", String(active));
@@ -325,14 +408,33 @@ try {
     await expect(goal).toHaveText("");
     await expect(chooser).toBeVisible();
     await capture("goal-icon-light");
-    await options.click();
-    await expect(
-      modeMenu.getByRole("button", { name: "目标", exact: true }),
-    ).toHaveAttribute("aria-pressed", "true");
-    await modeMenu.getByRole("button", { name: "工作流", exact: true }).click();
+    const selectMode = async (label, expected) => {
+      await options.click();
+      await modeMenu.getByRole("button", { name: label, exact: true }).click();
+      await expect(expected).toBeVisible();
+    };
+    await checkTransition("goal to workflow", ["目标", "工作流"], () =>
+      selectMode("工作流", workflow),
+    );
+    await checkTransition("workflow to goal", ["工作流", "目标"], () =>
+      selectMode("目标", goal),
+    );
+    await checkTransition("goal to workflow again", ["目标", "工作流"], () =>
+      selectMode("工作流", workflow),
+    );
     await expect(goal).toHaveCount(0);
     await expect(workflow).toBeVisible();
     await expect(workflow).toHaveText("");
+    await checkTransition(
+      "knowledge changes while workflow stays enabled",
+      ["工作流"],
+      () => choose("共享全部知识库"),
+    );
+    await checkTransition(
+      "knowledge returns to all libraries",
+      ["工作流"],
+      () => choose("全部知识库"),
+    );
     await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
     await capture("knowledge-with-workflow");
     await send(0);
@@ -352,8 +454,14 @@ try {
       page.getByText("更改从下一轮生效", { exact: true }),
     ).toBeVisible();
     await capture("knowledge-menu-during-run");
-    await scope("共享全部知识库").click();
-    await expect(chooser).toHaveAttribute("data-badge", "users");
+    await checkTransition(
+      "knowledge changes during a run",
+      ["工作流"],
+      async () => {
+        await scope("共享全部知识库").click();
+        await expect(chooser).toHaveAttribute("data-badge", "users");
+      },
+    );
     await expect(stopped).toBeVisible();
     await expect(bar).toHaveCount(0);
     await expect(workflow).toBeVisible();

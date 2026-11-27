@@ -1,84 +1,180 @@
 import { domainUiRequest } from "../../app/project-scope";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
-import { useEffect, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { localizeMetadata } from "@yomni/contracts";
 import { usePluginUi, useUiSlotDirectory } from "@yomni/ui-runtime";
+
+type ModeChange = { id: string; enabled: boolean };
+type ModeBinding = { active: boolean; writing: boolean; generation: number };
+type ModeValue = { enabled: boolean; revision: string };
+type ModeValues = Record<string, ModeValue>;
+const emptyValues: ModeValues = {};
 
 export function usePluginComposerModes() {
   const platform = useApplicationPlatform();
   const { projectId, sessionId, revisions } = usePluginUi();
   const { i18n } = useTranslation();
-  const modes = useUiSlotDirectory("yomni.composer.before-input").filter(
-    (item) => item.composerMode && (sessionId || item.scope === "project"),
+  const descriptors = useUiSlotDirectory("yomni.composer.before-input");
+  const binding = useMemo<ModeBinding>(
+    () => ({ active: false, writing: false, generation: 0 }),
+    [projectId, sessionId, platform],
   );
-  const [enabled, setEnabled] = useState<Record<string, boolean>>({});
-  const [busy, setBusy] = useState("");
-  const revision = JSON.stringify(revisions);
-  const ids = modes.map((item) => item.id).join("\n");
-  useEffect(() => {
-    let active = true;
-    setEnabled({});
-    void Promise.all(
-      modes.map(async (item) => {
-        try {
-          const view = await platform.ui.uiRequest(
-            domainUiRequest({
-              id: item.id,
-              projectId,
-              sessionId,
-              locale: i18n.language,
-            }),
-          );
-          return [
-            item.id,
-            (view.data as { enabled?: boolean } | undefined)?.enabled === true,
-          ] as const;
-        } catch {
-          return [item.id, false] as const;
-        }
-      }),
-    ).then((values) => {
-      if (active) setEnabled(Object.fromEntries(values));
-    });
+  useLayoutEffect(() => {
+    binding.active = true;
     return () => {
-      active = false;
+      binding.active = false;
     };
-  }, [projectId, sessionId, ids, revision, i18n.language]);
+  }, [binding]);
 
-  async function setMode(id: string, value: boolean): Promise<void> {
-    const item = modes.find((candidate) => candidate.id === id);
-    if (!item?.composerMode || busy) return;
-    setBusy(id);
-    try {
-      const view = await platform.ui.uiRequest(
-        domainUiRequest({
-          id,
-          projectId,
-          sessionId,
-          locale: i18n.language,
-          action: {
-            id: item.composerMode.action,
-            value: JSON.stringify({ enabled: value }),
+  const [snapshot, setSnapshot] = useState<{
+    binding: ModeBinding;
+    values: ModeValues;
+  }>();
+  const [pending, setPending] = useState<ModeBinding>();
+  const busy = pending === binding;
+  const values = snapshot?.binding === binding ? snapshot.values : emptyValues;
+  const modes = descriptors.flatMap((item) =>
+    item.composerMode && (sessionId || item.scope === "project")
+      ? [
+          {
+            id: item.id,
+            mode: item.composerMode,
+            revision: JSON.stringify([
+              item.owner,
+              revisions[item.owner] ?? 0,
+              revisions["*"] ?? 0,
+              i18n.language,
+            ]),
           },
-        }),
+        ]
+      : [],
+  );
+  const refreshKey = JSON.stringify(
+    modes.map(({ id, revision }) => [id, revision]),
+  );
+
+  const request = async (
+    id: string,
+    action?: { id: string; value: string },
+  ) => {
+    const view = await platform.ui.uiRequest(
+      domainUiRequest({
+        id,
+        projectId,
+        sessionId,
+        locale: i18n.language,
+        ...(action ? { action } : {}),
+      }),
+    );
+    return (view.data as { enabled?: boolean } | undefined)?.enabled === true;
+  };
+  const update = (updates: ModeValues) => {
+    setSnapshot((current) => ({
+      binding,
+      values: {
+        ...(current?.binding === binding ? current.values : {}),
+        ...updates,
+      },
+    }));
+  };
+
+  const refresh = useEffectEvent(async () => {
+    const generation = ++binding.generation;
+    const stale = modes.filter(
+      ({ id, revision }) => values[id]?.revision !== revision,
+    );
+    const reads = await Promise.allSettled(
+      stale.map(
+        async ({ id, revision }) =>
+          [id, { revision, enabled: await request(id) }] as const,
+      ),
+    );
+    if (!binding.active || binding.generation !== generation || binding.writing)
+      return;
+    const updates = reads.flatMap((read) =>
+      read.status === "fulfilled" ? [read.value] : [],
+    );
+    if (updates.length) update(Object.fromEntries(updates));
+  });
+  useEffect(() => {
+    if (!busy) void refresh();
+    return () => {
+      binding.generation++;
+    };
+  }, [binding, busy, refreshKey]);
+
+  async function changeModes(
+    changes: readonly ModeChange[],
+    onCommit?: () => void,
+  ) {
+    if (!binding.active || binding.writing) return false;
+    const targets = changes.map((change) => {
+      const item = modes.find(({ id }) => id === change.id);
+      if (!item) throw new Error("Composer mode is unavailable");
+      return { ...change, action: item.mode.action, revision: item.revision };
+    });
+    if (!targets.length) {
+      onCommit?.();
+      return true;
+    }
+    binding.writing = true;
+    binding.generation++;
+    setPending(binding);
+
+    const write = (id: string, action: string, enabled: boolean) =>
+      request(id, { id: action, value: JSON.stringify({ enabled }) });
+    const attempted: typeof targets = [];
+    try {
+      try {
+        for (const target of targets) {
+          attempted.push(target);
+          if (
+            (await write(target.id, target.action, target.enabled)) !==
+            target.enabled
+          )
+            throw new Error("Composer mode did not change");
+        }
+      } catch (error) {
+        for (const { id, action } of attempted.reverse()) {
+          await write(id, action, values[id]?.enabled === true).catch((cause) =>
+            console.warn("Could not restore composer mode", cause),
+          );
+        }
+        throw error;
+      }
+      if (!binding.active) return false;
+      // Commit the plugin modes and the built-in mode in the same React update.
+      update(
+        Object.fromEntries(
+          targets.map(({ id, enabled, revision }) => [
+            id,
+            { enabled, revision },
+          ]),
+        ),
       );
-      setEnabled((current) => ({
-        ...current,
-        [id]:
-          (view.data as { enabled?: boolean } | undefined)?.enabled === true,
-      }));
+      onCommit?.();
+      return true;
     } finally {
-      setBusy("");
+      binding.writing = false;
+      if (binding.active)
+        setPending((current) => (current === binding ? undefined : current));
     }
   }
+
   return {
-    modes: modes.map((item) => ({
-      ...localizeMetadata(item.composerMode!, i18n.language),
-      id: item.id,
-      enabled: enabled[item.id] === true,
+    modes: modes.map(({ id, mode }) => ({
+      ...localizeMetadata(mode, i18n.language),
+      id,
+      enabled: values[id]?.enabled === true,
     })),
-    busy: !!busy,
-    setMode,
+    busy,
+    changeModes,
   };
 }

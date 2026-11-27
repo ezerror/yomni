@@ -9,6 +9,7 @@ app.setPath(
 );
 // Opt-in fault injection belongs only to this isolated desktop test launcher.
 const register = ipcMain.handle.bind(ipcMain);
+const composerModeDelay = Number(process.env.YOMNI_TEST_COMPOSER_MODE_DELAY_MS ?? 0);
 let closePending = false;
 if (
   (process.env.YOMNI_TEST_CLOSE_DIALOG) ===
@@ -33,6 +34,18 @@ const closeHandler =
         if (args[0] === "exit") app.quit();
         return;
       }
+    }
+    const request = args[0];
+    if (
+      composerModeDelay > 0 &&
+      channel === "plugins:ui-request" &&
+      (request?.id === "yomni.workflow.toggle" ||
+        request?.id === "yomni.knowledge.conversation-selection")
+    ) {
+      return Promise.resolve(handler(event, ...args)).then(async (result) => {
+        await new Promise((resolve) => setTimeout(resolve, composerModeDelay));
+        return result;
+      });
     }
     return handler(event, ...args);
   };
