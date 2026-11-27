@@ -10,6 +10,7 @@ import {
 } from "react";
 import { MarkdownView, type MarkdownComponents } from "@yomni/ui/markdown";
 import { defaultUrlTransform } from "react-markdown";
+import remarkBreaks from "remark-breaks";
 import "katex/dist/katex.min.css";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "@yomni/ui-runtime";
@@ -75,6 +76,7 @@ function renderedMarkdown(content: string, live = false): ReactElement {
   }
   const result = MarkdownView({
     children: content,
+    remarkPlugins: [remarkBreaks],
     // The UI package and desktop resolve separate React declaration instances.
     components: components as unknown as MarkdownComponents,
     urlTransform,

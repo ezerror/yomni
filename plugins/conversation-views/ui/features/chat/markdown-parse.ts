@@ -1,4 +1,5 @@
 import { unified } from "unified";
+import remarkBreaks from "remark-breaks";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -59,6 +60,7 @@ const processor = unified()
   .use(remarkParse)
   .use(remarkGfm)
   .use(remarkMath)
+  .use(remarkBreaks)
   .use(remarkRehype)
   .use(rehypeKatex, { throwOnError: false, trust: false })
   .use(boundedHighlight);

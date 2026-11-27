@@ -7,6 +7,18 @@ const parse = (content: string, knownKeys: string[] = []) => {
   return result;
 };
 describe("Markdown worker document semantics and stable blocks", () => {
+  it("keeps source line breaks in prose during incremental rendering", () => {
+    const initial = parse("One\nTwo\n\n**Three**");
+    const update = parse("One\nTwo\n\n**Three**  \nFour", initial.keys);
+    expect(initial.blocks[0]?.node).toMatchObject({
+      tagName: "p",
+      children: expect.arrayContaining([
+        expect.objectContaining({ type: "element", tagName: "br" }),
+      ]),
+    });
+    expect(update.prefix).toBe(1);
+    expect(JSON.stringify(update.blocks)).toContain('"tagName":"br"');
+  });
   it("returns only changed blocks and resolves definitions arriving later", () => {
     const first = parse("Stable paragraph.\n\n[reference][target]");
     const next = parse(

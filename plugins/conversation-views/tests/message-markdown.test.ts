@@ -25,6 +25,14 @@ vi.mock("../ui/features/chat/MarkdownImage", () => ({
 const render = (content: string) =>
   renderToStaticMarkup(createElement(MessageMarkdown, { content }));
 describe("message Markdown", () => {
+  it("preserves soft and explicit line breaks without adding breaks to code", () => {
+    const html = render(
+      "One\n**Two**  \nThree\n\n```text\ncode one\ncode two\n```",
+    );
+    expect(html).toContain("<p>One<br/>\n<strong>Two</strong><br/>\nThree</p>");
+    expect(html.match(/<br\/>/g)).toHaveLength(2);
+    expect(html).toContain("code one\ncode two");
+  });
   it("keeps historical text inside custom wrappers readable", () => {
     expect(
       render(
