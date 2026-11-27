@@ -41,6 +41,11 @@ import { syncWorkbenchDraftReferences } from "./sync-workbench-draft-references"
 import { nativeDetailTurn } from "./native-detail-turn";
 import { modelRunError } from "./model-run-error";
 import {
+  conversationReadingPosition,
+  rememberConversationReadingPosition,
+  restoreConversationReadingPosition,
+} from "./conversation-reading-position";
+import {
   ActionBarLayoutProvider,
   ChatComposerDock,
   ChatMessageList,
@@ -986,6 +991,29 @@ export function ChatWorkspace({
   const messagesRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
   const readingHistory = useRef(false);
+  const readingScope =
+    conversation && !conversationPending && !workbenchView && !stageActive
+      ? JSON.stringify([accountKey, conversation.id])
+      : undefined;
+  const savedReadingPosition = useMemo(
+    () => conversationReadingPosition(readingScope),
+    [readingScope, selectionGeneration],
+  );
+  const recordedReadingPosition = useMemo(
+    () =>
+      savedReadingPosition &&
+      conversation?.messages.some(
+        (message) => message.id === savedReadingPosition.messageId,
+      )
+        ? savedReadingPosition
+        : undefined,
+    [conversation?.messages, savedReadingPosition],
+  );
+  const readingPosition =
+    sourceTarget?.sessionId !== conversation?.id &&
+    attentionTarget?.sessionId !== conversation?.id
+      ? recordedReadingPosition
+      : undefined;
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailFullConversation, setDetailFullConversation] = useState(false);
   const [detailComposerHost, setDetailComposerHost] =
@@ -1197,17 +1225,20 @@ export function ChatWorkspace({
   useEffect(() => {
     setError("");
     setComposerCollapsed(false);
-    stickToBottom.current = true;
-    readingHistory.current = false;
-  }, [conversation?.id, draftGeneration, selectionGeneration]);
+    stickToBottom.current = !readingPosition;
+    readingHistory.current = !!readingPosition;
+  }, [conversation?.id, draftGeneration, selectionGeneration, readingPosition]);
+  useEffect(() => {
+    const viewport = messagesRef.current;
+    if (viewport && readingPosition)
+      return restoreConversationReadingPosition(viewport, readingPosition);
+  }, [conversation?.id, selectionGeneration, readingPosition]);
   useEffect(() => {
     const element = messagesRef.current;
     const content = element?.querySelector(".standard-conversation");
     if (!element || !content) return;
     scrollToPending();
-    const observer = new ResizeObserver(() => {
-      if (running) scrollToPending();
-    });
+    const observer = new ResizeObserver(scrollToPending);
     observer.observe(content);
     return () => observer.disconnect();
   }, [conversation?.id, scrollToPending, running]);
@@ -2564,12 +2595,19 @@ export function ChatWorkspace({
             },
             onScroll: () => {
               const element = messagesRef.current;
-              if (element)
+              if (element) {
                 stickToBottom.current =
                   element.scrollHeight -
                     element.scrollTop -
                     element.clientHeight <
                   80;
+                if (readingScope)
+                  rememberConversationReadingPosition(
+                    readingScope,
+                    element,
+                    stickToBottom.current,
+                  );
+              }
             },
           }}
         >
@@ -2687,6 +2725,7 @@ export function ChatWorkspace({
                         ? sourceTarget?.messageId
                         : undefined)
                     }
+                    readingMessageId={readingPosition?.messageId}
                     runMetrics={
                       scopedDetail && !scopedDetail.latest
                         ? undefined

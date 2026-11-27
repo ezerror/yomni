@@ -36,6 +36,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   bookmarks,
   onQuote,
   sourceMessageId,
+  readingMessageId,
   messages,
   live,
   liveActivity,
@@ -59,6 +60,7 @@ export const ConversationMessages = memo(function ConversationMessages({
       ) => unknown | Promise<unknown>)
     | undefined;
   sourceMessageId?: string | undefined;
+  readingMessageId?: string | undefined;
   stopped?: boolean;
   runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   messages: readonly ChatMessage[];
@@ -154,7 +156,12 @@ export const ConversationMessages = memo(function ConversationMessages({
             initialVisible={index >= turns.length - 4}
             pinned={
               index === turns.length - 1 ||
-              turn.steps.some((message) => message.id === sourceMessageId)
+              (!!readingMessageId && turn.user?.id === readingMessageId) ||
+              turn.steps.some(
+                (message) =>
+                  message.id === sourceMessageId ||
+                  message.id === readingMessageId,
+              )
             }
           >
             <ProcessTurn
