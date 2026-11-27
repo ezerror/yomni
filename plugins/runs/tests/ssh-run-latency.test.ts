@@ -179,3 +179,37 @@ it("disposes the subscription when model execution fails", async () => {
   expect(f.terminal.complete).not.toHaveBeenCalled();
   expect(changes.dispose).toHaveBeenCalledOnce();
 });
+
+it("commits elapsed time when cancellation leaves only saved activity", async () => {
+  const controller = new AbortController();
+  const clock = vi.spyOn(performance, "now");
+  clock.mockReturnValue(0);
+  try {
+    const f = fixture(async function* () {
+      yield {
+        type: "activity-message",
+        id: "progress",
+        kind: "commentary",
+        text: "Starting the command",
+        order: 0,
+        done: true,
+      };
+      clock.mockReturnValue(7250);
+      controller.abort(new DOMException("Stopped", "AbortError"));
+      controller.signal.throwIfAborted();
+    }, Promise.resolve(capture()));
+    await f.execute("ssh://test/project", controller);
+    expect(f.store.appendToolTurn).toHaveBeenCalledOnce();
+    expect(f.terminal.stop).toHaveBeenCalledWith(expect.objectContaining({
+      status: "cancelled",
+      message: expect.objectContaining({
+        id: "run-cancelled-run",
+        content: "",
+        outcome: "cancelled",
+        metrics: expect.objectContaining({ durationMs: 7250 }),
+      }),
+    }));
+  } finally {
+    clock.mockRestore();
+  }
+});

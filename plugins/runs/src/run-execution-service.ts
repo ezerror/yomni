@@ -17,7 +17,7 @@ import { CommittedRunJournalError } from "./run-event-publisher";
 import type { RunObservationService } from "./run-observation-service";
 import type { RunRegistry } from "./run-registry";
 import { RunStreamProjector } from "./run-stream-projector";
-import { selectRunContext } from "./run-context";
+import { cancellationReceiptId, selectRunContext } from "./run-context";
 import { goalCompletionSignal } from "./execution-mode";
 import type { RunTerminalCommitter } from "./run-terminal-committer";
 import type { SessionInputQueue } from "./session-input-queue";
@@ -412,8 +412,6 @@ export class RunExecutionService {
         !timedOut &&
         (controller.signal.aborted ||
           (error instanceof Error && error.name === "AbortError"));
-      await projection.finishActivity();
-      await cliTools.finish(cancelled ? "cancelled" : "failed");
       const failureUsage =
         error instanceof ModelStreamInterruptedError
           ? error.usage
@@ -421,17 +419,24 @@ export class RunExecutionService {
             ? error.recovery?.usage
             : undefined;
       if (failureUsage) projection.metrics.setUsage(failureUsage);
+      const metrics = projection.metrics.snapshot();
+      const createdAt = new Date().toISOString();
+      await projection.finishActivity();
+      await cliTools.finish(cancelled ? "cancelled" : "failed");
       const changeSummaries = changes ? await finishChanges() : undefined;
-      const partial =
+      const hasPartial = !!(
         projection.content || projection.thinking || changeSummaries?.length
+      );
+      // Keep terminal timing even if all visible activity was already saved as steps.
+      const partial = hasPartial || cancelled
           ? ({
-              id: randomUUID(),
+              id: hasPartial ? randomUUID() : cancellationReceiptId(runId),
               sourceRunId: runId,
               role: "assistant",
               content: projection.content,
               thinking: projection.thinking,
-              createdAt: new Date().toISOString(),
-              metrics: projection.metrics.snapshot(),
+              createdAt,
+              metrics,
               outcome: cancelled ? "cancelled" : "failed",
               ...(changeSummaries
                 ? {

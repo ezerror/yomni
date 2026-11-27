@@ -6,7 +6,7 @@ export function useProcessElapsed({
   running,
   zh,
 }: {
-  durationMs: number;
+  durationMs: number | undefined;
   running: boolean;
   zh: boolean;
 }) {
@@ -18,9 +18,10 @@ export function useProcessElapsed({
     const timer = window.setInterval(() => tick((value) => value + 1), 1000);
     return () => window.clearInterval(timer);
   }, [running]);
-  const seconds = Math.floor(
-    clock.current.read(durationMs, running, performance.now()) / 1000,
-  );
+  const elapsed = clock.current.read(durationMs ?? 0, running, performance.now());
+  if (!running && durationMs === undefined) return undefined;
+  if (!running && elapsed < 1000) return zh ? "用时不到 1 秒" : "Worked for less than 1s";
+  const seconds = Math.floor(elapsed / 1000);
   return zh
     ? seconds < 60
       ? `用时 ${seconds}秒`

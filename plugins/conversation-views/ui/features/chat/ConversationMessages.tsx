@@ -421,19 +421,32 @@ const ProcessTurn = memo(function ProcessTurn({
       ) : undefined,
     [attachments],
   );
-  const metrics = live?.metrics ?? runMetrics ?? last?.metrics;
   const firstSummary = items.find(
     (item) =>
       item.kind === "message" &&
       item.message.activityOrder !== undefined &&
       item.message.thinking,
   );
-  const stopped = !running && (stoppedByHost || last?.outcome === "cancelled");
+  const stopped = !running && (
+    stoppedByHost || last?.outcome === "cancelled" ||
+    // Older native runs only saved the cancelled tool result.
+    (!final && last?.sourceRunId !== undefined && steps.some(
+      (step) => step.role === "tool" && step.outcome === "cancelled" &&
+        step.sourceRunId === last.sourceRunId,
+    ))
+  );
+  const metrics = running
+    ? live?.metrics ?? runMetrics ?? last?.metrics
+    : last?.metrics ?? (stopped ? undefined : runMetrics);
   const elapsed = useProcessElapsed({
-    durationMs: metrics?.durationMs ?? 0,
+    durationMs: metrics?.durationMs,
     running,
     zh,
   });
+  const stoppedLabel = zh ? "已停止" : "Stopped";
+  const activityLabel = stopped
+    ? [stoppedLabel, elapsed].filter(Boolean).join(" · ")
+    : elapsed ?? (zh ? "运行过程" : "Work activity");
   const activityItems = (
     segment: readonly ProcessItem[],
     inspection?: { toolCallId: string },
@@ -540,7 +553,7 @@ const ProcessTurn = memo(function ProcessTurn({
         steps.some((message) => message.delegationReport)) && (
         <ProcessActivity
           findMatch={findMatch}
-          label={elapsed}
+          label={activityLabel}
           status={running ? "running" : stopped ? "denied" : "complete"}
           collapseOnComplete={!detail}
           defaultOpen={detail || running || (stopped && !final?.content)}
@@ -578,9 +591,7 @@ const ProcessTurn = memo(function ProcessTurn({
             </div>
           )}
           {stopped && !final?.content && (
-            <p className="process-stopped" role="status">
-              {zh ? "已停止" : "Stopped"}
-            </p>
+            <p className="process-stopped" role="status">{activityLabel}</p>
           )}
         </ProcessActivity>
       )}

@@ -491,7 +491,16 @@ describe("RunService", () => {
     const { runId } = await service.start(input);
     expect(service.cancel(runId as RunId)).toBe(true);
     await waitFor(() => events.some((event) => event.type === "run.cancelled"));
-    expect(await messages()).toHaveLength(1);
+    expect(await messages()).toMatchObject([
+      { role: "user" },
+      {
+        role: "assistant",
+        sourceRunId: runId,
+        content: "",
+        outcome: "cancelled",
+        metrics: { durationMs: expect.any(Number) },
+      },
+    ]);
   });
 
   it("publishes a safe failure event without persisting a fake reply", async () => {
