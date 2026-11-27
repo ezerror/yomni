@@ -113,10 +113,12 @@ export function ToolTimeline({
           i18n.language.startsWith("zh"),
         );
         const state = processToolState(call, message, running);
+        const terminal =
+          definition?.presentation?.kind === "terminal" ||
+          isNativeCommandTool(call.name);
         const open =
           manual.current.get(call.id) ??
-          (expanded.has(call.id) ||
-            (isNativeCommandTool(call.name) && state === "running"));
+          (expanded.has(call.id) || (terminal && state === "running"));
         const fallback = (
           <ToolCard
             key={call.id}
