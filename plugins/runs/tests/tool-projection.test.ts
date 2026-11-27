@@ -96,6 +96,31 @@ it("persists CLI tool evidence without asking Yomni to execute it or clearing th
   });
 });
 
+it("saves a command outcome alongside unchanged streamed output", async () => {
+  const messages: ChatMessage[] = [];
+  const events: RunEvent[] = [];
+  const projection = new CliToolProjection(
+    "session" as never,
+    "run" as never,
+    async (items) => { messages.push(...items); },
+    async (event) => { events.push(event); },
+  );
+  const command = {
+    type: "external-tool" as const,
+    name: "commandExecution",
+    id: "shell",
+    input: { command: "exit 7" },
+  };
+  await projection.accept({ ...command, status: "running" });
+  await projection.accept({ type: "external-tool-output", id: "shell", delta: "error\r\n" });
+  const commandOutcome = { exitCode: 7, durationMs: 850 };
+  await projection.accept({ ...command, status: "failed", commandOutcome });
+  expect(messages[1]).toMatchObject({ role: "tool", outcome: "failed", content: "error\r\n", commandOutcome });
+  expect(events.find((event) => event.type === "tool.finished")).toMatchObject({
+    message: messages[1],
+  });
+});
+
 it("persists image evidence once and never puts its base64 in ordinary text", async () => {
   const messages: ChatMessage[] = [];
   const events: RunEvent[] = [];

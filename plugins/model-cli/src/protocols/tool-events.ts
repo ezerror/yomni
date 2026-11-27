@@ -54,6 +54,10 @@ export function codexTool(
     item.type === "commandExecution" && item.commandActions?.length === 1
       ? item.commandActions[0]?.command
       : undefined;
+  const commandOutcome =
+    item.type === "commandExecution" && method === "item/completed"
+      ? codexCommandOutcome(item)
+      : undefined;
   return {
     type: "external-tool",
     id: item.id,
@@ -69,6 +73,7 @@ export function codexTool(
         : item.type === "dynamicToolCall"
           ? (item.tool ?? item.type)
           : item.type,
+    ...(commandOutcome ? { commandOutcome } : {}),
     input: item.command
       ? {
           command: item.command,
@@ -88,7 +93,7 @@ export function codexTool(
         : ["failed", "declined", "error", "cancelled", "canceled"].includes(
               item.status,
             ) ||
-            (typeof item.exitCode === "number" && item.exitCode !== 0)
+            (commandOutcome?.exitCode !== undefined && commandOutcome.exitCode !== 0)
           ? "failed"
           : "completed",
     output: String(
@@ -107,6 +112,19 @@ export function codexTool(
     ),
   };
 }
+
+function codexCommandOutcome(item: Record<string, unknown>): ToolEvent["commandOutcome"] {
+  const { exitCode, durationMs } = item;
+  const exit = typeof exitCode === "number" && Number.isSafeInteger(exitCode);
+  const duration =
+    typeof durationMs === "number" && Number.isSafeInteger(durationMs) && durationMs >= 0;
+  if (exit || duration)
+    return {
+      ...(exit ? { exitCode } : {}),
+      ...(duration ? { durationMs } : {}),
+    };
+}
+
 export function acpTool(update: Record<string, any>): ToolEvent | undefined {
   if (
     !["tool_call", "tool_call_update"].includes(update.sessionUpdate) ||

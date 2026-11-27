@@ -157,6 +157,7 @@ export function ToolCard({
       title={label}
       target={target}
       metric={metric}
+      commandOutcome={nativeCommand ? message?.commandOutcome : undefined}
       state={state}
       awaitingInput={awaitingInput}
       tone={presentation?.tone ?? "slate"}

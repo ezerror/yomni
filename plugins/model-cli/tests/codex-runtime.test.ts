@@ -5,6 +5,24 @@ import {
   type ThreadBinding,
 } from "../src/protocols/codex-runtime";
 import type { AgentRpc, RpcMessage } from "../src/transport/stdio-rpc";
+import { codexTool } from "../src/protocols/tool-events";
+
+it("only reports measurements supplied with a finished command", () => {
+  const command = { id: "shell", type: "commandExecution", command: "exit 7" };
+  expect(codexTool("item/completed", {
+    item: { ...command, exitCode: 7, durationMs: null, aggregatedOutput: "stderr" },
+  })).toMatchObject({
+    status: "failed",
+    output: "stderr",
+    commandOutcome: { exitCode: 7 },
+  });
+  expect(codexTool("item/started", {
+    item: { ...command, exitCode: 0, durationMs: 80 },
+  })?.commandOutcome).toBeUndefined();
+  expect(codexTool("item/completed", {
+    item: { ...command, exitCode: null, durationMs: -1 },
+  })?.commandOutcome).toBeUndefined();
+});
 
 class FixtureRpc implements AgentRpc {
   listeners = new Set<(event: RpcMessage) => void>();
@@ -120,6 +138,8 @@ class FixtureRpc implements AgentRpc {
               commandActions: [{ type: "unknown", command: "pwd" }],
               status: "completed",
               aggregatedOutput: "D:/yomni",
+              exitCode: 0,
+              durationMs: 375,
             },
           },
         });
@@ -418,6 +438,7 @@ describe("Codex external runtime", () => {
         input: { command: "pwd", displayCommand: "pwd" },
         status: "completed",
         output: "D:/yomni",
+        commandOutcome: { exitCode: 0, durationMs: 375 },
       },
       { type: "message-phase", phase: "final_answer" },
       { type: "text-delta", text: "answer" },

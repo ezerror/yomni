@@ -101,6 +101,7 @@ export class CliToolProjection {
       toolCallId: call.id,
       createdAt,
       outcome: event.status,
+      ...(event.commandOutcome ? { commandOutcome: event.commandOutcome } : {}),
       ...(event.status === "completed" && event.images
         ? { images: event.images }
         : {}),

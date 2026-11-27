@@ -129,6 +129,7 @@ export type AgentEvent =
       readonly input?: unknown;
       readonly status: "running" | "completed" | "failed";
       readonly output?: string;
+      readonly commandOutcome?: ChatMessage["commandOutcome"];
       readonly order?: number;
       readonly images?: readonly import("./session").ToolImage[];
     }

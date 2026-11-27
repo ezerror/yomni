@@ -124,6 +124,8 @@ export interface ToolExecutionProps {
   title: string;
   target?: string;
   metric?: string;
+  /** Optional measurements reported by a finished command. */
+  commandOutcome?: { readonly exitCode?: number; readonly durationMs?: number } | undefined;
   tone?: "slate" | "blue" | "teal" | "violet" | "amber" | "rose";
   icon?: ReactNode;
   state: ToolExecutionState;
@@ -146,6 +148,7 @@ export function ToolExecution({
   title,
   target,
   metric,
+  commandOutcome,
   tone = "slate",
   icon,
   state,
@@ -336,7 +339,16 @@ export function ToolExecution({
             : typeof result.exitCode === "number"
               ? `${zh ? "退出码" : "Exit code"} ${result.exitCode}`
               : undefined
-      : undefined;
+      : commandOutcome
+        ? [
+            typeof commandOutcome.exitCode === "number"
+              ? `${zh ? "退出码" : "Exit code"} ${commandOutcome.exitCode}`
+              : "",
+            typeof commandOutcome.durationMs === "number"
+              ? `${(commandOutcome.durationMs / 1000).toFixed(1)} s`
+              : "",
+          ].filter(Boolean).join(" · ")
+        : undefined;
   const displayMetric =
     terminalMetric ??
     (directory

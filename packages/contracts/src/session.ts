@@ -146,6 +146,11 @@ export interface ChatMessage {
   readonly thinking?: string;
   readonly metrics?: RunMetrics;
   readonly outcome?: "completed" | "cancelled" | "failed";
+  /** Runtime-reported metadata for a finished command. Tool content remains plain output. */
+  readonly commandOutcome?: {
+    readonly exitCode?: number;
+    readonly durationMs?: number;
+  };
 }
 
 export interface ToolCall {
