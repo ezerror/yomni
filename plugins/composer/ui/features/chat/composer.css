@@ -695,6 +695,13 @@
 .composer .yomni-prompt-input-options {
   margin-left: auto;
 }
+.composer .yomni-prompt-input-toolbar:has(.yomni-composer-mode-picker) {
+  justify-content: flex-start;
+}
+.composer .yomni-composer-mode-picker {
+  flex-shrink: 1;
+  min-width: 42px;
+}
 .composer-utility-menu > summary {
   display: grid;
   place-items: center;
@@ -1328,7 +1335,12 @@
   }
 }
 @container prompt-input (max-width: 460px) {
-  .composer-mode-chip > span {
+  .composer-mode-chip:not(.yomni-composer-mode-picker) > span {
+    display: none;
+  }
+}
+@container prompt-input (max-width: 360px) {
+  .yomni-composer-mode-picker > span {
     display: none;
   }
 }

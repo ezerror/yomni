@@ -1957,14 +1957,19 @@ export function ChatWorkspace({
     !conversationPending && !pending && !running && !activeComposerDraft
       ? conversation?.id
       : undefined;
+  const modeSettingsProject = domainProjectId(projectId);
   const prepareEnvironmentSession =
     !conversation &&
     showComposerContextBar &&
     !conversationPending &&
     !activeComposerDraft &&
-    domainProjectId(projectId)
+    modeSettingsProject
       ? onPrepareEnvironmentSession
       : undefined;
+  const trackEnvironmentAction = (action: Promise<boolean>) => {
+    environmentActions.add(action);
+    void action.then(() => environmentActions.delete(action));
+  };
   const executorEnabled =
     !presentation.executor &&
     !workbenchView &&
@@ -2941,10 +2946,7 @@ export function ChatWorkspace({
                       projectId={projectId}
                       sessionId={environmentSessionId}
                       prepareSession={prepareEnvironmentSession}
-                      onAction={(action) => {
-                        environmentActions.add(action);
-                        void action.then(() => environmentActions.delete(action));
-                      }}
+                      onAction={trackEnvironmentAction}
                     />
                   )}
                   {showComposerContextBar && (
@@ -3238,6 +3240,18 @@ export function ChatWorkspace({
                 </div>
               )}
             <ChatComposer
+              modeSettings={
+                modeSettingsProject &&
+                !activeComposerDraft &&
+                (conversation || prepareEnvironmentSession)
+                  ? {
+                      projectId: modeSettingsProject,
+                      sessionId: conversation?.id,
+                      prepareSession: prepareEnvironmentSession,
+                      onAction: trackEnvironmentAction,
+                    }
+                  : undefined
+              }
               accountKey={accountKey}
               showPluginSurfaces={!activeComposerDraft}
               showMetrics={presentation.showMetrics ?? true}

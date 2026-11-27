@@ -533,6 +533,15 @@
           "presentation": "conversation.before-composer"
         },
         {
+          "id": "yomni.composer.mode-settings",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.renderer",
+            "version": 1
+          },
+          "presentation": "conversation.before-composer"
+        },
+        {
           "id": "yomni.composer.controls",
           "version": 1,
           "kind": {

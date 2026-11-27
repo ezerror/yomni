@@ -1,5 +1,6 @@
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
@@ -7,6 +8,7 @@ import type {
   PluginModule,
   ToolDefinition,
   PluginSlotContribution,
+  SessionId,
 } from "@yomni/contracts";
 import manifest from "../yomni-manifest.json";
 import { KnowledgeStore, MAX_DOCUMENT_CHARS } from "./store.ts";
@@ -168,15 +170,16 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       query: string,
       limit = 8,
       session = "",
+      runId?: string,
     ) => {
       if (!projectId) return { status: "unavailable", message: "请先打开项目" };
       if (!query.trim() || query.length > 1000)
         throw new Error("请输入有效的检索问题");
-      const selected = await selections.get(projectId, session);
+      const selected = await selections.get(projectId, session, runId);
       if (selected === "none")
         return {
           status: "unavailable",
-          message: "此对话未启用知识库，请在输入框上方选择知识库。",
+          message: "此对话未启用知识库，请在输入框的「＋」菜单中选择知识库。",
         };
       if (
         !["all", "project", "shared"].includes(selected) &&
@@ -208,6 +211,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               string(value.query, "query", 1000),
               value.limit === undefined ? 8 : integer(value.limit, "limit"),
               context.sessionId,
+              context.runId,
             );
           },
         },
@@ -838,43 +842,45 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         },
         {
           id: "yomni.knowledge.conversation-selection",
-          hostRenderer: "knowledge-presentation",
-          requiredPermissions: [],
+          requiredPermissions: ["yomni.conversation-workflow.read"],
           actions: ["choose"],
-          async render(_request, context) {
+          async render(request, context) {
+            const zh = request.locale?.startsWith("zh");
+            const title = zh ? "知识库" : "Knowledge";
             if (!context.projectId || !context.sessionId)
-              return { title: "知识库", hidden: true, children: [] };
+              return { title, hidden: true, children: [] };
             const available = await libraries.list(context.projectId),
               value = await selections.get(
                 context.projectId,
                 context.sessionId,
               );
             const common = [
-              { value: "all", label: "全部知识库" },
-              { value: "project", label: "当前项目全部知识库" },
-              { value: "shared", label: "共享全部知识库" },
-              { value: "none", label: "不使用知识库" },
+              { value: "all", label: zh ? "全部知识库" : "All libraries" },
+              { value: "project", label: zh ? "当前项目全部知识库" : "All project libraries" },
+              { value: "shared", label: zh ? "共享全部知识库" : "All shared libraries" },
+              { value: "none", label: zh ? "不使用知识库" : "No libraries" },
             ];
             const groups = [
               { label: "", options: common },
               ...(["project", "shared"] as const).map((area) => ({
-                label: area === "project" ? "项目" : "共享",
+                label: area === "project" ? (zh ? "项目" : "Project") : (zh ? "共享" : "Shared"),
                 options: available
                   .filter((item) => item.area === area)
                   .map((item) => ({ value: item.id, label: item.name })),
               })),
             ];
             return {
-              title: "知识库",
-              children: [],
-              data: {
-                value,
+              title,
+              data: { icon: "book-open" },
+              children: [{
+                type: "choice-list",
+                title,
+                action: "choose",
+                backAction: "close",
+                searchPlaceholder: zh ? "搜索知识库" : "Search libraries",
+                selectedValue: value,
                 groups,
-                label:
-                  common.find((item) => item.value === value)?.label ??
-                  available.find((item) => item.id === value)?.name ??
-                  "请选择",
-              },
+              }],
             };
           },
           async act(action, context) {
@@ -884,7 +890,23 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               const value = string(action.value, "选择", 80);
               if (!["all", "project", "shared", "none"].includes(value))
                 await libraries.get(context.projectId, value);
-              await selections.set(context.projectId, context.sessionId, value);
+              const { projectId, sessionId, signal } = context;
+              await selections.set(projectId, sessionId, value, async () => {
+                const query = host.services?.workflowQuery;
+                if (!query) return undefined;
+                const conversation = await conversationWorkflowClient(
+                  { query },
+                  { projectId, sessionId, signal },
+                ).get(sessionId as SessionId);
+                const run = conversation?.run;
+                if (
+                  run?.status === "starting" ||
+                  run?.status === "running" ||
+                  run?.status === "pause-requested" ||
+                  run?.status === "paused"
+                ) return run.runId;
+                return undefined;
+              });
             }
             host.invalidateUi?.();
           },

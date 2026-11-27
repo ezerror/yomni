@@ -19,8 +19,10 @@ const artifacts = join(
 );
 const profile = join(artifacts, "profile");
 const projectPath = join(artifacts, "project");
+const otherProjectPath = join(artifacts, "other-project");
 await mkdir(profile, { recursive: true });
 await mkdir(projectPath);
+await mkdir(otherProjectPath);
 const config = parse(
   await readFile(join(desktop, "config/default.yml"), "utf8"),
 );
@@ -78,21 +80,19 @@ try {
       );
     }, sessionId);
   const bar = page.locator(".composer-project-bar:visible");
-  const chooser = bar
-    .locator(".composer-environment-control")
-    .getByRole("button", {
-      name: "选择知识库",
-      exact: true,
-    });
-  const edit = async () => {
-    await page
-      .getByRole("button", { name: "添加与输入选项", exact: true })
-      .click();
-    await page.getByText("编辑输入区", { exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "编辑输入区" });
-    await dialog.getByRole("tab", { name: "环境", exact: true }).click();
-    return dialog;
+  const chooser = page.locator(".yomni-composer-mode-picker:visible");
+  const scope = (label) =>
+    page.getByRole("menuitem", { name: label, exact: true });
+  const choose = async (label) => {
+    await chooser.click();
+    await scope(label).click();
+    await expect(chooser).toHaveAccessibleName(`知识库 · ${label}`);
   };
+  const options = page.getByRole("button", {
+    name: "添加与输入选项",
+    exact: true,
+  });
+  const modeMenu = page.locator(".composer-utility-popover");
 
   await expect(bar.locator(".composer-environment-trigger")).toBeVisible({
     timeout: 45000,
@@ -113,87 +113,72 @@ try {
     displayName: "Knowledge environment fixture",
   });
   const projectId = (await call("projects", "snapshot")).snapshot.activeId;
-  const session = await call("workflowWrite", "create", { args: [projectId] });
-  await call("workflowWrite", "appendUiMessage", {
-    args: [
-      session.id,
-      projectId,
-      {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content: "Knowledge conversation fixture",
-        createdAt: new Date().toISOString(),
-      },
-    ],
+  await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
+  await expect(bar.getByRole("button", { name: /知识库/ })).toHaveCount(0);
+  await options.click();
+  const modeEntry = modeMenu.getByRole("button", {
+    name: "知识库",
+    exact: true,
   });
-  await open(session.id);
-  await expect(page.locator(".message-row")).toContainText(
-    "Knowledge conversation fixture",
-  );
-  await expect(chooser).toContainText("全部知识库");
-  await expect
-    .poll(async () => {
-      const header = await bar.boundingBox();
-      const composer = await page
-        .locator(".composer-stack:visible")
-        .boundingBox();
-      return Math.abs(composer.y - header.y - header.height);
-    })
-    .toBeLessThanOrEqual(1);
-  await expect(
-    page.locator(".plugin-before-composer .knowledge-conversation-selector"),
-  ).toHaveCount(0);
+  await expect(modeEntry).toHaveClass(/yomni-composer-mode-menu-item/);
+  await capture("knowledge-and-workflow-menu-light");
+  await modeEntry.press("Enter");
+  await expect(scope("当前项目全部知识库")).toBeVisible();
+  await expect(scope("全部知识库")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(scope("当前项目全部知识库")).not.toBeVisible();
+  await expect(chooser).toBeFocused();
+  await choose("不使用知识库");
+
+  await call("projectOperations", "importDirectory", {
+    path: otherProjectPath,
+    displayName: "Other knowledge fixture",
+  });
+  const projectTrigger = bar.locator(".composer-project-trigger");
+  await expect(projectTrigger).toBeVisible();
+  if (
+    !(await projectTrigger.textContent()).includes("Other knowledge fixture")
+  ) {
+    await projectTrigger.click();
+    await scope("Other knowledge fixture").click();
+  }
+  await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
+  await projectTrigger.click();
+  await scope("Knowledge environment fixture").click();
+  await expect(projectTrigger).toContainText("Knowledge environment fixture");
+  await choose("不使用知识库");
+
+  const catalog = () => call("workflowQuery", "catalog", { args: [] });
+  const before = (await catalog()).map((session) => session.id);
   await resizeNativeWorkbench(app, page, 760, 720);
   await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
   await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(
     "data-theme",
     "dark",
   );
-  await chooser.press("Enter");
-  const projectLibraries = page.getByRole("menuitem", {
-    name: "当前项目全部知识库",
-    exact: true,
-  });
-  await expect(projectLibraries).toBeVisible();
-  await capture("knowledge-menu-dark-narrow");
-  await page.keyboard.press("Escape");
-  await expect(projectLibraries).not.toBeVisible();
+  await expect(
+    chooser.getByText("不使用知识库", { exact: true }),
+  ).toBeVisible();
   await chooser.click();
-  await projectLibraries.click();
-  await expect(chooser).toContainText("当前项目全部知识库");
-
-  let dialog = await edit();
-  const pin = dialog.getByRole("button", { name: /固定/ });
-  await pin.click();
-  await expect(pin).toHaveAttribute("aria-pressed", "true");
-  await dialog.getByRole("button", { name: /隐藏/ }).click();
-  await capture("edit-environment-dark-narrow");
-  await dialog.getByRole("button", { name: "完成", exact: true }).click();
-  await expect(bar).toHaveCount(0);
-  await page.reload();
-  await expect(page.locator(".yomni-workspace-sidebar")).toBeVisible();
-  await open(session.id);
-  await expect(page.locator(".message-row")).toContainText(
-    "Knowledge conversation fixture",
-  );
-  await expect(bar).toHaveCount(0);
-  dialog = await edit();
-  await dialog
-    .getByRole("button", { name: "恢复本组默认", exact: true })
-    .click();
-  await dialog.getByRole("button", { name: "完成", exact: true }).click();
-  await expect(chooser).toContainText("当前项目全部知识库");
+  await expect(scope("当前项目全部知识库")).toBeVisible();
+  await capture("knowledge-menu-dark-narrow");
+  await scope("全部知识库").press("Escape");
+  await expect(scope("当前项目全部知识库")).not.toBeVisible();
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await resizeNativeWorkbench(app, page, 1180, 820);
   await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(
     "data-theme",
     "light",
   );
-  await capture("knowledge-environment-light");
+  await capture("knowledge-before-first-message");
 
-  let requestStarted = false;
-  let firstLookupResult;
-  const firstPrompt = "Check the first-turn knowledge scope";
+  let midRunStarted = false;
+  const results = new Map();
+  const prompts = [
+    "First scope fixture",
+    "Running scope fixture",
+    "Next scope fixture",
+  ];
   const release = Promise.withResolvers();
   const modelServer = createServer(async (request, response) => {
     if (request.method === "GET") {
@@ -204,18 +189,27 @@ try {
     for await (const chunk of request) chunks.push(chunk);
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     response.writeHead(200, { "Content-Type": "text/event-stream" });
-    if (JSON.stringify(body.messages).includes(firstPrompt)) {
-      const toolResult = body.messages.find(
-        (message) => message.role === "tool",
-      );
-      if (toolResult) firstLookupResult = toolResult.content;
-      const delta = toolResult
-        ? { content: "First-turn lookup finished" }
+    const user = body.messages.findLast((message) => message.role === "user");
+    const turn = prompts.findIndex((prompt) =>
+      JSON.stringify(user?.content ?? "").includes(prompt),
+    );
+    const callId = `knowledge-fixture-${turn}`;
+    const toolResult = body.messages.find(
+      (message) => message.role === "tool" && message.tool_call_id === callId,
+    );
+    if (toolResult) results.set(turn, toolResult.content);
+    if (turn === 1 && !toolResult) {
+      midRunStarted = true;
+      await release.promise;
+    }
+    const delta =
+      toolResult || turn < 0
+        ? { content: `Lookup finished ${turn}` }
         : {
             tool_calls: [
               {
                 index: 0,
-                id: "environment-knowledge-first-turn",
+                id: callId,
                 type: "function",
                 function: {
                   name: "knowledge_search",
@@ -224,20 +218,10 @@ try {
               },
             ],
           };
-      response.write(
-        `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: toolResult ? "stop" : "tool_calls" }] })}\n\n`,
-      );
-      response.end("data: [DONE]\n\n");
-      return;
-    }
     response.write(
-      'data: {"choices":[{"index":0,"delta":{"content":"Environment run fixture"},"finish_reason":null}]}\n\n',
+      `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: toolResult || turn < 0 ? "stop" : "tool_calls" }] })}\n\n`,
     );
-    requestStarted = true;
-    await release.promise;
-    response.end(
-      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
-    );
+    response.end("data: [DONE]\n\n");
   });
   await new Promise((done) => modelServer.listen(0, "127.0.0.1", done));
   try {
@@ -257,90 +241,80 @@ try {
         reasoningEffort: "none",
       },
     });
-    await resizeNativeWorkbench(app, page, 760, 720);
-    await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
     const input = page.getByRole("textbox", { name: "消息", exact: true });
     await expect(input).toBeEditable();
-    await input.fill("Run the environment fixture");
-    await input.press("Enter");
-    await expect(
-      page
-        .locator(".composer")
-        .getByRole("button", { name: "停止", exact: true }),
-    ).toBeVisible();
-    await expect.poll(() => requestStarted).toBe(true);
+    const send = async (turn) => {
+      await input.fill(prompts[turn]);
+      await input.press("Enter");
+    };
+    const stopped = page
+      .locator(".composer")
+      .getByRole("button", { name: "停止", exact: true });
+    const finish = async (turn) => {
+      const approval = page.getByRole("region", { name: "工具执行确认" });
+      const completed = page.getByText(`Lookup finished ${turn}`, {
+        exact: true,
+      });
+      await expect(approval.or(completed).first()).toBeVisible({
+        timeout: 30000,
+      });
+      if (await approval.isVisible())
+        await approval.getByRole("button", { name: /^允许(?:本次)?$/ }).click();
+      await expect(completed).toBeVisible({ timeout: 30000 });
+      await expect(stopped).not.toBeVisible({ timeout: 30000 });
+    };
+    await expect
+      .poll(async () => (await catalog()).map((item) => item.id))
+      .toEqual(before);
+    await options.click();
+    await modeMenu.getByRole("button", { name: "工作流", exact: true }).click();
+    const workflow = page
+      .locator(".composer-mode-chip")
+      .getByText("工作流", { exact: true });
+    await expect(workflow).toBeVisible();
+    await expect(chooser).toHaveAccessibleName("知识库 · 不使用知识库");
+    await capture("knowledge-with-workflow");
+    await send(0);
+    await finish(0);
+    await expect.poll(() => results.get(0)).toContain("此对话未启用知识库");
+    const session = (await catalog()).find(
+      (item) => item.projectId === projectId && !before.includes(item.id),
+    );
+    if (!session)
+      throw new Error("Expected the first send to save the draft conversation");
+
+    await send(1);
+    await expect(stopped).toBeVisible();
+    await expect.poll(() => midRunStarted).toBe(true);
+    await choose("全部知识库");
+    await expect(stopped).toBeVisible();
     await expect(bar).toHaveCount(0);
-    await expect(page.locator(".composer")).toBeVisible();
-    await capture("environment-collapsed-during-run");
-    release.resolve();
-    await expect(chooser).toContainText("当前项目全部知识库");
-    await capture("environment-restored-after-run");
-
-    const catalogIds = async () =>
-      (await call("workflowQuery", "catalog", { args: [] }))
-        .map((item) => item.id)
-        .sort();
-    const savedIds = await catalogIds();
-    await page.locator(".app-sidebar-new").click();
-    await expect(chooser).toContainText("全部知识库");
-    await chooser.click();
-    const noLibraries = page.getByRole("menuitem", {
-      name: "不使用知识库",
-      exact: true,
-    });
-    await noLibraries.click();
-    await expect(chooser).toContainText("不使用知识库");
-
-    const otherProjectPath = join(artifacts, "other-project");
-    await mkdir(otherProjectPath);
-    await call("projectOperations", "importDirectory", {
-      path: otherProjectPath,
-      displayName: "Other environment fixture",
-    });
-    const projectTrigger = bar.locator(".composer-project-trigger");
-    await expect(projectTrigger).toBeVisible();
-    if (
-      !(await projectTrigger.textContent()).includes(
-        "Other environment fixture",
-      )
-    ) {
-      await projectTrigger.click();
-      await page
-        .getByRole("menuitem", {
-          name: "Other environment fixture",
-          exact: true,
-        })
-        .click();
-    }
-    await expect(projectTrigger).toContainText("Other environment fixture");
-    await expect(chooser).toContainText("全部知识库");
+    await expect(workflow).toBeVisible();
+    const toolbar = page.locator(
+      ".composer .yomni-prompt-input-toolbar:visible",
+    );
     await expect
       .poll(async () => {
-        const picker = await chooser.boundingBox();
-        const settings = await bar
-          .locator(".composer-environment-trigger")
-          .boundingBox();
-        return Math.abs(picker.y - settings.y);
+        const left = (await toolbar.boundingBox()).x;
+        return (await options.boundingBox()).x - left;
       })
-      .toBeLessThanOrEqual(1);
-    await expect.poll(catalogIds).toEqual(savedIds);
-    await capture("environment-before-first-message");
-
-    await input.fill(firstPrompt);
-    await chooser.click();
-    await noLibraries.click();
-    await input.press("Enter");
-    const approval = page.getByRole("region", { name: "工具执行确认" });
-    const approved = page.getByText("First-turn lookup finished", {
-      exact: true,
-    });
-    await expect(approval.or(approved).first()).toBeVisible({ timeout: 30000 });
-    if (await approval.isVisible())
-      await approval.getByRole("button", { name: /^允许(?:本次)?$/ }).click();
-    await expect(approved).toBeVisible({ timeout: 30000 });
-    await expect.poll(() => firstLookupResult).toContain("此对话未启用知识库");
-    await expect(chooser).toContainText("不使用知识库");
-    await capture("environment-after-first-message");
+      .toBeLessThanOrEqual(2);
+    await capture("knowledge-edit-during-run");
+    release.resolve();
+    await finish(1);
+    await expect.poll(() => results.get(1)).toContain("此对话未启用知识库");
+    await send(2);
+    await finish(2);
+    await expect.poll(() => results.get(2)).toMatch(/"status"\s*:\s*"ok"/);
+    await page.reload();
+    await expect(page.locator(".yomni-workspace-sidebar")).toBeVisible();
+    await open(session.id);
+    await expect(
+      page.getByText("Lookup finished 2", { exact: true }),
+    ).toBeVisible();
+    await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
+    await expect(workflow).toBeVisible();
+    await capture("knowledge-restored-with-workflow");
   } finally {
     release.resolve();
     modelServer.closeAllConnections();

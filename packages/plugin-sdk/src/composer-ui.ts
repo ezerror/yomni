@@ -248,6 +248,13 @@ export function useComposerDrafts(accountKey = ""): ComposerDraftController {
 export interface ChatComposerProps {
   /** Workspace controls rendered before the composer's approval control. */
   readonly toolbarContext?: import("react").ReactNode;
+  /** Native conversation settings can bind an unsent draft and track writes before send. */
+  readonly modeSettings?: {
+    readonly projectId: string;
+    readonly sessionId?: string | undefined;
+    readonly prepareSession?: (() => Promise<string | undefined>) | undefined;
+    readonly onAction: (action: Promise<boolean>) => void;
+  } | undefined;
   readonly showPluginSurfaces?: boolean;
   readonly accountKey?: string;
   readonly onDrafts?:

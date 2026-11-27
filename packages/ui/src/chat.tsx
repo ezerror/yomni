@@ -17,6 +17,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type Ref,
   type RefObject,
   type TextareaHTMLAttributes,
 } from "react";
@@ -28,6 +29,7 @@ import {
   Square,
   X,
   Check,
+  ChevronDown,
   GitBranch,
   resolveAppIcon,
 } from "./icons.js";
@@ -36,7 +38,9 @@ import {
   AnimatedSidebarContent,
   AnimatedSidebarProvider,
 } from "./animated-sidebar.js";
-import { Menu, type MenuItem } from "./menu.js";
+import { createPortal } from "react-dom";
+import { Menu, MenuItems, MenuPanel, type MenuItem } from "./menu.js";
+import { PopoverMorph } from "./popover-morph.js";
 import { cx, useUi } from "./provider.js";
 
 export interface ChatAttachment {
@@ -687,6 +691,7 @@ export function ChatToolbarButton({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "quiet" | "outline";
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const iconOnly = !hasTextLabel(children);
   const button = (
@@ -722,12 +727,14 @@ export function ComposerModeMenuItem({
   label,
   icon,
   selected,
+  hasPopup,
   disabled,
   onSelect,
 }: {
   label: string;
   icon?: string | undefined;
-  selected: boolean;
+  selected?: boolean | undefined;
+  hasPopup?: "menu" | undefined;
   disabled?: boolean | undefined;
   onSelect: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
@@ -736,6 +743,7 @@ export function ComposerModeMenuItem({
     <ChatToolbarButton
       className="yomni-composer-mode-menu-item"
       aria-pressed={selected}
+      aria-haspopup={hasPopup}
       disabled={disabled}
       onClick={onSelect}
     >
@@ -778,6 +786,85 @@ export function ComposerModeChip({
         <X size={12} aria-hidden="true" />
       </ChatToolbarButton>
     </span>
+  );
+}
+export function ComposerModePicker({
+  title,
+  value,
+  icon,
+  menu,
+  items,
+  disabled,
+}: {
+  title: string;
+  value: string;
+  icon?: string | undefined;
+  menu: HTMLElement | null;
+  items: readonly MenuItem[];
+  disabled?: boolean | undefined;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const Icon = resolveAppIcon(icon ?? "sliders-horizontal");
+  const label = `${title} · ${value}`;
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  };
+  const escape = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  };
+  return (
+    <>
+      {menu &&
+        createPortal(
+          <ComposerModeMenuItem
+            label={title}
+            icon={icon ?? "sliders-horizontal"}
+            hasPopup="menu"
+            disabled={disabled}
+            onSelect={(event) => {
+              const details = event.currentTarget.closest("details");
+              if (details) details.open = false;
+              trigger.current?.focus({ preventScroll: true });
+              setOpen(true);
+            }}
+          />,
+          menu,
+        )}
+      <Tooltip content={label}>
+        <ChatToolbarButton
+          ref={trigger}
+          className="yomni-composer-mode-chip composer-mode-chip yomni-composer-mode-picker"
+          aria-label={label}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          disabled={disabled}
+          onClick={() => setOpen((current) => !current)}
+          onKeyDownCapture={escape}
+        >
+          <Icon size={14} aria-hidden="true" />
+          <span className="yomni-composer-mode-label">{value}</span>
+          <ChevronDown size={12} aria-hidden="true" />
+        </ChatToolbarButton>
+      </Tooltip>
+      <PopoverMorph
+        className="yomni-menu-popover yomni-menu-dropdown yomni-menu-compact"
+        open={open}
+        onOpenChange={setOpen}
+        anchor={trigger.current}
+        placement="above-start"
+      >
+        <div onKeyDownCapture={escape}>
+          <MenuPanel label={title}>
+            <MenuItems items={items} autoFocus close={close} />
+          </MenuPanel>
+        </div>
+      </PopoverMorph>
+    </>
   );
 }
 export function ChatSidePanelButton({

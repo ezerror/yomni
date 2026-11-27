@@ -44,6 +44,7 @@ import { BrowserAnnotationAttachments } from "./BrowserAnnotationAttachments";
 import { AttachmentImagePreview } from "@yomni/ui-runtime";
 import { useComposerCommands } from "./useComposerCommands";
 import { usePluginComposerModes } from "./usePluginComposerModes";
+import { ComposerModeSettings } from "./ComposerModeSettings";
 import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
 import { ComposerRunPanel, type RunPanelActivity } from "./ComposerRunPanel";
@@ -173,6 +174,7 @@ function uploadName(file: File, index: number): string {
 import type { ChatComposerProps as Props } from "@yomni/plugin-sdk/composer-ui";
 export function ChatComposer({
   toolbarContext,
+  modeSettings,
   showMetrics = true,
   skill,
   onSkill,
@@ -538,6 +540,7 @@ export function ChatComposer({
     external && !cliConfig?.cliImages && !cliConfig?.cliFiles;
   const mounted = useRef(true);
   const utilityMenu = useRef<HTMLDetailsElement>(null);
+  const [modeMenu, setModeMenu] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -1442,6 +1445,7 @@ export function ChatComposer({
                   }}
                 />
               ))}
+              {modeSettings && <div ref={setModeMenu} />}
               {inputLayout.hasGroups && (
                 <button
                   type="button"
@@ -1480,6 +1484,13 @@ export function ChatComposer({
               removeLabel={t("conversation.removeMode")}
               disabled={running || pending || pluginModes.busy}
               onRemove={() => void changePluginMode(activePluginMode.id, false)}
+            />
+          )}
+          {modeSettings && (
+            <ComposerModeSettings
+              key={modeSettings.projectId}
+              {...modeSettings}
+              menu={modeMenu}
             />
           )}
           <PromptInputActions>

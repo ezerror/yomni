@@ -64,9 +64,39 @@ test("retrieval searches project/shared libraries and honours a conversation's s
       [shared],
     );
     const widget = await selector.render({}, session);
-    assert.deepEqual(widget.children, []);
-    assert.equal(selector.hostRenderer, "knowledge-presentation");
-    assert.equal(widget.data.groups.length, 3);
+    assert.equal(widget.children[0].type, "choice-list");
+    assert.equal(widget.children[0].groups.length, 3);
+    assert.equal(widget.children[0].selectedValue, a);
+  } finally {
+    await h.close();
+  }
+});
+
+test("edits during a run preserve its original retrieval scope", async () => {
+  let run;
+  const h = await pluginFixture({
+    host: { services: { workflowQuery: { call: async () => ({ run }) } } },
+  });
+  try {
+    const session = h.context("project-a", "session-a");
+    const selector = h.plugin.renderers[1];
+    const choose = (value) => selector.act({ id: "choose", value }, session);
+    const search = (runId) =>
+      h.provider.invoke(
+        "knowledge_search",
+        { query: "fixture" },
+        { ...session, runId },
+      );
+    await choose("none");
+    run = { runId: "current-run", status: "running" };
+    await choose("shared");
+    await choose("project");
+    assert.equal((await search("current-run")).status, "unavailable");
+    assert.equal((await search("next-run")).status, "ok");
+    assert.equal(
+      (await selector.render({}, session)).children[0].selectedValue,
+      "project",
+    );
   } finally {
     await h.close();
   }

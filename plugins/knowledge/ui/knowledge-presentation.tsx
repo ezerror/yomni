@@ -1,19 +1,11 @@
 import React from "react";
 import { ToolExecution } from "@yomni/ui/tool-execution";
-import type { PluginToolRendererProps } from "@yomni/contracts";
-import KnowledgeSelection from "./knowledge-selection.tsx";
 
 interface Props {
   context: { locale: string; tool: { name: string; input: unknown; result?: string } };
   presentation: { state: "running" | "done" | "failed" | "interrupted"; open: boolean; onOpenChange(open: boolean): void };
 }
-/** Both knowledge surfaces share the existing approved presentation entry. */
-export default function KnowledgePresentation(props: Props | PluginToolRendererProps) {
-  if ("call" in props) return <KnowledgeSelection {...props} />;
-  return <KnowledgeResult {...props} />;
-}
-
-function KnowledgeResult({ context, presentation }: Props) {
+export default function KnowledgePresentation({ context, presentation }: Props) {
   let output: unknown;
   try { output = context.tool.result ? JSON.parse(context.tool.result) : undefined; } catch { output = undefined; }
   const value = output && typeof output === "object" ? output as { status?: unknown; message?: unknown; matches?: unknown } : undefined;

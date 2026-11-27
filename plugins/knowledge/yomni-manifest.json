@@ -329,7 +329,7 @@
         {
           "id": "yomni.knowledge.conversation-selection",
           "target": {
-            "slot": "yomni.app-conversations.composer-environment",
+            "slot": "yomni.composer.mode-settings",
             "version": 1
           },
           "content": {
@@ -357,7 +357,8 @@
     "yomni.process.spawn",
     "yomni.models.read",
     "yomni.models.generate",
-    "yomni.agent-support.read"
+    "yomni.agent-support.read",
+    "yomni.conversation-workflow.read"
   ],
   "hostRenderers": {
     "knowledge-presentation": {
@@ -383,6 +384,13 @@
     }
   ],
   "consumes": {
+    "workflowQuery": {
+      "contract": "yomni.conversations.workflow.query",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "backgroundCatalog": {
       "contract": "yomni.background-models.catalog",
       "apiVersion": 1,
