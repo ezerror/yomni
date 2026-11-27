@@ -72,7 +72,40 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
     return result;
   }, [diff]);
   const rows = unified ? unifiedRows : diff.rows;
-  return <section ref={container} className="yomni-agent-diff" data-diff-mode={unified ? "unified" : "split"}><div className="yomni-agent-diff-stats"><span>+{diff.added}</span><span>−{diff.removed}</span>{(truncated || diff.truncated) && <small>{t("仅展示节选", "Excerpt")}</small>}{diff.newlineChanged && <small>{t("换行符已变更", "Newline changed")}</small>}</div><div className="yomni-agent-diff-lines" role="table" aria-label={t("文件差异", "File diff")}>{rows.map((row,index) => <div className="yomni-agent-diff-row" role="row" key={index}>{(unified ? [row.left ? "left" as const : "right" as const] : ["left", "right"] as const).map(side => <div key={side} role="cell" className={`yomni-agent-diff-cell ${row[side]?.changed ? side === "left" ? "removed" : "added" : ""}`}><span>{row[side]?.line}</span><code>{row[side] ? `${row[side]!.changed ? side === "left" ? "− " : "+ " : "  "}${row[side]!.text}` : ""}</code></div>)}</div>)}</div></section>;
+  return (
+    <section ref={container} className="yomni-agent-diff" data-diff-mode={unified ? "unified" : "split"}>
+      <div className="yomni-agent-diff-stats">
+        <span>+{diff.added}</span>
+        <span>−{diff.removed}</span>
+        {(truncated || diff.truncated) && <small>{t("仅展示节选", "Excerpt")}</small>}
+        {diff.newlineChanged && <small>{t("换行符已变更", "Newline changed")}</small>}
+      </div>
+      <div className="yomni-agent-diff-lines" role="table" aria-label={t("文件差异", "File diff")}>
+        {rows.map((row, index) => {
+          const sides: readonly ("left" | "right")[] = unified
+            ? [row.left ? "left" : "right"]
+            : ["left", "right"];
+          return (
+            <div className="yomni-agent-diff-row" role="row" key={index}>
+              {sides.map((side) => {
+                const cell = row[side];
+                const change = cell?.changed ? (side === "left" ? "removed" : "added") : "";
+                const prefix = change === "removed" ? "− " : change === "added" ? "+ " : "  ";
+                return (
+                  <div key={side} role="cell" className={`yomni-agent-diff-cell ${change}`}>
+                    <span>{cell?.line}</span>
+                    <code data-diff-cell={cell ? `${side}:${cell.line}` : undefined}>
+                      {cell ? `${prefix}${cell.text}` : ""}
+                    </code>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 export function AgentConsoleResult({ command, output, status, cwd, description, notice }: { command?: string; output?: string; status?: string; cwd?: string; description?: string; notice?: ReactNode }) {

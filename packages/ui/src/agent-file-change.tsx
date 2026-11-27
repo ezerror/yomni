@@ -35,7 +35,11 @@ export function AgentFileChange({
         </small>
       )}
       {(value.files ?? [value]).map((file, index) => (
-        <section className="yomni-agent-tool-view" key={`${file.path}:${index}`}>
+        <section
+          className="yomni-agent-tool-view"
+          key={`${file.path}:${index}`}
+          data-file-change-index={index}
+        >
           {file.path && (
             <div className="yomni-filesystem-change-path" data-applied={applied}>
               <FileTypeIcon path={file.path} />{" "}

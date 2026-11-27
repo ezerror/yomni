@@ -1,25 +1,40 @@
 import type { ChatMessage } from "@yomni/contracts";
+import type { AgentFileChangeData } from "@yomni/ui";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { groupTurns, projectProcess } from "./processProjection";
 import { sentSkillParts } from "./sent-skill-content";
 import { codexCommandDetails } from "./commandDisplay";
+import { codexFileChanges } from "./codex-file-changes";
 import { indexToolResults, toolResult } from "./toolPresentation";
 
-type FindPart = "progress" | "command" | "directory" | "output";
+type FindPart = "progress" | "command" | "directory" | "output" | "file-path" | "file-line";
 
-export interface FindDocument {
+export interface FindTextDocument {
   id: string;
   text: string;
   markdown: boolean;
   part?: FindPart;
   toolCallId?: string;
+  fileIndex?: number;
+  diffCell?: string;
 }
+
+export interface FindFileDocument {
+  id: string;
+  toolCallId: string;
+  fileIndex: number;
+  change: AgentFileChangeData;
+}
+
+export type FindDocument = FindTextDocument | FindFileDocument;
 
 export interface ConversationFindMatch {
   messageId: string;
   occurrence: number;
   part?: FindPart;
   toolCallId?: string;
+  fileIndex?: number;
+  diffCell?: string;
 }
 
 export function conversationFindDocuments(
@@ -55,6 +70,13 @@ export function conversationFindDocuments(
       for (const call of item.calls) {
         const result = results.get(call.id);
         if (!result) continue;
+        if (call.name === "cli.fileChange") {
+          if (!toolResult(result).failed) {
+            for (const [fileIndex, change] of codexFileChanges(call).entries())
+              documents.push({ id: turn.id, toolCallId: call.id, fileIndex, change });
+          }
+          continue;
+        }
         const details = codexCommandDetails(call, result);
         if (!details) continue;
         const parts: [FindPart, string | undefined][] = [

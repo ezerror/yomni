@@ -12,15 +12,16 @@ const consoleSections = {
 
 export function revealConversationSource(
   viewport: HTMLElement,
-  { messageId, matchText, occurrence = 0, focus = true, part, toolCallId }: {
+  { messageId, matchText, occurrence = 0, focus = true, part, toolCallId, fileIndex, diffCell }: {
     messageId: string;
     matchText?: string | undefined;
     occurrence?: number;
     focus?: boolean;
-  } & Pick<ConversationFindMatch, "part" | "toolCallId">,
+  } & Pick<ConversationFindMatch, "part" | "toolCallId" | "fileIndex" | "diffCell">,
 ) {
   let highlight: Highlight | undefined;
   let frame: number | undefined;
+  let diffLayout: MutationObserver | undefined;
   const message = `[data-message-id="${CSS.escape(messageId)}"]`;
   const selector = toolCallId
     ? `[data-tool-call-id="${CSS.escape(toolCallId)}"]`
@@ -31,23 +32,45 @@ export function revealConversationSource(
     viewport,
     selector,
     (message) => {
-      const body = part && part !== "progress"
-        ? message.querySelector(consoleSections[part])
-        : message.querySelector(".message-content") ?? message.querySelector(":scope > pre");
+      const getBody = () => {
+        if (part === "file-path" || part === "file-line") {
+          const file = message.querySelector(`[data-file-change-index="${fileIndex}"]`);
+          return file?.querySelector(diffCell
+            ? `[data-diff-cell="${CSS.escape(diffCell)}"]`
+            : ".yomni-filesystem-change-path > span") ?? null;
+        }
+        if (part && part !== "progress") return message.querySelector(consoleSections[part]);
+        return message.querySelector(".message-content") ?? message.querySelector(":scope > pre");
+      };
+      const body = getBody();
       if (part && (!body || body.closest('[hidden], [aria-hidden="true"]'))) return false;
       if (matchText && body?.querySelector('.markdown-document[aria-busy="true"]')) return false;
-      const range =
+      const rangeFor = (body: Element | null) =>
         body && matchText ? findRenderedText(body, matchText, occurrence) : undefined;
+      const paint = (range: Range) => {
+        if (typeof Highlight !== "function") return;
+        highlight = new Highlight(range);
+        CSS.highlights?.set(highlightName, highlight);
+      };
       const reveal = () => {
-        if (!message.isConnected || body?.closest('[hidden], [aria-hidden="true"]')) return;
+        const current = getBody();
+        if (!message.isConnected || current?.closest('[hidden], [aria-hidden="true"]')) return;
+        const range = rangeFor(current);
         if (range) scrollInsideMessage(range, viewport);
         const match = range?.getBoundingClientRect();
         const rect = match?.height ? match : message.getBoundingClientRect();
         const offset = Math.max(16, (viewport.clientHeight - rect.height) / 2);
         viewport.scrollTop += rect.top - viewport.getBoundingClientRect().top - offset;
-        if (range && match?.height && typeof Highlight === "function") {
-          highlight = new Highlight(range);
-          CSS.highlights?.set(highlightName, highlight);
+        if (range && match?.height) paint(range);
+        const diff = part === "file-line" && current?.closest("[data-diff-mode]");
+        if (diff && highlight) {
+          // Resizing can replace a unified row with a different split-mode cell.
+          diffLayout = new MutationObserver(() => {
+            if (CSS.highlights?.get(highlightName) !== highlight) return;
+            const nextRange = rangeFor(getBody());
+            if (nextRange) paint(nextRange);
+          });
+          diffLayout.observe(diff, { attributeFilter: ["data-diff-mode"] });
         }
         if (focus) message.focus({ preventScroll: true });
       };
@@ -56,8 +79,9 @@ export function revealConversationSource(
         // Wait for their clip boxes before calculating the final scroll position.
         const deadline = performance.now() + 2_000;
         const settle = () => {
-          if (!body.isConnected || body.closest('[hidden], [aria-hidden="true"]')) return;
-          if (performance.now() < deadline && openingDisclosure(body, viewport))
+          const current = getBody();
+          if (!current?.isConnected || current.closest('[hidden], [aria-hidden="true"]')) return;
+          if (performance.now() < deadline && openingDisclosure(current, viewport))
             frame = requestAnimationFrame(settle);
           else reveal();
         };
@@ -68,6 +92,7 @@ export function revealConversationSource(
   return () => {
     stop?.();
     if (frame !== undefined) cancelAnimationFrame(frame);
+    diffLayout?.disconnect();
     if (highlight && CSS.highlights?.get(highlightName) === highlight)
       CSS.highlights.delete(highlightName);
   };

@@ -81,3 +81,48 @@ it("indexes the displayed Codex command and its output as distinct targets", () 
     { messageId: "turn", occurrence: 0, part: "directory", toolCallId: "native" },
   ]);
 });
+
+it("indexes added, removed and context lines at their rendered file cells", () => {
+  const messages = [
+    { id: "turn", role: "user", content: "Make the change" },
+    {
+      id: "calls",
+      role: "assistant",
+      content: "",
+      toolCalls: [{
+        id: "native",
+        name: "cli.fileChange",
+        input: { changes: [
+          {
+            path: "todo/new.txt",
+            kind: { type: "add" },
+            diff: `only-visible-line\n${"padding\n".repeat(199)}beyond-preview\n`,
+          },
+          {
+            path: "todo/existing.txt",
+            kind: { type: "update", move_path: "todo/renamed.txt" },
+            diff: "@@ -8,2 +10,2 @@\n context marker\n-old marker\n+new marker\n",
+          },
+        ] },
+      }],
+    },
+    { id: "result", role: "tool", toolCallId: "native", content: "Applied" },
+  ] as ChatMessage[];
+  const documents = conversationFindDocuments(messages, false);
+  const index = new ConversationFindIndex();
+  const location = { messageId: "turn", occurrence: 0, toolCallId: "native" };
+
+  expect(index.find(documents, "marker")).toEqual([
+    { ...location, part: "file-line", fileIndex: 1, diffCell: "right:10" },
+    { ...location, part: "file-line", fileIndex: 1, diffCell: "left:9" },
+    { ...location, part: "file-line", fileIndex: 1, diffCell: "right:11" },
+  ]);
+  expect(index.find(documents, "renamed.txt")).toEqual([
+    { ...location, part: "file-path", fileIndex: 1 },
+  ]);
+  expect(index.find(documents, "only-visible-line")).toEqual([
+    { ...location, part: "file-line", fileIndex: 0, diffCell: "right:1" },
+  ]);
+  expect(index.find(documents, "@@")).toEqual([]);
+  expect(index.find(documents, "beyond-preview")).toEqual([]);
+});

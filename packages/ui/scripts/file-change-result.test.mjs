@@ -16,6 +16,8 @@ test("create and replace results use the shared diff without diagnostic fields",
     assert.match(html, /yomni-agent-diff/);
     assert.match(html, /updated/);
     assert.match(html, />12</);
+    assert.match(html, /data-file-change-index="0"/);
+    assert.match(html, /data-diff-cell="right:12"/);
     assert.doesNotMatch(html, /private-hash|yomni-result-json|仅预览/);
   }
 });
