@@ -44,8 +44,8 @@ import {
   conversationReadingPosition,
   rememberConversationReadingPosition,
   restoreConversationReadingPosition,
-  visitTranscriptTarget,
 } from "./conversation-reading-position";
+import { revealConversationSource } from "./conversation-source-target";
 import {
   ActionBarLayoutProvider,
   ChatComposerDock,
@@ -158,7 +158,12 @@ interface Props {
     | ((variant: "inline" | "composer") => React.ReactNode)
     | undefined;
   readonly sourceTarget?:
-    | { sessionId: string; messageId: string; key: number }
+    | {
+        sessionId: string;
+        messageId: string;
+        matchText?: string | undefined;
+        key: number;
+      }
     | undefined;
   readonly streams: Record<string, StreamState>;
   readonly selection: ModelSelection;
@@ -1253,17 +1258,7 @@ export function ChatWorkspace({
       return;
     readingHistory.current = true;
     stickToBottom.current = false;
-    return visitTranscriptTarget(
-      viewport,
-      `[data-source-target][data-message-id="${CSS.escape(sourceTarget.messageId)}"]`,
-      (target) => {
-        const rect = target.getBoundingClientRect();
-        const offset = Math.max(16, (viewport.clientHeight - rect.height) / 2);
-        viewport.scrollTop +=
-          rect.top - viewport.getBoundingClientRect().top - offset;
-        target.focus({ preventScroll: true });
-      },
-    );
+    return revealConversationSource(viewport, sourceTarget);
   }, [sourceTarget, conversation?.id, conversationPending, selectionGeneration]);
 
   useEffect(() => {

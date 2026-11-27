@@ -10,6 +10,10 @@
   height: 100%;
   padding: 0;
 }
+.conversation-scroller ::highlight(yomni-history-search-match) {
+  background-color: color-mix(in srgb, var(--yomni-ink) 26%, var(--yomni-page));
+  color: var(--yomni-ink);
+}
 .conversation-scroller .standard-conversation {
   width: min(
     var(--conversation-width),

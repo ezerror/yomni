@@ -40,7 +40,12 @@ it.each(["index", "record fallback"])("retains the source of a text match from t
   );
 
   expect(results).toEqual([
-    { ...summary, matchedContent: "The keyboard shortcut works.", matchedMessageId: "old-reply" },
+    {
+      ...summary,
+      matchedContent: "The keyboard shortcut works.",
+      matchedMessageId: "old-reply",
+      matchedText: "keyboard shortcut",
+    },
   ]);
 });
 

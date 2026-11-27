@@ -214,6 +214,7 @@ interface ApplicationNavigation {
   readonly key: number;
   readonly attention?: boolean | undefined;
   readonly messageId?: string | undefined;
+  readonly messageMatchText?: string | undefined;
   readonly route?: ConversationRoute | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly resolving?: boolean | undefined;
@@ -280,6 +281,7 @@ export function ApplicationWorkspace({
     target?: import("@yomni/contracts").NotificationTarget | undefined;
     attention?: boolean | undefined;
     messageId?: string | undefined;
+    messageMatchText?: string | undefined;
     expectedProjectId?: string | undefined;
     childPanel?: boolean | undefined;
   }>();
@@ -352,6 +354,7 @@ export function ApplicationWorkspace({
         target?: import("@yomni/contracts").NotificationTarget | undefined;
         attention?: boolean | undefined;
         messageId?: string | undefined;
+        messageMatchText?: string | undefined;
         expectedProjectId?: string | undefined;
         childPanel?: boolean | undefined;
       } = {},
@@ -454,6 +457,7 @@ export function ApplicationWorkspace({
           },
           attention: options.attention,
           messageId: childSessionId ? undefined : options.messageId,
+          messageMatchText: childSessionId ? undefined : options.messageMatchText,
           key: request.id,
           route,
           signal: request.signal,
@@ -626,6 +630,7 @@ export function ApplicationWorkspace({
           openConversation(item.id, {
             attention,
             messageId,
+            messageMatchText: item.matchedText,
             expectedProjectId,
             childPanel,
           })
@@ -720,7 +725,7 @@ function ProjectApp({
     item: Pick<
       import("@yomni/contracts/conversation-workflow").ConversationWorkflowSummary,
       "id"
-    >,
+    > & { readonly matchedText?: string },
     attention?: boolean,
     messageId?: string,
     expectedProjectId?: string,
@@ -821,6 +826,7 @@ function ProjectApp({
   const [sourceTarget, setSourceTarget] = useState<{
     sessionId: string;
     messageId: string;
+    matchText?: string | undefined;
     key: number;
   }>();
   async function newDraft(targetProject = "independent"): Promise<void> {
@@ -1231,6 +1237,7 @@ function ProjectApp({
         ? {
             sessionId: target.sessionId,
             messageId: navigation.messageId,
+            matchText: navigation.messageMatchText,
             key: navigation.key,
           }
         : undefined,

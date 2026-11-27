@@ -55,17 +55,15 @@ export function restoreConversationReadingPosition(
 export function visitTranscriptTarget(
   viewport: HTMLElement,
   selector: string,
-  visit: (message: HTMLElement) => void,
+  visit: (message: HTMLElement) => boolean | void,
 ): (() => void) | undefined {
   function visitIfReady() {
     const message = viewport.querySelector<HTMLElement>(selector);
-    if (!message) return false;
-    visit(message);
-    return true;
+    return !!message && visit(message) !== false;
   }
   if (visitIfReady()) return;
 
-  // The target turn can be waiting for the transcript's lazy renderer.
+  // The turn or its Markdown can still be waiting for the transcript renderer.
   const observer = new MutationObserver(() => {
     if (visitIfReady()) stop();
   });
@@ -78,6 +76,10 @@ export function visitTranscriptTarget(
   viewport.addEventListener("pointerdown", stop);
   viewport.addEventListener("wheel", stop);
   viewport.addEventListener("keydown", stop);
-  observer.observe(viewport, { childList: true, subtree: true });
+  observer.observe(viewport, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ["aria-busy", "data-source-target"],
+  });
   return stop;
 }

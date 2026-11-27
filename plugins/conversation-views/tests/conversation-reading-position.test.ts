@@ -3,6 +3,7 @@ import {
   conversationReadingPosition,
   rememberConversationReadingPosition,
   restoreConversationReadingPosition,
+  visitTranscriptTarget,
 } from "../ui/features/chat/conversation-reading-position";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -68,4 +69,31 @@ it("cancels a pending restore when the reader interacts before the target mounts
 
   expect(disconnect).toHaveBeenCalledOnce();
   expect(state.scrollTop).toBe(300);
+});
+
+it("waits for a mounted source message to finish rendering before completing its visit", () => {
+  const { message, viewport } = transcript();
+  const disconnect = vi.fn();
+  const observe = vi.fn();
+  let updated: (() => void) | undefined;
+  vi.stubGlobal("MutationObserver", class {
+    constructor(listener: () => void) {
+      updated = listener;
+    }
+    observe = observe;
+    disconnect = disconnect;
+  });
+  const visit = vi.fn().mockReturnValueOnce(false);
+
+  visitTranscriptTarget(viewport, "[data-source-target]", visit);
+  expect(visit).toHaveBeenCalledWith(message);
+  expect(observe).toHaveBeenCalledWith(
+    viewport,
+    expect.objectContaining({ attributeFilter: expect.arrayContaining(["aria-busy"]) }),
+  );
+  expect(disconnect).not.toHaveBeenCalled();
+
+  updated?.();
+  expect(visit).toHaveBeenCalledTimes(2);
+  expect(disconnect).toHaveBeenCalledOnce();
 });
