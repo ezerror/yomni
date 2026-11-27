@@ -12,7 +12,7 @@ import type {
   ToolDefinition,
   ToolInputPreview,
 } from "@yomni/contracts";
-import { countFailedTools, processToolState } from "./process-tool-state";
+import { failedToolIds, processToolState } from "./process-tool-state";
 import "./tools.css";
 import "./tool-cards.css";
 import { ToolPresentationSlot } from "@yomni/ui-runtime";
@@ -36,7 +36,7 @@ export function ToolTimeline({
   groupOpen = true,
   onGroupOpenChange,
   standalone = false,
-  findMatch,
+  revealTool,
 }: {
   calls: readonly ToolCall[];
   results?: ReadonlyMap<string, ChatMessage>;
@@ -48,7 +48,7 @@ export function ToolTimeline({
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
   standalone?: boolean;
-  findMatch?: ConversationFindMatch | undefined;
+  revealTool?: Pick<ConversationFindMatch, "toolCallId"> | undefined;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
   const { tools, toolsReady } = usePluginUi();
@@ -78,8 +78,8 @@ export function ToolTimeline({
     });
   };
   useEffect(() => {
-    if (findMatch?.toolCallId) toggle(findMatch.toolCallId, true);
-  }, [findMatch]);
+    if (revealTool?.toolCallId) toggle(revealTool.toolCallId, true);
+  }, [revealTool]);
   const pendingId = running ? calls.at(-1)?.id : undefined;
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -218,7 +218,7 @@ export function ToolTimeline({
       >
         {t("tools.count", { count: calls.length })}
         {!visibleGroup && (
-          <AgentToolFailureCount count={countFailedTools(calls, results)} />
+          <AgentToolFailureCount count={failedToolIds(calls, results).length} />
         )}
         <ChevronRight size={12} />
       </summary>

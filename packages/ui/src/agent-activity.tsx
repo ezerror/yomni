@@ -8,6 +8,7 @@ import { ActivityInteractionContext, ExecutionStyleContext, useActivityInteracti
 import { AgentDisclosure } from "./agent-disclosure.js";
 import { ToolExecution } from "./tool-execution.js";
 import { Button } from "./primitives.js";
+import { Tooltip } from "./tooltip.js";
 
 export type AgentActivityStatus = "running" | "complete" | "denied" | "failed" | "waiting";
 export interface AgentActivityItem {
@@ -28,6 +29,7 @@ export interface AgentActivityProps {
   label: string;
   status: AgentActivityStatus;
   failedToolCount?: number;
+  onInspectFailedTools?: (anchor: HTMLButtonElement) => void;
   children?: ReactNode;
   items?: readonly AgentActivityItem[];
   variant?: ExecutionStyle;
@@ -38,9 +40,10 @@ export interface AgentActivityProps {
   maxHeight?: number;
   className?: string;
 }
-export function AgentActivity({ label, status, failedToolCount = 0, children, items, variant, defaultOpen, open: controlledOpen, onOpenChange, collapseOnComplete, maxHeight = 280, className }: AgentActivityProps) {
+export function AgentActivity({ label, status, failedToolCount = 0, onInspectFailedTools, children, items, variant, defaultOpen, open: controlledOpen, onOpenChange, collapseOnComplete, maxHeight = 280, className }: AgentActivityProps) {
   const style = useExecutionStyle(variant);
-  const bounded = useUi().appearance.executionOverflow === "scroll";
+  const { appearance, locale } = useUi();
+  const bounded = appearance.executionOverflow === "scroll";
   const { reduced, speed } = useUiMotion();
   const [manual, setManual] = useState<boolean | null>(null);
   const [interactions, setInteractions] = useState<ReadonlySet<string>>(() => new Set());
@@ -80,6 +83,8 @@ export function AgentActivity({ label, status, failedToolCount = 0, children, it
     return () => { observer.disconnect(); scrollMotion.current?.stop(); scrollMotion.current = null; };
   }, [waiting, status, expanded, reduced, speed, maxHeight, style, bounded]);
   const live = status === "running";
+  const inspect = !expanded && failedToolCount > 0 ? onInspectFailedTools : undefined;
+  const inspectLabel = locale === "en" ? "Jump to first failed tool" : "跳到首个失败工具";
   return <ExecutionStyleContext.Provider value={style}><ActivityInteractionContext.Provider value={registerInteraction}><section className={cx("yomni-agent-activity", className)} data-variant={style} data-status={status} onClickCapture={event => {
     const target = (event.target as Element).closest(".yomni-agent-reasoning > button, .process-group-toggle, .yomni-tool-execution-summary, summary");
     if (!target) return;
@@ -88,23 +93,41 @@ export function AgentActivity({ label, status, failedToolCount = 0, children, it
     scrollMotion.current?.stop();
     scrollMotion.current = null;
   }}>
-    <button type="button" className="yomni-agent-activity-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => { if (!waiting) setOpen(!expanded); }} aria-disabled={waiting}>
-      {live ? <LoaderCircle className="yomni-agent-spin" size={15} /> : status === "complete" ? <Check size={15} /> : status === "waiting" ? <Clock3 size={15} /> : <AlertCircle size={15} />}
-      <span>{label}</span>
-      {!expanded && <AgentToolFailureCount count={failedToolCount} />}
-      <ChevronDown size={14} className={expanded ? "" : "yomni-agent-collapsed"} />
-    </button>
+    <div className="yomni-agent-activity-heading" data-inspect={inspect ? "" : undefined}>
+      <button type="button" className="yomni-agent-activity-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => { if (!waiting) setOpen(!expanded); }} aria-disabled={waiting}>
+        {live ? <LoaderCircle className="yomni-agent-spin" size={15} /> : status === "complete" ? <Check size={15} /> : status === "waiting" ? <Clock3 size={15} /> : <AlertCircle size={15} />}
+        <span>{label}</span>
+        {!expanded && !inspect && <AgentToolFailureCount count={failedToolCount} />}
+        <ChevronDown size={14} className={expanded ? "" : "yomni-agent-collapsed"} />
+      </button>
+      {inspect && (
+        <Tooltip content={inspectLabel}>
+          <Button variant="ghost" size="small" className="yomni-agent-inspect-failures" aria-label={`${inspectLabel} (${toolFailureLabel(failedToolCount, locale)})`} onClick={(event) => {
+            follow.current = false;
+            scrollMotion.current?.stop();
+            scrollMotion.current = null;
+            setOpen(true);
+            inspect(event.currentTarget);
+          }}>
+            <AgentToolFailureCount count={failedToolCount} />
+          </Button>
+        </Tooltip>
+      )}
+    </div>
     <AgentDisclosure open={expanded} id={id}><div ref={viewport} className="yomni-agent-activity-viewport yomni-scroll-area" data-capped={capped || undefined} data-overflow={bounded && !waiting ? "scroll" : "expanded"} style={{ maxHeight: !bounded || waiting ? undefined : maxHeight }} onWheel={event => { if (event.deltaY < 0) { scrollMotion.current?.stop(); scrollMotion.current = null; follow.current = false; } }} onScroll={() => { const node = viewport.current; if (node && !scrollMotion.current) follow.current = node.scrollHeight - node.clientHeight - node.scrollTop < 24; }}>
       <div ref={content} className="yomni-agent-activity-body">{items && <div role="list" className="yomni-agent-activity-items"><AnimatePresence initial={false}>{items.map(item => <AgentActivityRow key={item.id} item={item} />)}</AnimatePresence></div>}{children}</div>
     </div></AgentDisclosure>
   </section></ActivityInteractionContext.Provider></ExecutionStyleContext.Provider>;
 }
-/** Keep a failed-call count in the disclosure's existing accessible label. */
+function toolFailureLabel(count: number, locale: string) {
+  return locale === "en" ? `${count} ${count === 1 ? "tool" : "tools"} failed` : `${count} 个工具失败`;
+}
+
 export function AgentToolFailureCount({ count }: { count: number }) {
   const { locale } = useUi();
   if (count < 1) return null;
   return <span className="yomni-agent-tool-failure-count">
-    {locale === "en" ? `${count} ${count === 1 ? "tool" : "tools"} failed` : `${count} 个工具失败`}
+    {toolFailureLabel(count, locale)}
   </span>;
 }
 

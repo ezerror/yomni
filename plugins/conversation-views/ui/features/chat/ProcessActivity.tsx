@@ -8,7 +8,8 @@ import type { ProcessItem } from "./processProjection";
 import { usePluginUi } from "@yomni/ui-runtime";
 import { useEffect, useMemo, useState } from "react";
 import type { ConversationFindMatch } from "./conversation-find-documents";
-import { countFailedTools } from "./process-tool-state";
+import { failedToolIds } from "./process-tool-state";
+import { revealConversationTool } from "./conversation-source-target";
 
 export function ProcessActivity({
   items,
@@ -19,9 +20,12 @@ export function ProcessActivity({
   children,
   findMatch,
   ...props
-}: Omit<AgentActivityProps, "items" | "failedToolCount"> & {
+}: Omit<AgentActivityProps, "items" | "failedToolCount" | "onInspectFailedTools"> & {
   items: readonly ProcessItem[];
-  renderItems: (items: readonly ProcessItem[]) => AgentActivityItem[];
+  renderItems: (
+    items: readonly ProcessItem[],
+    revealTool?: { toolCallId: string },
+  ) => AgentActivityItem[];
   results: ReadonlyMap<string, ChatMessage>;
   running: boolean;
   definitions?: readonly ToolDefinition[] | undefined;
@@ -29,11 +33,22 @@ export function ProcessActivity({
 }) {
   const { tools } = usePluginUi();
   const [revealed, setRevealed] = useState<boolean>();
+  const [inspection, setInspection] = useState<{
+    toolCallId: string;
+    viewport: HTMLElement;
+  }>();
   useEffect(() => {
-    if (findMatch) setRevealed(true);
+    if (findMatch) {
+      setRevealed(true);
+      setInspection(undefined);
+    }
   }, [findMatch]);
-  const failedToolCount = useMemo(
-    () => countFailedTools(
+  useEffect(() => {
+    if (inspection)
+      return revealConversationTool(inspection.viewport, inspection.toolCallId);
+  }, [inspection]);
+  const failures = useMemo(
+    () => failedToolIds(
       items.flatMap((item) => item.kind === "tools" ? item.calls : []),
       results,
     ),
@@ -57,14 +72,22 @@ export function ProcessActivity({
   const interactionProps: Partial<AgentActivityProps> = awaitingInput
     ? { defaultOpen: true, collapseOnComplete: false }
     : {};
+  function inspectFirstFailure(anchor: HTMLButtonElement) {
+    const toolCallId = failures[0];
+    const viewport = anchor.closest<HTMLElement>(
+      ".yomni-message-scroller-viewport, .conversation-stage-reading",
+    ) ?? anchor.closest<HTMLElement>(".process-turn");
+    if (toolCallId && viewport) setInspection({ toolCallId, viewport });
+  }
   return (
     <AgentActivity
       key={awaitingInput ? "awaiting-input" : "activity"}
       {...props}
       {...interactionProps}
       {...(revealed === undefined ? {} : { open: revealed, onOpenChange: setRevealed })}
-      failedToolCount={failedToolCount}
-      items={renderItems(items)}
+      failedToolCount={failures.length}
+      onInspectFailedTools={inspectFirstFailure}
+      items={renderItems(items, inspection)}
     >
       {children}
     </AgentActivity>

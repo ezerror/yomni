@@ -240,6 +240,8 @@
 }
 .process-turn .yomni-agent-activity-toggle {
   padding-bottom: 5px;
+}
+.process-turn .yomni-agent-activity-heading {
   border-bottom: 1px solid var(--yomni-line);
 }
 .process-turn .yomni-agent-activity-body {

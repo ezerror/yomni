@@ -10,19 +10,19 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
   running,
   zh,
   definitions,
-  findMatch,
+  revealTool,
 }: {
   item: Extract<ProcessItem, { kind: "tools" }>;
   results: ReadonlyMap<string, ChatMessage>;
   running: boolean;
   zh: boolean;
   definitions?: readonly ToolDefinition[] | undefined;
-  findMatch?: ConversationFindMatch | undefined;
+  revealTool?: Pick<ConversationFindMatch, "toolCallId"> | undefined;
 }) {
   const [open, setOpen] = useState(true);
   useEffect(() => {
-    if (findMatch) setOpen(true);
-  }, [findMatch]);
+    if (revealTool) setOpen(true);
+  }, [revealTool]);
   return (
     <ToolTimeline
       calls={item.calls}
@@ -31,7 +31,7 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
       groupOpen={open}
       onGroupOpenChange={setOpen}
       autoFollow={false}
-      findMatch={findMatch}
+      revealTool={revealTool}
       {...(definitions ? { definitions } : {})}
     />
   );

@@ -3,6 +3,7 @@ import { transcriptTextBlocks, transcriptTextPattern } from "./conversation-find
 import type { ConversationFindMatch } from "./conversation-find-documents";
 
 const highlightName = "yomni-history-search-match";
+const disclosureTimeoutMs = 2_000;
 const blockSelector = [...transcriptTextBlocks].join(",");
 const consoleSections = {
   command: ".yomni-agent-console-command, .yomni-terminal-failure-console .yomni-terminal-control-command",
@@ -78,7 +79,7 @@ export function revealConversationSource(
       if (part && body) {
         // Opening the tool mounts the text before the disclosure finishes.
         // Reveal as soon as its exact lines fit inside the animated clips.
-        const deadline = performance.now() + 2_000;
+        const deadline = performance.now() + disclosureTimeoutMs;
         let targetBody: Element | undefined;
         let targetRange: Range | undefined;
         const settle = () => {
@@ -113,6 +114,52 @@ export function revealConversationSource(
     diffLayout?.disconnect();
     if (highlight && CSS.highlights?.get(highlightName) === highlight)
       CSS.highlights.delete(highlightName);
+  };
+}
+
+/** Focus the already requested tool once its group and details are open. */
+export function revealConversationTool(viewport: HTMLElement, toolCallId: string) {
+  let frame: number | undefined;
+  const input = new AbortController();
+  const cancelFrame = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    input.abort();
+  };
+  for (const event of ["pointerdown", "wheel", "keydown"])
+    viewport.addEventListener(event, cancelFrame, { signal: input.signal });
+  const stop = visitTranscriptTarget(
+    viewport,
+    `[data-tool-call-id="${CSS.escape(toolCallId)}"]`,
+    (row) => {
+      if (row.dataset.rendered === "false" || row.closest('[aria-hidden="true"]'))
+        return false;
+      const header = row.querySelector<HTMLButtonElement>(".yomni-tool-execution-summary");
+      if (header?.getAttribute("aria-expanded") === "false") return false;
+      const detail = row.querySelector(".yomni-tool-execution-detail");
+      if (detail?.closest('[aria-hidden="true"]')) return false;
+      const target = header ?? row;
+      const deadline = performance.now() + disclosureTimeoutMs;
+      const settle = () => {
+        if (!target.isConnected || target.closest('[aria-hidden="true"]')) {
+          input.abort();
+          return;
+        }
+        if (performance.now() < deadline &&
+            openingDisclosure(target, viewport, target.getBoundingClientRect())) {
+          frame = requestAnimationFrame(settle);
+          return;
+        }
+        input.abort();
+        if (!header) row.tabIndex = -1;
+        target.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+        target.focus({ preventScroll: true });
+      };
+      settle();
+    },
+  );
+  return () => {
+    stop?.();
+    cancelFrame();
   };
 }
 

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { ChatMessage, ToolCall } from "@yomni/contracts";
-import { countFailedTools, processToolState } from "../ui/features/chat/process-tool-state";
+import { failedToolIds, processToolState } from "../ui/features/chat/process-tool-state";
 
 const call = (id: string, name = "cli.commandExecution"): ToolCall => ({
   id,
@@ -39,10 +39,12 @@ it("counts distinct failed calls and matches the states of their rows", () => {
     [terminalError.id, result(terminalError.id, '{"status":"completed","exitCode":7}', "completed")],
   ]);
 
-  expect(countFailedTools(calls, results)).toBe(3);
+  expect(failedToolIds(calls, results)).toEqual([
+    nativeFailure.id, legacyError.id, terminalError.id,
+  ]);
   expect(calls.map((tool) => processToolState(tool, results.get(tool.id), true))).toEqual([
     "failed", "failed", "done", "interrupted", "running", "failed", "interrupted", "failed",
   ]);
-  expect(countFailedTools([stdout, stopped, waiting], results)).toBe(0);
+  expect(failedToolIds([stdout, stopped, waiting], results)).toEqual([]);
   expect(processToolState(waiting, undefined)).toBe("interrupted");
 });

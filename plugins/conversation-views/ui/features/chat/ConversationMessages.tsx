@@ -434,7 +434,10 @@ const ProcessTurn = memo(function ProcessTurn({
     running,
     zh,
   });
-  const activityItems = (segment: readonly ProcessItem[]) =>
+  const activityItems = (
+    segment: readonly ProcessItem[],
+    inspection?: { toolCallId: string },
+  ) =>
     segment.map((item, index) => {
       const matchingMessage =
         item.kind === "message" &&
@@ -442,10 +445,11 @@ const ProcessTurn = memo(function ProcessTurn({
         findMatch.part === (item.message.thinking ? "reasoning" : "progress")
           ? findMatch
           : undefined;
+      const toolTarget = inspection ?? findMatch;
       const matchingTool =
-        item.kind === "tools" && findMatch?.toolCallId &&
-        item.calls.some((call) => call.id === findMatch.toolCallId)
-          ? findMatch
+        item.kind === "tools" && toolTarget?.toolCallId &&
+        item.calls.some((call) => call.id === toolTarget.toolCallId)
+          ? toolTarget
           : undefined;
       return {
         id:
@@ -502,7 +506,7 @@ const ProcessTurn = memo(function ProcessTurn({
                 running={running}
                 zh={zh}
                 definitions={definitions}
-                findMatch={matchingTool}
+                revealTool={matchingTool}
               />
             </VirtualTurn>
           ),

@@ -21,14 +21,14 @@ export function processToolState(
   );
 }
 
-export function countFailedTools(
+export function failedToolIds(
   calls: readonly ToolCall[],
   results?: ReadonlyMap<string, ChatMessage>,
-): number {
-  if (!results?.size) return 0;
+): readonly string[] {
+  if (!results?.size) return [];
   const failed = new Set<string>();
   for (const call of calls)
     if (processToolState(call, results.get(call.id)) === "failed")
       failed.add(call.id);
-  return failed.size;
+  return [...failed];
 }
