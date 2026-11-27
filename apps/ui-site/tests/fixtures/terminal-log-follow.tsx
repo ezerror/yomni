@@ -9,8 +9,9 @@ function Preview() {
   const [batches, setBatches] = useState(1);
   const [open, setOpen] = useState(true);
   const command = "Write-Output 'first'\nWrite-Output 'second'";
+  const batchSize = params.has("long") ? 2000 : 30;
   const output = Array.from(
-    { length: batches * 30 },
+    { length: batches * batchSize },
     (_, index) => `OUT ${index + 1} The quick brown fox jumps over the lazy dog`,
   ).join("\n");
   return (

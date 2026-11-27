@@ -83,6 +83,7 @@ export function revealConversationSource(
         let deadline = performance.now() + disclosureTimeoutMs;
         let targetBody: Element | undefined;
         let targetRange: Range | undefined;
+        let pendingOutput: HTMLButtonElement | undefined;
         const settle = () => {
           frame = undefined;
           const current = getBody();
@@ -90,14 +91,26 @@ export function revealConversationSource(
           if (current !== targetBody) deadline = performance.now() + disclosureTimeoutMs;
           if (
             current !== targetBody ||
+            (pendingOutput && !pendingOutput.isConnected) ||
             (targetRange &&
               (targetRange.collapsed ||
                 !current.contains(targetRange.startContainer) ||
                 !current.contains(targetRange.endContainer)))
           ) {
             targetBody = current;
+            pendingOutput = undefined;
             targetRange = rangeFor(current);
             if (targetRange) scrollInsideMessage(targetRange, viewport);
+            else if (part === "output" && matchText) {
+              pendingOutput = current
+                .closest(".yomni-agent-console")
+                ?.querySelector<HTMLButtonElement>("[data-console-expand-output]") ?? undefined;
+              if (pendingOutput) {
+                // The full text may include occurrences beyond the current preview.
+                pendingOutput.click();
+                return;
+              }
+            }
           }
           const rect = targetRange?.getBoundingClientRect();
           if (
@@ -110,7 +123,8 @@ export function revealConversationSource(
         if (part === "output" && matchText) {
           // The plugin renderer may replace the initial generic output after it loads.
           outputLayout = new MutationObserver(() => {
-            if (frame === undefined && getBody() !== targetBody) settle();
+            if (frame === undefined && (getBody() !== targetBody || (pendingOutput && !pendingOutput.isConnected)))
+              settle();
           });
           outputLayout.observe(message, {
             childList: true,

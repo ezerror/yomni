@@ -6,6 +6,45 @@ const bottomGap = (log: Locator) =>
   log.evaluate((view) => Math.abs(view.scrollHeight - view.clientHeight - view.scrollTop));
 
 for (const [source, query] of [["native command", ""], ["terminal plugin", "?plugin"]] as const) {
+  test(`${source} previews long recorded output and still copies everything`, async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(fixture + (query ? query + "&" : "?") + "history&long");
+    const log = page.locator(outputSelector);
+    const showFull = page.getByRole("button", { name: "Show full output" });
+    await expect(log).toContainText("OUT 1 ");
+    await expect(showFull).toBeVisible();
+    const preview = await log.textContent();
+    expect(preview?.length).toBeLessThanOrEqual(4096);
+    expect(preview).not.toContain("OUT 2000 ");
+
+    await page.getByRole("button", { name: "Copy output" }).click();
+    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+    await expect.poll(clipboard).toContain("OUT 2000 ");
+    await expect(showFull).toBeVisible();
+    await showFull.press("Enter");
+    await expect(log).toBeFocused();
+    await expect(log).toContainText("OUT 2000 ");
+    expect(await log.textContent()).toBe((await clipboard()).replaceAll("\r\n", "\n"));
+    await log.evaluate((view) => { view.scrollTop = 17500; });
+
+    const toggle = page.getByRole("button", { name: "Toggle log" });
+    await toggle.press("Enter");
+    await expect(log).toHaveCount(0);
+    await toggle.press("Enter");
+    await expect(log).toContainText("OUT 2000 ");
+    await expect.poll(() => log.evaluate((view) => view.scrollTop)).toBe(17500);
+  });
+
+  test(`${source} keeps complete long output visible when a live command finishes`, async ({ page }) => {
+    await page.goto(fixture + (query ? query + "&" : "?") + "long");
+    const log = page.locator(outputSelector);
+    await expect(log).toContainText("OUT 2000 ");
+    await page.getByRole("button", { name: "Finish" }).click();
+    await expect(log).toContainText("OUT 4000 ");
+    await expect(page.getByRole("button", { name: "Show full output" })).toHaveCount(0);
+    await expect.poll(() => bottomGap(log)).toBeLessThanOrEqual(1);
+  });
+
   test(`${source} releases hidden output and restores the reading position`, async ({ page }) => {
     await page.goto(fixture + query);
     const log = page.locator(outputSelector);

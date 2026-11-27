@@ -16,6 +16,7 @@ import { ToolExecutionData } from "./tool-execution.js";
 import { PierreFileIcon as FileTypeIcon } from "./pierre-file-icon.js";
 import { CapsuleButton } from "./capsule-toolbar.js";
 import { useDisclosureVisibility } from "./agent-disclosure.js";
+import { Button } from "./primitives.js";
 
 export type AgentToolNode = { type: string; [key: string]: unknown };
 export type AgentToolViewData = { title?: string; badge?: string; children?: AgentToolNode[] };
@@ -111,6 +112,15 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
 }
 
 const consoleFollowSlack = 8;
+const consolePreviewThreshold = 64 * 1024;
+const consolePreviewLength = 4096;
+
+function consoleOutputPreview(output: string): string {
+  const lineEnd = output.lastIndexOf("\n", consolePreviewLength - 1);
+  if (lineEnd !== -1) return output.slice(0, lineEnd + 1);
+  // A single long line still needs a bounded preview.
+  return output.slice(0, consolePreviewLength).replace(/[\uD800-\uDBFF\r]$/, "");
+}
 
 function ConsoleText({
   kind, value, children,
@@ -161,19 +171,30 @@ export function AgentConsoleResult({
   /** Start following new output until the reader moves away from the bottom. */
   followOutput?: boolean;
 }) {
+  const label = useLabel();
   const visible = useDisclosureVisibility();
+  const [fullOutput, setFullOutput] = useState(followOutput);
   const log = useRef<HTMLPreElement>(null);
   const following = useRef(true);
   const wasLive = useRef(false);
   const savedScrollTop = useRef(0);
   const restoreScrollTop = useRef(false);
+  const focusOutput = useRef(false);
   const hasOutput = !!output;
-  const displayedOutput = visible ? output : undefined;
+  const preview = visible && !followOutput && !fullOutput &&
+    output !== undefined && output.length > consolePreviewThreshold;
+  const displayedOutput = visible && output
+    ? preview ? consoleOutputPreview(output) : output
+    : undefined;
   const attachLog = useCallback((view: HTMLPreElement | null) => {
     if (log.current) savedScrollTop.current = log.current.scrollTop;
     log.current = view;
     restoreScrollTop.current = !!view;
   }, []);
+
+  useLayoutEffect(() => {
+    if (followOutput && !fullOutput) setFullOutput(true);
+  }, [followOutput, fullOutput]);
 
   useLayoutEffect(() => {
     const view = log.current;
@@ -188,6 +209,8 @@ export function AgentConsoleResult({
       view.scrollTop = view.scrollHeight;
     else if (restoreScrollTop.current)
       view.scrollTop = savedScrollTop.current;
+    if (focusOutput.current) view.focus({ preventScroll: true });
+    focusOutput.current = false;
     restoreScrollTop.current = false;
     wasLive.current = followOutput;
   }, [displayedOutput, hasOutput, followOutput, visible]);
@@ -213,8 +236,8 @@ export function AgentConsoleResult({
         </ConsoleText>
       )}
       {notice}
-      {displayedOutput && (
-        <ConsoleText kind="output" value={displayedOutput}>
+      {output && displayedOutput && (
+        <ConsoleText kind="output" value={output}>
           <pre
             ref={attachLog}
             onScroll={followOutput ? ({ currentTarget: view }) => {
@@ -224,9 +247,23 @@ export function AgentConsoleResult({
             onWheel={followOutput ? ({ currentTarget: view, deltaY }) => {
               if (deltaY < 0 && view.scrollTop > 0) following.current = false;
             } : undefined}
-            tabIndex={followOutput ? 0 : undefined}
+            tabIndex={followOutput || fullOutput ? 0 : undefined}
           >{displayedOutput}</pre>
         </ConsoleText>
+      )}
+      {preview && (
+        <Button
+          className="yomni-agent-console-expand"
+          variant="quiet"
+          size="sm"
+          data-console-expand-output
+          onClick={({ currentTarget }) => {
+            focusOutput.current = currentTarget.matches(":focus");
+            setFullOutput(true);
+          }}
+        >
+          {label("显示完整输出", "Show full output")}
+        </Button>
       )}
       {status && <small role="status">{status}</small>}
     </section>
