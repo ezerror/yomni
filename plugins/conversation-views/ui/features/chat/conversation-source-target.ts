@@ -23,16 +23,18 @@ export function revealConversationSource(
   let frame: number | undefined;
   let diffLayout: MutationObserver | undefined;
   const message = `[data-message-id="${CSS.escape(messageId)}"]`;
+  const surface = part === "reasoning" ? ".yomni-agent-reasoning" : ".message-content";
   const selector = toolCallId
     ? `[data-tool-call-id="${CSS.escape(toolCallId)}"]`
     : focus
       ? `${message}[data-source-target]`
-      : `${message}[data-message-role]:has(.message-content)`;
+      : `${message}[data-message-role]:has(${surface})`;
   const stop = visitTranscriptTarget(
     viewport,
     selector,
     (message) => {
       const getBody = () => {
+        if (part === "reasoning") return message.querySelector(".yomni-agent-reasoning-content");
         if (part === "file-path" || part === "file-line") {
           const file = message.querySelector(`[data-file-change-index="${fileIndex}"]`);
           return file?.querySelector(diffCell

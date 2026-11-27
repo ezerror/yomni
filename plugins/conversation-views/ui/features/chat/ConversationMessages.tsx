@@ -436,6 +436,12 @@ const ProcessTurn = memo(function ProcessTurn({
   });
   const activityItems = (segment: readonly ProcessItem[]) =>
     segment.map((item, index) => {
+      const matchingMessage =
+        item.kind === "message" &&
+        findMatch?.messageId === item.message.id &&
+        findMatch.part === (item.message.thinking ? "reasoning" : "progress")
+          ? findMatch
+          : undefined;
       const matchingTool =
         item.kind === "tools" && findMatch?.toolCallId &&
         item.calls.some((call) => call.id === findMatch.toolCallId)
@@ -464,12 +470,13 @@ const ProcessTurn = memo(function ProcessTurn({
               initialVisible={index >= segment.length - 3}
               pinned={
                 item.message.id === live?.id || pendingIds.has(item.message.id) ||
-                (findMatch?.part === "progress" && item.message.id === findMatch.messageId)
+                !!matchingMessage
               }
             >
               <MessageView
                 message={item.message}
                 reasoningOpen={detail || item.message.activityOrder !== undefined}
+                reasoningMatch={matchingMessage?.part === "reasoning" ? matchingMessage : undefined}
                 summaryMetrics={
                   item === firstSummary && !running ? metrics : undefined
                 }

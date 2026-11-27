@@ -82,6 +82,32 @@ it("indexes the displayed Codex command and its output as distinct targets", () 
   ]);
 });
 
+it("finds rendered reasoning before progress and final text, even for the same message ID", () => {
+  const messages = [
+    { id: "turn", role: "user", content: "Check the workspace" },
+    {
+      id: "progress",
+      role: "assistant",
+      thinking: "**Inspect** workspace",
+      content: "Inspect workspace",
+      phase: "commentary",
+    },
+    {
+      id: "answer",
+      role: "assistant",
+      thinking: "Inspect\nworkspace",
+      content: "Inspect workspace complete",
+    },
+  ] as ChatMessage[];
+  const index = new ConversationFindIndex();
+  expect(index.find(conversationFindDocuments(messages, false), "inspect workspace")).toEqual([
+    { messageId: "progress", occurrence: 0, part: "reasoning" },
+    { messageId: "progress", occurrence: 0, part: "progress" },
+    { messageId: "answer", occurrence: 0, part: "reasoning" },
+    { messageId: "answer", occurrence: 0 },
+  ]);
+});
+
 it("indexes added, removed and context lines at their rendered file cells", () => {
   const messages = [
     { id: "turn", role: "user", content: "Make the change" },

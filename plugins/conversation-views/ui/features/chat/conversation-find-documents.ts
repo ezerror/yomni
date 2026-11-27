@@ -7,7 +7,7 @@ import { codexCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
 import { indexToolResults, toolResult } from "./toolPresentation";
 
-type FindPart = "progress" | "command" | "directory" | "output" | "file-path" | "file-line";
+type FindPart = "reasoning" | "progress" | "command" | "directory" | "output" | "file-path" | "file-line";
 
 export interface FindTextDocument {
   id: string;
@@ -58,12 +58,15 @@ export function conversationFindDocuments(
     const results = indexToolResults(turn.steps);
     for (const item of items) {
       if (item.kind === "message") {
-        if (item.message.content && !item.message.delegationReport)
+        const { id, thinking, content, delegationReport } = item.message;
+        if (delegationReport) continue;
+        const text = thinking || content;
+        if (text)
           documents.push({
-            id: item.message.id,
-            text: item.message.content,
+            id,
+            text,
             markdown: true,
-            part: "progress",
+            part: thinking ? "reasoning" : "progress",
           });
         continue;
       }

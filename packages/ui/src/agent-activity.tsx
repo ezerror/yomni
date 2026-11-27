@@ -104,12 +104,29 @@ export function AgentActivityRow({ item }: { item: AgentActivityItem }) {
     {item.content && <div className="yomni-agent-activity-row-content">{item.content}</div>}
   </motion.div>;
 }
-export function AgentReasoning({ title, content, duration, tokens, running = false, variant, defaultOpen }: { title: string; content: ReactNode; duration?: string; tokens?: string; running?: boolean; variant?: ExecutionStyle; defaultOpen?: boolean | undefined }) {
+export function AgentReasoning({
+  title, content, duration, tokens, running = false, variant, defaultOpen,
+  open: controlledOpen, onOpenChange,
+}: {
+  title: string;
+  content: ReactNode;
+  duration?: string;
+  tokens?: string;
+  running?: boolean;
+  variant?: ExecutionStyle;
+  defaultOpen?: boolean | undefined;
+  open?: boolean | undefined;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const [manual, setManual] = useState<boolean | null>(null);
   const style = useExecutionStyle(variant);
-  const open = manual ?? defaultOpen ?? running;
+  const open = controlledOpen ?? manual ?? defaultOpen ?? running;
   const id = useId();
-  return <section className="yomni-agent-reasoning" data-variant={style}><button type="button" aria-expanded={open} aria-controls={id} onClick={() => setManual(!open)}><Brain size={16} /><span>{title}</span>{(duration || tokens) && <small>{duration && <><Clock3 size={12} />{duration}</>}{duration && tokens && " · "}{tokens}</small>}<ChevronDown size={14} className={open ? "" : "yomni-agent-collapsed"} /></button><AgentDisclosure open={open} id={id} unmountOnClose><div className="yomni-agent-reasoning-content">{content}</div></AgentDisclosure></section>;
+  const toggle = () => {
+    if (controlledOpen === undefined) setManual(!open);
+    onOpenChange?.(!open);
+  };
+  return <section className="yomni-agent-reasoning" data-variant={style}><button type="button" aria-expanded={open} aria-controls={id} onClick={toggle}><Brain size={16} /><span>{title}</span>{(duration || tokens) && <small>{duration && <><Clock3 size={12} />{duration}</>}{duration && tokens && " · "}{tokens}</small>}<ChevronDown size={14} className={open ? "" : "yomni-agent-collapsed"} /></button><AgentDisclosure open={open} id={id} unmountOnClose><div className="yomni-agent-reasoning-content">{content}</div></AgentDisclosure></section>;
 }
 /** Compatibility composition using the same execution shell as plugin results. */
 export function AgentToolExecution({ title, subtitle, status, children, details, icon, variant }: { title: string; subtitle?: string; status: AgentActivityStatus | "pending"; children?: ReactNode; details?: ReactNode; icon?: ReactNode; variant?: ExecutionStyle }) {

@@ -30,6 +30,7 @@ import { AttachmentImagePreview } from "@yomni/ui-runtime";
 import { SubagentReport } from "./SubagentReport";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { sentSkillParts } from "./sent-skill-content";
+import type { ConversationFindMatch } from "./conversation-find-documents";
 
 export interface MessageBookmarks {
   readonly ids: readonly string[];
@@ -43,6 +44,7 @@ export const MessageView = memo(function MessageView({
   intermediate = false,
   sourceTarget = false,
   reasoningOpen,
+  reasoningMatch,
   summaryMetrics,
   onQuote,
   bookmarks,
@@ -56,6 +58,7 @@ export const MessageView = memo(function MessageView({
   readonly intermediate?: boolean;
   readonly sourceTarget?: boolean;
   readonly reasoningOpen?: boolean | undefined;
+  readonly reasoningMatch?: ConversationFindMatch | undefined;
   readonly summaryMetrics?: ChatMessage["metrics"];
   readonly bookmarks?: MessageBookmarks | undefined;
   readonly deletion?: MessageDeletionContext | undefined;
@@ -72,6 +75,7 @@ export const MessageView = memo(function MessageView({
   const validMessageDate = Number.isFinite(messageDate.getTime());
   const thinkingActive = live && !message.content;
   const [copied, setCopied] = useState(false);
+  const [reasoningExpanded, setReasoningExpanded] = useState<boolean>();
   const [copyError, setCopyError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState("");
@@ -81,6 +85,9 @@ export const MessageView = memo(function MessageView({
     import("@yomni/contracts").Attachment | null
   >(null);
   const contentElement = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (reasoningMatch) setReasoningExpanded(true);
+  }, [reasoningMatch]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(false), 1500);
@@ -153,6 +160,8 @@ export const MessageView = memo(function MessageView({
       {message.thinking && (
         <AgentReasoning
           defaultOpen={reasoningOpen}
+          open={reasoningExpanded}
+          onOpenChange={setReasoningExpanded}
           title={
             thinkingActive
               ? t("conversation.thinking")
