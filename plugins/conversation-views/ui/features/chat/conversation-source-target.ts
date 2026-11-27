@@ -23,6 +23,7 @@ export function revealConversationSource(
   let highlight: Highlight | undefined;
   let frame: number | undefined;
   let diffLayout: MutationObserver | undefined;
+  let outputLayout: MutationObserver | undefined;
   const message = `[data-message-id="${CSS.escape(messageId)}"]`;
   const surface = part === "reasoning" ? ".yomni-agent-reasoning" : ".message-content";
   const selector = toolCallId
@@ -79,12 +80,14 @@ export function revealConversationSource(
       if (part && body) {
         // Opening the tool mounts the text before the disclosure finishes.
         // Reveal as soon as its exact lines fit inside the animated clips.
-        const deadline = performance.now() + disclosureTimeoutMs;
+        let deadline = performance.now() + disclosureTimeoutMs;
         let targetBody: Element | undefined;
         let targetRange: Range | undefined;
         const settle = () => {
+          frame = undefined;
           const current = getBody();
           if (!current?.isConnected || current.closest('[hidden], [aria-hidden="true"]')) return;
+          if (current !== targetBody) deadline = performance.now() + disclosureTimeoutMs;
           if (
             current !== targetBody ||
             (targetRange &&
@@ -104,6 +107,17 @@ export function revealConversationSource(
             frame = requestAnimationFrame(settle);
           else reveal(current, targetRange);
         };
+        if (part === "output" && matchText) {
+          // The plugin renderer may replace the initial generic output after it loads.
+          outputLayout = new MutationObserver(() => {
+            if (frame === undefined && getBody() !== targetBody) settle();
+          });
+          outputLayout.observe(message, {
+            childList: true,
+            subtree: true,
+            attributeFilter: ["aria-hidden", "hidden"],
+          });
+        }
         settle();
       } else reveal(body);
     },
@@ -112,6 +126,7 @@ export function revealConversationSource(
     stop?.();
     if (frame !== undefined) cancelAnimationFrame(frame);
     diffLayout?.disconnect();
+    outputLayout?.disconnect();
     if (highlight && CSS.highlights?.get(highlightName) === highlight)
       CSS.highlights.delete(highlightName);
   };

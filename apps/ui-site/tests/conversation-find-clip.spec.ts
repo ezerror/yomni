@@ -17,3 +17,25 @@ test("reveals the active text once it fits inside both opening disclosures", asy
   await outer.evaluate(node => { (node as HTMLElement).style.height = "100px"; });
   await expect.poll(highlighted, { timeout: 750 }).toEqual(["Last checklist entry"]);
 });
+
+test("moves a terminal match into the newly mounted plugin renderer", async ({ page }) => {
+  await page.goto("/tests/fixtures/conversation-find-clip.html");
+  const highlighted = () => page.evaluate(() =>
+    Array.from(CSS.highlights.get("yomni-history-search-match") ?? [], (range) => ({
+      text: range.toString(),
+      renderer: range.startContainer.parentElement?.closest("pre")?.dataset.renderer,
+    })),
+  );
+  await page.getByRole("button", { name: "Find terminal line" }).click();
+  expect(await highlighted()).toEqual([{ text: "Terminal last line", renderer: "fallback" }]);
+
+  const replace = page.getByRole("button", { name: "Replace terminal renderer" });
+  await replace.click();
+  await expect.poll(highlighted).toEqual([{ text: "Terminal last line", renderer: "plugin" }]);
+  const log = page.locator('pre[data-renderer="plugin"]');
+  expect(await log.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+  await page.getByRole("button", { name: "Clear match" }).click();
+  await replace.click();
+  expect(await highlighted()).toEqual([]);
+});

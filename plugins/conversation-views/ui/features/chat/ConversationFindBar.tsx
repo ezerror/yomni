@@ -5,6 +5,7 @@ import { CapsuleButton } from "@yomni/ui/capsule-toolbar";
 import "@yomni/ui/capsule-toolbar.css";
 import { ChevronDown, ChevronUp, X } from "@yomni/ui/icons";
 import type { ChatMessage } from "@yomni/contracts";
+import { usePluginUi } from "@yomni/ui-runtime";
 import {
   conversationFindDocuments,
   type ConversationFindMatch,
@@ -31,6 +32,7 @@ export function ConversationFindBar({
   onClose: () => void;
 }) {
   const { t } = useTranslation("core");
+  const { tools } = usePluginUi();
   const [query, setQuery] = useState("");
   const [composing, setComposing] = useState(false);
   const [jump, setJump] = useState(0);
@@ -52,8 +54,8 @@ export function ConversationFindBar({
   const worker = useRef<Worker | undefined>(undefined);
   const requestId = useRef(0);
   const documents = useMemo(
-    () => conversationFindDocuments(messages, running),
-    [messages, running],
+    () => conversationFindDocuments(messages, running, tools),
+    [messages, running, tools],
   );
   const sentDocuments = useRef<typeof documents | undefined>(undefined);
 

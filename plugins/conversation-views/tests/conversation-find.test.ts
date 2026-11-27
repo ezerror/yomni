@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@yomni/contracts";
+import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
 import { expect, it } from "vitest";
 import { conversationFindDocuments, type FindDocument } from "../ui/features/chat/conversation-find-documents";
 import { ConversationFindIndex } from "../ui/features/chat/conversation-find-index";
@@ -143,6 +143,60 @@ it("indexes displayed CLI commands and outputs as distinct targets", () => {
   expect(findAll(index, documents, "D:\\project")).toEqual([
     { messageId: "turn", occurrence: 0, part: "directory", toolCallId: "native" },
   ]);
+});
+
+it("indexes saved output from terminal plugins using their presentation kind", () => {
+  const tools: ToolDefinition[] = [
+    {
+      id: "plugin_shell",
+      title: "Plugin shell",
+      description: "Run a command",
+      inputSchema: {},
+      requiredPermissions: [],
+      presentation: { kind: "terminal", icon: "terminal", tone: "slate" },
+    },
+  ];
+  const messages = [
+    { id: "turn", role: "user", content: "Check the terminal logs" },
+    {
+      id: "calls",
+      role: "assistant",
+      content: "",
+      toolCalls: [
+        { id: "success", name: "plugin-shell", input: {} },
+        { id: "failure", name: "plugin_shell", input: {} },
+        { id: "other", name: "file_lookup", input: {} },
+      ],
+    },
+    {
+      id: "success-result",
+      role: "tool",
+      toolCallId: "success",
+      content: JSON.stringify({ output: "line one\r\nneedle\r\nneedle", logPath: "internal marker" }),
+    },
+    {
+      id: "failure-result",
+      role: "tool",
+      toolCallId: "failure",
+      outcome: "failed",
+      content: JSON.stringify({ stdout: "needle", error: "exit 7" }),
+    },
+    {
+      id: "other-result",
+      role: "tool",
+      toolCallId: "other",
+      content: JSON.stringify({ output: "needle" }),
+    },
+  ] as ChatMessage[];
+  const documents = conversationFindDocuments(messages, false, tools);
+  const index = new ConversationFindIndex();
+  expect(findAll(index, documents, "needle")).toEqual([
+    { messageId: "turn", occurrence: 0, part: "output", toolCallId: "success" },
+    { messageId: "turn", occurrence: 1, part: "output", toolCallId: "success" },
+    { messageId: "turn", occurrence: 0, part: "output", toolCallId: "failure" },
+  ]);
+  expect(findAll(index, documents, "line one needle")).toHaveLength(1);
+  expect(findAll(index, documents, "internal marker")).toEqual([]);
 });
 
 it("finds rendered reasoning before progress and final text, even for the same message ID", () => {

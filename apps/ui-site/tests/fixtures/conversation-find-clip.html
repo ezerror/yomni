@@ -7,6 +7,9 @@
   </style>
   <button id="upper">Find upper line</button>
   <button id="lower">Find lower line</button>
+  <button id="terminal">Find terminal line</button>
+  <button id="replace-terminal">Replace terminal renderer</button>
+  <button id="clear">Clear match</button>
   <main>
     <article data-message-id="progress" data-message-role="assistant">
       <div id="outer-clip" aria-hidden="false" style="overflow: hidden; height: 100px">
@@ -19,6 +22,15 @@
           </div>
         </div>
       </div>
+    </article>
+    <article data-tool-call-id="terminal-call">
+      <section class="yomni-agent-console">
+        <pre data-renderer="fallback" style="max-height: 40px; overflow: auto">Starting
+Scanning
+Still scanning
+Finished scanning
+Terminal last line</pre>
+      </section>
     </article>
   </main>
   <script type="module">
@@ -35,5 +47,22 @@
     }
     document.getElementById("upper").onclick = () => find("First checklist entry");
     document.getElementById("lower").onclick = () => find("Last checklist entry");
+    document.getElementById("terminal").onclick = () => {
+      clear?.();
+      clear = revealConversationSource(document.querySelector("main"), {
+        messageId: "turn",
+        toolCallId: "terminal-call",
+        part: "output",
+        matchText: "Terminal last line",
+        focus: false,
+      });
+    };
+    document.getElementById("replace-terminal").onclick = () => {
+      const previous = document.querySelector(".yomni-agent-console > pre");
+      const next = previous.cloneNode(true);
+      next.dataset.renderer = "plugin";
+      previous.replaceWith(next);
+    };
+    document.getElementById("clear").onclick = () => clear?.();
   </script>
 </html>

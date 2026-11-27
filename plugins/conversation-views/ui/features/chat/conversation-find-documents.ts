@@ -1,11 +1,11 @@
-import type { ChatMessage } from "@yomni/contracts";
+import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
 import type { AgentFileChangeData } from "@yomni/ui";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { groupTurns, projectProcess } from "./processProjection";
 import { sentSkillParts } from "./sent-skill-content";
 import { nativeCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
-import { indexToolResults, toolResult } from "./toolPresentation";
+import { indexToolResults, parsedResult, projectField, toolResult } from "./toolPresentation";
 
 type FindPart = "reasoning" | "progress" | "command" | "directory" | "output" | "file-path" | "file-line";
 
@@ -40,9 +40,13 @@ export interface ConversationFindMatch {
 export function conversationFindDocuments(
   messages: readonly ChatMessage[],
   running: boolean,
+  tools: readonly ToolDefinition[] = [],
 ): FindDocument[] {
   const turns = groupTurns(messages);
   const documents: FindDocument[] = [];
+  const terminalTools = new Set(
+    tools.filter((tool) => tool.presentation?.kind === "terminal").map((tool) => tool.id),
+  );
   for (const [index, turn] of turns.entries()) {
     if (turn.user?.content) {
       documents.push({
@@ -81,14 +85,19 @@ export function conversationFindDocuments(
           continue;
         }
         const details = nativeCommandDetails(call, result);
-        if (!details) continue;
-        const parts: [FindPart, string | undefined][] = [
-          ["directory", result.outcome === "failed" ? undefined : details.cwd],
-          ["command", details.command],
-          ["output", details.output],
-        ];
+        const parts: [FindPart, unknown][] = [];
+        if (details) {
+          parts.push(
+            ["directory", result.outcome === "failed" ? undefined : details.cwd],
+            ["command", details.command],
+            ["output", details.output],
+          );
+        } else if (terminalTools.has(call.name.replace(/-/g, "_"))) {
+          const value = parsedResult(result);
+          parts.push(["output", projectField(value, "output") ?? projectField(value, "stdout")]);
+        }
         for (const [part, text] of parts) {
-          if (text)
+          if (typeof text === "string" && text)
             documents.push({
               id: turn.id,
               toolCallId: call.id,
