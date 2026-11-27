@@ -707,13 +707,15 @@ async function resultCard(saved, message, usedPanes) {
     );
     if (!(await summary.isVisible())) continue;
     const measurement = await openCard(summary, saved.name);
-    const raw = await summary.evaluate((element) =>
-      [
-        ...(element
-          .closest(".yomni-tool-execution")
-          ?.querySelectorAll(".yomni-tool-execution-raw pre") || []),
-      ].map((node) => node.textContent || ""),
-    );
+    const details = summary
+      .locator("xpath=ancestor::section[1]")
+      .locator(".yomni-tool-execution-raw");
+    const wasOpen = await details.evaluate((node) => node.open);
+    if (!wasOpen) await details.locator("summary").press("Enter");
+    const rawValues = details.locator("pre");
+    await expect(rawValues.first()).toBeVisible();
+    const raw = await rawValues.allTextContents();
+    if (!wasOpen) await details.locator("summary").press("Enter");
     if (
       raw.length < 2 ||
       !isDeepStrictEqual(parse(raw[0]), saved.input) ||

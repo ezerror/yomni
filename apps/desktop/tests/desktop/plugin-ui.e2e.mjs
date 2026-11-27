@@ -153,7 +153,9 @@ try {
   await expect(
     page.getByRole("button", { name: "查看完整待办列表" }),
   ).toHaveCount(0);
-  await expect(page.locator(".yomni-tool-execution-raw")).toContainText("参数");
+  const raw = page.locator(".yomni-tool-execution-raw");
+  await raw.locator("summary").press("Enter");
+  await expect(raw).toContainText("参数");
   assert.deepEqual(errors, []);
   console.log(
     "Plugin UI passed: tool renderer, header slot, shared data, add/cycle/delete, hot disable fallback.",
