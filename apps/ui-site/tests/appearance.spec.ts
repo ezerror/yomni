@@ -1,5 +1,20 @@
 import { test, expect } from '@playwright/test';
 
+test('workspace chat inherits automatic and custom conversation dimensions', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.goto('/tests/fixtures/sidebar-conversation-preview.html');
+  const shell = page.locator('.yomni-chat-app[data-variant="workspace"]');
+  await expect(shell).toHaveCSS('--yomni-conversation-width', 'calc(860px + 2 * 20px)');
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await expect(shell).toHaveCSS('--yomni-conversation-width', 'calc(1120px + 2 * 20px)');
+  await page.locator('.yomni-scope').evaluate(scope => {
+    (scope as HTMLElement).style.setProperty('--yomni-conversation-width', '1080px');
+    (scope as HTMLElement).style.setProperty('--yomni-conversation-padding', '24px');
+  });
+  await expect(shell).toHaveCSS('--yomni-conversation-width', '1080px');
+  await expect(shell).toHaveCSS('--yomni-conversation-padding', '24px');
+});
+
 test('motion preferences persist while preserving interactive drafts', async ({ page }) => {
   await page.goto('/#/sample/theme');
   const draft = page.getByRole('textbox', { name: '补充回答', exact: true });

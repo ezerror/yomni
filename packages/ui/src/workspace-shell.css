@@ -9,8 +9,6 @@
   );
   --yomni-sidebar-row-height: 30px;
   --yomni-sidebar-row-radius: 5px;
-  --yomni-conversation-width: 764px;
-  --yomni-conversation-padding: 42px;
   --yomni-sidebar-hover: color-mix(in srgb, var(--yomni-ink) 8%, transparent);
   --yomni-sidebar-selected: var(--yomni-sidebar-hover);
   --yomni-sidebar-selected-color: color-mix(
