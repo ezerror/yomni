@@ -7,7 +7,7 @@ const disclosureTimeoutMs = 2_000;
 const blockSelector = [...transcriptTextBlocks].join(",");
 const consoleSections = {
   command: ".yomni-agent-console-command, .yomni-terminal-failure-console .yomni-terminal-control-command",
-  output: ".yomni-agent-console > pre:not(.yomni-agent-console-command), .yomni-terminal-failure-console .yomni-terminal-control-output",
+  output: '.yomni-agent-console [data-console-text="output"] > pre, .yomni-agent-console > pre:not(.yomni-agent-console-command), .yomni-terminal-failure-console .yomni-terminal-control-output',
   directory: ".yomni-agent-console > div:first-child",
 };
 

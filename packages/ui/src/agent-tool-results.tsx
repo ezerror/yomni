@@ -14,6 +14,7 @@ import { AgentFileChange, type AgentFileChangeData } from "./agent-file-change.j
 import { AgentResultLink } from "./agent-result-link.js";
 import { ToolExecutionData } from "./tool-execution.js";
 import { PierreFileIcon as FileTypeIcon } from "./pierre-file-icon.js";
+import { CapsuleButton } from "./capsule-toolbar.js";
 
 export type AgentToolNode = { type: string; [key: string]: unknown };
 export type AgentToolViewData = { title?: string; badge?: string; children?: AgentToolNode[] };
@@ -110,6 +111,43 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
 
 const consoleFollowSlack = 8;
 
+function ConsoleText({
+  kind, value, children,
+}: {
+  kind: "command" | "output";
+  value: string;
+  children: ReactNode;
+}) {
+  const t = useLabel();
+  const [feedback, setFeedback] = useState<{ copied: boolean }>();
+  useEffect(() => {
+    if (!feedback?.copied) return;
+    const timer = window.setTimeout(() => setFeedback(undefined), 1400);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setFeedback({ copied: true });
+    } catch {
+      setFeedback({ copied: false });
+    }
+  }
+
+  const label = kind === "command" ? t("复制命令", "Copy command") : t("复制输出", "Copy output");
+  return (
+    <section className="yomni-agent-console-text" data-console-text={kind}>
+      {children}
+      <CapsuleButton className="yomni-agent-console-copy" title={label} onClick={() => void copy()}>
+        {feedback?.copied ? <Check size={14} /> : <Copy size={14} />}
+      </CapsuleButton>
+      {feedback?.copied && <span className="yomni-visually-hidden" role="status">{t("已复制", "Copied")}</span>}
+      {feedback?.copied === false && <small role="status">{t("复制失败，请手动选择文本复制。", "Copy failed. Select the text to copy manually.")}</small>}
+    </section>
+  );
+}
+
 export function AgentConsoleResult({
   command, output, status, cwd, description, notice, followOutput = false,
 }: {
@@ -148,20 +186,26 @@ export function AgentConsoleResult({
     <section className="yomni-agent-console">
       {cwd && <div>{cwd}</div>}
       {description && <div className="yomni-agent-console-description">{description}</div>}
-      {command && <pre className="yomni-agent-console-command"><span>$ </span>{command}</pre>}
+      {command && (
+        <ConsoleText kind="command" value={command}>
+          <pre className="yomni-agent-console-command"><span>$ </span>{command}</pre>
+        </ConsoleText>
+      )}
       {notice}
-      {hasOutput && (
-        <pre
-          ref={log}
-          onScroll={followOutput ? ({ currentTarget: view }) => {
-            following.current =
-              view.scrollHeight - view.scrollTop - view.clientHeight <= consoleFollowSlack;
-          } : undefined}
-          onWheel={followOutput ? ({ currentTarget: view, deltaY }) => {
-            if (deltaY < 0 && view.scrollTop > 0) following.current = false;
-          } : undefined}
-          tabIndex={followOutput ? 0 : undefined}
-        >{output}</pre>
+      {output && (
+        <ConsoleText kind="output" value={output}>
+          <pre
+            ref={log}
+            onScroll={followOutput ? ({ currentTarget: view }) => {
+              following.current =
+                view.scrollHeight - view.scrollTop - view.clientHeight <= consoleFollowSlack;
+            } : undefined}
+            onWheel={followOutput ? ({ currentTarget: view, deltaY }) => {
+              if (deltaY < 0 && view.scrollTop > 0) following.current = false;
+            } : undefined}
+            tabIndex={followOutput ? 0 : undefined}
+          >{output}</pre>
+        </ConsoleText>
       )}
       {status && <small role="status">{status}</small>}
     </section>

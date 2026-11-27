@@ -125,7 +125,11 @@
 .yomni-tool-execution[data-kind="browser"] .yomni-result-element-results > div > * { overflow-wrap: anywhere; min-width: 0; }
 
 /* The command remains distinct from terminal output, without an outer card. */
-.yomni-tool-execution[data-kind="terminal"] .yomni-agent-console .yomni-agent-console-command { padding: 7px 9px; border-radius: 5px; background: var(--yomni-soft); }
+.yomni-agent-console-text { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; min-width: 0; }
+.yomni-agent-console-text > .yomni-agent-console-copy { margin: 3px 4px 2px 0; color: var(--yomni-muted); }
+.yomni-agent-console-text > small { grid-column: 1 / -1; }
+.yomni-tool-execution[data-kind="terminal"] .yomni-agent-console [data-console-text="command"] { border-radius: var(--yomni-control-radius); background: var(--yomni-soft); }
+.yomni-tool-execution[data-kind="terminal"] .yomni-agent-console [data-console-text="command"] > .yomni-agent-console-command { padding: 7px 9px; border-radius: inherit; background: transparent; }
 .yomni-tool-execution[data-kind="terminal"] .yomni-agent-console pre:not(.yomni-agent-console-command) { padding: 8px 9px; max-height: 320px; border-left: 2px solid var(--yomni-line); }
 .yomni-tool-execution[data-kind="terminal"] .yomni-agent-console small { font-family: var(--yomni-font, inherit); }
 .yomni-tool-execution[data-kind="terminal"] .yomni-agent-terminal > button { align-self: flex-start; min-height: 26px; padding: 3px 8px; font-size: calc(var(--yomni-ui-size, 14px) - 3px); }
@@ -164,8 +168,10 @@
 .yomni-agent-terminal { display: flex; flex-direction: column; gap: 0; padding: 0; border: 0; border-radius: 6px; overflow: hidden; color: var(--yomni-ink); background: var(--yomni-soft); --yomni-terminal-ink: light-dark(#956c35, #dfb77c); container-type: inline-size; }
 .yomni-tool-execution[data-kind="terminal"] .yomni-agent-terminal { padding: 0; gap: 0; background: var(--yomni-soft); }
 .yomni-agent-terminal .yomni-agent-console { display: flex; flex-direction: column; gap: 0; background: transparent; border: 0; border-radius: 0; }
+.yomni-agent-terminal .yomni-agent-console [data-console-text="command"],
+.yomni-tool-execution[data-kind="terminal"] .yomni-agent-terminal .yomni-agent-console [data-console-text="command"] { border-radius: 0; background: color-mix(in srgb, var(--yomni-ink) 4%, var(--yomni-soft)); }
 .yomni-tool-execution[data-kind="terminal"] .yomni-agent-terminal .yomni-agent-console .yomni-agent-console-command,
-.yomni-agent-terminal .yomni-agent-console .yomni-agent-console-command { margin: 0; padding: 9px 12px; border: 0; border-radius: 0; background: color-mix(in srgb, var(--yomni-ink) 4%, var(--yomni-soft)); color: var(--yomni-muted); max-height: 100px; overflow: auto; }
+.yomni-agent-terminal .yomni-agent-console .yomni-agent-console-command { margin: 0; padding: 9px 12px; border: 0; border-radius: 0; background: transparent; color: var(--yomni-muted); max-height: 100px; overflow: auto; }
 .yomni-agent-terminal .yomni-agent-console .yomni-agent-console-command > span { color: var(--yomni-muted); }
 .yomni-tool-execution[data-kind="terminal"] .yomni-agent-terminal .yomni-agent-console pre:not(.yomni-agent-console-command),
 .yomni-agent-terminal .yomni-agent-console pre:not(.yomni-agent-console-command) { margin: 0; padding: 10px 12px 16px; border: 0; background: transparent; font: 400 var(--yomni-code-size, 12px)/var(--yomni-code-line-height, max(1.5em, 20px)) var(--yomni-code-font, monospace); }

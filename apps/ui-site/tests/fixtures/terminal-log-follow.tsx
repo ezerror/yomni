@@ -7,6 +7,7 @@ function Preview() {
   const params = new URLSearchParams(location.search);
   const [live, setLive] = useState(!params.has("history"));
   const [batches, setBatches] = useState(1);
+  const command = "Write-Output 'first'\nWrite-Output 'second'";
   const output = Array.from(
     { length: batches * 30 },
     (_, index) => `OUT ${index + 1} The quick brown fox jumps over the lazy dog`,
@@ -20,9 +21,9 @@ function Preview() {
         </div>
       )}
       {params.has("plugin") ? (
-        <AgentTerminal data={{ output, status: live ? "running" : "completed" }} />
+        <AgentTerminal data={{ command, output, status: live ? "running" : "completed" }} />
       ) : (
-        <AgentToolOutput name="cli.commandExecution" kind="terminal" value={{ output }} followOutput={live} />
+        <AgentToolOutput name="cli.commandExecution" kind="terminal" value={{ command, output }} followOutput={live} />
       )}
     </UiProvider>
   );
