@@ -2,8 +2,12 @@ import type { RunEvent, SessionId } from "./domain";
 import type { SessionEventJournal } from "@yomni/plugin-sdk/session-event-journal";
 import type { RunLiveState } from "./run-live-state";
 
+type ToolOutputDelta = Extract<RunEvent, { type: "tool.output.delta" }>;
+const outputBatchChars = 16 * 1024;
+
 interface PendingJournal {
   events: RunEvent[];
+  output?: ToolOutputDelta | undefined;
   timer?: ReturnType<typeof setTimeout> | undefined;
   writing?: Promise<void> | undefined;
   failure?: { cause: unknown } | undefined;
@@ -17,7 +21,7 @@ export class CommittedRunJournalError extends Error {
   }
 }
 
-/** Live deltas are immediate; ordered journal batches settle at business boundaries. */
+/** Keep output chunks ordered while sharing the live and durable delivery window. */
 export class RunEventPublisher {
   private readonly pending = new Map<SessionId, PendingJournal>();
   private quiescing = false;
@@ -37,14 +41,19 @@ export class RunEventPublisher {
       event.type === "tool.output.delta" ||
       event.type === "tool.input.delta"
     ) {
-      this.notify(event);
-      // A scheduling window, not a capacity limit: every event is retained.
-      if (!this.quiescing && !queue.timer && !queue.writing && !queue.failure)
+      if (event.type !== "tool.output.delta") this.notify(event);
+      if (this.quiescing || queue.failure) {
+        this.releaseOutput(queue);
+      } else if (!queue.timer && (!queue.writing || queue.output)) {
         queue.timer = setTimeout(() => {
           queue.timer = undefined;
+          this.releaseOutput(queue);
+          // Live output keeps flowing while an earlier durable batch is writing.
+          if (queue.writing) return;
           // The next awaited boundary observes the retained failure.
           void this.flush(event.sessionId).catch(() => {});
         }, 25);
+      }
       return;
     }
     await this.flush(event.sessionId);
@@ -85,6 +94,12 @@ export class RunEventPublisher {
 
   /** Publish live display estimates or already-committed state without a journal write. */
   notify(event: RunEvent): void {
+    const queue = this.pending.get(event.sessionId);
+    if (queue) this.releaseOutput(queue);
+    this.emitLive(event);
+  }
+
+  private emitLive(event: RunEvent): void {
     try {
       this.emit(this.live.apply(event));
     } catch {
@@ -115,7 +130,8 @@ export class RunEventPublisher {
     queue.timer = undefined;
     // New events can arrive while an existing batch settles. Drain through
     // quiescence so the boundary cannot overtake any accepted delta.
-    while (queue.writing || queue.events.length) {
+    while (queue.writing || queue.events.length || queue.output) {
+      this.releaseOutput(queue);
       if (queue.failure) throw queue.failure.cause;
       if (!queue.writing) {
         const batch = queue.events.splice(0);
@@ -137,7 +153,10 @@ export class RunEventPublisher {
       await queue.writing;
     }
     if (queue.failure) throw queue.failure.cause;
-    if (this.pending.get(sessionId) === queue) this.pending.delete(sessionId);
+    if (this.pending.get(sessionId) === queue) {
+      if (queue.timer) clearTimeout(queue.timer);
+      this.pending.delete(sessionId);
+    }
   }
 
   private enqueue(event: RunEvent): PendingJournal {
@@ -146,10 +165,33 @@ export class RunEventPublisher {
       queue = { events: [] };
       this.pending.set(event.sessionId, queue);
     }
+    if (event.type === "tool.output.delta") {
+      const current = queue.output;
+      if (
+        current?.runId === event.runId &&
+        current.toolCallId === event.toolCallId &&
+        current.delta.length + event.delta.length <= outputBatchChars
+      ) {
+        queue.output = { ...current, delta: current.delta + event.delta };
+      } else {
+        this.releaseOutput(queue);
+        queue.output = { ...event };
+      }
+      return queue;
+    }
+    this.releaseOutput(queue);
     // Capture once before returning to the producer; a later preview mutation
     // must not rewrite an already accepted journal event.
     queue.events.push(structuredClone(event));
     return queue;
+  }
+
+  private releaseOutput(queue: PendingJournal): void {
+    const event = queue.output;
+    if (!event) return;
+    queue.output = undefined;
+    queue.events.push(event);
+    this.emitLive(event);
   }
 
   private async appendBatch(events: readonly RunEvent[]): Promise<void> {

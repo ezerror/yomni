@@ -9,6 +9,14 @@ const event = {
   delta: "hello",
 } satisfies RunEvent;
 
+const toolOutput = (delta: string, toolCallId = "shell") => ({
+  type: "tool.output.delta",
+  sessionId: event.sessionId,
+  runId: event.runId,
+  toolCallId,
+  delta,
+} satisfies RunEvent);
+
 function harness() {
   const order: string[] = [];
   const journal = {
@@ -171,6 +179,97 @@ describe("RunEventPublisher", () => {
       await publisher.flush();
     },
   );
+
+  it("batches adjacent terminal chunks while keeping their full text in the journal", async () => {
+    vi.useFakeTimers();
+    try {
+      const { publisher, journal, live } = harness();
+      await publisher.publish(toolOutput("hello"));
+      await publisher.publish(toolOutput("\r\nworld"));
+      expect(live.apply).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(25);
+      const combined = toolOutput("hello\r\nworld");
+      expect(live.apply.mock.calls.map(([item]) => item)).toEqual([combined]);
+      expect(journal.append.mock.calls.map(([item]) => item)).toEqual([
+        expect.objectContaining({ payload: combined }),
+      ]);
+      await publisher.flush();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps output from different calls separate and drains the tail before cancellation", async () => {
+    const { publisher, journal, live } = harness();
+    await publisher.publish(toolOutput("first"));
+    await publisher.publish(toolOutput("other", "second-shell"));
+    await publisher.publish(toolOutput("last"));
+    await publisher.publish(toolOutput(" line"));
+    const stopped = { ...event, type: "run.cancelled" } as RunEvent;
+    await publisher.publishCommitted(stopped);
+    const ordered = [
+      toolOutput("first"),
+      toolOutput("other", "second-shell"),
+      toolOutput("last line"),
+      stopped,
+    ];
+    expect(live.apply.mock.calls.map(([item]) => item)).toEqual(ordered);
+    expect(journal.append.mock.calls.map(([item]) => item)).toEqual(
+      ordered.map((payload) => expect.objectContaining({ payload })),
+    );
+  });
+
+  it("delivers subsequent output while an earlier journal batch is still writing", async () => {
+    vi.useFakeTimers();
+    const { publisher, journal, live } = harness();
+    let settle!: () => void;
+    journal.append.mockImplementationOnce(
+      () => new Promise<void>((resolve) => { settle = resolve; }),
+    );
+    try {
+      await publisher.publish(toolOutput("early"));
+      await vi.advanceTimersByTimeAsync(25);
+      expect(journal.append).toHaveBeenCalledTimes(1);
+      await publisher.publish(toolOutput("next "));
+      await publisher.publish(toolOutput("batch"));
+      await vi.advanceTimersByTimeAsync(25);
+      expect(live.apply.mock.calls.map(([item]) => item)).toEqual([
+        toolOutput("early"),
+        toolOutput("next batch"),
+      ]);
+      expect(journal.append).toHaveBeenCalledTimes(1);
+    } finally {
+      settle?.();
+      await publisher.flush();
+      vi.useRealTimers();
+    }
+    expect(journal.append).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears the next output timer when a durable batch drains it early", async () => {
+    vi.useFakeTimers();
+    const { publisher, journal, live } = harness();
+    let settle!: () => void;
+    journal.append.mockImplementationOnce(
+      () => new Promise<void>((resolve) => { settle = resolve; }),
+    );
+    try {
+      await publisher.publish(toolOutput("first"));
+      await vi.advanceTimersByTimeAsync(25);
+      await publisher.publish(toolOutput("queued during write"));
+      settle();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(live.apply.mock.calls.map(([item]) => item)).toEqual([
+        toolOutput("first"),
+        toolOutput("queued during write"),
+      ]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      settle?.();
+      await publisher.flush();
+      vi.useRealTimers();
+    }
+  });
 
   it("retains background batch failures for the next boundary and shutdown, without emitting a false checkpoint", async () => {
     vi.useFakeTimers();
