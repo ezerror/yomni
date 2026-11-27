@@ -1,7 +1,8 @@
 import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { CodexRpc } from "../src/adapters/codex-rpc";
 import { StdioRpc } from "../src/transport/stdio-rpc";
 import { workspaceUri } from "@yomni/plugin-sdk/workspace-path";
 import { spawnCli, resolveLaunch } from "../src/transport/launch";
@@ -24,6 +25,40 @@ it("performs stdio RPC against a real child and rejects disconnected requests", 
     await expect(rpc.request("quit")).rejects.toThrow("disconnected");
   } finally {
     rpc?.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+it("keeps the Windows desktop launch marker out of the independent Codex server", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-codex-env-"));
+  const marker = "Codex_Windows_Registered_Core";
+  const home = join(root, "codex-home");
+  vi.stubEnv(marker, "1");
+  let rpc: CodexRpc | undefined;
+  try {
+    const path = join(root, "codex-fixture.cjs");
+    await writeFile(path, `
+      require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+        const message = JSON.parse(line);
+        if (!message.id) return;
+        process.stdout.write(JSON.stringify({
+          id: message.id,
+          result: {
+            inheritedMarker: Object.keys(process.env).some((key) =>
+              key.toUpperCase() === "CODEX_WINDOWS_REGISTERED_CORE"),
+            home: process.env.CODEX_HOME
+          }
+        }) + "\\n");
+      });
+    `);
+    rpc = new CodexRpc(path, home);
+    expect(await rpc.request("test/environment", {})).toEqual({
+      inheritedMarker: process.platform !== "win32",
+      home,
+    });
+    expect(process.env[marker]).toBe("1");
+  } finally {
+    rpc?.close();
+    vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true });
   }
 });

@@ -19,6 +19,13 @@ export class CodexRpc extends StdioRpc {
       ...process.env,
       ...(home ? { CODEX_HOME: home } : {}),
     };
+    if (process.platform === "win32") {
+      // Registered Core belongs to the installed desktop process. A standalone
+      // app-server launched by Yomni must use its own configured Windows sandbox.
+      for (const key of Object.keys(env)) {
+        if (key.toUpperCase() === "CODEX_WINDOWS_REGISTERED_CORE") delete env[key];
+      }
+    }
     if (home) {
       delete env.OPENAI_API_KEY;
       delete env.CODEX_API_KEY;
