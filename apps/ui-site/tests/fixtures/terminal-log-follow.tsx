@@ -1,0 +1,31 @@
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { AgentTerminal, AgentToolOutput, UiProvider } from "@yomni/ui";
+import "@yomni/ui/styles.css";
+
+function Preview() {
+  const params = new URLSearchParams(location.search);
+  const [live, setLive] = useState(!params.has("history"));
+  const [batches, setBatches] = useState(1);
+  const output = Array.from(
+    { length: batches * 30 },
+    (_, index) => `OUT ${index + 1} The quick brown fox jumps over the lazy dog`,
+  ).join("\n");
+  return (
+    <UiProvider theme="light" locale="en">
+      {live && (
+        <div>
+          <button onClick={() => setBatches((value) => value + 1)}>Append batch</button>
+          <button onClick={() => { setBatches((value) => value + 1); setLive(false); }}>Finish</button>
+        </div>
+      )}
+      {params.has("plugin") ? (
+        <AgentTerminal data={{ output, status: live ? "running" : "completed" }} />
+      ) : (
+        <AgentToolOutput name="cli.commandExecution" kind="terminal" value={{ output }} followOutput={live} />
+      )}
+    </UiProvider>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<Preview />);

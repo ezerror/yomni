@@ -9,12 +9,14 @@ export function ToolOutput({
   zh,
   name,
   input,
+  followOutput = false,
 }: {
   value: unknown;
   kind?: ToolPresentation["kind"] | undefined;
   zh: boolean;
   name: string;
   input?: unknown;
+  followOutput?: boolean;
 }) {
   return (
     <AgentResultProvider link={ToolResultLink}>
@@ -24,6 +26,7 @@ export function ToolOutput({
         value={value}
         kind={kind}
         locale={zh ? "zh" : "en"}
+        followOutput={followOutput}
       />
     </AgentResultProvider>
   );

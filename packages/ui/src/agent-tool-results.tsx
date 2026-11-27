@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, CheckCircle2, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "./icons.js";
 import { AgentTerminalControlResult } from "./agent-terminal-control.js";
 export { AgentTerminalControlResult } from "./agent-terminal-control.js";
@@ -108,8 +108,64 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
   );
 }
 
-export function AgentConsoleResult({ command, output, status, cwd, description, notice }: { command?: string; output?: string; status?: string; cwd?: string; description?: string; notice?: ReactNode }) {
-  return <section className="yomni-agent-console">{cwd && <div>{cwd}</div>}{description && <div className="yomni-agent-console-description">{description}</div>}{command && <pre className="yomni-agent-console-command"><span>$ </span>{command}</pre>}{notice}{output && <pre>{output}</pre>}{status && <small role="status">{status}</small>}</section>;
+const consoleFollowSlack = 8;
+
+export function AgentConsoleResult({
+  command, output, status, cwd, description, notice, followOutput = false,
+}: {
+  command?: string;
+  output?: string;
+  status?: string;
+  cwd?: string;
+  description?: string;
+  notice?: ReactNode;
+  /** Start following new output until the reader moves away from the bottom. */
+  followOutput?: boolean;
+}) {
+  const log = useRef<HTMLPreElement>(null);
+  const following = useRef(true);
+  const wasLive = useRef(false);
+  const hasOutput = !!output;
+  useLayoutEffect(() => {
+    const view = log.current;
+    if (view && following.current && (followOutput || wasLive.current))
+      view.scrollTop = view.scrollHeight;
+    wasLive.current = followOutput;
+  }, [output, followOutput]);
+
+  useLayoutEffect(() => {
+    const view = log.current;
+    if (!followOutput || !view || !hasOutput || typeof ResizeObserver === "undefined")
+      return;
+    const observer = new ResizeObserver(() => {
+      if (following.current) view.scrollTop = view.scrollHeight;
+    });
+    observer.observe(view);
+    return () => observer.disconnect();
+  }, [followOutput, hasOutput]);
+
+  return (
+    <section className="yomni-agent-console">
+      {cwd && <div>{cwd}</div>}
+      {description && <div className="yomni-agent-console-description">{description}</div>}
+      {command && <pre className="yomni-agent-console-command"><span>$ </span>{command}</pre>}
+      {notice}
+      {hasOutput && (
+        <pre
+          ref={log}
+          onScroll={followOutput ? ({ currentTarget: view }) => {
+            following.current =
+              view.scrollHeight - view.scrollTop - view.clientHeight <= consoleFollowSlack;
+          } : undefined}
+          onWheel={followOutput ? ({ currentTarget: view, deltaY }) => {
+            if (deltaY < 0 && view.scrollTop > 0) following.current = false;
+          } : undefined}
+          tabIndex={followOutput ? 0 : undefined}
+        >{output}</pre>
+      )}
+      {status && <small role="status">{status}</small>}
+    </section>
+  );
 }
 
 export function AgentChoiceResult({ node, onAction }: { node: AgentToolNode; onAction?: (action: string, value?: string) => void }) {
@@ -135,7 +191,7 @@ export function AgentTaskResult({ items }: { items: readonly Record<string, unkn
 
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const fileChange = (value: unknown): value is AgentFileChangeData => record(value) && typeof value.before === "string" && typeof value.after === "string";
-export function AgentToolOutput({ name, kind, value, input, locale = "zh" }: { name: string; kind?: string | undefined; value: unknown; input?: unknown; locale?: "zh" | "en" }) {
+export function AgentToolOutput({ name, kind, value, input, locale = "zh", followOutput = false }: { name: string; kind?: string | undefined; value: unknown; input?: unknown; locale?: "zh" | "en"; followOutput?: boolean }) {
   const zh = locale !== "en";
   if (kind === "edit" && record(value)) {
     const files = Array.isArray(value.changes) ? value.changes : Array.isArray(value.files) ? value.files : undefined;
@@ -147,7 +203,7 @@ export function AgentToolOutput({ name, kind, value, input, locale = "zh" }: { n
   if (kind === "file") return <AgentFileResult value={value} zh={zh} />;
   if (kind === "search") return <AgentSearchResult value={value} zh={zh} />;
   if (kind === "browser") return <AgentBrowserOperationResult name={name} input={input} value={value} zh={zh} />;
-  if (kind === "terminal" && record(value)) return <AgentConsoleResult command={typeof value.command === "string" ? value.command : undefined} cwd={typeof value.cwd === "string" ? value.cwd : undefined} output={String(value.stdout ?? value.output ?? value.text ?? "")} status={typeof value.exitCode === "number" ? `${zh ? "退出码" : "Exit code"} ${value.exitCode}` : String(value.status ?? "")} description={typeof value.description === "string" ? value.description : undefined} />;
+  if (kind === "terminal" && record(value)) return <AgentConsoleResult command={typeof value.command === "string" ? value.command : undefined} cwd={typeof value.cwd === "string" ? value.cwd : undefined} output={String(value.stdout ?? value.output ?? value.text ?? "")} status={typeof value.exitCode === "number" ? `${zh ? "退出码" : "Exit code"} ${value.exitCode}` : String(value.status ?? "")} description={typeof value.description === "string" ? value.description : undefined} followOutput={followOutput} />;
   if (kind === "tasks" && record(value) && Array.isArray(value.todos)) return <AgentTaskResult items={value.todos.filter(record)} />;
   if (kind === "web" && record(value) && Array.isArray(value.results)) return <AgentWebResults items={value.results.filter(record)} query={typeof value.query === "string" ? value.query : undefined} queryLabel={zh ? "查询" : "Query"} countLabel={zh ? "条结果" : "results"} />;
   return <AgentDataResult value={value} zh={zh} />;

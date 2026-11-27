@@ -94,7 +94,13 @@ export function ToolCard({
       }
     : undefined;
   const fallback = consoleOutput ? (
-    <ToolOutput name={call.name} value={consoleOutput} kind={kind} zh={zh} />
+    <ToolOutput
+      name={call.name}
+      value={consoleOutput}
+      kind={kind}
+      zh={zh}
+      followOutput={state === "running"}
+    />
   ) : state === "failed" ? (
     <div className="tool-failure">
       <AlertCircle size={18} />
