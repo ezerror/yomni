@@ -46,6 +46,7 @@ import {
   restoreConversationReadingPosition,
 } from "./conversation-reading-position";
 import { revealConversationSource } from "./conversation-source-target";
+import { conversationSourceOutputCallId } from "./conversation-find-documents";
 import {
   ConversationFindBar,
   type ConversationFindTarget,
@@ -1217,6 +1218,26 @@ export function ChatWorkspace({
     !taskSource;
   const findOpen = canFind && findSession === conversation?.id;
   const activeFindMatch = findOpen ? findMatch : undefined;
+  const sourceToolCallId = useMemo(() => {
+    if (!sourceTarget || sourceTarget.sessionId !== conversation?.id) return;
+    return conversationSourceOutputCallId(
+      visibleMessages,
+      sourceTarget.messageId,
+      sourceTarget.matchText,
+      tools,
+    );
+  }, [sourceTarget, conversation?.id, visibleMessages, tools]);
+  const sourceOutputMatch = useMemo(
+    () => sourceTarget && sourceToolCallId
+      ? {
+          messageId: sourceTarget.messageId,
+          occurrence: 0,
+          toolCallId: sourceToolCallId,
+          part: "output" as const,
+        }
+      : undefined,
+    [sourceTarget, sourceToolCallId],
+  );
   const showFind = () => {
     if (!canFind) return;
     if (findOpen) {
@@ -1300,8 +1321,8 @@ export function ChatWorkspace({
       return;
     readingHistory.current = true;
     stickToBottom.current = false;
-    return revealConversationSource(viewport, sourceTarget);
-  }, [sourceTarget, conversation?.id, conversationPending, selectionGeneration]);
+    return revealConversationSource(viewport, { ...sourceTarget, ...sourceOutputMatch });
+  }, [sourceTarget, sourceOutputMatch, conversation?.id, conversationPending, selectionGeneration]);
 
   useEffect(() => {
     if (!attentionTarget || attentionTarget.sessionId !== conversation?.id)
@@ -2813,12 +2834,16 @@ export function ChatWorkspace({
                     }
                     sourceMessageId={
                       focusedNativeMessage ||
-                      (sourceTarget?.sessionId === conversation?.id
+                      (!sourceOutputMatch && sourceTarget?.sessionId === conversation?.id
                         ? sourceTarget?.messageId
                         : undefined)
                     }
-                    readingMessageId={activeFindMatch?.messageId ?? readingPosition?.messageId}
-                    activityFindMatch={activeFindMatch?.part ? activeFindMatch : undefined}
+                    readingMessageId={
+                      activeFindMatch?.messageId ?? sourceOutputMatch?.messageId ?? readingPosition?.messageId
+                    }
+                    activityFindMatch={
+                      activeFindMatch?.part ? activeFindMatch : sourceOutputMatch
+                    }
                     runMetrics={
                       scopedDetail && !scopedDetail.latest
                         ? undefined

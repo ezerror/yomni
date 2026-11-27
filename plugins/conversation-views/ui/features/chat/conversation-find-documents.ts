@@ -1,4 +1,4 @@
-import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
+import type { ChatMessage, ToolCall, ToolDefinition } from "@yomni/contracts";
 import type { AgentFileChangeData } from "@yomni/ui";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { groupTurns, projectProcess } from "./processProjection";
@@ -6,6 +6,7 @@ import { sentSkillParts } from "./sent-skill-content";
 import { nativeCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
 import { indexToolResults, parsedResult, projectField, toolResult } from "./toolPresentation";
+import { transcriptTextPattern } from "./conversation-find-text";
 
 type FindPart = "reasoning" | "progress" | "command" | "directory" | "output" | "file-path" | "file-line";
 
@@ -35,6 +36,53 @@ export interface ConversationFindMatch {
   toolCallId?: string;
   fileIndex?: number;
   diffCell?: string;
+}
+
+function terminalFindParts(
+  call: ToolCall,
+  result: ChatMessage,
+  terminal: boolean,
+): [FindPart, unknown][] {
+  const details = nativeCommandDetails(call, result);
+  if (details)
+    return [
+      ["directory", result.outcome === "failed" ? undefined : details.cwd],
+      ["command", details.command],
+      ["output", details.output],
+    ];
+  if (!terminal) return [];
+  const value = parsedResult(result);
+  return [["output", projectField(value, "output") ?? projectField(value, "stdout")]];
+}
+
+/** A global history hit can open the terminal card when the hit is in visible output. */
+export function conversationSourceOutputCallId(
+  messages: readonly ChatMessage[],
+  messageId: string,
+  matchText: string | undefined,
+  tools: readonly ToolDefinition[],
+): string | undefined {
+  if (!matchText) return;
+  const index = messages.findIndex((message) => message.id === messageId);
+  const result = messages[index];
+  if (result?.role !== "tool" || !result.toolCallId) return;
+
+  for (let position = index - 1; position >= 0; position--) {
+    const call = messages[position]?.toolCalls?.find(
+      (call) => call.id === result.toolCallId,
+    );
+    if (!call) continue;
+    const name = call.name.replace(/-/g, "_");
+    const terminal = tools.some(
+      (tool) => tool.id === name && tool.presentation?.kind === "terminal",
+    );
+    const output = terminalFindParts(call, result, terminal).find(
+      ([part]) => part === "output",
+    )?.[1];
+    if (typeof output === "string" && transcriptTextPattern(matchText, "iu")?.test(output))
+      return call.id;
+    return;
+  }
 }
 
 export function conversationFindDocuments(
@@ -84,19 +132,8 @@ export function conversationFindDocuments(
           }
           continue;
         }
-        const details = nativeCommandDetails(call, result);
-        const parts: [FindPart, unknown][] = [];
-        if (details) {
-          parts.push(
-            ["directory", result.outcome === "failed" ? undefined : details.cwd],
-            ["command", details.command],
-            ["output", details.output],
-          );
-        } else if (terminalTools.has(call.name.replace(/-/g, "_"))) {
-          const value = parsedResult(result);
-          parts.push(["output", projectField(value, "output") ?? projectField(value, "stdout")]);
-        }
-        for (const [part, text] of parts) {
+        const terminal = terminalTools.has(call.name.replace(/-/g, "_"));
+        for (const [part, text] of terminalFindParts(call, result, terminal)) {
           if (typeof text === "string" && text)
             documents.push({
               id: turn.id,

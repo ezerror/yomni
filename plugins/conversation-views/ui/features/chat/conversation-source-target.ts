@@ -24,6 +24,7 @@ export function revealConversationSource(
   let frame: number | undefined;
   let diffLayout: MutationObserver | undefined;
   let outputLayout: MutationObserver | undefined;
+  let stopAligning: (() => void) | undefined;
   const message = `[data-message-id="${CSS.escape(messageId)}"]`;
   const surface = part === "reasoning" ? ".yomni-agent-reasoning" : ".message-content";
   const selector = toolCallId
@@ -59,12 +60,17 @@ export function revealConversationSource(
       const reveal = (current: Element | null, preparedRange?: Range) => {
         if (!message.isConnected || current?.closest('[hidden], [aria-hidden="true"]')) return;
         const range = preparedRange ?? rangeFor(current);
-        if (range) scrollInsideMessage(range, viewport);
-        const match = range?.getBoundingClientRect();
-        const rect = match?.height ? match : message.getBoundingClientRect();
-        const offset = Math.max(16, (viewport.clientHeight - rect.height) / 2);
-        viewport.scrollTop += rect.top - viewport.getBoundingClientRect().top - offset;
-        if (range && match?.height) paint(range);
+        const align = () => {
+          if (!viewport.contains(message) || current?.closest('[hidden], [aria-hidden="true"]')) return;
+          if (range) scrollInsideMessage(range, viewport);
+          const match = range?.getBoundingClientRect();
+          const rect = match?.height ? match : message.getBoundingClientRect();
+          const offset = Math.max(16, (viewport.clientHeight - rect.height) / 2);
+          const delta = rect.top - viewport.getBoundingClientRect().top - offset;
+          if (Math.abs(delta) > 0.5) viewport.scrollTop += delta;
+        };
+        align();
+        if (range?.getBoundingClientRect().height) paint(range);
         const diff = part === "file-line" && current?.closest("[data-diff-mode]");
         if (diff && highlight) {
           // Resizing can replace a unified row with a different split-mode cell.
@@ -75,7 +81,14 @@ export function revealConversationSource(
           });
           diffLayout.observe(diff, { attributeFilter: ["data-diff-mode"] });
         }
-        if (focus) message.focus({ preventScroll: true });
+        if (focus) {
+          const anchor = toolCallId
+            ? message.querySelector<HTMLElement>(".yomni-tool-execution-summary") ?? message
+            : message;
+          anchor.focus({ preventScroll: true });
+          stopAligning?.();
+          stopAligning = alignUntilTranscriptSettles(viewport, message, align);
+        }
       };
       if (part && body) {
         // Opening the tool mounts the text before the disclosure finishes.
@@ -141,9 +154,43 @@ export function revealConversationSource(
     if (frame !== undefined) cancelAnimationFrame(frame);
     diffLayout?.disconnect();
     outputLayout?.disconnect();
+    stopAligning?.();
     if (highlight && CSS.highlights?.get(highlightName) === highlight)
       CSS.highlights.delete(highlightName);
   };
+}
+
+/** Earlier virtual turns can still change height after a search target is rendered. */
+function alignUntilTranscriptSettles(
+  viewport: HTMLElement,
+  message: HTMLElement,
+  align: () => void,
+): (() => void) | undefined {
+  const transcript = message.closest(".standard-conversation");
+  if (!transcript || typeof ResizeObserver === "undefined") return;
+  const scroller = viewport.closest(".yomni-message-scroller") ?? viewport;
+  const input = new AbortController();
+  let frame: number | undefined;
+  const observer = new ResizeObserver(() => {
+    frame ??= requestAnimationFrame(() => {
+      frame = undefined;
+      align();
+    });
+  });
+  const timer = window.setTimeout(() => {
+    align();
+    stop();
+  }, disclosureTimeoutMs);
+  function stop() {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    observer.disconnect();
+    window.clearTimeout(timer);
+    input.abort();
+  }
+  for (const event of ["pointerdown", "wheel", "keydown"])
+    scroller.addEventListener(event, stop, { signal: input.signal, capture: true });
+  observer.observe(transcript);
+  return stop;
 }
 
 /** Focus the already requested tool once its group and details are open. */

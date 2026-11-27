@@ -1,6 +1,6 @@
 import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
 import { expect, it } from "vitest";
-import { conversationFindDocuments, type FindDocument } from "../ui/features/chat/conversation-find-documents";
+import { conversationFindDocuments, conversationSourceOutputCallId, type FindDocument } from "../ui/features/chat/conversation-find-documents";
 import { ConversationFindIndex } from "../ui/features/chat/conversation-find-index";
 import { ConversationFindSession } from "../ui/features/chat/conversation-find-session";
 
@@ -197,6 +197,45 @@ it("indexes saved output from terminal plugins using their presentation kind", (
   ]);
   expect(findAll(index, documents, "line one needle")).toHaveLength(1);
   expect(findAll(index, documents, "internal marker")).toEqual([]);
+});
+
+it("routes history hits to the recorded call whose visible output actually contains the match", () => {
+  const tools: ToolDefinition[] = [
+    {
+      id: "terminal_execute",
+      title: "Terminal",
+      description: "Run a command",
+      inputSchema: {},
+      requiredPermissions: [],
+      presentation: { kind: "terminal", icon: "terminal", tone: "slate" },
+    },
+  ];
+  const messages = [
+    {
+      id: "calls",
+      role: "assistant",
+      content: "",
+      toolCalls: [
+        { id: "native", name: "cli.commandExecution" },
+        { id: "plugin", name: "terminal_execute" },
+      ],
+    },
+    { id: "native-result", role: "tool", toolCallId: "native", content: "same result" },
+    {
+      id: "plugin-result",
+      role: "tool",
+      toolCallId: "plugin",
+      content: JSON.stringify({ stdout: "same result", logPath: "internal marker" }),
+    },
+    { id: "missing-result", role: "tool", toolCallId: "missing", content: "same result" },
+    { id: "reply", role: "assistant", content: "same result" },
+  ] as ChatMessage[];
+
+  expect(conversationSourceOutputCallId(messages, "native-result", "SAME RESULT", tools)).toBe("native");
+  expect(conversationSourceOutputCallId(messages, "plugin-result", "same result", tools)).toBe("plugin");
+  expect(conversationSourceOutputCallId(messages, "plugin-result", "internal marker", tools)).toBeUndefined();
+  expect(conversationSourceOutputCallId(messages, "missing-result", "same result", tools)).toBeUndefined();
+  expect(conversationSourceOutputCallId(messages, "reply", "same result", tools)).toBeUndefined();
 });
 
 it("finds rendered reasoning before progress and final text, even for the same message ID", () => {
