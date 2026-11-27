@@ -7,9 +7,36 @@ import {
   savedTab,
   updateTab,
   moveTabs,
+  fileTabLabels,
   initialTabs,
 } from "../ui/state/file-tabs.ts";
 const file = (path) => ({ path, content: "disk", version: "1", size: 4 });
+
+test("only matching file names need the shortest distinct parent suffix", () => {
+  const paths = [
+    "alpha/docs/guide.txt",
+    "beta\\docs\\guide.txt",
+    "gamma/notes/guide.txt",
+    "alpha/docs/checklist.txt",
+  ];
+  const labels = fileTabLabels(paths);
+  assert.deepEqual([...labels.values()], [
+    { name: "guide.txt", directory: "alpha/docs" },
+    { name: "guide.txt", directory: "beta/docs" },
+    { name: "guide.txt", directory: "notes" },
+    { name: "checklist.txt" },
+  ]);
+  assert.deepEqual(fileTabLabels([paths[0]]).get(paths[0]), { name: "guide.txt" });
+});
+
+test("distinguishes relative roots, absolute roots and nested directories", () => {
+  const paths = ["index.txt", "/index.txt", "docs/index.txt", "/docs/index.txt", "C:\\index.txt"];
+  assert.deepEqual(
+    [...fileTabLabels(paths).values()].map(({ directory }) => directory),
+    [".", "/", "docs", "/docs", "C:"],
+  );
+});
+
 test("tabs deduplicate files and retain independent drafts", () => {
   let s = openTab(initialTabs, file("a"), true);
   s = updateTab(s, "a", (t) => ({ ...t, content: "draft" }));

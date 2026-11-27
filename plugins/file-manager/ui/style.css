@@ -614,6 +614,7 @@ nav {
 /* A single compact toolbar spans both the editor and the file browser. */
 .shell {
   flex-direction: column;
+  container: file-manager / inline-size;
 }
 .file-workbench {
   display: flex;
@@ -680,6 +681,7 @@ nav {
   height: 40px;
   padding: 4px 8px;
   overflow-x: auto;
+  overflow-y: hidden;
   border-bottom: 1px solid var(--border);
 }
 .file-tab {
@@ -688,7 +690,7 @@ nav {
   align-items: center;
   border-radius: 6px;
   corner-shape: superellipse(1.5);
-  max-width: 220px;
+  max-width: min(220px, 100%);
 }
 .file-tab.selected {
   background: var(--surface2);
@@ -707,6 +709,10 @@ nav {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+.file-tab-directory {
+  color: var(--muted);
+  font-size: 11px;
 }
 .file-tab > button svg {
   width: 16px;
@@ -899,7 +905,7 @@ nav {
   display: block;
   padding: 8px;
 }
-@media (max-width: 640px) {
+@container file-manager (max-width: 440px) {
   .file-toolbar {
     flex-wrap: wrap;
     height: auto;

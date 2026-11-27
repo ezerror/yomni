@@ -21,7 +21,15 @@ import { fileActionErrorText } from "./state/action-error";
 import { TabActionsMenu } from "./TabActionsMenu";
 import { FileActionsMenu } from "./FileActionsMenu";
 import { Menu, Tooltip } from "@yomni/ui";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { FilePane } from "./FilePane";
@@ -34,6 +42,7 @@ import {
   savedTab,
   moveTabs,
   updateTab,
+  fileTabLabels,
   isDirty,
   type FileData,
   type FileTab,
@@ -1055,6 +1064,30 @@ export default function App({
   }, [tree]);
   const title =
     file?.path.split("/").at(-1) || (zh ? "选择一个文件" : "Select a file");
+  const tabLabels = useMemo(
+    () => fileTabLabels(tabs.state.tabs.map((tab) => tab.file.path)),
+    [tabs.state.tabs],
+  );
+  const tabStrip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const strip = tabStrip.current;
+    if (!active || !strip) return;
+    const revealSelected = () => {
+      const selected = strip.querySelector(".file-tab.selected");
+      if (!selected || !strip.clientWidth) return;
+      const viewport = strip.getBoundingClientRect();
+      const bounds = selected.getBoundingClientRect();
+      if (bounds.left < viewport.left) {
+        strip.scrollLeft -= viewport.left - bounds.left;
+      } else if (bounds.right > viewport.right) {
+        strip.scrollLeft += bounds.right - viewport.right;
+      }
+    };
+    revealSelected();
+    const observer = new ResizeObserver(revealSelected);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [active, multiple, file?.path]);
   return (
     <main
       ref={shellRef}
@@ -1066,47 +1099,54 @@ export default function App({
         <div className="file-navigation">
           {multiple && tabs.state.tabs.length > 0 && (
             <div
+              ref={tabStrip}
               className="file-tabs"
               role="tablist"
               aria-label={zh ? "打开的文件" : "Open files"}
             >
-              {tabs.state.tabs.map((tab) => (
-                <div
-                  className={`file-tab${tab.file.path === file?.path ? " selected" : ""}`}
-                  key={tab.file.path}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    setTabMenu({
-                      path: tab.file.path,
-                      x: event.clientX,
-                      y: event.clientY,
-                    });
-                  }}
-                >
-                  <button
-                    role="tab"
-                    aria-selected={tab.file.path === file?.path}
-                    onClick={() => {
-                      ++readSequence.current;
-                      tabs.update((s) => ({ ...s, selected: tab.file.path }));
+              {tabs.state.tabs.map((tab) => {
+                const path = tab.file.path;
+                const label = tabLabels.get(path);
+                return (
+                  <div
+                    className={`file-tab${path === file?.path ? " selected" : ""}`}
+                    key={path}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setTabMenu({ path, x: event.clientX, y: event.clientY });
                     }}
-                    title={tab.file.path}
                   >
-                    <FileTypeIcon path={tab.file.path} />
-                    <span>{tab.file.path.split(/[\\/]/).at(-1)}</span>
-                    {isDirty(tab) && (
-                      <span aria-label={zh ? "未保存" : "Modified"}>•</span>
-                    )}
-                  </button>
-                  <button
-                    className="tab-close"
-                    aria-label={`${zh ? "关闭" : "Close"} ${tab.file.path}`}
-                    onClick={() => void closeFile(tab.file.path)}
-                  >
-                    <X />
-                  </button>
-                </div>
-              ))}
+                    <Tooltip content={path}>
+                      <button
+                        role="tab"
+                        aria-selected={path === file?.path}
+                        onClick={() => {
+                          ++readSequence.current;
+                          tabs.update((s) => ({ ...s, selected: path }));
+                        }}
+                      >
+                        <FileTypeIcon path={path} />
+                        <span>{label?.name}</span>
+                        {label?.directory && (
+                          <span className="file-tab-directory">
+                            {label.directory}
+                          </span>
+                        )}
+                        {isDirty(tab) && (
+                          <span aria-label={zh ? "未保存" : "Modified"}>•</span>
+                        )}
+                      </button>
+                    </Tooltip>
+                    <button
+                      className="tab-close"
+                      aria-label={`${zh ? "关闭" : "Close"} ${path}`}
+                      onClick={() => void closeFile(path)}
+                    >
+                      <X />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )}
           {!multiple && (
