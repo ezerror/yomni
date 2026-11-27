@@ -14,7 +14,7 @@ import {
   PromptInputActions,
   PromptInputSubmit,
   ComposerModeMenuItem,
-  ComposerModeChip,
+  ComposerModeIndicator,
   useActionBarLayoutMenu,
 } from "@yomni/ui/chat";
 import { useEffect, useRef, useState } from "react";
@@ -1432,6 +1432,24 @@ export function ChatComposer({
                 <Paperclip size={15} />
                 <span>{t("attachments.add")}</span>
               </button>
+              {(advancedModeAvailable || executionMode === "goal") && (
+                <ComposerModeMenuItem
+                  label={t("conversation.modeGoal")}
+                  icon="target"
+                  selected={executionMode === "goal"}
+                  disabled={
+                    running || pending || commandBusy || pluginModes.busy
+                  }
+                  onSelect={(event) => {
+                    const menu = event.currentTarget.closest("details")!;
+                    menu.open = false;
+                    menu.querySelector("summary")?.focus();
+                    void changeExecutionMode(
+                      executionMode === "goal" ? "default" : "goal",
+                    );
+                  }}
+                />
+              )}
               {pluginModes.modes.map((mode) => (
                 <ComposerModeMenuItem
                   key={mode.id}
@@ -1469,21 +1487,15 @@ export function ChatComposer({
             context={{}}
           />
           {executionMode !== "default" && (
-            <ComposerModeChip
+            <ComposerModeIndicator
               label={t("conversation.modeGoal")}
               icon="target"
-              removeLabel={t("conversation.removeMode")}
-              disabled={running || pending || commandBusy}
-              onRemove={() => void changeExecutionMode("default")}
             />
           )}
           {activePluginMode && (
-            <ComposerModeChip
+            <ComposerModeIndicator
               label={activePluginMode.title}
               icon={activePluginMode.icon}
-              removeLabel={t("conversation.removeMode")}
-              disabled={running || pending || pluginModes.busy}
-              onRemove={() => void changePluginMode(activePluginMode.id, false)}
             />
           )}
           {modeSettings && (
@@ -1491,6 +1503,7 @@ export function ChatComposer({
               key={modeSettings.projectId}
               {...modeSettings}
               menu={modeMenu}
+              running={running}
             />
           )}
           <PromptInputActions>

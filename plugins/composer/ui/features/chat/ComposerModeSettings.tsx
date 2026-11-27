@@ -14,7 +14,8 @@ export function ComposerModeSettings({
   prepareSession,
   onAction,
   menu,
-}: Settings & { menu: HTMLElement | null }) {
+  running,
+}: Settings & { menu: HTMLElement | null; running: boolean }) {
   const [draftSessionId, setDraftSessionId] = useState<string>();
   const sessionId = conversationId ?? draftSessionId ?? "";
   const items = useMountedUiSlot(slot, { projectId, sessionId });
@@ -42,6 +43,7 @@ export function ComposerModeSettings({
       sessionId={sessionId}
       menu={menu}
       onAction={onAction}
+      running={running}
     />
   ));
 }
@@ -51,11 +53,13 @@ function ComposerModeSetting({
   sessionId,
   menu,
   onAction,
+  running,
 }: {
   id: string;
   sessionId: string;
   menu: HTMLElement | null;
   onAction: Settings["onAction"];
+  running: boolean;
 }) {
   const { i18n } = useTranslation();
   const { view, act, busy, error } = usePluginView(
@@ -78,7 +82,19 @@ function ComposerModeSetting({
   const current = options.find(
     (option) => option.value === choices.selectedValue,
   );
-  const icon = (view?.data as { icon?: unknown } | undefined)?.icon;
+  const data = view?.data as
+    | {
+        icon?: unknown;
+        active?: unknown;
+        applyOnNextRun?: unknown;
+      }
+    | undefined;
+  const hint =
+    running && data?.applyOnNextRun === true
+      ? i18n.language.startsWith("zh")
+        ? "更改从下一轮生效"
+        : "Changes apply on the next turn"
+      : undefined;
   const items = choices.groups.flatMap<MenuItem>((group) => {
     const entries = group.options.map((option) => ({
       label: option.label,
@@ -98,10 +114,12 @@ function ComposerModeSetting({
       <ComposerModePicker
         title={choices.title}
         value={current?.label ?? choices.title}
-        icon={typeof icon === "string" ? icon : undefined}
+        icon={typeof data?.icon === "string" ? data.icon : undefined}
         menu={menu}
         items={items}
         disabled={busy}
+        active={data?.active !== false}
+        hint={hint}
       />
       {message}
     </>

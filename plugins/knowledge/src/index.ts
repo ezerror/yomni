@@ -871,7 +871,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             ];
             return {
               title,
-              data: { icon: "book-open" },
+              data: {
+                icon: "book-open",
+                active: value !== "none",
+                applyOnNextRun: true,
+              },
               children: [{
                 type: "choice-list",
                 title,

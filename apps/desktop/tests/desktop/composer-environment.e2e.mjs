@@ -114,6 +114,15 @@ try {
   });
   const projectId = (await call("projects", "snapshot")).snapshot.activeId;
   await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
+  await expect(chooser).toHaveAttribute("data-icon-only", "true");
+  await expect(chooser).toHaveAttribute("data-active", "true");
+  await expect(chooser).toHaveText("");
+  await chooser.hover();
+  await expect(
+    page
+      .locator(".yomni-tooltip:visible")
+      .filter({ hasText: "知识库 · 全部知识库" }),
+  ).toBeVisible();
   await expect(bar.getByRole("button", { name: /知识库/ })).toHaveCount(0);
   await options.click();
   const modeEntry = modeMenu.getByRole("button", {
@@ -129,6 +138,7 @@ try {
   await expect(scope("当前项目全部知识库")).not.toBeVisible();
   await expect(chooser).toBeFocused();
   await choose("不使用知识库");
+  await expect(chooser).toHaveAttribute("data-active", "false");
 
   await call("projectOperations", "importDirectory", {
     path: otherProjectPath,
@@ -156,9 +166,10 @@ try {
     "data-theme",
     "dark",
   );
-  await expect(
-    chooser.getByText("不使用知识库", { exact: true }),
-  ).toBeVisible();
+  await expect(chooser).toHaveAccessibleName("知识库 · 不使用知识库");
+  await expect
+    .poll(async () => (await chooser.boundingBox()).width)
+    .toBeLessThanOrEqual(28);
   await chooser.click();
   await expect(scope("当前项目全部知识库")).toBeVisible();
   await capture("knowledge-menu-dark-narrow");
@@ -266,12 +277,24 @@ try {
     await expect
       .poll(async () => (await catalog()).map((item) => item.id))
       .toEqual(before);
+    const goal = page.getByRole("img", { name: "目标", exact: true });
+    const workflow = page.getByRole("img", { name: "工作流", exact: true });
+    await expect(goal).toHaveCount(0);
+    await expect(workflow).toHaveCount(0);
     await options.click();
+    await modeMenu.getByRole("button", { name: "目标", exact: true }).click();
+    await expect(goal).toBeVisible();
+    await expect(goal).toHaveText("");
+    await expect(chooser).toBeVisible();
+    await capture("goal-icon-light");
+    await options.click();
+    await expect(
+      modeMenu.getByRole("button", { name: "目标", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
     await modeMenu.getByRole("button", { name: "工作流", exact: true }).click();
-    const workflow = page
-      .locator(".composer-mode-chip")
-      .getByText("工作流", { exact: true });
+    await expect(goal).toHaveCount(0);
     await expect(workflow).toBeVisible();
+    await expect(workflow).toHaveText("");
     await expect(chooser).toHaveAccessibleName("知识库 · 不使用知识库");
     await capture("knowledge-with-workflow");
     await send(0);
@@ -286,7 +309,14 @@ try {
     await send(1);
     await expect(stopped).toBeVisible();
     await expect.poll(() => midRunStarted).toBe(true);
-    await choose("全部知识库");
+    await chooser.click();
+    await expect(
+      page.getByText("更改从下一轮生效", { exact: true }),
+    ).toBeVisible();
+    await capture("knowledge-menu-during-run");
+    await scope("全部知识库").click();
+    await expect(chooser).toHaveAccessibleName("知识库 · 全部知识库");
+    await expect(chooser).toHaveAttribute("data-active", "true");
     await expect(stopped).toBeVisible();
     await expect(bar).toHaveCount(0);
     await expect(workflow).toBeVisible();

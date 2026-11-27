@@ -29,7 +29,6 @@ import {
   Square,
   X,
   Check,
-  ChevronDown,
   GitBranch,
   resolveAppIcon,
 } from "./icons.js";
@@ -788,6 +787,29 @@ export function ComposerModeChip({
     </span>
   );
 }
+export function ComposerModeIndicator({
+  label,
+  icon,
+}: {
+  label: string;
+  icon?: string | undefined;
+}) {
+  const Icon = icon ? resolveAppIcon(icon) : GitBranch;
+  return (
+    <Tooltip content={label}>
+      <span
+        className="yomni-composer-mode-icon"
+        data-active="true"
+        role="img"
+        aria-label={label}
+        tabIndex={0}
+      >
+        <Icon size={15} aria-hidden="true" />
+      </span>
+    </Tooltip>
+  );
+}
+
 export function ComposerModePicker({
   title,
   value,
@@ -795,6 +817,8 @@ export function ComposerModePicker({
   menu,
   items,
   disabled,
+  active = true,
+  hint,
 }: {
   title: string;
   value: string;
@@ -802,6 +826,8 @@ export function ComposerModePicker({
   menu: HTMLElement | null;
   items: readonly MenuItem[];
   disabled?: boolean | undefined;
+  active?: boolean | undefined;
+  hint?: string | undefined;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -838,7 +864,8 @@ export function ComposerModePicker({
       <Tooltip content={label}>
         <ChatToolbarButton
           ref={trigger}
-          className="yomni-composer-mode-chip composer-mode-chip yomni-composer-mode-picker"
+          className="yomni-composer-mode-icon yomni-composer-mode-picker"
+          data-active={active}
           aria-label={label}
           aria-haspopup="menu"
           aria-expanded={open}
@@ -846,9 +873,7 @@ export function ComposerModePicker({
           onClick={() => setOpen((current) => !current)}
           onKeyDownCapture={escape}
         >
-          <Icon size={14} aria-hidden="true" />
-          <span className="yomni-composer-mode-label">{value}</span>
-          <ChevronDown size={12} aria-hidden="true" />
+          <Icon size={15} aria-hidden="true" />
         </ChatToolbarButton>
       </Tooltip>
       <PopoverMorph
@@ -860,6 +885,7 @@ export function ComposerModePicker({
       >
         <div onKeyDownCapture={escape}>
           <MenuPanel label={title}>
+            {hint && <div className="yomni-composer-mode-hint">{hint}</div>}
             <MenuItems items={items} autoFocus close={close} />
           </MenuPanel>
         </div>
