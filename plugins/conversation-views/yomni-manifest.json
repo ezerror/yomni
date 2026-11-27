@@ -115,6 +115,14 @@
   ],
   "contributions": ["permissions", "services", "kinds", "slots"],
   "consumes": {
+    "conversationCatalog": {
+      "contract": "yomni.conversations.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "runQuery": {
       "contract": "yomni.runs.query",
       "apiVersion": 1,

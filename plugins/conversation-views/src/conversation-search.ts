@@ -1,8 +1,9 @@
 import type { ConversationSearchResult, SessionId } from "@yomni/contracts";
 import type { ConversationWorkflowClient as ConversationService } from "@yomni/plugin-sdk/conversation-workflow";
 import type { HistorySearchPage as HistoryIndexPage } from "@yomni/contracts/history-search";
+import { CONVERSATION_SEARCH_RESULT_LIMIT as LIMIT } from "../shared/search-limits";
 
-const LIMIT = 12;
+const EXCERPT_LIMIT = 240;
 
 /** Search current conversation titles and message text; indexed hits are checked against the source. */
 export async function searchConversations(
@@ -16,6 +17,7 @@ export async function searchConversations(
   },
   projectIds: readonly (string | undefined)[],
   query: string,
+  signal?: AbortSignal,
 ): Promise<readonly ConversationSearchResult[]> {
   const term = query.trim().toLocaleLowerCase();
   const summaries = (
@@ -29,7 +31,7 @@ export async function searchConversations(
       .slice(0, LIMIT)
       .map(({ id, projectId, title, updatedAt }) => ({
         id,
-        projectId,
+        ...(projectId ? { projectId } : {}),
         title,
         updatedAt,
       }));
@@ -39,7 +41,7 @@ export async function searchConversations(
     if (matches.size < LIMIT && item.title.toLocaleLowerCase().includes(term))
       matches.set(item.id, {
         id: item.id,
-        projectId: item.projectId,
+        ...(item.projectId ? { projectId: item.projectId } : {}),
         title: item.title,
         updatedAt: item.updatedAt,
       });
@@ -48,13 +50,18 @@ export async function searchConversations(
   for (const projectId of projectIds) {
     let offset = 0;
     for (let pageNumber = 0; pageNumber < 5; pageNumber++) {
-      const page = await index.search(projectId, term, offset);
+      signal?.throwIfAborted();
+      const page = await index
+        .search(projectId, term, offset)
+        .catch(() => null);
+      signal?.throwIfAborted();
       if (!page) {
         // The derived index can be unavailable; the record provider remains authoritative.
         for (const item of summaries.filter(
           (summary) => summary.projectId === projectId,
         )) {
           if (matches.size >= LIMIT && !matches.has(item.id)) continue;
+          signal?.throwIfAborted();
           const source = await conversations.get(item.id);
           const message = source?.messages.find(
             (entry) =>
@@ -71,10 +78,11 @@ export async function searchConversations(
           const position = message.content.toLocaleLowerCase().indexOf(term);
           matches.set(item.id, {
             id: item.id,
-            projectId,
+            ...(projectId ? { projectId } : {}),
             title: item.title,
             updatedAt: item.updatedAt,
             matchedContent: excerpt(message.content, position, term.length),
+            matchedMessageId: message.id,
           });
         }
         break;
@@ -88,6 +96,7 @@ export async function searchConversations(
         )
           continue;
         if (matches.get(item.id)?.matchedContent) continue;
+        signal?.throwIfAborted();
         const source = await conversations.get(hit.sessionId as SessionId);
         if (!source || source.deletedAt || source.projectId !== projectId)
           continue;
@@ -99,10 +108,11 @@ export async function searchConversations(
         if (position < 0 || !message) continue;
         matches.set(item.id, {
           id: item.id,
-          projectId,
+          ...(projectId ? { projectId } : {}),
           title: item.title,
           updatedAt: item.updatedAt,
           matchedContent: excerpt(message.content, position, term.length),
+          matchedMessageId: message.id,
         });
       }
       if (page.nextOffset === null || matches.size >= LIMIT) break;
@@ -116,6 +126,10 @@ export async function searchConversations(
 
 function excerpt(content: string, position: number, length: number): string {
   const start = Math.max(0, position - 55);
-  const end = Math.min(content.length, position + length + 95);
+  const end = Math.min(
+    content.length,
+    position + length + 95,
+    start + EXCERPT_LIMIT - 2,
+  );
   return `${start ? "…" : ""}${content.slice(start, end).replace(/\s+/g, " ")}${end < content.length ? "…" : ""}`;
 }

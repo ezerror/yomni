@@ -1,14 +1,14 @@
 import { scopedCommands } from "@yomni/plugin-sdk/application-clients";
-import type { ConversationSearchResult } from "./conversation-search";
 import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
 import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import {
   CommandMenuDialog,
   type CommandMenuItem,
 } from "@yomni/ui/command-menu";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MessageSquare } from "@yomni/ui/icons";
 import type {
+  ConversationSearchResult,
   PluginCommandDescriptor,
   PluginUiDescriptor,
 } from "@yomni/contracts";
@@ -20,6 +20,9 @@ import { conversationApi } from "./conversation-api";
 import { QuickOpenFiles } from "./QuickOpenFiles";
 
 const RECENT_KEY = "yomni.recent-commands";
+type LocatedConversationSearchResult = ConversationSearchResult & {
+  readonly matchedText?: string;
+};
 
 function readRecent(): string[] {
   try {
@@ -51,7 +54,7 @@ export function CommandPalette({
   commands: readonly HostCommand[];
   workbenches: readonly PluginUiDescriptor[];
   onWorkbench: (id: string) => void;
-  onConversation: (item: ConversationSearchResult) => void;
+  onConversation: (item: LocatedConversationSearchResult) => void;
 }): React.JSX.Element {
   const { i18n } = useTranslation("core");
   const descriptors = useUiSlotDirectory("yomni.app-conversations.panels");
@@ -64,9 +67,8 @@ export function CommandPalette({
   >([]);
   const [query, setQuery] = useState("");
   const [conversations, setConversations] = useState<
-    readonly ConversationSearchResult[]
+    readonly LocatedConversationSearchResult[]
   >([]);
-  const searchVersion = useRef(0);
   const projectIdsKey = projectIds.join("\u0000");
   useEffect(() => {
     if (!open) setQuery("");
@@ -123,24 +125,30 @@ export function CommandPalette({
   }, [open, projectId, sessionId]);
   useEffect(() => {
     if (!open) return;
-    const version = ++searchVersion.current;
+    const controller = new AbortController();
+    const term = query.trim();
     setConversations([]);
     const timer = window.setTimeout(
       () => {
         void conversationApi
-          .search(projectIdsKey.split("\u0000"), query)
+          .search(projectIdsKey.split("\u0000"), term, controller.signal)
           .then((items) => {
-            if (searchVersion.current === version) setConversations(items);
+            if (!controller.signal.aborted)
+              setConversations(
+                items.map((item) =>
+                  item.matchedMessageId ? { ...item, matchedText: term } : item,
+                ),
+              );
           })
           .catch(() => {
-            if (searchVersion.current === version) setConversations([]);
+            if (!controller.signal.aborted) setConversations([]);
           });
       },
-      query.trim() ? 220 : 0,
+      term ? 220 : 0,
     );
     return () => {
       window.clearTimeout(timer);
-      searchVersion.current++;
+      controller.abort();
     };
   }, [open, query, projectIdsKey]);
   const all = useMemo(

@@ -23,6 +23,7 @@ import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { HistorySearchClient as SearchClient } from "@yomni/plugin-sdk/history-search";
 import { conversationClient } from "./conversation-clients";
 import { searchConversations } from "./conversation-search";
+import { CONVERSATION_SEARCH_PROJECT_LIMIT } from "../shared/search-limits";
 import { HostError } from "./host-error";
 const id = z.string().uuid();
 const project = z.string().min(1).max(80);
@@ -58,10 +59,6 @@ export function conversationOperations(
           })
         : undefined;
     const search = new SearchClient(activation.services!.historySearch!);
-    const historyIndex = {
-      search: (projectId: string | undefined, query: string, offset: number) =>
-        search.search(projectId, query, offset),
-    };
     // Pin project service handles to this activation; old calls cannot use a reloaded provider.
     const projectService = () => {
       const projects = activation.services?.projects;
@@ -146,8 +143,11 @@ export function conversationOperations(
       search: read(async (raw, context) => {
         const value = z
           .object({
-            projectIds: z.array(project.optional()).min(1).max(100),
-            query: z.string().max(200),
+            projectIds: z
+              .array(project.optional())
+              .min(1)
+              .max(CONVERSATION_SEARCH_PROJECT_LIMIT),
+            query: z.string(),
           })
           .strict()
           .parse(raw);
@@ -156,11 +156,16 @@ export function conversationOperations(
             scopedProject(value, context),
           ),
         );
+        const signal = AbortSignal.any([context.signal, activation.signal]);
         return searchConversations(
-          conversations,
-          historyIndex,
+          conversations.withScope({ signal }),
+          {
+            search: (projectId, query, offset) =>
+              search.search(projectId, query, offset, { signal }),
+          },
           selected,
           value.query,
+          signal,
         );
       }),
       workspace: read(async (raw, context) => {

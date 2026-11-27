@@ -211,6 +211,7 @@ export interface ConversationSearchResult {
   readonly title: string;
   readonly updatedAt: string;
   readonly matchedContent?: string;
+  readonly matchedMessageId?: string;
 }
 
 export interface ConversationPatch {
