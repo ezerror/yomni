@@ -17,7 +17,7 @@ import {
   ComposerModeIndicator,
   useActionBarLayoutMenu,
 } from "@yomni/ui/chat";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   ArrowUp,
   Square,
@@ -549,6 +549,16 @@ export function ChatComposer({
   const mounted = useRef(true);
   const utilityMenu = useRef<HTMLDetailsElement>(null);
   const [modeMenu, setModeMenu] = useState<HTMLDivElement | null>(null);
+  const dismissMode = (
+    event: MouseEvent<HTMLButtonElement>,
+    change: () => Promise<boolean>,
+  ) => {
+    if (event.detail === 0)
+      utilityMenu.current
+        ?.querySelector("summary")
+        ?.focus({ preventScroll: true });
+    void change();
+  };
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -1498,12 +1508,24 @@ export function ChatComposer({
             <ComposerModeIndicator
               label={t("conversation.modeGoal")}
               icon="target"
+              dismiss={{
+                label: `${t("conversation.removeMode")} · ${t("conversation.modeGoal")}`,
+                disabled: running || pending || commandBusy || pluginModes.busy,
+                onClick: (event) =>
+                  dismissMode(event, () => changeExecutionMode("default")),
+              }}
             />
           )}
           {activePluginMode && (
             <ComposerModeIndicator
               label={activePluginMode.title}
               icon={activePluginMode.icon}
+              dismiss={{
+                label: `${t("conversation.removeMode")} · ${activePluginMode.title}`,
+                disabled: running || pending || pluginModes.busy,
+                onClick: (event) =>
+                  dismissMode(event, () => changePluginMode(activePluginMode.id, false)),
+              }}
             />
           )}
           {modeSettings && (

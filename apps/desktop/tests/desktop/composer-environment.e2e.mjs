@@ -83,6 +83,8 @@ try {
     }, sessionId);
   const bar = page.locator(".composer-project-bar:visible");
   const chooser = page.locator(".yomni-composer-mode-picker:visible");
+  const background = page.locator(".conversation-background-menu");
+  const backgroundButton = background.getByRole("button", { name: "切换背景" });
   const scope = (label) =>
     page.getByRole("menuitem", { name: label, exact: true });
   const choose = async (label) => {
@@ -100,14 +102,21 @@ try {
     exact: true,
   });
   const transitions = [];
-  const checkTransition = async (label, expectedModes, action) => {
+  const checkTransition = async (label, expectedModes, action, closing) => {
     await page.evaluate(() => {
       const findToolbar = () =>
         document.querySelector(".composer .yomni-prompt-input-toolbar");
       const findBook = (toolbar) =>
         toolbar?.querySelector(".yomni-composer-mode-picker");
+      const findModes = (toolbar) => [
+        ...(toolbar?.querySelectorAll(
+          '.yomni-composer-mode-icon[role="img"]',
+        ) ?? []),
+      ];
       const toolbar = findToolbar();
       const book = findBook(toolbar);
+      const initialMode = findModes(toolbar)[0];
+      const initialModeX = initialMode?.getBoundingClientRect().x;
       const initialX = book?.getBoundingClientRect().x;
       const samples = [];
       const start = performance.now();
@@ -115,18 +124,27 @@ try {
       const capture = (source) => {
         const currentToolbar = findToolbar();
         const currentBook = findBook(currentToolbar);
-        const activeModes = [
-          ...(currentToolbar?.querySelectorAll(
-            '.yomni-composer-mode-icon[role="img"]',
-          ) ?? []),
-        ].map((mode) => mode.getAttribute("aria-label"));
+        const modes = findModes(currentToolbar);
+        const modeX = modes[0]?.getBoundingClientRect().x;
+        const background = document.querySelector(
+          ".conversation-background-menu",
+        );
         const x = currentBook?.getBoundingClientRect().x;
         samples.push({
           ms: Math.round(performance.now() - start),
           source,
-          activeModes,
+          activeModes: modes.map((mode) => mode.getAttribute("aria-label")),
+          sameMode: modes[0] === initialMode,
+          modeShift:
+            modeX !== undefined && initialModeX !== undefined
+              ? Math.abs(modeX - initialModeX)
+              : null,
           sameToolbar: currentToolbar === toolbar,
           sameBook: currentBook === book,
+          hasBook: !!currentBook,
+          backgroundOpacity: background
+            ? Number(getComputedStyle(background).opacity)
+            : 0,
           bookShift:
             x !== undefined && initialX !== undefined
               ? Math.abs(x - initialX)
@@ -165,18 +183,39 @@ try {
     ).toBeGreaterThan(5);
     expect(
       samples.filter(
-        (sample) =>
-          !sample.sameToolbar ||
-          !sample.sameBook ||
-          sample.bookShift === null ||
-          sample.bookShift > 1,
+        (sample) => !sample.sameToolbar || sample.backgroundOpacity !== 0,
       ),
     ).toEqual([]);
-    expect(samples.filter((sample) => sample.activeModes.length !== 1)).toEqual(
-      [],
-    );
+    const bookPresence = samples.map((sample) => Number(sample.hasBook));
+    expect(
+      bookPresence.every(
+        (value, index) => index === 0 || value <= bookPresence[index - 1],
+      ),
+    ).toBe(true);
+    expect(bookPresence[0]).toBe(1);
+    expect(bookPresence.at(-1)).toBe(closing === "knowledge" ? 0 : 1);
+    expect(
+      samples.filter(
+        (sample) =>
+          sample.activeModes.length > 1 ||
+          (expectedModes.length === 1 &&
+            (!sample.sameMode ||
+              sample.modeShift === null ||
+              sample.modeShift > 1)) ||
+          (sample.hasBook && !sample.sameBook),
+      ),
+    ).toEqual([]);
+    const finalShift = samples.at(-1).bookShift;
+    expect(
+      samples.filter((sample) => {
+        if (!sample.hasBook) return false;
+        const expectedShift =
+          closing === "mode" && !sample.activeModes.length ? finalShift : 0;
+        return Math.abs(sample.bookShift - expectedShift) > 1;
+      }),
+    ).toEqual([]);
     const actualModes = samples
-      .map((sample) => sample.activeModes[0])
+      .map((sample) => sample.activeModes[0] ?? null)
       .filter((mode, index, modes) => index === 0 || mode !== modes[index - 1]);
     expect(actualModes).toEqual(expectedModes);
   };
@@ -205,6 +244,20 @@ try {
     displayName: "Knowledge environment fixture",
   });
   const projectId = (await call("projects", "snapshot")).snapshot.activeId;
+  await page.mouse.move(520, 80);
+  await expect(background).toHaveCSS("opacity", "0");
+  await backgroundButton.hover();
+  await expect(background).toHaveCSS("opacity", "1");
+  await backgroundButton.click();
+  await expect(page.getByRole("menu", { name: "切换背景" })).toBeVisible();
+  await scope("无背景").click();
+  await page.mouse.move(520, 80);
+  await expect(background).toHaveCSS("opacity", "0");
+  await backgroundButton.focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(backgroundButton).toBeFocused();
+  await expect(background).toHaveCSS("opacity", "1");
   const knowledgeAction = (id, value) =>
     page.evaluate(
       ({ id, value, projectId }) =>
@@ -400,6 +453,18 @@ try {
       .toEqual(before);
     const goal = page.getByRole("img", { name: "目标", exact: true });
     const workflow = page.getByRole("img", { name: "工作流", exact: true });
+    const dismissGoal = page.getByRole("button", {
+      name: "移除模式 · 目标",
+      exact: true,
+    });
+    const dismissWorkflow = page.getByRole("button", {
+      name: "移除模式 · 工作流",
+      exact: true,
+    });
+    const dismissKnowledge = page.getByRole("button", {
+      name: "关闭知识库",
+      exact: true,
+    });
     await expect(goal).toHaveCount(0);
     await expect(workflow).toHaveCount(0);
     await options.click();
@@ -425,6 +490,38 @@ try {
     await expect(goal).toHaveCount(0);
     await expect(workflow).toBeVisible();
     await expect(workflow).toHaveText("");
+    await expect(dismissWorkflow).toHaveCSS("opacity", "0");
+    await checkTransition(
+      "dismiss workflow directly",
+      ["工作流", null],
+      async () => {
+        await workflow.hover();
+        await expect(dismissWorkflow).toHaveCSS("opacity", "1");
+        await page.screenshot({
+          path: join(artifacts, "workflow-icon-close.png"),
+          caret: "hide",
+        });
+        await dismissWorkflow.click();
+        await expect(workflow).toHaveCount(0);
+      },
+      "mode",
+    );
+    await selectMode("目标", goal);
+    await checkTransition(
+      "dismiss goal with keyboard",
+      ["目标", null],
+      async () => {
+        await goal.focus();
+        await page.keyboard.press("Tab");
+        await expect(dismissGoal).toBeFocused();
+        await expect(dismissGoal).toHaveCSS("opacity", "1");
+        await page.keyboard.press("Enter");
+        await expect(goal).toHaveCount(0);
+        await expect(options).toBeFocused();
+      },
+      "mode",
+    );
+    await selectMode("工作流", workflow);
     await checkTransition(
       "knowledge changes while workflow stays enabled",
       ["工作流"],
@@ -446,6 +543,12 @@ try {
     if (!session)
       throw new Error("Expected the first send to save the draft conversation");
 
+    await resizeNativeWorkbench(app, page, 760, 720);
+    await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
+    await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(
+      "data-theme",
+      "dark",
+    );
     await send(1);
     await expect(stopped).toBeVisible();
     await expect.poll(() => midRunStarted).toBe(true);
@@ -475,8 +578,18 @@ try {
       })
       .toBeLessThanOrEqual(2);
     await capture("knowledge-edit-during-run");
-    await openKnowledge(true);
-    await expect(chooser).toHaveCount(0);
+    await expect(dismissWorkflow).toBeDisabled();
+    await checkTransition(
+      "dismiss knowledge during a run",
+      ["工作流"],
+      async () => {
+        await chooser.hover();
+        await expect(dismissKnowledge).toHaveCSS("opacity", "1");
+        await dismissKnowledge.click();
+        await expect(chooser).toHaveCount(0);
+      },
+      "knowledge",
+    );
     await expect(stopped).toBeVisible();
     await expect(workflow).toBeVisible();
     release.resolve();

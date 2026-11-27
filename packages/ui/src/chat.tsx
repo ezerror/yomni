@@ -787,26 +787,59 @@ export function ComposerModeChip({
     </span>
   );
 }
+type ComposerModeDismiss = {
+  label: string;
+  disabled?: boolean | undefined;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
+};
+
+function ComposerModeControl({
+  children,
+  dismiss,
+}: {
+  children: ReactNode;
+  dismiss?: ComposerModeDismiss | undefined;
+}) {
+  if (!dismiss) return <>{children}</>;
+  return (
+    <span className="yomni-composer-mode-control">
+      {children}
+      <ChatToolbarButton
+        className="yomni-composer-mode-dismiss"
+        title={dismiss.label}
+        disabled={dismiss.disabled}
+        onClick={dismiss.onClick}
+      >
+        <X size={11} aria-hidden="true" />
+      </ChatToolbarButton>
+    </span>
+  );
+}
+
 export function ComposerModeIndicator({
   label,
   icon,
+  dismiss,
 }: {
   label: string;
   icon?: string | undefined;
+  dismiss?: ComposerModeDismiss | undefined;
 }) {
   const Icon = icon ? resolveAppIcon(icon) : GitBranch;
   return (
-    <Tooltip content={label}>
-      <span
-        className="yomni-composer-mode-icon"
-        data-active="true"
-        role="img"
-        aria-label={label}
-        tabIndex={0}
-      >
-        <Icon size={15} aria-hidden="true" />
-      </span>
-    </Tooltip>
+    <ComposerModeControl dismiss={dismiss}>
+      <Tooltip content={label}>
+        <span
+          className="yomni-composer-mode-icon"
+          data-active="true"
+          role="img"
+          aria-label={label}
+          tabIndex={0}
+        >
+          <Icon size={15} aria-hidden="true" />
+        </span>
+      </Tooltip>
+    </ComposerModeControl>
   );
 }
 
@@ -821,6 +854,7 @@ export function ComposerModePicker({
   hint,
   badgeIcon,
   onDisable,
+  disableLabel,
 }: {
   title: string;
   value: string;
@@ -832,6 +866,7 @@ export function ComposerModePicker({
   hint?: string | undefined;
   badgeIcon?: string | undefined;
   onDisable?: (() => void) | undefined;
+  disableLabel?: string | undefined;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -874,27 +909,44 @@ export function ComposerModePicker({
           menu,
         )}
       {(!onDisable || active) && (
-        <Tooltip content={label}>
-          <ChatToolbarButton
-            ref={trigger}
-            className="yomni-composer-mode-icon yomni-composer-mode-picker"
-            data-active={active}
-            data-badge={badgeIcon}
-            aria-label={label}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            disabled={disabled}
-            onClick={(event) => setAnchor(open ? null : event.currentTarget)}
-            onKeyDownCapture={escape}
-          >
-            <Icon size={15} aria-hidden="true" />
-            {BadgeIcon && (
-              <span className="yomni-composer-mode-badge" aria-hidden="true">
-                <BadgeIcon size={10} />
-              </span>
-            )}
-          </ChatToolbarButton>
-        </Tooltip>
+        <ComposerModeControl
+          dismiss={
+            onDisable && disableLabel
+              ? {
+                  label: disableLabel,
+                  disabled,
+                  onClick: (event) => {
+                    if (event.detail === 0)
+                      summary?.focus({ preventScroll: true });
+                    setAnchor(null);
+                    onDisable();
+                  },
+                }
+              : undefined
+          }
+        >
+          <Tooltip content={label}>
+            <ChatToolbarButton
+              ref={trigger}
+              className="yomni-composer-mode-icon yomni-composer-mode-picker"
+              data-active={active}
+              data-badge={badgeIcon}
+              aria-label={label}
+              aria-haspopup="menu"
+              aria-expanded={open}
+              disabled={disabled}
+              onClick={(event) => setAnchor(open ? null : event.currentTarget)}
+              onKeyDownCapture={escape}
+            >
+              <Icon size={15} aria-hidden="true" />
+              {BadgeIcon && (
+                <span className="yomni-composer-mode-badge" aria-hidden="true">
+                  <BadgeIcon size={10} />
+                </span>
+              )}
+            </ChatToolbarButton>
+          </Tooltip>
+        </ComposerModeControl>
       )}
       <PopoverMorph
         className="yomni-menu-popover yomni-menu-dropdown yomni-menu-compact"

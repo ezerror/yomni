@@ -358,6 +358,15 @@
 .yomni-composer-mode-chip .yomni-composer-mode-remove:hover { background:var(--yomni-card); color:var(--yomni-ink); }
 .yomni-composer-mode-icon { display:inline-flex; align-items:center; justify-content:center; flex:none; width:28px; height:28px; min-width:28px; min-height:28px; padding:0; border-radius:7px; color:var(--yomni-muted); }
 .yomni-composer-mode-icon[data-active=true], .yomni-chat-toolbar-button.yomni-composer-mode-icon[data-active=true] { background:var(--yomni-soft); color:var(--yomni-ink); }
+.yomni-composer-mode-control { position:relative; display:inline-flex; flex:none; width:28px; height:28px; }
+.yomni-chat-toolbar-button.yomni-composer-mode-dismiss[data-icon-only] {
+  position:absolute; z-index:1; inset-block-start:-11px; inset-inline-end:-11px;
+  width:24px; height:24px; min-width:24px; min-height:24px; padding:0;
+  opacity:0; pointer-events:none;
+}
+.yomni-composer-mode-control:is(:hover, :has(:focus-visible)) > .yomni-composer-mode-dismiss:not(:disabled) { opacity:1; pointer-events:auto; }
+.yomni-chat-toolbar-button.yomni-composer-mode-dismiss[data-icon-only]::before { width:16px; background:var(--yomni-card); box-shadow:0 0 0 1px var(--yomni-line); }
+.yomni-chat-toolbar-button.yomni-composer-mode-dismiss[data-icon-only]:hover::before { background:var(--yomni-soft); }
 .yomni-composer-mode-picker[data-badge] > svg { margin-inline-end:4px; margin-block-end:4px; }
 .yomni-composer-mode-badge { position:absolute; inset-inline-end:1px; inset-block-end:1px; display:grid; place-items:center; width:13px; height:13px; border-radius:4px; background:var(--yomni-soft); }
 .yomni-composer-mode-hint { padding:4px 8px; color:var(--yomni-muted); font-size:11px; }

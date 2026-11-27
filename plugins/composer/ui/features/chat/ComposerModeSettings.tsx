@@ -125,6 +125,11 @@ function ComposerModeSetting({
         active={data?.active !== false}
         badgeIcon={typeof data?.badgeIcon === "string" ? data.badgeIcon : undefined}
         onDisable={disableAction ? () => onAction(act(disableAction)) : undefined}
+        disableLabel={
+          i18n.language.startsWith("zh")
+            ? `关闭${choices.title}`
+            : `Turn off ${choices.title}`
+        }
         hint={hint}
       />
       {message}

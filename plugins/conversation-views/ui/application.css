@@ -662,19 +662,11 @@ body:has(.native-workbench) {
   bottom: 12px;
   z-index: 2;
   opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms ease-out;
 }
-.workspace:hover > .conversation-background-menu,
+.conversation-background-menu:hover,
 .conversation-background-menu:has(:focus-visible),
 .conversation-background-menu[data-open] {
   opacity: 1;
-  pointer-events: auto;
-}
-@media (prefers-reduced-motion: reduce) {
-  .conversation-background-menu {
-    transition: none;
-  }
 }
 .conversation-background-menu .yomni-menu-trigger {
   display: inline-flex;

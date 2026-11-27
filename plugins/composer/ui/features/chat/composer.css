@@ -695,7 +695,7 @@
 .composer .yomni-prompt-input-options {
   margin-left: auto;
 }
-.composer .yomni-prompt-input-toolbar:has(.yomni-composer-mode-picker) {
+.composer .yomni-prompt-input-toolbar:has(.yomni-composer-mode-icon) {
   justify-content: flex-start;
 }
 .composer-utility-menu > summary {
