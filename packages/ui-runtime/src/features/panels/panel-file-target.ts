@@ -15,6 +15,9 @@ export function panelFileTarget(resource?: string) {
     return {
       path: value.path,
       located: typeof value.line === "number",
+      ...(typeof value.navigationId === "string" && value.navigationId
+        ? { navigationId: value.navigationId }
+        : {}),
     };
   } catch {
     return;

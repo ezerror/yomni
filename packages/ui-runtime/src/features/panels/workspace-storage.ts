@@ -1,4 +1,5 @@
 import type { PanelTab } from "./PanelProvider";
+import { panelFileTarget } from "./panel-file-target";
 import {
   initialDockLayout,
   type DockLayout,
@@ -75,11 +76,18 @@ export async function loadWorkspace(
         typeof tab.title === "string" &&
         typeof tab.sessionId === "string",
     )
-    .map(({ nativeSurfaceId: _surface, instance: _instance, ...tab }) => ({
-      ...tab,
-      instance: crypto.randomUUID(),
-      restored: true,
-    }));
+    .map(({ nativeSurfaceId: _surface, instance: _instance, ...tab }) => {
+      const target = panelFileTarget(tab.resource);
+      return {
+        ...tab,
+        // A path-only reveal is an interaction. Restore the panel checkpoint's selection.
+        ...(target?.navigationId && !target.located
+          ? { resource: JSON.stringify({ path: target.path }) }
+          : {}),
+        instance: crypto.randomUUID(),
+        restored: true,
+      };
+    });
   const keys = new Set(tabs.map((tab) => tab.key));
   const layout = initialDockLayout();
   const seen = new Set<string>();

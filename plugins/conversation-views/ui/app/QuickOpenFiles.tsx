@@ -81,10 +81,6 @@ export function QuickOpenFiles({
     const target = panelFileTarget(tab.resource);
     if (!target || !target.path.replace(/\\/g, "/").toLocaleLowerCase().includes(normalized))
       continue;
-    // A file panel can navigate internally. Only focus it as an exact open
-    // match when the visible editor still corresponds to the resource.
-    if (tab.contentTitle && tab.contentTitle !== target.path.split(/[\\/]/).at(-1))
-      continue;
     const key = panelFileKey(target.path, root);
     if (!matches.has(key) || tab.key === panels.active)
       matches.set(key, { path: target.path, tabKey: tab.key });
@@ -134,15 +130,11 @@ export function QuickOpenFiles({
         if (!match) return;
         const tab = panels.tabs.find((item) => item.key === match.tabKey);
         if (tab) {
-          if (location) {
-            panels.open(tab.id, tab.title, JSON.stringify({
-              ...location,
-              path: match.path,
-              navigationId: crypto.randomUUID(),
-            }));
-          } else {
-            panels.select(tab.key);
-          }
+          panels.open(tab.id, tab.title, JSON.stringify({
+            ...location,
+            path: match.path,
+            navigationId: crypto.randomUUID(),
+          }));
           return;
         }
         panels.openFile(match.path, label, location);

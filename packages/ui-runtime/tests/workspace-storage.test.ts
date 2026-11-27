@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
   initialDockLayout,
+  openTab,
   type DockNode,
 } from "../src/features/panels/dock-layout";
 
@@ -113,4 +114,41 @@ it("moves the draft layout and removes the old checkpoint", async () => {
 
   expect((await loadWorkspace("new-session"))?.layout.visible.right).toBe(true);
   expect(await loadWorkspace("draft")).toBeUndefined();
+});
+
+it("restores the last selected file without replaying a path-only reveal", async () => {
+  vi.resetModules();
+  storage();
+  const { saveWorkspace, loadWorkspace } = await import(
+    "../src/features/panels/workspace-storage"
+  );
+  const path = "alpha/index.txt";
+  const checkpoint = { version: 1, data: { selected: "beta/index.txt" } };
+  const located = JSON.stringify({ path, line: 2, navigationId: "line" });
+  await saveWorkspace("session", {
+    version: 1,
+    layout: openTab(openTab(initialDockLayout(), "file"), "line"),
+    tabs: [
+      {
+        key: "file",
+        id: "fixture.panel",
+        title: "File",
+        sessionId: "session",
+        frontend: true,
+        resource: JSON.stringify({ path, navigationId: "reveal" }),
+        checkpoint,
+      },
+      {
+        key: "line",
+        id: "fixture.panel",
+        title: "Located file",
+        sessionId: "session",
+        frontend: true,
+        resource: located,
+      },
+    ],
+  });
+  const restored = await loadWorkspace("session");
+  expect(restored?.tabs[0]).toMatchObject({ resource: JSON.stringify({ path }), checkpoint });
+  expect(restored?.tabs[1]?.resource).toBe(located);
 });

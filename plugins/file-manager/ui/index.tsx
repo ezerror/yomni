@@ -21,7 +21,7 @@ import { fileActionErrorText } from "./state/action-error";
 import { TabActionsMenu } from "./TabActionsMenu";
 import { FileActionsMenu } from "./FileActionsMenu";
 import { Menu, Tooltip } from "@yomni/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { FilePane } from "./FilePane";
@@ -410,26 +410,6 @@ export default function App({
     const entries = data?.rootEntries;
     if (entries) setTree((old) => ({ ...old, "": entries }));
   }, [data?.rootEntries]);
-  const initialResource = useRef(false);
-  useEffect(() => {
-    if (!data?.resourceFile) return;
-    const skip = !initialResource.current && restored.state.tabs.length > 0;
-    initialResource.current = true;
-    if (skip && !data.resourceLocation?.line) return;
-    tabs.update((s) =>
-      openFileLocation(
-        s,
-        data.resourceFile!,
-        multiple,
-        isMarkdown(data.resourceFile!.path),
-        data.resourceLocation,
-      ),
-    );
-  }, [
-    data?.resourceFile?.path,
-    data?.resourceFile?.version,
-    data?.resourceLocation?.navigationId,
-  ]);
   const run = async (
     id: string,
     value: Record<string, unknown>,
@@ -818,6 +798,34 @@ export default function App({
         reportError(error);
     }
   };
+  const initialResource = useRef(false);
+  const revealResource = useEffectEvent(() => {
+    const resource = data?.resourceFile;
+    if (!resource) return;
+    const location = data.resourceLocation;
+    const restoring = !initialResource.current && restored.state.tabs.length > 0;
+    initialResource.current = true;
+    if (restoring && !location?.line && !location?.navigationId) return;
+    const request = ++readSequence.current;
+    const reveal = () => {
+      if (request !== readSequence.current) return;
+      tabs.update((state) =>
+        openFileLocation(state, resource, multiple, isMarkdown(resource.path), location),
+      );
+    };
+    if (!multiple && tabs.current.current.selected !== resource.path) {
+      void guarded(reveal);
+    } else {
+      reveal();
+    }
+  });
+  useEffect(() => {
+    revealResource();
+  }, [
+    data?.resourceFile?.path,
+    data?.resourceFile?.version,
+    data?.resourceLocation?.navigationId,
+  ]);
   useEffect(() => {
     const save = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s")

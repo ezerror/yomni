@@ -386,7 +386,9 @@ export function PanelProvider({
                 ? {
                     ...tab,
                     title,
-                    ...(target?.located && resource ? { resource } : {}),
+                    ...(resource && (target?.located || target?.navigationId)
+                      ? { resource }
+                      : {}),
                     // An explicit open request admits a previously restored tab again.
                     restored: false,
                     frontend: Boolean(descriptor.frontend),
