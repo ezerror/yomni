@@ -77,6 +77,7 @@ function visibleAnchor(view: HTMLElement, body: HTMLElement, top: number): HTMLE
   return clippedBlock ?? clippedRow;
 }
 export const MESSAGE_SCROLLER_RAIL_LIMIT = 64;
+const LATEST_LAYOUT_WINDOW_MS = 600;
 
 /** Transcript viewport with live-edge following and message preview navigation. */
 export function MessageScroller({ children, navigation, navigationActions, followOutput = true, followThreshold = 56, onFollowChange, label, busy, viewportRef, viewportWidthScope, viewportClassName, contentClassName, viewportProps, className, ...props }: MessageScrollerProps) {
@@ -86,7 +87,20 @@ export function MessageScroller({ children, navigation, navigationActions, follo
   useChatViewportWidth(viewport, viewportWidthScope ?? null);
   const railFollowing = useRef(true);
   const readingAnchor = useRef<{ target: HTMLElement; offset: number } | null>(null);
-  const following = useRef(true), scrolling = useRef(false), timer = useRef<number | undefined>(undefined);
+  const following = useRef(true);
+  const scrolling = useRef<"message" | "latest" | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const latestInput = useRef<AbortController | null>(null);
+  const alignLatest = useCallback((view: HTMLDivElement) => {
+    view.scrollTo({ top: view.scrollHeight, behavior: "instant" });
+  }, []);
+  const cancelLatest = useCallback(() => {
+    if (scrolling.current !== "latest") return;
+    scrolling.current = null;
+    window.clearTimeout(timer.current);
+    latestInput.current?.abort();
+    latestInput.current = null;
+  }, []);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [active, setActive] = useState(""), [preview, setPreview] = useState<string | null>(null);
   const [visibleIds, setVisibleIds] = useState<string[]>([]);
@@ -105,7 +119,7 @@ export function MessageScroller({ children, navigation, navigationActions, follo
     const view = viewport.current, body = content.current;
     if (!view || !body) return;
     const bottomDistance = view.scrollHeight - view.scrollTop - view.clientHeight;
-    setAwayFromBottom(bottomDistance > followThreshold);
+    setAwayFromBottom(scrolling.current !== "latest" && bottomDistance > followThreshold);
     // Keep the native scrollbar draggable, fading only its thumb. This state
     // changes at the bottom boundary, not once per streamed token/scroll pixel.
     const scrollbarVisible = bottomDistance > 2 ? "true" : "false";
@@ -169,6 +183,21 @@ export function MessageScroller({ children, navigation, navigationActions, follo
     const nearest = view.scrollTop <= followThreshold ? next[0] : distance <= followThreshold ? next.at(-1) : next[nearestIndex];
     setActive(nearest?.id ?? "");
   }, [followThreshold, zh, navigation]);
+  const settleLatest = useCallback((view: HTMLDivElement) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      if (scrolling.current !== "latest") return;
+      cancelLatest();
+      alignLatest(view);
+      measure();
+    }, LATEST_LAYOUT_WINDOW_MS);
+  }, [alignLatest, cancelLatest, measure]);
+  useEffect(() => {
+    const view = viewport.current;
+    if (!view || scrolling.current !== "latest") return;
+    if (busy) window.clearTimeout(timer.current);
+    else settleLatest(view);
+  }, [busy, settleLatest]);
   useEffect(() => {
     const body = content.current, view = viewport.current;
     if (!body || !view) return;
@@ -179,7 +208,9 @@ export function MessageScroller({ children, navigation, navigationActions, follo
       const widthChanged = view.clientWidth !== previousWidth;
       previousWidth = view.clientWidth;
       const anchor = readingAnchor.current;
-      if (widthChanged && (!followOutput || !following.current) && anchor && body.contains(anchor.target)) {
+      if (scrolling.current === "latest") {
+        alignLatest(view);
+      } else if (widthChanged && (!followOutput || !following.current) && anchor && body.contains(anchor.target)) {
         view.scrollTop += anchor.target.getBoundingClientRect().top - view.getBoundingClientRect().top - anchor.offset;
       } else if (followOutput && following.current && !scrolling.current) view.scrollTop = view.scrollHeight;
       measure();
@@ -198,8 +229,11 @@ export function MessageScroller({ children, navigation, navigationActions, follo
     mutation.observe(body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-message-id", "data-message-role", "data-message-phase", "data-slot", "data-from", "data-role"] });
     update();
     return () => { resize.disconnect(); mutation.disconnect(); cancelAnimationFrame(frame); window.clearTimeout(timeout); };
-  }, [followOutput, measure, busy, navigation]);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  }, [alignLatest, followOutput, measure, busy, navigation]);
+  useEffect(() => () => {
+    window.clearTimeout(timer.current);
+    latestInput.current?.abort();
+  }, []);
   useEffect(() => {
     if (rail.current && railFollowing.current) rail.current.scrollTop = rail.current.scrollHeight;
   }, [entries.length, navigation]);
@@ -208,20 +242,37 @@ export function MessageScroller({ children, navigation, navigationActions, follo
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
   const jump = (entry: Entry) => {
     const view = viewport.current; if (!view) return;
-    changeFollow(false); scrolling.current = true; setActive(entry.id); setPreview(entry.id);
+    cancelLatest();
+    changeFollow(false); scrolling.current = "message"; setActive(entry.id); setPreview(entry.id);
     const rect = entry.target.getBoundingClientRect();
     view.scrollTo({ top: view.scrollTop + rect.top - view.getBoundingClientRect().top - 20, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    window.clearTimeout(timer.current); timer.current = window.setTimeout(() => { scrolling.current = false; measure(); }, 400);
+    window.clearTimeout(timer.current); timer.current = window.setTimeout(() => { scrolling.current = null; measure(); }, 400);
   };
   const current = entries.find(entry => entry.id === preview);
   const previewAction = current && navigationActions?.get(current.id);
   const returnToBottom = () => {
     const view = viewport.current; if (!view) return;
     window.clearTimeout(timer.current);
-    scrolling.current = false;
+    cancelLatest();
+    scrolling.current = "latest";
+    const input = new AbortController();
+    latestInput.current = input;
+    const options = { capture: true, signal: input.signal };
+    window.addEventListener("pointerdown", cancelLatest, options);
+    window.addEventListener("wheel", (event) => {
+      if (event.deltaY < 0) cancelLatest();
+    }, { ...options, passive: true });
+    window.addEventListener("keydown", (event) => {
+      if (["ArrowUp", "Home", "PageUp", "Enter"].includes(event.key) ||
+        ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f"))
+        cancelLatest();
+    }, options);
     changeFollow(true);
     setPreview(null);
-    view.scrollTo({ top: view.scrollHeight, behavior: "instant" });
+    alignLatest(view);
+    // Nearby virtual rows can change height after the jump. Finish the explicit
+    // navigation even when the caller owns ordinary streaming scroll behavior.
+    if (!busy) settleLatest(view);
     measure();
     view.focus({ preventScroll: true });
   };
@@ -235,10 +286,22 @@ export function MessageScroller({ children, navigation, navigationActions, follo
   };
   return <div {...props} className={cx("yomni-message-scroller", className)} data-navigation={navigation} data-share-viewport-width={viewportWidthScope ? "" : undefined}>
     <div {...viewportProps} ref={node => { viewport.current = node; if (typeof viewportRef === "function") viewportRef(node); else if (viewportRef) viewportRef.current = node; }} className={cx("yomni-message-scroller-viewport", viewportClassName)} aria-label={label ?? (zh ? "对话消息" : "Conversation")} tabIndex={0}
-      onScroll={event => { const view = event.currentTarget; if (!scrolling.current) changeFollow(view.scrollHeight - view.scrollTop - view.clientHeight <= followThreshold); scheduleMeasure(); viewportProps?.onScroll?.(event); }}
-      onWheel={event => { if (event.deltaY < 0) { scrolling.current = false; changeFollow(false); } viewportProps?.onWheel?.(event); }}
-      onTouchStart={event => { scrolling.current = false; changeFollow(false); viewportProps?.onTouchStart?.(event); }}
-      onKeyDown={event => { if (["ArrowUp", "Home", "PageUp"].includes(event.key)) changeFollow(false); viewportProps?.onKeyDown?.(event); }}>
+      onScroll={event => {
+        const view = event.currentTarget;
+        const end = view.scrollHeight - view.clientHeight;
+        if (!scrolling.current) changeFollow(end - view.scrollTop <= followThreshold);
+        scheduleMeasure();
+        viewportProps?.onScroll?.(event);
+      }}
+      onWheel={event => { if (event.deltaY < 0) { cancelLatest(); scrolling.current = null; changeFollow(false); } viewportProps?.onWheel?.(event); }}
+      onTouchStart={event => { cancelLatest(); scrolling.current = null; changeFollow(false); viewportProps?.onTouchStart?.(event); }}
+      onKeyDown={event => {
+        if (["ArrowUp", "Home", "PageUp"].includes(event.key)) {
+          cancelLatest();
+          changeFollow(false);
+        }
+        viewportProps?.onKeyDown?.(event);
+      }}>
       <div ref={content} className={cx("yomni-message-scroller-content", contentClassName)} role="log" aria-live={busy ? "off" : "polite"} aria-busy={busy}>{children}</div>
     </div>
     {awayFromBottom && <button type="button" className="yomni-message-scroller-bottom" data-busy={busy || undefined} aria-label={zh ? "回到最新" : "Jump to latest"} title={zh ? "回到最新" : "Jump to latest"} onClick={returnToBottom}>
