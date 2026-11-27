@@ -54,10 +54,9 @@ export function revealConversationSource(
         highlight = new Highlight(range);
         CSS.highlights?.set(highlightName, highlight);
       };
-      const reveal = () => {
-        const current = getBody();
+      const reveal = (current: Element | null, preparedRange?: Range) => {
         if (!message.isConnected || current?.closest('[hidden], [aria-hidden="true"]')) return;
-        const range = rangeFor(current);
+        const range = preparedRange ?? rangeFor(current);
         if (range) scrollInsideMessage(range, viewport);
         const match = range?.getBoundingClientRect();
         const rect = match?.height ? match : message.getBoundingClientRect();
@@ -77,18 +76,35 @@ export function revealConversationSource(
         if (focus) message.focus({ preventScroll: true });
       };
       if (part && body) {
-        // The tool DOM mounts as the three existing disclosures begin opening.
-        // Wait for their clip boxes before calculating the final scroll position.
+        // Opening the tool mounts the text before the disclosure finishes.
+        // Reveal as soon as its exact lines fit inside the animated clips.
         const deadline = performance.now() + 2_000;
+        let targetBody: Element | undefined;
+        let targetRange: Range | undefined;
         const settle = () => {
           const current = getBody();
           if (!current?.isConnected || current.closest('[hidden], [aria-hidden="true"]')) return;
-          if (performance.now() < deadline && openingDisclosure(current, viewport))
+          if (
+            current !== targetBody ||
+            (targetRange &&
+              (targetRange.collapsed ||
+                !current.contains(targetRange.startContainer) ||
+                !current.contains(targetRange.endContainer)))
+          ) {
+            targetBody = current;
+            targetRange = rangeFor(current);
+            if (targetRange) scrollInsideMessage(targetRange, viewport);
+          }
+          const rect = targetRange?.getBoundingClientRect();
+          if (
+            performance.now() < deadline &&
+            openingDisclosure(current, viewport, rect?.height ? rect : undefined)
+          )
             frame = requestAnimationFrame(settle);
-          else reveal();
+          else reveal(current, targetRange);
         };
-        frame = requestAnimationFrame(settle);
-      } else reveal();
+        settle();
+      } else reveal(body);
     },
   );
   return () => {
@@ -100,14 +116,18 @@ export function revealConversationSource(
   };
 }
 
-function openingDisclosure(body: Element, viewport: HTMLElement): boolean {
+function openingDisclosure(body: Element, viewport: HTMLElement, match?: DOMRect): boolean {
   for (let node = body.parentElement; node && node !== viewport; node = node.parentElement) {
     if (
       node.style.overflow === "hidden" &&
       node.getAttribute("aria-hidden") === "false" &&
       node.clientHeight + 2 < node.scrollHeight
-    )
-      return true;
+    ) {
+      if (!match) return true;
+      const top = node.getBoundingClientRect().top + node.clientTop;
+      if (match.top < top - 1 || match.bottom > top + node.clientHeight + 1)
+        return true;
+    }
   }
   return false;
 }

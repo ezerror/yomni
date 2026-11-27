@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <style>
+    main { height: 180px; overflow: auto; }
+    p { margin: 0; line-height: 24px; }
+  </style>
+  <button id="upper">Find upper line</button>
+  <button id="lower">Find lower line</button>
+  <main>
+    <article data-message-id="progress" data-message-role="assistant">
+      <div id="outer-clip" aria-hidden="false" style="overflow: hidden; height: 100px">
+        <div id="inner-clip" aria-hidden="false" style="overflow: hidden; height: 42px">
+          <div class="message-content">
+            <p>First checklist entry</p>
+            <div style="height: 48px"></div>
+            <p>Last checklist entry</p>
+            <div style="height: 160px"></div>
+          </div>
+        </div>
+      </div>
+    </article>
+  </main>
+  <script type="module">
+    import { revealConversationSource } from "../../../../plugins/conversation-views/ui/features/chat/conversation-source-target.ts";
+    let clear;
+    function find(matchText) {
+      clear?.();
+      clear = revealConversationSource(document.querySelector("main"), {
+        messageId: "progress",
+        matchText,
+        part: "progress",
+        focus: false,
+      });
+    }
+    document.getElementById("upper").onclick = () => find("First checklist entry");
+    document.getElementById("lower").onclick = () => find("Last checklist entry");
+  </script>
+</html>
