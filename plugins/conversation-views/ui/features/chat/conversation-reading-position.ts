@@ -3,12 +3,75 @@ interface ReadingPosition {
   readonly offset: number;
 }
 
-const positions = new Map<string, ReadingPosition>();
+const storagePrefix = "yomni.conversation-reading-position:";
+const positions = new Map<string, ReadingPosition | undefined>();
+const pending = new Set<string>();
+const restoring = new WeakSet<HTMLElement>();
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
 const messageSelector =
   '[data-message-role="user"][data-message-id], [data-message-role="assistant"][data-message-id]';
 
 export function conversationReadingPosition(scope: string | undefined) {
-  return scope ? positions.get(scope) : undefined;
+  if (!scope) return undefined;
+  if (typeof window !== "undefined" && !pending.has(scope)) {
+    try {
+      const saved: Partial<ReadingPosition> | null = JSON.parse(
+        window.localStorage.getItem(storagePrefix + scope) ?? "null",
+      );
+      positions.set(
+        scope,
+        saved && typeof saved.messageId === "string" && saved.messageId &&
+          typeof saved.offset === "number" && Number.isFinite(saved.offset)
+          ? { messageId: saved.messageId, offset: saved.offset }
+          : undefined,
+      );
+    } catch {
+      // A storage failure must not break navigation or the window's current position.
+    }
+  }
+  return positions.get(scope);
+}
+
+function flushReadingPositions() {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  window.removeEventListener("pagehide", flushReadingPositions);
+  window.removeEventListener("visibilitychange", flushWhenHidden);
+  for (const scope of pending) {
+    try {
+      const key = storagePrefix + scope;
+      const position = positions.get(scope);
+      if (position) window.localStorage.setItem(key, JSON.stringify(position));
+      else window.localStorage.removeItem(key);
+      pending.delete(scope);
+    } catch {
+      // Keep the in-memory position available if storage is unavailable.
+    }
+  }
+}
+
+function flushWhenHidden() {
+  if (document.visibilityState === "hidden") flushReadingPositions();
+}
+
+function setReadingPosition(
+  scope: string,
+  position: ReadingPosition | undefined,
+) {
+  const previous = positions.get(scope);
+  if (
+    previous?.messageId === position?.messageId &&
+    previous?.offset === position?.offset
+  )
+    return;
+  positions.set(scope, position);
+  if (typeof window === "undefined") return;
+  pending.add(scope);
+  if (saveTimer !== undefined) return;
+  // Keep writes off the scroll path and flush the last position when closing.
+  saveTimer = setTimeout(flushReadingPositions, 200);
+  window.addEventListener("pagehide", flushReadingPositions);
+  window.addEventListener("visibilitychange", flushWhenHidden);
 }
 
 export function rememberConversationReadingPosition(
@@ -16,8 +79,9 @@ export function rememberConversationReadingPosition(
   viewport: HTMLElement,
   followingLatest: boolean,
 ) {
+  if (restoring.has(viewport)) return;
   if (followingLatest) {
-    positions.delete(scope);
+    setReadingPosition(scope, undefined);
     return;
   }
   const { left, top, width, height } = viewport.getBoundingClientRect();
@@ -27,7 +91,7 @@ export function rememberConversationReadingPosition(
       const message = node.closest<HTMLElement>(messageSelector);
       if (!message?.dataset.messageId || !viewport.contains(message)) continue;
       if (message.closest(".yomni-agent-activity, .process-group")) continue;
-      positions.set(scope, {
+      setReadingPosition(scope, {
         messageId: message.dataset.messageId,
         offset: message.getBoundingClientRect().top - top,
       });
@@ -39,17 +103,51 @@ export function rememberConversationReadingPosition(
 export function restoreConversationReadingPosition(
   viewport: HTMLElement,
   position: ReadingPosition,
-): (() => void) | undefined {
-  return visitTranscriptTarget(
+): () => void {
+  const scroller = viewport.closest(".yomni-message-scroller") ?? viewport;
+  let stopWaiting: (() => void) | undefined;
+  let resize: ResizeObserver | undefined;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
+  function stop() {
+    restoring.delete(viewport);
+    stopWaiting?.();
+    resize?.disconnect();
+    clearTimeout(settleTimer);
+    scroller.removeEventListener("pointerdown", stop, true);
+    scroller.removeEventListener("wheel", stop, true);
+    scroller.removeEventListener("keydown", stop, true);
+  }
+  restoring.add(viewport);
+  scroller.addEventListener("pointerdown", stop, true);
+  scroller.addEventListener("wheel", stop, true);
+  scroller.addEventListener("keydown", stop, true);
+  stopWaiting = visitTranscriptTarget(
     viewport,
     `[data-message-id="${CSS.escape(position.messageId)}"]`,
     (message) => {
-      viewport.scrollTop +=
-        message.getBoundingClientRect().top -
-        viewport.getBoundingClientRect().top -
-        position.offset;
+      const adjust = () => {
+        if (!viewport.contains(message)) return;
+        const delta = message.getBoundingClientRect().top -
+          viewport.getBoundingClientRect().top - position.offset;
+        if (Math.abs(delta) > 0.5) viewport.scrollTop += delta;
+      };
+      adjust();
+      const transcript = message.closest(".standard-conversation");
+      if (!transcript || typeof ResizeObserver === "undefined") {
+        stop();
+        return;
+      }
+      // Cold virtual turns can resize after the target first becomes available.
+      resize = new ResizeObserver(adjust);
+      resize.observe(transcript);
+      settleTimer = setTimeout(() => {
+        if (!restoring.has(viewport)) return;
+        adjust();
+        stop();
+      }, 700);
     },
   );
+  return stop;
 }
 
 export function visitTranscriptTarget(

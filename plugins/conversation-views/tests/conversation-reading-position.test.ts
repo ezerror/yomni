@@ -6,12 +6,27 @@ import {
   visitTranscriptTarget,
 } from "../ui/features/chat/conversation-reading-position";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function desktopStorage() {
+  const entries = new Map<string, string>();
+  const localStorage = {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: vi.fn((key: string, value: string) => entries.set(key, value)),
+    removeItem: (key: string) => entries.delete(key),
+  };
+  const window = Object.assign(new EventTarget(), { localStorage });
+  vi.stubGlobal("window", window);
+  return window;
+}
 
 function transcript(scrollTop = 300) {
   const message = {
     dataset: { messageId: "question" },
-    closest: () => null,
+    closest: (): object | null => null,
     getBoundingClientRect: () => ({ top: 132 }),
   };
   const state = {
@@ -19,6 +34,7 @@ function transcript(scrollTop = 300) {
     scrollHeight: 1200,
     clientHeight: 400,
     getBoundingClientRect: () => ({ left: 0, top: 40, width: 600, height: 400 }),
+    closest: () => null,
     contains: () => true,
     querySelector: vi.fn(() => message as typeof message | null),
     addEventListener: vi.fn(),
@@ -55,6 +71,53 @@ it("forgets only the position of the conversation that returns to the latest mes
   expect(conversationReadingPosition("still-reading")?.messageId).toBe("question");
 });
 
+it("coalesces scrolling writes and restores the last offset in a new renderer", async () => {
+  vi.useFakeTimers();
+  const window = desktopStorage();
+  const { viewport, message } = transcript();
+  const scope = JSON.stringify(["first account", "same session"]);
+  rememberConversationReadingPosition(scope, viewport, false);
+  message.getBoundingClientRect = () => ({ top: 208 });
+  rememberConversationReadingPosition(scope, viewport, false);
+  expect(window.localStorage.setItem).not.toHaveBeenCalled();
+  vi.runAllTimers();
+  expect(window.localStorage.setItem).toHaveBeenCalledOnce();
+
+  vi.resetModules();
+  const reopened = await import("../ui/features/chat/conversation-reading-position");
+  expect(reopened.conversationReadingPosition(scope)).toEqual({ messageId: "question", offset: 168 });
+  expect(reopened.conversationReadingPosition(JSON.stringify(["other account", "same session"]))).toBeUndefined();
+});
+
+it("flushes the latest-position removal when the window closes before the timer", async () => {
+  vi.useFakeTimers();
+  const window = desktopStorage();
+  const { viewport } = transcript();
+  const scope = "return to latest before closing";
+  rememberConversationReadingPosition(scope, viewport, false);
+  window.dispatchEvent(new Event("pagehide"));
+  expect(window.localStorage.setItem).toHaveBeenCalledOnce();
+
+  rememberConversationReadingPosition(scope, viewport, true);
+  window.dispatchEvent(new Event("pagehide"));
+  vi.resetModules();
+  const reopened = await import("../ui/features/chat/conversation-reading-position");
+  expect(reopened.conversationReadingPosition(scope)).toBeUndefined();
+});
+
+it("ignores invalid stored positions and keeps in-memory navigation when saving fails", () => {
+  vi.useFakeTimers();
+  const window = desktopStorage();
+  const { viewport } = transcript();
+  const scope = "storage unavailable";
+  window.localStorage.setItem(`yomni.conversation-reading-position:${scope}`, '{"messageId":"question","offset":"bad"}');
+  expect(conversationReadingPosition(scope)).toBeUndefined();
+  window.localStorage.setItem.mockImplementationOnce(() => { throw new Error("storage unavailable"); });
+  rememberConversationReadingPosition(scope, viewport, false);
+  window.dispatchEvent(new Event("pagehide"));
+  expect(conversationReadingPosition(scope)).toEqual({ messageId: "question", offset: 92 });
+});
+
 it("cancels a pending restore when the reader interacts before the target mounts", () => {
   const { state, viewport } = transcript();
   const disconnect = vi.fn();
@@ -69,6 +132,32 @@ it("cancels a pending restore when the reader interacts before the target mounts
 
   expect(disconnect).toHaveBeenCalledOnce();
   expect(state.scrollTop).toBe(300);
+});
+
+it("corrects cold transcript resizing only until the reader takes over", () => {
+  vi.useFakeTimers();
+  const { state, viewport, message } = transcript();
+  let growth = 0;
+  let resize: (() => void) | undefined;
+  const disconnect = vi.fn();
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe = vi.fn();
+    disconnect = disconnect;
+  });
+  message.closest = () => ({});
+  message.getBoundingClientRect = () => ({ top: 132 + growth - (state.scrollTop - 300) });
+  restoreConversationReadingPosition(viewport, { messageId: "question", offset: 92 });
+  growth = 64;
+  resize?.();
+  expect(state.scrollTop).toBe(364);
+
+  const wheel = state.addEventListener.mock.calls.find(([name]) => name === "wheel");
+  wheel?.[1]();
+  state.scrollTop = 412;
+  vi.runAllTimers();
+  expect(disconnect).toHaveBeenCalledOnce();
+  expect(state.scrollTop).toBe(412);
 });
 
 it("waits for a mounted source message to finish rendering before completing its visit", () => {
