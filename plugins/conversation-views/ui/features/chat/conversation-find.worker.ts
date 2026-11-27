@@ -1,26 +1,23 @@
-import type { ConversationFindMatch, FindDocument } from "./conversation-find-documents";
-import { ConversationFindIndex } from "./conversation-find-index";
+import {
+  ConversationFindSession,
+  type ConversationFindCommand,
+  type ConversationFindSelection,
+} from "./conversation-find-session";
 
-export interface ConversationFindRequest {
-  id: number;
-  query: string;
-  documents?: FindDocument[];
-}
+type ConversationFindRequest = ConversationFindCommand & { id: number };
 
 export type ConversationFindResponse =
-  | { id: number; matches: ConversationFindMatch[] }
+  | ({ id: number } & ConversationFindSelection)
   | { id: number; error: true };
 
 const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<ConversationFindRequest>) => void;
   postMessage: (response: ConversationFindResponse) => void;
 };
-const index = new ConversationFindIndex();
-let documents: FindDocument[] = [];
+const session = new ConversationFindSession();
 scope.onmessage = ({ data }) => {
   try {
-    documents = data.documents ?? documents;
-    scope.postMessage({ id: data.id, matches: index.find(documents, data.query) });
+    scope.postMessage({ id: data.id, ...session.apply(data) });
   } catch {
     scope.postMessage({ id: data.id, error: true });
   }

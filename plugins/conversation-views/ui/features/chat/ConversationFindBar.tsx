@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@yomni/ui";
 import { CapsuleButton } from "@yomni/ui/capsule-toolbar";
@@ -11,6 +11,7 @@ import {
 } from "./conversation-find-documents";
 import FindWorker from "./conversation-find.worker?worker&inline";
 import type { ConversationFindResponse } from "./conversation-find.worker";
+import type { ConversationFindCommand, ConversationFindSelection } from "./conversation-find-session";
 
 export interface ConversationFindTarget extends ConversationFindMatch {
   matchText: string;
@@ -33,15 +34,15 @@ export function ConversationFindBar({
   const [query, setQuery] = useState("");
   const [composing, setComposing] = useState(false);
   const [jump, setJump] = useState(0);
-  const [selection, setSelection] = useState<{
+  const [selection, setSelection] = useState<ConversationFindSelection & {
     term: string;
-    matches: ConversationFindMatch[];
-    index: number;
     error?: boolean;
   }>();
+  const previousSelection = useRef(selection);
+  previousSelection.current = selection;
   const term = query.trim();
   const result = selection?.term === term ? selection : undefined;
-  const active = result?.matches[result.index];
+  const active = result?.match;
   const messageId = active?.messageId;
   const occurrence = active?.occurrence;
   const part = active?.part;
@@ -55,6 +56,33 @@ export function ConversationFindBar({
     [messages, running],
   );
   const sentDocuments = useRef<typeof documents | undefined>(undefined);
+
+  const request = useCallback((term: string, command: ConversationFindCommand) => {
+    const id = ++requestId.current;
+    const fail = () => setSelection({ term, count: 0, index: 0, error: true });
+    try {
+      const current = (worker.current ??= new FindWorker());
+      current.onmessage = ({ data }: MessageEvent<ConversationFindResponse>) => {
+        if (data.id !== id || requestId.current !== id) return;
+        if ("error" in data) return fail();
+        setSelection({ ...data, term });
+        if ("direction" in command) setJump((previous) => previous + 1);
+      };
+      current.onerror = () => {
+        current.terminate();
+        if (worker.current === current) {
+          worker.current = undefined;
+          sentDocuments.current = undefined;
+        }
+        if (requestId.current === id) fail();
+      };
+      current.postMessage({ id, ...command });
+      if ("documents" in command && command.documents)
+        sentDocuments.current = command.documents;
+    } catch {
+      fail();
+    }
+  }, []);
 
   useEffect(() => {
     input.current?.focus();
@@ -83,62 +111,22 @@ export function ConversationFindBar({
 
   useEffect(() => {
     if (!term || composing) return;
-    const id = ++requestId.current;
-    const fail = () => setSelection({ term, matches: [], index: 0, error: true });
     const start = window.setTimeout(() => {
-      try {
-        const current = (worker.current ??= new FindWorker());
-        current.onmessage = ({ data }: MessageEvent<ConversationFindResponse>) => {
-          if (data.id !== id || requestId.current !== id) return;
-          if ("error" in data) return fail();
-          setSelection((previous) => {
-            const old = previous?.term === term ? previous.matches[previous.index] : undefined;
-            const index = old
-              ? data.matches.findIndex((match) =>
-                  match.messageId === old.messageId &&
-                  match.occurrence === old.occurrence &&
-                  match.part === old.part &&
-                  match.toolCallId === old.toolCallId &&
-                  match.fileIndex === old.fileIndex &&
-                  match.diffCell === old.diffCell,
-                )
-              : 0;
-            return { term, matches: data.matches, index: Math.max(0, index) };
-          });
-        };
-        current.onerror = () => {
-          current.terminate();
-          if (worker.current === current) {
-            worker.current = undefined;
-            sentDocuments.current = undefined;
-          }
-          if (requestId.current === id) fail();
-        };
-        current.postMessage({
-          id,
-          query: term,
-          ...(sentDocuments.current === documents ? {} : { documents }),
-        });
-        sentDocuments.current = documents;
-      } catch {
-        fail();
-      }
+      request(term, {
+        query: term,
+        preserve: previousSelection.current?.term === term,
+        ...(sentDocuments.current === documents ? {} : { documents }),
+      });
     }, 90);
     return () => {
       window.clearTimeout(start);
       requestId.current++;
     };
-  }, [composing, documents, term]);
+  }, [composing, documents, request, term]);
 
-  const count = result?.matches.length ?? 0;
-  const step = (direction: number) => {
-    if (!count) return;
-    setJump((previous) => previous + 1);
-    setSelection((previous) => {
-      if (!previous || previous.term !== term || !previous.matches.length) return previous;
-      const size = previous.matches.length;
-      return { ...previous, index: (previous.index + direction + size) % size };
-    });
+  const count = result?.count ?? 0;
+  const step = (direction: -1 | 1) => {
+    if (count) request(term, { direction });
   };
   const label = t("conversation.findInChat");
 

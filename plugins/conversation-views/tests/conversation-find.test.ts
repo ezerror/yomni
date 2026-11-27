@@ -1,7 +1,50 @@
 import type { ChatMessage } from "@yomni/contracts";
 import { expect, it } from "vitest";
-import { conversationFindDocuments } from "../ui/features/chat/conversation-find-documents";
+import { conversationFindDocuments, type FindDocument } from "../ui/features/chat/conversation-find-documents";
 import { ConversationFindIndex } from "../ui/features/chat/conversation-find-index";
+import { ConversationFindSession } from "../ui/features/chat/conversation-find-session";
+
+function findAll(index: ConversationFindIndex, documents: readonly FindDocument[], query: string) {
+  const results = index.find(documents, query);
+  return Array.from({ length: results.count }, (_, position) => results.at(position));
+}
+
+it("returns only the active occurrence and wraps through a large exact count", () => {
+  const session = new ConversationFindSession();
+  const documents = [
+    { id: "head", text: "target", markdown: false },
+    { id: "tail", text: "target ".repeat(30_000), markdown: false },
+  ];
+  const first = { count: 30_001, index: 0, match: { messageId: "head", occurrence: 0 } };
+  expect(session.apply({ query: "target", documents, preserve: false })).toEqual(first);
+  expect(session.apply({ direction: -1 })).toEqual({
+    count: 30_001,
+    index: 30_000,
+    match: { messageId: "tail", occurrence: 29_999 },
+  });
+  expect(session.apply({ direction: 1 })).toEqual(first);
+  expect(session.apply({ query: "missing", preserve: false })).toEqual({ count: 0, index: 0 });
+});
+
+it("preserves the active address when earlier matches arrive and resets a new search", () => {
+  const session = new ConversationFindSession();
+  const first = { id: "first", text: "target", markdown: false };
+  const second = { id: "second", text: "target target", markdown: false };
+  const documents = [first, second];
+  session.apply({ query: "target", documents, preserve: false });
+  session.apply({ direction: -1 });
+  const updated = [{ ...first, text: "target target" }, second];
+  expect(session.apply({ query: "target", documents: updated, preserve: true })).toEqual({
+    count: 4,
+    index: 3,
+    match: { messageId: "second", occurrence: 1 },
+  });
+  expect(session.apply({ query: "target", preserve: false })).toEqual({
+    count: 4,
+    index: 0,
+    match: { messageId: "first", occurrence: 0 },
+  });
+});
 
 it("finds repeated occurrences in rendered Markdown and ignores link destinations", () => {
   const index = new ConversationFindIndex();
@@ -13,20 +56,20 @@ it("finds repeated occurrences in rendered Markdown and ignores link destination
       markdown: true,
     },
   ];
-  expect(index.find(documents, "cedar orbit")).toEqual([
+  expect(findAll(index, documents, "cedar orbit")).toEqual([
     { messageId: "question", occurrence: 0 },
     { messageId: "reply", occurrence: 0 },
     { messageId: "reply", occurrence: 1 },
   ]);
-  expect(index.find(documents, "private-destination")).toEqual([]);
-  expect(index.find(documents.slice(1), "CEDAR ORBIT")).toHaveLength(2);
+  expect(findAll(index, documents, "private-destination")).toEqual([]);
+  expect(findAll(index, documents.slice(1), "CEDAR ORBIT")).toHaveLength(2);
 });
 
 it("updates matching text after a stored message is edited", () => {
   const index = new ConversationFindIndex();
   const document = { id: "reply", text: "Status (x+y).", markdown: true };
-  expect(index.find([document], "status (X+Y).")).toHaveLength(1);
-  expect(index.find([{ ...document, text: "Status (x-y)." }], "status (X+Y).")).toEqual([]);
+  expect(findAll(index, [document], "status (X+Y).")).toHaveLength(1);
+  expect(findAll(index, [{ ...document, text: "Status (x-y)." }], "status (X+Y).")).toEqual([]);
 });
 
 it("uses displayed user intent and completed replies in transcript order", () => {
@@ -72,12 +115,12 @@ it("indexes the displayed Codex command and its output as distinct targets", () 
   const documents = conversationFindDocuments(messages, false);
   const index = new ConversationFindIndex();
 
-  expect(index.find(documents, "TEST")).toEqual([
+  expect(findAll(index, documents, "TEST")).toEqual([
     { messageId: "turn", occurrence: 0, part: "command", toolCallId: "native" },
     { messageId: "turn", occurrence: 0, part: "output", toolCallId: "native" },
   ]);
-  expect(index.find(documents, "powershell.exe")).toEqual([]);
-  expect(index.find(documents, "D:\\project")).toEqual([
+  expect(findAll(index, documents, "powershell.exe")).toEqual([]);
+  expect(findAll(index, documents, "D:\\project")).toEqual([
     { messageId: "turn", occurrence: 0, part: "directory", toolCallId: "native" },
   ]);
 });
@@ -100,7 +143,7 @@ it("finds rendered reasoning before progress and final text, even for the same m
     },
   ] as ChatMessage[];
   const index = new ConversationFindIndex();
-  expect(index.find(conversationFindDocuments(messages, false), "inspect workspace")).toEqual([
+  expect(findAll(index, conversationFindDocuments(messages, false), "inspect workspace")).toEqual([
     { messageId: "progress", occurrence: 0, part: "reasoning" },
     { messageId: "progress", occurrence: 0, part: "progress" },
     { messageId: "answer", occurrence: 0, part: "reasoning" },
@@ -138,17 +181,17 @@ it("indexes added, removed and context lines at their rendered file cells", () =
   const index = new ConversationFindIndex();
   const location = { messageId: "turn", occurrence: 0, toolCallId: "native" };
 
-  expect(index.find(documents, "marker")).toEqual([
+  expect(findAll(index, documents, "marker")).toEqual([
     { ...location, part: "file-line", fileIndex: 1, diffCell: "right:10" },
     { ...location, part: "file-line", fileIndex: 1, diffCell: "left:9" },
     { ...location, part: "file-line", fileIndex: 1, diffCell: "right:11" },
   ]);
-  expect(index.find(documents, "renamed.txt")).toEqual([
+  expect(findAll(index, documents, "renamed.txt")).toEqual([
     { ...location, part: "file-path", fileIndex: 1 },
   ]);
-  expect(index.find(documents, "only-visible-line")).toEqual([
+  expect(findAll(index, documents, "only-visible-line")).toEqual([
     { ...location, part: "file-line", fileIndex: 0, diffCell: "right:1" },
   ]);
-  expect(index.find(documents, "@@")).toEqual([]);
-  expect(index.find(documents, "beyond-preview")).toEqual([]);
+  expect(findAll(index, documents, "@@")).toEqual([]);
+  expect(findAll(index, documents, "beyond-preview")).toEqual([]);
 });

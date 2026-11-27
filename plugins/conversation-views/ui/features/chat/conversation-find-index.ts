@@ -59,8 +59,35 @@ function fileChangeText({ id, toolCallId, fileIndex, change }: FindFileDocument)
   return documents;
 }
 
+type MatchAddress = Omit<ConversationFindMatch, "occurrence">;
+type IndexedDocument = { key: string; address: MatchAddress; text: string };
+type MatchGroup = { document: IndexedDocument; start: number; count: number };
+
+function matchKey({ messageId, part, toolCallId, fileIndex, diffCell }: MatchAddress) {
+  return JSON.stringify([messageId, part, toolCallId, fileIndex, diffCell]);
+}
+
+/** A result stores one count per matching document, even for frequent terms. */
+export class ConversationFindResults {
+  constructor(readonly count: number, private readonly groups: readonly MatchGroup[]) {}
+
+  at(index: number): ConversationFindMatch | undefined {
+    if (index < 0 || index >= this.count) return undefined;
+    const group = this.groups.findLast(({ start }) => start <= index)!;
+    return { ...group.document.address, occurrence: index - group.start };
+  }
+
+  indexOf(match: ConversationFindMatch): number {
+    const key = matchKey(match);
+    const group = this.groups.find(({ document }) => document.key === key);
+    return group && match.occurrence < group.count ? group.start + match.occurrence : -1;
+  }
+}
+
 export class ConversationFindIndex {
-  private documents = new Map<string, { source: string; text: string; markdown: boolean }>();
+  private documents = new Map<string, IndexedDocument & { source: string; markdown: boolean }>();
+  private indexed: IndexedDocument[] = [];
+  private previous?: readonly FindDocument[];
   private fileChanges = new WeakMap<FindFileDocument, FindTextDocument[]>();
 
   private textDocuments(documents: readonly FindDocument[]): FindTextDocument[] {
@@ -74,32 +101,45 @@ export class ConversationFindIndex {
     });
   }
 
-  find(documents: readonly FindDocument[], query: string): ConversationFindMatch[] {
-    const pattern = transcriptTextPattern(query, "giu");
-    if (!pattern) return [];
-    const next = new Map<string, { source: string; text: string; markdown: boolean }>();
-    const matches: ConversationFindMatch[] = [];
-    for (const { id, text, markdown, part, toolCallId, fileIndex, diffCell } of this.textDocuments(documents)) {
-      const key = JSON.stringify([id, part, toolCallId, fileIndex, diffCell]);
-      const previous = this.documents.get(key);
-      const entry = previous?.source === text && previous.markdown === markdown
-        ? previous
-        : { source: text, text: markdown ? markdownText(text) : text, markdown };
-      next.set(key, entry);
-      let occurrence = 0;
-      for (const _match of entry.text.matchAll(pattern)) {
-        matches.push({
-          messageId: id,
-          occurrence,
-          ...(part ? { part } : {}),
-          ...(toolCallId ? { toolCallId } : {}),
-          ...(fileIndex !== undefined ? { fileIndex } : {}),
-          ...(diffCell ? { diffCell } : {}),
-        });
-        occurrence++;
-      }
+  private prepare(documents: readonly FindDocument[]) {
+    if (documents !== this.previous) {
+      const next = new Map<string, IndexedDocument & { source: string; markdown: boolean }>();
+      this.indexed = this.textDocuments(documents).map(
+        ({ id, text, markdown, part, toolCallId, fileIndex, diffCell }) => {
+          const address = {
+            messageId: id,
+            ...(part ? { part } : {}),
+            ...(toolCallId ? { toolCallId } : {}),
+            ...(fileIndex !== undefined ? { fileIndex } : {}),
+            ...(diffCell ? { diffCell } : {}),
+          };
+          const key = matchKey(address);
+          const previous = this.documents.get(key);
+          const entry = previous?.source === text && previous.markdown === markdown
+            ? previous
+            : { key, address, source: text, text: markdown ? markdownText(text) : text, markdown };
+          next.set(key, entry);
+          return entry;
+        },
+      );
+      this.documents = next;
+      this.previous = documents;
     }
-    this.documents = next;
-    return matches;
+    return this.indexed;
+  }
+
+  find(documents: readonly FindDocument[], query: string): ConversationFindResults {
+    const pattern = transcriptTextPattern(query, "giu");
+    if (!pattern) return new ConversationFindResults(0, []);
+    let total = 0;
+    const groups: MatchGroup[] = [];
+    for (const document of this.prepare(documents)) {
+      let count = 0;
+      while (pattern.test(document.text)) count++;
+      if (!count) continue;
+      groups.push({ document, start: total, count });
+      total += count;
+    }
+    return new ConversationFindResults(total, groups);
   }
 }
