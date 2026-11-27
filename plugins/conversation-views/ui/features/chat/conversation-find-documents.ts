@@ -3,7 +3,7 @@ import type { AgentFileChangeData } from "@yomni/ui";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { groupTurns, projectProcess } from "./processProjection";
 import { sentSkillParts } from "./sent-skill-content";
-import { codexCommandDetails } from "./commandDisplay";
+import { nativeCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
 import { indexToolResults, toolResult } from "./toolPresentation";
 
@@ -80,7 +80,7 @@ export function conversationFindDocuments(
           }
           continue;
         }
-        const details = codexCommandDetails(call, result);
+        const details = nativeCommandDetails(call, result);
         if (!details) continue;
         const parts: [FindPart, string | undefined][] = [
           ["directory", toolResult(result).failed ? undefined : details.cwd],

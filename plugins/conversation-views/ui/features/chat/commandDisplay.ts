@@ -1,19 +1,56 @@
 import type { ChatMessage, ToolCall } from "@yomni/contracts";
 
-export function codexCommandDetails(call: ToolCall, result?: ChatMessage) {
-  if (call.name !== "cli.commandExecution") return;
+export function isNativeCommandTool(name: string): boolean {
+  return (
+    name === "cli.commandExecution" ||
+    /^cli\.(Bash|Terminal|Shell|exec_command)$/.test(name)
+  );
+}
+
+/** Claude tool results may have been stored as an array of protocol text blocks. */
+function claudeBashOutput(output: string): string {
+  if (!output.trimStart().startsWith("[")) return output;
+  try {
+    const blocks: unknown = JSON.parse(output);
+    if (Array.isArray(blocks) && blocks.length && blocks.every(isPlainTextBlock))
+      return blocks.map((block) => block.text).join("\n");
+  } catch {
+    // Output may be ordinary stdout or a truncated JSON preview.
+  }
+  return output;
+}
+
+function isPlainTextBlock(block: unknown): block is { type: "text"; text: string } {
+  return (
+    !!block &&
+    typeof block === "object" &&
+    Object.keys(block).length === 2 &&
+    "type" in block &&
+    block.type === "text" &&
+    "text" in block &&
+    typeof block.text === "string"
+  );
+}
+
+export function nativeCommandDetails(call: ToolCall, result?: ChatMessage) {
+  if (!isNativeCommandTool(call.name)) return;
   const input = call.input as
     | { command?: unknown; displayCommand?: unknown; cwd?: unknown }
     | undefined;
+  const command = typeof input?.command === "string" ? input.command : undefined;
+  const output = result?.content ?? call.outputPreview;
   return {
-    command: typeof input?.command === "string"
-      ? displayCodexCommand(
-          input.command,
-          typeof input.displayCommand === "string" ? input.displayCommand : undefined,
-        )
-      : undefined,
+    command:
+      command && call.name === "cli.commandExecution"
+        ? displayCodexCommand(
+            command,
+            typeof input?.displayCommand === "string" ? input.displayCommand : undefined,
+          )
+        : command,
     cwd: typeof input?.cwd === "string" ? input.cwd : undefined,
-    output: result?.content ?? call.outputPreview,
+    output: result && call.name === "cli.Bash" && output
+      ? claudeBashOutput(output)
+      : output,
   };
 }
 

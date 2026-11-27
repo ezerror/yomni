@@ -90,7 +90,7 @@ it("uses displayed user intent and completed replies in transcript order", () =>
   ]);
 });
 
-it("indexes the displayed Codex command and its output as distinct targets", () => {
+it("indexes displayed CLI commands and outputs as distinct targets", () => {
   const messages = [
     { id: "turn", role: "user", content: "Check the console" },
     {
@@ -107,10 +107,17 @@ it("indexes the displayed Codex command and its output as distinct targets", () 
           },
         },
         { id: "plugin", name: "terminal_execute", input: { command: "Write-Output TEST" } },
+        { id: "claude", name: "cli.Bash", input: { command: "cat CHECK_SCRIPT_BASH" } },
       ],
     },
     { id: "one", role: "tool", toolCallId: "native", content: "TEST\r\n" },
     { id: "two", role: "tool", toolCallId: "plugin", content: "TEST\r\n" },
+    {
+      id: "three",
+      role: "tool",
+      toolCallId: "claude",
+      content: JSON.stringify([{ type: "text", text: "CHECK_OUTPUT_BASH\nsecond line" }]),
+    },
   ] as ChatMessage[];
   const documents = conversationFindDocuments(messages, false);
   const index = new ConversationFindIndex();
@@ -120,6 +127,13 @@ it("indexes the displayed Codex command and its output as distinct targets", () 
     { messageId: "turn", occurrence: 0, part: "output", toolCallId: "native" },
   ]);
   expect(findAll(index, documents, "powershell.exe")).toEqual([]);
+  expect(findAll(index, documents, "CHECK_SCRIPT_BASH")).toEqual([
+    { messageId: "turn", occurrence: 0, part: "command", toolCallId: "claude" },
+  ]);
+  expect(findAll(index, documents, "CHECK_OUTPUT_BASH second line")).toEqual([
+    { messageId: "turn", occurrence: 0, part: "output", toolCallId: "claude" },
+  ]);
+  expect(findAll(index, documents, '"type":"text"')).toEqual([]);
   expect(findAll(index, documents, "D:\\project")).toEqual([
     { messageId: "turn", occurrence: 0, part: "directory", toolCallId: "native" },
   ]);

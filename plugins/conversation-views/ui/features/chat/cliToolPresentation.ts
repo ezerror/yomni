@@ -1,4 +1,5 @@
 import type { ToolPresentation } from "@yomni/contracts";
+import { isNativeCommandTool } from "./commandDisplay";
 
 /** Display names stay in the UI; CLI protocol names remain unchanged in history. */
 export function cliToolPresentation(
@@ -12,10 +13,7 @@ export function cliToolPresentation(
   | undefined {
   if (!name.startsWith("cli.")) return;
   const tool = name.slice(4);
-  if (
-    tool === "commandExecution" ||
-    /^(Bash|Terminal|Shell|exec_command)$/.test(tool)
-  )
+  if (isNativeCommandTool(name))
     return { label: zh ? "运行命令" : "Run command", icon: "terminal" };
   if (
     tool === "fileChange" ||

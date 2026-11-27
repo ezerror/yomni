@@ -15,7 +15,7 @@ import {
 } from "./toolPresentation";
 import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
-import { codexCommandDetails } from "./commandDisplay";
+import { nativeCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
 
@@ -45,7 +45,7 @@ export function ToolCard({
   renderResult?: (fallback: React.ReactNode) => React.ReactNode;
 }) {
   const presentation = definition?.presentation;
-  const nativeCommand = codexCommandDetails(call, message);
+  const nativeCommand = nativeCommandDetails(call, message);
   const nativeFiles = codexFileChanges(call);
   const command = nativeCommand?.command;
   const kind = nativeCommand ? "terminal" : presentation?.kind;

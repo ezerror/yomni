@@ -19,6 +19,7 @@ import { usePluginUi } from "@yomni/ui-runtime";
 import { localizeMetadata } from "@yomni/contracts";
 import { ToolCard } from "./ToolCard";
 import { cliToolPresentation } from "./cliToolPresentation";
+import { isNativeCommandTool } from "./commandDisplay";
 import { DelegationToolCard } from "./DelegationToolCard";
 import { parsedResult } from "./toolPresentation";
 import { toolExecutionOrigin } from "./tool-execution-origin";
@@ -121,7 +122,7 @@ export function ToolTimeline({
         const open =
           manual.current.get(call.id) ??
           (expanded.has(call.id) ||
-            (call.name === "cli.commandExecution" && state === "running"));
+            (isNativeCommandTool(call.name) && state === "running"));
         const fallback = (
           <ToolCard
             key={call.id}
