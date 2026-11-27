@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, CheckCircle2, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "./icons.js";
 import { AgentTerminalControlResult } from "./agent-terminal-control.js";
 export { AgentTerminalControlResult } from "./agent-terminal-control.js";
@@ -15,6 +15,7 @@ import { AgentResultLink } from "./agent-result-link.js";
 import { ToolExecutionData } from "./tool-execution.js";
 import { PierreFileIcon as FileTypeIcon } from "./pierre-file-icon.js";
 import { CapsuleButton } from "./capsule-toolbar.js";
+import { useDisclosureVisibility } from "./agent-disclosure.js";
 
 export type AgentToolNode = { type: string; [key: string]: unknown };
 export type AgentToolViewData = { title?: string; badge?: string; children?: AgentToolNode[] };
@@ -160,27 +161,47 @@ export function AgentConsoleResult({
   /** Start following new output until the reader moves away from the bottom. */
   followOutput?: boolean;
 }) {
+  const visible = useDisclosureVisibility();
   const log = useRef<HTMLPreElement>(null);
   const following = useRef(true);
   const wasLive = useRef(false);
+  const savedScrollTop = useRef(0);
+  const restoreScrollTop = useRef(false);
   const hasOutput = !!output;
-  useLayoutEffect(() => {
-    const view = log.current;
-    if (view && following.current && (followOutput || wasLive.current))
-      view.scrollTop = view.scrollHeight;
-    wasLive.current = followOutput;
-  }, [output, followOutput]);
+  const displayedOutput = visible ? output : undefined;
+  const attachLog = useCallback((view: HTMLPreElement | null) => {
+    if (log.current) savedScrollTop.current = log.current.scrollTop;
+    log.current = view;
+    restoreScrollTop.current = !!view;
+  }, []);
 
   useLayoutEffect(() => {
     const view = log.current;
-    if (!followOutput || !view || !hasOutput || typeof ResizeObserver === "undefined")
+    if (!view) {
+      if (!hasOutput) {
+        savedScrollTop.current = 0;
+        wasLive.current = followOutput;
+      }
+      return;
+    }
+    if (following.current && (followOutput || wasLive.current))
+      view.scrollTop = view.scrollHeight;
+    else if (restoreScrollTop.current)
+      view.scrollTop = savedScrollTop.current;
+    restoreScrollTop.current = false;
+    wasLive.current = followOutput;
+  }, [displayedOutput, hasOutput, followOutput, visible]);
+
+  useLayoutEffect(() => {
+    const view = log.current;
+    if (!visible || !followOutput || !view || !hasOutput || typeof ResizeObserver === "undefined")
       return;
     const observer = new ResizeObserver(() => {
       if (following.current) view.scrollTop = view.scrollHeight;
     });
     observer.observe(view);
     return () => observer.disconnect();
-  }, [followOutput, hasOutput]);
+  }, [followOutput, hasOutput, visible]);
 
   return (
     <section className="yomni-agent-console">
@@ -192,10 +213,10 @@ export function AgentConsoleResult({
         </ConsoleText>
       )}
       {notice}
-      {output && (
-        <ConsoleText kind="output" value={output}>
+      {displayedOutput && (
+        <ConsoleText kind="output" value={displayedOutput}>
           <pre
-            ref={log}
+            ref={attachLog}
             onScroll={followOutput ? ({ currentTarget: view }) => {
               following.current =
                 view.scrollHeight - view.scrollTop - view.clientHeight <= consoleFollowSlack;
@@ -204,7 +225,7 @@ export function AgentConsoleResult({
               if (deltaY < 0 && view.scrollTop > 0) following.current = false;
             } : undefined}
             tabIndex={followOutput ? 0 : undefined}
-          >{output}</pre>
+          >{displayedOutput}</pre>
         </ConsoleText>
       )}
       {status && <small role="status">{status}</small>}
