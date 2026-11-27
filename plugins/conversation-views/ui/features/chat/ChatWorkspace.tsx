@@ -2661,6 +2661,11 @@ export function ChatWorkspace({
               : "messages"
           }
           viewportRef={messagesRef}
+          viewportWidthScope={
+            !workbenchView && !immersive && !stageActive && !centered
+              ? ".workspace"
+              : undefined
+          }
           viewportProps={{
             onClickCapture: (event) => {
               if (

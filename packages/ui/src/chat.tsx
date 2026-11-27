@@ -41,6 +41,9 @@ import { createPortal } from "react-dom";
 import { Menu, MenuItems, MenuPanel, type MenuItem } from "./menu.js";
 import { PopoverMorph } from "./popover-morph.js";
 import { cx, useUi } from "./provider.js";
+import { useChatViewportWidth } from "./chat-viewport-width.js";
+
+export { useChatViewportWidth } from "./chat-viewport-width.js";
 
 export interface ChatAttachment {
   id: string;
@@ -238,29 +241,6 @@ export function ChatEmptyState({
       {description && <p>{description}</p>}
     </div>
   );
-}
-/** Share the scroll viewport's usable width with its sibling composer. */
-export function useChatViewportWidth(
-  viewport: RefObject<HTMLElement | null>,
-  hostSelector = ".yomni-chat-app-main",
-) {
-  useLayoutEffect(() => {
-    const node = viewport.current;
-    const main = node?.closest<HTMLElement>(hostSelector);
-    if (!node || !main) return;
-    const measure = () =>
-      main.style.setProperty(
-        "--yomni-chat-stage-width",
-        `${node.clientWidth}px`,
-      );
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-      main.style.removeProperty("--yomni-chat-stage-width");
-    };
-  }, [viewport, hostSelector]);
 }
 export interface ChatStageProps extends HTMLAttributes<HTMLDivElement> {
   /** Follow growing content until the reader scrolls up; resume at the bottom. */

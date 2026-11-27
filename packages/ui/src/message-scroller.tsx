@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type Ref } from "react";
 import { cx, useUi } from "./provider.js";
 import { ArrowDown } from "./icons.js";
+import { useChatViewportWidth } from "./chat-viewport-width.js";
 
 type NavigationAction = { label: string; onSelect: () => void };
 export interface MessageScrollerProps extends HTMLAttributes<HTMLDivElement> {
@@ -13,6 +14,8 @@ export interface MessageScrollerProps extends HTMLAttributes<HTMLDivElement> {
   label?: string;
   busy?: boolean;
   viewportRef?: Ref<HTMLDivElement>;
+  /** Reserve symmetric scrollbar gutters and publish the usable width on the nearest matching container. */
+  viewportWidthScope?: string | undefined;
   viewportClassName?: string;
   contentClassName?: string;
   viewportProps?: HTMLAttributes<HTMLDivElement>;
@@ -76,10 +79,11 @@ function visibleAnchor(view: HTMLElement, body: HTMLElement, top: number): HTMLE
 export const MESSAGE_SCROLLER_RAIL_LIMIT = 64;
 
 /** Transcript viewport with live-edge following and message preview navigation. */
-export function MessageScroller({ children, navigation, navigationActions, followOutput = true, followThreshold = 56, onFollowChange, label, busy, viewportRef, viewportClassName, contentClassName, viewportProps, className, ...props }: MessageScrollerProps) {
+export function MessageScroller({ children, navigation, navigationActions, followOutput = true, followThreshold = 56, onFollowChange, label, busy, viewportRef, viewportWidthScope, viewportClassName, contentClassName, viewportProps, className, ...props }: MessageScrollerProps) {
   const { locale } = useUi();
   const zh = locale !== "en";
   const viewport = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null);
+  useChatViewportWidth(viewport, viewportWidthScope ?? null);
   const railFollowing = useRef(true);
   const readingAnchor = useRef<{ target: HTMLElement; offset: number } | null>(null);
   const following = useRef(true), scrolling = useRef(false), timer = useRef<number | undefined>(undefined);
@@ -229,7 +233,7 @@ export function MessageScroller({ children, navigation, navigationActions, follo
     setPreviewOffset(bounds.top + bounds.height / 2 - viewportBounds.top - viewportBounds.height / 2);
     setPreview(entry.id);
   };
-  return <div {...props} className={cx("yomni-message-scroller", className)} data-navigation={navigation}>
+  return <div {...props} className={cx("yomni-message-scroller", className)} data-navigation={navigation} data-share-viewport-width={viewportWidthScope ? "" : undefined}>
     <div {...viewportProps} ref={node => { viewport.current = node; if (typeof viewportRef === "function") viewportRef(node); else if (viewportRef) viewportRef.current = node; }} className={cx("yomni-message-scroller-viewport", viewportClassName)} aria-label={label ?? (zh ? "对话消息" : "Conversation")} tabIndex={0}
       onScroll={event => { const view = event.currentTarget; if (!scrolling.current) changeFollow(view.scrollHeight - view.scrollTop - view.clientHeight <= followThreshold); scheduleMeasure(); viewportProps?.onScroll?.(event); }}
       onWheel={event => { if (event.deltaY < 0) { scrolling.current = false; changeFollow(false); } viewportProps?.onWheel?.(event); }}

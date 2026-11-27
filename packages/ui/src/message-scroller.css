@@ -3,6 +3,9 @@
 @property --yomni-message-scrollbar-opacity{syntax:"<number>";inherits:false;initial-value:0}
 .yomni-message-scroller-viewport{height:100%;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;outline:none;scrollbar-gutter:stable;--yomni-message-scrollbar-opacity:0;transition:--yomni-message-scrollbar-opacity .28s ease;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--yomni-scrollbar-thumb,color-mix(in srgb,var(--yomni-ink,#242831) 16%,transparent)) calc(var(--yomni-message-scrollbar-opacity)*100%),transparent) transparent}
 .yomni-message-scroller-viewport[data-scrollbar-visible=true]{--yomni-message-scrollbar-opacity:1}
+.yomni-message-scroller[data-share-viewport-width] > .yomni-message-scroller-viewport {
+  scrollbar-gutter: stable both-edges;
+}
 .yomni-message-scroller-viewport::-webkit-scrollbar{display:block;width:6px;height:6px}
 .yomni-message-scroller>.yomni-message-scroller-viewport::-webkit-scrollbar-thumb{--yomni-message-scrollbar-opacity:inherit;min-height:28px;border:1px solid transparent;border-radius:999px;background:color-mix(in srgb,var(--yomni-scrollbar-thumb,color-mix(in srgb,var(--yomni-ink,#242831) 16%,transparent)) calc(var(--yomni-message-scrollbar-opacity)*100%),transparent);background-clip:padding-box}
 .yomni-message-scroller-viewport::-webkit-scrollbar-track,.yomni-message-scroller-viewport::-webkit-scrollbar-corner{background:transparent}

@@ -15,6 +15,20 @@ test('workspace chat inherits automatic and custom conversation dimensions', asy
   await expect(shell).toHaveCSS('--yomni-conversation-padding', '24px');
 });
 
+test('workspace composer follows both transcript edges with a scrollbar', async ({ page }) => {
+  await page.goto('/tests/fixtures/chat-viewport-width.html');
+  const viewport = page.locator('.conversation-scroller .messages');
+  await expect(viewport).toHaveCSS('scrollbar-gutter', 'stable both-edges');
+  for (const width of [1440, 700, 500, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => viewport.evaluate(element => {
+      const transcript = element.querySelector('.standard-conversation')!.getBoundingClientRect();
+      const composer = element.closest('.workspace')!.querySelector('.composer-with-accessory')!.getBoundingClientRect();
+      return Math.max(Math.abs(transcript.left - composer.left), Math.abs(transcript.right - composer.right));
+    })).toBeLessThan(1);
+  }
+});
+
 test('motion preferences persist while preserving interactive drafts', async ({ page }) => {
   await page.goto('/#/sample/theme');
   const draft = page.getByRole('textbox', { name: '补充回答', exact: true });
