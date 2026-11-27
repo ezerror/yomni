@@ -22,6 +22,7 @@ import { cliToolPresentation } from "./cliToolPresentation";
 import { DelegationToolCard } from "./DelegationToolCard";
 import { parsedResult } from "./toolPresentation";
 import { toolExecutionOrigin } from "./tool-execution-origin";
+import type { ConversationFindMatch } from "./conversation-find-documents";
 export function ToolTimeline({
   calls,
   results,
@@ -33,6 +34,7 @@ export function ToolTimeline({
   groupOpen = true,
   onGroupOpenChange,
   standalone = false,
+  findMatch,
 }: {
   calls: readonly ToolCall[];
   results?: ReadonlyMap<string, ChatMessage>;
@@ -44,6 +46,7 @@ export function ToolTimeline({
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
   standalone?: boolean;
+  findMatch?: ConversationFindMatch | undefined;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
   const { tools, toolsReady } = usePluginUi();
@@ -72,6 +75,9 @@ export function ToolTimeline({
       return next;
     });
   };
+  useEffect(() => {
+    if (findMatch?.toolCallId) toggle(findMatch.toolCallId, true);
+  }, [findMatch]);
   const pendingId = running ? calls.at(-1)?.id : undefined;
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -192,6 +198,7 @@ export function ToolTimeline({
         return (
           <VirtualTurn
             key={call.id}
+            toolCallId={call.id}
             estimate={44}
             initialVisible={index >= calls.length - 4}
             pinned={!message || expanded.has(call.id)}

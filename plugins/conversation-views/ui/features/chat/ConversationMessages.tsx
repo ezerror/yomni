@@ -28,6 +28,7 @@ import "./process-timeline.css";
 import "./setup-activity.css";
 import { PluginMessageAttachments } from "@yomni/ui-runtime";
 import { messagePluginAttachments } from "../../content/plugin-message-attachments";
+import type { ConversationFindMatch } from "./conversation-find-documents";
 
 export const ConversationMessages = memo(function ConversationMessages({
   identity,
@@ -37,6 +38,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   onQuote,
   sourceMessageId,
   readingMessageId,
+  activityFindMatch,
   messages,
   live,
   liveActivity,
@@ -61,6 +63,7 @@ export const ConversationMessages = memo(function ConversationMessages({
     | undefined;
   sourceMessageId?: string | undefined;
   readingMessageId?: string | undefined;
+  activityFindMatch?: ConversationFindMatch | undefined;
   stopped?: boolean;
   runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   messages: readonly ChatMessage[];
@@ -157,6 +160,13 @@ export const ConversationMessages = memo(function ConversationMessages({
               source={
                 sourceMessageId
                   ? turn.steps.find((message) => message.id === sourceMessageId)
+                  : undefined
+              }
+              findMatch={
+                activityFindMatch &&
+                (turn.id === activityFindMatch.messageId ||
+                  turn.steps.some((message) => message.id === activityFindMatch.messageId))
+                  ? activityFindMatch
                   : undefined
               }
               live={index === turns.length - 1 ? live : undefined}
@@ -296,6 +306,7 @@ const ProcessTurn = memo(function ProcessTurn({
   onQuote,
   steps,
   source,
+  findMatch,
   live,
   liveActivity,
   running,
@@ -319,6 +330,7 @@ const ProcessTurn = memo(function ProcessTurn({
   runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   steps: readonly ChatMessage[];
   source?: ChatMessage | undefined;
+  findMatch?: ConversationFindMatch | undefined;
   live?: ChatMessage | undefined;
   liveActivity?: readonly ChatMessage[] | undefined;
   running: boolean;
@@ -423,63 +435,72 @@ const ProcessTurn = memo(function ProcessTurn({
     zh,
   });
   const activityItems = (segment: readonly ProcessItem[]) =>
-    segment.map((item, index) => ({
-      id:
-        item.kind === "message"
-          ? item.id.endsWith("-thinking")
-            ? `${identities.current.get(item.message.id) ?? item.message.id}-thinking`
-            : (identities.current.get(item.message.id) ?? item.id)
-          : item.id,
-      kind: item.kind === "message" ? ("message" as const) : ("tool" as const),
-      title:
-        item.kind === "message"
-          ? zh
-            ? "思考与消息"
-            : "Reasoning and message"
-          : zh
-            ? "工具执行"
-            : "Tool execution",
-      embedded: true,
-      content:
-        item.kind === "message" ? (
-          <VirtualTurn
-            initialVisible={index >= segment.length - 3}
-            pinned={
-              item.message.id === live?.id || pendingIds.has(item.message.id)
-            }
-          >
-            <MessageView
-              message={item.message}
-              reasoningOpen={detail || item.message.activityOrder !== undefined}
-              summaryMetrics={
-                item === firstSummary && !running ? metrics : undefined
+    segment.map((item, index) => {
+      const matchingTool =
+        item.kind === "tools" && findMatch?.toolCallId &&
+        item.calls.some((call) => call.id === findMatch.toolCallId)
+          ? findMatch
+          : undefined;
+      return {
+        id:
+          item.kind === "message"
+            ? item.id.endsWith("-thinking")
+              ? `${identities.current.get(item.message.id) ?? item.message.id}-thinking`
+              : (identities.current.get(item.message.id) ?? item.id)
+            : item.id,
+        kind: item.kind === "message" ? ("message" as const) : ("tool" as const),
+        title:
+          item.kind === "message"
+            ? zh
+              ? "思考与消息"
+              : "Reasoning and message"
+            : zh
+              ? "工具执行"
+              : "Tool execution",
+        embedded: true,
+        content:
+          item.kind === "message" ? (
+            <VirtualTurn
+              initialVisible={index >= segment.length - 3}
+              pinned={
+                item.message.id === live?.id || pendingIds.has(item.message.id) ||
+                (findMatch?.part === "progress" && item.message.id === findMatch.messageId)
               }
-              live={
-                pendingIds.has(item.message.id) ||
-                (item.message.id === live?.id &&
-                  running &&
-                  !live?.toolCalls?.length &&
-                  (!item.message.thinking || !live?.content))
-              }
-              intermediate
-            />
-          </VirtualTurn>
-        ) : (
-          <VirtualTurn
-            estimate={64}
-            initialVisible={index >= segment.length - 3}
-            pinned={running && item.calls.some((call) => !results.has(call.id))}
-          >
-            <ProcessToolGroup
-              item={item}
-              results={results}
-              running={running}
-              zh={zh}
-              definitions={definitions}
-            />
-          </VirtualTurn>
-        ),
-    }));
+            >
+              <MessageView
+                message={item.message}
+                reasoningOpen={detail || item.message.activityOrder !== undefined}
+                summaryMetrics={
+                  item === firstSummary && !running ? metrics : undefined
+                }
+                live={
+                  pendingIds.has(item.message.id) ||
+                  (item.message.id === live?.id &&
+                    running &&
+                    !live?.toolCalls?.length &&
+                    (!item.message.thinking || !live?.content))
+                }
+                intermediate
+              />
+            </VirtualTurn>
+          ) : (
+            <VirtualTurn
+              estimate={64}
+              initialVisible={index >= segment.length - 3}
+              pinned={!!matchingTool || (running && item.calls.some((call) => !results.has(call.id)))}
+            >
+              <ProcessToolGroup
+                item={item}
+                results={results}
+                running={running}
+                zh={zh}
+                definitions={definitions}
+                findMatch={matchingTool}
+              />
+            </VirtualTurn>
+          ),
+      };
+    });
   return (
     <div className="process-turn">
       {source && !sourceIsFinal && (
@@ -507,6 +528,7 @@ const ProcessTurn = memo(function ProcessTurn({
         stopped ||
         steps.some((message) => message.delegationReport)) && (
         <ProcessActivity
+          findMatch={findMatch}
           label={elapsed}
           status={running ? "running" : stopped ? "denied" : "complete"}
           collapseOnComplete={!detail}

@@ -6,6 +6,8 @@ import {
 import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
 import type { ProcessItem } from "./processProjection";
 import { usePluginUi } from "@yomni/ui-runtime";
+import { useEffect, useState } from "react";
+import type { ConversationFindMatch } from "./conversation-find-documents";
 
 export function ProcessActivity({
   items,
@@ -14,6 +16,7 @@ export function ProcessActivity({
   running,
   definitions,
   children,
+  findMatch,
   ...props
 }: Omit<AgentActivityProps, "items"> & {
   items: readonly ProcessItem[];
@@ -21,8 +24,13 @@ export function ProcessActivity({
   results: ReadonlyMap<string, ChatMessage>;
   running: boolean;
   definitions?: readonly ToolDefinition[] | undefined;
+  findMatch?: ConversationFindMatch | undefined;
 }) {
   const { tools } = usePluginUi();
+  const [revealed, setRevealed] = useState<boolean>();
+  useEffect(() => {
+    if (findMatch) setRevealed(true);
+  }, [findMatch]);
   const awaitingInput =
     running &&
     items.some(
@@ -46,6 +54,7 @@ export function ProcessActivity({
       key={awaitingInput ? "awaiting-input" : "activity"}
       {...props}
       {...interactionProps}
+      {...(revealed === undefined ? {} : { open: revealed, onOpenChange: setRevealed })}
       items={renderItems(items)}
     >
       {children}

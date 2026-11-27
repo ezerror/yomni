@@ -44,6 +44,8 @@ export function ConversationFindBar({
   const active = result?.matches[result.index];
   const messageId = active?.messageId;
   const occurrence = active?.occurrence;
+  const part = active?.part;
+  const toolCallId = active?.toolCallId;
   const worker = useRef<Worker | undefined>(undefined);
   const requestId = useRef(0);
   const documents = useMemo(
@@ -64,10 +66,16 @@ export function ConversationFindBar({
   useEffect(() => {
     onMatch(
       messageId && occurrence !== undefined
-        ? { messageId, occurrence, matchText: term }
+        ? {
+            messageId,
+            occurrence,
+            matchText: term,
+            ...(part ? { part } : {}),
+            ...(toolCallId ? { toolCallId } : {}),
+          }
         : undefined,
     );
-  }, [jump, messageId, occurrence, onMatch, term]);
+  }, [jump, messageId, occurrence, onMatch, part, term, toolCallId]);
 
   useEffect(() => {
     if (!term || composing) return;
@@ -83,7 +91,10 @@ export function ConversationFindBar({
             const old = previous?.term === term ? previous.matches[previous.index] : undefined;
             const index = old
               ? data.matches.findIndex((match) =>
-                  match.messageId === old.messageId && match.occurrence === old.occurrence,
+                  match.messageId === old.messageId &&
+                  match.occurrence === old.occurrence &&
+                  match.part === old.part &&
+                  match.toolCallId === old.toolCallId,
                 )
               : 0;
             return { term, matches: data.matches, index: Math.max(0, index) };

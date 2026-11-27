@@ -7,11 +7,13 @@ export function VirtualTurn({
   pinned,
   initialVisible,
   estimate = 160,
+  toolCallId,
 }: {
   children: ReactNode;
   pinned: boolean;
   initialVisible: boolean;
   estimate?: number;
+  toolCallId?: string;
 }) {
   const node = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(initialVisible);
@@ -49,6 +51,7 @@ export function VirtualTurn({
       ref={node}
       className="virtual-turn-body"
       data-rendered={rendered}
+      data-tool-call-id={toolCallId}
       style={rendered ? undefined : { height: height.current }}
       onPointerDownCapture={() => setInteracted(true)}
       onFocusCapture={() => setInteracted(true)}

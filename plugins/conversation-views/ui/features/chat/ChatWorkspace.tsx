@@ -2812,6 +2812,7 @@ export function ChatWorkspace({
                         : undefined)
                     }
                     readingMessageId={activeFindMatch?.messageId ?? readingPosition?.messageId}
+                    activityFindMatch={activeFindMatch?.part ? activeFindMatch : undefined}
                     runMetrics={
                       scopedDetail && !scopedDetail.latest
                         ? undefined

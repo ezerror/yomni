@@ -41,15 +41,21 @@ export class ConversationFindIndex {
     if (!pattern) return [];
     const next = new Map<string, { source: string; text: string; markdown: boolean }>();
     const matches: ConversationFindMatch[] = [];
-    for (const { id, text, markdown } of documents) {
-      const previous = this.documents.get(id);
+    for (const { id, text, markdown, part, toolCallId } of documents) {
+      const key = JSON.stringify([id, part, toolCallId]);
+      const previous = this.documents.get(key);
       const entry = previous?.source === text && previous.markdown === markdown
         ? previous
         : { source: text, text: markdown ? markdownText(text) : text, markdown };
-      next.set(id, entry);
+      next.set(key, entry);
       let occurrence = 0;
       for (const _match of entry.text.matchAll(pattern)) {
-        matches.push({ messageId: id, occurrence });
+        matches.push({
+          messageId: id,
+          occurrence,
+          ...(part ? { part } : {}),
+          ...(toolCallId ? { toolCallId } : {}),
+        });
         occurrence++;
       }
     }

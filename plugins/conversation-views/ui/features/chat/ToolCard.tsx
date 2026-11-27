@@ -15,7 +15,7 @@ import {
 } from "./toolPresentation";
 import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
-import { displayCodexCommand } from "./commandDisplay";
+import { codexCommandDetails } from "./commandDisplay";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
 
 function codexFileChanges(input: unknown): AgentFileChangeData[] {
@@ -70,26 +70,11 @@ export function ToolCard({
   renderResult?: (fallback: React.ReactNode) => React.ReactNode;
 }) {
   const presentation = definition?.presentation;
-  const nativeCommand = call.name === "cli.commandExecution";
+  const nativeCommand = codexCommandDetails(call, message);
   const nativeFiles = call.name === "cli.fileChange" ? codexFileChanges(call.input) : [];
-  const commandInput = nativeCommand
-    ? (call.input as
-        | { command?: unknown; displayCommand?: unknown; cwd?: unknown }
-        | undefined)
-    : undefined;
-  const command =
-    typeof commandInput?.command === "string"
-      ? displayCodexCommand(
-          commandInput.command,
-          typeof commandInput.displayCommand === "string"
-            ? commandInput.displayCommand
-            : undefined,
-        )
-      : undefined;
+  const command = nativeCommand?.command;
   const kind = nativeCommand ? "terminal" : presentation?.kind;
-  const output = nativeCommand
-    ? (message?.content ?? call.outputPreview)
-    : parsedResult(message);
+  const output = nativeCommand ? nativeCommand.output : parsedResult(message);
   const metric = toolMetric(output, presentation, zh);
   const status =
     state === "running"
@@ -129,10 +114,7 @@ export function ToolCard({
     toolTarget(call, message, presentation);
   const consoleOutput = nativeCommand
     ? {
-        command,
-        cwd:
-          typeof commandInput?.cwd === "string" ? commandInput.cwd : undefined,
-        output,
+        ...nativeCommand,
         status: state === "done" ? undefined : status,
       }
     : undefined;
