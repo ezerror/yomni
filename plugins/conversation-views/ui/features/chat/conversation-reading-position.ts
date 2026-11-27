@@ -40,22 +40,34 @@ export function restoreConversationReadingPosition(
   viewport: HTMLElement,
   position: ReadingPosition,
 ): (() => void) | undefined {
-  function restore() {
-    const message = viewport.querySelector<HTMLElement>(
-      `[data-message-id="${CSS.escape(position.messageId)}"]`,
-    );
+  return visitTranscriptTarget(
+    viewport,
+    `[data-message-id="${CSS.escape(position.messageId)}"]`,
+    (message) => {
+      viewport.scrollTop +=
+        message.getBoundingClientRect().top -
+        viewport.getBoundingClientRect().top -
+        position.offset;
+    },
+  );
+}
+
+export function visitTranscriptTarget(
+  viewport: HTMLElement,
+  selector: string,
+  visit: (message: HTMLElement) => void,
+): (() => void) | undefined {
+  function visitIfReady() {
+    const message = viewport.querySelector<HTMLElement>(selector);
     if (!message) return false;
-    viewport.scrollTop +=
-      message.getBoundingClientRect().top -
-      viewport.getBoundingClientRect().top -
-      position.offset;
+    visit(message);
     return true;
   }
-  if (restore()) return;
+  if (visitIfReady()) return;
 
-  // The recorded turn can be waiting for the transcript's lazy renderer.
+  // The target turn can be waiting for the transcript's lazy renderer.
   const observer = new MutationObserver(() => {
-    if (restore()) stop();
+    if (visitIfReady()) stop();
   });
   function stop() {
     observer.disconnect();

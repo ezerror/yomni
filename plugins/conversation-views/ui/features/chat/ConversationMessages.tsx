@@ -109,14 +109,11 @@ export const ConversationMessages = memo(function ConversationMessages({
       {turns.map((turn, index) => (
         <section className="conversation-turn" key={turn.id}>
           {turn.user && (
-            <div
-              {...(turn.user.id === sourceMessageId
-                ? { "data-source-target": true, tabIndex: -1 }
-                : {})}
-            >
+            <div>
               <MessageView
                 canEdit={index === turns.length - 1 && !running}
                 message={turn.user}
+                sourceTarget={turn.user.id === sourceMessageId}
                 onQuote={onQuote}
                 bookmarks={bookmarks}
                 deletion={deletion}
@@ -135,23 +132,6 @@ export const ConversationMessages = memo(function ConversationMessages({
                 ◎ {isChinese(i18n.language) ? "设为目标" : "Set as goal"}
               </div>
             )}
-          {turn.steps
-            .filter((message) => message.id === sourceMessageId)
-            .map((message) => (
-              <aside
-                key={message.id}
-                data-source-target
-                tabIndex={-1}
-                aria-label="Source message"
-              >
-                <strong>Source · {message.role}</strong>
-                <pre
-                  style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
-                >
-                  {message.content}
-                </pre>
-              </aside>
-            ))}
           <VirtualTurn
             initialVisible={index >= turns.length - 4}
             pinned={
@@ -174,6 +154,11 @@ export const ConversationMessages = memo(function ConversationMessages({
               runMetrics={index === turns.length - 1 ? runMetrics : undefined}
               stopped={index === turns.length - 1 && stoppedByHost}
               steps={turn.steps}
+              source={
+                sourceMessageId
+                  ? turn.steps.find((message) => message.id === sourceMessageId)
+                  : undefined
+              }
               live={index === turns.length - 1 ? live : undefined}
               liveActivity={
                 index === turns.length - 1 ? liveActivity : undefined
@@ -310,6 +295,7 @@ const ProcessTurn = memo(function ProcessTurn({
   bookmarks,
   onQuote,
   steps,
+  source,
   live,
   liveActivity,
   running,
@@ -332,6 +318,7 @@ const ProcessTurn = memo(function ProcessTurn({
   stopped?: boolean;
   runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   steps: readonly ChatMessage[];
+  source?: ChatMessage | undefined;
   live?: ChatMessage | undefined;
   liveActivity?: readonly ChatMessage[] | undefined;
   running: boolean;
@@ -398,6 +385,11 @@ const ProcessTurn = memo(function ProcessTurn({
     () => (final ? { ...final, thinking: "" } : undefined),
     [final],
   );
+  const sourceIsFinal =
+    !!source &&
+    source.id === finalView?.id &&
+    !!finalView.content &&
+    !finalView.delegationReport;
   const liveFinalView = useMemo(
     () => (live ? { ...live, thinking: "" } : undefined),
     [live],
@@ -490,6 +482,19 @@ const ProcessTurn = memo(function ProcessTurn({
     }));
   return (
     <div className="process-turn">
+      {source && !sourceIsFinal && (
+        <aside
+          data-source-target
+          data-message-id={source.id}
+          tabIndex={-1}
+          aria-label={zh ? "来源消息" : "Source message"}
+        >
+          <strong>{zh ? "来源消息" : "Source message"}</strong>
+          <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            {source.content}
+          </pre>
+        </aside>
+      )}
       {identity &&
         (running || steps.some((step) => step.role === "assistant")) && (
           <AgentIdentity
@@ -549,6 +554,7 @@ const ProcessTurn = memo(function ProcessTurn({
       {final?.content && finalView && (
         <MessageView
           message={finalView}
+          sourceTarget={sourceIsFinal}
           onQuote={onQuote}
           bookmarks={bookmarks}
           deletion={deletion}

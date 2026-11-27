@@ -6,7 +6,7 @@ import type {
 export type ConversationSearchResult = Pick<
   ConversationWorkflowSummary,
   "id" | "projectId" | "title" | "updatedAt"
-> & { readonly matchedContent?: string };
+> & { readonly matchedContent?: string; readonly matchedMessageId?: string };
 import type { HistorySearchPage as HistoryIndexPage } from "@yomni/contracts/history-search";
 
 const LIMIT = 12;
@@ -89,6 +89,7 @@ export async function searchConversations(
             title: item.title,
             updatedAt: item.updatedAt,
             matchedContent: excerpt(message.content, position, term.length),
+            matchedMessageId: message.id,
           });
         }
         break;
@@ -117,6 +118,7 @@ export async function searchConversations(
           title: item.title,
           updatedAt: item.updatedAt,
           matchedContent: excerpt(message.content, position, term.length),
+          matchedMessageId: message.id,
         });
       }
       if (page.nextOffset === null || matches.size >= LIMIT) break;

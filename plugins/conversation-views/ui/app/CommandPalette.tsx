@@ -1,6 +1,5 @@
 import { scopedCommands } from "@yomni/plugin-sdk/application-clients";
 import type { ConversationSearchResult } from "./conversation-search";
-import type { ConversationWorkflowSummary as ConversationSummary } from "@yomni/contracts/conversation-workflow";
 import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
 import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import {
@@ -52,7 +51,7 @@ export function CommandPalette({
   commands: readonly HostCommand[];
   workbenches: readonly PluginUiDescriptor[];
   onWorkbench: (id: string) => void;
-  onConversation: (item: ConversationSummary) => void;
+  onConversation: (item: ConversationSearchResult) => void;
 }): React.JSX.Element {
   const { i18n } = useTranslation("core");
   const descriptors = useUiSlotDirectory("yomni.app-conversations.panels");

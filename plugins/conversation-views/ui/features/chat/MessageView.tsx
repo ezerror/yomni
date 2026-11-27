@@ -41,6 +41,7 @@ export const MessageView = memo(function MessageView({
   canEdit = false,
   live = false,
   intermediate = false,
+  sourceTarget = false,
   reasoningOpen,
   summaryMetrics,
   onQuote,
@@ -53,6 +54,7 @@ export const MessageView = memo(function MessageView({
   readonly canEdit?: boolean;
   readonly live?: boolean;
   readonly intermediate?: boolean;
+  readonly sourceTarget?: boolean;
   readonly reasoningOpen?: boolean | undefined;
   readonly summaryMetrics?: ChatMessage["metrics"];
   readonly bookmarks?: MessageBookmarks | undefined;
@@ -111,6 +113,7 @@ export const MessageView = memo(function MessageView({
       data-message-id={message.id}
       data-message-role={message.role}
       data-message-phase={message.phase}
+      data-source-target={sourceTarget || undefined}
       tabIndex={-1}
       className={`message-row ${message.role}${message.toolCalls?.length ? " tool-turn" : ""}${editing ? " is-editing" : ""}`}
     >

@@ -44,6 +44,7 @@ import {
   conversationReadingPosition,
   rememberConversationReadingPosition,
   restoreConversationReadingPosition,
+  visitTranscriptTarget,
 } from "./conversation-reading-position";
 import {
   ActionBarLayoutProvider,
@@ -1243,16 +1244,27 @@ export function ChatWorkspace({
     return () => observer.disconnect();
   }, [conversation?.id, scrollToPending, running]);
   useEffect(() => {
-    if (!sourceTarget || sourceTarget.sessionId !== conversation?.id) return;
-    const target = messagesRef.current?.querySelector<HTMLElement>(
-      "[data-source-target]",
-    );
-    if (!target) return;
+    const viewport = messagesRef.current;
+    if (
+      !viewport ||
+      !sourceTarget ||
+      sourceTarget.sessionId !== conversation?.id
+    )
+      return;
     readingHistory.current = true;
     stickToBottom.current = false;
-    target.scrollIntoView({ block: "center" });
-    target.focus({ preventScroll: true });
-  }, [sourceTarget, conversation?.id]);
+    return visitTranscriptTarget(
+      viewport,
+      `[data-source-target][data-message-id="${CSS.escape(sourceTarget.messageId)}"]`,
+      (target) => {
+        const rect = target.getBoundingClientRect();
+        const offset = Math.max(16, (viewport.clientHeight - rect.height) / 2);
+        viewport.scrollTop +=
+          rect.top - viewport.getBoundingClientRect().top - offset;
+        target.focus({ preventScroll: true });
+      },
+    );
+  }, [sourceTarget, conversation?.id, conversationPending, selectionGeneration]);
 
   useEffect(() => {
     if (!attentionTarget || attentionTarget.sessionId !== conversation?.id)

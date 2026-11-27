@@ -1659,7 +1659,9 @@ function ProjectApp({
           projectLabels={Object.fromEntries(
             projectItems.map((item) => [item.id, item.name]),
           )}
-          onConversation={onOpenConversation}
+          onConversation={(item) =>
+            void onOpenConversation(item, undefined, item.matchedMessageId)
+          }
           projectId={projectId}
           sessionId={conversations.active?.id ?? ""}
           workbenches={workbenches}
