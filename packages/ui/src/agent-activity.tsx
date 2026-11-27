@@ -27,6 +27,7 @@ export interface AgentActivityItem {
 export interface AgentActivityProps {
   label: string;
   status: AgentActivityStatus;
+  failedToolCount?: number;
   children?: ReactNode;
   items?: readonly AgentActivityItem[];
   variant?: ExecutionStyle;
@@ -37,7 +38,7 @@ export interface AgentActivityProps {
   maxHeight?: number;
   className?: string;
 }
-export function AgentActivity({ label, status, children, items, variant, defaultOpen, open: controlledOpen, onOpenChange, collapseOnComplete, maxHeight = 280, className }: AgentActivityProps) {
+export function AgentActivity({ label, status, failedToolCount = 0, children, items, variant, defaultOpen, open: controlledOpen, onOpenChange, collapseOnComplete, maxHeight = 280, className }: AgentActivityProps) {
   const style = useExecutionStyle(variant);
   const bounded = useUi().appearance.executionOverflow === "scroll";
   const { reduced, speed } = useUiMotion();
@@ -89,13 +90,24 @@ export function AgentActivity({ label, status, children, items, variant, default
   }}>
     <button type="button" className="yomni-agent-activity-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => { if (!waiting) setOpen(!expanded); }} aria-disabled={waiting}>
       {live ? <LoaderCircle className="yomni-agent-spin" size={15} /> : status === "complete" ? <Check size={15} /> : status === "waiting" ? <Clock3 size={15} /> : <AlertCircle size={15} />}
-      <span>{label}</span><ChevronDown size={14} className={expanded ? "" : "yomni-agent-collapsed"} />
+      <span>{label}</span>
+      {!expanded && <AgentToolFailureCount count={failedToolCount} />}
+      <ChevronDown size={14} className={expanded ? "" : "yomni-agent-collapsed"} />
     </button>
     <AgentDisclosure open={expanded} id={id}><div ref={viewport} className="yomni-agent-activity-viewport yomni-scroll-area" data-capped={capped || undefined} data-overflow={bounded && !waiting ? "scroll" : "expanded"} style={{ maxHeight: !bounded || waiting ? undefined : maxHeight }} onWheel={event => { if (event.deltaY < 0) { scrollMotion.current?.stop(); scrollMotion.current = null; follow.current = false; } }} onScroll={() => { const node = viewport.current; if (node && !scrollMotion.current) follow.current = node.scrollHeight - node.clientHeight - node.scrollTop < 24; }}>
       <div ref={content} className="yomni-agent-activity-body">{items && <div role="list" className="yomni-agent-activity-items"><AnimatePresence initial={false}>{items.map(item => <AgentActivityRow key={item.id} item={item} />)}</AnimatePresence></div>}{children}</div>
     </div></AgentDisclosure>
   </section></ActivityInteractionContext.Provider></ExecutionStyleContext.Provider>;
 }
+/** Keep a failed-call count in the disclosure's existing accessible label. */
+export function AgentToolFailureCount({ count }: { count: number }) {
+  const { locale } = useUi();
+  if (count < 1) return null;
+  return <span className="yomni-agent-tool-failure-count">
+    {locale === "en" ? `${count} ${count === 1 ? "tool" : "tools"} failed` : `${count} 个工具失败`}
+  </span>;
+}
+
 export function AgentActivityRow({ item }: { item: AgentActivityItem }) {
   const { reduced, duration } = useUiMotion();
   const Icon = item.kind === "reasoning" ? Brain : item.kind === "search" ? Search : item.kind === "message" ? MessageSquare : item.kind === "approval" ? ShieldCheck : Wrench;

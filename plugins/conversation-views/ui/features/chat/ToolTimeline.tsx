@@ -2,6 +2,7 @@ import { delegationResultId } from "./delegation-result";
 import { VirtualTurn } from "./VirtualTurn";
 import { ChevronRight } from "@yomni/ui/icons";
 import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
+import { AgentToolFailureCount } from "@yomni/ui/agent-activity";
 import { ToolExecutionSource } from "@yomni/ui/tool-execution";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
@@ -11,7 +12,7 @@ import type {
   ToolDefinition,
   ToolInputPreview,
 } from "@yomni/contracts";
-import { toolResult } from "./toolPresentation";
+import { countFailedTools, processToolState } from "./process-tool-state";
 import "./tools.css";
 import "./tool-cards.css";
 import { ToolPresentationSlot } from "@yomni/ui-runtime";
@@ -96,7 +97,6 @@ export function ToolTimeline({
     <>
       {calls.map((call, index) => {
         const message = results?.get(call.id);
-        const result = toolResult(message);
         const definition = (definitions ?? tools).find(
           (tool) => tool.id === call.name.replace(/-/g, "_"),
         );
@@ -112,13 +112,7 @@ export function ToolTimeline({
           call.name,
           i18n.language.startsWith("zh"),
         );
-        const state = message
-          ? result.failed
-            ? "failed"
-            : "done"
-          : running
-            ? "running"
-            : "interrupted";
+        const state = processToolState(call, message, running);
         const open =
           manual.current.get(call.id) ??
           (expanded.has(call.id) ||
@@ -151,7 +145,7 @@ export function ToolTimeline({
         if (
           childId &&
           definition?.requiredPermissions.includes("yomni.runs.delegate") &&
-          !result.failed
+          state !== "failed"
         )
           return (
             <VirtualTurn
@@ -223,6 +217,9 @@ export function ToolTimeline({
         }}
       >
         {t("tools.count", { count: calls.length })}
+        {!visibleGroup && (
+          <AgentToolFailureCount count={countFailedTools(calls, results)} />
+        )}
         <ChevronRight size={12} />
       </summary>
       <AgentDisclosure open={visibleGroup}>

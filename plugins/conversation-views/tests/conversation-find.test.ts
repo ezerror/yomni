@@ -110,7 +110,13 @@ it("indexes displayed CLI commands and outputs as distinct targets", () => {
         { id: "claude", name: "cli.Bash", input: { command: "cat CHECK_SCRIPT_BASH" } },
       ],
     },
-    { id: "one", role: "tool", toolCallId: "native", content: "TEST\r\n" },
+    {
+      id: "one",
+      role: "tool",
+      toolCallId: "native",
+      content: '{"error":"TEST"}\r\n',
+      outcome: "completed",
+    },
     { id: "two", role: "tool", toolCallId: "plugin", content: "TEST\r\n" },
     {
       id: "three",

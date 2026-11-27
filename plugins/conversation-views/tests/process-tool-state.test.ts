@@ -1,0 +1,48 @@
+import { expect, it } from "vitest";
+import type { ChatMessage, ToolCall } from "@yomni/contracts";
+import { countFailedTools, processToolState } from "../ui/features/chat/process-tool-state";
+
+const call = (id: string, name = "cli.commandExecution"): ToolCall => ({
+  id,
+  name,
+  input: {},
+});
+
+const result = (
+  toolCallId: string,
+  content: string,
+  outcome?: ChatMessage["outcome"],
+): ChatMessage => ({
+  id: toolCallId + "-result",
+  role: "tool",
+  toolCallId,
+  createdAt: "",
+  content,
+  ...(outcome ? { outcome } : {}),
+});
+
+it("counts distinct failed calls and matches the states of their rows", () => {
+  const nativeFailure = call("native-failure");
+  const stdout = call("stdout");
+  const stopped = call("stopped");
+  const waiting = call("waiting");
+  const legacyError = call("legacy-error", "filesystem_create");
+  const terminalStopped = call("terminal-stopped", "terminal_execute");
+  const terminalError = call("terminal-error", "terminal_execute");
+  const calls = [nativeFailure, nativeFailure, stdout, stopped, waiting, legacyError, terminalStopped, terminalError];
+  const results = new Map([
+    [nativeFailure.id, result(nativeFailure.id, "error text", "failed")],
+    [stdout.id, result(stdout.id, '{"error":"ordinary stdout"}', "completed")],
+    [stopped.id, result(stopped.id, '{"error":"cancelled"}', "cancelled")],
+    [legacyError.id, result(legacyError.id, '{"error":"access denied"}')],
+    [terminalStopped.id, result(terminalStopped.id, '{"status":"cancelled"}', "completed")],
+    [terminalError.id, result(terminalError.id, '{"status":"completed","exitCode":7}', "completed")],
+  ]);
+
+  expect(countFailedTools(calls, results)).toBe(3);
+  expect(calls.map((tool) => processToolState(tool, results.get(tool.id), true))).toEqual([
+    "failed", "failed", "done", "interrupted", "running", "failed", "interrupted", "failed",
+  ]);
+  expect(countFailedTools([stdout, stopped, waiting], results)).toBe(0);
+  expect(processToolState(waiting, undefined)).toBe("interrupted");
+});

@@ -31,6 +31,28 @@ import { lineDiff } from "./line-diff.js";
 
 export type ToolExecutionState =
   "pending" | "running" | "done" | "failed" | "interrupted";
+
+export function resolveToolExecutionState<State extends ToolExecutionState>(
+  name: string,
+  state: State,
+  output: unknown,
+): State | "failed" | "interrupted" {
+  if (
+    name !== "terminal_execute" ||
+    state !== "done" ||
+    !output ||
+    typeof output !== "object"
+  )
+    return state;
+  const execution = output as Record<string, unknown>;
+  if (execution.status === "cancelled") return "interrupted";
+  if (
+    ["timed_out", "output_limit", "failed"].includes(String(execution.status)) ||
+    (typeof execution.exitCode === "number" && execution.exitCode !== 0)
+  )
+    return "failed";
+  return state;
+}
 const ToolHeaderActions = createContext<HTMLDivElement | null>(null);
 export function useToolHeaderActions() {
   return useContext(ToolHeaderActions);
@@ -165,22 +187,7 @@ export function ToolExecution({
   awaitingInput = false,
 }: ToolExecutionProps) {
   const source = useContext(ToolSource);
-  if (
-    name === "terminal_execute" &&
-    state === "done" &&
-    output &&
-    typeof output === "object"
-  ) {
-    const execution = output as Record<string, unknown>;
-    if (execution.status === "cancelled") state = "interrupted";
-    else if (
-      ["timed_out", "output_limit", "failed"].includes(
-        String(execution.status),
-      ) ||
-      (typeof execution.exitCode === "number" && execution.exitCode !== 0)
-    )
-      state = "failed";
-  }
+  state = resolveToolExecutionState(name, state, output);
   const terminalArgs =
     input && typeof input === "object"
       ? (input as Record<string, unknown>)

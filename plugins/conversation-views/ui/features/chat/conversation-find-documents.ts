@@ -83,7 +83,7 @@ export function conversationFindDocuments(
         const details = nativeCommandDetails(call, result);
         if (!details) continue;
         const parts: [FindPart, string | undefined][] = [
-          ["directory", toolResult(result).failed ? undefined : details.cwd],
+          ["directory", result.outcome === "failed" ? undefined : details.cwd],
           ["command", details.command],
           ["output", details.output],
         ];

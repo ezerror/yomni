@@ -6,8 +6,9 @@ import {
 import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
 import type { ProcessItem } from "./processProjection";
 import { usePluginUi } from "@yomni/ui-runtime";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ConversationFindMatch } from "./conversation-find-documents";
+import { countFailedTools } from "./process-tool-state";
 
 export function ProcessActivity({
   items,
@@ -18,7 +19,7 @@ export function ProcessActivity({
   children,
   findMatch,
   ...props
-}: Omit<AgentActivityProps, "items"> & {
+}: Omit<AgentActivityProps, "items" | "failedToolCount"> & {
   items: readonly ProcessItem[];
   renderItems: (items: readonly ProcessItem[]) => AgentActivityItem[];
   results: ReadonlyMap<string, ChatMessage>;
@@ -31,6 +32,13 @@ export function ProcessActivity({
   useEffect(() => {
     if (findMatch) setRevealed(true);
   }, [findMatch]);
+  const failedToolCount = useMemo(
+    () => countFailedTools(
+      items.flatMap((item) => item.kind === "tools" ? item.calls : []),
+      results,
+    ),
+    [items, results],
+  );
   const awaitingInput =
     running &&
     items.some(
@@ -55,6 +63,7 @@ export function ProcessActivity({
       {...props}
       {...interactionProps}
       {...(revealed === undefined ? {} : { open: revealed, onOpenChange: setRevealed })}
+      failedToolCount={failedToolCount}
       items={renderItems(items)}
     >
       {children}
