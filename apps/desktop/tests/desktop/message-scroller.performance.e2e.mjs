@@ -228,7 +228,7 @@ try {
     await expect
       .poll(() => viewport.evaluate((view) => view.scrollTop))
       .toBeLessThan(32);
-    await page.getByRole("button", { name: "回到底部" }).click();
+    await page.getByRole("button", { name: "回到最新" }).click();
     await expect
       .poll(() =>
         viewport.evaluate(

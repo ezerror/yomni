@@ -53,16 +53,25 @@ function previewText(row: HTMLElement, limit: number): string {
 function visibleAnchor(view: HTMLElement, body: HTMLElement, top: number): HTMLElement | undefined {
   const bounds = view.getBoundingClientRect();
   const x = bounds.left + bounds.width / 2;
-  let fallback: HTMLElement | undefined;
-  for (const offset of [Math.min(24, bounds.height / 4), bounds.height / 3, bounds.height * 2 / 3]) {
+  let clippedBlock: HTMLElement | undefined;
+  let clippedRow: HTMLElement | undefined;
+  // Prefer a block whose start is visible. Wrapping a preceding, clipped
+  // paragraph can otherwise push the next visible message out of view.
+  for (const offset of [Math.min(24, bounds.height / 4), bounds.height / 3, bounds.height * 2 / 3, Math.max(0, bounds.height - 8)]) {
+    let first: HTMLElement | undefined;
+    let firstTop = Infinity;
     for (const node of document.elementsFromPoint(x, top + offset)) {
       const anchor = node.closest<HTMLElement>(anchorSelector);
       if (!anchor || !body.contains(anchor)) continue;
-      if (!anchor.matches(rowSelector)) return anchor;
-      fallback ??= anchor;
+      const anchorTop = anchor.getBoundingClientRect().top;
+      if (anchorTop >= top - 0.5) {
+        if (anchorTop < firstTop) { first = anchor; firstTop = anchorTop; }
+      } else if (anchor.matches(rowSelector)) clippedRow ??= anchor;
+      else clippedBlock ??= anchor;
     }
+    if (first) return first;
   }
-  return fallback;
+  return clippedBlock ?? clippedRow;
 }
 export const MESSAGE_SCROLLER_RAIL_LIMIT = 64;
 
@@ -166,7 +175,7 @@ export function MessageScroller({ children, navigation, navigationActions, follo
       const widthChanged = view.clientWidth !== previousWidth;
       previousWidth = view.clientWidth;
       const anchor = readingAnchor.current;
-      if (widthChanged && (!following.current || !busy) && anchor && body.contains(anchor.target)) {
+      if (widthChanged && (!followOutput || !following.current) && anchor && body.contains(anchor.target)) {
         view.scrollTop += anchor.target.getBoundingClientRect().top - view.getBoundingClientRect().top - anchor.offset;
       } else if (followOutput && following.current && !scrolling.current) view.scrollTop = view.scrollHeight;
       measure();

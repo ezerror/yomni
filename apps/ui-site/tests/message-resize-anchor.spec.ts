@@ -24,4 +24,10 @@ test("width changes preserve the visible reading anchor", async ({ page }) => {
     await expect.poll(() => view.evaluate((el, offset) => Math.abs(el.querySelector("[data-resize-anchor]")!.getBoundingClientRect().top - el.getBoundingClientRect().top - offset), anchor)).toBeLessThan(1);
     await expect(view).toHaveCSS("height", "420px");
   }
+
+  await root.getByRole("button", { name: /^(回到最新|Jump to latest)$/ }).click();
+  const bottomDistance = () => view.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight);
+  await expect.poll(bottomDistance).toBeLessThan(2);
+  await root.evaluate(el => { (el as HTMLElement).style.width = "340px"; });
+  await expect.poll(bottomDistance).toBeLessThan(2);
 });
