@@ -1881,6 +1881,11 @@ function ProjectApp({
                     : newDraft
                 }
                 projectId={projectId}
+                onPrepareEnvironmentSession={
+                  !customMode
+                    ? conversations.prepareEnvironmentSession
+                    : undefined
+                }
                 projectSelector={
                   presentation.showProjectSelector === false
                     ? undefined

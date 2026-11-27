@@ -192,16 +192,44 @@ try {
   await capture("knowledge-environment-light");
 
   let requestStarted = false;
+  let firstLookupResult;
+  const firstPrompt = "Check the first-turn knowledge scope";
   const release = Promise.withResolvers();
   const modelServer = createServer(async (request, response) => {
     if (request.method === "GET") {
       response.end(JSON.stringify({ data: [{ id: "fixture" }] }));
       return;
     }
-    for await (const _chunk of request) {
-      // Keep the real turn active after receiving the full request.
-    }
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     response.writeHead(200, { "Content-Type": "text/event-stream" });
+    if (JSON.stringify(body.messages).includes(firstPrompt)) {
+      const toolResult = body.messages.find(
+        (message) => message.role === "tool",
+      );
+      if (toolResult) firstLookupResult = toolResult.content;
+      const delta = toolResult
+        ? { content: "First-turn lookup finished" }
+        : {
+            tool_calls: [
+              {
+                index: 0,
+                id: "environment-knowledge-first-turn",
+                type: "function",
+                function: {
+                  name: "knowledge_search",
+                  arguments: JSON.stringify({ query: "fixture" }),
+                },
+              },
+            ],
+          };
+      response.write(
+        `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: toolResult ? "stop" : "tool_calls" }] })}\n\n`,
+      );
+      response.end("data: [DONE]\n\n");
+      return;
+    }
     response.write(
       'data: {"choices":[{"index":0,"delta":{"content":"Environment run fixture"},"finish_reason":null}]}\n\n',
     );
@@ -247,6 +275,72 @@ try {
     release.resolve();
     await expect(chooser).toContainText("当前项目全部知识库");
     await capture("environment-restored-after-run");
+
+    const catalogIds = async () =>
+      (await call("workflowQuery", "catalog", { args: [] }))
+        .map((item) => item.id)
+        .sort();
+    const savedIds = await catalogIds();
+    await page.locator(".app-sidebar-new").click();
+    await expect(chooser).toContainText("全部知识库");
+    await chooser.click();
+    const noLibraries = page.getByRole("menuitem", {
+      name: "不使用知识库",
+      exact: true,
+    });
+    await noLibraries.click();
+    await expect(chooser).toContainText("不使用知识库");
+
+    const otherProjectPath = join(artifacts, "other-project");
+    await mkdir(otherProjectPath);
+    await call("projectOperations", "importDirectory", {
+      path: otherProjectPath,
+      displayName: "Other environment fixture",
+    });
+    const projectTrigger = bar.locator(".composer-project-trigger");
+    await expect(projectTrigger).toBeVisible();
+    if (
+      !(await projectTrigger.textContent()).includes(
+        "Other environment fixture",
+      )
+    ) {
+      await projectTrigger.click();
+      await page
+        .getByRole("menuitem", {
+          name: "Other environment fixture",
+          exact: true,
+        })
+        .click();
+    }
+    await expect(projectTrigger).toContainText("Other environment fixture");
+    await expect(chooser).toContainText("全部知识库");
+    await expect
+      .poll(async () => {
+        const picker = await chooser.boundingBox();
+        const settings = await bar
+          .locator(".composer-environment-trigger")
+          .boundingBox();
+        return Math.abs(picker.y - settings.y);
+      })
+      .toBeLessThanOrEqual(1);
+    await expect.poll(catalogIds).toEqual(savedIds);
+    await capture("environment-before-first-message");
+
+    await input.fill(firstPrompt);
+    await chooser.click();
+    await noLibraries.click();
+    await input.press("Enter");
+    const approval = page.getByRole("region", { name: "工具执行确认" });
+    const approved = page.getByText("First-turn lookup finished", {
+      exact: true,
+    });
+    await expect(approval.or(approved).first()).toBeVisible({ timeout: 30000 });
+    if (await approval.isVisible())
+      await approval.getByRole("button", { name: /^允许(?:本次)?$/ }).click();
+    await expect(approved).toBeVisible({ timeout: 30000 });
+    await expect.poll(() => firstLookupResult).toContain("此对话未启用知识库");
+    await expect(chooser).toContainText("不使用知识库");
+    await capture("environment-after-first-message");
   } finally {
     release.resolve();
     modelServer.closeAllConnections();

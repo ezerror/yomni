@@ -114,11 +114,15 @@ const deferred = <T>() => {
   });
   return { promise, resolve };
 };
-const render = (key = "mode-b", createConversation?: () => Promise<string>) => {
+const render = (
+  key = "mode-b",
+  createConversation?: () => Promise<string>,
+  projectId = "independent",
+) => {
   state.cursor = 0;
   state.effects = [];
   const value = useConversations(
-    "independent",
+    projectId,
     undefined,
     { key, createConversation },
     "account",
@@ -145,6 +149,29 @@ beforeEach(() => {
 afterEach(() => {
   for (const slot of state.slots) slot?.cleanup?.();
   vi.unstubAllGlobals();
+});
+
+it("starts a first turn on the same draft reserved for its environment controls", async () => {
+  const hook = render("project-mode", undefined, "project-a");
+  const draft = deferred<Conversation>();
+  state.create.mockReturnValue(draft.promise);
+  const environment = hook.prepareEnvironmentSession();
+  const anotherMount = hook.prepareEnvironmentSession();
+  const send = hook.send("first message", {
+    profileId: "fixture",
+    model: "fixture",
+    reasoningEffort: "none",
+  });
+  expect(hook.active).toBeNull();
+  draft.resolve({ ...row("reserved"), projectId: "project-a" });
+  expect(await environment).toBe("reserved");
+  expect(await anotherMount).toBe("reserved");
+  expect(await send).toEqual({ sessionId: "reserved", runId: "run" });
+  expect(state.create).toHaveBeenCalledTimes(1);
+  expect(state.start).toHaveBeenCalledWith(
+    expect.objectContaining({ projectId: "project-a", sessionId: "reserved" }),
+    undefined,
+  );
 });
 
 it.each([false, true])(

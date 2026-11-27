@@ -10,11 +10,13 @@ export function ComposerContribution({
   className,
   sessionId,
   errorMessage,
+  onAction,
 }: {
   item: PluginUiDescriptor;
   className?: string;
   sessionId?: string;
   errorMessage?: string;
+  onAction?: ((action: Promise<boolean>) => void) | undefined;
 }) {
   const { view, busy, error, act } = usePluginView(
     item.id,
@@ -28,8 +30,13 @@ export function ComposerContribution({
   const message = error ? (errorMessage ?? error) : "";
   if (!view) return message ? <p role="alert">{message}</p> : null;
   if (view.hidden) return null;
+  const perform = (action: string, value?: string) => {
+    const result = act(action, value);
+    onAction?.(result);
+    return result;
+  };
   const fallback = view.children.length ? (
-    <PluginView nodes={view.children} busy={busy} act={act} />
+    <PluginView nodes={view.children} busy={busy} act={perform} />
   ) : null;
   return (
     <div className={className}>
@@ -47,7 +54,7 @@ export function ComposerContribution({
             onOpenChange: setOpen,
             busy,
             error: message,
-            act,
+            act: perform,
           }}
         />
       ) : (

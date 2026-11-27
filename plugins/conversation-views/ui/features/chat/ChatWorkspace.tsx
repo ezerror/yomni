@@ -145,6 +145,9 @@ interface Props {
   readonly onRefresh: () => Promise<void>;
   readonly onNewConversation: () => void;
   readonly projectId: string;
+  readonly onPrepareEnvironmentSession?:
+    | (() => Promise<string | undefined>)
+    | undefined;
   readonly projectSelector?:
     | ((variant: "inline" | "composer") => React.ReactNode)
     | undefined;
@@ -190,6 +193,7 @@ export function ChatWorkspace({
   onRefresh,
   onNewConversation,
   projectId,
+  onPrepareEnvironmentSession,
   projectSelector,
   sourceTarget,
   attentionTarget,
@@ -741,6 +745,10 @@ export function ChatWorkspace({
     message: ChatMessage;
   }>();
   const pendingRef = useRef(false);
+  const environmentActions = useMemo(
+    () => new Set<Promise<boolean>>(),
+    [projectId, conversation?.id, draftGeneration],
+  );
   const followupStageAttempt = useRef("");
   function followupStageKey(
     values: readonly import("@yomni/contracts").ComposerContextReference[],
@@ -1542,6 +1550,15 @@ export function ChatWorkspace({
     stickToBottom.current = true;
     readingHistory.current = false;
     try {
+      if (
+        environmentActions.size &&
+        !(await Promise.all(environmentActions)).every(Boolean)
+      )
+        throw new Error(
+          i18n.language.startsWith("zh")
+            ? "环境选择未保存，请重试后再发送。"
+            : "The environment choice was not saved. Retry it before sending.",
+        );
       if (draft)
         draft = await synchronizeDraftReferences(draft, sendingReferences);
       if (
@@ -1939,6 +1956,14 @@ export function ChatWorkspace({
   const environmentSessionId =
     !conversationPending && !pending && !running && !activeComposerDraft
       ? conversation?.id
+      : undefined;
+  const prepareEnvironmentSession =
+    !conversation &&
+    showComposerContextBar &&
+    !conversationPending &&
+    !activeComposerDraft &&
+    domainProjectId(projectId)
+      ? onPrepareEnvironmentSession
       : undefined;
   const executorEnabled =
     !presentation.executor &&
@@ -2909,18 +2934,26 @@ export function ChatWorkspace({
                     )}
                   </div>
                 )}
-                {environmentSessionId && (
-                  <ComposerSessionEnvironment
-                    projectId={projectId}
-                    sessionId={environmentSessionId}
-                  />
-                )}
-                {showComposerContextBar && (
-                  <ComposerEnvironment
-                    projectId={domainProjectId(projectId) ?? ""}
-                    disabled={running || pending}
-                  />
-                )}
+                <div className="composer-project-bar-environment">
+                  {(environmentSessionId || prepareEnvironmentSession) && (
+                    <ComposerSessionEnvironment
+                      key={`${projectId}:${environmentSessionId ?? draftGeneration}`}
+                      projectId={projectId}
+                      sessionId={environmentSessionId}
+                      prepareSession={prepareEnvironmentSession}
+                      onAction={(action) => {
+                        environmentActions.add(action);
+                        void action.then(() => environmentActions.delete(action));
+                      }}
+                    />
+                  )}
+                  {showComposerContextBar && (
+                    <ComposerEnvironment
+                      projectId={domainProjectId(projectId) ?? ""}
+                      disabled={running || pending}
+                    />
+                  )}
+                </div>
               </div>
             )}
             {workbenchView &&

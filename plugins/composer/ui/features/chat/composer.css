@@ -1021,10 +1021,19 @@
   border-radius: 12px 12px 0 0;
   background: var(--composer-context-surface);
 }
-.composer-project-bar > .composer-environment-bar {
+.composer-project-bar-environment {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
+}
+.composer-project-bar-environment:empty {
+  display: none;
+}
+.composer-project-bar-environment > .composer-environment-bar {
+  flex: 0 1 auto;
 }
 .composer-project-bar-context {
   display: flex;
@@ -1039,13 +1048,13 @@
   padding: 0;
   background: transparent;
 }
-.composer-project-bar > .yomni-button {
+.composer-project-bar-environment > .yomni-button {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
   min-height: 28px;
 }
-.composer-project-bar > .composer-environment-trigger:hover:not(:disabled) {
+.composer-project-bar-environment > .composer-environment-trigger:hover:not(:disabled) {
   border-color: transparent;
   background: var(--yomni-soft);
   color: var(--yomni-ink);

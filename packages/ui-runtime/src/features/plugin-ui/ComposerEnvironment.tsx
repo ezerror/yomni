@@ -1,6 +1,6 @@
 import { domainUiRequest } from "../../scope";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
 import { MenuSurface } from "@yomni/ui/menu";
@@ -23,19 +23,41 @@ const environmentSlot = "yomni.app-conversations.composer-environment";
 /** Trusted controls in the environment bar operate on the current conversation. */
 export function ComposerSessionEnvironment({
   projectId,
-  sessionId,
+  sessionId: conversationId,
+  prepareSession,
+  onAction,
 }: {
   projectId: string;
-  sessionId: string;
+  sessionId?: string | undefined;
+  prepareSession?: (() => Promise<string | undefined>) | undefined;
+  onAction?: ((action: Promise<boolean>) => void) | undefined;
 }) {
   const { i18n } = useTranslation();
   const labels = useActionBarLabels("environment");
-  const items = useMountedUiSlot(environmentSlot, { projectId, sessionId })
-    .filter((item) => item.hostRenderer);
+  const [draftSessionId, setDraftSessionId] = useState<string>();
+  const sessionId = conversationId ?? draftSessionId ?? "";
+  const items = useMountedUiSlot(environmentSlot, { projectId, sessionId }).filter(
+    (item) => item.hostRenderer,
+  );
+  const shouldPrepare = !sessionId && !!prepareSession && items.length > 0;
+  const prepare = useEffectEvent(() => prepareSession?.());
+  useEffect(() => {
+    if (!shouldPrepare) return;
+    let active = true;
+    void prepare()
+      ?.then((id) => {
+        if (active && id) setDraftSessionId(id);
+      })
+      .catch((cause) => console.warn("Could not prepare conversation environment", cause));
+    return () => {
+      active = false;
+    };
+  }, [projectId, shouldPrepare]);
   const names = useSlotOwnerNames(items, projectId, sessionId);
   const errorMessage = i18n.language.startsWith("zh")
     ? "无法加载环境控件，请检查插件状态后重试"
     : "Could not load the environment control. Check the plugin and retry.";
+  if (!sessionId) return null;
   return (
     <OverflowActionBar
       className="composer-environment-bar"
@@ -54,6 +76,7 @@ export function ComposerSessionEnvironment({
             className="composer-environment-control"
             sessionId={sessionId}
             errorMessage={errorMessage}
+            onAction={onAction}
           />
         ),
       }))}

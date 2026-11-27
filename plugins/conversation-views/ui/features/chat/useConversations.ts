@@ -78,6 +78,10 @@ export function useConversations(
   const failedSelectionId = useRef<SessionId | undefined>(undefined);
   const [archived, setArchived] = useState(false);
   const cache = useRef(new Map<string, Conversation>());
+  const environmentDraft = useRef<{
+    version: number;
+    request: Promise<Conversation | undefined>;
+  } | undefined>(undefined);
   function remember(value: Conversation) {
     cache.current.delete(value.id);
     if (
@@ -416,6 +420,37 @@ export function useConversations(
       hidden ? { hidden: true } : undefined,
     );
   }
+  function preparedEnvironmentDraft(version: number) {
+    const prepared = environmentDraft.current;
+    return prepared?.version === version
+      ? prepared.request.catch(() => undefined)
+      : undefined;
+  }
+  async function prepareEnvironmentSession(): Promise<string | undefined> {
+    if (mode?.createConversation || !domainProjectId(projectId)) return;
+    const version = selectionVersion.current;
+    const current = () =>
+      version === selectionVersion.current &&
+      scopeRef.current === selectionKey &&
+      projectRef.current === projectId &&
+      !failedSelectionId.current;
+    if (!current()) return;
+    if (activeRef.current) return activeRef.current.id;
+    if (environmentDraft.current?.version !== version) {
+      const request = (async () => {
+        if (restoration.current) await restoration.current;
+        if (!current()) return;
+        if (activeRef.current) return activeRef.current;
+        // A submit provider owns its own startup and may choose another session.
+        const inputs = await scopedComposer(projectId).list();
+        if (!current() || inputs.some((item) => item.handlesSubmit)) return;
+        return activeRef.current ?? (await createDraft());
+      })();
+      environmentDraft.current = { version, request };
+    }
+    const draft = await environmentDraft.current.request;
+    return current() ? draft?.id : undefined;
+  }
   async function send(
     content: string,
     selection: ModelSelection,
@@ -452,6 +487,17 @@ export function useConversations(
     };
     stage("renderer.dispatch");
     const version = selectionVersion.current;
+    const prepared =
+      !hidden && !draftBinding && !activeRef.current
+        ? preparedEnvironmentDraft(version)
+        : undefined;
+    const reservedDraft = prepared ? await prepared : undefined;
+    if (
+      version !== selectionVersion.current ||
+      scopeRef.current !== selectionKey ||
+      projectRef.current !== projectId
+    )
+      throw new Error(t("conversation.refreshFailed"));
     // create() allocates an unsaved draft. RunService persists the first user message.
     const newSession =
       !activeRef.current ||
@@ -472,6 +518,7 @@ export function useConversations(
       !executor &&
       !hidden &&
       !draftBinding &&
+      !reservedDraft &&
       executionMode === "default"
     ) {
       const handlers = (
@@ -520,7 +567,8 @@ export function useConversations(
         return receipt;
       }
     }
-    const target = activeRef.current ?? (await createDraft(hidden));
+    const target =
+      activeRef.current ?? reservedDraft ?? (await createDraft(hidden));
     stage("renderer.session.create", target.id);
     const started = await runApi.start(
       {
@@ -569,13 +617,15 @@ export function useConversations(
       throw new Error(t("conversation.refreshFailed"));
     if (activeRef.current) return;
     const version = selectionVersion.current;
-    const draft = await createDraft();
+    const draft =
+      (await preparedEnvironmentDraft(version)) ?? (await createDraft());
     if (
       version !== selectionVersion.current ||
       scopeRef.current !== selectionKey ||
       projectRef.current !== projectId
     )
       return;
+    if (activeRef.current) return;
     if (modeKey) moveNewComposerDraft(draftScope, draft.id);
     adoptedDraft.current = draft.id;
     remember(draft);
@@ -618,6 +668,7 @@ export function useConversations(
         : undefined;
     },
     ensureSession,
+    prepareEnvironmentSession,
     items,
     archived,
     setArchived,
