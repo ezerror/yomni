@@ -5,7 +5,7 @@ import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
 import { AgentToolFailureCount } from "@yomni/ui/agent-activity";
 import { ToolExecutionSource } from "@yomni/ui/tool-execution";
 import { useTranslation } from "react-i18next";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type {
   ChatMessage,
   ToolCall,
@@ -25,6 +25,7 @@ import { DelegationToolCard } from "./DelegationToolCard";
 import { parsedResult } from "./toolPresentation";
 import { toolExecutionOrigin } from "./tool-execution-origin";
 import type { ConversationFindMatch } from "./conversation-find-documents";
+import { ConversationDisclosureContext } from "./conversation-disclosure";
 export function ToolTimeline({
   calls,
   results,
@@ -51,6 +52,7 @@ export function ToolTimeline({
   revealTool?: Pick<ConversationFindMatch, "toolCallId"> | undefined;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
+  const choices = useContext(ConversationDisclosureContext);
   const { tools, toolsReady } = usePluginUi();
   const awaitingInteraction = (call: ToolCall) =>
     running &&
@@ -68,8 +70,9 @@ export function ToolTimeline({
     () => new Set(initiallyExpanded ? calls.map((c) => c.id) : []),
   );
   const manual = useRef(new Map<string, boolean>());
-  const toggle = (id: string, value: boolean) => {
+  const toggle = (id: string, value: boolean, remember = true) => {
     manual.current.set(id, value);
+    if (remember) choices?.set("tool", id, value);
     setExpanded((current) => {
       const next = new Set(current);
       if (value) next.add(id);
@@ -78,7 +81,7 @@ export function ToolTimeline({
     });
   };
   useEffect(() => {
-    if (revealTool?.toolCallId) toggle(revealTool.toolCallId, true);
+    if (revealTool?.toolCallId) toggle(revealTool.toolCallId, true, false);
   }, [revealTool]);
   const pendingId = running ? calls.at(-1)?.id : undefined;
   const wasRunning = useRef(false);
@@ -118,6 +121,7 @@ export function ToolTimeline({
           isNativeCommandTool(call.name);
         const open =
           manual.current.get(call.id) ??
+          choices?.get("tool", call.id) ??
           (expanded.has(call.id) || (terminal && state === "running"));
         const fallback = (
           <ToolCard
@@ -160,7 +164,7 @@ export function ToolTimeline({
                 <DelegationToolCard
                   call={call}
                   childId={childId}
-                  open={expanded.has(call.id)}
+                  open={open}
                   onToggle={(value) => toggle(call.id, value)}
                   fallback={fallback}
                 />

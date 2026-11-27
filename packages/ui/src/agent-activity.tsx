@@ -36,11 +36,13 @@ export interface AgentActivityProps {
   defaultOpen?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** A header or nested disclosure was explicitly used. Automatic state changes use onOpenChange. */
+  onUserOpenChange?: (open: boolean) => void;
   collapseOnComplete?: boolean;
   maxHeight?: number;
   className?: string;
 }
-export function AgentActivity({ label, status, failedToolCount = 0, onInspectFailedTools, children, items, variant, defaultOpen, open: controlledOpen, onOpenChange, collapseOnComplete, maxHeight = 280, className }: AgentActivityProps) {
+export function AgentActivity({ label, status, failedToolCount = 0, onInspectFailedTools, children, items, variant, defaultOpen, open: controlledOpen, onOpenChange, onUserOpenChange, collapseOnComplete, maxHeight = 280, className }: AgentActivityProps) {
   const style = useExecutionStyle(variant);
   const { appearance, locale } = useUi();
   const bounded = appearance.executionOverflow === "scroll";
@@ -89,12 +91,17 @@ export function AgentActivity({ label, status, failedToolCount = 0, onInspectFai
     const target = (event.target as Element).closest(".yomni-agent-reasoning > button, .process-group-toggle, .yomni-tool-execution-summary, summary");
     if (!target) return;
     setManual(true);
+    onUserOpenChange?.(true);
     follow.current = false;
     scrollMotion.current?.stop();
     scrollMotion.current = null;
   }}>
     <div className="yomni-agent-activity-heading" data-inspect={inspect ? "" : undefined}>
-      <button type="button" className="yomni-agent-activity-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => { if (!waiting) setOpen(!expanded); }} aria-disabled={waiting}>
+      <button type="button" className="yomni-agent-activity-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => {
+        if (waiting) return;
+        setOpen(!expanded);
+        onUserOpenChange?.(!expanded);
+      }} aria-disabled={waiting}>
         {live ? <LoaderCircle className="yomni-agent-spin" size={15} /> : status === "complete" ? <Check size={15} /> : status === "waiting" ? <Clock3 size={15} /> : <AlertCircle size={15} />}
         <span>{label}</span>
         {!expanded && !inspect && <AgentToolFailureCount count={failedToolCount} />}

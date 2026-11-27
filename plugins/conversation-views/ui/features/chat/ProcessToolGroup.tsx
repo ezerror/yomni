@@ -1,8 +1,9 @@
-import { memo, useEffect, useState } from "react";
+import { memo, useContext, useEffect, useState } from "react";
 import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
 import type { ProcessItem } from "./processProjection";
 import { ToolTimeline } from "./ToolTimeline";
 import type { ConversationFindMatch } from "./conversation-find-documents";
+import { ConversationDisclosureContext } from "./conversation-disclosure";
 
 export const ProcessToolGroup = memo(function ProcessToolGroup({
   item,
@@ -19,7 +20,8 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
   definitions?: readonly ToolDefinition[] | undefined;
   revealTool?: Pick<ConversationFindMatch, "toolCallId"> | undefined;
 }) {
-  const [open, setOpen] = useState(true);
+  const choices = useContext(ConversationDisclosureContext);
+  const [open, setOpen] = useState(() => choices?.get("group", item.id) ?? true);
   useEffect(() => {
     if (revealTool) setOpen(true);
   }, [revealTool]);
@@ -29,7 +31,10 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
       results={results}
       running={running}
       groupOpen={open}
-      onGroupOpenChange={setOpen}
+      onGroupOpenChange={(value) => {
+        choices?.set("group", item.id, value);
+        setOpen(value);
+      }}
       autoFollow={false}
       revealTool={revealTool}
       {...(definitions ? { definitions } : {})}

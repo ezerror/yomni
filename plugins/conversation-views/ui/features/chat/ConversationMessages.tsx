@@ -30,8 +30,13 @@ import "./setup-activity.css";
 import { PluginMessageAttachments, usePluginUi } from "@yomni/ui-runtime";
 import { messagePluginAttachments } from "../../content/plugin-message-attachments";
 import type { ConversationFindMatch } from "./conversation-find-documents";
+import {
+  ConversationDisclosureContext,
+  conversationDisclosure,
+} from "./conversation-disclosure";
 
 export const ConversationMessages = memo(function ConversationMessages({
+  disclosureScope,
   identity,
   detail = false,
   deletion,
@@ -51,6 +56,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   runMetrics,
   goal,
 }: {
+  disclosureScope?: string | undefined;
   goal?: Conversation["goal"];
   identity?: AgentIdentityProps | undefined;
   detail?: boolean;
@@ -78,6 +84,10 @@ export const ConversationMessages = memo(function ConversationMessages({
   const { i18n } = useTranslation();
   const { tools, toolsReady } = usePluginUi();
   const definitions = suppliedDefinitions ?? (toolsReady ? tools : undefined);
+  const disclosure = useMemo(
+    () => conversationDisclosure(disclosureScope),
+    [disclosureScope],
+  );
   const previousTurns = useRef<ReturnType<typeof groupTurns>>([]);
   const turns = useMemo(() => {
     const old = new Map(previousTurns.current.map((turn) => [turn.id, turn]));
@@ -95,23 +105,25 @@ export const ConversationMessages = memo(function ConversationMessages({
   }, [messages]);
   if (!turns.length && live)
     return (
-      <ProcessTurn
-        identity={identity}
-        detail={detail}
-        deletion={deletion}
-        bookmarks={bookmarks}
-        onQuote={onQuote}
-        definitions={definitions}
-        steps={[]}
-        live={live}
-        liveActivity={liveActivity}
-        running={running}
-        compaction={compaction}
-        liveResults={liveResults}
-      />
+      <ConversationDisclosureContext.Provider value={disclosure}>
+        <ProcessTurn
+          identity={identity}
+          detail={detail}
+          deletion={deletion}
+          bookmarks={bookmarks}
+          onQuote={onQuote}
+          definitions={definitions}
+          steps={[]}
+          live={live}
+          liveActivity={liveActivity}
+          running={running}
+          compaction={compaction}
+          liveResults={liveResults}
+        />
+      </ConversationDisclosureContext.Provider>
     );
   return (
-    <>
+    <ConversationDisclosureContext.Provider value={disclosure}>
       {turns.map((turn, index) => (
         <section className="conversation-turn" key={turn.id}>
           {turn.user && (
@@ -151,6 +163,7 @@ export const ConversationMessages = memo(function ConversationMessages({
             }
           >
             <ProcessTurn
+              turnId={turn.id}
               identity={identity}
               detail={detail}
               deletion={deletion}
@@ -193,7 +206,7 @@ export const ConversationMessages = memo(function ConversationMessages({
             )}
         </section>
       ))}
-    </>
+    </ConversationDisclosureContext.Provider>
   );
 });
 
@@ -302,6 +315,7 @@ function formatGoalDuration(
       : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 const ProcessTurn = memo(function ProcessTurn({
+  turnId,
   identity,
   detail = false,
   deletion,
@@ -319,6 +333,7 @@ const ProcessTurn = memo(function ProcessTurn({
   stopped: stoppedByHost = false,
   runMetrics,
 }: {
+  turnId?: string;
   identity?: AgentIdentityProps | undefined;
   detail?: boolean;
   bookmarks?: MessageBookmarks | undefined;
@@ -560,6 +575,7 @@ const ProcessTurn = memo(function ProcessTurn({
         steps.some((message) => message.delegationReport)) && (
         <ToolExecutionFilePaths paths={filePaths}>
           <ProcessActivity
+            turnId={turnId}
             findMatch={findMatch}
             label={activityLabel}
             status={running ? "running" : stopped ? "denied" : "complete"}

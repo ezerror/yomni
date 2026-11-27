@@ -2796,6 +2796,7 @@ export function ChatWorkspace({
                   }
                 >
                   <ConversationMessages
+                    disclosureScope={readingScope}
                     identity={conversationAgentIdentity(
                       conversation,
                       i18n.language.startsWith("zh"),
