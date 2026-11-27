@@ -6,6 +6,7 @@ import {
 } from "../src/protocols/codex-runtime";
 import type { AgentRpc, RpcMessage } from "../src/transport/stdio-rpc";
 import { codexTool } from "../src/protocols/tool-events";
+import { harnessTurnInput } from "../src/protocols/session-input";
 
 it("only reports measurements supplied with a finished command", () => {
   const command = { id: "shell", type: "commandExecution", command: "exit 7" };
@@ -32,6 +33,7 @@ class FixtureRpc implements AgentRpc {
   mode: "complete" | "approval" | "disconnect" | "wait" | "process" | "error" =
     "complete";
   writerConflicts = 0;
+  turnPage: unknown;
   emit(event: RpcMessage) {
     for (const listener of this.listeners) listener(event);
   }
@@ -42,6 +44,7 @@ class FixtureRpc implements AgentRpc {
       this.writerConflicts-- > 0
     )
       throw new Error("thread thread-1 already has an active writer");
+    if (method === "thread/turns/list") return this.turnPage as T;
     if (method.startsWith("thread/"))
       return { thread: { id: "thread-1" } } as T;
     if (method === "turn/start") {
@@ -233,6 +236,170 @@ async function collect(runtime: CodexRuntime, input = request) {
   for await (const event of runtime.run(input)) events.push(event);
   return events;
 }
+
+const priorTurn = {
+  id: "stopped-turn",
+  status: "interrupted",
+  items: [{ type: "userMessage", content: [{ type: "text", text: "hello" }] }],
+};
+const followUp: ModelRequest = {
+  ...request,
+  runId: "next-run" as ModelRequest["runId"],
+  messages: [
+    ...request.messages,
+    {
+      id: "partial",
+      role: "assistant",
+      content: "unfinished",
+      createdAt: "now",
+      sourceRunId: request.runId,
+      outcome: "cancelled",
+    },
+    { ...request.messages[0]!, id: "user-2", content: "next" },
+  ],
+};
+
+it.each([
+  {
+    name: "an acknowledged ID",
+    binding: { pendingTurnId: priorTurn.id },
+    page: { data: [{ ...priorTurn, items: [] }] },
+  },
+  {
+    name: "the first legacy turn",
+    binding: {},
+    page: { data: [priorTurn], nextCursor: null },
+  },
+  {
+    name: "a legacy turn following its saved anchor",
+    binding: { lastTurnId: "anchor" },
+    page: {
+      data: [priorTurn, { id: "anchor", status: "completed" }],
+      nextCursor: "older",
+    },
+  },
+])(
+  "resumes a confirmed interruption using $name without replaying it",
+  async ({ binding, page }) => {
+    const rpc = new FixtureRpc();
+    rpc.turnPage = page;
+    const saves: ThreadBinding[] = [];
+    const runtime = new CodexRuntime(
+      {
+        connect: async () => rpc,
+        load: async () => ({
+          threadId: "thread-1",
+          ...harnessTurnInput(request).checkpoint,
+          pending: true,
+          ...binding,
+        }),
+        save: async (_, next) => {
+          saves.push(next);
+        },
+        approve: async () => false,
+      },
+      selection,
+    );
+    await collect(runtime, followUp);
+    expect(rpc.calls.map((call) => call.method)).toEqual([
+      "thread/turns/list",
+      "thread/resume",
+      "turn/start",
+    ]);
+    expect(rpc.calls[2]?.params.input[0].text).toBe("next");
+    expect(saves[0]).toMatchObject({
+      lastTurnId: priorTurn.id,
+      lastMessageId: "user-1",
+    });
+    expect(saves[0]?.pending).toBeUndefined();
+    expect(saves[2]).toMatchObject({
+      lastTurnId: priorTurn.id,
+      pending: true,
+      pendingTurnId: "turn-1",
+      lastMessageId: "user-2",
+    });
+    expect(saves.at(-1)?.pendingTurnId).toBeUndefined();
+  },
+);
+
+it.each([
+  {
+    name: "an active turn",
+    binding: { pendingTurnId: priorTurn.id },
+    page: { data: [{ ...priorTurn, status: "inProgress" }] },
+  },
+  {
+    name: "a completed turn without a Yomni result",
+    binding: { pendingTurnId: priorTurn.id },
+    page: { data: [{ ...priorTurn, status: "completed" }] },
+  },
+  {
+    name: "a different acknowledged ID",
+    binding: { pendingTurnId: "another-turn" },
+    page: { data: [priorTurn] },
+  },
+  {
+    name: "a different history prefix",
+    binding: { historyHash: "wrong" },
+    page: { data: [priorTurn], nextCursor: null },
+  },
+  {
+    name: "different legacy text",
+    binding: {},
+    page: {
+      data: [
+        {
+          ...priorTurn,
+          items: [
+            { type: "userMessage", content: [{ type: "text", text: "other" }] },
+          ],
+        },
+      ],
+      nextCursor: null,
+    },
+  },
+  {
+    name: "a missing legacy anchor",
+    binding: { lastTurnId: "anchor" },
+    page: { data: [priorTurn] },
+  },
+  {
+    name: "unavailable history",
+    binding: { pendingTurnId: priorTurn.id },
+    page: undefined,
+  },
+  {
+    name: "an ambiguous first legacy page",
+    binding: {},
+    page: { data: [priorTurn], nextCursor: "older" },
+  },
+])("keeps the unconfirmed checkpoint for $name", async ({ binding, page }) => {
+  const rpc = new FixtureRpc();
+  rpc.turnPage = page;
+  const saves: ThreadBinding[] = [];
+  const runtime = new CodexRuntime(
+    {
+      connect: async () => rpc,
+      load: async () => ({
+        threadId: "thread-1",
+        ...harnessTurnInput(request).checkpoint,
+        pending: true,
+        ...binding,
+      }),
+      save: async (_, next) => {
+        saves.push(next);
+      },
+      approve: async () => false,
+    },
+    selection,
+  );
+  await expect(collect(runtime, followUp)).rejects.toThrow(/unconfirmed/);
+  expect(saves).toEqual([]);
+  expect(rpc.calls.every((call) => call.method === "thread/turns/list")).toBe(
+    true,
+  );
+});
+
 describe("Codex external runtime", () => {
   it("surfaces terminal CLI errors immediately instead of waiting for the image timeout", async () => {
     const rpc = new FixtureRpc();

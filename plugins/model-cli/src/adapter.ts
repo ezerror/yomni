@@ -11,8 +11,10 @@ export interface ThreadBinding {
   /** Submitted history prefix and the run that produced the native thread's latest output. */
   historyHash?: string;
   runId?: string;
-  /** Last turn whose completion was confirmed and persisted by Yomni. */
+  /** Last turn whose terminal state was confirmed and persisted by Yomni. */
   lastTurnId?: string;
+  /** Turn acknowledged by Codex whose terminal state is still unconfirmed. */
+  pendingTurnId?: string;
   adapterState?: unknown;
   threadId: string;
   lastMessageId: string;

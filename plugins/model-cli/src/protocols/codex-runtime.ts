@@ -12,6 +12,7 @@ import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
 import { CodexTurnUsage } from "./usage";
 import { CodexTurnActivity } from "./codex-turn-activity";
+import { recoverCodexInterruption } from "./codex-interruption";
 import { harnessTurnInput } from "./session-input";
 import { codexTool } from "./tool-events";
 import { completeCodexImage } from "./codex-images";
@@ -80,10 +81,12 @@ export class CodexRuntime implements AgentRuntime {
     request.signal.addEventListener("abort", abort, { once: true });
     try {
       request.signal.throwIfAborted();
-      let input = harnessTurnInput(
-        request,
-        await this.ports.load(request.sessionId),
-      );
+      const stored = await this.ports.load(request.sessionId);
+      const recovered = stored?.pending
+        ? await recoverCodexInterruption(rpc, request, stored)
+        : undefined;
+      if (recovered) await this.ports.save(request.sessionId, recovered.binding);
+      let input = recovered ?? harnessTurnInput(request, stored);
       let { binding } = input;
       const approvalMode =
         request.workspaceGuard === "allow"
@@ -164,12 +167,13 @@ export class CodexRuntime implements AgentRuntime {
         ...taskImages.map(localImage),
       ]);
       // Save the binding before starting: a crashed request is never silently replayed.
-      await this.ports.save(request.sessionId, {
+      const pending = {
         threadId,
         ...input.checkpoint,
         pending: true,
         ...(binding?.lastTurnId ? { lastTurnId: binding.lastTurnId } : {}),
-      });
+      };
+      await this.ports.save(request.sessionId, pending);
       const started = await codexWriterRequest<any>(
         rpc,
         "turn/start",
@@ -199,6 +203,10 @@ export class CodexRuntime implements AgentRuntime {
         request.signal,
       );
       turnId = started.turn.id;
+      await this.ports.save(request.sessionId, {
+        ...pending,
+        pendingTurnId: turnId,
+      });
       await this.ports.imageTask?.progress?.("turn-started", threadId, turnId);
       while (true) {
         request.signal.throwIfAborted();
