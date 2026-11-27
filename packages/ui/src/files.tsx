@@ -7,6 +7,7 @@ export {
 } from "./file-location.js";
 export { FileReference } from "./file-reference.js";
 export { FileTypeIcon } from "./lazy-file-icon.js";
+export { filePathLabels } from "./file-path-labels.js";
 export {
   FileTreeView,
   type FileTreeEntry,

@@ -147,6 +147,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.yomni-tool-execution-target:has(.yomni-tool-execution-directory) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.yomni-tool-execution-directory {
+  color: var(--yomni-muted);
+  font-size: max(10px, calc(var(--yomni-ui-size, 14px) - 3px));
+  font-weight: 400;
+}
 .yomni-tool-execution-target > svg {
   width: 13px;
   height: 13px;

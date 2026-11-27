@@ -23,10 +23,11 @@ import {
   type ProcessItem,
 } from "./processProjection";
 export { groupTurns } from "./processProjection";
-import { indexToolResults } from "./toolPresentation";
+import { indexToolResults, toolFilePaths } from "./toolPresentation";
+import { ToolExecutionFilePaths } from "@yomni/ui/tool-execution";
 import "./process-timeline.css";
 import "./setup-activity.css";
-import { PluginMessageAttachments } from "@yomni/ui-runtime";
+import { PluginMessageAttachments, usePluginUi } from "@yomni/ui-runtime";
 import { messagePluginAttachments } from "../../content/plugin-message-attachments";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 
@@ -45,7 +46,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   running = false,
   liveResults,
   compaction,
-  definitions,
+  definitions: suppliedDefinitions,
   stopped: stoppedByHost = false,
   runMetrics,
   goal,
@@ -75,6 +76,8 @@ export const ConversationMessages = memo(function ConversationMessages({
   definitions?: readonly ToolDefinition[] | undefined;
 }) {
   const { i18n } = useTranslation();
+  const { tools, toolsReady } = usePluginUi();
+  const definitions = suppliedDefinitions ?? (toolsReady ? tools : undefined);
   const previousTurns = useRef<ReturnType<typeof groupTurns>>([]);
   const turns = useMemo(() => {
     const old = new Map(previousTurns.current.map((turn) => [turn.id, turn]));
@@ -410,6 +413,10 @@ const ProcessTurn = memo(function ProcessTurn({
     () => new Map([...indexToolResults(steps), ...(liveResults ?? [])]),
     [steps, liveResults],
   );
+  const filePaths = useMemo(
+    () => toolFilePaths(items.flatMap((item) => item.kind === "tools" ? item.calls : []), results, definitions),
+    [items, results, definitions],
+  );
   const attachments = useMemo(
     () => steps.flatMap(messagePluginAttachments),
     [steps],
@@ -551,49 +558,51 @@ const ProcessTurn = memo(function ProcessTurn({
         running ||
         stopped ||
         steps.some((message) => message.delegationReport)) && (
-        <ProcessActivity
-          findMatch={findMatch}
-          label={activityLabel}
-          status={running ? "running" : stopped ? "denied" : "complete"}
-          collapseOnComplete={!detail}
-          defaultOpen={detail || running || (stopped && !final?.content)}
-          items={items}
-          renderItems={activityItems}
-          results={results}
-          running={running}
-          definitions={definitions}
-        >
-          {compaction && (
-            <div className={`process-compaction ${compaction}`} role="status">
-              {compaction === "running" ? (
-                <LoaderCircle size={14} className="tool-spinner" />
-              ) : (
-                <CheckCheck size={14} />
-              )}
-              <span>
-                {compaction === "running"
-                  ? zh
-                    ? "正在压缩上下文"
-                    : "Compacting context"
-                  : zh
-                    ? "上下文已压缩"
-                    : "Context compacted"}
-              </span>
-              <small>
-                {compaction === "running"
-                  ? zh
-                    ? "整理任务进展，保留关键要求"
-                    : "Preserving requirements and progress"
-                  : zh
-                    ? "继续执行任务"
-                    : "Continuing task"}
-              </small>
-            </div>
-          )}
-          {stopped && !final?.content && (
-            <p className="process-stopped" role="status">{activityLabel}</p>
-          )}
-        </ProcessActivity>
+        <ToolExecutionFilePaths paths={filePaths}>
+          <ProcessActivity
+            findMatch={findMatch}
+            label={activityLabel}
+            status={running ? "running" : stopped ? "denied" : "complete"}
+            collapseOnComplete={!detail}
+            defaultOpen={detail || running || (stopped && !final?.content)}
+            items={items}
+            renderItems={activityItems}
+            results={results}
+            running={running}
+            definitions={definitions}
+          >
+            {compaction && (
+              <div className={`process-compaction ${compaction}`} role="status">
+                {compaction === "running" ? (
+                  <LoaderCircle size={14} className="tool-spinner" />
+                ) : (
+                  <CheckCheck size={14} />
+                )}
+                <span>
+                  {compaction === "running"
+                    ? zh
+                      ? "正在压缩上下文"
+                      : "Compacting context"
+                    : zh
+                      ? "上下文已压缩"
+                      : "Context compacted"}
+                </span>
+                <small>
+                  {compaction === "running"
+                    ? zh
+                      ? "整理任务进展，保留关键要求"
+                      : "Preserving requirements and progress"
+                    : zh
+                      ? "继续执行任务"
+                      : "Continuing task"}
+                </small>
+              </div>
+            )}
+            {stopped && !final?.content && (
+              <p className="process-stopped" role="status">{activityLabel}</p>
+            )}
+          </ProcessActivity>
+        </ToolExecutionFilePaths>
       )}
       {final?.content && finalView && (
         <MessageView

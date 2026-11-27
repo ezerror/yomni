@@ -1,8 +1,10 @@
 import type {
   ChatMessage,
   ToolCall,
+  ToolDefinition,
   ToolPresentation,
 } from "@yomni/contracts";
+import { codexFileChanges } from "./codex-file-changes";
 export function parsedResult(message?: ChatMessage): unknown {
   if (!message) return undefined;
   try {
@@ -106,4 +108,34 @@ export function indexToolResults(
       .filter((item) => item.role === "tool" && item.toolCallId)
       .map((item) => [item.toolCallId!, item]),
   );
+}
+
+export function toolFilePaths(
+  calls: readonly ToolCall[],
+  results: ReadonlyMap<string, ChatMessage>,
+  definitions: readonly ToolDefinition[] | undefined,
+): string[] {
+  const editTools = new Map(
+    definitions?.filter((tool) => tool.presentation?.kind === "edit")
+      .map((tool) => [tool.id, tool.presentation]),
+  );
+  return calls.flatMap((call) => {
+    if (call.name === "cli.fileChange")
+      return codexFileChanges(call).flatMap((file) => file.path ? [file.path] : []);
+    const presentation = editTools.get(call.name.replace(/-/g, "_"));
+    if (!presentation) return [];
+    const result = parsedResult(results.get(call.id));
+    const changes = projectField(result, "changes") ?? projectField(result, "files");
+    const files = Array.isArray(changes) ? changes : [result];
+    const paths = files.flatMap((file) => {
+      const path = projectField(file, "path");
+      return typeof path === "string" && path ? [path] : [];
+    });
+    if (paths.length) return paths;
+    for (const key of presentation.targets ?? ["path", "filePath"]) {
+      const path = projectField(call.input, key);
+      if (typeof path === "string" && path) return [path];
+    }
+    return [];
+  });
 }

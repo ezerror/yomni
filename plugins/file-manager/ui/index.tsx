@@ -42,7 +42,6 @@ import {
   savedTab,
   moveTabs,
   updateTab,
-  fileTabLabels,
   isDirty,
   type FileData,
   type FileTab,
@@ -65,7 +64,11 @@ import {
   Ellipsis as More,
   X,
 } from "@yomni/ui/icons";
-import { PierreFileIcon as FileTypeIcon, FileTreeView } from "@yomni/ui/files";
+import {
+  PierreFileIcon as FileTypeIcon,
+  FileTreeView,
+  filePathLabels,
+} from "@yomni/ui/files";
 
 type Entry = {
   name: string;
@@ -1065,7 +1068,7 @@ export default function App({
   const title =
     file?.path.split("/").at(-1) || (zh ? "选择一个文件" : "Select a file");
   const tabLabels = useMemo(
-    () => fileTabLabels(tabs.state.tabs.map((tab) => tab.file.path)),
+    () => filePathLabels(tabs.state.tabs.map((tab) => tab.file.path)),
     [tabs.state.tabs],
   );
   const tabStrip = useRef<HTMLDivElement>(null);

@@ -48,7 +48,7 @@ export function ToolCard({
   const nativeCommand = nativeCommandDetails(call, message);
   const nativeFiles = codexFileChanges(call);
   const command = nativeCommand?.command;
-  const kind = nativeCommand ? "terminal" : presentation?.kind;
+  const kind = nativeCommand ? "terminal" : nativeFiles.length === 1 ? "edit" : presentation?.kind;
   const output = nativeCommand ? nativeCommand.output : parsedResult(message);
   const metric = toolMetric(output, presentation, zh);
   const status =
@@ -81,7 +81,7 @@ export function ToolCard({
   const target =
     command?.split(/\r?\n/, 1)[0] ??
     (nativeFiles.length === 1
-      ? nativeFiles[0]?.path?.split(/[\\/]/).at(-1)
+      ? nativeFiles[0]?.path
       : nativeFiles.length > 1
         ? zh ? `${nativeFiles.length} 个文件` : `${nativeFiles.length} files`
         : undefined) ??

@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
@@ -28,6 +29,8 @@ import { useExecutionStyle } from "./execution-style.js";
 import { AgentDisclosure } from "./agent-disclosure.js";
 import { PierreFileIcon as FileTypeIcon } from "./files.js";
 import { lineDiff } from "./line-diff.js";
+import { filePathLabels } from "./file-path-labels.js";
+import { Tooltip } from "./tooltip.js";
 
 export type ToolExecutionState =
   "pending" | "running" | "done" | "failed" | "interrupted";
@@ -59,6 +62,27 @@ export function useToolHeaderActions() {
 }
 
 const ToolSource = createContext<string | undefined>(undefined);
+const ToolFileDirectories = createContext<ReadonlyMap<string, string> | undefined>(undefined);
+
+function toolFilePathKey(path: string) {
+  const normalized = path.trim().replaceAll("\\", "/").replace(/^\/([a-z]:\/)/i, "$1");
+  return /^(?:[a-z]:\/|\/\/)/i.test(normalized) ? normalized.toLowerCase() : normalized;
+}
+
+export function ToolExecutionFilePaths({ paths, children }: {
+  paths: readonly string[];
+  children: ReactNode;
+}) {
+  const directories = useMemo(() => {
+    const targets = new Map(paths.map((path) => [toolFilePathKey(path), path]));
+    const labels = filePathLabels([...targets.values()]);
+    return new Map([...targets].flatMap(([key, path]) => {
+      const directory = labels.get(path)?.directory;
+      return directory ? [[key, directory] as const] : [];
+    }));
+  }, [paths]);
+  return <ToolFileDirectories.Provider value={directories}>{children}</ToolFileDirectories.Provider>;
+}
 
 /** Shares the execution label with built-in and contributed tool cards. */
 export function ToolExecutionSource({
@@ -187,6 +211,7 @@ export function ToolExecution({
   awaitingInput = false,
 }: ToolExecutionProps) {
   const source = useContext(ToolSource);
+  const fileDirectories = useContext(ToolFileDirectories);
   state = resolveToolExecutionState(name, state, output);
   const terminalArgs =
     input && typeof input === "object"
@@ -294,6 +319,7 @@ export function ToolExecution({
   );
   const zh = locale !== "en";
   const file = kind === "file" || kind === "edit";
+  const fileDirectory = file ? fileDirectories?.get(toolFilePathKey(displayTarget)) : undefined;
   const result =
     output && typeof output === "object" && !Array.isArray(output)
       ? (output as Record<string, unknown>)
@@ -441,97 +467,102 @@ export function ToolExecution({
           <span className="yomni-tool-execution-dot" />
         </span>
         <div className="yomni-tool-execution-header-row">
-          <button
-            type="button"
-            className="yomni-tool-execution-summary"
-            aria-expanded={currentOpen}
-            aria-controls={id}
-            onClick={toggle}
-          >
-            <span className="yomni-tool-execution-badge">
-              {icon ?? <Glyph size={13} />}
-              {displayTitle}
-            </span>
-            {state === "running" && (
-              <LoaderCircle
-                size={13}
-                className="yomni-tool-execution-spin yomni-tool-execution-running"
-                aria-hidden="true"
-              />
-            )}
-            {displayTarget && (
-              <>
-                <span className="yomni-tool-execution-divider">/</span>
-                <strong
-                  className="yomni-tool-execution-target"
-                  title={displayTarget}
-                >
-                  {file && (
-                    <FileTypeIcon
-                      path={displayTarget}
-                      kind={directory ? "directory" : "file"}
-                    />
-                  )}
-                  <span>{fileName}</span>
-                </strong>
-              </>
-            )}
-            {(state === "running" ||
-              state === "interrupted" ||
-              terminalMetric ||
-              (state === "done" && (editStats || displayMetric))) && (
-              <span
-                className={`yomni-tool-execution-metric${editStats ? " yomni-tool-execution-diff-metric" : ""}`}
-                data-state={state}
-                data-terminal-status={
-                  name === "terminal_execute"
-                    ? result?.status === "timed_out"
-                      ? "timed_out"
-                      : state === "failed"
-                        ? "failed"
-                        : (result?.status as string)
-                    : undefined
-                }
-              >
-                {state === "running" ? (
-                  <>
-                    <span className="yomni-tool-execution-pulse">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                    {elapsed.toFixed(1)} s
-                  </>
-                ) : state === "done" ? (
-                  editStats ? (
-                    <>
-                      <span className="added">+{editStats.added}</span>
-                      {editStats.removed > 0 && (
-                        <span className="removed">−{editStats.removed}</span>
-                      )}
-                    </>
-                  ) : (
-                    displayMetric
-                  )
-                ) : (
-                  (terminalMetric ?? status)
-                )}
+          <Tooltip content={file ? displayTarget : undefined}>
+            <button
+              type="button"
+              className="yomni-tool-execution-summary"
+              aria-expanded={currentOpen}
+              aria-controls={id}
+              onClick={toggle}
+            >
+              <span className="yomni-tool-execution-badge">
+                {icon ?? <Glyph size={13} />}
+                {displayTitle}
               </span>
-            )}
-            <ChevronRight
-              size={13}
-              className={
-                currentOpen
-                  ? "yomni-tool-execution-chevron open"
-                  : "yomni-tool-execution-chevron"
-              }
-            />
-            {source && (
-              <small className="yomni-tool-source yomni-tool-source-header">
-                {source}
-              </small>
-            )}
-          </button>
+              {state === "running" && (
+                <LoaderCircle
+                  size={13}
+                  className="yomni-tool-execution-spin yomni-tool-execution-running"
+                  aria-hidden="true"
+                />
+              )}
+              {displayTarget && (
+                <>
+                  <span className="yomni-tool-execution-divider">/</span>
+                  <strong
+                    className="yomni-tool-execution-target"
+                    title={file ? undefined : displayTarget}
+                  >
+                    {file && (
+                      <FileTypeIcon
+                        path={displayTarget}
+                        kind={directory ? "directory" : "file"}
+                      />
+                    )}
+                    <span>{fileName}</span>
+                    {fileDirectory && (
+                      <span className="yomni-tool-execution-directory">{fileDirectory}</span>
+                    )}
+                  </strong>
+                </>
+              )}
+              {(state === "running" ||
+                state === "interrupted" ||
+                terminalMetric ||
+                (state === "done" && (editStats || displayMetric))) && (
+                <span
+                  className={`yomni-tool-execution-metric${editStats ? " yomni-tool-execution-diff-metric" : ""}`}
+                  data-state={state}
+                  data-terminal-status={
+                    name === "terminal_execute"
+                      ? result?.status === "timed_out"
+                        ? "timed_out"
+                        : state === "failed"
+                          ? "failed"
+                          : (result?.status as string)
+                      : undefined
+                  }
+                >
+                  {state === "running" ? (
+                    <>
+                      <span className="yomni-tool-execution-pulse">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                      {elapsed.toFixed(1)} s
+                    </>
+                  ) : state === "done" ? (
+                    editStats ? (
+                      <>
+                        <span className="added">+{editStats.added}</span>
+                        {editStats.removed > 0 && (
+                          <span className="removed">−{editStats.removed}</span>
+                        )}
+                      </>
+                    ) : (
+                      displayMetric
+                    )
+                  ) : (
+                    (terminalMetric ?? status)
+                  )}
+                </span>
+              )}
+              <ChevronRight
+                size={13}
+                className={
+                  currentOpen
+                    ? "yomni-tool-execution-chevron open"
+                    : "yomni-tool-execution-chevron"
+                }
+              />
+              {source && (
+                <small className="yomni-tool-source yomni-tool-source-header">
+                  {source}
+                </small>
+              )}
+            </button>
+          </Tooltip>
           <div
             className="yomni-tool-execution-header-actions"
             ref={setActionsTarget}
