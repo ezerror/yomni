@@ -477,6 +477,7 @@ export function ToolExecution({
               </>
             )}
             {(state === "running" ||
+              state === "interrupted" ||
               terminalMetric ||
               (state === "done" && (editStats || displayMetric))) && (
               <span

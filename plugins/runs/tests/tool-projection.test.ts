@@ -121,6 +121,48 @@ it("saves a command outcome alongside unchanged streamed output", async () => {
   });
 });
 
+it.each(["cancelled", "failed"] as const)(
+  "keeps partial stdout when a CLI command is %s without an item result",
+  async (status) => {
+    const messages: ChatMessage[] = [];
+    const events: RunEvent[] = [];
+    const projection = new CliToolProjection(
+      "session" as ModelRequest["sessionId"],
+      "run" as ModelRequest["runId"],
+      async (items) => { messages.push(...items); },
+      async (event) => { events.push(event); },
+    );
+    const command = {
+      type: "external-tool" as const,
+      name: "commandExecution",
+      status: "running" as const,
+      executionOrigin: "codex-native" as const,
+      input: { command: "Write-Output 'first'; Start-Sleep 20" },
+    };
+    await projection.accept({ ...command, id: "with-output" });
+    await projection.accept({ ...command, id: "without-output" });
+    await projection.accept({ type: "external-tool-output", id: "with-output", delta: "first\r\n" });
+    await projection.accept({ type: "external-tool-output", id: "with-output", delta: "second\r\n" });
+    await projection.finish(status);
+    await projection.finish(status);
+
+    expect(messages).toHaveLength(4);
+    expect(messages[0]?.toolCalls?.[0]).toMatchObject({
+      id: "run:with-output",
+      executionOrigin: "codex-native",
+      input: command.input,
+    });
+    expect(messages[1]).toMatchObject({
+      role: "tool", outcome: status, content: "first\r\nsecond\r\n",
+    });
+    expect(messages[1]?.commandOutcome).toBeUndefined();
+    expect(messages[3]?.content).toEqual(status === "cancelled"
+      ? ""
+      : expect.stringContaining("before reporting the outcome"));
+    expect(events.filter((event) => event.type === "tool.finished")).toHaveLength(2);
+  },
+);
+
 it("persists image evidence once and never puts its base64 in ordinary text", async () => {
   const messages: ChatMessage[] = [];
   const events: RunEvent[] = [];

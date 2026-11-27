@@ -81,6 +81,21 @@ export class CliToolProjection {
       });
     }
     if (event.status === "running") return;
+    await this.save(event.id, call, {
+      content: event.output || this.output.get(event.id) || "",
+      outcome: event.status,
+      ...(event.commandOutcome ? { commandOutcome: event.commandOutcome } : {}),
+      ...(event.status === "completed" && event.images
+        ? { images: event.images }
+        : {}),
+    });
+  }
+
+  private async save(
+    id: string,
+    call: ToolCall,
+    details: Pick<ChatMessage, "content" | "outcome" | "commandOutcome" | "images">,
+  ) {
     const createdAt = new Date().toISOString();
     const assistant: ChatMessage = {
       id: `${call.id}:call`,
@@ -94,22 +109,17 @@ export class CliToolProjection {
       createdAt,
     };
     const result: ChatMessage = {
+      ...details,
       id: `${call.id}:result`,
       sourceRunId: this.runId,
       role: "tool",
-      content: event.output || this.output.get(event.id) || "",
       toolCallId: call.id,
       createdAt,
-      outcome: event.status,
-      ...(event.commandOutcome ? { commandOutcome: event.commandOutcome } : {}),
-      ...(event.status === "completed" && event.images
-        ? { images: event.images }
-        : {}),
     };
     await this.persist([assistant, result]);
-    this.pending.delete(event.id);
-    this.output.delete(event.id);
-    this.finished.add(event.id);
+    this.pending.delete(id);
+    this.output.delete(id);
+    this.finished.add(id);
     await this.publish({
       type: "tool.finished",
       sessionId: this.sessionId,
@@ -124,15 +134,13 @@ export class CliToolProjection {
       messages: [assistant, result],
     });
   }
-  async finish() {
+  async finish(status: "cancelled" | "failed") {
     for (const [id, call] of this.pending)
-      await this.accept({
-        type: "external-tool",
-        id,
-        name: call.title ?? call.name,
-        status: "failed",
-        output:
-          "The CLI ended before reporting the outcome. This tool may already have run. Inspect the existing result before retrying.",
+      await this.save(id, call, {
+        outcome: status,
+        content: this.output.get(id) || (status === "failed"
+          ? "The CLI ended before reporting the outcome. This tool may already have run. Inspect the existing result before retrying."
+          : ""),
       });
   }
 }

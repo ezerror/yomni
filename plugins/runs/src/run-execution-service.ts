@@ -310,9 +310,9 @@ export class RunExecutionService {
         }
       }
       await projection.finishActivity();
-      await cliTools.finish();
       if (controller.signal.aborted)
         throw new DOMException("Aborted", "AbortError");
+      await cliTools.finish("failed");
       const hasGoalMarker =
         input.executionMode === "goal" &&
         projection.content.trimEnd().endsWith("[[YOMNI_GOAL_COMPLETE]]");
@@ -404,8 +404,6 @@ export class RunExecutionService {
         error instanceof CommittedRunJournalError
       )
         throw error;
-      await projection.finishActivity();
-      await cliTools.finish();
       const abortReason = controller.signal.reason;
       const timedOut =
         abortReason instanceof Error &&
@@ -414,6 +412,8 @@ export class RunExecutionService {
         !timedOut &&
         (controller.signal.aborted ||
           (error instanceof Error && error.name === "AbortError"));
+      await projection.finishActivity();
+      await cliTools.finish(cancelled ? "cancelled" : "failed");
       const failureUsage =
         error instanceof ModelStreamInterruptedError
           ? error.usage
