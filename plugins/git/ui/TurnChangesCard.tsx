@@ -1,6 +1,12 @@
 import React, { useState } from "react";
 import { Button } from "@yomni/ui";
-import { ChevronDown, FileDiff, Globe } from "@yomni/ui/icons";
+import {
+  ChevronDown,
+  FileDiff,
+  FileMinus2,
+  FilePlus2,
+  Globe,
+} from "@yomni/ui/icons";
 
 import type {
   PluginFrontendApi,
@@ -10,6 +16,12 @@ import type {
 import { reviewTranslator } from "../src/i18n";
 import { TurnChangePreview } from "./TurnChangePreview";
 import { useReviewController } from "./use-review-controller";
+
+const singleFilePresentation = {
+  added: { title: "review.summary.singleCreated", icon: FilePlus2 },
+  modified: { title: "review.summary.single", icon: FileDiff },
+  deleted: { title: "review.summary.singleDeleted", icon: FileMinus2 },
+} as const;
 
 export function TurnChangesCard({
   snapshot,
@@ -45,6 +57,10 @@ export function TurnChangesCard({
   };
   if (!summary.files.length) return null;
   const single = summary.files.length === 1 ? summary.files[0] : undefined;
+  const presentation = single
+    ? singleFilePresentation[single.status] ?? singleFilePresentation.modified
+    : undefined;
+  const ChangeIcon = presentation?.icon ?? FileDiff;
   return (
     <section className="turn-changes" aria-label={t("review.summary.label")}>
       <TurnChangePreview
@@ -56,7 +72,7 @@ export function TurnChangesCard({
       >
         <header>
           <span className="turn-changes-icon">
-            <FileDiff size={16} />
+            <ChangeIcon size={16} aria-hidden="true" />
           </span>
           <Button
             variant="ghost"
@@ -65,16 +81,15 @@ export function TurnChangesCard({
             onClick={() => void open(single?.path)}
           >
             <strong>
-              {single
-                ? t("review.summary.single").replace(
+              {single && presentation
+                ? t(presentation.title).replace(
                     "$",
                     single.path.split(/[\\/]/).at(-1) ?? single.path,
                   )
-                : t(
-                    summary.files.length === 1
-                      ? "review.summary.edited_one"
-                      : "review.summary.edited_other",
-                  ).replace("$", String(summary.files.length))}
+                : t("review.summary.changed_other").replace(
+                    "$",
+                    String(summary.files.length),
+                  )}
             </strong>
 
             <span className="turn-changes-subtitle">

@@ -11,7 +11,10 @@ export const en = {
   "review.error.gitDiscovery":
     "Git ranges could not be loaded. Refresh to retry.",
   "review.summary.label": "Files changed this turn",
-  "review.summary.single": "Edited $",
+  "review.summary.single": "Modified $",
+  "review.summary.singleCreated": "Created $",
+  "review.summary.singleDeleted": "Deleted $",
+  "review.summary.changed_other": "$ files changed",
   "review.summary.edited_one": "Edited $ file",
   "review.summary.edited_other": "Edited $ files",
   "review.summary.view": "View changes",
