@@ -17,9 +17,11 @@ export interface AgentFileChangeData {
 export function AgentFileChange({
   value,
   locale = "zh",
+  paginate = false,
 }: {
   value: AgentFileChangeData;
   locale?: "zh" | "en";
+  paginate?: boolean;
 }) {
   const t = (zh: string, en: string) => (locale === "zh" ? zh : en);
   const applied = value.status === "applied";
@@ -53,6 +55,7 @@ export function AgentFileChange({
                 after={file.after}
                 patch={file.patch}
                 startLine={file.startLine}
+                paginate={paginate}
               />
             )}
           {file.reviewIsExcerpt && (

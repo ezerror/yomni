@@ -3,23 +3,30 @@ export interface DiffRow {
   right?: { line: number; text: string; changed: boolean };
 }
 
+export const diffPageSize = 200;
+
 /** Preserve the two line ranges reported by each unified diff hunk. */
-export function unifiedLineDiff(patch: string) {
+export function unifiedLineDiff(patch: string, offset = 0) {
   const rows: DiffRow[] = [];
   const removedRows: NonNullable<DiffRow["left"]>[] = [];
   const addedRows: NonNullable<DiffRow["right"]>[] = [];
-  const limit = 200;
+  const end = offset + diffPageSize;
   let left = 0, right = 0, leftRemaining = 0, rightRemaining = 0;
-  let added = 0, removed = 0, truncated = false;
+  let added = 0, removed = 0, rowCount = 0;
+  let groupRemoved = 0, groupAdded = 0;
   function append(row: DiffRow) {
-    if (rows.length < limit) rows.push(row);
-    else truncated = true;
+    if (rowCount >= offset && rowCount < end) rows.push(row);
+    rowCount++;
   }
   function flush() {
+    // Both sides start at the same aligned row. Buffer only cells on this page.
     for (let i = 0; i < Math.max(removedRows.length, addedRows.length); i++)
-      append({ left: removedRows[i], right: addedRows[i] });
+      rows.push({ left: removedRows[i], right: addedRows[i] });
+    rowCount += Math.max(groupRemoved, groupAdded);
     removedRows.length = 0;
     addedRows.length = 0;
+    groupRemoved = 0;
+    groupAdded = 0;
   }
   for (const line of patch.split(/\r?\n/)) {
     const header = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
@@ -35,16 +42,14 @@ export function unifiedLineDiff(patch: string) {
     if (line.startsWith("-") && leftRemaining > 0) {
       removed++;
       leftRemaining--;
-      if (removedRows.length < limit)
-        removedRows.push({ line: left, text: value, changed: true });
-      else truncated = true;
+      const index = rowCount + groupRemoved++;
+      if (index >= offset && index < end) removedRows.push({ line: left, text: value, changed: true });
       left++;
     } else if (line.startsWith("+") && rightRemaining > 0) {
       added++;
       rightRemaining--;
-      if (addedRows.length < limit)
-        addedRows.push({ line: right, text: value, changed: true });
-      else truncated = true;
+      const index = rowCount + groupAdded++;
+      if (index >= offset && index < end) addedRows.push({ line: right, text: value, changed: true });
       right++;
     } else if (line.startsWith(" ") && leftRemaining > 0 && rightRemaining > 0) {
       flush();
@@ -57,16 +62,31 @@ export function unifiedLineDiff(patch: string) {
     }
   }
   flush();
-  return { rows, added, removed, truncated, newlineChanged: false };
+  return { rows, added, removed, rowCount, truncated: rowCount > diffPageSize, newlineChanged: false };
 }
 /** Bounded line LCS: at most 201×201 cells; never quadratic in unbounded file size. */
-export function lineDiff(before: string, after: string, start = 1) {
+export function lineDiff(before: string, after: string, start = 1, offset = 0) {
   const split = (text: string) =>
     text ? text.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n") : [];
   const original = split(before),
     next = split(after);
-  const a = original.slice(0, 200),
-    b = next.slice(0, 200);
+  if (!original.length || !next.length) {
+    const lines = original.length ? original : next;
+    const side = original.length ? "left" : "right";
+    const rows: DiffRow[] = lines.slice(offset, offset + diffPageSize).map((text, index) => ({
+      [side]: { line: start + offset + index, text, changed: true },
+    }));
+    return {
+      rows,
+      rowCount: lines.length,
+      added: next.length,
+      removed: original.length,
+      truncated: lines.length > diffPageSize,
+      newlineChanged: false,
+    };
+  }
+  const a = original.slice(0, diffPageSize),
+    b = next.slice(0, diffPageSize);
   const matrix = Array.from(
     { length: a.length + 1 },
     () => new Uint16Array(b.length + 1),
@@ -115,9 +135,10 @@ export function lineDiff(before: string, after: string, start = 1) {
   }
   return {
     rows,
-    added: original.length === 0 ? next.length : added,
-    removed: next.length === 0 ? original.length : removed,
-    truncated: original.length > 200 || next.length > 200,
+    rowCount: rows.length,
+    added,
+    removed,
+    truncated: original.length > diffPageSize || next.length > diffPageSize,
     newlineChanged:
       Boolean(before && after) &&
       (before.endsWith("\n") !== after.endsWith("\n") ||

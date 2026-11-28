@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useMemo, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, CheckCircle2, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "./icons.js";
+import { ArrowUpRight, Check, CheckCircle2, ChevronLeft, ChevronRight, Circle, CircleDot, Code2, Cookie, Copy, ExternalLink, FileText, Folder, Globe2, LoaderCircle, Monitor, Search, Send, Terminal } from "./icons.js";
 import { AgentTerminalControlResult } from "./agent-terminal-control.js";
 export { AgentTerminalControlResult } from "./agent-terminal-control.js";
 import { AgentExtensionResult } from "./agent-extension-result.js";
 import { AgentBrowserOperationResult } from "./agent-browser-operation.js";
-import { lineDiff, unifiedLineDiff } from "./line-diff.js";
+import { diffPageSize, lineDiff, unifiedLineDiff } from "./line-diff.js";
 import { useLabel } from "./provider.js";
 import { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
 export { AgentFileResult, AgentSearchResult, AgentBrowserResult } from "./agent-structured-result.js";
@@ -44,9 +44,20 @@ export function AgentDocumentResult({ label, meta, value, preview }: { label: st
   return <section className={`yomni-agent-document${long ? " expandable" : ""}${expanded ? " expanded" : ""}`}><header><span><FileTypeIcon path={label} />{label}</span><span className="yomni-agent-document-actions">{meta && <small>{meta}</small>}<button type="button" aria-label={t("复制", "Copy")} onClick={() => void copy()}>{copied ? <Check size={14} /> : <Copy size={14} />}</button></span></header><div className="yomni-agent-document-body">{expanded ? value : excerpt}</div>{long && <footer><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t("收起", "Collapse") : t("展开", "Expand")}</button></footer>}{error && <small role="status">{t("复制失败，请手动选择文本复制。", "Copy failed. Select the text to copy manually.")}</small>}</section>;
 }
 
-export function AgentDiffResult({ before = "", after = "", patch, startLine = 1, truncated = false }: { before?: string; after?: string; patch?: string; startLine?: number; truncated?: boolean }) {
+export function AgentDiffResult({ before = "", after = "", patch, startLine = 1, truncated = false, paginate = false }: {
+  before?: string;
+  after?: string;
+  patch?: string;
+  startLine?: number;
+  truncated?: boolean;
+  paginate?: boolean;
+}) {
   const container = useRef<HTMLElement>(null);
   const [unified, setUnified] = useState(true);
+  const source = useMemo(() => ({ before, after, patch, startLine }), [before, after, patch, startLine]);
+  const [selection, setSelection] = useState<{ source: typeof source; page: number }>();
+  const canPage = paginate && (patch !== undefined || !before || !after);
+  const page = canPage && selection?.source === source ? selection.page : 0;
   useEffect(() => {
     const node = container.current;
     if (!node) return;
@@ -55,9 +66,12 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
     return () => observer.disconnect();
   }, []);
   const diff = useMemo(
-    () => patch === undefined ? lineDiff(before, after, startLine) : unifiedLineDiff(patch),
-    [before, after, startLine, patch],
+    () => source.patch === undefined
+      ? lineDiff(source.before, source.after, source.startLine, page * diffPageSize)
+      : unifiedLineDiff(source.patch, page * diffPageSize),
+    [source, page],
   );
+  const pages = Math.ceil(diff.rowCount / diffPageSize);
   const t = useLabel();
   const unifiedRows = useMemo(() => {
     const result: typeof diff.rows = [], removed: typeof diff.rows = [], added: typeof diff.rows = [];
@@ -80,8 +94,19 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
       <div className="yomni-agent-diff-stats">
         <span>+{diff.added}</span>
         <span>−{diff.removed}</span>
-        {(truncated || diff.truncated) && <small>{t("仅展示节选", "Excerpt")}</small>}
+        {(truncated || (diff.truncated && !canPage)) && <small>{t("仅展示节选", "Excerpt")}</small>}
         {diff.newlineChanged && <small>{t("换行符已变更", "Newline changed")}</small>}
+        {canPage && pages > 1 && (
+          <div className="yomni-agent-diff-pages">
+            <CapsuleButton title={t("上一页差异", "Previous diff page")} disabled={page === 0} onClick={() => setSelection({ source, page: page - 1 })}>
+              <ChevronLeft size={14} />
+            </CapsuleButton>
+            <small role="status">{page + 1}/{pages}</small>
+            <CapsuleButton title={t("下一页差异", "Next diff page")} disabled={page + 1 >= pages} onClick={() => setSelection({ source, page: page + 1 })}>
+              <ChevronRight size={14} />
+            </CapsuleButton>
+          </div>
+        )}
       </div>
       <div className="yomni-agent-diff-lines" role="table" aria-label={t("文件差异", "File diff")}>
         {rows.map((row, index) => {

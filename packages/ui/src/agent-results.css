@@ -119,6 +119,16 @@
   color: var(--yomni-muted);
   overflow-wrap: anywhere;
 }
+.yomni-agent-diff-stats:has(> .yomni-agent-diff-pages) {
+  align-items: center;
+}
+.yomni-agent-diff-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
 .yomni-filesystem-change-path[data-applied="true"] {
   color: light-dark(#287b47, #81c99a);
 }

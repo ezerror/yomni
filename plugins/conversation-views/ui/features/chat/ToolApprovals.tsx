@@ -99,7 +99,7 @@ function ToolApprovalList({
                 {typeof grantRoot === "string" && grantRoot && <p>{t("tools.approvalWriteScope", { path: grantRoot })}</p>}
                 {files.length ? (
                   <div className="tool-approval-file-changes" role="region" aria-label={t("tools.approvalFileChanges")} tabIndex={0}>
-                    <AgentFileChange value={{ files }} locale={locale} />
+                    <AgentFileChange value={{ files }} locale={locale} paginate />
                   </div>
                 ) : <p role="status">{t("tools.approvalChangesPending")}</p>}
               </>
