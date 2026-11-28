@@ -4,7 +4,7 @@ import { Brain, Check, ChevronDown, Clock3, LoaderCircle, ShieldAlert, ShieldChe
 import { cx, useLabel, useUi, useUiMotion } from "./provider.js";
 import { AnimatePresence, motion } from "motion/react";
 import type { ExecutionStyle } from "./appearance.js";
-import { ActivityInteractionContext, ExecutionStyleContext, useActivityInteraction, useExecutionStyle } from "./execution-style.js";
+import { ActivityInteractionContext, ExecutionStyleContext, isLiveTerminalReading, useActivityInteraction, useExecutionStyle } from "./execution-style.js";
 import { AgentDisclosure } from "./agent-disclosure.js";
 import { ToolExecution } from "./tool-execution.js";
 import { Button } from "./primitives.js";
@@ -87,15 +87,20 @@ export function AgentActivity({ label, status, failedToolCount = 0, onInspectFai
   const live = status === "running";
   const inspect = !expanded && failedToolCount > 0 ? onInspectFailedTools : undefined;
   const inspectLabel = locale === "en" ? "Jump to first failed tool" : "跳到首个失败工具";
-  return <ExecutionStyleContext.Provider value={style}><ActivityInteractionContext.Provider value={registerInteraction}><section className={cx("yomni-agent-activity", className)} data-variant={style} data-status={status} onClickCapture={event => {
-    const target = (event.target as Element).closest(".yomni-agent-reasoning > button, .process-group-toggle, .yomni-tool-execution-summary, summary");
-    if (!target) return;
+  function keepOpenForReview() {
     setManual(true);
     onUserOpenChange?.(true);
     follow.current = false;
     scrollMotion.current?.stop();
     scrollMotion.current = null;
-  }}>
+  }
+  function retainReading(event: { target: EventTarget; deltaY?: number; key?: string }) {
+    if (live && manual !== true && isLiveTerminalReading(event)) keepOpenForReview();
+  }
+  return <ExecutionStyleContext.Provider value={style}><ActivityInteractionContext.Provider value={registerInteraction}><section className={cx("yomni-agent-activity", className)} data-variant={style} data-status={status} onClickCapture={event => {
+    const target = (event.target as Element).closest(".yomni-agent-reasoning > button, .process-group-toggle, .yomni-tool-execution-summary, summary");
+    if (target) keepOpenForReview();
+  }} onWheelCapture={retainReading} onKeyDownCapture={retainReading}>
     <div className="yomni-agent-activity-heading" data-inspect={inspect ? "" : undefined}>
       <button type="button" className="yomni-agent-activity-toggle" aria-expanded={expanded} aria-controls={id} onClick={() => {
         if (waiting) return;

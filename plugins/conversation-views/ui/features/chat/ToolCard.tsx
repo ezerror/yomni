@@ -96,7 +96,7 @@ export function ToolCard({
   const consoleOutput = nativeCommand
     ? {
         ...nativeCommand,
-        status: state === "done" ? undefined : status,
+        status: state === "running" || state === "interrupted" ? status : undefined,
       }
     : undefined;
   const fallback = awaitingApproval ? null : consoleOutput ? (
@@ -180,6 +180,7 @@ export function ToolCard({
       locale={zh ? "zh" : "en"}
       input={streamingPreview ? {} : call.input}
       output={state === "failed" && consoleOutput ? consoleOutput : output}
+      preserveDetailsOnFailure={!!nativeCommand}
       error={failure?.approvalDeclined ? (zh ? "已拒绝，工具未执行。" : "Approval declined. The tool was not run.") : undefined}
       failureDetails={failure?.approvalDeclined && nativeFiles.length > 0 ? (
         <AgentFileChange

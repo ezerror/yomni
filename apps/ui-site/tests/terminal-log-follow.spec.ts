@@ -5,6 +5,48 @@ const outputSelector = '[data-console-text="output"] > pre';
 const bottomGap = (log: Locator) =>
   log.evaluate((view) => Math.abs(view.scrollHeight - view.clientHeight - view.scrollTop));
 
+for (const followTail of [false, true]) {
+  test(`failed native command keeps ${followTail ? "following the output tail" : "the current reading position"}`, async ({ page }) => {
+    await page.goto(fixture + "?failure&long");
+    const log = page.locator(outputSelector);
+    await expect(log).toContainText("OUT 2000 ");
+    await expect.poll(() => bottomGap(log)).toBeLessThanOrEqual(1);
+    const scrollTop = () => log.evaluate((view) => view.scrollTop);
+    const tail = await scrollTop();
+    if (!followTail) {
+      await log.hover();
+      await page.mouse.wheel(0, -800);
+      await expect.poll(scrollTop).toBeLessThan(tail - 100);
+    }
+    const readingPosition = await scrollTop();
+    const previousLog = await log.elementHandle();
+
+    await page.getByRole("button", { name: "Fail", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("Failed");
+    await expect(log).toContainText("OUT 4000 ");
+    expect(await log.evaluate((view, previous) => view === previous, previousLog)).toBe(true);
+    if (followTail) await expect.poll(() => bottomGap(log)).toBeLessThanOrEqual(1);
+    else await expect.poll(scrollTop).toBe(readingPosition);
+  });
+}
+
+test("reading an automatically opened log keeps the activity and tool open on failure", async ({ page }) => {
+  await page.goto(fixture + "?failure&auto-activity");
+  const log = page.locator(outputSelector);
+  await expect.poll(() => bottomGap(log)).toBeLessThanOrEqual(1);
+  const scrollTop = () => log.evaluate(view => view.scrollTop);
+  const tail = await scrollTop();
+  await log.hover();
+  await page.mouse.wheel(0, -130);
+  await expect.poll(scrollTop).toBeLessThan(tail - 70);
+  const position = await scrollTop();
+  await page.getByRole("button", { name: "Fail", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Failed");
+  await expect(page.getByRole("button", { name: "Terminal activity", exact: true })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".yomni-tool-execution-summary")).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(scrollTop).toBe(position);
+});
+
 for (const [source, query] of [["native command", ""], ["terminal plugin", "?plugin"]] as const) {
   test(`${source} previews long recorded output and still copies everything`, async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);

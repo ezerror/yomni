@@ -6,6 +6,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -25,7 +26,7 @@ import {
 } from "./icons.js";
 import { cx } from "./provider.js";
 import type { ExecutionStyle } from "./appearance.js";
-import { useExecutionStyle } from "./execution-style.js";
+import { isLiveTerminalReading, useExecutionStyle } from "./execution-style.js";
 import { AgentDisclosure, useDisclosureVisibility } from "./agent-disclosure.js";
 import { PierreFileIcon as FileTypeIcon } from "./files.js";
 import { lineDiff } from "./line-diff.js";
@@ -187,6 +188,8 @@ export interface ToolExecutionProps {
   output?: unknown;
   error?: string | undefined;
   failureDetails?: ReactNode;
+  /** Keep the supplied result mounted when a running tool reports failure. */
+  preserveDetailsOnFailure?: boolean;
   children?: ReactNode;
   open?: boolean;
   defaultOpen?: boolean;
@@ -212,6 +215,7 @@ export function ToolExecution({
   output,
   error,
   failureDetails,
+  preserveDetailsOnFailure = false,
   children,
   open,
   defaultOpen,
@@ -349,6 +353,14 @@ export function ToolExecution({
       ? (output as Record<string, unknown>)
       : undefined;
   const failedTerminal = state === "failed" && kind === "terminal" ? result : undefined;
+  const keepDetails = preserveDetailsOnFailure && children != null;
+  const readerOpenedDetails = useRef(false);
+  function retainReading(event: { target: EventTarget; deltaY?: number; key?: string }) {
+    if (readerOpenedDetails.current || !isLiveTerminalReading(event)) return;
+    readerOpenedDetails.current = true;
+    if (open === undefined) setInternalOpen(true);
+    onOpenChange?.(true);
+  }
   const failedCommand = typeof failedTerminal?.command === "string"
     ? failedTerminal.command
     : undefined;
@@ -604,26 +616,7 @@ export function ToolExecution({
         <AgentDisclosure open={currentOpen} id={id}>
           <div className="yomni-tool-execution-detail">
             <div className="yomni-tool-execution-body">
-              {approvalPending ? null : state === "pending" ? (
-                <div className="yomni-tool-execution-empty" role="status">
-                  {status}
-                </div>
-              ) : state === "running" ? (
-                (children ?? (
-                  <div className="yomni-tool-execution-live" role="status">
-                    <LoaderCircle
-                      className="yomni-tool-execution-spin"
-                      size={20}
-                    />
-                    <span>
-                      {zh
-                        ? "工具仍在工作，结果返回后会自动更新"
-                        : "Results will appear when the tool finishes"}
-                    </span>
-                    <small>{elapsed.toFixed(1)} s</small>
-                  </div>
-                ))
-              ) : state === "failed" ? (
+              {!approvalPending && state === "failed" && (
                 <>
                   <div className="yomni-tool-execution-error" role="alert">
                     <AlertCircle size={17} />
@@ -640,7 +633,7 @@ export function ToolExecution({
                             : status)}
                   </div>
                   {failureDetails}
-                  {(failedCommand || failedOutput) && (
+                  {!keepDetails && (failedCommand || failedOutput) && (
                     <div className="yomni-terminal-failure-console">
                       <AgentConsoleResult
                         command={failedCommand}
@@ -650,9 +643,36 @@ export function ToolExecution({
                     </div>
                   )}
                 </>
-              ) : (
-                (children ?? <ToolExecutionData value={output} />)
               )}
+              {approvalPending ? null : state === "pending" ? (
+                <div className="yomni-tool-execution-empty" role="status">
+                  {status}
+                </div>
+              ) : keepDetails ? (
+                <div
+                  className={state === "failed" && kind === "terminal" ? "yomni-terminal-failure-console" : undefined}
+                  data-live-terminal-reading={state === "running" && kind === "terminal" ? "" : undefined}
+                  onWheelCapture={retainReading}
+                  onKeyDownCapture={retainReading}
+                >
+                  {children}
+                </div>
+              ) : state === "failed" ? null : children ?? (state === "running" ? (
+                <div className="yomni-tool-execution-live" role="status">
+                  <LoaderCircle
+                    className="yomni-tool-execution-spin"
+                    size={20}
+                  />
+                  <span>
+                    {zh
+                      ? "工具仍在工作，结果返回后会自动更新"
+                      : "Results will appear when the tool finishes"}
+                  </span>
+                  <small>{elapsed.toFixed(1)} s</small>
+                </div>
+              ) : (
+                <ToolExecutionData value={output} />
+              ))}
             </div>
             <details
               className="yomni-tool-execution-raw"
