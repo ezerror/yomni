@@ -63,7 +63,21 @@ test("terminal execute uses the description as heading and keeps command output 
   await page.getByRole("combobox", { name: "执行状态", exact: true }).click();
   await page.getByRole("option", { name: "执行失败", exact: true }).click();
   await expect(panel.getByRole("alert")).toHaveCount(1);
-  await expect(panel.locator(".yomni-terminal-failure-console")).toContainText("vite building");
+  const failedConsole = panel.locator(".yomni-terminal-failure-console");
+  await expect(failedConsole).toContainText("vite building");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
+      value: (text: string) => {
+        document.body.dataset.copiedTerminalText = text;
+        return Promise.resolve();
+      },
+    });
+  });
+  await failedConsole.getByRole("button", { name: "复制命令" }).press("Enter");
+  await expect(page.locator("body")).toHaveAttribute("data-copied-terminal-text", "npm run build");
+  await failedConsole.getByRole("button", { name: "复制输出" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-copied-terminal-text", /vite building/);
 });
 
 test("timeout is a failed execution with a warning badge and preserved partial output", async ({ page }) => {
@@ -76,6 +90,6 @@ test("timeout is a failed execution with a warning badge and preserved partial o
   await expect(node).toHaveAttribute("data-state", "failed");
   await expect(node.locator(".yomni-tool-execution-metric")).toHaveText("超时");
   await expect(node.getByRole("alert")).toHaveText("命令执行超时");
-  await expect(node.locator(".yomni-terminal-control-output")).toHaveText("started");
+  await expect(node.locator("[data-console-text=output] pre")).toHaveText("started");
   await expect(node.locator(".yomni-agent-terminal-input")).toHaveCount(0);
 });

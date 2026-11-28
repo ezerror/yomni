@@ -156,8 +156,7 @@
 .yomni-terminal-control-output { max-height: 240px; overflow: auto; padding: 8px 10px; border: 1px solid var(--yomni-line); border-radius: 5px; background: var(--yomni-soft); }
 .yomni-terminal-control-command { padding: 0; font-size: 11.5px; }
 .yomni-terminal-control-command > span { color: var(--yomni-success); }
-.yomni-terminal-failure-console { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: var(--yomni-soft); }
-.yomni-terminal-failure-console .yomni-terminal-control-output { border: 0; padding-inline: 0; }
+.yomni-terminal-failure-console { margin-top: 8px; }
 .yomni-tool-execution .yomni-tool-execution-metric[data-terminal-status="completed"] { color: light-dark(#18864b, #83dea1); background: color-mix(in srgb, #22c55e 10%, transparent); }
 .yomni-tool-execution .yomni-tool-execution-metric[data-terminal-status="timed_out"] { color: light-dark(#a65a00, #f4bd77); background: color-mix(in srgb, #f59e0b 12%, transparent); }
 .yomni-tool-execution .yomni-tool-execution-metric[data-terminal-status="failed"] { color: light-dark(#c83349, #ff8798); background: color-mix(in srgb, #ef4444 10%, transparent); }

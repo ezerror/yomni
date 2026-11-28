@@ -31,6 +31,7 @@ import { PierreFileIcon as FileTypeIcon } from "./files.js";
 import { lineDiff } from "./line-diff.js";
 import { filePathLabels } from "./file-path-labels.js";
 import { Tooltip } from "./tooltip.js";
+import { AgentConsoleResult } from "./agent-console-result.js";
 
 export type ToolExecutionState =
   "pending" | "running" | "done" | "failed" | "interrupted";
@@ -347,6 +348,13 @@ export function ToolExecution({
     output && typeof output === "object" && !Array.isArray(output)
       ? (output as Record<string, unknown>)
       : undefined;
+  const failedTerminal = state === "failed" && kind === "terminal" ? result : undefined;
+  const failedCommand = typeof failedTerminal?.command === "string"
+    ? failedTerminal.command
+    : undefined;
+  const failedOutput = typeof failedTerminal?.output === "string"
+    ? failedTerminal.output
+    : typeof failedTerminal?.stdout === "string" ? failedTerminal.stdout : undefined;
   const directory =
     result?.type === "directory" || Array.isArray(result?.entries);
   const fileName = file
@@ -632,22 +640,15 @@ export function ToolExecution({
                             : status)}
                   </div>
                   {failureDetails}
-                  {kind === "terminal" &&
-                    result &&
-                    (typeof result.output === "string" ||
-                      typeof result.stdout === "string") && (
-                      <div className="yomni-terminal-failure-console">
-                        {typeof result.command === "string" && (
-                          <pre className="yomni-terminal-control-command">
-                            <span>$ </span>
-                            {result.command}
-                          </pre>
-                        )}
-                        <pre className="yomni-terminal-control-output">
-                          {String(result.output ?? result.stdout)}
-                        </pre>
-                      </div>
-                    )}
+                  {(failedCommand || failedOutput) && (
+                    <div className="yomni-terminal-failure-console">
+                      <AgentConsoleResult
+                        command={failedCommand}
+                        output={failedOutput}
+                        cwd={typeof failedTerminal?.cwd === "string" ? failedTerminal.cwd : undefined}
+                      />
+                    </div>
+                  )}
                 </>
               ) : (
                 (children ?? <ToolExecutionData value={output} />)
