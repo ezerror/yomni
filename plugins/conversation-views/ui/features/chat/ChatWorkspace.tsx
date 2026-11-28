@@ -51,6 +51,7 @@ import {
   ConversationFindBar,
   type ConversationFindTarget,
 } from "./ConversationFindBar";
+import { ConversationTerminalOutputContext, ConversationTerminalOutputStore } from "./terminal-find-output";
 import { CapsuleButton } from "@yomni/ui/capsule-toolbar";
 import {
   ActionBarLayoutProvider,
@@ -1126,6 +1127,7 @@ export function ChatWorkspace({
       element.scrollTop = element.scrollHeight;
   }, []);
   const stream = streams[conversation?.id ?? ""] ?? emptyStream;
+  const terminalOutputs = useMemo(() => new ConversationTerminalOutputStore(), [conversation?.id]);
   const runError = error || stream.error;
   const connectionError = modelRunError(runError);
   const displayedRunError = connectionError
@@ -2228,7 +2230,7 @@ export function ChatWorkspace({
         />
       </section>
     );
-  return (
+  const workspace = (
     <section
       ref={detailLayout.ref}
       onKeyDown={(event) => {
@@ -3504,6 +3506,11 @@ export function ChatWorkspace({
         </WorkbenchComposerPlacement>
       )}
     </section>
+  );
+  return (
+    <ConversationTerminalOutputContext.Provider value={terminalOutputs}>
+      {workspace}
+    </ConversationTerminalOutputContext.Provider>
   );
 }
 

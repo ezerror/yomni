@@ -62,6 +62,7 @@ export function useToolHeaderActions() {
 }
 
 const ToolSource = createContext<string | undefined>(undefined);
+const ToolTerminalOutput = createContext<((output: string | undefined) => void) | undefined>(undefined);
 const ToolFileDirectories = createContext<ReadonlyMap<string, string> | undefined>(undefined);
 
 function toolFilePathKey(path: string) {
@@ -84,23 +85,29 @@ export function ToolExecutionFilePaths({ paths, children }: {
   return <ToolFileDirectories.Provider value={directories}>{children}</ToolFileDirectories.Provider>;
 }
 
-/** Shares the execution label with built-in and contributed tool cards. */
+/** Shares the execution label and can observe the terminal text displayed by a tool card. */
 export function ToolExecutionSource({
   label,
+  onTerminalOutput,
   children,
 }: {
   label: string | undefined;
+  onTerminalOutput?: ((output: string | undefined) => void) | undefined;
   children: ReactNode;
 }) {
-  if (!label) return <>{children}</>;
-  return (
+  const content = label ? (
     <ToolSource.Provider value={label}>
       <div className="yomni-tool-source-scope">
         <small className="yomni-tool-source yomni-tool-source-fallback">{label}</small>
         {children}
       </div>
     </ToolSource.Provider>
-  );
+  ) : children;
+  return onTerminalOutput ? (
+    <ToolTerminalOutput.Provider value={onTerminalOutput}>
+      {content}
+    </ToolTerminalOutput.Provider>
+  ) : <>{content}</>;
 }
 
 /** Gives tool previews and composed flows one shared rail and content inset. */
@@ -211,6 +218,7 @@ export function ToolExecution({
   awaitingInput = false,
 }: ToolExecutionProps) {
   const source = useContext(ToolSource);
+  const reportTerminalOutput = useContext(ToolTerminalOutput);
   const fileDirectories = useContext(ToolFileDirectories);
   state = resolveToolExecutionState(name, state, output);
   const terminalArgs =
@@ -222,6 +230,14 @@ export function ToolExecution({
     (output && typeof output === "object"
       ? (output as Record<string, unknown>)
       : {});
+  const terminalOutput =
+    kind === "terminal" && state === "running" && typeof terminalResult.output === "string"
+      ? terminalResult.output
+      : undefined;
+  useEffect(() => {
+    reportTerminalOutput?.(terminalOutput || undefined);
+  }, [reportTerminalOutput, terminalOutput]);
+  useEffect(() => () => reportTerminalOutput?.(undefined), [reportTerminalOutput]);
   const terminalId = String(terminalArgs.tabId ?? terminalResult.tabId ?? "");
   const shortTerminalId =
     terminalId.length > 20

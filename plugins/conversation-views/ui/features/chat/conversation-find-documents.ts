@@ -110,6 +110,7 @@ function terminalFindParts(
   call: ToolCall,
   result: ChatMessage | undefined,
   terminal: boolean,
+  liveOutput?: string,
 ): [FindPart, unknown][] {
   const details = nativeCommandDetails(call, result);
   if (details)
@@ -118,7 +119,8 @@ function terminalFindParts(
       ["command", details.command],
       ["output", details.output],
     ];
-  if (!terminal || !result) return [];
+  if (!terminal) return [];
+  if (!result) return [["output", liveOutput]];
   const value = parsedResult(result);
   return [["output", projectField(value, "output") ?? projectField(value, "stdout")]];
 }
@@ -160,6 +162,7 @@ export function conversationFindDocuments(
   live?: {
     message: ChatMessage | undefined;
     results: ReadonlyMap<string, ChatMessage>;
+    terminalOutputs?: ReadonlyMap<string, string>;
   },
 ): FindDocument[] {
   const turns = groupTurns(messages);
@@ -212,7 +215,8 @@ export function conversationFindDocuments(
           continue;
         }
         const terminal = terminalTools.has(call.name.replace(/-/g, "_"));
-        for (const [part, text] of terminalFindParts(call, result, terminal)) {
+        const liveOutput = isRunning ? live?.terminalOutputs?.get(call.id) : undefined;
+        for (const [part, text] of terminalFindParts(call, result, terminal, liveOutput)) {
           if (typeof text === "string" && text)
             documents.push({
               id: turn.id,

@@ -357,6 +357,37 @@ it("finds a running native log before it completes and replaces its preview with
   }), "live marker")).toEqual([expected, { ...expected, occurrence: 1 }]);
 });
 
+it("finds live contributed terminal output and replaces it with the final result", () => {
+  const messages = [{ id: "turn", role: "user", content: "Run the command" }] as ChatMessage[];
+  const tools = [{ id: "terminal_execute", presentation: { kind: "terminal" } }] as ToolDefinition[];
+  const message = {
+    id: "stream",
+    role: "assistant",
+    sourceRunId: "run",
+    content: "",
+    toolCalls: [
+      { id: "terminal", name: "terminal_execute" },
+      { id: "other", name: "filesystem_read" },
+    ],
+  } as ChatMessage;
+  const terminalOutputs = new Map([["terminal", "marker row 01"], ["other", "marker hidden"]]);
+  const index = new ConversationFindIndex();
+  const match = { messageId: "turn", occurrence: 0, part: "output", toolCallId: "terminal" };
+  const live = { message, terminalOutputs, results: new Map<string, ChatMessage>() };
+  expect(findAll(index, conversationFindDocuments(messages, true, tools, live), "marker")).toEqual([match]);
+
+  const result = {
+    id: "result",
+    role: "tool",
+    toolCallId: "terminal",
+    content: JSON.stringify({ output: "marker row 01\nmarker row 02" }),
+  } as ChatMessage;
+  live.results.set("terminal", result);
+  const completed = [match, { ...match, occurrence: 1 }];
+  expect(findAll(index, conversationFindDocuments(messages, true, tools, live), "marker")).toEqual(completed);
+  expect(findAll(index, conversationFindDocuments([...messages, message, result], false, tools), "marker")).toEqual(completed);
+});
+
 it("finds rendered reasoning before progress and final text, even for the same message ID", () => {
   const messages = [
     { id: "turn", role: "user", content: "Check the workspace" },

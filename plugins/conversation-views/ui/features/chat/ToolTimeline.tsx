@@ -5,7 +5,7 @@ import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
 import { AgentToolFailureCount } from "@yomni/ui/agent-activity";
 import { ToolExecutionSource } from "@yomni/ui/tool-execution";
 import { useTranslation } from "react-i18next";
-import { useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   ChatMessage,
   ToolCall,
@@ -26,6 +26,7 @@ import { parsedResult } from "./toolPresentation";
 import { toolExecutionOrigin } from "./tool-execution-origin";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
+import { ConversationTerminalOutputContext } from "./terminal-find-output";
 export function ToolTimeline({
   calls,
   results,
@@ -116,9 +117,9 @@ export function ToolTimeline({
           i18n.language.startsWith("zh"),
         );
         const state = processToolState(call, message, running);
-        const terminal =
-          definition?.presentation?.kind === "terminal" ||
-          isNativeCommandTool(call.name);
+        const nativeCommand = isNativeCommandTool(call.name);
+        const contributedTerminal = definition?.presentation?.kind === "terminal" && !nativeCommand;
+        const terminal = contributedTerminal || nativeCommand;
         const open =
           manual.current.get(call.id) ??
           choices?.get("tool", call.id) ??
@@ -204,7 +205,11 @@ export function ToolTimeline({
             initialVisible={index >= calls.length - 4}
             pinned={!message || expanded.has(call.id)}
           >
-            <ToolExecutionSource label={source}>{card}</ToolExecutionSource>
+            {contributedTerminal ? (
+              <TerminalToolSource callId={call.id} label={source}>{card}</TerminalToolSource>
+            ) : (
+              <ToolExecutionSource label={source}>{card}</ToolExecutionSource>
+            )}
           </VirtualTurn>
         );
       })}
@@ -232,5 +237,21 @@ export function ToolTimeline({
         <div className="tool-timeline-list">{content}</div>
       </AgentDisclosure>
     </details>
+  );
+}
+
+function TerminalToolSource({ callId, label, children }: {
+  callId: string;
+  label: string | undefined;
+  children: ReactNode;
+}) {
+  const terminalOutput = useContext(ConversationTerminalOutputContext);
+  const reportOutput = useCallback((output: string | undefined) => {
+    terminalOutput?.set(callId, output);
+  }, [callId, terminalOutput]);
+  return (
+    <ToolExecutionSource label={label} onTerminalOutput={terminalOutput ? reportOutput : undefined}>
+      {children}
+    </ToolExecutionSource>
   );
 }
