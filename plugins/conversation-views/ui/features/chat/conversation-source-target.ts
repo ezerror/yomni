@@ -11,6 +11,30 @@ const consoleSections = {
   directory: ".yomni-agent-console > div:first-child",
 };
 
+type FindBox = Pick<DOMRectReadOnly, "top" | "bottom" | "left" | "right">;
+const findViewMargin = 12;
+
+/** Keep the match and its controls visible together when they fit. */
+export function transcriptFindScrollDelta(
+  match: FindBox,
+  view: Pick<FindBox, "top" | "bottom">,
+  bar?: FindBox,
+  controls?: FindBox,
+): number {
+  const unobstructedTop = (box: FindBox) => bar && box.left < bar.right && box.right > bar.left
+    ? Math.max(view.top, bar.bottom)
+    : view.top;
+  const top = unobstructedTop(match);
+  const bottom = view.bottom;
+  const center = (match.top + match.bottom - top - bottom) / 2;
+  if (!controls || controls.top >= match.top) return center;
+
+  const controlsTop = unobstructedTop(controls);
+  const latest = match.bottom - (bottom - findViewMargin);
+  const earliest = controls.top - (controlsTop + findViewMargin);
+  return latest <= earliest ? Math.min(center, earliest) : center;
+}
+
 export function revealConversationSource(
   viewport: HTMLElement,
   { messageId, matchText, occurrence = 0, focus = true, part, toolCallId, fileIndex, diffPage, diffCell }: {
@@ -25,6 +49,7 @@ export function revealConversationSource(
   let diffLayout: MutationObserver | undefined;
   let outputLayout: MutationObserver | undefined;
   let stopAligning: (() => void) | undefined;
+  const findBar = viewport.closest(".workspace")?.querySelector(":scope > .conversation-find-bar");
   const message = `[data-message-id="${CSS.escape(messageId)}"]`;
   const surface = part === "reasoning" ? ".yomni-agent-reasoning" : ".message-content";
   const selector = toolCallId
@@ -60,25 +85,30 @@ export function revealConversationSource(
       };
       const reveal = (current: Element | null, preparedRange?: Range) => {
         if (!message.isConnected || current?.closest('[hidden], [aria-hidden="true"]')) return;
-        const range = preparedRange ?? rangeFor(current);
+        let range = preparedRange ?? rangeFor(current);
+        const diff = part === "file-line" && current?.closest("[data-diff-mode]");
         const align = () => {
           if (!viewport.contains(message) || current?.closest('[hidden], [aria-hidden="true"]')) return;
+          if (range && !viewport.contains(range.startContainer)) return;
           if (range) scrollInsideMessage(range, viewport);
           const match = range?.getBoundingClientRect();
           const rect = match?.height ? match : message.getBoundingClientRect();
-          const offset = Math.max(16, (viewport.clientHeight - rect.height) / 2);
-          const delta = rect.top - viewport.getBoundingClientRect().top - offset;
+          const top = viewport.getBoundingClientRect().top;
+          const bottom = top + viewport.clientHeight;
+          const controls = diff ? diff.querySelector(".yomni-agent-diff-pages")?.getBoundingClientRect() : undefined;
+          const delta = match?.height
+            ? transcriptFindScrollDelta(match, { top, bottom }, findBar?.getBoundingClientRect(), controls)
+            : rect.top - top - Math.max(16, (viewport.clientHeight - rect.height) / 2);
           if (Math.abs(delta) > 0.5) viewport.scrollTop += delta;
         };
         align();
         if (range?.getBoundingClientRect().height) paint(range);
-        const diff = part === "file-line" && current?.closest("[data-diff-mode]");
         if (diff && highlight) {
           // Resizing and paging can replace or reuse the selected cell.
           diffLayout = new MutationObserver(() => {
             if (CSS.highlights?.get(highlightName) !== highlight) return;
-            const nextRange = rangeFor(getBody());
-            if (nextRange) paint(nextRange);
+            range = rangeFor(getBody());
+            if (range) paint(range);
             else if (highlight) {
               CSS.highlights?.delete(highlightName);
               highlight = undefined;
@@ -91,6 +121,8 @@ export function revealConversationSource(
             ? message.querySelector<HTMLElement>(".yomni-tool-execution-summary") ?? message
             : message;
           anchor.focus({ preventScroll: true });
+        }
+        if (focus || diff) {
           stopAligning?.();
           stopAligning = alignUntilTranscriptSettles(viewport, message, align);
         }
@@ -189,6 +221,7 @@ export function revealConversationSource(
       CSS.highlights.delete(highlightName);
   };
 }
+
 
 /** Earlier virtual turns can still change height after a search target is rendered. */
 function alignUntilTranscriptSettles(

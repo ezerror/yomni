@@ -5,10 +5,32 @@ import {
   restoreConversationReadingPosition,
   visitTranscriptTarget,
 } from "../ui/features/chat/conversation-reading-position";
+import { transcriptFindScrollDelta } from "../ui/features/chat/conversation-source-target";
 
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it("keeps a diff match and its pager below the find bar when both fit", () => {
+  const match = { top: 286, bottom: 301, left: 351, right: 455 };
+  const controls = { top: -4, bottom: 24, left: 602, right: 676 };
+  const bar = { top: 86, bottom: 124, left: 364, right: 700 };
+  const view = { top: 80, bottom: 506 };
+  const delta = transcriptFindScrollDelta(match, view, bar, controls);
+
+  expect(controls.top - delta).toBeGreaterThan(bar.bottom);
+  expect(match.bottom - delta).toBeLessThan(view.bottom);
+});
+
+it("places the match in the usable area when the pager is too far away", () => {
+  const match = { top: 286, bottom: 301, left: 351, right: 455 };
+  const controls = { top: -4, bottom: 24, left: 602, right: 676 };
+  const bar = { top: 86, bottom: 124, left: 364, right: 700 };
+  const view = { top: 80, bottom: 340 };
+
+  const delta = transcriptFindScrollDelta(match, view, bar, controls);
+  expect((match.top + match.bottom) / 2 - delta).toBe((bar.bottom + view.bottom) / 2);
 });
 
 function desktopStorage() {
