@@ -73,22 +73,39 @@ it("uses the owner's current tool view and never accepts supplied preview/result
     }),
   ).rejects.toThrow(/mismatch/);
 });
-it("revokes later reads/actions when the owner withdraws an approval and still permits disposal", async () => {
+it("cancels an old approval slot after settlement and still permits disposal", async () => {
   const f = fixture(),
     { token } = await f.service.open(1, f.binding);
-  f.view.mockRejectedValueOnce(new Error("Approval no longer pending"));
-  await expect(
-    f.service.call(1, token, { operation: "snapshot", mount: "unused" }),
-  ).rejects.toThrow(/pending/);
+  const retired = Object.assign(new Error("Approval no longer pending"), {
+    code: "NOT_FOUND",
+    source: "tool-presentation",
+    retryable: false,
+  });
+  f.view.mockRejectedValue(retired);
+  expect(
+    await f.service.callTransport(1, token, {
+      operation: "snapshot",
+      mount: "old",
+    }),
+  ).toEqual({ status: "cancelled" });
+  expect(
+    await f.service.callTransport(1, token, {
+      operation: "invoke",
+      mount: "old",
+      handle: "old",
+      command: "terminal.read",
+      input: {},
+    }),
+  ).toEqual({ status: "cancelled" });
+  expect(f.plugins.toolSlotCall).not.toHaveBeenCalled();
+  expect(f.view).toHaveBeenCalledTimes(2);
   expect(
     await f.service.callTransport(1, token, {
       operation: "dispose",
-      mount: "unused",
+      mount: "old",
     }),
   ).toEqual({ status: "ok", value: null });
-  await expect(
-    f.service.call(1, token, { operation: "snapshot", mount: "unused" }),
-  ).rejects.toThrow(/closed/);
+  await expect(f.service.open(1, f.binding)).rejects.toBe(retired);
 });
 it("refreshes completed output and admission from the current owner view", async () => {
   const f = fixture();

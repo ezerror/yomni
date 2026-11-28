@@ -12,6 +12,14 @@ import type {
 } from "@yomni/contracts/agent-tools";
 import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 
+function toolViewNotFound(message: string) {
+  return Object.assign(new Error(message), {
+    code: "NOT_FOUND",
+    source: "tool-presentation",
+    retryable: false,
+  });
+}
+
 /** Composes the current data owner with this owner's live tool and approval records. */
 export async function toolView(
   host: PluginContext,
@@ -75,7 +83,7 @@ export async function toolView(
   let pendingApproval = false,
     previewOnly = false;
   if (input.phase === "approval") {
-    if (!pending) throw new Error("Approval no longer pending");
+    if (!pending) throw toolViewNotFound("Approval no longer pending");
     call = pending.call;
     if (call.approvalPreview !== undefined)
       result = JSON.stringify(call.approvalPreview);
@@ -109,12 +117,7 @@ export async function toolView(
       recorded ??
       prepared ??
       presentation.preview;
-    if (!call)
-      throw Object.assign(new Error("Tool call unavailable"), {
-        code: "NOT_FOUND",
-        source: "tool-presentation",
-        retryable: false,
-      });
+    if (!call) throw toolViewNotFound("Tool call unavailable");
     if (!presentation.active)
       result =
         conversation.messages.find(savedResult)?.content ??

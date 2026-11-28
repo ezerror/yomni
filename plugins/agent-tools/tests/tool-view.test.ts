@@ -172,7 +172,11 @@ it("composes real approvals, previews, live execution and persisted results with
     expect(approvedView.readOnly).toBe(true);
     await client.resolveApproval(pending.id, true);
     expect(await approval).toBe(true);
-    await expect(view(pending.id, "approval")).rejects.toThrow(/pending/);
+    await expect(view(pending.id, "approval")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      source: "tool-presentation",
+      retryable: false,
+    });
     await client.setApprovalMode("full");
     const executor = await client.openExecutor(context);
     try {
