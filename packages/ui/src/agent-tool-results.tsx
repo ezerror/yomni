@@ -44,20 +44,29 @@ export function AgentDocumentResult({ label, meta, value, preview }: { label: st
   return <section className={`yomni-agent-document${long ? " expandable" : ""}${expanded ? " expanded" : ""}`}><header><span><FileTypeIcon path={label} />{label}</span><span className="yomni-agent-document-actions">{meta && <small>{meta}</small>}<button type="button" aria-label={t("复制", "Copy")} onClick={() => void copy()}>{copied ? <Check size={14} /> : <Copy size={14} />}</button></span></header><div className="yomni-agent-document-body">{expanded ? value : excerpt}</div>{long && <footer><button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t("收起", "Collapse") : t("展开", "Expand")}</button></footer>}{error && <small role="status">{t("复制失败，请手动选择文本复制。", "Copy failed. Select the text to copy manually.")}</small>}</section>;
 }
 
-export function AgentDiffResult({ before = "", after = "", patch, startLine = 1, truncated = false, paginate = false }: {
+export function AgentDiffResult({ before = "", after = "", patch, startLine = 1, truncated = false, paginate = false, reveal }: {
   before?: string;
   after?: string;
   patch?: string;
   startLine?: number;
   truncated?: boolean;
   paginate?: boolean;
+  reveal?: { diffPage?: number } | undefined;
 }) {
   const container = useRef<HTMLElement>(null);
+  const scrollArea = useRef<HTMLDivElement>(null);
   const [unified, setUnified] = useState(true);
   const source = useMemo(() => ({ before, after, patch, startLine }), [before, after, patch, startLine]);
   const [selection, setSelection] = useState<{ source: typeof source; page: number }>();
   const canPage = paginate && (patch !== undefined || !before || !after);
   const page = canPage && selection?.source === source ? selection.page : 0;
+  useLayoutEffect(() => {
+    if (!canPage || reveal?.diffPage === undefined) return;
+    setSelection({ source, page: reveal.diffPage });
+  }, [canPage, reveal, source]);
+  useLayoutEffect(() => {
+    if (scrollArea.current) scrollArea.current.scrollTop = 0;
+  }, [page]);
   useEffect(() => {
     const node = container.current;
     if (!node) return;
@@ -90,7 +99,7 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
   }, [diff]);
   const rows = unified ? unifiedRows : diff.rows;
   return (
-    <section ref={container} className="yomni-agent-diff" data-diff-mode={unified ? "unified" : "split"}>
+    <section ref={container} className="yomni-agent-diff" data-diff-mode={unified ? "unified" : "split"} data-diff-page={page}>
       <div className="yomni-agent-diff-stats">
         <span>+{diff.added}</span>
         <span>−{diff.removed}</span>
@@ -108,7 +117,7 @@ export function AgentDiffResult({ before = "", after = "", patch, startLine = 1,
           </div>
         )}
       </div>
-      <div className="yomni-agent-diff-lines" role="table" aria-label={t("文件差异", "File diff")}>
+      <div ref={scrollArea} className="yomni-agent-diff-lines" role="table" aria-label={t("文件差异", "File diff")}>
         {rows.map((row, index) => {
           const sides: readonly ("left" | "right")[] = unified
             ? [row.left ? "left" : "right"]

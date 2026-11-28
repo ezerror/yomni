@@ -6,11 +6,11 @@ export interface DiffRow {
 export const diffPageSize = 200;
 
 /** Preserve the two line ranges reported by each unified diff hunk. */
-export function unifiedLineDiff(patch: string, offset = 0) {
+export function unifiedLineDiff(patch: string, offset = 0, limit = diffPageSize) {
   const rows: DiffRow[] = [];
   const removedRows: NonNullable<DiffRow["left"]>[] = [];
   const addedRows: NonNullable<DiffRow["right"]>[] = [];
-  const end = offset + diffPageSize;
+  const end = offset + limit;
   let left = 0, right = 0, leftRemaining = 0, rightRemaining = 0;
   let added = 0, removed = 0, rowCount = 0;
   let groupRemoved = 0, groupAdded = 0;
@@ -65,7 +65,7 @@ export function unifiedLineDiff(patch: string, offset = 0) {
   return { rows, added, removed, rowCount, truncated: rowCount > diffPageSize, newlineChanged: false };
 }
 /** Bounded line LCS: at most 201×201 cells; never quadratic in unbounded file size. */
-export function lineDiff(before: string, after: string, start = 1, offset = 0) {
+export function lineDiff(before: string, after: string, start = 1, offset = 0, limit = diffPageSize) {
   const split = (text: string) =>
     text ? text.replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n") : [];
   const original = split(before),
@@ -73,7 +73,7 @@ export function lineDiff(before: string, after: string, start = 1, offset = 0) {
   if (!original.length || !next.length) {
     const lines = original.length ? original : next;
     const side = original.length ? "left" : "right";
-    const rows: DiffRow[] = lines.slice(offset, offset + diffPageSize).map((text, index) => ({
+    const rows: DiffRow[] = lines.slice(offset, offset + limit).map((text, index) => ({
       [side]: { line: start + offset + index, text, changed: true },
     }));
     return {

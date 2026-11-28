@@ -4,7 +4,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
-import { lineDiff, unifiedLineDiff } from "@yomni/ui/line-diff";
+import { diffPageSize, lineDiff, unifiedLineDiff } from "@yomni/ui/line-diff";
 import { messageContentParts } from "../../content/message-content";
 import type { ConversationFindMatch, FindDocument, FindFileDocument, FindTextDocument } from "./conversation-find-documents";
 import { transcriptTextBlocks, transcriptTextPattern } from "./conversation-find-text";
@@ -46,15 +46,18 @@ function fileChangeText({ id, toolCallId, fileIndex, change }: FindFileDocument)
   if (!change.patch && (change.before === undefined || change.after === undefined))
     return documents;
 
+  const pageable = change.patch !== undefined || !change.before || !change.after;
   const diff = change.patch === undefined
-    ? lineDiff(change.before ?? "", change.after ?? "", change.startLine)
-    : unifiedLineDiff(change.patch);
-  for (const { left, right } of diff.rows) {
+    ? lineDiff(change.before ?? "", change.after ?? "", change.startLine, 0, Infinity)
+    : unifiedLineDiff(change.patch, 0, Infinity);
+  for (const [row, { left, right }] of diff.rows.entries()) {
+    const location = { ...address, part: "file-line" as const,
+      ...(pageable ? { diffPage: Math.floor(row / diffPageSize) } : {}) };
     // Unchanged context appears on both sides in split view. Match it once.
     if (left?.changed && left.text)
-      documents.push({ ...address, part: "file-line", diffCell: `left:${left.line}`, text: left.text });
+      documents.push({ ...location, diffCell: `left:${left.line}`, text: left.text });
     if (right?.text)
-      documents.push({ ...address, part: "file-line", diffCell: `right:${right.line}`, text: right.text });
+      documents.push({ ...location, diffCell: `right:${right.line}`, text: right.text });
   }
   return documents;
 }
@@ -63,8 +66,8 @@ type MatchAddress = Omit<ConversationFindMatch, "occurrence">;
 type IndexedDocument = { key: string; address: MatchAddress; text: string };
 type MatchGroup = { document: IndexedDocument; start: number; count: number };
 
-function matchKey({ messageId, part, toolCallId, fileIndex, diffCell }: MatchAddress) {
-  return JSON.stringify([messageId, part, toolCallId, fileIndex, diffCell]);
+function matchKey({ messageId, part, toolCallId, fileIndex, diffPage, diffCell }: MatchAddress) {
+  return JSON.stringify([messageId, part, toolCallId, fileIndex, diffPage, diffCell]);
 }
 
 /** A result stores one count per matching document, even for frequent terms. */
@@ -105,12 +108,13 @@ export class ConversationFindIndex {
     if (documents !== this.previous) {
       const next = new Map<string, IndexedDocument & { source: string; markdown: boolean }>();
       this.indexed = this.textDocuments(documents).map(
-        ({ id, text, markdown, part, toolCallId, fileIndex, diffCell }) => {
+        ({ id, text, markdown, part, toolCallId, fileIndex, diffPage, diffCell }) => {
           const address = {
             messageId: id,
             ...(part ? { part } : {}),
             ...(toolCallId ? { toolCallId } : {}),
             ...(fileIndex !== undefined ? { fileIndex } : {}),
+            ...(diffPage !== undefined ? { diffPage } : {}),
             ...(diffCell ? { diffCell } : {}),
           };
           const key = matchKey(address);

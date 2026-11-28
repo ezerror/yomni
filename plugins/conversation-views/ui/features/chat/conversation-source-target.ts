@@ -13,12 +13,12 @@ const consoleSections = {
 
 export function revealConversationSource(
   viewport: HTMLElement,
-  { messageId, matchText, occurrence = 0, focus = true, part, toolCallId, fileIndex, diffCell }: {
+  { messageId, matchText, occurrence = 0, focus = true, part, toolCallId, fileIndex, diffPage, diffCell }: {
     messageId: string;
     matchText?: string | undefined;
     occurrence?: number;
     focus?: boolean;
-  } & Pick<ConversationFindMatch, "part" | "toolCallId" | "fileIndex" | "diffCell">,
+  } & Pick<ConversationFindMatch, "part" | "toolCallId" | "fileIndex" | "diffPage" | "diffCell">,
 ) {
   let highlight: Highlight | undefined;
   let frame: number | undefined;
@@ -40,7 +40,8 @@ export function revealConversationSource(
         if (part === "reasoning") return message.querySelector(".yomni-agent-reasoning-content");
         if (part === "file-path" || part === "file-line") {
           const file = message.querySelector(`[data-file-change-index="${fileIndex}"]`);
-          return file?.querySelector(diffCell
+          const scope = diffPage === undefined ? file : file?.querySelector(`[data-diff-page="${diffPage}"]`);
+          return scope?.querySelector(diffCell
             ? `[data-diff-cell="${CSS.escape(diffCell)}"]`
             : ".yomni-filesystem-change-path > span") ?? null;
         }
@@ -73,13 +74,17 @@ export function revealConversationSource(
         if (range?.getBoundingClientRect().height) paint(range);
         const diff = part === "file-line" && current?.closest("[data-diff-mode]");
         if (diff && highlight) {
-          // Resizing can replace a unified row with a different split-mode cell.
+          // Resizing and paging can replace or reuse the selected cell.
           diffLayout = new MutationObserver(() => {
             if (CSS.highlights?.get(highlightName) !== highlight) return;
             const nextRange = rangeFor(getBody());
             if (nextRange) paint(nextRange);
+            else if (highlight) {
+              CSS.highlights?.delete(highlightName);
+              highlight = undefined;
+            }
           });
-          diffLayout.observe(diff, { attributeFilter: ["data-diff-mode"] });
+          diffLayout.observe(diff, { attributeFilter: ["data-diff-mode", "data-diff-page"] });
         }
         if (focus) {
           const anchor = toolCallId

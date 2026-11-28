@@ -18,7 +18,7 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
   running: boolean;
   zh: boolean;
   definitions?: readonly ToolDefinition[] | undefined;
-  revealTool?: Pick<ConversationFindMatch, "toolCallId"> | undefined;
+  revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
 }) {
   const choices = useContext(ConversationDisclosureContext);
   const [open, setOpen] = useState(() => choices?.get("group", item.id) ?? true);

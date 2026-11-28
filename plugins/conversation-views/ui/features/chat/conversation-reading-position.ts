@@ -177,7 +177,7 @@ export function visitTranscriptTarget(
   observer.observe(viewport, {
     childList: true,
     subtree: true,
-    attributeFilter: ["aria-busy", "aria-hidden", "data-source-target"],
+    attributeFilter: ["aria-busy", "aria-hidden", "data-source-target", "data-diff-page"],
   });
   return stop;
 }

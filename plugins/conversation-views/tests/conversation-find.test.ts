@@ -436,7 +436,13 @@ it.each([
           {
             path: "todo/existing.txt",
             kind: { type: "update", move_path: "todo/renamed.txt" },
-            diff: "@@ -8,2 +10,2 @@\n context marker\n-old marker\n+new marker\n",
+            diff: "@@ -8,2 +10,2 @@\n context marker\n-old marker\n+new marker\n" +
+              `@@ -40,199 +70,199 @@\n${" context\n".repeat(198)}-deep before\n+deep after\n`,
+          },
+          {
+            path: "todo/deleted.txt",
+            kind: { type: "delete" },
+            diff: `${"padding\n".repeat(200)}deep delete\n`,
           },
         ] },
       }],
@@ -448,16 +454,23 @@ it.each([
   const location = { messageId: "turn", occurrence: 0, toolCallId: "native" };
 
   expect(findAll(index, documents, "marker")).toEqual([
-    { ...location, part: "file-line", fileIndex: 1, diffCell: "right:10" },
-    { ...location, part: "file-line", fileIndex: 1, diffCell: "left:9" },
-    { ...location, part: "file-line", fileIndex: 1, diffCell: "right:11" },
+    { ...location, part: "file-line", fileIndex: 1, diffPage: 0, diffCell: "right:10" },
+    { ...location, part: "file-line", fileIndex: 1, diffPage: 0, diffCell: "left:9" },
+    { ...location, part: "file-line", fileIndex: 1, diffPage: 0, diffCell: "right:11" },
   ]);
   expect(findAll(index, documents, "renamed.txt")).toEqual([
     { ...location, part: "file-path", fileIndex: 1 },
   ]);
   expect(findAll(index, documents, "only-visible-line")).toEqual([
-    { ...location, part: "file-line", fileIndex: 0, diffCell: "right:1" },
+    { ...location, part: "file-line", fileIndex: 0, diffPage: 0, diffCell: "right:1" },
   ]);
   expect(findAll(index, documents, "@@")).toEqual([]);
-  expect(findAll(index, documents, "beyond-preview")).toEqual([]);
+  expect(findAll(index, documents, "beyond-preview")).toEqual([
+    { ...location, part: "file-line", fileIndex: 0, diffPage: 1, diffCell: "right:201" },
+  ]);
+  expect(findAll(index, documents, "deep")).toEqual([
+    { ...location, part: "file-line", fileIndex: 1, diffPage: 1, diffCell: "left:238" },
+    { ...location, part: "file-line", fileIndex: 1, diffPage: 1, diffCell: "right:268" },
+    { ...location, part: "file-line", fileIndex: 2, diffPage: 1, diffCell: "left:201" },
+  ]);
 });

@@ -17,6 +17,7 @@ export interface FindTextDocument {
   part?: FindPart;
   toolCallId?: string;
   fileIndex?: number;
+  diffPage?: number;
   diffCell?: string;
 }
 
@@ -62,6 +63,7 @@ function sameFindDocument(previous: FindDocument, next: FindDocument): boolean {
     previous.text === next.text &&
     previous.markdown === next.markdown &&
     previous.part === next.part &&
+    previous.diffPage === next.diffPage &&
     previous.diffCell === next.diffCell
   );
 }
@@ -103,6 +105,7 @@ export interface ConversationFindMatch {
   part?: FindPart;
   toolCallId?: string;
   fileIndex?: number;
+  diffPage?: number;
   diffCell?: string;
 }
 

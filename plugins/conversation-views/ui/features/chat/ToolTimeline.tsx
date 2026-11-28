@@ -51,7 +51,7 @@ export function ToolTimeline({
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
   standalone?: boolean;
-  revealTool?: Pick<ConversationFindMatch, "toolCallId"> | undefined;
+  revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
   const choices = useContext(ConversationDisclosureContext);
@@ -145,6 +145,7 @@ export function ToolTimeline({
             awaitingApproval={awaitingApproval}
             zh={i18n.language.startsWith("zh")}
             open={open}
+            revealDiff={revealTool?.toolCallId === call.id ? revealTool : undefined}
             onToggle={(value) => toggle(call.id, value)}
             renderResult={(fallback) =>
               renderResult ? renderResult(call, fallback) : fallback

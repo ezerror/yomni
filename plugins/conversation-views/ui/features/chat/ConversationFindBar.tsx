@@ -57,6 +57,7 @@ export function ConversationFindBar({
   const part = active?.part;
   const toolCallId = active?.toolCallId;
   const fileIndex = active?.fileIndex;
+  const diffPage = active?.diffPage;
   const diffCell = active?.diffCell;
   const worker = useRef<Worker | undefined>(undefined);
   const requestId = useRef(0);
@@ -119,11 +120,12 @@ export function ConversationFindBar({
             ...(part ? { part } : {}),
             ...(toolCallId ? { toolCallId } : {}),
             ...(fileIndex !== undefined ? { fileIndex } : {}),
+            ...(diffPage !== undefined ? { diffPage } : {}),
             ...(diffCell ? { diffCell } : {}),
           }
         : undefined,
     );
-  }, [diffCell, fileIndex, jump, messageId, occurrence, onMatch, part, term, toolCallId]);
+  }, [diffCell, diffPage, fileIndex, jump, messageId, occurrence, onMatch, part, term, toolCallId]);
 
   useEffect(() => () => {
     window.clearTimeout(timer.current);

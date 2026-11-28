@@ -17,6 +17,7 @@ import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
 import { nativeCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
+import type { ConversationFindMatch } from "./conversation-find-documents";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
 
 export function ToolCard({
@@ -30,6 +31,7 @@ export function ToolCard({
   awaitingApproval = false,
   zh,
   open,
+  revealDiff,
   onToggle,
   renderResult,
 }: {
@@ -43,6 +45,7 @@ export function ToolCard({
   awaitingApproval?: boolean;
   zh: boolean;
   open: boolean;
+  revealDiff?: Pick<ConversationFindMatch, "fileIndex" | "diffPage"> | undefined;
   onToggle: (value: boolean) => void;
   renderResult?: (fallback: React.ReactNode) => React.ReactNode;
 }) {
@@ -116,6 +119,8 @@ export function ToolCard({
     <AgentFileChange
       value={{ status: state === "done" ? "applied" : state, files: nativeFiles }}
       locale={zh ? "zh" : "en"}
+      paginate
+      reveal={revealDiff}
     />
   ) : streamingPreview ? (
     <div className="tool-streaming-preview" role="status">
@@ -177,7 +182,12 @@ export function ToolCard({
       output={state === "failed" && consoleOutput ? consoleOutput : output}
       error={failure?.approvalDeclined ? (zh ? "已拒绝，工具未执行。" : "Approval declined. The tool was not run.") : undefined}
       failureDetails={failure?.approvalDeclined && nativeFiles.length > 0 ? (
-        <AgentFileChange value={{ status: "declined", files: nativeFiles }} locale={zh ? "zh" : "en"} />
+        <AgentFileChange
+          value={{ status: "declined", files: nativeFiles }}
+          locale={zh ? "zh" : "en"}
+          paginate
+          reveal={revealDiff}
+        />
       ) : undefined}
       open={open}
       onOpenChange={onToggle}
