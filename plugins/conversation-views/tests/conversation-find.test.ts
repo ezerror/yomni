@@ -312,6 +312,51 @@ it("routes history hits to the recorded call whose visible output actually conta
   expect(conversationSourceOutputCallId(messages, "reply", "same result", tools)).toBeUndefined();
 });
 
+it("finds a running native log before it completes and replaces its preview with the saved result", () => {
+  const messages = [
+    { id: "turn", role: "user", content: "Run the command" },
+  ] as ChatMessage[];
+  const call = {
+    id: "native",
+    name: "cli.commandExecution",
+    input: { command: "Write-Output" },
+    activityOrder: 1,
+    outputPreview: "live marker row 01",
+  };
+  const live = {
+    id: "stream",
+    role: "assistant",
+    sourceRunId: "run",
+    content: "",
+    createdAt: "",
+    toolCalls: [call],
+  } as ChatMessage;
+  const index = new ConversationFindIndex();
+  const expected = { messageId: "turn", occurrence: 0, part: "output", toolCallId: "native" };
+  expect(findAll(index, conversationFindDocuments(messages, true, [], {
+    message: live,
+    results: new Map(),
+  }), "live marker")).toEqual([expected]);
+
+  const completed = {
+    id: "result",
+    role: "tool",
+    toolCallId: "native",
+    content: "live marker row 01\nlive marker row 02",
+  } as ChatMessage;
+  const streamedResult = new Map([["native", completed]]);
+  expect(findAll(index, conversationFindDocuments(messages, true, [], {
+    message: live,
+    results: streamedResult,
+  }), "live marker")).toEqual([expected, { ...expected, occurrence: 1 }]);
+
+  const saved = [...messages, { ...live, id: "saved-call" }, completed];
+  expect(findAll(index, conversationFindDocuments(saved, true, [], {
+    message: live,
+    results: streamedResult,
+  }), "live marker")).toEqual([expected, { ...expected, occurrence: 1 }]);
+});
+
 it("finds rendered reasoning before progress and final text, even for the same message ID", () => {
   const messages = [
     { id: "turn", role: "user", content: "Check the workspace" },

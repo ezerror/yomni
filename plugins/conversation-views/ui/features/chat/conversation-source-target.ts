@@ -97,6 +97,7 @@ export function revealConversationSource(
         let targetBody: Element | undefined;
         let targetRange: Range | undefined;
         let pendingOutput: HTMLButtonElement | undefined;
+        let textChanged = false;
         const settle = () => {
           frame = undefined;
           const current = getBody();
@@ -104,6 +105,7 @@ export function revealConversationSource(
           if (current !== targetBody) deadline = performance.now() + disclosureTimeoutMs;
           if (
             current !== targetBody ||
+            textChanged ||
             (pendingOutput && !pendingOutput.isConnected) ||
             (targetRange &&
               (targetRange.collapsed ||
@@ -111,6 +113,7 @@ export function revealConversationSource(
                 !current.contains(targetRange.endContainer)))
           ) {
             targetBody = current;
+            textChanged = false;
             pendingOutput = undefined;
             targetRange = rangeFor(current);
             if (targetRange) scrollInsideMessage(targetRange, viewport);
@@ -134,12 +137,34 @@ export function revealConversationSource(
           else reveal(current, targetRange);
         };
         if (part === "output" && matchText) {
-          // The plugin renderer may replace the initial generic output after it loads.
-          outputLayout = new MutationObserver(() => {
-            if (frame === undefined && (getBody() !== targetBody || (pendingOutput && !pendingOutput.isConnected)))
+          outputLayout = new MutationObserver((records) => {
+            const current = getBody();
+            textChanged ||= records.some((record) =>
+              record.type !== "attributes" && current?.contains(record.target),
+            );
+            if (frame !== undefined) return;
+            if (current !== targetBody || (pendingOutput && !pendingOutput.isConnected)) {
+              // A plugin renderer may replace the generic output after it loads.
               settle();
+              return;
+            }
+            if (!textChanged) return;
+            if (!highlight) {
+              settle();
+              return;
+            }
+            if (CSS.highlights?.get(highlightName) !== highlight) return;
+            // Updating a running log can collapse the old Range. Repaint without moving the reader.
+            textChanged = false;
+            targetRange = rangeFor(current);
+            if (targetRange) paint(targetRange);
+            else {
+              CSS.highlights?.delete(highlightName);
+              highlight = undefined;
+            }
           });
           outputLayout.observe(message, {
+            characterData: true,
             childList: true,
             subtree: true,
             attributeFilter: ["aria-hidden", "hidden"],

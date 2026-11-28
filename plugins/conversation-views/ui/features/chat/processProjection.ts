@@ -154,6 +154,40 @@ export function projectProcess(
   return { items, final, last };
 }
 
+/** Order saved activity and the live tail the same way for the timeline and find. */
+export function projectConversationProcess(
+  steps: readonly ChatMessage[],
+  running: boolean,
+  live?: ChatMessage,
+  pendingActivity: readonly ChatMessage[] = [],
+) {
+  if (!live && !pendingActivity.length) return projectProcess(steps, running);
+  const process = [...steps, ...pendingActivity];
+  if (live) {
+    const savedCallIds = new Set(
+      steps.flatMap((message) => message.toolCalls?.map((call) => call.id) ?? []),
+    );
+    const calls = (live.toolCalls ?? []).filter((call) => !savedCallIds.has(call.id));
+    for (const call of calls) {
+      if (call.activityOrder === undefined) continue;
+      process.push({
+        ...live,
+        id: `${call.id}:call`,
+        activityOrder: call.activityOrder,
+        content: "",
+        thinking: "",
+        toolCalls: [call],
+      });
+    }
+    process.push({
+      ...live,
+      content: isLiveFinalAnswer(live) ? "" : live.content,
+      toolCalls: calls.filter((call) => call.activityOrder === undefined),
+    });
+  }
+  return projectProcess(process, running);
+}
+
 export function toolGroupLabel(
   calls: readonly ToolCall[],
   zh: boolean,

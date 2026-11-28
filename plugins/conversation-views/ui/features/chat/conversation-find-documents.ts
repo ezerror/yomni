@@ -1,7 +1,7 @@
 import type { ChatMessage, ToolCall, ToolDefinition } from "@yomni/contracts";
 import type { AgentFileChangeData } from "@yomni/ui";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
-import { groupTurns, projectProcess } from "./processProjection";
+import { groupTurns, projectConversationProcess } from "./processProjection";
 import { sentSkillParts } from "./sent-skill-content";
 import { nativeCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
@@ -108,17 +108,17 @@ export interface ConversationFindMatch {
 
 function terminalFindParts(
   call: ToolCall,
-  result: ChatMessage,
+  result: ChatMessage | undefined,
   terminal: boolean,
 ): [FindPart, unknown][] {
   const details = nativeCommandDetails(call, result);
   if (details)
     return [
-      ["directory", result.outcome === "failed" ? undefined : details.cwd],
+      ["directory", result?.outcome === "failed" ? undefined : details.cwd],
       ["command", details.command],
       ["output", details.output],
     ];
-  if (!terminal) return [];
+  if (!terminal || !result) return [];
   const value = parsedResult(result);
   return [["output", projectField(value, "output") ?? projectField(value, "stdout")]];
 }
@@ -157,6 +157,10 @@ export function conversationFindDocuments(
   messages: readonly ChatMessage[],
   running: boolean,
   tools: readonly ToolDefinition[] = [],
+  live?: {
+    message: ChatMessage | undefined;
+    results: ReadonlyMap<string, ChatMessage>;
+  },
 ): FindDocument[] {
   const turns = groupTurns(messages);
   const documents: FindDocument[] = [];
@@ -173,9 +177,16 @@ export function conversationFindDocuments(
         markdown: false,
       });
     }
-    const isRunning = running && index === turns.length - 1;
-    const { items, final } = projectProcess(turn.steps, isRunning);
+    const latest = index === turns.length - 1;
+    const isRunning = running && latest;
+    const liveMessage = isRunning && live?.message?.toolCalls?.length
+      ? { ...live.message, content: "", thinking: "" }
+      : undefined;
+    const { items, final } = projectConversationProcess(turn.steps, isRunning, liveMessage);
     const results = indexToolResults(turn.steps);
+    if (latest && live) {
+      for (const [id, result] of live.results) results.set(id, result);
+    }
     for (const item of items) {
       if (item.kind === "message") {
         const { id, thinking, content, delegationReport } = item.message;
@@ -192,9 +203,9 @@ export function conversationFindDocuments(
       }
       for (const call of item.calls) {
         const result = results.get(call.id);
-        if (!result) continue;
+        if (!result && !isRunning) continue;
         if (call.name === "cli.fileChange") {
-          if (!toolResult(result).failed) {
+          if (result && !toolResult(result).failed) {
             for (const [fileIndex, change] of codexFileChanges(call).entries())
               documents.push({ id: turn.id, toolCallId: call.id, fileIndex, change });
           }

@@ -35,6 +35,14 @@ test("moves a terminal match into the newly mounted plugin renderer", async ({ p
   const log = page.locator('pre[data-renderer="plugin"]');
   expect(await log.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 
+  await log.evaluate((element) => {
+    element.scrollTop = 0;
+    const text = element.firstChild as Text;
+    text.data += "\nNew line while the terminal is running";
+  });
+  await expect.poll(highlighted).toEqual([{ text: "Terminal last line", renderer: "plugin" }]);
+  expect(await log.evaluate((element) => element.scrollTop)).toBe(0);
+
   await page.getByRole("button", { name: "Clear match" }).click();
   await replace.click();
   expect(await highlighted()).toEqual([]);

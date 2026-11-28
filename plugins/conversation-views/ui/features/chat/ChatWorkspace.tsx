@@ -2564,6 +2564,8 @@ export function ChatWorkspace({
         <ConversationFindBar
           messages={visibleMessages}
           running={running}
+          liveMessage={liveMessage}
+          liveResults={stream.toolResults}
           input={findInput}
           onMatch={setFindMatch}
           onClose={closeFind}

@@ -22,12 +22,16 @@ export interface ConversationFindTarget extends ConversationFindMatch {
 export function ConversationFindBar({
   messages,
   running,
+  liveMessage,
+  liveResults,
   input,
   onMatch,
   onClose,
 }: {
   messages: readonly ChatMessage[];
   running: boolean;
+  liveMessage: ChatMessage | undefined;
+  liveResults: ReadonlyMap<string, ChatMessage>;
   input: RefObject<HTMLInputElement | null>;
   onMatch: (match: ConversationFindTarget | undefined) => void;
   onClose: () => void;
@@ -55,10 +59,16 @@ export function ConversationFindBar({
   const worker = useRef<Worker | undefined>(undefined);
   const requestId = useRef(0);
   const documents = useMemo(
-    () => conversationFindDocuments(messages, running, tools),
-    [messages, running, tools],
+    () => conversationFindDocuments(messages, running, tools, {
+      message: liveMessage,
+      results: liveResults,
+    }),
+    [messages, running, tools, liveMessage, liveResults],
   );
+  const latestDocuments = useRef(documents);
+  latestDocuments.current = documents;
   const sentDocuments = useRef<typeof documents | undefined>(undefined);
+  const timer = useRef<number | undefined>(undefined);
 
   const request = useCallback((term: string, command: ConversationFindCommand) => {
     const id = ++requestId.current;
@@ -112,9 +122,18 @@ export function ConversationFindBar({
     );
   }, [diffCell, fileIndex, jump, messageId, occurrence, onMatch, part, term, toolCallId]);
 
+  useEffect(() => () => {
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+    requestId.current++;
+  }, [composing, term]);
+
   useEffect(() => {
-    if (!term || composing) return;
-    const start = window.setTimeout(() => {
+    if (!term || composing || timer.current !== undefined) return;
+    // Frequent output updates share one timer and deliver its newest snapshot.
+    timer.current = window.setTimeout(() => {
+      timer.current = undefined;
+      const documents = latestDocuments.current;
       const previous = sentDocuments.current;
       const patch = previous && previous !== documents
         ? conversationFindDocumentPatch(previous, documents)
@@ -127,10 +146,6 @@ export function ConversationFindBar({
       // Messages to the same worker are ordered, including requests whose replies we ignore.
       if (sent) sentDocuments.current = documents;
     }, 90);
-    return () => {
-      window.clearTimeout(start);
-      requestId.current++;
-    };
   }, [composing, documents, request, term]);
 
   const count = result?.count ?? 0;

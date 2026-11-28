@@ -19,7 +19,7 @@ import { ProcessToolGroup } from "./ProcessToolGroup";
 import {
   groupTurns,
   isLiveFinalAnswer,
-  projectProcess,
+  projectConversationProcess,
   type ProcessItem,
 } from "./processProjection";
 export { groupTurns } from "./processProjection";
@@ -371,46 +371,17 @@ const ProcessTurn = memo(function ProcessTurn({
     identities.current.set(committed.id, previousDraft.current.id);
   previousDraft.current = live;
   previousIds.current = new Set(steps.map((message) => message.id));
-  const savedCallIds = new Set(
-    steps.flatMap((message) => message.toolCalls?.map((call) => call.id) ?? []),
-  );
-  const liveProcess = live
-    ? {
-        ...live,
-        content: liveFinalAnswer ? "" : live.content,
-        toolCalls:
-          live.toolCalls?.filter((call) => !savedCallIds.has(call.id)) ?? [],
-      }
-    : undefined;
-  const pendingActivity = (liveActivity ?? []).filter(
-    (message) => !steps.some((step) => step.id === message.id),
+  const pendingActivity = useMemo(
+    () => (liveActivity ?? []).filter(
+      (message) => !steps.some((step) => step.id === message.id),
+    ),
+    [steps, liveActivity],
   );
   const pendingIds = new Set(pendingActivity.map((message) => message.id));
-  const { items, final, last } = useMemo(() => {
-    const process = [...steps, ...pendingActivity];
-    if (liveProcess) {
-      const orderedCalls = (liveProcess.toolCalls ?? []).filter(
-        (call) => call.activityOrder !== undefined,
-      );
-      for (const call of orderedCalls)
-        process.push({
-          ...liveProcess,
-          id: `${call.id}:call`,
-          activityOrder: call.activityOrder!,
-          content: "",
-          thinking: "",
-          toolCalls: [call],
-        });
-      process.push({
-        ...liveProcess,
-        toolCalls:
-          liveProcess.toolCalls?.filter(
-            (call) => call.activityOrder === undefined,
-          ) ?? [],
-      });
-    }
-    return projectProcess(process, running);
-  }, [steps, live, liveActivity, running]);
+  const { items, final, last } = useMemo(
+    () => projectConversationProcess(steps, running, live, pendingActivity),
+    [steps, live, pendingActivity, running],
+  );
   const finalView = useMemo(
     () => (final ? { ...final, thinking: "" } : undefined),
     [final],
