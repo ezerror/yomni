@@ -10,5 +10,12 @@
 .yomni-command-menu-item:has(.yomni-command-menu-copy[data-has-excerpt]) .yomni-command-menu-icon{align-self:flex-start;margin-top:2px}
 .yomni-command-menu-excerpt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:var(--yomni-muted);font-size:12px;line-height:16px}
 .yomni-command-menu-excerpt mark{color:var(--yomni-ink);background:transparent;font-weight:600}
+.yomni-command-menu-subheading{display:flex;align-items:center;gap:9px;min-width:0;padding:5px 10px;font-size:13px}
+.yomni-command-menu-subheading-label,.yomni-command-menu-subheading small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yomni-command-menu-subheading-label{font-weight:600}
+.yomni-command-menu-subheading small{max-width:38%;flex:none;color:var(--yomni-muted);font-size:11px}
+.yomni-command-menu-item[data-subgroup-row]{min-height:32px;padding:5px 10px 5px 38px}
+.yomni-command-menu-item[data-subgroup-row] .yomni-command-menu-copy[data-has-excerpt]{grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:8px}
+.yomni-command-menu-item[data-subgroup-row] .yomni-command-menu-title-row>span{color:var(--yomni-muted);font-size:11px}
 @media(max-width:560px){.yomni-command-menu-title-row{display:block}.yomni-command-menu-title-row small{display:block}.yomni-command-menu-item{min-height:44px}.yomni-command-menu-footer-action{max-width:45%}}
 @media(prefers-reduced-motion:reduce){.yomni-command-menu-dialog,.yomni-command-menu-overlay{animation:none!important;transition:none!important}}

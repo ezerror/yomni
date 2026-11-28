@@ -18,6 +18,14 @@ export default function CommandMenuPreview() {
         group: en ? "Conversations" : "对话",
         kind: "conversation",
       },
+      ...["Alpha", "Beta"].flatMap(project => ["Reply", "First", "Second"].map(match => ({
+        id: `${project}-${match}`,
+        label: match === "Reply" ? (en ? "Assistant" : "助手") : (en ? "Tool result" : "工具结果"),
+        excerpt: `${match} GROUPED_NEEDLE`,
+        group: en ? "Conversations" : "对话",
+        kind: "conversation" as const,
+        subgroup: { id: project, label: en ? "Codex conversation" : "同名 Codex 会话", description: project },
+      }))),
     ]} onSelect={item => setLast(item.label)} />
   </div>;
 }

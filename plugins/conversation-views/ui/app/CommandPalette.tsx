@@ -209,35 +209,46 @@ export function CommandPalette({
         shortcut: /Mac/.test(navigator.platform) ? "⌘P" : "Ctrl+P",
         kind: "navigation" as const,
       },
-      ...conversations.map((item) => ({
-        id: conversationOptionId(item),
-        label: item.title || (zh ? "未命名对话" : "Untitled conversation"),
-        group: query.trim()
-          ? zh
-            ? "对话"
-            : "Conversations"
-          : zh
-            ? "最近对话"
-            : "Recent conversations",
-        description: [
-          item.matchedRole &&
-            t(
-              {
-                assistant: "conversation.bookmarkAssistant",
-                tool: "tools.result",
-                user: "conversation.bookmarkUser",
-              }[item.matchedRole],
-            ),
+      ...conversations.map((item) => {
+        const title =
+          item.title || (zh ? "未命名对话" : "Untitled conversation");
+        const project =
           (item.projectId ? projectLabels[item.projectId] : undefined) ??
-            (zh ? "独立对话" : "Independent"),
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        excerpt: item.matchedContent,
-        keywords: item.matchedText ? [item.matchedText] : [],
-        kind: "conversation" as const,
-        icon: <MessageSquare size={16} />,
-      })),
+          (zh ? "独立对话" : "Independent");
+        const role =
+          item.matchedRole &&
+          t(
+            {
+              assistant: "conversation.bookmarkAssistant",
+              tool: "tools.result",
+              user: "conversation.bookmarkUser",
+            }[item.matchedRole],
+          );
+        const icon = <MessageSquare size={16} />;
+        const grouped =
+          role !== undefined && (item.messageMatches?.length ?? 0) > 1;
+        return {
+          id: conversationOptionId(item),
+          label: grouped ? role : title,
+          group: query.trim()
+            ? zh
+              ? "对话"
+              : "Conversations"
+            : zh
+              ? "最近对话"
+              : "Recent conversations",
+          subgroup: grouped
+            ? { id: item.id, label: title, description: project, icon }
+            : undefined,
+          description: grouped
+            ? undefined
+            : [role, project].filter(Boolean).join(" · "),
+          excerpt: item.matchedContent,
+          keywords: item.matchedText ? [item.matchedText] : [],
+          kind: "conversation" as const,
+          icon: grouped ? undefined : icon,
+        };
+      }),
       ...all.map((command) => ({
         id: command.id,
         label: command.title,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search } from "./icons.js";
 import { Dialog as RadixDialog } from "radix-ui";
 import { cx, useUi } from "./provider.js";
@@ -9,6 +9,8 @@ export interface CommandMenuItem {
   id: string;
   label: string;
   group?: string;
+  /** Shared heading for consecutive related options within a category. */
+  subgroup?: { id: string; label: string; description?: string; icon?: ReactNode };
   description?: string;
   /** A matching excerpt from the item's content, displayed below its label. */
   excerpt?: string;
@@ -45,7 +47,7 @@ export function filterCommandMenuItems(items: readonly CommandMenuItem[], query:
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [...items];
   return items.filter(item => {
-    const haystack = [item.label, item.group ?? "", item.description ?? "", item.excerpt ?? "", item.id, ...(item.keywords ?? [])].join(" ").toLocaleLowerCase();
+    const haystack = [item.label, item.group, item.subgroup?.label, item.subgroup?.description, item.description, item.excerpt, item.id, ...(item.keywords ?? [])].join(" ").toLocaleLowerCase();
     return words.every(word => haystack.includes(word));
   });
 }
@@ -98,10 +100,12 @@ export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabs
     const viewport = list.current;
     const row = [...(viewport?.querySelectorAll<HTMLElement>("[data-command-id]") ?? [])].find(node => node.dataset.commandId === active?.id);
     if (!viewport || !row) return;
-    if (row.offsetTop < viewport.scrollTop) viewport.scrollTop = row.offsetTop;
-    else if (row.offsetTop + row.offsetHeight > viewport.scrollTop + viewport.clientHeight)
-      viewport.scrollTop = row.offsetTop + row.offsetHeight - viewport.clientHeight;
-  }, [active?.id]);
+    const { top, bottom } = row.getBoundingClientRect();
+    const viewportTop = viewport.getBoundingClientRect().top + viewport.clientTop;
+    const viewportBottom = viewportTop + viewport.clientHeight;
+    if (top < viewportTop) viewport.scrollTop += top - viewportTop;
+    else if (bottom > viewportBottom) viewport.scrollTop += bottom - viewportBottom;
+  }, [active?.id, rows]);
   const move = (step: number) => {
     if (!enabled.length) return;
     const index = enabled.findIndex(item => item.id === active?.id);
@@ -133,16 +137,26 @@ export function CommandMenu({ items, onSelect, suggestions = [], tabs = [], tabs
     <div ref={list} id={listId} className="yomni-command-menu-list" role="listbox" aria-label={placeholder} onMouseDown={event => event.preventDefault()}>
       {sections.map((section, sectionIndex) => <div key={`${section.heading ?? "ungrouped"}-${sectionIndex}`} role="group" aria-label={section.heading ?? undefined} className="yomni-command-menu-group">
         {section.heading && <div className="yomni-command-menu-heading" aria-hidden="true">{section.heading}</div>}
-        {section.items.map(item => {
+        {section.items.map((item, itemIndex) => {
           const index = rows.indexOf(item);
-          return <div key={item.id} id={`${listId}-${index}`} data-command-id={item.id} role="option" aria-selected={item.id === active?.id} aria-disabled={item.disabled || undefined} className="yomni-command-menu-item" onMouseEnter={() => { if (!item.disabled) setActiveId(item.id); }} onClick={() => { void choose(item); }}>
-            {item.icon && <span className="yomni-command-menu-icon">{item.icon}</span>}
-            <span className="yomni-command-menu-copy" data-has-excerpt={item.excerpt ? "" : undefined}>
-              <span className="yomni-command-menu-title-row"><span>{item.label}</span>{item.description && <small>{item.description}</small>}</span>
-              {item.excerpt && <CommandMenuExcerpt text={item.excerpt} query={query} />}
-            </span>
-            {item.shortcut && <kbd>{item.shortcut}</kbd>}
-          </div>;
+          const subgroup = item.subgroup;
+          const startsSubgroup = subgroup && subgroup.id !== section.items[itemIndex - 1]?.subgroup?.id;
+          return <Fragment key={item.id}>
+            {startsSubgroup && <div className="yomni-command-menu-subheading" aria-hidden="true">
+              {subgroup.icon && <span className="yomni-command-menu-icon">{subgroup.icon}</span>}
+              <span className="yomni-command-menu-subheading-label">{subgroup.label}</span>
+              {subgroup.description && <small>{subgroup.description}</small>}
+            </div>}
+            <div id={`${listId}-${index}`} data-command-id={item.id} data-subgroup-row={subgroup ? "" : undefined} role="option" aria-selected={item.id === active?.id} aria-disabled={item.disabled || undefined} className="yomni-command-menu-item" onMouseMove={() => { if (!item.disabled) setActiveId(item.id); }} onClick={() => { void choose(item); }}>
+              {subgroup && <span className="yomni-command-menu-sr-only">{subgroup.label} {subgroup.description}</span>}
+              {item.icon && <span className="yomni-command-menu-icon">{item.icon}</span>}
+              <span className="yomni-command-menu-copy" data-has-excerpt={item.excerpt ? "" : undefined}>
+                <span className="yomni-command-menu-title-row"><span>{item.label}</span>{item.description && <small>{item.description}</small>}</span>
+                {item.excerpt && <CommandMenuExcerpt text={item.excerpt} query={query} />}
+              </span>
+              {item.shortcut && <kbd>{item.shortcut}</kbd>}
+            </div>
+          </Fragment>;
         })}
       </div>)}
       {!rows.length && <div className="yomni-command-menu-empty" role="status">{emptyLabel}</div>}

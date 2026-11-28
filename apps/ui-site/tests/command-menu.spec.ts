@@ -49,3 +49,30 @@ test("a conversation excerpt shows the entire literal match below a long title i
   await expect(dialog).toBeHidden();
   await expect(page.getByText(/验证完整的命令输出/).last()).toBeVisible();
 });
+
+test("grouped search results keep same-titled conversations distinct and scroll to the selected match", async ({ page }) => {
+  await page.setViewportSize({ width: 440, height: 430 });
+  await page.goto("/#/components/command-menu");
+  await page.getByRole("button", { name: "打开命令菜单" }).click();
+  const dialog = page.getByRole("dialog", { name: "命令菜单" });
+  const input = dialog.getByRole("combobox");
+  await input.fill("grouped_needle");
+
+  const headings = dialog.locator(".yomni-command-menu-subheading");
+  const options = dialog.getByRole("option");
+  await expect(headings).toHaveCount(2);
+  await expect(headings.nth(0)).toContainText("Alpha");
+  await expect(headings.nth(1)).toContainText("Beta");
+  await expect(options).toHaveCount(6);
+
+  await options.first().hover();
+  await expect(options.first()).toHaveAttribute("aria-selected", "true");
+  await input.press("ArrowUp");
+  const last = options.last();
+  await expect(last).toHaveAttribute("aria-selected", "true");
+  await expect(last).toHaveAccessibleName(/同名 Codex 会话 Beta.*工具结果.*Second GROUPED_NEEDLE/);
+  await expect(input).toHaveAttribute("aria-activedescendant", (await last.getAttribute("id"))!);
+  await expect(last.locator("mark")).toBeInViewport({ ratio: 1 });
+  await input.press("Enter");
+  await expect(dialog).toBeHidden();
+});
