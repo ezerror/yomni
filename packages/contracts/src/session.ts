@@ -150,6 +150,7 @@ export interface ChatMessage {
   readonly commandOutcome?: {
     readonly exitCode?: number;
     readonly durationMs?: number;
+    readonly approvalDeclined?: true;
   };
 }
 

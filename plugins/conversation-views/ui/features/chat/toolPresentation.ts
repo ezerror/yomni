@@ -95,8 +95,9 @@ export function toolResult(message?: ChatMessage): {
   approvalDeclined?: true;
 } {
   const value = parsedResult(message);
-  if (projectField(value, "error") === "PERMISSION_DENIED" &&
-      projectField(value, "reason") === "user_rejected")
+  if (message?.commandOutcome?.approvalDeclined ||
+      (projectField(value, "error") === "PERMISSION_DENIED" &&
+       projectField(value, "reason") === "user_rejected"))
     return { failed: true, preview: "PERMISSION_DENIED", approvalDeclined: true };
   if (message?.outcome === "failed")
     return { failed: true, preview: message.content };

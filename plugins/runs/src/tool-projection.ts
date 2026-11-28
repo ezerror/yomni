@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { externalToolCallIdentity } from "@yomni/contracts";
 import type {
   AgentEvent,
   ChatMessage,
@@ -68,8 +69,7 @@ export class CliToolProjection {
     const changes = event.name === "fileChange" ? patchChanges(event.input) : undefined;
     if (!call) {
       call = {
-        id: `${this.runId}:${event.id}`,
-        name: `cli.${event.name}`,
+        ...externalToolCallIdentity(this.runId, event),
         title: event.name,
         input: event.input ?? {},
         ...(event.order === undefined ? {} : { activityOrder: event.order }),

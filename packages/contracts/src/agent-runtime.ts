@@ -16,6 +16,11 @@ import type {
   PromptSection,
 } from "./plugins";
 
+/** The same native item can be projected as both a tool row and an approval. */
+export function externalToolCallIdentity(runId: string, item: { id: string; name: string }) {
+  return { id: `${runId}:${item.id}`, name: `cli.${item.name}` };
+}
+
 export type ModelStreamEvent =
   | {
       readonly type: "message-phase";

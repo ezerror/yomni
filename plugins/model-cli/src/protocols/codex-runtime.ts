@@ -1,11 +1,11 @@
 import { stageRemoteAttachment } from "./local-attachments";
 import { physicalPath } from "@yomni/plugin-sdk/workspace-path";
+import { externalToolCallIdentity } from "@yomni/contracts";
 import type {
   AgentEvent,
   AgentRuntime,
   ModelRequest,
   StartRunInput,
-  ToolContext,
 } from "@yomni/contracts";
 import { MODEL_CONNECTION_ERRORS } from "@yomni/contracts/model-inference";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
@@ -14,7 +14,7 @@ import { CodexTurnUsage } from "./usage";
 import { CodexTurnActivity } from "./codex-turn-activity";
 import { recoverCodexInterruption } from "./codex-interruption";
 import { harnessTurnInput } from "./session-input";
-import { codexTool } from "./tool-events";
+import { codexApprovalTool, codexTool } from "./tool-events";
 import { completeCodexImage } from "./codex-images";
 import { harnessAttachments } from "./file-input";
 import {
@@ -31,7 +31,6 @@ export interface CodexRuntimePorts extends RuntimePorts {
   connect(cwd?: string): Promise<AgentRpc>;
   load(sessionId: string): Promise<ThreadBinding | undefined>;
   save(sessionId: string, binding: ThreadBinding): Promise<void>;
-  approve(input: unknown, context: ToolContext): Promise<boolean>;
 }
 /** External agent owns its tools and context; Yomni owns persistence and approval UI. */
 export class CodexRuntime implements AgentRuntime {
@@ -243,7 +242,12 @@ export class CodexRuntime implements AgentRuntime {
               "item/fileChange/requestApproval",
             ].includes(message.method)
           ) {
-            const allow = await this.ports.approve(params, request);
+            const tool = codexApprovalTool(message.method, params);
+            if (tool && !activity.hasItem(tool.id)) {
+              yield { ...tool, order: activity.order(tool.id) };
+            }
+            const call = tool ? externalToolCallIdentity(request.runId, tool) : undefined;
+            const allow = await this.ports.approve(params, request, call);
             rpc.reply(message.id, { decision: allow ? "accept" : "decline" });
           } else
             rpc.reject(message.id, "Unsupported interactive request in Yomni");

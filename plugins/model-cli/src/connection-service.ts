@@ -32,8 +32,7 @@ export class ConnectionService {
   file: RuntimePorts["file"];
   mcpServers: RuntimePorts["mcpServers"];
   inspectImage: RuntimePorts["inspectImage"];
-  approve: (input: unknown, context: ToolContext) => Promise<boolean> =
-    async () => false;
+  approve: RuntimePorts["approve"] = async () => false;
   constructor(
     readonly store: ConnectionStore,
     openUrl: (url: string) => Promise<void>,
@@ -292,7 +291,7 @@ export class ConnectionService {
         load: (session) => this.store.loadBinding(id, session),
         save: (session, binding) =>
           this.store.saveBinding(id, session, binding),
-        approve: (params, context) => this.approve(params, context),
+        approve: (params, context, call) => this.approve(params, context, call),
         approvalMode: () => this.approvalMode(),
       },
     );

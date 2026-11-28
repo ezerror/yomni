@@ -65,7 +65,7 @@ export class ModelCliOwner {
       await shell.call("openExternal", { url }, this.current().scope);
     });
     this.connections.approvalMode = () => this.current().mode;
-    this.connections.approve = async (input, context) => {
+    this.connections.approve = async (input, context, call) => {
       const approvals = host.services?.approvals;
       if (!approvals)
         throw new Error(
@@ -84,7 +84,7 @@ export class ModelCliOwner {
         { approvals },
         this.current().scope,
       ).requestApproval(
-        { id: randomUUID(), name: "cli.action", input },
+        { ...(call ?? { id: randomUUID(), name: "cli.action" }), input },
         actionContext,
         { title: "CLI action" },
       );

@@ -1,11 +1,15 @@
 import { useContext, useEffect, useRef } from "react";
 import { AgentToolApproval } from "@yomni/ui/agent-activity";
+import { AgentConsoleResult } from "@yomni/ui";
 import { useTranslation } from "react-i18next";
 import { useToolApprovals } from "./useToolApprovals";
 import "./tools.css";
 import { PluginApproval } from "@yomni/ui-runtime";
 import { useToolLabel } from "@yomni/ui-runtime";
 import { ToolApprovalContext } from "./ToolApprovalScope";
+import { nativeCommandDetails } from "./commandDisplay";
+import { cliToolPresentation } from "./cliToolPresentation";
+import { projectField } from "./toolPresentation";
 
 interface ToolApprovalsProps {
   sessionId?: string;
@@ -31,10 +35,12 @@ function ToolApprovalList({
   onWaitingChange,
   approvals: { requests, error, busy, resolve },
 }: ToolApprovalsProps & { approvals: ReturnType<typeof useToolApprovals> }) {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
   const label = useToolLabel();
   const region = useRef<HTMLElement>(null);
   const current = requests.find((request) => request.sessionId === sessionId);
+  const command = current ? nativeCommandDetails(current.call) : undefined;
+  const reason = command ? projectField(current?.call.input, "reason") : undefined;
   const otherCount = requests.filter(
     (request) => request.sessionId !== sessionId,
   ).length;
@@ -54,7 +60,11 @@ function ToolApprovalList({
           regionRef={region}
           title={t("tools.approval")}
           warning={t("tools.inlineWarning")}
-          tool={label(current.call.name, current.title)}
+          tool={
+            (command?.command
+              ? cliToolPresentation(current.call.name, i18n.language.startsWith("zh"))?.label
+              : undefined) ?? label(current.call.name, current.title)
+          }
           busy={busy}
           onApprove={() => void resolve(current.id, true)}
           onDeny={() => void resolve(current.id, false)}
@@ -68,12 +78,18 @@ function ToolApprovalList({
           <PluginApproval
             key={current.id}
             request={current}
-            fallback={
+            fallback={command?.command ? (
+              <AgentConsoleResult
+                command={command.command}
+                {...(command.cwd ? { cwd: command.cwd } : {})}
+                {...(typeof reason === "string" ? { description: reason } : {})}
+              />
+            ) : (
               <>
                 <label>{t("tools.arguments")}</label>
                 <pre>{JSON.stringify(current.call.input, null, 2)}</pre>
               </>
-            }
+            )}
           />
           {error && <p role="alert">{error}</p>}
           {current.rememberScope && (

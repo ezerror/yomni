@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { ModelRequest, AgentEvent } from "@yomni/contracts";
 import {
   CodexRuntime,
@@ -67,7 +67,7 @@ class FixtureRpc implements AgentRpc {
         this.emit({
           id: 7,
           method: "item/commandExecution/requestApproval",
-          params: { threadId: "thread-1", command: "test" },
+          params: { threadId: "thread-1", itemId: "shell", command: "test" },
         });
       if (this.mode === "complete") this.complete();
       if (this.mode === "process") {
@@ -204,6 +204,15 @@ class FixtureRpc implements AgentRpc {
   notify() {}
   reply(id: string | number, result: unknown) {
     this.replies.push({ id, result });
+    if (this.mode === "approval") {
+      this.emit({
+        method: "item/completed",
+        params: {
+          threadId: "thread-1",
+          item: { id: "shell", type: "commandExecution", command: "test", status: "declined" },
+        },
+      });
+    }
     this.complete();
   }
   reject() {}
@@ -522,21 +531,30 @@ describe("Codex external runtime", () => {
       second.calls.find((c) => c.method === "turn/start")?.params.input[0].text,
     ).toBe("next");
   });
-  it("routes approval through the host and propagates refusal", async () => {
+  it("matches a native approval to its tool row and preserves its refusal", async () => {
     const rpc = new FixtureRpc();
     rpc.mode = "approval";
-    await collect(
-      new CodexRuntime(
-        {
-          connect: async () => rpc,
-          load: async () => undefined,
-          save: async () => {},
-          approve: async () => false,
-        },
-        selection,
-      ),
+    const approve = vi.fn(async () => false);
+    const runtime = new CodexRuntime(
+      { connect: async () => rpc, load: async () => undefined, save: async () => {}, approve },
+      selection,
+    );
+    const events = runtime.run(request);
+    expect(await events.next()).toMatchObject({
+      value: { type: "external-tool", id: "shell", name: "commandExecution", status: "running" },
+    });
+    expect(approve).not.toHaveBeenCalled();
+    const remaining = [];
+    for await (const event of events) remaining.push(event);
+    expect(approve).toHaveBeenCalledWith(
+      expect.objectContaining({ itemId: "shell", command: "test" }),
+      request,
+      { id: "run:shell", name: "cli.commandExecution" },
     );
     expect(rpc.replies).toEqual([{ id: 7, result: { decision: "decline" } }]);
+    expect(remaining).toContainEqual(expect.objectContaining({
+      type: "external-tool", id: "shell", status: "failed", commandOutcome: { approvalDeclined: true },
+    }));
   });
   it("projects Codex reasoning and tool lifecycle into the conversation stream", async () => {
     const rpc = new FixtureRpc();

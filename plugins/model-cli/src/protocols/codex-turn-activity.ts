@@ -13,6 +13,10 @@ interface TurnItem {
 export class CodexTurnActivity {
   private readonly items = new Map<string, TurnItem>();
 
+  hasItem(id: string): boolean {
+    return this.items.has(id);
+  }
+
   order(id: string): number {
     return this.item(id).order;
   }
