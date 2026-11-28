@@ -52,6 +52,7 @@ import {
   type ConversationFindTarget,
 } from "./ConversationFindBar";
 import { ConversationTerminalOutputContext, ConversationTerminalOutputStore } from "./terminal-find-output";
+import { ToolApprovalScope } from "./ToolApprovalScope";
 import { CapsuleButton } from "@yomni/ui/capsule-toolbar";
 import {
   ActionBarLayoutProvider,
@@ -3509,7 +3510,7 @@ export function ChatWorkspace({
   );
   return (
     <ConversationTerminalOutputContext.Provider value={terminalOutputs}>
-      {workspace}
+      <ToolApprovalScope sessionId={conversation?.id}>{workspace}</ToolApprovalScope>
     </ConversationTerminalOutputContext.Provider>
   );
 }

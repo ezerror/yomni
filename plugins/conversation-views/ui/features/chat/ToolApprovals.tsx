@@ -1,25 +1,39 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { AgentToolApproval } from "@yomni/ui/agent-activity";
 import { useTranslation } from "react-i18next";
 import { useToolApprovals } from "./useToolApprovals";
 import "./tools.css";
 import { PluginApproval } from "@yomni/ui-runtime";
 import { useToolLabel } from "@yomni/ui-runtime";
+import { ToolApprovalContext } from "./ToolApprovalScope";
 
-/** Approvals belong to their conversation, not an application-wide overlay. */
-export function ToolApprovals({
-  sessionId,
-  onPendingChange,
-  onWaitingChange,
-}: {
+interface ToolApprovalsProps {
   sessionId?: string;
   onPendingChange: () => void;
   onWaitingChange?: (waiting: boolean) => void;
-}): React.JSX.Element | null {
+}
+
+/** The transcript and approval buttons use the same snapshot when they share a conversation. */
+export function ToolApprovals(props: ToolApprovalsProps) {
+  const scope = useContext(ToolApprovalContext);
+  return scope && scope.sessionId === props.sessionId
+    ? <ToolApprovalList {...props} approvals={scope.approvals} />
+    : <StandaloneToolApprovals {...props} />;
+}
+
+function StandaloneToolApprovals(props: ToolApprovalsProps) {
+  return <ToolApprovalList {...props} approvals={useToolApprovals()} />;
+}
+
+function ToolApprovalList({
+  sessionId,
+  onPendingChange,
+  onWaitingChange,
+  approvals: { requests, error, busy, resolve },
+}: ToolApprovalsProps & { approvals: ReturnType<typeof useToolApprovals> }) {
   const { t } = useTranslation("core");
   const label = useToolLabel();
   const region = useRef<HTMLElement>(null);
-  const { requests, error, busy, resolve } = useToolApprovals();
   const current = requests.find((request) => request.sessionId === sessionId);
   const otherCount = requests.filter(
     (request) => request.sessionId !== sessionId,

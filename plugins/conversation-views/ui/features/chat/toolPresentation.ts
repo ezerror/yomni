@@ -92,8 +92,12 @@ function compact(value: string, key: string) {
 export function toolResult(message?: ChatMessage): {
   failed: boolean;
   preview: string;
+  approvalDeclined?: true;
 } {
   const value = parsedResult(message);
+  if (projectField(value, "error") === "PERMISSION_DENIED" &&
+      projectField(value, "reason") === "user_rejected")
+    return { failed: true, preview: "PERMISSION_DENIED", approvalDeclined: true };
   if (message?.outcome === "failed")
     return { failed: true, preview: message.content };
   if (value && typeof value === "object" && "error" in value)

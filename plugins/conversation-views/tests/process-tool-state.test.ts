@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { ChatMessage, ToolCall } from "@yomni/contracts";
 import { failedToolIds, processToolState } from "../ui/features/chat/process-tool-state";
+import { toolResult } from "../ui/features/chat/toolPresentation";
 
 const call = (id: string, name = "cli.commandExecution"): ToolCall => ({
   id,
@@ -47,4 +48,17 @@ it("counts distinct failed calls and matches the states of their rows", () => {
   ]);
   expect(failedToolIds([stdout, stopped, waiting], results)).toEqual([]);
   expect(processToolState(waiting, undefined)).toBe("interrupted");
+});
+
+it("distinguishes a declined approval from a provider permission error without changing failure counts", () => {
+  const tool = call("terminal", "terminal_execute");
+  const declined = result(tool.id, JSON.stringify({
+    error: "PERMISSION_DENIED",
+    reason: "user_rejected",
+  }), "failed");
+  const providerDenied = result(tool.id, JSON.stringify({ error: "PERMISSION_DENIED" }), "failed");
+
+  expect(toolResult(declined)).toMatchObject({ failed: true, approvalDeclined: true });
+  expect(toolResult(providerDenied).approvalDeclined).toBeUndefined();
+  expect(failedToolIds([tool], new Map([[tool.id, declined]]))).toEqual([tool.id]);
 });

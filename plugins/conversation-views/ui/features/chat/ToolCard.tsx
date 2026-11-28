@@ -27,6 +27,7 @@ export function ToolCard({
   label,
   state,
   awaitingInput = false,
+  awaitingApproval = false,
   zh,
   open,
   onToggle,
@@ -39,6 +40,7 @@ export function ToolCard({
   label: string;
   state: ToolState;
   awaitingInput?: boolean;
+  awaitingApproval?: boolean;
   zh: boolean;
   open: boolean;
   onToggle: (value: boolean) => void;
@@ -51,6 +53,7 @@ export function ToolCard({
   const kind = nativeCommand ? "terminal" : nativeFiles.length === 1 ? "edit" : presentation?.kind;
   const output = nativeCommand ? nativeCommand.output : parsedResult(message);
   const metric = toolMetric(output, presentation, zh);
+  const failure = state === "failed" ? toolResult(message) : undefined;
   const status =
     state === "running"
       ? zh
@@ -93,7 +96,7 @@ export function ToolCard({
         status: state === "done" ? undefined : status,
       }
     : undefined;
-  const fallback = consoleOutput ? (
+  const fallback = awaitingApproval ? null : consoleOutput ? (
     <ToolOutput
       name={call.name}
       value={consoleOutput}
@@ -101,12 +104,12 @@ export function ToolCard({
       zh={zh}
       followOutput={state === "running"}
     />
-  ) : state === "failed" ? (
+  ) : failure ? (
     <div className="tool-failure">
       <AlertCircle size={18} />
       <div>
         <strong>{status}</strong>
-        <p>{toolResult(message).preview}</p>
+        <p>{failure.preview}</p>
       </div>
     </div>
   ) : nativeFiles.length > 0 ? (
@@ -166,11 +169,13 @@ export function ToolCard({
       commandOutcome={nativeCommand ? message?.commandOutcome : undefined}
       state={state}
       awaitingInput={awaitingInput}
+      awaitingApproval={awaitingApproval}
       tone={presentation?.tone ?? "slate"}
       icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />}
       locale={zh ? "zh" : "en"}
       input={streamingPreview ? {} : call.input}
       output={state === "failed" && consoleOutput ? consoleOutput : output}
+      error={failure?.approvalDeclined ? (zh ? "已拒绝，工具未执行。" : "Approval declined. The tool was not run.") : undefined}
       open={open}
       onOpenChange={onToggle}
     >

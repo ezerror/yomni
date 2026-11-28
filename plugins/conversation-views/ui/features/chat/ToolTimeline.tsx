@@ -27,6 +27,7 @@ import { toolExecutionOrigin } from "./tool-execution-origin";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
 import { ConversationTerminalOutputContext } from "./terminal-find-output";
+import { usePendingToolCalls } from "./ToolApprovalScope";
 export function ToolTimeline({
   calls,
   results,
@@ -54,6 +55,7 @@ export function ToolTimeline({
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
   const choices = useContext(ConversationDisclosureContext);
+  const pendingApprovalCalls = usePendingToolCalls();
   const { tools, toolsReady } = usePluginUi();
   const awaitingInteraction = (call: ToolCall) =>
     running &&
@@ -117,13 +119,14 @@ export function ToolTimeline({
           i18n.language.startsWith("zh"),
         );
         const state = processToolState(call, message, running);
+        const awaitingApproval = state === "running" && (pendingApprovalCalls?.has(call.id) ?? false);
         const nativeCommand = isNativeCommandTool(call.name);
         const contributedTerminal = definition?.presentation?.kind === "terminal" && !nativeCommand;
         const terminal = contributedTerminal || nativeCommand;
         const open =
           manual.current.get(call.id) ??
           choices?.get("tool", call.id) ??
-          (expanded.has(call.id) || (terminal && state === "running"));
+          (expanded.has(call.id) || (terminal && state === "running" && !awaitingApproval));
         const fallback = (
           <ToolCard
             key={call.id}
@@ -139,6 +142,7 @@ export function ToolTimeline({
             }
             state={state}
             awaitingInput={awaitingInput}
+            awaitingApproval={awaitingApproval}
             zh={i18n.language.startsWith("zh")}
             open={open}
             onToggle={(value) => toggle(call.id, value)}
@@ -180,7 +184,7 @@ export function ToolTimeline({
           ? (call.input as { __streamingPreview?: ToolInputPreview })
               .__streamingPreview
           : undefined;
-        const card = renderResult ? (
+        const card = renderResult || awaitingApproval ? (
           fallback
         ) : (
           <ToolPresentationSlot

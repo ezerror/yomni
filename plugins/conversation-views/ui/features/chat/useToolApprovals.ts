@@ -15,7 +15,11 @@ export function useToolApprovals() {
         const next = await applicationServices()
           .tools.approvals()
           .then((snapshot) => snapshot.pending);
-        if (!stopped && version === revision.current) setRequests(next);
+        if (!stopped && version === revision.current) {
+          // Requests are immutable for their lifetime. Keep the shared snapshot on unchanged polls.
+          setRequests((current) => current.length === next.length &&
+            current.every((request, index) => request.id === next[index]?.id) ? current : next);
+        }
       } catch (cause) {
         if (!stopped) setError(String(cause));
       } finally {

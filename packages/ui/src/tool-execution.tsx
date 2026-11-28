@@ -193,6 +193,7 @@ export interface ToolExecutionProps {
   className?: string;
   variant?: ExecutionStyle;
   awaitingInput?: boolean;
+  awaitingApproval?: boolean;
 }
 
 export function ToolExecution({
@@ -216,11 +217,13 @@ export function ToolExecution({
   className,
   variant,
   awaitingInput = false,
+  awaitingApproval = false,
 }: ToolExecutionProps) {
   const source = useContext(ToolSource);
   const reportTerminalOutput = useContext(ToolTerminalOutput);
   const fileDirectories = useContext(ToolFileDirectories);
-  state = resolveToolExecutionState(name, state, output);
+  const approvalPending = awaitingApproval && state === "running";
+  state = approvalPending ? "pending" : resolveToolExecutionState(name, state, output);
   const terminalArgs =
     input && typeof input === "object"
       ? (input as Record<string, unknown>)
@@ -432,7 +435,9 @@ export function ToolExecution({
     };
   }, undefined);
   const status =
-    state === "pending"
+    approvalPending
+      ? zh ? "等待审批" : "Awaiting approval"
+      : state === "pending"
       ? zh
         ? "等待执行"
         : "Pending"
@@ -524,7 +529,7 @@ export function ToolExecution({
                   </strong>
                 </>
               )}
-              {(state === "running" ||
+              {(approvalPending || state === "running" ||
                 state === "interrupted" ||
                 terminalMetric ||
                 (state === "done" && (editStats || displayMetric))) && (
@@ -589,7 +594,7 @@ export function ToolExecution({
         <AgentDisclosure open={currentOpen} id={id}>
           <div className="yomni-tool-execution-detail">
             <div className="yomni-tool-execution-body">
-              {state === "pending" ? (
+              {approvalPending ? null : state === "pending" ? (
                 <div className="yomni-tool-execution-empty" role="status">
                   {status}
                 </div>
