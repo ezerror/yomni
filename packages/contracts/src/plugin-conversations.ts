@@ -30,6 +30,7 @@ export interface ConversationProjectQuery {
 export interface ConversationSearchQuery {
   readonly projectIds: readonly string[];
   readonly query: string;
+  readonly messagesPerConversation?: number;
 }
 export interface ConversationWorkspaceQuery extends ConversationProjectQuery {
   readonly sessionId?: string;

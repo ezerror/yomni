@@ -23,7 +23,10 @@ import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { HistorySearchClient as SearchClient } from "@yomni/plugin-sdk/history-search";
 import { conversationClient } from "./conversation-clients";
 import { searchConversations } from "./conversation-search";
-import { CONVERSATION_SEARCH_PROJECT_LIMIT } from "../shared/search-limits";
+import {
+  CONVERSATION_SEARCH_MESSAGE_LIMIT,
+  CONVERSATION_SEARCH_PROJECT_LIMIT,
+} from "../shared/search-limits";
 import { HostError } from "./host-error";
 const id = z.string().uuid();
 const project = z.string().min(1).max(80);
@@ -148,6 +151,12 @@ export function conversationOperations(
               .min(1)
               .max(CONVERSATION_SEARCH_PROJECT_LIMIT),
             query: z.string(),
+            messagesPerConversation: z
+              .number()
+              .int()
+              .min(1)
+              .max(CONVERSATION_SEARCH_MESSAGE_LIMIT)
+              .optional(),
           })
           .strict()
           .parse(raw);
@@ -165,7 +174,7 @@ export function conversationOperations(
           },
           selected,
           value.query,
-          signal,
+          { signal, messagesPerConversation: value.messagesPerConversation },
         );
       }),
       workspace: read(async (raw, context) => {

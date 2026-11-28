@@ -7,6 +7,7 @@ import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { createFrontendServiceHandle } from "@yomni/plugin-sdk/frontend-services";
 import {
+  CONVERSATION_SEARCH_MESSAGE_LIMIT,
   CONVERSATION_SEARCH_PROJECT_LIMIT,
   CONVERSATION_SEARCH_RESULT_LIMIT,
 } from "../../shared/search-limits";
@@ -37,6 +38,7 @@ async function search(
             start + CONVERSATION_SEARCH_PROJECT_LIMIT,
           ),
           query,
+          messagesPerConversation: CONVERSATION_SEARCH_MESSAGE_LIMIT,
         },
         { signal },
       ) as Promise<readonly ConversationSearchResult[]>,

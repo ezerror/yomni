@@ -99,10 +99,70 @@ it("does not fall back to full records when an indexed search was cancelled", as
       { search },
       [summary.projectId],
       "keyboard",
-      controller.signal,
+      { signal: controller.signal },
     ),
   ).rejects.toMatchObject({ name: "AbortError" });
   expect(get).not.toHaveBeenCalled();
+});
+
+it("returns distinct verified matches for a chat and reads the original record once per index page", async () => {
+  const messages = [
+    { id: "old-output", role: "tool", content: "Marker in older output" },
+    { id: "prompt", role: "user", content: "Marker in prompt" },
+    { id: "output", role: "tool", content: "Marker in output" },
+    { id: "answer", role: "assistant", content: "Marker in final reply" },
+    { id: "unindexed", role: "tool", content: "Marker absent from the index" },
+  ];
+  const get = vi.fn().mockResolvedValue({ ...source, messages });
+  const hits = [
+    "deleted",
+    "answer",
+    "answer",
+    "output",
+    "prompt",
+    "old-output",
+  ].map((messageId) => ({ sessionId: summary.id, messageId }));
+  const results = await searchConversations(
+    { list: vi.fn().mockResolvedValue([summary]), get },
+    { search: vi.fn().mockResolvedValue({ hits, nextOffset: null }) },
+    [summary.projectId],
+    "marker",
+    { messagesPerConversation: 3 },
+  );
+  expect(get).toHaveBeenCalledOnce();
+  expect(results).toEqual([
+    {
+      ...summary,
+      matchedMessageId: "answer",
+      matchedContent: "Marker in final reply",
+      messageMatches: [
+        {
+          messageId: "answer",
+          role: "assistant",
+          excerpt: "Marker in final reply",
+        },
+        { messageId: "output", role: "tool", excerpt: "Marker in output" },
+        { messageId: "prompt", role: "user", excerpt: "Marker in prompt" },
+      ],
+    },
+  ]);
+});
+
+it("keeps multiple matches newest-first when the index is unavailable", async () => {
+  const [result] = await searchConversations(
+    {
+      list: vi.fn().mockResolvedValue([summary]),
+      get: vi.fn().mockResolvedValue(source),
+    },
+    { search: vi.fn().mockResolvedValue(null) },
+    [summary.projectId],
+    "the",
+    { messagesPerConversation: 3 },
+  );
+  expect(result?.messageMatches?.map((match) => match.messageId)).toEqual([
+    "later-reply",
+    "old-reply",
+  ]);
 });
 
 it("does not set a source message for a title-only match", async () => {

@@ -1,9 +1,18 @@
-import type { ConversationSearchResult, SessionId } from "@yomni/contracts";
+import type {
+  ConversationSearchMessageMatch,
+  ConversationSearchResult,
+  SessionId,
+} from "@yomni/contracts";
 import type { ConversationWorkflowClient as ConversationService } from "@yomni/plugin-sdk/conversation-workflow";
 import type { HistorySearchPage as HistoryIndexPage } from "@yomni/contracts/history-search";
 import { CONVERSATION_SEARCH_RESULT_LIMIT as LIMIT } from "../shared/search-limits";
 
 const EXCERPT_LIMIT = 240;
+
+type ConversationSource = NonNullable<
+  Awaited<ReturnType<ConversationService["get"]>>
+>;
+type Message = ConversationSource["messages"][number];
 
 /** Search current conversation titles and message text; indexed hits are checked against the source. */
 export async function searchConversations(
@@ -17,7 +26,13 @@ export async function searchConversations(
   },
   projectIds: readonly (string | undefined)[],
   query: string,
-  signal?: AbortSignal,
+  {
+    signal,
+    messagesPerConversation = 1,
+  }: {
+    signal?: AbortSignal;
+    messagesPerConversation?: number;
+  } = {},
 ): Promise<readonly ConversationSearchResult[]> {
   const term = query.trim().toLocaleLowerCase();
   const summaries = (
@@ -26,26 +41,57 @@ export async function searchConversations(
     .flat()
     .filter((item) => !item.deletedAt && !item.delegationSource);
   summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  if (!term)
-    return summaries
-      .slice(0, LIMIT)
-      .map(({ id, projectId, title, updatedAt }) => ({
-        id,
-        ...(projectId ? { projectId } : {}),
-        title,
-        updatedAt,
-      }));
+  const summaryResult = ({
+    id,
+    projectId,
+    title,
+    updatedAt,
+  }: (typeof summaries)[number]) => ({
+    id,
+    ...(projectId ? { projectId } : {}),
+    title,
+    updatedAt,
+  });
+  if (!term) return summaries.slice(0, LIMIT).map(summaryResult);
 
-  const matches = new Map<string, ConversationSearchResult>();
+  const matches = new Map<SessionId, ConversationSearchMessageMatch[]>();
   for (const item of summaries) {
     if (matches.size < LIMIT && item.title.toLocaleLowerCase().includes(term))
-      matches.set(item.id, {
-        id: item.id,
-        ...(item.projectId ? { projectId: item.projectId } : {}),
-        title: item.title,
-        updatedAt: item.updatedAt,
-      });
+      matches.set(item.id, []);
   }
+  const canAdd = (id: SessionId) => {
+    const previous = matches.get(id);
+    return previous
+      ? previous.length < messagesPerConversation
+      : matches.size < LIMIT;
+  };
+  const append = (id: SessionId, candidates: Iterable<Message | undefined>) => {
+    const found = matches.get(id) ?? [];
+    for (const message of candidates) {
+      if (found.length >= messagesPerConversation) break;
+      if (
+        !message ||
+        message.role === "system" ||
+        found.some((hit) => hit.messageId === message.id)
+      )
+        continue;
+      const position = message.content.toLocaleLowerCase().indexOf(term);
+      if (position < 0) continue;
+      found.push({
+        messageId: message.id,
+        role: message.role,
+        excerpt: excerpt(message.content, position, term.length),
+      });
+    }
+    if (found.length) matches.set(id, found);
+  };
+  const readSource = async (id: SessionId, projectId: string | undefined) => {
+    signal?.throwIfAborted();
+    const source = await conversations.get(id);
+    return source && !source.deletedAt && source.projectId === projectId
+      ? source
+      : null;
+  };
   const available = new Map(summaries.map((item) => [item.id, item]));
   for (const projectId of projectIds) {
     let offset = 0;
@@ -60,68 +106,60 @@ export async function searchConversations(
         for (const item of summaries.filter(
           (summary) => summary.projectId === projectId,
         )) {
-          if (matches.size >= LIMIT && !matches.has(item.id)) continue;
-          signal?.throwIfAborted();
-          const source = await conversations.get(item.id);
-          const message = source?.messages.find(
-            (entry) =>
-              ["user", "assistant", "tool"].includes(entry.role) &&
-              entry.content.toLocaleLowerCase().includes(term),
-          );
-          if (
-            !message ||
-            !source ||
-            source.deletedAt ||
-            source.projectId !== projectId
-          )
-            continue;
-          const position = message.content.toLocaleLowerCase().indexOf(term);
-          matches.set(item.id, {
-            id: item.id,
-            ...(projectId ? { projectId } : {}),
-            title: item.title,
-            updatedAt: item.updatedAt,
-            matchedContent: excerpt(message.content, position, term.length),
-            matchedMessageId: message.id,
-          });
+          if (!canAdd(item.id)) continue;
+          const source = await readSource(item.id, projectId);
+          if (source)
+            append(
+              item.id,
+              messagesPerConversation > 1
+                ? source.messages.slice().reverse()
+                : source.messages,
+            );
         }
         break;
       }
+      const hitsByConversation = new Map<SessionId, string[]>();
       for (const hit of page.hits) {
-        const item = available.get(hit.sessionId as SessionId);
-        if (
-          !item ||
-          item.projectId !== projectId ||
-          (matches.size >= LIMIT && !matches.has(item.id))
-        )
-          continue;
-        if (matches.get(item.id)?.matchedContent) continue;
-        signal?.throwIfAborted();
-        const source = await conversations.get(hit.sessionId as SessionId);
-        if (!source || source.deletedAt || source.projectId !== projectId)
-          continue;
-        const message = source.messages.find(
-          (entry) => entry.id === hit.messageId,
-        );
-        const position =
-          message?.content.toLocaleLowerCase().indexOf(term) ?? -1;
-        if (position < 0 || !message) continue;
-        matches.set(item.id, {
-          id: item.id,
-          ...(projectId ? { projectId } : {}),
-          title: item.title,
-          updatedAt: item.updatedAt,
-          matchedContent: excerpt(message.content, position, term.length),
-          matchedMessageId: message.id,
-        });
+        const id = hit.sessionId as SessionId;
+        let messageIds = hitsByConversation.get(id);
+        if (!messageIds) hitsByConversation.set(id, (messageIds = []));
+        messageIds.push(hit.messageId);
       }
-      if (page.nextOffset === null || matches.size >= LIMIT) break;
+      for (const [id, messageIds] of hitsByConversation) {
+        const item = available.get(id);
+        if (!item || item.projectId !== projectId || !canAdd(id)) continue;
+        const source = await readSource(id, projectId);
+        if (source)
+          append(
+            id,
+            messageIds.map((messageId) =>
+              source.messages.find((message) => message.id === messageId),
+            ),
+          );
+      }
+      if (
+        page.nextOffset === null ||
+        (messagesPerConversation === 1 && matches.size >= LIMIT)
+      )
+        break;
       offset = page.nextOffset;
     }
   }
-  return [...matches.values()]
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, LIMIT);
+  return [...matches]
+    .map(([id, hits]) => {
+      const primary = hits[0];
+      return {
+        ...summaryResult(available.get(id)!),
+        ...(primary
+          ? {
+              matchedContent: primary.excerpt,
+              matchedMessageId: primary.messageId,
+              ...(messagesPerConversation > 1 ? { messageMatches: hits } : {}),
+            }
+          : {}),
+      };
+    })
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 function excerpt(content: string, position: number, length: number): string {

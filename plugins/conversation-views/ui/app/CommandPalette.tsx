@@ -8,6 +8,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { MessageSquare } from "@yomni/ui/icons";
 import type {
+  ConversationSearchMessageMatch,
   ConversationSearchResult,
   PluginCommandDescriptor,
   PluginUiDescriptor,
@@ -22,7 +23,12 @@ import { QuickOpenFiles } from "./QuickOpenFiles";
 const RECENT_KEY = "yomni.recent-commands";
 type LocatedConversationSearchResult = ConversationSearchResult & {
   readonly matchedText?: string;
+  readonly matchedRole?: ConversationSearchMessageMatch["role"];
 };
+
+function conversationOptionId(item: LocatedConversationSearchResult) {
+  return `conversation:${item.id}${item.matchedMessageId ? `:${item.matchedMessageId}` : ""}`;
+}
 
 function readRecent(): string[] {
   try {
@@ -56,7 +62,7 @@ export function CommandPalette({
   onWorkbench: (id: string) => void;
   onConversation: (item: LocatedConversationSearchResult) => void;
 }): React.JSX.Element {
-  const { i18n } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
   const descriptors = useUiSlotDirectory("yomni.app-conversations.panels");
   const panels = usePanels();
   const [open, setOpen] = useState(false);
@@ -135,8 +141,20 @@ export function CommandPalette({
           .then((items) => {
             if (!controller.signal.aborted)
               setConversations(
-                items.map((item) =>
-                  item.matchedMessageId ? { ...item, matchedText: term } : item,
+                items.flatMap((item) =>
+                  item.messageMatches?.length
+                    ? item.messageMatches.map((match) => ({
+                        ...item,
+                        matchedMessageId: match.messageId,
+                        matchedRole: match.role,
+                        matchedContent: match.excerpt,
+                        matchedText: term,
+                      }))
+                    : [
+                        item.matchedMessageId
+                          ? { ...item, matchedText: term }
+                          : item,
+                      ],
                 ),
               );
           })
@@ -192,7 +210,7 @@ export function CommandPalette({
         kind: "navigation" as const,
       },
       ...conversations.map((item) => ({
-        id: `conversation:${item.id}`,
+        id: conversationOptionId(item),
         label: item.title || (zh ? "未命名对话" : "Untitled conversation"),
         group: query.trim()
           ? zh
@@ -201,9 +219,20 @@ export function CommandPalette({
           : zh
             ? "最近对话"
             : "Recent conversations",
-        description:
+        description: [
+          item.matchedRole &&
+            t(
+              {
+                assistant: "conversation.bookmarkAssistant",
+                tool: "tools.result",
+                user: "conversation.bookmarkUser",
+              }[item.matchedRole],
+            ),
           (item.projectId ? projectLabels[item.projectId] : undefined) ??
-          (zh ? "独立对话" : "Independent"),
+            (zh ? "独立对话" : "Independent"),
+        ]
+          .filter(Boolean)
+          .join(" · "),
         excerpt: item.matchedContent,
         keywords: item.matchedText ? [item.matchedText] : [],
         kind: "conversation" as const,
@@ -217,7 +246,7 @@ export function CommandPalette({
         kind: command.kind,
       })),
     ],
-    [all, conversations, projectLabels, query, zh],
+    [all, conversations, projectLabels, query, t, zh],
   );
   const tabs = useMemo(
     () => [
@@ -270,7 +299,7 @@ export function CommandPalette({
         }
         if (item.id.startsWith("conversation:")) {
           const found = conversations.find(
-            (entry) => `conversation:${entry.id}` === item.id,
+            (entry) => conversationOptionId(entry) === item.id,
           );
           if (!found)
             throw new Error(zh ? "对话不可用" : "Conversation unavailable");

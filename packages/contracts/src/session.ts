@@ -205,6 +205,12 @@ export interface ConversationSummary {
   readonly updatedAt: string;
 }
 
+export interface ConversationSearchMessageMatch {
+  readonly messageId: string;
+  readonly role: Exclude<MessageRole, "system">;
+  readonly excerpt: string;
+}
+
 export interface ConversationSearchResult {
   readonly id: SessionId;
   readonly projectId?: string;
@@ -212,6 +218,8 @@ export interface ConversationSearchResult {
   readonly updatedAt: string;
   readonly matchedContent?: string;
   readonly matchedMessageId?: string;
+  /** Returned when the caller requests multiple message matches. */
+  readonly messageMatches?: readonly ConversationSearchMessageMatch[];
 }
 
 export interface ConversationPatch {
