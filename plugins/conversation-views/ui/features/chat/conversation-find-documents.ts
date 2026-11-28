@@ -208,7 +208,8 @@ export function conversationFindDocuments(
         const result = results.get(call.id);
         if (!result && !isRunning) continue;
         if (call.name === "cli.fileChange") {
-          if (result && !toolResult(result).failed) {
+          const outcome = result && toolResult(result);
+          if (outcome && (!outcome.failed || outcome.approvalDeclined)) {
             for (const [fileIndex, change] of codexFileChanges(call).entries())
               documents.push({ id: turn.id, toolCallId: call.id, fileIndex, change });
           }

@@ -25,6 +25,17 @@ it("only reports measurements supplied with a finished command", () => {
   })?.commandOutcome).toBeUndefined();
 });
 
+it("preserves the diff and diagnostic text when Codex reports a declined patch", () => {
+  const changes = [{ path: "todo.txt", kind: { type: "update" }, diff: "@@ -1 +1 @@\n-old\n+new" }];
+  const item = { type: "fileChange", id: "patch", changes, aggregatedOutput: "Denied by user" };
+  expect(codexTool("item/completed", { item: { ...item, status: "declined" } })).toMatchObject({
+    status: "failed",
+    input: { changes },
+    output: JSON.stringify({ error: "PERMISSION_DENIED", reason: "user_rejected", message: "Denied by user" }),
+  });
+  expect(codexTool("item/completed", { item: { ...item, status: "failed" } })?.output).toBe("Denied by user");
+});
+
 class FixtureRpc implements AgentRpc {
   listeners = new Set<(event: RpcMessage) => void>();
   calls: Array<{ method: string; params: any }> = [];

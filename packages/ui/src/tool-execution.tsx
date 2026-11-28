@@ -185,6 +185,7 @@ export interface ToolExecutionProps {
   input?: unknown;
   output?: unknown;
   error?: string | undefined;
+  failureDetails?: ReactNode;
   children?: ReactNode;
   open?: boolean;
   defaultOpen?: boolean;
@@ -209,6 +210,7 @@ export function ToolExecution({
   input,
   output,
   error,
+  failureDetails,
   children,
   open,
   defaultOpen,
@@ -629,6 +631,7 @@ export function ToolExecution({
                               : "Command timed out"
                             : status)}
                   </div>
+                  {failureDetails}
                   {kind === "terminal" &&
                     result &&
                     (typeof result.output === "string" ||

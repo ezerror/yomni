@@ -3510,7 +3510,9 @@ export function ChatWorkspace({
   );
   return (
     <ConversationTerminalOutputContext.Provider value={terminalOutputs}>
-      <ToolApprovalScope sessionId={conversation?.id}>{workspace}</ToolApprovalScope>
+      <ToolApprovalScope sessionId={conversation?.id} liveCalls={stream.toolCalls}>
+        {workspace}
+      </ToolApprovalScope>
     </ConversationTerminalOutputContext.Provider>
   );
 }

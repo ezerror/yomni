@@ -176,6 +176,9 @@ export function ToolCard({
       input={streamingPreview ? {} : call.input}
       output={state === "failed" && consoleOutput ? consoleOutput : output}
       error={failure?.approvalDeclined ? (zh ? "已拒绝，工具未执行。" : "Approval declined. The tool was not run.") : undefined}
+      failureDetails={failure?.approvalDeclined && nativeFiles.length > 0 ? (
+        <AgentFileChange value={{ status: "declined", files: nativeFiles }} locale={zh ? "zh" : "en"} />
+      ) : undefined}
       open={open}
       onOpenChange={onToggle}
     >

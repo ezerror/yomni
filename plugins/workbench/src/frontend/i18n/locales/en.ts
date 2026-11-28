@@ -584,6 +584,9 @@ export const en: Record<keyof typeof zhCN, string> = {
   "mcp.connect": "Connect",
   "mcp.disconnect": "Disconnect",
   "tools.approval": "Approve tool execution",
+  "tools.approvalChangesPending": "File changes have not arrived yet.",
+  "tools.approvalFileChanges": "Proposed file changes",
+  "tools.approvalWriteScope": "Requested write access to {{path}}",
   "tools.warning":
     "External tools may read or modify data. Check the session, tool and arguments. Approval applies to this call only.",
   "tools.deny": "Deny",

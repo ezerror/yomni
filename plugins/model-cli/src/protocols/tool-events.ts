@@ -58,6 +58,15 @@ export function codexTool(
     item.type === "commandExecution" && method === "item/completed"
       ? codexCommandOutcome(item)
       : undefined;
+  const output = String(
+    item.aggregatedOutput ??
+      item.result?.content
+        ?.map((entry: { text?: string }) => entry.text ?? JSON.stringify(entry))
+        .join("\n") ??
+      item.contentItems?.map((entry: unknown) => JSON.stringify(entry)).join("\n") ??
+      (item.result ? JSON.stringify(item.result) : (item.error?.message ?? item.error ?? "")),
+  );
+  const patchDeclined = method === "item/completed" && item.type === "fileChange" && item.status === "declined";
   return {
     type: "external-tool",
     id: item.id,
@@ -96,20 +105,11 @@ export function codexTool(
             (commandOutcome?.exitCode !== undefined && commandOutcome.exitCode !== 0)
           ? "failed"
           : "completed",
-    output: String(
-      item.aggregatedOutput ??
-        item.result?.content
-          ?.map(
-            (entry: { text?: string }) => entry.text ?? JSON.stringify(entry),
-          )
-          .join("\n") ??
-        item.contentItems
-          ?.map((entry: unknown) => JSON.stringify(entry))
-          .join("\n") ??
-        (item.result
-          ? JSON.stringify(item.result)
-          : (item.error?.message ?? item.error ?? "")),
-    ),
+    output: patchDeclined ? JSON.stringify({
+      error: "PERMISSION_DENIED",
+      reason: "user_rejected",
+      ...(output ? { message: output } : {}),
+    }) : output,
   };
 }
 

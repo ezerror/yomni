@@ -414,7 +414,10 @@ it("finds rendered reasoning before progress and final text, even for the same m
   ]);
 });
 
-it("indexes added, removed and context lines at their rendered file cells", () => {
+it.each([
+  { label: "applied", content: "Applied" },
+  { label: "declined", content: '{"error":"PERMISSION_DENIED","reason":"user_rejected"}' },
+])("indexes the rendered diff of a $label file change", ({ content }) => {
   const messages = [
     { id: "turn", role: "user", content: "Make the change" },
     {
@@ -438,7 +441,7 @@ it("indexes added, removed and context lines at their rendered file cells", () =
         ] },
       }],
     },
-    { id: "result", role: "tool", toolCallId: "native", content: "Applied" },
+    { id: "result", role: "tool", toolCallId: "native", content },
   ] as ChatMessage[];
   const documents = conversationFindDocuments(messages, false);
   const index = new ConversationFindIndex();

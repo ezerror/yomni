@@ -544,6 +544,9 @@ export const zhCN = {
   "mcp.connect": "连接",
   "mcp.disconnect": "断开",
   "tools.approval": "工具执行确认",
+  "tools.approvalChangesPending": "尚未收到文件差异。",
+  "tools.approvalFileChanges": "待审批的文件差异",
+  "tools.approvalWriteScope": "请求写入权限范围为 {{path}}",
   "tools.warning":
     "外部工具可能读取或修改数据。请确认会话、工具和参数；仅批准本次执行。",
   "tools.deny": "拒绝",

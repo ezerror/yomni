@@ -26,7 +26,7 @@ export function AgentFileChange({
   const hasReview = (value.files ?? [value]).some((file) => typeof file.before === "string" && typeof file.after === "string");
   return (
     <section className="yomni-agent-tool-view yomni-filesystem-changes">
-      {!applied && value.status !== "running" && value.status !== "interrupted" && hasReview && (
+      {!applied && value.status !== "running" && value.status !== "interrupted" && value.status !== "declined" && hasReview && (
         <small>
           {t(
             "仅预览，尚未修改文件。请检查差异，应用仍需宿主审批。",

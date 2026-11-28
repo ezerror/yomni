@@ -261,6 +261,21 @@
   font-size: 12px;
   line-height: 1.6;
 }
+.tool-approval-file-changes {
+  min-width: 0;
+  max-height: min(320px, 38vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.tool-approval-file-changes .yomni-agent-diff-lines {
+  max-height: none;
+  overflow: visible;
+}
+.tool-approval-file-changes .yomni-agent-diff-row code {
+  padding: 0 5px;
+  border-radius: 0;
+  background: transparent;
+}
 
 :root[data-theme="dark"] .tool-node > summary:hover,
 :root[data-theme="dark"] .tool-badge,
