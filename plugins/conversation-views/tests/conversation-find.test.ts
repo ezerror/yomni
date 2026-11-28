@@ -1,6 +1,11 @@
 import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
 import { expect, it } from "vitest";
-import { conversationFindDocuments, conversationSourceOutputCallId, type FindDocument } from "../ui/features/chat/conversation-find-documents";
+import {
+  conversationFindDocumentPatch,
+  conversationFindDocuments,
+  conversationSourceOutputCallId,
+  type FindDocument,
+} from "../ui/features/chat/conversation-find-documents";
 import { ConversationFindIndex } from "../ui/features/chat/conversation-find-index";
 import { ConversationFindSession } from "../ui/features/chat/conversation-find-session";
 
@@ -8,6 +13,75 @@ function findAll(index: ConversationFindIndex, documents: readonly FindDocument[
   const results = index.find(documents, query);
   return Array.from({ length: results.count }, (_, position) => results.at(position));
 }
+
+it("sends only a changed document range and preserves the selected occurrence in the worker", () => {
+  const history = {
+    id: "history",
+    text: "target ".repeat(10_000),
+    markdown: false,
+  };
+  const earlier = { id: "earlier", text: "previous target", markdown: false };
+  const reply = { id: "reply", text: "final target", markdown: false };
+  const documents = [history, earlier, reply];
+  const session = new ConversationFindSession();
+  expect(
+    session.apply({ query: "target", documents, preserve: false }).count,
+  ).toBe(10_002);
+  const selected = session.apply({ direction: -1 });
+  expect(selected.match?.messageId).toBe("reply");
+
+  const revised = { ...earlier, text: "edited target target" };
+  const next = [{ ...history }, revised, { ...reply }];
+  const patch = conversationFindDocumentPatch(documents, next);
+  expect(patch).toEqual({ start: 1, deleteCount: 1, insert: [revised] });
+  expect(session.apply({ query: "target", patch, preserve: true })).toEqual({
+    count: 10_003,
+    index: 10_002,
+    match: { messageId: "reply", occurrence: 0 },
+  });
+
+  const shortened = [{ ...history }, { ...revised }];
+  const removal = conversationFindDocumentPatch(next, shortened);
+  expect(removal).toEqual({ start: 2, deleteCount: 1, insert: [] });
+  expect(
+    session.apply({ query: "target", patch: removal, preserve: true }),
+  ).toEqual({
+    count: 10_002,
+    index: 0,
+    match: { messageId: "history", occurrence: 0 },
+  });
+});
+
+it("puts new documents at the end and ignores changes to unindexed file metadata", () => {
+  const change = {
+    id: "turn",
+    toolCallId: "write",
+    fileIndex: 0,
+    change: { path: "todo.txt", before: "", after: "todo", status: "pending" },
+  };
+  const applied = {
+    ...change,
+    change: { ...change.change, status: "applied" },
+  };
+  const newOutput = { id: "next", text: "new output", markdown: false };
+  expect(conversationFindDocumentPatch([change], [applied])).toBeUndefined();
+  expect(conversationFindDocumentPatch([change], [applied, newOutput])).toEqual(
+    {
+      start: 1,
+      deleteCount: 0,
+      insert: [newOutput],
+    },
+  );
+  const renamed = {
+    ...change,
+    change: { ...change.change, movePath: "renamed.txt" },
+  };
+  expect(conversationFindDocumentPatch([change], [renamed])).toEqual({
+    start: 0,
+    deleteCount: 1,
+    insert: [renamed],
+  });
+});
 
 it("returns only the active occurrence and wraps through a large exact count", () => {
   const session = new ConversationFindSession();

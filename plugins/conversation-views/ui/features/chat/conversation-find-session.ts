@@ -1,8 +1,20 @@
-import type { ConversationFindMatch, FindDocument } from "./conversation-find-documents";
-import { ConversationFindIndex, type ConversationFindResults } from "./conversation-find-index";
+import type {
+  ConversationFindMatch,
+  FindDocument,
+  FindDocumentPatch,
+} from "./conversation-find-documents";
+import {
+  ConversationFindIndex,
+  type ConversationFindResults,
+} from "./conversation-find-index";
 
 export type ConversationFindCommand =
-  | { query: string; documents?: FindDocument[]; preserve: boolean }
+  | {
+      query: string;
+      documents?: FindDocument[];
+      patch?: FindDocumentPatch;
+      preserve: boolean;
+    }
   | { direction: -1 | 1 };
 
 export interface ConversationFindSelection {
@@ -22,14 +34,33 @@ export class ConversationFindSession {
   apply(command: ConversationFindCommand): ConversationFindSelection {
     if ("direction" in command) {
       const count = this.results?.count ?? 0;
-      if (count) this.active = (this.active + command.direction + count) % count;
+      if (count)
+        this.active = (this.active + command.direction + count) % count;
     } else {
-      const previous = command.preserve && this.query === command.query
-        ? this.results?.at(this.active)
-        : undefined;
-      this.documents = command.documents ?? this.documents;
-      this.query = command.query;
-      this.results = this.index.find(this.documents, this.query);
+      const previous =
+        command.preserve && this.query === command.query
+          ? this.results?.at(this.active)
+          : undefined;
+      const patch = command.patch;
+      const documents =
+        command.documents ??
+        (patch
+          ? [
+              ...this.documents.slice(0, patch.start),
+              ...patch.insert,
+              ...this.documents.slice(patch.start + patch.deleteCount),
+            ]
+          : this.documents);
+      if (
+        !this.results ||
+        documents !== this.documents ||
+        this.query !== command.query
+      ) {
+        this.documents = documents;
+        this.query = command.query;
+        this.results = undefined;
+        this.results = this.index.find(documents, command.query);
+      }
       this.active = previous ? Math.max(0, this.results.indexOf(previous)) : 0;
     }
     const match = this.results?.at(this.active);

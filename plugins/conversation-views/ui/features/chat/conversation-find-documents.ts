@@ -29,6 +29,74 @@ export interface FindFileDocument {
 
 export type FindDocument = FindTextDocument | FindFileDocument;
 
+export interface FindDocumentPatch {
+  start: number;
+  deleteCount: number;
+  insert: FindDocument[];
+}
+
+function sameFindDocument(previous: FindDocument, next: FindDocument): boolean {
+  if (previous === next) return true;
+  if (
+    previous.id !== next.id ||
+    previous.toolCallId !== next.toolCallId ||
+    previous.fileIndex !== next.fileIndex
+  )
+    return false;
+  if ("change" in previous) {
+    if (!("change" in next)) return false;
+    // Compare the inputs used by the worker to project file paths and diff rows.
+    const before = previous.change;
+    const after = next.change;
+    return (
+      before.path === after.path &&
+      before.movePath === after.movePath &&
+      before.before === after.before &&
+      before.after === after.after &&
+      before.patch === after.patch &&
+      before.startLine === after.startLine
+    );
+  }
+  return (
+    !("change" in next) &&
+    previous.text === next.text &&
+    previous.markdown === next.markdown &&
+    previous.part === next.part &&
+    previous.diffCell === next.diffCell
+  );
+}
+
+/** Keep the unchanged prefix and suffix in the worker, including completed tool output. */
+export function conversationFindDocumentPatch(
+  previous: readonly FindDocument[],
+  next: readonly FindDocument[],
+): FindDocumentPatch | undefined {
+  const sharedLength = Math.min(previous.length, next.length);
+  let start = 0;
+  while (
+    start < sharedLength &&
+    sameFindDocument(previous[start]!, next[start]!)
+  )
+    start++;
+  if (start === previous.length && start === next.length) return undefined;
+
+  let suffix = 0;
+  while (
+    suffix < sharedLength - start &&
+    sameFindDocument(
+      previous[previous.length - suffix - 1]!,
+      next[next.length - suffix - 1]!,
+    )
+  ) {
+    suffix++;
+  }
+  return {
+    start,
+    deleteCount: previous.length - start - suffix,
+    insert: next.slice(start, next.length - suffix),
+  };
+}
+
 export interface ConversationFindMatch {
   messageId: string;
   occurrence: number;

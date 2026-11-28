@@ -7,6 +7,7 @@ import { ChevronDown, ChevronUp, X } from "@yomni/ui/icons";
 import type { ChatMessage } from "@yomni/contracts";
 import { usePluginUi } from "@yomni/ui-runtime";
 import {
+  conversationFindDocumentPatch,
   conversationFindDocuments,
   type ConversationFindMatch,
 } from "./conversation-find-documents";
@@ -79,10 +80,10 @@ export function ConversationFindBar({
         if (requestId.current === id) fail();
       };
       current.postMessage({ id, ...command });
-      if ("documents" in command && command.documents)
-        sentDocuments.current = command.documents;
+      return true;
     } catch {
       fail();
+      return false;
     }
   }, []);
 
@@ -114,11 +115,17 @@ export function ConversationFindBar({
   useEffect(() => {
     if (!term || composing) return;
     const start = window.setTimeout(() => {
-      request(term, {
+      const previous = sentDocuments.current;
+      const patch = previous && previous !== documents
+        ? conversationFindDocumentPatch(previous, documents)
+        : undefined;
+      const sent = request(term, {
         query: term,
         preserve: previousSelection.current?.term === term,
-        ...(sentDocuments.current === documents ? {} : { documents }),
+        ...(previous ? (patch ? { patch } : {}) : { documents }),
       });
+      // Messages to the same worker are ordered, including requests whose replies we ignore.
+      if (sent) sentDocuments.current = documents;
     }, 90);
     return () => {
       window.clearTimeout(start);
