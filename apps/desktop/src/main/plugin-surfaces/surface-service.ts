@@ -1047,6 +1047,9 @@ export class SurfaceService {
     parent.webContents.send("surfaces:open-panel", {
       id,
       ...(resource ? { resource } : {}),
+      ...(descriptor.accepts === "file" && scope.path
+        ? { workspacePath: scope.path }
+        : {}),
       sessionId: context.sessionId,
       title: view.title,
     });
@@ -2813,6 +2816,9 @@ export class SurfaceService {
         sessionId: entry.request.sessionId,
         title: view.title,
         ...(resource ? { resource } : {}),
+        ...(target.accepts === "file" && entry.workspacePath
+          ? { workspacePath: entry.workspacePath }
+          : {}),
       });
     } finally {
       release();
@@ -2855,7 +2861,7 @@ export class SurfaceService {
       throw new Error("没有可用的文件浏览器 / No file viewer enabled");
     const release = await this.beginRequest(entry);
     try {
-      const resource = JSON.stringify({ path });
+      const resource = JSON.stringify({ path, navigationId: randomUUID() });
       const view = await this.requestUi({
         id: target.id,
         resource,
@@ -2866,6 +2872,7 @@ export class SurfaceService {
       entry.parent.webContents.send("surfaces:open-panel", {
         id: target.id,
         resource,
+        ...(entry.workspacePath ? { workspacePath: entry.workspacePath } : {}),
         sessionId: entry.request.sessionId,
         title: view.title,
       });

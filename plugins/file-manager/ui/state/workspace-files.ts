@@ -55,6 +55,7 @@ export function useWorkspaceFiles(
   active: boolean,
   multiple: boolean,
   locale: string,
+  resourcePath: string | undefined,
 ) {
   const selected = state.tabs.find((tab) => tab.file.path === state.selected);
   const generation = useRef(0);
@@ -136,7 +137,7 @@ export function useWorkspaceFiles(
   }, [api, active, selected, update, locale]);
   useEffect(() => {
     api.workspace?.updateMetadata({
-      title: selected?.file.path.split(/[\\/]/).pop(),
+      title: resourcePath?.split(/[\\/]/).pop(),
       dirty: state.tabs.some(
         (tab) => tab.content !== tab.saved || tab.restore?.draft !== undefined,
       ),
@@ -187,5 +188,5 @@ export function useWorkspaceFiles(
     }
     const timer = setTimeout(() => saveRef.current(), 150);
     return () => clearTimeout(timer);
-  }, [api, state, multiple, selected, active]);
+  }, [api, state, multiple, resourcePath, active]);
 }

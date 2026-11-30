@@ -30,6 +30,7 @@ const harness = await build({
   const root=createRoot(document.getElementById('panel').attachShadow({mode:'open'}));
   const entry=(path,kind='file')=>({path,name:path.split('/').at(-1),kind});
   const api={
+    workspace:{updateMetadata:(value)=>{window.panelMetadata=value;},saveState:()=>{}},
     dialog:{confirm:async()=>window.confirm,prompt:async()=>null},
     toast:{show:async(input)=>{window.toasts.push(input);return {close:async()=>{}};}},
     slots:{mount:async(input)=>{window.slotCalls.push(input);return {
@@ -51,6 +52,11 @@ const harness = await build({
   const snapshot={locale:'zh-CN',theme:{mode:'light'},view:{data:{rootName:'Project',rootEntries:[entry('src','directory'),entry('root.txt')]}}};
   window.mountPanel=async(active=true)=>{root.render(React.createElement(Boundary,{},React.createElement(Panel,{snapshot,api,active})));await new Promise(requestAnimationFrame);};
   window.resourceError=(error,active=true)=>{snapshot.view.data.resourceError=error;return window.mountPanel(active);};
+  window.revealFile=(path)=>{
+    snapshot.view.data.resourceFile={path,content:'content: '+path,version:'1',size:10};
+    snapshot.view.data.resourceLocation={navigationId:'fixture-navigation'};
+    return window.mountPanel();
+  };
   window.theme=(mode)=>{snapshot.theme={mode};return window.mountPanel();};
   window.mountPanel();window.ready=true;
 `,
@@ -501,6 +507,21 @@ try {
       .getByRole("menuitem", { name: "合并单子目录", exact: true })
       .click();
     await expect(child).toBeVisible();
+    assert.equal(
+      await page.evaluate(() => window.panelMetadata.title),
+      undefined,
+    );
+    await page.evaluate(() => window.revealFile("src/child.js"));
+    const focusedEditor = page
+      .locator(".file-pane:not([inert]) .editor-host")
+      .getByRole("textbox");
+    await expect(focusedEditor).toContainText("src/child.js");
+    await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
+    await expect(focusedEditor).toHaveText("content: root.txt");
+    assert.equal(
+      await page.evaluate(() => window.panelMetadata.title),
+      "child.js",
+    );
     await mkdir("artifacts/desktop/file-manager-tree", { recursive: true });
     await page.screenshot({
       path: "artifacts/desktop/file-manager-tree/pierre.png",

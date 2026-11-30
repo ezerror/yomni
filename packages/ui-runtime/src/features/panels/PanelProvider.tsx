@@ -347,6 +347,7 @@ export function PanelProvider({
       resource?: string,
       nativeSurfaceId?: string,
       region?: DockRegion,
+      workspacePath?: string,
     ) => {
       const descriptor = descriptors.find(
         (item) =>
@@ -379,12 +380,14 @@ export function PanelProvider({
         return;
       }
       const target = descriptor.accepts === "file" ? panelFileTarget(resource) : undefined;
-      const fileKey = target && panelFileKey(target.path);
+      const fileKey = target && panelFileKey(target.path, workspacePath);
       const match = fileKey && tabs.find((tab) => {
         const openTarget = tab.id === id && tab.sessionId === sessionId
           ? panelFileTarget(tab.resource)
           : undefined;
-        return openTarget && panelFileKey(openTarget.path) === fileKey;
+        return (
+          openTarget && panelFileKey(openTarget.path, workspacePath) === fileKey
+        );
       });
       const key = match
         ? match.key
@@ -483,7 +486,14 @@ export function PanelProvider({
       platform.surfaces.onOpenPanel((value) => {
         if (value.projectId && value.projectId !== projectId) return;
         if (value.sessionId === sessionId)
-          open(value.id, value.title, value.resource, value.nativeSurfaceId);
+          open(
+            value.id,
+            value.title,
+            value.resource,
+            value.nativeSurfaceId,
+            undefined,
+            value.workspacePath,
+          );
       }),
     [sessionId, descriptors, projectId],
   );

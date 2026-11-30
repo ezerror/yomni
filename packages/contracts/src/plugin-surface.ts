@@ -313,6 +313,8 @@ export interface PluginSurfaceApi {
       sessionId: string;
       title: string;
       resource?: string;
+      /** Resolved workspace for matching a file resource to an existing tab. */
+      workspacePath?: string;
       nativeSurfaceId?: string;
     }) => void,
   ): () => void;

@@ -188,6 +188,7 @@ export default function App({
     active,
     multiple,
     snapshot.locale,
+    data?.resourceFile?.path,
   );
   const selectedTab = tabs.state.tabs.find(
     (t) => t.file.path === tabs.state.selected,

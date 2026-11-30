@@ -86,7 +86,7 @@ export function createSurfaceApi(): PluginSurfaceApi {
     onOpenPanel: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        value: { id: string; sessionId: string; title: string },
+        value: Parameters<typeof listener>[0],
       ) => listener(value);
       ipcRenderer.on("surfaces:open-panel", handler);
       return () => {
