@@ -632,20 +632,20 @@
       }
     },
     {
+      "sha256": "76c15e4bb8f0fbf59a86668e75a54c816fed6bc3a27b9845eccb7262b53f4aa1",
+      "generation": "afebc731ebc2f1bf92a3521c59a9eb21ebb23e591b8d02ee7183b44cda19968a",
       "id": "yomni.memory",
       "version": "0.1.6",
-      "directory": "memory",
-      "package": "yomni.memory-0.1.6-win32-x64-149-d46f963ff503.yomni.tgz",
+      "package": "yomni.memory-0.1.6-win32-x64-149-afebc731ebc2.yomni.tgz",
       "packageName": "@yomni/plugin-memory",
-      "sha256": "74748a66afd0ce760f2a9f97af32ff8f74bb6ea21e0593bb7592c7ec3488730f",
-      "generation": "d46f963ff50305858985f3e6f15914b82e0da2b6e408bda5659de6fd0668d74b",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "memory",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/memory",
-        "commit": "e452a2378a200f5b2ed5e9b61abb3aeb3c13eb48",
+        "commit": "b0e0bd06e70bb14ff7aa6353adf6fd84ea72ce61",
         "dirty": true
       }
     },
@@ -761,17 +761,17 @@
       "id": "yomni.notifications",
       "version": "0.1.1",
       "directory": "notifications",
-      "package": "yomni.notifications-0.1.1-win32-x64-149-92baf35122ec.yomni.tgz",
+      "package": "yomni.notifications-0.1.1-win32-x64-149-ed4609357374.yomni.tgz",
       "packageName": "@yomni/plugin-notifications",
-      "sha256": "856c68b2d0f7ac00f3575f006651ed6779179d04f08f2777215d61a59516a9be",
-      "generation": "92baf35122ecd88ca4c47dac6b75299638f07d2dd75ee2207352de38aae502ed",
+      "sha256": "eee637210f079d7276af2a103e049fafce0c3954f96fff3b1efd4df4a3229f0b",
+      "generation": "ed46093573746b5e16f2471511221bc4d90b9cb26f58116187f5b304c1467d6a",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/notifications",
-        "commit": "e452a2378a200f5b2ed5e9b61abb3aeb3c13eb48",
+        "commit": "b0e0bd06e70bb14ff7aa6353adf6fd84ea72ce61",
         "dirty": true
       }
     },
