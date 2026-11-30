@@ -55,7 +55,7 @@ export function createSurfaceApi(): PluginSurfaceApi {
     onOpenConversation: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        value: { projectId: string; sessionId: string },
+        value: { projectId: string; sessionId: string; messageId?: string },
       ) => listener(value);
       ipcRenderer.on("surfaces:open-conversation", handler);
       return () =>

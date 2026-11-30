@@ -37,6 +37,7 @@ import { readWorkPowerSupply } from "./platform/work-power-supply";
 import { storageSource, measureNativeStorage } from "./platform/storage-source";
 import { mkdirSync } from "node:fs";
 import { profilePaths } from "./infrastructure/profile-paths";
+import { applicationLaunchInput } from "./platform/application-launch-input";
 import {
   restoredWindow,
   trackWorkspaceWindow,
@@ -62,9 +63,9 @@ import {
   shell,
   protocol,
   nativeImage,
-} from "electron";
   powerMonitor,
   powerSaveBlocker,
+} from "electron";
 import { SurfaceService } from "./plugin-surfaces/surface-service";
 
 import { marketFetch } from "./plugins/market-fetch";
@@ -198,20 +199,28 @@ let applicationWindows: PluginWindowHost | undefined;
 let desktopWindows: DesktopWindowService | undefined;
 let applicationReady = false;
 let requestApplicationQuit = () => app.quit();
-let pendingApplicationInput = {
-  arguments: [...process.argv],
-  cwd: process.cwd(),
-};
+let launchSequence = 0;
+let pendingApplicationInput = applicationLaunchInput(
+  process.argv,
+  process.cwd(),
+  launchSequence++,
+);
 const primaryInstance =
   !!process.env.YOMNI_TEST_DATA || app.requestSingleInstanceLock();
 if (!primaryInstance) {
   app.quit();
 }
-app.on("second-instance", (_event, args, cwd) => {
-  pendingApplicationInput = { arguments: [...args], cwd };
+function forwardLaunch(args: readonly string[], cwd: string) {
+  const next = applicationLaunchInput(args, cwd, launchSequence++);
+  const link = pendingApplicationInput.conversationLink;
+  pendingApplicationInput =
+    !applicationReady && link && !next.conversationLink
+      ? { ...next, conversationLink: link }
+      : next;
   if (applicationReady)
     applicationWindows?.setInput(showMainWindow(), pendingApplicationInput);
-});
+}
+app.on("second-instance", (_event, args, cwd) => forwardLaunch(args, cwd));
 
 function createWindow(): BrowserWindow {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
@@ -313,15 +322,6 @@ app.whenReady().then(async () => {
   const windowDelivery = new WindowDelivery();
   const nativeNetwork = new NativeNetworkAdapter();
   nativeNetwork.start();
-  const nativeHandle = (owner: string, alias: string) =>
-    currentServiceHandle(
-      () => plugins.serviceHandle(owner, alias),
-      (scope) => plugins.admitNativeServiceHandle(owner, alias, scope?.signal),
-    );
-  const domainHandle = (alias: string) =>
-    nativeHandle(DESKTOP_DATA_OWNER, alias);
-  const getAttachmentHandle = (alias: string) =>
-    nativeHandle(DESKTOP_CONTENT_OWNER, alias);
   const workPower = new WorkPower(powerSaveBlocker);
   let powerCheck: AbortController | undefined;
   const refreshSupply = () => {
@@ -337,6 +337,15 @@ app.whenReady().then(async () => {
   powerMonitor.on("on-battery", refreshSupply);
   powerMonitor.on("resume", refreshSupply);
   refreshSupply();
+  const nativeHandle = (owner: string, alias: string) =>
+    currentServiceHandle(
+      () => plugins.serviceHandle(owner, alias),
+      (scope) => plugins.admitNativeServiceHandle(owner, alias, scope?.signal),
+    );
+  const domainHandle = (alias: string) =>
+    nativeHandle(DESKTOP_DATA_OWNER, alias);
+  const getAttachmentHandle = (alias: string) =>
+    nativeHandle(DESKTOP_CONTENT_OWNER, alias);
   const attachments = new AttachmentClient({
     content: getAttachmentHandle("attachmentContent"),
     catalog: getAttachmentHandle("attachmentCatalog"),
@@ -383,6 +392,7 @@ app.whenReady().then(async () => {
         desktopToolsSource,
         desktopComposerSource,
         networkSource(nativeNetwork),
+        workPowerSource(workPower),
         storageSource({
           ...nativeStorageManagement(profileRelocation, () =>
             requestApplicationQuit(),
@@ -392,7 +402,6 @@ app.whenReady().then(async () => {
         }),
         directoryGrantsSource(directoryGrants),
         configurationLifecycleSource({
-        workPowerSource(workPower),
           forget: (scope) => plugins.forgetConfiguration(scope),
         }),
         commandsSource({
@@ -755,6 +764,11 @@ app.whenReady().then(async () => {
     if (closed) return app.quit();
     if (closing) return;
     closing = true;
+    powerCheck?.abort();
+    powerMonitor.off("on-ac", refreshSupply);
+    powerMonitor.off("on-battery", refreshSupply);
+    powerMonitor.off("resume", refreshSupply);
+    workPower.close();
     shutdownMark("begin");
     applicationWindows?.beginQuit();
     for (const window of mainWindows) if (!window.isDestroyed()) window.hide();
@@ -764,11 +778,6 @@ app.whenReady().then(async () => {
     shutdownMark("documents-released");
     void Promise.allSettled([
       previewRunner.close().finally(() => shutdownMark("preview-stopped")),
-    powerCheck?.abort();
-    powerMonitor.off("on-ac", refreshSupply);
-    powerMonitor.off("on-battery", refreshSupply);
-    powerMonitor.off("resume", refreshSupply);
-    workPower.close();
       plugins.close().finally(() => shutdownMark("plugins-stopped")),
     ])
       .then(async (results) => {

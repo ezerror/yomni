@@ -2396,6 +2396,7 @@ export class SurfaceService {
   async openConversation(
     sender: WebContents,
     sessionId: string,
+    messageId?: string,
   ): Promise<void> {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
@@ -2431,6 +2432,7 @@ export class SurfaceService {
     entry.parent.webContents.send("surfaces:open-conversation", {
       projectId: conversation.projectId,
       sessionId,
+      ...(messageId === undefined ? {} : { messageId }),
     });
   }
   async extractConversationAttachment(

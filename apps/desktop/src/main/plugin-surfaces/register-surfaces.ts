@@ -474,10 +474,13 @@ export function registerSurfaces(
   handle("yomni.frontend.open-conversation", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
-    return service.openConversation(
-      event.sender,
-      z.string().uuid().parse(input),
-    );
+    const target = typeof input === "string"
+      ? { sessionId: z.string().uuid().parse(input), messageId: undefined }
+      : z.object({
+          sessionId: z.string().uuid(),
+          messageId: z.string().regex(/^[a-z0-9][a-z0-9._:-]{0,199}$/i).optional(),
+        }).strict().parse(input);
+    return service.openConversation(event.sender, target.sessionId, target.messageId);
   });
   handle("yomni.frontend.ready", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)

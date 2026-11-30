@@ -177,8 +177,11 @@ const api: PluginFrontendApi = {
     extract: (id) => invokeFrontend("yomni.frontend.materials-extract", id),
   },
   openSettings: (page) => invokeFrontend("yomni.frontend.open-settings", page),
-  openConversation: (sessionId) =>
-    invokeFrontend("yomni.frontend.open-conversation", sessionId),
+  openConversation: (sessionId, messageId) =>
+    invokeFrontend(
+      "yomni.frontend.open-conversation",
+      messageId === undefined ? sessionId : { sessionId, messageId },
+    ),
   focusConversationMessage: (messageId, sessionId, mode) =>
     ipcRenderer.invoke(
       "yomni.frontend.focus-conversation-message",

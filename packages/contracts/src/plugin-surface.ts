@@ -178,7 +178,7 @@ export interface PluginFrontendApi extends PublicCapabilitiesApi {
   /** Opens this plugin's settings; `plugin-details:<installed-plugin-id>` opens plugin details. Host pages use `host-<section>`; `host-models-embedding` opens the embedding models tab. */
   openSettings(page?: string): Promise<void>;
   /** User navigation from a panel or workbench; the host validates project scope. */
-  openConversation(sessionId: string): Promise<void>;
+  openConversation(sessionId: string, messageId?: string): Promise<void>;
   /** Focus a saved native message. "select" follows an already open detail panel without opening it. */
   focusConversationMessage(
     messageId: string,
@@ -298,7 +298,7 @@ export interface PluginSurfaceApi {
   updateConversation(id: string, state: ConversationViewState): Promise<void>;
   rebindConversation(id: string, sessionId: string): Promise<void>;
   onOpenConversation(
-    listener: (value: { projectId: string; sessionId: string }) => void,
+    listener: (value: { projectId: string; sessionId: string; messageId?: string }) => void,
   ): () => void;
   stageDocument(request: { id: string; projectId: string }): Promise<string>;
   document(html: string): Promise<string>;
