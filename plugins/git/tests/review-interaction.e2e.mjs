@@ -3,14 +3,14 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { readFile, mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
-const host = fileURLToPath(
-  new URL("../../../apps/desktop", import.meta.url),
-);
+const host = fileURLToPath(new URL("../../../apps/desktop", import.meta.url));
 const require = createRequire(resolve(host, "package.json"));
 const { chromium, expect } = require("@playwright/test");
 const { build } = require("esbuild");
 const source = await readFile(
-  new URL("../dist/ui/host.js", import.meta.url),
+  process.env.YOMNI_TEST_REVIEW_DIRECTORY
+    ? resolve(process.env.YOMNI_TEST_REVIEW_DIRECTORY, "dist/ui/host.js")
+    : new URL("../dist/ui/host.js", import.meta.url),
   "utf8",
 );
 const bundle = await build({
@@ -24,10 +24,13 @@ const bundle = await build({
     contents: `
     import React from "react";
     import {createRoot} from "react-dom/client";
+    import * as ReactDom from "react-dom";
     import {UiProvider} from "@yomni/ui";
+    import * as UiRuntime from "@yomni/ui-runtime";
     import "@yomni/ui/styles.css";
-    import {loadTrustedComponent} from "./src/renderer/src/features/plugin-ui/trusted-renderer-module";
-    const Component=await fetch("/plugin.js").then(r=>r.text()).then(loadTrustedComponent);
+    import {configurePluginModules, loadPluginComponent} from "@yomni/ui/plugin-module";
+    configurePluginModules({reactDom:ReactDom,uiRuntime:UiRuntime});
+    const Component=await fetch("/plugin.js").then(r=>r.text()).then(source=>loadPluginComponent(source));
     const root=createRoot(document.getElementById("app"));
     const colors={page:"#fff",card:"#f8f9fb",control:"#f0f3f7",ink:"#242831",muted:"#747b87",line:"#e3e6eb",soft:"#f0f3f7"};
     const files=["src/one.ts","src/two.ts","src/three.ts"].map((path,i)=>({path,status:"added",added:512,removed:0,before:"",after:Array.from({length:512},(_,n)=>"const file"+i+"line"+n+" = "+n+";").join("\\n")}));
@@ -36,7 +39,7 @@ const bundle = await build({
     const scopes=["a","b"];
     const views=Object.fromEntries(scopes.map(scope=>[scope,{title:"",children:[],data:{reviewScope:scope,runId:"turn",files,added:1536,removed:0}}]));
     const panelView={title:"",children:[],data:{...result(),reviewScope:"a"}};
-    const apis=Object.fromEntries(scopes.map(scope=>[scope,{commands:{onChanged:()=>()=>{},isAvailable:async()=>{if(!window.commandReady)throw Error("Host panel inactive");return true},execute:async(id,args)=>{
+    const apis=Object.fromEntries(scopes.map(scope=>[scope,{command:{onChanged:()=>()=>{},isAvailable:async()=>{if(!window.commandReady)throw Error("Host panel inactive");return true},execute:async(id,args)=>{
       window.calls.push({scope,id,args});
       if(id==="yomni.files.open"){window.active=false;window.render();return {opened:true}}
       if(id.endsWith(".preview")){await new Promise(r=>setTimeout(r,300));return {preview:true,selected:files.find(f=>f.path===args.path)}}
@@ -101,7 +104,12 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`);
-  await page.waitForFunction(() => window.ready);
+  await page
+    .waitForFunction(() => window.ready, null, { timeout: 10_000 })
+    .catch((error) => {
+      if (errors.length) throw new Error(errors.join("\n"), { cause: error });
+      throw error;
+    });
   const row = page.locator("#card-a .turn-changes-file"),
     popup = page.locator("#card-a .turn-changes-preview-popover");
   await row.first().hover();
@@ -118,6 +126,36 @@ try {
   await expect(row.nth(1)).not.toHaveCSS("opacity", "0.6");
   const panel = page.locator("#panel");
   await expect(panel.locator(".review-app")).toBeVisible();
+  await panel.evaluate((element) => {
+    element.style.width = "270px";
+  });
+  const toolbar = panel.locator(".review-toolbar");
+  await expect
+    .poll(() =>
+      toolbar.evaluate((element) => {
+        const toolbar = element.getBoundingClientRect();
+        const heading = element
+          .querySelector(".review-heading")
+          .getBoundingClientRect();
+        const actions = element
+          .querySelector(".review-tools")
+          .getBoundingClientRect();
+        return (
+          actions.top >= heading.bottom &&
+          actions.right <= toolbar.right &&
+          heading.right <= toolbar.right
+        );
+      }),
+    )
+    .toBe(true);
+  const scope = toolbar.getByRole("button", { name: "审查范围", exact: true });
+  await scope.press("Enter");
+  await expect(scope).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(scope).toBeFocused();
+  await panel.evaluate((element) => {
+    element.style.width = "700px";
+  });
   await expect
     .poll(() =>
       page.evaluate(
@@ -183,15 +221,18 @@ try {
   await page.waitForTimeout(250);
   expect(await page.evaluate(() => window.opens)).toBe(1);
   await expect(panel).toHaveCount(1);
+  const scopeMenu = page.getByRole("menu", { name: "审查范围", exact: true });
   await panel.getByRole("button", { name: "审查范围", exact: true }).click();
   await expect(
-    panel.getByRole("menuitem", { name: "未提交", exact: true }),
+    scopeMenu.getByRole("menuitem", { name: "未提交", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   const main = panel.locator(".review-retained:not([inert]) .review-main");
   const scroll = await main.evaluate((el) => el.scrollTop);
   await panel.getByRole("button", { name: "审查范围", exact: true }).click();
-  await panel.getByRole("menuitem", { name: "未提交", exact: true }).click();
+  await scopeMenu
+    .getByRole("menuitem", { name: "未提交", exact: true })
+    .click();
   await expect
     .poll(() =>
       page.evaluate(
@@ -203,7 +244,9 @@ try {
     .toBe("uncommitted");
   await page.waitForTimeout(150);
   await panel.getByRole("button", { name: "审查范围", exact: true }).click();
-  await panel.getByRole("menuitem", { name: "最近一轮", exact: true }).click();
+  await scopeMenu
+    .getByRole("menuitem", { name: "最近一轮", exact: true })
+    .click();
   await page.waitForTimeout(250);
   await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBe(scroll);
   const third = panel.locator(

@@ -113,7 +113,7 @@ export function ReviewScopeMenu({
       label={t("review.scope.label")}
       triggerContent={
         <>
-          {label}
+          <span className="review-scope-label">{label}</span>
           <ChevronDown />
         </>
       }

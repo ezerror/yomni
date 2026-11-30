@@ -456,17 +456,27 @@ button svg {
   font-size: 13px;
 }
 .review-toolbar {
-  height: 48px;
   min-height: 48px;
-  flex: 0 0 48px;
+  flex: none;
+  row-gap: 4px;
   padding: 6px 8px;
-  flex-wrap: nowrap;
 }
 .review-heading {
   height: 32px;
   min-height: 32px;
+  min-width: 0;
+  max-width: 100%;
   padding-block: 2px;
   box-shadow: none;
+}
+.review-heading > .review-total {
+  flex: none;
+}
+.review-toolbar > .review-tools.yomni-capsule-group {
+  max-width: 100%;
+  margin-inline-start: auto;
+  height: auto;
+  flex-wrap: wrap;
 }
 .review-heading {
   gap: 6px;
@@ -540,6 +550,19 @@ button svg {
 .review-scope-menu,
 .review-branch-menu {
   flex: none;
+}
+.review-heading > .review-scope-menu {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.review-heading .review-scope-menu > .yomni-menu-trigger {
+  max-width: 100%;
+}
+.review-scope-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .review-scope-menu > .yomni-menu-trigger:hover,
 .review-scope-menu > .yomni-menu-trigger[aria-expanded="true"] {
