@@ -31,6 +31,35 @@ it("prefers the complete script from the native command action", () => {
   expect(displayCodexCommand(raw, script)).toBe(script);
 });
 
+it("shows the complete Linux script from a recorded Codex wrapper", () => {
+  const script = "pwd -P; git rev-parse --show-toplevel; git worktree list --porcelain; cat scope-proof.txt";
+  expect(displayCodexCommand(`/bin/bash -c '${script}'`, "pwd -P")).toBe(script);
+});
+
+it.each(["'\\''", `'"'"'`])("preserves quoted shell arguments and line breaks (%s)", (quote) => {
+  const script = "cd '/tmp/a b' &&\nprintf '%s\\n' \"$HOME\" | head -1";
+  const escaped = script.replaceAll("'", quote);
+  expect(displayCodexCommand(`/usr/bin/bash -lc '${escaped}'`)).toBe(script);
+});
+
+it("unwraps a single bare word or escaped double-quoted literal", () => {
+  expect(displayCodexCommand("/bin/sh -c pwd")).toBe("pwd");
+  expect(displayCodexCommand(String.raw`/bin/bash -c "printf \"%s\\n\" \"\$HOME\""`)).toBe(
+    'printf "%s\\n" "$HOME"',
+  );
+});
+
+it.each([
+  "/bin/bash -c 'printf hello' shell-name arg",
+  "/bin/bash -c 'pwd' && echo next",
+  '/bin/bash -c "echo $HOME"',
+  "/bin/bash -c 'unclosed",
+  "'/custom/bin/bash' -c 'pwd'",
+  "echo /bin/bash -c 'pwd'",
+])("preserves ambiguous or nonstandard launchers: %s", (command) => {
+  expect(displayCodexCommand(command, "pwd")).toBe(command);
+});
+
 const bash = {
   id: "shell",
   name: "cli.Bash",
