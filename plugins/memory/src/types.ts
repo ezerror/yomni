@@ -41,6 +41,31 @@ export interface MemoryRow {
   type: string;
   entities: string[];
 }
+
+export type TransferStatus =
+  | "ready"
+  | "duplicate"
+  | "copied"
+  | "conflict"
+  | "unavailable"
+  | "pending"
+  | "failed";
+export const transferPageSize = 40;
+export interface TransferReceipt {
+  fingerprint: string;
+  operation?: string;
+  completed?: boolean;
+}
+export interface TransferView {
+  projects: { id: string; name: string }[];
+  source: string;
+  target: string;
+  offset: number;
+  total: number;
+  rows: MemoryRow[];
+  preview?: { id: string; rows: { row: MemoryRow; status: TransferStatus }[] };
+  error?: "projects" | "backend" | "stale";
+}
 export interface MemoryView {
   config: MemoryConfig;
   models: readonly { id: string; label: string; provider: string }[];
@@ -53,4 +78,5 @@ export interface MemoryView {
   query: string;
   offset: number;
   source?: { text: string; label: string; truncated: boolean };
+  transfer?: TransferView;
 }

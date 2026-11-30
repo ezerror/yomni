@@ -10,7 +10,9 @@ import { EngineRuntime } from "./engine.ts";
 import { Memory } from "./memory.ts";
 import { Store } from "./store.ts";
 import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models";
-import type { MemoryConfig, MemoryRow, MemoryView } from "./types.ts";
+import { transferPageSize, type MemoryConfig, type MemoryRow, type MemoryView } from "./types.ts";
+import type { ProjectSnapshot } from "@yomni/contracts/projects";
+import { MemoryTransfer } from "./transfer.ts";
 
 type DomainPluginContext = PluginContext &
   AgentPluginCapabilities &
@@ -40,6 +42,18 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     const changed = () => host.invalidateUi?.();
     const runtime = new EngineRuntime(host.storagePath, changed);
     const memory = new Memory(store, () => runtime.engine, changed);
+    const transfer = new MemoryTransfer(
+      store,
+      () => runtime.engine,
+      async (signal) => {
+        const catalog = host.services?.projects;
+        if (!catalog) throw new Error("Project catalog unavailable");
+        const snapshot = (await catalog.call("list", {}, { signal })) as ProjectSnapshot;
+        return snapshot.items.map(({ id, name }) => ({ id, name }));
+      },
+      (project, document) => memory.visible(project, document),
+    );
+    const transferScope = (project: string, session?: string) => JSON.stringify([project, session]);
     const loadedAt = new Map<string, number>();
     const states = new Map<
       string,
@@ -236,7 +250,13 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             "page",
             "source",
             "forget",
+            "transfer-open",
+            "transfer-browse",
+            "transfer-preview",
+            "transfer-commit",
+            "transfer-close",
           ],
+          actionLimits: { maxValueChars: 18000, timeoutMs: 60_000 },
           async render(_request, context) {
             const project = context.projectId;
             if (!project)
@@ -245,6 +265,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 children: [{ type: "text", text: "打开项目后查看记忆" }],
               };
             const view = state(project);
+            const currentTransfer = transfer.view(transferScope(project, context.sessionId));
             if (
               runtime.engine &&
               Date.now() - (loadedAt.get(project) ?? 0) > 5_000
@@ -268,6 +289,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                   !["done", "deleted"].includes(source.state),
               ).length,
               ...view,
+              ...(currentTransfer ? { transfer: currentTransfer } : {}),
               rows: view.rows.filter((row) =>
                 memory.visible(project, row.document),
               ),
@@ -287,9 +309,28 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             const view = state(project);
             const signal = AbortSignal.any([
               context.signal,
-              AbortSignal.timeout(12_000),
+              AbortSignal.timeout(input.id.startsWith("transfer-") ? 55_000 : 12_000),
             ]);
-            if (input.id === "configure") {
+            if (input.id.startsWith("transfer-")) {
+              const scope = transferScope(project, context.sessionId);
+              if (input.id === "transfer-open") await transfer.open(scope, project, signal);
+              else if (input.id === "transfer-close") transfer.close(scope);
+              else if (input.id === "transfer-browse") {
+                const value = JSON.parse(input.value ?? "{}");
+                if (typeof value.source !== "string" || typeof value.target !== "string" || !Number.isSafeInteger(value.offset) || value.offset < 0)
+                  throw new Error("Invalid project memory selection");
+                await transfer.browse(scope, project, value.source, value.target, value.offset, signal);
+              } else if (input.id === "transfer-preview") {
+                const ids: unknown = JSON.parse(input.value ?? "[]");
+                if (!Array.isArray(ids) || ids.length > transferPageSize || ids.some((id) => typeof id !== "string" || id.length > 256))
+                  throw new Error("Invalid project memory selection");
+                await transfer.preview(scope, project, [...new Set<string>(ids)], signal);
+              } else if (input.id === "transfer-commit") {
+                await transfer.commit(scope, project, input.value ?? "", signal);
+                const target = transfer.view(scope)?.target;
+                if (target) loadedAt.delete(target);
+              }
+            } else if (input.id === "configure") {
               const value = JSON.parse(input.value ?? "{}") as MemoryConfig & {
                 key?: string;
               };
@@ -348,6 +389,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 automatic: store.config.automatic,
                 configured: true,
               };
+              transfer.reset();
               await store.save();
               view.notice =
                 "配置已保存，正在准备记忆服务。首次启动需要下载运行环境和模型。";

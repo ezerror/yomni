@@ -138,3 +138,40 @@ body {
   font: inherit;
   line-height: 1.7;
 }
+.memory-transfer,
+.memory-transfer-projects {
+  display: grid;
+  gap: 8px;
+}
+.memory-transfer p {
+  margin: 0;
+}
+.memory-transfer-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 40vh;
+  overflow: auto;
+}
+.memory-transfer-rows > li {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  border-bottom: 1px solid var(--yomni-line);
+  padding: 6px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.memory-transfer-rows small {
+  display: block;
+  color: var(--yomni-muted);
+}
+.memory-transfer-paging {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.memory-transfer-paging > span {
+  margin-inline-end: auto;
+}

@@ -9,6 +9,7 @@ import {
 } from "@vectorize-io/hindsight-client";
 import type { MemoryConfig, MemoryRow, Source } from "./types.ts";
 import type { ModelWorkerTransportLease as PluginBackgroundModelLease } from "@yomni/contracts/background-models";
+import { factArchive } from "./fact-archive.ts";
 
 export const bankId = (project: string) =>
   `yomni-${createHash("sha256").update(project).digest("hex").slice(0, 32)}`;
@@ -60,11 +61,90 @@ export interface MemoryEngine {
   ): Promise<string>;
 }
 
-export class HindsightEngine implements MemoryEngine {
+export interface TransferEngine
+  extends Pick<MemoryEngine, "list" | "operation"> {
+  readonly backendId: string;
+  fact(
+    project: string,
+    id: string,
+    signal: AbortSignal,
+  ): Promise<MemoryRow | undefined>;
+  transferDocument(
+    project: string,
+    document: string,
+    signal: AbortSignal,
+  ): Promise<MemoryRow[] | undefined>;
+  matchingFacts(
+    project: string,
+    text: string,
+    signal: AbortSignal,
+  ): Promise<MemoryRow[]>;
+  importFact(
+    source: string,
+    target: string,
+    document: string,
+    fact: MemoryRow,
+    signal: AbortSignal,
+  ): Promise<string>;
+}
+
+function transferRow(raw: unknown): MemoryRow | undefined {
+  const item = raw as
+    | {
+        id?: unknown;
+        text?: unknown;
+        document_id?: unknown;
+        fact_type?: unknown;
+        mentioned_at?: unknown;
+        date?: unknown;
+        state?: unknown;
+        entities?: unknown;
+      }
+    | undefined;
+  if (
+    typeof item?.id !== "string" ||
+    typeof item.text !== "string" ||
+    !item.text.trim() ||
+    item.state === "invalidated"
+  )
+    return;
+  const date = item.mentioned_at ?? item.date;
+  const names =
+    typeof item.entities === "string"
+      ? item.entities.split(",")
+      : item.entities;
+  const entities = Array.isArray(names)
+    ? names.flatMap((entity: unknown) => {
+        if (typeof entity === "string")
+          return entity.trim() ? [entity.trim()] : [];
+        const name =
+          (entity as { name?: unknown; canonical_name?: unknown } | null)
+            ?.canonical_name ?? (entity as { name?: unknown } | null)?.name;
+        return typeof name === "string" && name.trim() ? [name.trim()] : [];
+      })
+    : [];
+  return {
+    id: item.id,
+    text: item.text,
+    document: typeof item.document_id === "string" ? item.document_id : "",
+    type: typeof item.fact_type === "string" ? item.fact_type : "world",
+    date:
+      typeof date === "string" && Number.isFinite(Date.parse(date))
+        ? new Date(date).toISOString()
+        : "",
+    entities,
+  };
+}
+
+export class HindsightEngine implements MemoryEngine, TransferEngine {
   readonly client: HindsightClient;
+  readonly backendId: string;
   private readonly api: ReturnType<typeof createClient>;
   private readonly banks = new Set<string>();
   constructor(url: string, key?: string) {
+    this.backendId = createHash("sha256")
+      .update(url.replace(/\/+$/, ""))
+      .digest("hex");
     this.client = new HindsightClient({
       baseUrl: url,
       maxAttempts: 1,
@@ -107,12 +187,13 @@ export class HindsightEngine implements MemoryEngine {
     return result.operation_id;
   }
   async operation(project: string, operation: string, signal: AbortSignal) {
-    const { data } = await sdk.getOperationStatus({
+    const { data, response } = await sdk.getOperationStatus({
       client: this.api,
       path: { bank_id: bankId(project), operation_id: operation },
       signal,
-      throwOnError: true,
     });
+    if (response?.status === 404) return "not_found";
+    if (!data) throw new Error("Memory operation lookup failed");
     return data.status;
   }
   async recall(project: string, query: string, signal: AbortSignal) {
@@ -181,6 +262,85 @@ export class HindsightEngine implements MemoryEngine {
       signal,
     });
     return result?.original_text ?? "";
+  }
+  async fact(project: string, id: string, signal: AbortSignal) {
+    const { data, response } = await sdk.getMemory({
+      client: this.api,
+      path: { bank_id: bankId(project), memory_id: id },
+      signal,
+    });
+    if (response?.status === 404) return;
+    if (!response?.ok) throw new Error("Memory lookup failed");
+    return transferRow(data);
+  }
+  private async transferRows(
+    project: string,
+    scope: { documentId?: string; q?: string },
+    signal: AbortSignal,
+  ) {
+    const rows: MemoryRow[] = [];
+    let offset = 0;
+    try {
+      for (;;) {
+        const { items, total } = await this.client.listMemories(
+          bankId(project),
+          { ...scope, state: "valid", offset, limit: 40, signal },
+        );
+        for (const item of items) {
+          const row = transferRow(item);
+          if (row) rows.push(row);
+        }
+        offset += items.length;
+        if (!items.length || offset >= total) return rows;
+      }
+    } catch (error) {
+      if ((error as { statusCode?: number }).statusCode === 404) return rows;
+      throw error;
+    }
+  }
+  async transferDocument(
+    project: string,
+    document: string,
+    signal: AbortSignal,
+  ) {
+    const { response } = await sdk.getDocument({
+      client: this.api,
+      path: { bank_id: bankId(project), document_id: document },
+      signal,
+    });
+    if (response?.status === 404) return;
+    if (!response?.ok) throw new Error("Target document lookup failed");
+    return this.transferRows(project, { documentId: document }, signal);
+  }
+  matchingFacts(project: string, text: string, signal: AbortSignal) {
+    return this.transferRows(project, { q: text.slice(0, 200) }, signal);
+  }
+  async importFact(
+    source: string,
+    target: string,
+    document: string,
+    fact: MemoryRow,
+    signal: AbortSignal,
+  ) {
+    const bank = bankId(target);
+    if (!this.banks.has(bank)) {
+      try {
+        await this.client.getBankProfile(bank, { signal });
+      } catch (error) {
+        if ((error as { statusCode?: number }).statusCode !== 404) throw error;
+        await this.client.createBank(bank, { signal });
+      }
+    }
+    const { data } = await sdk.importBankTransfer({
+      client: this.api,
+      path: { bank_id: bank },
+      query: { mode: "merge", document_conflict: "skip" },
+      body: { file: factArchive(bankId(source), document, fact) },
+      signal,
+      throwOnError: true,
+    });
+    if (!data.operation_id) throw new Error("Memory import was not accepted");
+    return data.operation_id;
   }
 }
 

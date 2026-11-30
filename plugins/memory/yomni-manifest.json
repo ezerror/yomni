@@ -433,6 +433,7 @@
   },
   "permissions": [
     "yomni.runs.observe",
+    "yomni.app-projects.read",
     "yomni.storage.read",
     "yomni.storage.write",
     "yomni.process.spawn",
@@ -450,6 +451,13 @@
     }
   },
   "consumes": {
+    "projects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "backgroundCatalog": {
       "contract": "yomni.background-models.catalog",
       "apiVersion": 1,
@@ -490,6 +498,7 @@
     "yomni.ui.named-slots": 1
   },
   "optionalPermissions": [
+    "yomni.app-projects.read",
     "yomni.agent-support.read",
     "yomni.agent-support.manage",
     "yomni.agent-support.observe"

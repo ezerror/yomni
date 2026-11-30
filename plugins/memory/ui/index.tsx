@@ -20,10 +20,12 @@ import {
   Settings,
   Trash2,
   FileText,
+  Copy,
 } from "@yomni/ui/icons";
 import type { MemoryConfig, MemoryRow, MemoryView } from "../src/types";
 import "@yomni/ui/styles.css";
 import "./style.css";
+import { TransferDialog } from "./TransferDialog";
 
 type Action = (id: string, value?: string) => Promise<boolean | void>;
 export function MemoryPanel({
@@ -40,6 +42,8 @@ export function MemoryPanel({
   const [settings, setSettings] = useState(false);
   const [source, setSource] = useState(false);
   const [forget, setForget] = useState<MemoryRow>();
+  const [transfer, setTransfer] = useState(false);
+  const transferLabel = snapshot.locale.startsWith("zh") ? "复制项目记忆" : "Copy project memories";
   const colors = Object.fromEntries(
     Object.entries(snapshot.theme?.colors ?? {}).map(([key, value]) => [
       `--yomni-${key}`,
@@ -60,6 +64,19 @@ export function MemoryPanel({
           <span className="memory-status" role="status">
             {data.status}
           </span>
+          <Tooltip content={transferLabel}>
+            <IconButton
+              size="icon"
+              variant="quiet"
+              aria-label={transferLabel}
+              disabled={busy || data.status !== "已连接"}
+              onClick={() => void act("transfer-open").then((result) => {
+                if (result !== false) setTransfer(true);
+              })}
+            >
+              <Copy size={15} />
+            </IconButton>
+          </Tooltip>
           <Tooltip content="连接设置">
             <IconButton
               size="icon"
@@ -311,6 +328,12 @@ export function MemoryPanel({
             close={() => setSettings(false)}
             act={act}
           />
+        )}
+        {transfer && (
+          <TransferDialog view={data.transfer} locale={snapshot.locale} busy={busy} act={act} close={() => {
+            setTransfer(false);
+            void act("transfer-close");
+          }} />
         )}
       </main>
     </UiProvider>

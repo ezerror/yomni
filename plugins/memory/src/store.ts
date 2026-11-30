@@ -1,10 +1,16 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { defaultConfig, type MemoryConfig, type Source } from "./types.ts";
+import {
+  defaultConfig,
+  type MemoryConfig,
+  type Source,
+  type TransferReceipt,
+} from "./types.ts";
 
 export class Store {
   config: MemoryConfig = { ...defaultConfig };
   sources: Record<string, Source> = {};
+  transfers: Record<string, TransferReceipt> = {};
   private writes: Promise<void> = Promise.resolve();
   constructor(readonly directory: string) {}
   async load() {
@@ -16,6 +22,7 @@ export class Store {
         throw new Error("Invalid memory state");
       this.config = { ...defaultConfig, ...value.config };
       this.sources = value.sources;
+      this.transfers = value.transfers ?? {};
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
@@ -25,6 +32,7 @@ export class Store {
       version: 1,
       config: this.config,
       sources: this.sources,
+      transfers: this.transfers,
     });
     const write = this.writes
       .catch(() => {})
