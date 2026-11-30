@@ -452,20 +452,20 @@
       }
     },
     {
+      "sha256": "04de6e934b6f31018428f19defd12ab0de29124467ca376b8b5a2ad7ec77784b",
+      "generation": "1343d983626d11f69f825e4e337bfd3445171bf5ddebbcb19971d32edc27c576",
       "id": "yomni.filesystem",
       "version": "0.4.2",
-      "directory": "filesystem",
-      "package": "yomni.filesystem-0.4.2-win32-x64-149-e57011bc5581.yomni.tgz",
+      "package": "yomni.filesystem-0.4.2-win32-x64-149-1343d983626d.yomni.tgz",
       "packageName": "@yomni/plugin-filesystem",
-      "sha256": "a9d0fcadc8d5a101d80882e12f154b9dc9a6b66f410687a234c46a2584305c8e",
-      "generation": "e57011bc558181b2c8a38f35b55cb1471a5c5f1da92955a4e378866c3637c675",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "filesystem",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/filesystem",
-        "commit": "ea638c3c79f57ec9fe6e3b3fec49ebc044393a7f",
+        "commit": "072d1d20c6fa7647432ebdf36e51379dd274837b",
         "dirty": true
       }
     },
