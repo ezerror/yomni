@@ -832,7 +832,7 @@
           }
         },
         {
-          "id": "yomni.app-conversations.catalog.searchUserMessages",
+          "id": "yomni.app-conversations.catalog.search-user-messages",
           "group": {
             "id": "yomni.conversations",
             "title": "Conversations",
