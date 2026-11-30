@@ -15,6 +15,7 @@ import type { RunToolExecutors as ToolExecutor } from "./run-tool-executors";
 import type { ConversationService } from "./conversation-service";
 import type { RunRegistry } from "./run-registry";
 import type { ModelProfileService } from "./model-profile-service";
+import { directReports, reportingManagers } from "./team-reporting";
 import { publicModelOption } from "./public-model-option";
 import { randomUUID } from "node:crypto";
 
@@ -69,12 +70,8 @@ export class DelegationService {
           ...context,
           signal: AbortSignal.any([context.signal, lifetime]),
         };
-        await this.authorize(owner, context);
-        const conversation = await this.conversations.get(
-          context.sessionId as SessionId,
-        );
-        const binding = conversation?.executionBinding;
-        return binding?.owner === owner ? structuredClone(binding.members) : [];
+        const { reports } = await this.authorize(owner, context);
+        return structuredClone(reports);
       },
       options: async (projectId) => {
         lifetime.throwIfAborted();
@@ -197,18 +194,105 @@ export class DelegationService {
       throw new Error(
         "Delegation requires the plugin's current live tool call",
       );
-    const conversation = await this.conversations.get(parent.sessionId);
-    if (
-      !conversation ||
-      conversation.delegationSource ||
-      conversation.delegateExecution
-    )
-      throw new Error("Nested delegation is unavailable");
     if (parent.external)
       throw new Error(
         "This Agent connection does not support host-managed delegation",
       );
-    return parent;
+    const conversation = await this.conversations.get(parent.sessionId);
+    context.signal.throwIfAborted();
+    if (!conversation) throw new Error("The delegation session is unavailable");
+    if (conversation.delegationSource || conversation.delegateExecution) {
+      const reports = await this.teamReports(conversation, owner);
+      context.signal.throwIfAborted();
+      if (!reports?.length) throw new Error("Nested delegation is unavailable");
+      return { parent, bound: true, reports };
+    }
+    const binding = conversation.executionBinding;
+    return {
+      parent,
+      bound: !!binding,
+      reports:
+        binding?.owner === owner
+          ? directReports(
+              binding.members,
+              reportingManagers(binding, binding.reference.id),
+            )
+          : [],
+    };
+  }
+
+  /** Resolve manager authority from committed ancestry and the live root run. */
+  private async teamReports(conversation: Conversation, owner: string) {
+    const source = conversation.delegationSource;
+    if (!source) return undefined;
+    const ancestry: { memberId: string; managerId: string | undefined }[] = [];
+    const visited = new Set([conversation.id]);
+    let current = conversation;
+    while (current.delegationSource) {
+      const link = current.delegationSource;
+      const parentRun = this.runs.get(link.parentRunId);
+      if (
+        !current.delegateExecution ||
+        current.executionBinding ||
+        link.owner !== owner ||
+        visited.has(link.parentSessionId) ||
+        visited.size > 32 ||
+        !parentRun?.acceptingInput ||
+        parentRun.controller.signal.aborted ||
+        parentRun.external ||
+        parentRun.sessionId !== link.parentSessionId ||
+        parentRun.projectId !== conversation.projectId
+      )
+        return undefined;
+      const parent = await this.conversations.get(link.parentSessionId);
+      if (
+        !parent ||
+        parent.id !== link.parentSessionId ||
+        parent.projectId !== conversation.projectId ||
+        !parentRun.acceptingInput ||
+        parentRun.controller.signal.aborted ||
+        this.runs.get(link.parentRunId) !== parentRun
+      )
+        return undefined;
+      ancestry.push({
+        memberId: link.agentId,
+        managerId: parent.delegationSource?.agentId,
+      });
+      visited.add(parent.id);
+      current = parent;
+    }
+    const binding = current.executionBinding;
+    if (current.delegateExecution || binding?.owner !== owner) return undefined;
+    const managers = reportingManagers(binding, binding.reference.id);
+    if (!managers) return undefined;
+    const members = new Set(binding.members.map(({ id }) => id));
+    if (
+      !ancestry.every(
+        ({ memberId, managerId }) =>
+          members.has(memberId) && managers.get(memberId) === managerId,
+      )
+    )
+      return undefined;
+    return directReports(binding.members, managers, source.agentId);
+  }
+
+  async organizationControlOwner(
+    conversation: Conversation,
+  ): Promise<string | undefined> {
+    const source = conversation.delegationSource;
+    if (source) {
+      if (!this.available(source.owner, conversation.projectId))
+        return undefined;
+      const reports = await this.teamReports(conversation, source.owner);
+      return reports?.length ? source.owner : undefined;
+    }
+    const binding = conversation.executionBinding;
+    return !conversation.delegateExecution &&
+      binding &&
+      this.available(binding.owner, conversation.projectId) &&
+      reportingManagers(binding, binding.reference.id)
+      ? binding.owner
+      : undefined;
   }
 
   private async spawn(
@@ -224,14 +308,9 @@ export class DelegationService {
       .catch(() => {})
       .then(async () => {
         lifetime.throwIfAborted();
-        const parent = await this.authorize(owner, context);
-        const binding = (await this.conversations.get(parent.sessionId))
-          ?.executionBinding;
-        if (binding) {
-          const member =
-            binding.owner === owner
-              ? binding.members.find((value) => value.id === definition.id)
-              : undefined;
+        const { parent, bound, reports } = await this.authorize(owner, context);
+        if (bound) {
+          const member = reports.find((value) => value.id === definition.id);
           if (!member)
             throw new Error("当前智能体未配置此团队成员，请在新会话中选择团队");
           definition = { ...member, mode: definition.mode ?? "background" };
@@ -717,6 +796,7 @@ export class DelegationService {
     context: ToolContext,
     independent = false,
     primary = false,
+    organizationControlOwner?: string,
   ): AgentToolExecutor {
     if (!this.executor) throw new Error("Subagent tool host unavailable");
     const base = this.executor;
@@ -728,11 +808,19 @@ export class DelegationService {
     const definitions = (scope = context) =>
       !sameRun(scope)
         ? []
-        : base.definitions(scope).filter((tool) => {
+        : base.definitions(scope).flatMap((tool) => {
+            if (
+              organizationControlOwner &&
+              tool.executionKind !== "interaction" &&
+              tool.requiredPermissions.length === 1 &&
+              tool.requiredPermissions[0] === "yomni.runs.delegate" &&
+              base.ownsTool(organizationControlOwner, tool.id, scope)
+            )
+              return [{ ...tool, loadingMode: "resident" as const }];
             const workflow = execution.workflowTools?.find(
               (item) => item.id === tool.id,
             );
-            return (
+            const admitted =
               (allowed.has(tool.id) || tool.id === "tool_result_read") &&
               (primary ||
                 independent ||
@@ -745,8 +833,8 @@ export class DelegationService {
                 (workflow.owner
                   ? base.ownsTool(workflow.owner, tool.id, scope)
                   : tool.executionKind === "interaction" &&
-                    !tool.requiredPermissions.length))
-            );
+                    !tool.requiredPermissions.length));
+            return admitted ? [tool] : [];
           });
     return {
       definitions,

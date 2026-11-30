@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ToolContext, StartRunInput } from "@yomni/contracts";
+import type {
+  ConversationExecutorDefinition,
+  ToolContext,
+  StartRunInput,
+} from "@yomni/contracts";
 import { prepareConversationExecution } from "../src/conversation-execution";
 const context: ToolContext = {
   projectId: "project",
@@ -12,7 +16,98 @@ const selection = {
   model: "model",
   reasoningEffort: "medium" as const,
 };
+
+const organizedTeam = () => ({
+  id: "team",
+  name: "Team",
+  kind: "team" as const,
+  revision: "1",
+  role: {
+    id: "coordinator",
+    name: "Coordinator",
+    prompt: "Coordinate",
+    tools: ["read"],
+  },
+  members: [
+    { id: "manager", name: "Manager", prompt: "Manage", tools: [] },
+    { id: "worker", name: "Worker", prompt: "Produce", tools: ["write"] },
+  ],
+  reportsTo: [{ memberId: "worker", managerId: "manager" }],
+});
+
+const teamStart = {
+  projectId: "project",
+  sessionId: "session",
+  content: "work",
+  selection,
+  executor: { source: "provider.source", id: "team" },
+} as StartRunInput;
 describe("conversation execution policy snapshots", () => {
+  it("freezes reporting edges and host-admitted worker grants independently of the coordinator role", async () => {
+    const definition = organizedTeam();
+    const resolve = vi.fn(async () => ({ owner: "provider", definition }));
+    const resolveExecution = vi.fn(async (role) => ({
+      prompt: role.prompt,
+      toolIds: role.tools,
+      selection,
+      limits: {},
+    }));
+    const delegation = { resolveExecution } as never;
+    const binding = await prepareConversationExecution(
+      teamStart,
+      undefined,
+      resolve,
+      delegation,
+      context,
+    );
+    expect(binding?.execution.toolIds).toEqual(["read"]);
+    expect(binding?.members.map(({ tools }) => tools)).toEqual([[], ["write"]]);
+    definition.reportsTo[0]!.managerId = "worker";
+    expect(binding?.reportsTo).toEqual([
+      { memberId: "worker", managerId: "manager" },
+    ]);
+    expect(
+      await prepareConversationExecution(
+        teamStart,
+        binding,
+        resolve,
+        delegation,
+        context,
+      ),
+    ).toBe(binding);
+    expect(resolve).toHaveBeenCalledOnce();
+  });
+
+  it("rejects forged reporting relationships before creating a run policy", async () => {
+    const team = organizedTeam();
+    const resolveExecution = vi.fn();
+    const cases: ConversationExecutorDefinition[] = [
+      { ...team, kind: "agent" },
+      { ...team, role: { ...team.role, id: "manager" } },
+      { ...team, members: [...team.members, { ...team.role, id: team.id }] },
+      { ...team, reportsTo: [{ memberId: "worker", managerId: "missing" }] },
+      { ...team, reportsTo: [{ memberId: "worker", managerId: "worker" }] },
+      {
+        ...team,
+        reportsTo: [
+          ...team.reportsTo,
+          { memberId: "manager", managerId: "worker" },
+        ],
+      },
+    ];
+    for (const definition of cases) {
+      await expect(
+        prepareConversationExecution(
+          teamStart,
+          undefined,
+          async () => ({ owner: "provider", definition }),
+          { resolveExecution } as never,
+          context,
+        ),
+      ).rejects.toThrow("Invalid team reporting relationships");
+    }
+    expect(resolveExecution).not.toHaveBeenCalled();
+  });
   it("freezes model, tool policy and members and reuses the snapshot on follow-ups", async () => {
     const role = {
       id: "lead",

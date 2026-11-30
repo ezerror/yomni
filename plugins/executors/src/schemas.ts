@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { validConversationReporting } from "@yomni/contracts";
 const id = z.string().min(1).max(64);
+const roleId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 export const item = z
   .object({
     id,
@@ -13,7 +15,7 @@ export const item = z
   .strict();
 const role = z
   .object({
-    id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+    id: roleId,
     name: z.string().trim().min(1).max(120),
     prompt: z.string().max(32000),
     icon: z
@@ -58,5 +60,25 @@ export const definition = item
     policyMode: z.enum(["snapshot", "latest"]).optional(),
     role: role.optional(),
     members: z.array(role).max(32).optional(),
+    reportsTo: z
+      .array(z.object({ memberId: roleId, managerId: roleId }).strict())
+      .max(32)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, context) => {
+    if (value.reportsTo === undefined) return;
+    const members = (value.members ?? []).map(({ id }) => id);
+    if (
+      value.kind !== "team" ||
+      !value.role ||
+      members.includes(value.id) ||
+      members.includes(value.role.id) ||
+      !validConversationReporting(members, value.reportsTo)
+    )
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["reportsTo"],
+        message: "Reporting relationships must form a tree within this team",
+      });
+  });

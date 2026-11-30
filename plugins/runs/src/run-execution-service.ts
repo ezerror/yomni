@@ -193,6 +193,10 @@ export class RunExecutionService {
         conversation?.delegateExecution;
       const independent =
         !!conversation?.scheduledSource && !conversation.delegationSource;
+      const organizationControlOwner =
+        conversation && delegate
+          ? await this.delegation?.organizationControlOwner(conversation)
+          : undefined;
       const loop = await this.agentResolver.resolve(
         profile,
         input,
@@ -226,6 +230,7 @@ export class RunExecutionService {
               execution: delegate,
               independent,
               primary,
+              manager: !primary && !!organizationControlOwner,
               team: conversation?.executionBinding?.kind === "team",
               executor: this.delegation.scopedExecutor(
                 delegate,
@@ -238,6 +243,7 @@ export class RunExecutionService {
                 },
                 independent,
                 primary,
+                organizationControlOwner,
               ),
             }
           : undefined,

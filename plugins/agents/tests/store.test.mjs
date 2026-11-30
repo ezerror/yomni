@@ -14,7 +14,7 @@ async function fixture(t) {
   return { store, directory };
 }
 
-test("team reporting relationships persist through restart without changing existing execution definitions", async (t) => {
+test("stored teams publish reporting relationships alongside their existing role policies", async (t) => {
   const { store, directory } = await fixture(t);
   const starting = store.snapshot(null);
   const team = starting.rows.find((row) => row.id === "engineering");
@@ -24,6 +24,7 @@ test("team reporting relationships persist through restart without changing exis
   await restarted.load();
   assert.deepEqual(restarted.snapshot(null), store.snapshot(null));
   const executionBefore = restarted.resolve(undefined, profile.id);
+  assert.equal(executionBefore.reportsTo, undefined);
   const reportsTo = [
     { memberId: "implementer", managerId: "planner" },
     { memberId: "reviewer", managerId: "implementer" },
@@ -45,6 +46,7 @@ test("team reporting relationships persist through restart without changing exis
   assert.deepEqual(withOrganization.resolve(undefined, profile.id), {
     ...executionBefore,
     revision: String(snapshotAfter.revision),
+    reportsTo,
   });
 });
 

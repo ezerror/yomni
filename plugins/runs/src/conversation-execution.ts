@@ -6,6 +6,7 @@ import type {
   ToolContext,
 } from "./domain";
 import type { DelegationService } from "./delegation-service";
+import { reportingManagers } from "./team-reporting";
 export type ResolveConversationExecutor = (
   reference: ConversationExecutorRef,
   context: ToolContext,
@@ -74,6 +75,16 @@ export async function prepareConversationExecution(
   if (!input.executor) return undefined;
   if (!resolve) throw new Error("智能体目录暂不可用，请稍后重试");
   const { owner, definition } = await resolve(input.executor, context);
+  const reportsTo = structuredClone(definition.reportsTo);
+  const managers = reportingManagers(
+    { ...definition, reportsTo },
+    definition.role?.id,
+  );
+  if (
+    managers &&
+    (definition.members ?? []).some(({ id }) => id === definition.id)
+  )
+    throw new Error("Invalid team reporting relationships");
   if (definition.kind === "default") return undefined;
   if (!definition.role) throw new Error("智能体配置缺少工作指令，请检查配置");
   try {
@@ -115,6 +126,7 @@ export async function prepareConversationExecution(
       policyMode: definition.policyMode ?? "snapshot",
       execution,
       members,
+      ...(managers ? { reportsTo } : {}),
     };
   } catch (error) {
     context.signal.throwIfAborted();

@@ -66,7 +66,10 @@ function source(
         permissions: [EXECUTOR_READ_PERMISSION],
         optionalPermissions: [EXECUTOR_READ_PERMISSION],
         provides: {
-          [id + ".source"]: { contract: "yomni.executors.source", apiVersion: 1 },
+          [id + ".source"]: {
+            contract: "yomni.executors.source",
+            apiVersion: 1,
+          },
         },
       },
       load: async () => {
@@ -289,4 +292,30 @@ it("validates a team's current member snapshot in its source rather than persist
   await expect(
     h.client.resolve(catalog.items[0]!.reference, h.context),
   ).rejects.toThrow(/duplicate team members/);
+});
+
+it("passes reporting edges from ordinary team providers and rejects a fabricated reporting graph", async () => {
+  const team: ConversationExecutorDefinition = {
+    ...agent,
+    id: "team",
+    kind: "team",
+    role: { ...agent.role!, id: "coordinator" },
+    members: [agent.role!, { ...agent.role!, id: "lead" }],
+    reportsTo: [{ memberId: "review", managerId: "lead" }],
+  };
+  const valid = source("example.team", team);
+  const invalid = source("example.cycle", {
+    ...team,
+    reportsTo: [...team.reportsTo!, { memberId: "lead", managerId: "review" }],
+  });
+  const h = await fixture([valid.source, invalid.source]);
+  await expect(
+    h.client.resolve({ source: "example.team.source", id: team.id }, h.context),
+  ).resolves.toEqual({ owner: "example.team", definition: team });
+  await expect(
+    h.client.resolve(
+      { source: "example.cycle.source", id: team.id },
+      h.context,
+    ),
+  ).rejects.toThrow(/reporting relationships/i);
 });

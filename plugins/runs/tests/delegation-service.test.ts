@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type {
   Conversation,
+  ConversationExecutionBinding,
   RunId,
   SessionId,
   ToolContext,
@@ -59,6 +60,8 @@ async function harness(profileOptions?: readonly ModelProfile[]) {
     open: vi.fn(async () => {}),
     closeRun: vi.fn(async () => {}),
     ownsActiveCall: () => ownsCall,
+    ownsTool: (owner: string, id: string) =>
+      owner === "plugin" && id === "spawn",
     definitions: () => catalog,
     execute,
     title: (name: string) => name,
@@ -162,6 +165,85 @@ async function harness(profileOptions?: readonly ModelProfile[]) {
 }
 const definition = { id: "explorer", name: "Explorer", prompt: "Investigate" };
 
+const engineering = {
+  id: "engineering",
+  name: "Engineering",
+  prompt: "Coordinate delivery",
+  tools: [],
+};
+const lead = {
+  id: "lead",
+  name: "Lead",
+  prompt: "Coordinate implementation",
+  tools: [],
+};
+const builder = {
+  id: "builder",
+  name: "Builder",
+  prompt: "Edit the file",
+  tools: ["write"],
+};
+const quality = {
+  id: "quality",
+  name: "Quality",
+  prompt: "Coordinate verification",
+  tools: [],
+};
+const checker = {
+  id: "checker",
+  name: "Checker",
+  prompt: "Review the file",
+  tools: ["read"],
+};
+
+async function reportingTeam(h: Awaited<ReturnType<typeof harness>>) {
+  const binding: ConversationExecutionBinding = {
+    reference: { source: "plugin.source", id: "team" },
+    owner: "plugin",
+    name: "Team",
+    kind: "team",
+    revision: "1",
+    members: [engineering, lead, builder, quality, checker],
+    reportsTo: [
+      { memberId: lead.id, managerId: engineering.id },
+      { memberId: builder.id, managerId: lead.id },
+      { memberId: checker.id, managerId: quality.id },
+    ],
+    execution: {
+      selection,
+      prompt: "Coordinate delivery and verification",
+      limits: {},
+      toolIds: ["read"],
+    },
+  };
+  const record = (await h.owner.records.get({ id: h.parent.id }))!;
+  await h.owner.records.commit({
+    id: record.id,
+    expectedRevision: record.revision,
+    patch: {
+      preferences: {
+        ...record.preferences,
+        executorSelection: { binding: JSON.parse(JSON.stringify(binding)) },
+      },
+    },
+  });
+  return binding;
+}
+
+function taskContext(
+  h: Awaited<ReturnType<typeof harness>>,
+  task: { id: SessionId; runId?: RunId | undefined },
+  toolCallId: string,
+): ToolContext {
+  return {
+    ...h.context,
+    sessionId: task.id,
+    runId: task.runId!,
+    toolCallId,
+    signal: h.runs.get(task.runId!)!.controller.signal,
+  };
+}
+
 describe("host delegation", () => {
   it("keeps primary and child budgets opt-in while enforcing explicit limits", async () => {
     const h = await harness();
@@ -257,6 +339,234 @@ describe("host delegation", () => {
         .definitions()
         .map((tool) => tool.id),
     ).not.toContain("spawn");
+  });
+
+  it("lets read-only coordinators delegate through the frozen reporting chain with only their own controls", async () => {
+    const h = await harness();
+    const binding = await reportingTeam(h);
+    const originalDefinitions = h.executor.definitions;
+    h.executor.definitions = () => [
+      ...originalDefinitions(),
+      { id: "foreign-spawn", requiredPermissions: ["yomni.runs.delegate"] },
+      {
+        id: "mixed-spawn",
+        requiredPermissions: ["yomni.runs.delegate", "yomni.fs.write"],
+      },
+    ];
+    h.executor.ownsTool = (owner, id) =>
+      owner === "plugin" && ["spawn", "mixed-spawn"].includes(id);
+    const root = (await h.conversations.get(h.parent.id))!;
+    const rootOwner = await h.service.organizationControlOwner(root);
+    expect(rootOwner).toBe("plugin");
+    const rootTools = h.service
+      .scopedExecutor(binding.execution, h.context, false, true, rootOwner)
+      .definitions();
+    expect(rootTools.map(({ id }) => id)).toEqual(["read", "spawn"]);
+    expect(rootTools[1]?.loadingMode).toBe("resident");
+    expect(await h.api.roles!(h.context)).toEqual([engineering, quality]);
+    await expect(
+      h.api.spawn(h.context, builder, "skip the managers"),
+    ).rejects.toThrow("团队成员");
+    const eng = await h.api.spawn(
+      h.context,
+      engineering,
+      "Coordinate the file write",
+    );
+    const qa = await h.api.spawn(
+      { ...h.context, toolCallId: "spawn-quality" },
+      quality,
+      "Coordinate review",
+    );
+    const engContext = taskContext(h, eng, "spawn-lead");
+    const qaContext = taskContext(h, qa, "spawn-checker");
+    const engConversation = (await h.conversations.get(eng.id))!;
+    expect(await h.service.organizationControlOwner(engConversation)).toBe(
+      "plugin",
+    );
+    expect(
+      h.service
+        .scopedExecutor(
+          engConversation.delegateExecution!,
+          engContext,
+          false,
+          false,
+          "plugin",
+        )
+        .definitions()
+        .map(({ id }) => id),
+    ).toEqual(["spawn"]);
+    expect(await h.api.roles!(engContext)).toEqual([lead]);
+    await expect(
+      h.api.spawn(engContext, checker, "cross branches"),
+    ).rejects.toThrow("团队成员");
+    await expect(
+      h.service.api("foreign", h.lifetime.signal).roles!(engContext),
+    ).rejects.toThrow("Nested");
+    const impl = await h.api.spawn(engContext, lead, "Assign the file write");
+    const implContext = taskContext(h, impl, "spawn-builder");
+    expect(await h.api.roles!(implContext)).toEqual([builder]);
+    const fileTask = await h.api.spawn(
+      implContext,
+      { ...builder, tools: ["read"] },
+      "Create result.txt",
+    );
+    expect(
+      (await h.api.spawn(implContext, builder, "repeat the current tool call"))
+        .id,
+    ).toBe(fileTask.id);
+    const fileConversation = (await h.conversations.get(fileTask.id))!;
+    expect(fileConversation.delegationSource).toMatchObject({
+      parentSessionId: impl.id,
+      parentRunId: impl.runId,
+    });
+    expect(fileConversation.delegateExecution?.toolIds).toEqual(["write"]);
+    expect(
+      await h.service.organizationControlOwner(fileConversation),
+    ).toBeUndefined();
+    const fileContext = taskContext(h, fileTask, "write-file");
+    await expect(h.api.roles!(fileContext)).rejects.toThrow("Nested");
+    const workerTools = h.service.scopedExecutor(
+      fileConversation.delegateExecution!,
+      fileContext,
+    );
+    await expect(
+      workerTools.execute(
+        { id: "blocked", name: "spawn", input: {} },
+        fileContext,
+      ),
+    ).rejects.toThrow("not allowed");
+    await expect(
+      workerTools.execute(
+        { id: "real", name: "write", input: {} },
+        fileContext,
+      ),
+    ).resolves.toBe("ok");
+    const verifyTask = await h.api.spawn(
+      qaContext,
+      checker,
+      "Verify result.txt",
+    );
+    await expect(h.api.stop(implContext, verifyTask.id)).rejects.toThrow(
+      "outside this conversation",
+    );
+    expect((await h.api.list(implContext)).map(({ id }) => id)).toEqual([
+      fileTask.id,
+    ]);
+    expect((await h.api.list(qaContext)).map(({ id }) => id)).toEqual([
+      verifyTask.id,
+    ]);
+
+    await h.api.stop(h.context, eng.id);
+    expect(h.runs.get(impl.runId!)?.controller.signal.aborted).toBe(true);
+    expect(h.runs.get(fileTask.runId!)?.controller.signal.aborted).toBe(true);
+    expect(h.runs.get(verifyTask.runId!)?.controller.signal.aborted).toBe(
+      false,
+    );
+    const retry = await h.api.spawn(
+      { ...h.context, toolCallId: "retry-engineering" },
+      engineering,
+      "Retry only engineering",
+    );
+    expect(retry.id).not.toBe(eng.id);
+    expect(await h.api.roles!(taskContext(h, retry, "retry-lead"))).toEqual([
+      lead,
+    ]);
+  });
+
+  it("rechecks host tool availability before a manager can start a worker", async () => {
+    const h = await harness();
+    await reportingTeam(h);
+    const forged = await h.conversations.createDelegate(
+      "project",
+      {
+        mode: "foreground",
+        owner: "plugin",
+        parentSessionId: h.parent.id,
+        parentRunId: h.runId,
+        parentToolCallId: "forged",
+        agentId: lead.id,
+        agentName: lead.name,
+      },
+      { selection, prompt: lead.prompt, limits: {}, toolIds: [] },
+    );
+    const forgedRun = await h.start({
+      sessionId: forged.id,
+      projectId: "project",
+      content: "Pretend the root directly assigned the implementation lead",
+    });
+    expect(await h.service.organizationControlOwner(forged)).toBeUndefined();
+    await expect(
+      h.api.roles!(
+        taskContext(h, { id: forged.id, ...forgedRun }, "forged-roles"),
+      ),
+    ).rejects.toThrow("Nested");
+    const eng = await h.api.spawn(h.context, engineering, "Coordinate");
+    const impl = await h.api.spawn(
+      taskContext(h, eng, "launch-lead"),
+      lead,
+      "Coordinate implementation",
+    );
+    const context = taskContext(h, impl, "launch-builder");
+    const originalDefinitions = h.executor.definitions;
+    h.executor.definitions = () =>
+      originalDefinitions().filter(({ id }) => id !== "write");
+    await expect(
+      h.api.spawn(context, builder, "Create result.txt"),
+    ).rejects.toThrow("not available to the parent or task scope");
+    expect(await h.api.list(context)).toEqual([]);
+    h.runs.deactivate(h.runId);
+    await expect(h.api.roles!(context)).rejects.toThrow("Nested");
+  });
+
+  it("delivers finished worker reports only to their direct managers before the root gets a manager report", async () => {
+    const h = await harness();
+    await reportingTeam(h);
+    const manager = await h.api.spawn(
+      h.context,
+      quality,
+      "Coordinate verification",
+    );
+    const managerContext = taskContext(h, manager, "start-checker");
+    const worker = await h.api.spawn(
+      managerContext,
+      checker,
+      "Verify result.txt",
+    );
+    const finish = async (task: typeof worker, content: string) => {
+      await h.conversations.finishRun(
+        task.id,
+        "project",
+        task.runId!,
+        "completed",
+        {
+          id: `final-${task.id}`,
+          role: "assistant",
+          content,
+          createdAt: "2026-11-01T00:00:00.000Z",
+        },
+      );
+      h.runs.deactivate(task.runId!);
+      h.service.settled(task.id);
+    };
+    await finish(worker, "independent checker output");
+    const rootReports = () =>
+      h.service.takeReports(h.parent.id, h.runId, false, h.controller.signal);
+    expect(await rootReports()).toEqual([]);
+    const managerReports = await h.service.takeReports(
+      manager.id,
+      manager.runId!,
+      false,
+      managerContext.signal,
+    );
+    expect(managerReports).toHaveLength(1);
+    expect(managerReports[0]?.content).toContain("independent checker output");
+    await finish(manager, "verification accepted based on the worker report");
+    const reports = await rootReports();
+    expect(reports).toHaveLength(1);
+    expect(reports[0]?.content).toContain(
+      "verification accepted based on the worker report",
+    );
+    expect(reports[0]?.content).not.toContain("independent checker output");
   });
 
   it("cancels a bound primary when its public source disappears", async () => {

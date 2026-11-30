@@ -1,5 +1,8 @@
 import type { GroupMember } from "./group-chat";
 
+const escapedName = (name: string) =>
+  name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 export interface PickedGroupMention {
   readonly start: number;
   readonly end: number;
@@ -45,7 +48,7 @@ export function groupMentionRecipients(
     .map((member) => ({
       member,
       token: new RegExp(
-        `^${member.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}_-])`,
+        `^${escapedName(member.name)}(?![\\p{L}\\p{N}_-])`,
         "iu",
       ),
     }))
@@ -78,4 +81,113 @@ export function groupMentionRecipients(
   }
   mentions.sort((a, b) => a.index - b.index);
   return [...new Set(mentions.flatMap((mention) => mention.ids))];
+}
+
+const htmlDelimiters = [
+  { start: /<!--/gu, end: /-->/u },
+  { start: /<\?/gu, end: /\?>/u },
+  { start: /<!\[CDATA\[/gu, end: /\]\]>/u },
+  { start: /<![A-Za-z]/gu, end: />/u },
+];
+const rawElementStart = /^ {0,3}<(?:pre|script|style|textarea)(?=[\t >]|$)/iu;
+const rawElementEnd = /<\/(?:pre|script|style|textarea)>/iu;
+const htmlTagAtStart = /^ {0,3}<\/?[A-Za-z][A-Za-z0-9-]*(?=[\t />]|$)/u;
+const htmlTag =
+  /<\/?[A-Za-z][A-Za-z0-9-]*(?=[\t\r\n />])(?:[^<>"']|"[^"]*"|'[^']*')*>/gu;
+const blankLine = /^[\t ]*$/u;
+const handoffLine = /^ {0,3}Handoff:[\t ]*@(.+)$/iu;
+
+function lineHtmlEnd(line: string): RegExp | null | undefined {
+  if (rawElementStart.test(line))
+    return rawElementEnd.test(line) ? null : rawElementEnd;
+  // Other HTML block tags run through the next blank Markdown line.
+  if (htmlTagAtStart.test(line)) return blankLine;
+  let hasHtml = false;
+  for (const { start, end } of htmlDelimiters) {
+    const tag = [...line.matchAll(start)].at(-1);
+    if (!tag) continue;
+    hasHtml = true;
+    if (!end.test(line.slice(tag.index + tag[0].length))) return end;
+  }
+  return hasHtml ? null : undefined;
+}
+
+/** Parse only deliberate, named handoffs on their own lines in a finished reply. */
+export function groupHandoffDirectives(
+  content: string,
+  members: readonly GroupMember[],
+  senderId: string,
+): { member: GroupMember; task: string }[] {
+  const candidates = members
+    .map((member) => ({
+      member,
+      token: new RegExp(`^${escapedName(member.name)}[\\t ]+`, "iu"),
+    }))
+    .sort((a, b) => b.member.name.length - a.member.name.length);
+  const handoffs = new Map<string, { member: GroupMember; task: string }>();
+  let fence: string | undefined;
+  let htmlEnd: RegExp | undefined;
+  let quote = false;
+  const lines = content.split(/\r\n?|\n/u);
+  // A multiline inline tag can hide a source line inside an attribute value.
+  const visibleLines = content
+    .replace(htmlTag, (tag) => tag.replace(/[^\r\n]/gu, " "))
+    .split(/\r\n?|\n/u);
+  for (const [index, line] of lines.entries()) {
+    if (htmlEnd) {
+      if (htmlEnd.test(line)) htmlEnd = undefined;
+      continue;
+    }
+    const block = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/u);
+    if (fence) {
+      const marker = block?.[1];
+      if (
+        marker &&
+        marker[0] === fence[0] &&
+        marker.length >= fence.length &&
+        !block?.[2]?.trim()
+      )
+        fence = undefined;
+      continue;
+    }
+    if (/^ {0,3}>/u.test(line)) {
+      quote = true;
+      continue;
+    }
+    if (!line.trim()) quote = false;
+    if (block) {
+      fence = block[1];
+      quote = false;
+      continue;
+    }
+    if (quote) continue;
+    const markupEnd = lineHtmlEnd(line);
+    if (markupEnd !== undefined) {
+      htmlEnd = markupEnd ?? undefined;
+      continue;
+    }
+    if (!handoffLine.test(visibleLines[index]!)) continue;
+    const address = handoffLine.exec(line)?.[1];
+    if (!address || /^everyone[\t ]/iu.test(address)) continue;
+    const selected = candidates.find(({ token }) => token.test(address));
+    if (
+      !selected ||
+      selected.member.id === senderId ||
+      handoffs.has(selected.member.id)
+    )
+      continue;
+    if (
+      candidates.some(
+        (other) =>
+          other !== selected &&
+          other.member.name.length === selected.member.name.length &&
+          other.token.test(address),
+      )
+    )
+      continue;
+    const task = address.replace(selected.token, "").trim();
+    if (task)
+      handoffs.set(selected.member.id, { member: selected.member, task });
+  }
+  return [...handoffs.values()];
 }

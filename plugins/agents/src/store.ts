@@ -7,10 +7,8 @@ import type {
 } from "@yomni/contracts";
 import { isReasoningEffort } from "./model-selection.ts";
 import { agentText } from "./localization.ts";
-import {
-  validTeamReportsTo,
-  type AgentReportingEdge,
-} from "../shared/organization.ts";
+import { validConversationReporting } from "@yomni/contracts";
+import type { AgentReportingEdge } from "../shared/organization.ts";
 
 export interface Profile {
   id: string;
@@ -113,7 +111,7 @@ function validate(profile: Profile) {
   if (
     profile.reportsTo !== undefined &&
     (profile.kind !== "team" ||
-      !validTeamReportsTo(profile.members, profile.reportsTo))
+      !validConversationReporting(profile.members, profile.reportsTo))
   )
     throw new Error(
       "Choose one manager from this team for each reporting member and remove any reporting cycles.",
@@ -365,6 +363,7 @@ export class AgentStore {
       revision: String(revision),
       role: role(profile),
       members,
+      ...(profile.reportsTo?.length ? { reportsTo: profile.reportsTo } : {}),
     };
   }
 }

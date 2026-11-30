@@ -111,6 +111,7 @@ export interface GroupChatPanelProps {
   onSend(input: Omit<GroupSend, "id" | "selection">): Promise<void>;
   onRespond(input: Omit<GroupInteractionInput, "id">): Promise<void>;
   onStop(): Promise<void>;
+  onRetry(messageId: string): Promise<void>;
   onBack(): void;
   onOpenWorkspace?: (() => void) | undefined;
 }
@@ -135,6 +136,7 @@ function GroupChatView({
   onSend,
   onRespond,
   onStop,
+  onRetry,
   onBack,
   onOpenWorkspace,
 }: GroupChatPanelProps) {
@@ -145,6 +147,13 @@ function GroupChatView({
   const [error, setError] = useState("");
   const operation = useRef(false);
   const scroll = useRef<HTMLDivElement>(null);
+  const liveStatus = useRef<HTMLDivElement>(null);
+  const composerDock = useRef<HTMLElement>(null);
+  const retryOrigin = useRef<HTMLButtonElement>(null);
+  const retryStatusFocused = useRef(false);
+  const [restoreRetry, setRestoreRetry] = useState<HTMLButtonElement | null>(
+    null,
+  );
   const stickToEnd = useRef(true);
   const active = group?.active;
 
@@ -156,6 +165,40 @@ function GroupChatView({
     active?.member.id,
     active?.content,
     active?.interactions.length,
+  ]);
+
+  useLayoutEffect(() => {
+    if (active?.retrying && retryOrigin.current && liveStatus.current) {
+      const focused = document.activeElement;
+      const origin = retryOrigin.current;
+      retryOrigin.current = null;
+      if (focused === origin || focused === document.body)
+        liveStatus.current.focus({ preventScroll: true });
+    }
+    if (
+      !active &&
+      !busy &&
+      (retryStatusFocused.current ||
+        (retryOrigin.current && !retryOrigin.current.isConnected))
+    ) {
+      retryStatusFocused.current = false;
+      retryOrigin.current = null;
+      if (document.activeElement === document.body)
+        composerDock.current
+          ?.querySelector("textarea")
+          ?.focus({ preventScroll: true });
+    }
+    if (!busy && restoreRetry) {
+      if (restoreRetry.isConnected && document.activeElement === document.body)
+        restoreRetry.focus({ preventScroll: true });
+      setRestoreRetry(null);
+    }
+  }, [
+    active?.retrying,
+    Boolean(active),
+    busy,
+    restoreRetry,
+    group?.messages.length,
   ]);
 
   async function perform(action: () => Promise<void>, errorMessage: string) {
@@ -182,11 +225,23 @@ function GroupChatView({
     }, t("groupSendFailed"));
   }
 
+  async function retry(messageId: string, origin: HTMLButtonElement) {
+    retryOrigin.current = origin;
+    const started = await perform(async () => {
+      stickToEnd.current = true;
+      await onRetry(messageId);
+    }, t("groupRetryFailed"));
+    if (!started) {
+      retryOrigin.current = null;
+      setRestoreRetry(origin);
+    }
+  }
+
   const status = active?.unavailable
     ? t("groupConnectionLost")
     : active?.interactions.length
       ? t("groupWaiting")
-      : t("groupWorking");
+      : t(active?.retrying ? "groupRetrying" : "groupWorking");
 
   return (
     <section
@@ -265,11 +320,31 @@ function GroupChatView({
           >
             <div className="yomni-group-history">
               {group.messages.map((message) => (
-                <GroupMessageView key={message.id} message={message} />
+                <GroupMessageView
+                  key={message.id}
+                  message={message}
+                  busy={busy || Boolean(active)}
+                  onRetry={retry}
+                />
               ))}
               {active && (
-                <GroupEntry member={active.member}>
-                  <div role="status" className="yomni-group-work-status">
+                <GroupEntry
+                  member={active.member}
+                  handoffFrom={active.handoffFrom}
+                >
+                  <div
+                    ref={liveStatus}
+                    role="status"
+                    tabIndex={-1}
+                    className="yomni-group-work-status"
+                    onFocus={() => {
+                      retryStatusFocused.current = Boolean(active.retrying);
+                    }}
+                    onBlur={(event) => {
+                      if (event.relatedTarget)
+                        retryStatusFocused.current = false;
+                    }}
+                  >
                     {!active.unavailable && !active.interactions.length && (
                       <LoaderCircle
                         size={14}
@@ -302,7 +377,7 @@ function GroupChatView({
               )}
             </div>
           </div>
-          <footer className="yomni-group-footer">
+          <footer className="yomni-group-footer" ref={composerDock}>
             {error && !deleting && (
               <p className="yomni-group-error" role="alert">
                 {error}
@@ -533,9 +608,13 @@ function GroupEditor({
 
 function GroupEntry({
   member,
+  handoffFrom,
+  recorded,
   children,
 }: {
   member?: GroupMember | undefined;
+  handoffFrom?: GroupMember | undefined;
+  recorded?: boolean | undefined;
   children: ReactNode;
 }) {
   const { t } = useTranslation("assistants");
@@ -545,24 +624,46 @@ function GroupEntry({
       data-author={member ? "companion" : "user"}
     >
       <header>
-        {member && (
-          <AssistantAvatar
-            identity={member.id}
-            avatar={member.avatar}
-            size={22}
-          />
+        <span className="yomni-group-entry-identity">
+          {member && (
+            <AssistantAvatar
+              identity={member.id}
+              avatar={member.avatar}
+              size={22}
+            />
+          )}
+          <strong>{member?.name ?? t("groupYou")}</strong>
+        </span>
+        {handoffFrom && (
+          <span
+            className="yomni-group-handoff"
+            data-handoff={recorded ? "" : undefined}
+          >
+            {t("groupHandoffFrom", { name: handoffFrom.name })}
+          </span>
         )}
-        <strong>{member?.name ?? t("groupYou")}</strong>
       </header>
       <div className="yomni-group-entry-content">{children}</div>
     </article>
   );
 }
 
-function GroupMessageView({ message }: { message: GroupMessage }) {
+function GroupMessageView({
+  message,
+  busy,
+  onRetry,
+}: {
+  message: GroupMessage;
+  busy: boolean;
+  onRetry(messageId: string, origin: HTMLButtonElement): Promise<void>;
+}) {
   const { t } = useTranslation("assistants");
   return (
-    <GroupEntry member={message.member}>
+    <GroupEntry
+      member={message.member}
+      handoffFrom={message.handoffFrom}
+      recorded
+    >
       {message.content &&
         (message.member ? (
           <div className="markdown">
@@ -572,9 +673,22 @@ function GroupMessageView({ message }: { message: GroupMessage }) {
           <p className="yomni-group-user-message">{message.content}</p>
         ))}
       {message.status && (
-        <p className="yomni-group-work-status" data-status={message.status}>
-          {t(messageStatus[message.status])}
-        </p>
+        <div className="yomni-group-failure">
+          <p className="yomni-group-work-status" data-status={message.status}>
+            {t(messageStatus[message.status])}
+          </p>
+          {message.retryable && message.member && (
+            <Button
+              variant="quiet"
+              size="small"
+              disabled={busy}
+              aria-label={t("groupRetryMember", { name: message.member.name })}
+              onClick={(event) => void onRetry(message.id, event.currentTarget)}
+            >
+              {t("retry")}
+            </Button>
+          )}
+        </div>
       )}
     </GroupEntry>
   );

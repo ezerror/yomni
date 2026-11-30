@@ -215,6 +215,32 @@
   justify-items: end;
 }
 
+.yomni-group-entry > header {
+  flex-wrap: wrap;
+}
+
+.yomni-group-entry-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.yomni-group-handoff {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+
+.yomni-group-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
 .yomni-group-entry[data-author="user"] .yomni-group-entry-content {
   max-width: min(86%, 600px);
   padding: 8px 12px;

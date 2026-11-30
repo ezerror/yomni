@@ -26,6 +26,11 @@ const en = {
   groupNoModel: "Select a model to send a group message.",
   groupYou: "You",
   groupWorking: "Working",
+  groupRetrying: "Retrying",
+  groupRetryMember: "Retry {{name}}",
+  groupRetryFailed:
+    "Couldn't retry this member. Refresh the group and try again.",
+  groupHandoffFrom: "Handed off by {{name}}",
   groupWaiting: "Waiting for your input",
   groupConnectionLost:
     "Run status unavailable. Try stopping the run if this continues.",
@@ -68,6 +73,10 @@ const zh: Record<keyof typeof en, string> = {
   groupNoModel: "选择模型后即可发送群消息。",
   groupYou: "你",
   groupWorking: "执行中",
+  groupRetrying: "重试中",
+  groupRetryMember: "重试 {{name}}",
+  groupRetryFailed: "无法重试此成员。请刷新群聊后再试。",
+  groupHandoffFrom: "由 {{name}} 交接",
   groupWaiting: "等待你的操作",
   groupConnectionLost: "暂时无法获取执行状态。如果持续如此，可以尝试停止执行。",
   groupPending: "接下来：{{names}}",

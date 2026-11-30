@@ -30,7 +30,7 @@
       "id": "agent_roles",
       "contextCategory": "agents",
       "title": "List team members",
-      "description": "Read the frozen team member catalog for this conversation. Choose a team in a new conversation before delegating.",
+      "description": "Read the frozen team members you can assign work to. For a team with reporting relationships this lists only your direct reports. Call this before delegating and use the returned role IDs.",
       "requiredPermissions": ["yomni.runs.delegate"],
       "inputSchema": {
         "type": "object",
@@ -48,7 +48,7 @@
       "id": "agent_spawn",
       "contextCategory": "agents",
       "title": "Delegate task",
-      "description": "Start an independent child with a role returned by agent_roles. Maximum four concurrent children. Prefer background for independent tasks. Child reports are delivered by the host; never fabricate their results.",
+      "description": "Assign a concrete task to a role returned by agent_roles. Use foreground when further work depends on the result; use background for independent tasks. Maximum four concurrent children. Report actual results from the host.",
       "requiredPermissions": ["yomni.runs.delegate"],
       "inputSchema": {
         "type": "object",

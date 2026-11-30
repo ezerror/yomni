@@ -100,6 +100,7 @@ export class RunAgentResolver {
       executor: import("./domain").AgentToolExecutor;
       independent?: boolean;
       primary?: boolean;
+      manager?: boolean;
       team?: boolean;
     },
   ): Promise<AgentRuntime> {
@@ -180,6 +181,13 @@ export class RunAgentResolver {
     const executor = delegate?.executor ?? this.executor;
     const modeInstructions = () =>
       executionModeInstructions(input.executionMode);
+    const roleInstructions = delegate?.primary
+      ? "You are the user's selected assistant. Follow the saved role instructions and tool policy for this conversation. Coordinate the configured team when needed and report the result to the user."
+      : delegate?.independent
+        ? "You are working in an independent task-owned conversation. Complete the assigned task using only the supplied tools. You may ask the user questions through the supplied interaction tools. User follow-ups retain this role and tool policy. You cannot delegate further."
+        : delegate?.manager
+          ? "You are a manager in this team working on a delegated assignment. Use the team tools to list your direct reports, assign the appropriate worker a concrete part of the task, and wait for the result before reporting. Your own work tools are restricted to your role. Use actual worker reports and tool results as evidence. You cannot ask the user questions."
+          : "You are a delegated worker in an independent child conversation. Complete the assigned task and return a self-contained final report. You cannot delegate further or ask the user questions. Only use the supplied tools.";
     const createAgent: AgentRuntimeFactory = input.selection.harness
       ? (dependencies) =>
           this.createAgent(dependencies, input.selection.harness)
@@ -217,7 +225,7 @@ export class RunAgentResolver {
                         : delegate.independent
                           ? "Task role"
                           : "Subagent",
-                      text: `${delegate.primary ? "You are the user's selected assistant. Follow the saved role instructions and tool policy for this conversation. Coordinate the configured team when needed and report the result to the user." : delegate.independent ? "You are working in an independent task-owned conversation. Complete the assigned task using only the supplied tools. You may ask the user questions through the supplied interaction tools. User follow-ups retain this role and tool policy. You cannot delegate further." : "You are a delegated worker in an independent child conversation. Complete the assigned task and return a self-contained final report. You cannot delegate further or ask the user questions. Only use the supplied tools."}\n\n${delegate.execution.prompt}`,
+                      text: `${roleInstructions}\n\n${delegate.execution.prompt}`,
                     },
                   ]
                 : []),

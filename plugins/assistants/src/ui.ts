@@ -87,6 +87,12 @@ export function assistantUi(
           );
         case "groupStop":
           return rooms.stop(operationTarget.parse(value.input).id);
+        case "groupRetry": {
+          const { id, messageId } = operationTarget
+            .extend({ messageId: z.string().uuid() })
+            .parse(value.input);
+          return rooms.retry(id, messageId);
+        }
         case "groupWorkspace": {
           const room = await rooms.get(operationTarget.parse(value.input).id);
           return workspaceSession(room);

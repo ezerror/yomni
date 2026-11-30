@@ -733,6 +733,9 @@ function AssistantWorkspace({
                 client.groups.respond({ ...input, id: groupView })
               }
               onStop={() => client.groups.stop(groupView)}
+              onRetry={async (messageId) => {
+                await client.groups.retry(groupView, messageId);
+              }}
               onOpenWorkspace={() => void openGroupWorkspace(groupView)}
               onBack={closeGroup}
             />

@@ -23,6 +23,8 @@ export interface GroupMessage {
   readonly content: string;
   readonly createdAt: string;
   readonly status?: "failed" | "interrupted" | "cancelled";
+  readonly handoffFrom?: GroupMember;
+  readonly retryable?: boolean;
 }
 
 export interface GroupWork {
@@ -31,6 +33,8 @@ export interface GroupWork {
   readonly interactions: readonly GroupInteraction[];
   readonly pending: readonly GroupMember[];
   readonly unavailable?: boolean;
+  readonly handoffFrom?: GroupMember;
+  readonly retrying?: boolean;
 }
 
 export interface GroupInteraction extends ConversationRunInteraction {

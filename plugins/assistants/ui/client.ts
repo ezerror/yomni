@@ -83,6 +83,8 @@ export const client = {
     respond: (input: GroupInteractionInput) =>
       call<void>("groupRespond", input),
     stop: (id: string) => call<void>("groupStop", { id }),
+    retry: (id: string, messageId: string) =>
+      call<GroupChat>("groupRetry", { id, messageId }),
     workspace: (id: string) => call<string>("groupWorkspace", { id }),
   },
   conversations: {

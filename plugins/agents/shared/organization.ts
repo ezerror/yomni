@@ -1,7 +1,6 @@
-export interface AgentReportingEdge {
-  readonly memberId: string;
-  readonly managerId: string;
-}
+import type { ConversationReportingEdge as AgentReportingEdge } from "@yomni/contracts";
+
+export type { AgentReportingEdge };
 
 function wouldCreateCycle(
   managers: ReadonlyMap<string, string>,
@@ -16,34 +15,6 @@ function wouldCreateCycle(
     current = managers.get(current);
   }
   return false;
-}
-
-export function validTeamReportsTo(
-  members: readonly string[],
-  reportsTo: unknown,
-): boolean {
-  if (!Array.isArray(reportsTo) || reportsTo.length > members.length)
-    return false;
-  const memberIds = new Set(members);
-  const managers = new Map<string, string>();
-  for (const edge of reportsTo) {
-    if (
-      !edge ||
-      typeof edge !== "object" ||
-      Array.isArray(edge) ||
-      Object.keys(edge).length !== 2 ||
-      !Object.hasOwn(edge, "memberId") ||
-      !Object.hasOwn(edge, "managerId") ||
-      !memberIds.has(edge.memberId) ||
-      !memberIds.has(edge.managerId) ||
-      managers.has(edge.memberId)
-    )
-      return false;
-    managers.set(edge.memberId, edge.managerId);
-  }
-  return [...managers].every(
-    ([memberId, managerId]) => !wouldCreateCycle(managers, memberId, managerId),
-  );
 }
 
 export function availableManagers(

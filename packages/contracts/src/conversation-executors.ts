@@ -22,6 +22,12 @@ export interface ConversationExecutorItem {
   readonly description?: string | undefined;
   readonly kind: "default" | "agent" | "team";
 }
+
+export interface ConversationReportingEdge {
+  readonly memberId: string;
+  readonly managerId: string;
+}
+
 export interface ConversationExecutorDefinition
   extends ConversationExecutorItem {
   readonly revision: string;
@@ -31,6 +37,8 @@ export interface ConversationExecutorDefinition
   readonly policyMode?: "snapshot" | "latest" | undefined;
   readonly role?: DelegateDefinition | undefined;
   readonly members?: readonly DelegateDefinition[] | undefined;
+  /** A team member omitted from these edges reports to the team coordinator. */
+  readonly reportsTo?: readonly ConversationReportingEdge[] | undefined;
 }
 export interface ConversationExecutorCatalog {
   readonly items: readonly (ConversationExecutorItem & {
@@ -69,6 +77,41 @@ export interface ConversationExecutionBinding {
   readonly members: readonly (DelegateDefinition & {
     readonly tools: readonly string[];
   })[];
+  readonly reportsTo?: readonly ConversationReportingEdge[] | undefined;
+}
+
+export function validConversationReporting(
+  memberIds: readonly string[],
+  value: unknown,
+): value is readonly ConversationReportingEdge[] {
+  if (!Array.isArray(value) || value.length > memberIds.length) return false;
+  const members = new Set(memberIds);
+  if (members.size !== memberIds.length) return false;
+  const managers = new Map<string, string>();
+  for (const edge of value) {
+    if (
+      !edge ||
+      typeof edge !== "object" ||
+      Object.keys(edge).length !== 2 ||
+      !Object.hasOwn(edge, "memberId") ||
+      !Object.hasOwn(edge, "managerId") ||
+      !members.has(edge.memberId) ||
+      !members.has(edge.managerId) ||
+      managers.has(edge.memberId)
+    )
+      return false;
+    managers.set(edge.memberId, edge.managerId);
+  }
+  for (const memberId of managers.keys()) {
+    const seen = new Set<string>();
+    let current: string | undefined = memberId;
+    while (current !== undefined) {
+      if (seen.has(current)) return false;
+      seen.add(current);
+      current = managers.get(current);
+    }
+  }
+  return true;
 }
 export const EXECUTOR_CATALOG_CONTRACT = {
   contract: "yomni.conversations.executors",

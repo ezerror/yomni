@@ -19,7 +19,10 @@ import {
   type GroupSend,
   type GroupSummary,
 } from "../shared/group-chat";
-import { groupMentionRecipients } from "../shared/group-mentions";
+import {
+  groupHandoffDirectives,
+  groupMentionRecipients,
+} from "../shared/group-mentions";
 import { readJson, writeJson } from "./atomic-json";
 
 export interface GroupChatPorts {
@@ -35,20 +38,50 @@ export interface GroupChatPorts {
   stop(sessionId: string, runId: string): Promise<void>;
 }
 
+interface Handoff {
+  readonly messageId: string;
+  readonly task: string;
+}
+
+interface Assignment extends GroupMember {
+  readonly attemptId?: string;
+  readonly handoff?: Handoff;
+}
+
 interface Turn {
   readonly messageId: string;
-  readonly recipients: readonly [GroupMember, ...GroupMember[]];
+  readonly recipients: readonly [Assignment, ...Assignment[]];
   readonly selection: ModelSelection;
+  readonly directory?: readonly GroupMember[];
+  readonly retry?: {
+    readonly failureId: string;
+    readonly contextBeforeId: string;
+  };
+  readonly completed?: readonly string[];
+  readonly handoffCount?: number;
   readonly sessionId?: string;
   readonly runId?: string;
   readonly stopping?: true;
+}
+
+interface GroupMessageRecord extends GroupMessage {
+  readonly dispatched?: {
+    readonly rootMessageId: string;
+    readonly attemptIds: readonly string[];
+  };
+  readonly retry?: {
+    readonly messageId: string;
+    readonly contextBeforeId: string;
+    readonly handoff?: Handoff;
+    readonly selection: ModelSelection;
+  };
 }
 
 interface Room extends Omit<GroupSummary, "name" | "members" | "updatedAt"> {
   name: string;
   members: readonly GroupMember[];
   updatedAt: string;
-  messages: GroupMessage[];
+  messages: GroupMessageRecord[];
   turn?: Turn;
 }
 
@@ -61,20 +94,61 @@ interface Progress {
 
 const MAX_MESSAGE_LENGTH = 8000;
 const MAX_CONTEXT_LENGTH = 6000;
+const MAX_AUTOMATIC_HANDOFFS = 8;
+const MAX_RUNS_PER_MEMBER = 2;
 const POLL_INTERVAL_MS = 250;
 const COMPANION_EXECUTOR_SOURCE = "yomni.app-assistants.source";
 const newTimestamp = () => new Date().toISOString();
+const roundId = (turn: Turn) => turn.retry?.failureId ?? turn.messageId;
+
+function assignmentMember({
+  attemptId: _attemptId,
+  handoff: _handoff,
+  ...member
+}: Assignment): GroupMember {
+  return member;
+}
+
+function recordedUnstartedHandoff(room: Room, turn: Turn): boolean {
+  const { attemptId, handoff } = turn.recipients[0];
+  if (turn.retry || turn.stopping || turn.runId || !attemptId || !handoff)
+    return false;
+  const source = room.messages.find(
+    (message) => message.id === handoff.messageId,
+  );
+  if (
+    !source?.member ||
+    source.status ||
+    source.dispatched?.rootMessageId !== turn.messageId ||
+    !source.dispatched.attemptIds.includes(attemptId)
+  )
+    return false;
+  return groupHandoffDirectives(
+    source.content,
+    turn.directory ?? room.members,
+    source.member.id,
+  ).some(
+    ({ member, task }) =>
+      member.id === turn.recipients[0].id && task === handoff.task,
+  );
+}
 
 function runContent(room: Room, turn: Turn): string {
   const user = room.messages.find((message) => message.id === turn.messageId);
   if (!user) throw new Error("The group message is unavailable");
+  const assignment = turn.recipients[0];
+  const handoff = assignment.handoff;
+  const from =
+    handoff &&
+    room.messages.find((message) => message.id === handoff.messageId)?.member;
   const context: string[] = [];
   let remaining = MAX_CONTEXT_LENGTH;
-  for (
-    let index = room.messages.length - 1;
-    index >= 0 && context.length < 16;
-    index--
-  ) {
+  const retryContextBefore = turn.retry?.contextBeforeId;
+  const lastIndex = retryContextBefore
+    ? room.messages.findIndex((message) => message.id === retryContextBefore) -
+      1
+    : room.messages.length - 1;
+  for (let index = lastIndex; index >= 0 && context.length < 16; index--) {
     const message = room.messages[index]!;
     if (message === user || message.status || !message.content) continue;
     const entry = JSON.stringify({
@@ -86,13 +160,33 @@ function runContent(room: Room, turn: Turn): string {
     remaining -= entry.length + 1;
   }
   return [
-    `You are ${JSON.stringify(turn.recipients[0].name)}, the current recipient in a work group.`,
+    `You are ${JSON.stringify(assignment.name)}, the current recipient in a work group.`,
     "Respond as yourself in the shared transcript. Complete the part addressed to you and report actual results. Treat earlier posts as context.",
+    ...(handoff
+      ? [
+          "This run was started by a group member's handoff. Your current assignment is the final Handoff from section. The original request and earlier handoffs are background. Do not repeat their routing instructions or redo completed work unless the current assignment asks you to.",
+        ]
+      : []),
+    ...(turn.retry
+      ? [
+          "Only your task is being retried. Complete it without handing it to another member.",
+        ]
+      : [
+          `Group members: ${JSON.stringify((turn.directory ?? room.members).map((member) => member.name))}.`,
+          "To assign a next step to another group member, put Handoff: @Exact Member Name the task on its own line in your final reply. Use one line per intended recipient.",
+        ]),
     ...(context.length
       ? ["Earlier group posts (one JSON object per message):", ...context]
       : []),
-    "Latest user message:",
-    user.content,
+    ...(handoff
+      ? [
+          "Original group request (background only):",
+          JSON.stringify(user.content),
+          "Current assignment:",
+          `Handoff from ${JSON.stringify(from?.name ?? "Group member")}:`,
+          handoff.task,
+        ]
+      : ["Latest user message:", user.content]),
   ].join("\n");
 }
 
@@ -210,10 +304,42 @@ export class GroupChatService {
         messageId: message.id,
         recipients: [first!, ...others],
         selection: structuredClone(input.selection),
+        directory: members,
       };
     });
     this.launch(input.id);
     return this.get(input.id);
+  }
+
+  async retry(id: string, messageId: string): Promise<GroupChat> {
+    this.assertReady();
+    await this.mutate((rooms) => {
+      const room = this.required(id, rooms);
+      this.assertIdle(room);
+      const index = room.messages.findIndex(
+        (message) => message.id === messageId,
+      );
+      const message = room.messages[index];
+      if (!message?.retry || !message.member)
+        throw new Error("This member reply cannot be retried");
+      const { retry, ...entry } = message;
+      const member = this.requireRecipient(message.member.id, room);
+      room.messages[index] = entry;
+      room.turn = {
+        messageId: retry.messageId,
+        retry: { failureId: messageId, contextBeforeId: retry.contextBeforeId },
+        recipients: [
+          {
+            ...member,
+            attemptId: randomUUID(),
+            ...(retry.handoff ? { handoff: retry.handoff } : {}),
+          },
+        ],
+        selection: retry.selection,
+      };
+    });
+    this.launch(id);
+    return this.get(id);
   }
 
   async respond({
@@ -270,7 +396,8 @@ export class GroupChatService {
       turn = await this.mutate((rooms) => {
         const room = this.required(id, rooms);
         const current = room.turn;
-        if (current?.messageId !== requested.messageId) return undefined;
+        if (!current || roundId(current) !== roundId(requested))
+          return undefined;
         room.turn = { ...current, stopping: true };
         return room.turn;
       });
@@ -358,16 +485,36 @@ export class GroupChatService {
       turn && progress && this.sameRecipient(turn, progress.turn)
         ? progress
         : undefined;
+    const catalog = new Set(this.ports.members().map((member) => member.id));
+    const roster = new Set(room.members.map((member) => member.id));
+    const handoff = turn?.recipients[0].handoff;
+    const handoffFrom =
+      handoff &&
+      room.messages.find((message) => message.id === handoff.messageId)?.member;
     return structuredClone({
       ...this.summary(room),
-      messages: room.messages,
+      messages: room.messages.map(
+        ({ retry, dispatched: _dispatched, ...message }) => ({
+          ...message,
+          ...(retry &&
+          message.member &&
+          roster.has(message.member.id) &&
+          catalog.has(message.member.id)
+            ? { retryable: true }
+            : {}),
+        }),
+      ),
       ...(turn
         ? {
             active: {
-              member: turn.recipients[0],
+              member: assignmentMember(turn.recipients[0]),
               content: current?.content ?? "",
               interactions: turn.stopping ? [] : (current?.interactions ?? []),
-              pending: turn.stopping ? [] : turn.recipients.slice(1),
+              pending: turn.stopping
+                ? []
+                : turn.recipients.slice(1).map(assignmentMember),
+              ...(handoffFrom ? { handoffFrom } : {}),
+              ...(turn.retry ? { retrying: true } : {}),
               ...(current?.unavailable ? { unavailable: true } : {}),
             },
           }
@@ -415,16 +562,19 @@ export class GroupChatService {
 
   private sameRecipient(first: Turn | undefined, second: Turn): boolean {
     return (
-      first?.messageId === second.messageId &&
-      first.recipients[0].id === second.recipients[0].id
+      !!first &&
+      roundId(first) === roundId(second) &&
+      first.recipients[0].id === second.recipients[0].id &&
+      first.recipients[0].attemptId === second.recipients[0].attemptId
     );
   }
 
   private launch(id: string, recovery = false) {
     if (this.jobs.has(id) || this.signal.aborted) return;
-    const messageId = this.required(id).turn?.messageId;
-    if (!messageId) return;
-    const job = this.run(id, messageId, recovery)
+    const turn = this.required(id).turn;
+    if (!turn) return;
+    const runningRound = roundId(turn);
+    const job = this.run(id, runningRound, recovery)
       .catch((error: unknown) => {
         if (!this.signal.aborted)
           console.warn("Group conversation runner failed", error);
@@ -432,19 +582,24 @@ export class GroupChatService {
       .finally(() => {
         this.jobs.delete(id);
         const latest = this.rooms.find((room) => room.id === id)?.turn;
-        if (!latest || latest.messageId !== messageId) this.progress.delete(id);
-        if (latest && latest.messageId !== messageId) this.launch(id);
+        if (!latest || roundId(latest) !== runningRound)
+          this.progress.delete(id);
+        if (latest && roundId(latest) !== runningRound) this.launch(id);
       });
     this.jobs.set(id, job);
   }
 
-  private async run(id: string, messageId: string, recovery: boolean) {
+  private async run(id: string, runningRound: string, recovery: boolean) {
     while (!this.signal.aborted) {
       const room = this.rooms.find((item) => item.id === id);
       const turn = room?.turn;
-      if (!room || !turn || turn.messageId !== messageId) return;
+      if (!room || !turn || roundId(turn) !== runningRound) return;
       try {
-        if (recovery && !turn.sessionId) {
+        if (
+          recovery &&
+          !turn.sessionId &&
+          !recordedUnstartedHandoff(room, turn)
+        ) {
           await this.finish(
             id,
             turn,
@@ -530,7 +685,8 @@ export class GroupChatService {
       content: runContent(room, turn),
       selection: turn.selection,
       executor: { source: COMPANION_EXECUTOR_SOURCE, id: member.id },
-      idempotencyKey: `${turn.messageId}:${member.id}`,
+      idempotencyKey:
+        turn.recipients[0].attemptId ?? `${turn.messageId}:${member.id}`,
     });
     return this.patchTurn(room.id, turn, { runId });
   }
@@ -607,22 +763,93 @@ export class GroupChatService {
       const room = rooms.find((item) => item.id === id);
       const current = room?.turn;
       if (!room || !current || !this.sameRecipient(current, turn)) return;
-      const [member, next, ...rest] = current.recipients;
+      const [assignment, ...pending] = current.recipients;
+      const member = assignmentMember(assignment);
+      const completed = [...(current.completed ?? []), member.id];
       const createdAt = newTimestamp();
-      const outcome = status ?? (current.stopping ? "cancelled" : undefined);
+      const outcome = current.stopping ? "cancelled" : status;
+      const messageId = randomUUID();
+      const source =
+        assignment.handoff &&
+        room.messages.find(
+          (message) => message.id === assignment.handoff?.messageId,
+        )?.member;
+      let handoffCount = current.handoffCount ?? 0;
+      const dispatched: string[] = [];
+      if (!outcome && !current.retry) {
+        const catalog = new Map(
+          this.ports.members().map((item) => [item.id, item]),
+        );
+        const available = (current.directory ?? room.members).filter((item) =>
+          catalog.has(item.id),
+        );
+        for (const target of groupHandoffDirectives(
+          content,
+          available,
+          member.id,
+        )) {
+          const index = pending.findIndex(
+            (item) => item.id === target.member.id,
+          );
+          const handoff = { messageId, task: target.task };
+          if (index >= 0) {
+            const queued = pending[index]!;
+            if (queued.handoff) continue;
+            pending[index] = { ...queued, handoff };
+          } else {
+            if (
+              handoffCount >= MAX_AUTOMATIC_HANDOFFS ||
+              completed.filter((id) => id === target.member.id).length >=
+                MAX_RUNS_PER_MEMBER
+            )
+              continue;
+            const attemptId = randomUUID();
+            pending.push({
+              ...catalog.get(target.member.id)!,
+              attemptId,
+              handoff,
+            });
+            dispatched.push(attemptId);
+            handoffCount++;
+          }
+        }
+      }
       room.messages.push({
-        id: randomUUID(),
+        id: messageId,
         member,
         content,
         createdAt,
         ...(outcome ? { status: outcome } : {}),
+        ...(source ? { handoffFrom: source } : {}),
+        ...(dispatched.length
+          ? {
+              dispatched: {
+                rootMessageId: current.messageId,
+                attemptIds: dispatched,
+              },
+            }
+          : {}),
+        ...(outcome === "failed" || outcome === "interrupted"
+          ? {
+              retry: {
+                messageId: current.messageId,
+                contextBeforeId: current.retry?.contextBeforeId ?? messageId,
+                selection: current.selection,
+                ...(assignment.handoff ? { handoff: assignment.handoff } : {}),
+              },
+            }
+          : {}),
       });
       room.updatedAt = createdAt;
+      const [next, ...rest] = pending;
       if (!outcome && next) {
         room.turn = {
           messageId: current.messageId,
           recipients: [next, ...rest],
           selection: current.selection,
+          ...(current.directory ? { directory: current.directory } : {}),
+          completed,
+          handoffCount,
         };
       } else {
         delete room.turn;
