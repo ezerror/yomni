@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-d874fbda2671.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-75afbbffc48b.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "8c659231d63375c0bc762fad3f89f204ef68ee2349b676b346277feba23d2376",
-      "generation": "d874fbda26716fcbbd180fd108a1a7482fdb6dfa17605ab3e1e22f5bf8260e17",
+      "sha256": "08b7a75da9cd8fa0c693b377f7b02b7552cd7eaa87e5a813dcdc1325aa17b730",
+      "generation": "75afbbffc48b1eb99c0eb7d4cdca8fa7a167e2c561641dd6521ae4f68d4956b1",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "b437a7a47a275e75ef7cf2149d1057a0189e1312",
+        "commit": "94adfd9cd7999037f310afe7d5aa6d0b77633e59",
         "dirty": true
       }
     },
@@ -437,17 +437,17 @@
       "id": "yomni.file-manager",
       "version": "0.3.3",
       "directory": "file-manager",
-      "package": "yomni.file-manager-0.3.3-win32-x64-149-b766e6a7d7aa.yomni.tgz",
+      "package": "yomni.file-manager-0.3.3-win32-x64-149-50c2e4d87edc.yomni.tgz",
       "packageName": "@yomni/plugin-file-manager",
-      "sha256": "5b5f94ca65d118ff18053a52fa9d5edb44c87f8aa4b8e033603be9363c26e0b9",
-      "generation": "b766e6a7d7aa8231e2a647fd7c4cf534596ee15c298f94441aeeb0f1bb09cfcd",
+      "sha256": "773ce7c078ba7f49b30750233b0dae7e29eeaab9d6264bb35b8b21971f166208",
+      "generation": "50c2e4d87edc3fc2ca8dcbc5b9515a47b0ffc22215e7afe53f5be4b88f7b7406",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/file-manager",
-        "commit": "e2ff786fbea6ca132341c4ea6c0f0980856335e7",
+        "commit": "94adfd9cd7999037f310afe7d5aa6d0b77633e59",
         "dirty": true
       }
     },

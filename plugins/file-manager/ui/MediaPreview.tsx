@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { MenuPanel } from "@yomni/ui";
+import { IconButton, MenuPanel, Tooltip, UiProvider } from "@yomni/ui";
 import {
   Play as PlayIcon,
   Pause as PauseIcon,
@@ -24,18 +24,27 @@ const fill = (value: number): React.CSSProperties =>
     "--media-fill": `${Math.max(0, Math.min(100, value))}%`,
   }) as React.CSSProperties;
 
+const ownsFullscreen = (element: HTMLElement) =>
+  (element.getRootNode() as Document | ShadowRoot).fullscreenElement ===
+  element;
+
 export function MediaPreview({
   source,
   kind,
   visible,
   onError,
+  locale = "zh-CN",
 }: {
   source: string;
   kind: "audio" | "video";
   visible: boolean;
   onError(error: unknown, action?: string): void;
+  locale?: string;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const enterFullscreen = useRef<HTMLButtonElement>(null);
+  const exitFullscreen = useRef<HTMLButtonElement>(null);
+  const fullscreenSource = useRef<string | null>(null);
   const currentView = useRef({ visible, source });
   currentView.current = { visible, source };
   const media = useRef<HTMLVideoElement & HTMLAudioElement>(null);
@@ -63,6 +72,20 @@ export function MediaPreview({
     keyboardControls ||
     draggingControls ||
     open !== null;
+  const zh = locale.startsWith("zh");
+  const enterLabel = zh ? "全屏" : "Full screen";
+  const exitLabel = zh ? "退出全屏" : "Exit full screen";
+
+  useEffect(() => {
+    if (fullscreen || fullscreenSource.current === null) return;
+    const previousSource = fullscreenSource.current;
+    fullscreenSource.current = null;
+    if (!visible || previousSource !== source) return;
+    const frame = requestAnimationFrame(() =>
+      enterFullscreen.current?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [fullscreen, source, visible]);
   useEffect(() => {
     if (!fullscreen || open || pointerY.current === null || !root.current)
       return;
@@ -76,10 +99,17 @@ export function MediaPreview({
     if (!visible) {
       media.current?.pause();
       setOpen(null);
-      if (root.current?.matches(":fullscreen"))
-        void root.current.ownerDocument.exitFullscreen().catch(() => {});
     }
   }, [visible]);
+  useEffect(() => {
+    const element = root.current;
+    if (
+      element &&
+      (!visible || fullscreenSource.current !== source) &&
+      ownsFullscreen(element)
+    )
+      void element.ownerDocument.exitFullscreen().catch(() => {});
+  }, [source, visible]);
   useEffect(() => {
     setFailed(false);
     setCurrent(0);
@@ -90,10 +120,12 @@ export function MediaPreview({
   useEffect(() => {
     const element = root.current;
     const document = element?.ownerDocument;
-    // document.fullscreenElement is retargeted to the host across a ShadowRoot.
     const sync = () => {
+      if (!element) return;
+      const active = ownsFullscreen(element);
+      if (!active && fullscreenSource.current === null) return;
       pointerY.current = null;
-      setFullscreen(element?.matches(":fullscreen") ?? false);
+      setFullscreen(active);
       setPointerNearControls(false);
       setKeyboardControls(false);
       setDraggingControls(false);
@@ -102,7 +134,7 @@ export function MediaPreview({
     document?.addEventListener("fullscreenchange", sync);
     return () => {
       document?.removeEventListener("fullscreenchange", sync);
-      if (element?.matches(":fullscreen"))
+      if (element && ownsFullscreen(element))
         void document?.exitFullscreen().catch(() => {});
     };
   }, []);
@@ -156,14 +188,26 @@ export function MediaPreview({
     setCurrent(element.currentTime);
   };
   const toggleFullscreen = async () => {
+    const element = root.current;
+    if (!element) return;
     try {
-      if (root.current?.matches(":fullscreen"))
-        await root.current?.ownerDocument.exitFullscreen();
-      else {
-        await root.current?.requestFullscreen();
-        root.current?.focus({ preventScroll: true });
+      if (ownsFullscreen(element)) {
+        await element.ownerDocument.exitFullscreen();
+      } else {
+        fullscreenSource.current = source;
+        await element.requestFullscreen();
+        if (
+          !currentView.current.visible ||
+          currentView.current.source !== source
+        ) {
+          if (ownsFullscreen(element))
+            await element.ownerDocument.exitFullscreen();
+          return;
+        }
+        element.focus({ preventScroll: true });
       }
     } catch (error) {
+      if (!ownsFullscreen(element)) fullscreenSource.current = null;
       if (currentView.current.visible && currentView.current.source === source)
         onError(error, "fullscreen");
     }
@@ -200,9 +244,19 @@ export function MediaPreview({
           setKeyboardControls(false);
       }}
       onKeyDownCapture={(event) => {
-        if (!fullscreen || event.key !== "Tab") return;
+        if (!fullscreen) return;
+        if (event.key === "Escape" && !open) {
+          event.preventDefault();
+          event.stopPropagation();
+          void toggleFullscreen();
+          return;
+        }
+        if (event.key !== "Tab") return;
         setKeyboardControls(true);
-        if (!controlsVisible) {
+        if (event.target === event.currentTarget && !event.shiftKey) {
+          event.preventDefault();
+          exitFullscreen.current?.focus();
+        } else if (!controlsVisible) {
           event.preventDefault();
           requestAnimationFrame(() =>
             toolbar.current
@@ -269,6 +323,26 @@ export function MediaPreview({
               </p>
             )}
           </div>
+          {fullscreen && (
+            <UiProvider
+              className="file-media-fullscreen-exit"
+              inheritTheme
+              portalContainer={root.current ?? undefined}
+            >
+              <Tooltip content={exitLabel} side="bottom" theme="dark">
+                <IconButton
+                  ref={exitFullscreen}
+                  className="file-media-button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={exitLabel}
+                  onClick={() => void toggleFullscreen()}
+                >
+                  <ArrowsInIcon />
+                </IconButton>
+              </Tooltip>
+            </UiProvider>
+          )}
           <div
             ref={toolbar}
             className="file-media-toolbar"
@@ -339,15 +413,19 @@ export function MediaPreview({
             >
               <DotsThreeIcon />
             </button>
-            <button
-              type="button"
-              className="file-media-button"
-              aria-label={fullscreen ? "退出全屏" : "全屏"}
-              title={fullscreen ? "退出全屏" : "全屏"}
-              onClick={() => void toggleFullscreen()}
-            >
-              {fullscreen ? <ArrowsInIcon /> : <ArrowsOutIcon />}
-            </button>
+            <Tooltip content={enterLabel}>
+              <IconButton
+                ref={enterFullscreen}
+                className="file-media-button"
+                variant="ghost"
+                size="icon"
+                aria-label={enterLabel}
+                hidden={fullscreen}
+                onClick={() => void toggleFullscreen()}
+              >
+                <ArrowsOutIcon />
+              </IconButton>
+            </Tooltip>
           </div>
           {open && (
             <div

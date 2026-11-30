@@ -121,6 +121,7 @@ export const FilePane = React.memo(function FilePane({
       ) : tab.file.previewKind === "video" ||
         tab.file.previewKind === "audio" ? (
         <MediaPreview
+          locale={locale}
           onError={onError}
           source={tab.file.source!}
           kind={tab.file.previewKind}

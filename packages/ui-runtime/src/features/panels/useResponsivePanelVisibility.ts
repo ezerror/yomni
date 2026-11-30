@@ -9,13 +9,18 @@ export function useResponsivePanelVisibility(
   constrained: boolean,
 ) {
   const [override, setOverride] = useState({ constrained, revealed: false });
-  if (override.constrained !== constrained) {
-    setOverride({ constrained, revealed: false });
+  // HTML fullscreen temporarily resizes the native window. Keep the user's
+  // panel choice for the window they return to when fullscreen ends.
+  const layoutConstrained = globalThis.document?.fullscreenElement
+    ? override.constrained
+    : constrained;
+  if (override.constrained !== layoutConstrained) {
+    setOverride({ constrained: layoutConstrained, revealed: false });
   }
   const visible =
     preferredOpen &&
-    (!constrained ||
-      (override.constrained === constrained && override.revealed));
+    (!layoutConstrained ||
+      (override.constrained === layoutConstrained && override.revealed));
   const reveal = useCallback(() => {
     setOverride((current) => ({ ...current, revealed: true }));
   }, []);

@@ -19,7 +19,7 @@ const bundle = await build({
       import {PagedTextPreview} from './ui/PagedTextPreview';
       import {HtmlPreview,NotebookPreview} from './ui/RichTextPreview';
       const root=createRoot(document.getElementById('root'));
-      window.showMedia=(source,visible=true)=>root.render(React.createElement(MediaPreview,{kind:'video',source,visible}));
+      window.showMedia=(source,visible=true,locale='zh-CN')=>root.render(React.createElement(MediaPreview,{kind:'video',source,visible,locale}));
       window.showText=()=>root.render(React.createElement(PagedTextPreview,{file:{path:'large.txt',content:'first page',size:12*1024*1024,version:'v1',readOnly:true,textPage:{offset:0,nextOffset:10,eof:false}},load:async({offset,version})=>{window.pageRequests.push({offset,version});return {content:offset?'second page':'first page',version:'v1',textPage:{offset,nextOffset:20,eof:offset>0}}}}));
       window.showHtml=()=>root.render(React.createElement(HtmlPreview,{content:'<h1>Static HTML</h1><script>parent.executed=true</script><img src="https://invalid.example/blocked.png">'}));
       window.showNotebook=()=>root.render(React.createElement(NotebookPreview,{content:JSON.stringify({cells:[{cell_type:'markdown',source:['# Notebook preview']},{cell_type:'code',source:['print(42)'],outputs:[{text:['42']}]}]})}));
@@ -36,10 +36,7 @@ const bundle = await build({
 });
 const css =
   (await readFile(resolve(root, "ui/style.css"), "utf8")) +
-  (await readFile(
-    require.resolve("@yomni/ui/styles.css"),
-    "utf8",
-  ));
+  (await readFile(require.resolve("@yomni/ui/styles.css"), "utf8"));
 const server = createServer((request, response) => {
   response.setHeader(
     "Content-Type",
@@ -129,14 +126,49 @@ try {
     await page.locator("video").evaluate((element) => element.loop),
     true,
   );
-  await page.getByRole("button", { name: "全屏", exact: true }).click();
-  await page.waitForFunction(
-    () =>
-      !!document.fullscreenElement?.classList.contains("file-video-preview"),
-  );
-  await page.getByRole("button", { name: "退出全屏", exact: true }).click();
-  await page.waitForFunction(() => !document.fullscreenElement);
+  const enterFullscreen = page.getByRole("button", {
+    name: "全屏",
+    exact: true,
+  });
+  const exitFullscreen = page.getByRole("button", {
+    name: "退出全屏",
+    exact: true,
+  });
+  const fullscreenPlayer = () =>
+    page.waitForFunction(
+      () =>
+        !!document.fullscreenElement?.classList.contains("file-video-preview"),
+    );
   await page.getByRole("button", { name: "播放", exact: true }).click();
+  await enterFullscreen.click();
+  await fullscreenPlayer();
+  await page.mouse.move(320, 220);
+  await page.waitForFunction(
+    () => document.querySelector(".file-media-toolbar").inert,
+  );
+  assert.equal(await exitFullscreen.count(), 1);
+  assert.equal(await exitFullscreen.isVisible(), true);
+  assert.equal(
+    await page.locator("video").evaluate((video) => video.paused),
+    false,
+  );
+  await exitFullscreen.click();
+  await page.waitForFunction(() => !document.fullscreenElement);
+  await page.waitForFunction(
+    () => document.activeElement?.ariaLabel === "全屏",
+  );
+  await page.keyboard.press("Enter");
+  await fullscreenPlayer();
+  await exitFullscreen.waitFor();
+  await page.keyboard.press("Tab");
+  await page.waitForFunction(
+    () => document.activeElement?.ariaLabel === "退出全屏",
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.fullscreenElement);
+  await page.waitForFunction(
+    () => document.activeElement?.ariaLabel === "全屏",
+  );
   const output = resolve(
     root,
     "../../apps/desktop/artifacts/desktop/video-toolbar",
@@ -152,8 +184,22 @@ try {
   );
   await page.screenshot({ path: resolve(output, "toolbar-narrow.png") });
   await page.setViewportSize({ width: 1280, height: 720 });
+  await enterFullscreen.click();
+  await fullscreenPlayer();
   await page.evaluate((source) => window.showMedia(source, false), source);
-  await page.waitForFunction(() => document.querySelector("video").paused);
+  await page.waitForFunction(
+    () => !document.fullscreenElement && document.querySelector("video").paused,
+  );
+  await page.evaluate((source) => window.showMedia(source, true, "en"), source);
+  await page.getByRole("button", { name: "Full screen", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Exit full screen", exact: true })
+    .waitFor();
+  await page.evaluate(async (source) => {
+    const replacement = URL.createObjectURL(await (await fetch(source)).blob());
+    window.showMedia(replacement, true, "en");
+  }, source);
+  await page.waitForFunction(() => !document.fullscreenElement);
   await page.evaluate(() => window.showText());
   await page.getByRole("button", { name: "下一页" }).click();
   await page.getByText("second page", { exact: true }).waitFor();

@@ -1125,8 +1125,22 @@ nav {
 .file-media-popup button:focus-visible,
 .file-media-toolbar input:focus-visible,
 .file-media-volume input:focus-visible {
-  outline: 2px solid var(--accent-fg);
-  outline-offset: 2px;
+  outline: none;
+  background-color: color-mix(in srgb, var(--text) 16%, transparent);
+}
+.file-video-preview .file-media-button.yomni-button.yomni-icon-button.yomni-control-button[type] {
+  --yomni-icon-button-size: 28px;
+  --button-height: 28px;
+  --button-ink: var(--text);
+  --button-hover: color-mix(in srgb, var(--text) 16%, transparent);
+  width: var(--button-height);
+  height: var(--button-height);
+  border-radius: 50%;
+  corner-shape: round;
+  color: var(--text);
+}
+.file-video-preview .file-media-button[hidden] {
+  display: none;
 }
 .file-media-time {
   flex-shrink: 0;
@@ -1300,6 +1314,16 @@ nav {
   width: 100%;
   height: 100%;
   background: #111;
+}
+.file-video-preview:fullscreen .file-media-fullscreen-exit:not([data-ui-portal]) {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+}
+.file-video-preview:fullscreen .file-media-fullscreen-exit .yomni-button.yomni-control-button[type] {
+  --button-face: color-mix(in srgb, var(--bg) 86%, transparent);
+  --button-hover: color-mix(in srgb, var(--bg) 76%, var(--text));
 }
 .file-video-preview:fullscreen .file-media-toolbar {
   position: absolute;
