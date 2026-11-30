@@ -157,6 +157,9 @@ export class TerminalSessions {
             job.finish();
             this.changed(job);
           }
+          if (background && !signal.aborted &&
+              (job.error || job.result?.status !== "completed" || job.result.exitCode !== 0))
+            throw new Error(job.error ?? "The background command did not complete successfully");
         },
       });
       void task

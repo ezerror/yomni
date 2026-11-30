@@ -455,6 +455,14 @@ descriptions["task-catalog"] = [
     "读取任务进度和终态，不修改任务状态",
     "read",
   ],
+  [
+    "listForRun",
+    "Read run task status",
+    "Read session tasks launched by a particular run",
+    "读取轮次的任务状态",
+    "读取指定轮次启动的会话任务",
+    "read",
+  ],
 ];
 const access: PluginAccessDefinition[] = Object.entries(descriptions).flatMap(
   ([key, entries]) =>
@@ -1123,6 +1131,14 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
                     },
                     true,
                   ),
+                  listForRun: method(VIEW, (raw, context) => {
+                    const { runId } = z.object({ runId: id }).strict().parse(raw);
+                    if (!context.sessionId) throw new Error("Choose a conversation to read run tasks");
+                    return plugins.taskSnapshots().filter(({ scope, binding }) =>
+                      scope === "session" && binding.sessionId === context.sessionId &&
+                      binding.projectId === context.projectId && binding.runId === runId,
+                    ).map(({ id, status }) => ({ id, status }));
+                  }, true),
                 },
                 events: {
                   changed: {

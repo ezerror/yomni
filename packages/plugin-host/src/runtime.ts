@@ -995,7 +995,8 @@ export class PluginRuntime {
         requested.signal.throwIfAborted();
         service?.signal.throwIfAborted();
         input.signal?.throwIfAborted();
-        const matches = (context: ToolContext) =>
+        const matches = (context: Pick<ToolContext,
+          "projectId" | "sessionId" | "runId" | "workspacePath" | "toolCallId">) =>
           context.projectId === requested.projectId &&
           context.sessionId === requested.sessionId &&
           context.runId === requested.runId &&
@@ -1029,6 +1030,11 @@ export class PluginRuntime {
         const invocationData =
           scope === "plugin" ? { sessionId: "", runId: data.runId } : data;
         const authority = backgroundCommandAuthority(this.currentCallPolicy());
+        const tool = this.services.currentToolInvocation(owner);
+        const authorizedToolService = this.callPolicies.getStore() && tool && matches(tool);
+        const runId = scope === "session" && data.runId && data.toolCallId &&
+          !authority?.readOnly && (admittedParent || authorizedToolService)
+          ? data.runId : undefined;
         const callerSignals =
           scope === "plugin"
             ? []
@@ -1050,6 +1056,7 @@ export class PluginRuntime {
                   projectId: data.projectId,
                   sessionId: data.sessionId,
                   workspacePath: data.workspacePath,
+                  ...(runId ? { runId } : {}),
                 },
           signal: AbortSignal.any([
             lifetime.signal,

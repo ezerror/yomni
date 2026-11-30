@@ -45,6 +45,8 @@ export interface TaskSnapshot {
     projectId?: string | undefined;
     sessionId?: string | undefined;
     workspacePath?: string | undefined;
+    /** Assigned by the host only for a session task started in an admitted run. */
+    runId?: string;
   };
   scope: "view" | "session" | "project" | "plugin";
   status: TaskStatus;

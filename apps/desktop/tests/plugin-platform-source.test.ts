@@ -18,6 +18,7 @@ import {
   PLUGIN_MANAGEMENT_CONTRACT,
   PLATFORM_INTERACTIONS_CONTRACT,
   PLATFORM_TASKS_CONTRACT,
+  PLATFORM_TASKS_CATALOG_CONTRACT,
   PLUGIN_READ_PERMISSION,
   PLUGIN_MANAGE_PERMISSION,
   PLATFORM_PRESENTATION_READ_PERMISSION,
@@ -185,6 +186,7 @@ async function fixture() {
           assets: PLUGIN_ASSETS_CONTRACT,
           interactions: PLATFORM_INTERACTIONS_CONTRACT,
           tasks: PLATFORM_TASKS_CONTRACT,
+          taskCatalog: PLATFORM_TASKS_CATALOG_CONTRACT,
         }).map(([alias, contract]) => [alias, { ...contract, autoBind: true }]),
       ),
     }),
@@ -217,6 +219,7 @@ async function fixture() {
     status,
     client,
     presentation,
+    taskCatalog: context.services!.taskCatalog!,
     listeners,
     publicListeners,
     interactions,
@@ -229,6 +232,33 @@ async function fixture() {
     fileAccessRemove,
   };
 }
+it("limits run task lookups to the exact session and project", async () => {
+  const f = await fixture();
+  const signal = new AbortController().signal;
+  const start = (scope: "session" | "project", binding: { projectId?: string; sessionId?: string; runId?: string }) =>
+    f.runtime.startTask({
+      owner: "example.consumer",
+      title: "task",
+      scope,
+      binding,
+      signal,
+      run: async () => {},
+    });
+  const matching = { projectId: "project-a", sessionId: "session-a", runId: "run-a" };
+  const id = start("session", matching);
+  start("session", { ...matching, sessionId: "another" });
+  start("session", { ...matching, projectId: "project-b" });
+  start("session", { ...matching, runId: "run-b" });
+  start("project", matching);
+  await f.runtime.tasks.result(id);
+  const tasks = await f.taskCatalog.call("listForRun", { runId: "run-a" }, {
+    projectId: "project-a", sessionId: "session-a",
+  });
+  expect(tasks).toEqual([{ id, status: "succeeded" }]);
+  await expect(f.taskCatalog.call("listForRun", { runId: "run-a" }, {
+    projectId: "project-a",
+  })).rejects.toThrow("Choose a conversation");
+});
 it("carries the optional data choice through the ordinary management service", async () => {
   const f = await fixture();
   await f.client.remove({ id: "example.package" });

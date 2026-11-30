@@ -158,3 +158,19 @@ it("foreground commands return output without creating log storage", async () =>
     await f.close();
   }
 }, 15000);
+
+it("settles a failed detached command as a failed task while retaining its output", async () => {
+  const f = await terminalFixture();
+  try {
+    const sessions = new TerminalSessions(f.host);
+    const started = await sessions.start(
+      (await findShell())!, "echo DETACHED_FAILED; exit 7", f.root, 5000, f.context, true,
+    );
+    await expect(f.drain()).rejects.toThrow("background command did not complete successfully");
+    expect(sessions.snapshot(started.sessionId, f.context)).toMatchObject({
+      status: "completed", exitCode: 7, output: expect.stringContaining("DETACHED_FAILED"),
+    });
+  } finally {
+    await f.close();
+  }
+}, 12000);

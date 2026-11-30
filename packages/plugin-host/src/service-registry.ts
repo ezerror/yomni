@@ -10,6 +10,11 @@ import type {
   ServiceHandle,
 } from "@yomni/contracts";
 import {
+  TOOL_AUTHORIZATION_PERMISSION,
+  TOOL_PROVIDER_CONTRACT,
+  type ToolProviderContext,
+} from "@yomni/contracts/tool-provider";
+import {
   eventIterator,
   managedIterator,
   raceAbort,
@@ -40,6 +45,27 @@ interface Registered {
   service: PluginService;
   lifetime: AbortController;
   signal: AbortSignal;
+}
+function toolInvocation(
+  service: PluginService, method: string, payload: unknown, context: ServiceCallContext,
+): ToolProviderContext | undefined {
+  if (service.contract !== TOOL_PROVIDER_CONTRACT.contract || method !== "execute" ||
+      !context.callerAuthority?.grantedPermissions.includes(TOOL_AUTHORIZATION_PERMISSION) ||
+      !payload || typeof payload !== "object" || !("context" in payload))
+    return;
+  const data = payload.context as Partial<ToolProviderContext> | undefined;
+  if (!data || typeof data.runId !== "string" || !data.runId ||
+      typeof data.toolCallId !== "string" || !data.toolCallId ||
+      typeof data.sessionId !== "string" || !data.sessionId ||
+      data.sessionId !== context.sessionId || data.projectId !== context.projectId ||
+      (data.workspacePath !== undefined && typeof data.workspacePath !== "string")) return;
+  return {
+    sessionId: data.sessionId,
+    runId: data.runId,
+    toolCallId: data.toolCallId,
+    ...(data.projectId ? { projectId: data.projectId } : {}),
+    ...(data.workspacePath === undefined ? {} : { workspacePath: data.workspacePath }),
+  };
 }
 export interface CompletionChannel {
   readonly signal: AbortSignal;
@@ -120,6 +146,7 @@ export class ServiceRegistry {
     owner: string;
     context: ServiceCallContext;
     check(): void;
+    tool?: ToolProviderContext;
   }>();
 
   /** Platform adapters may reuse only a currently executing provider's real call scope. */
@@ -130,14 +157,22 @@ export class ServiceRegistry {
     invocation.check();
     return invocation.context;
   }
+  currentToolInvocation(owner: string): ToolProviderContext | undefined {
+    const invocation = this.invocations.getStore();
+    if (!invocation?.tool || invocation.owner !== owner) return;
+    invocation.context.signal.throwIfAborted();
+    invocation.check();
+    return invocation.tool;
+  }
 
   private dispatch<T>(
     owner: string,
     lease: { context: ServiceCallContext; check(): void },
     action: () => T,
+    tool?: ToolProviderContext,
   ): T {
     return this.invocations.run(
-      { owner, context: lease.context, check: lease.check },
+      { owner, context: lease.context, check: lease.check, ...(tool ? { tool } : {}) },
       () => callDepth.run(lease.context.depth, action),
     );
   }
@@ -754,7 +789,7 @@ export class ServiceRegistry {
         raceAbort(
           () => lease.retain(() => implementation.call(payload, lease.context)),
           lease.signal,
-        ),
+        ), toolInvocation(entry.service, method, payload, lease.context),
       );
       lease.check();
       return copy(
@@ -805,20 +840,21 @@ export class ServiceRegistry {
         name,
         entry.service.transport === "reference",
       );
+      const tool = toolInvocation(entry.service, method, payload, lease.context);
       const source = this.dispatch(entry.owner, lease, () =>
-        implementation.stream!(payload, lease.context)[Symbol.asyncIterator](),
+        implementation.stream!(payload, lease.context)[Symbol.asyncIterator](), tool,
       );
       return managedIterator(
         {
           next: () =>
             lease.retain(() =>
-              this.dispatch(entry.owner, lease, () => source.next()),
+              this.dispatch(entry.owner, lease, () => source.next(), tool),
             ),
           ...(source.return
             ? {
                 return: () =>
                   lease.retain(() =>
-                    this.dispatch(entry.owner, lease, () => source.return!()),
+                    this.dispatch(entry.owner, lease, () => source.return!(), tool),
                   ),
               }
             : {}),
