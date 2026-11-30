@@ -74,11 +74,11 @@
       }
     },
     {
-      "sha256": "00c1a4444758b667cf123e71028177d139fae472b0a53dfb79c3a7b6819f06e0",
-      "generation": "d8445bca931ff65283890d77ea173764ac367a29fab3768e5528e4ae394735c6",
+      "sha256": "1e5a1469bb70dd44fd923fdca1f53d2d44f8497b20d24b06993440b751a98a5e",
+      "generation": "90252398d0d33d6d85d68ce35ab8aa10b5ed2a919483f7aad3ceaa83a0cbfaf7",
       "id": "yomni.app-conversations",
       "version": "1.0.0",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-d8445bca931f.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-90252398d0d3.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
       "platform": "win32",
       "arch": "x64",
@@ -87,7 +87,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "ef7e35c82b0542c07cf04dfb5feb97b543e5c205",
+        "commit": "cfd6e2cb1c865f969f6446815ae1be023d348038",
         "dirty": true
       }
     },
@@ -110,11 +110,11 @@
       }
     },
     {
-      "sha256": "2f365733e27a2c141aa61e7571f6bc73732354f0b629f88ecf40483882701a2d",
-      "generation": "5ee5583821e43ed904c39a5572b763fb5e6c9a8b8a1f52c18b406f11e3630304",
+      "sha256": "fa9f0a45ecedfbe19fcd5ecc672c56fa6b1074da9758d529eccafcaef3d24cb2",
+      "generation": "fe9f5056be77cc3c75fcd8d5e2f152bd8efa6316906b50662d9f080d5de75c63",
       "id": "yomni.app-shell",
       "version": "1.0.0",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-5ee5583821e4.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-fe9f5056be77.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
       "platform": "win32",
       "arch": "x64",
@@ -123,7 +123,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "def9a924dd698878c33375d91c9d04f5393cee1e",
+        "commit": "c164b05ea3b3b590d0dcd40b2c87ad1562404688",
         "dirty": true
       }
     },
