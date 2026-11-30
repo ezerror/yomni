@@ -453,11 +453,9 @@ it("activates through its declared module and saves multiple ordinary chats from
     sessionId: first.id,
     workspacePath: first.workspaceBinding!.path,
   });
-  expect(catalog.definitions).toEqual(manifest.tools);
-  expect(catalog.definitions.map((tool) => tool.id).sort()).toEqual([
-    "assistant_agents",
-    "assistant_memory",
-  ]);
+  expect(catalog.definitions).toEqual(
+    manifest.tools.filter((tool) => tool.id === "assistant_memory"),
+  );
   expect(f.rows.get(first.id)).toMatchObject({
     hidden: true,
   });
@@ -580,6 +578,28 @@ it("resolves configured foreign child agents through the public executor service
   expect(
     await f.provider.validate("assistant_agents", { action: "roles" }, context),
   ).toMatchObject({ available: true });
+  expect((await f.provider.catalog(context)).definitions).toContainEqual(
+    expect.objectContaining({
+      id: "assistant_agents",
+      loadingMode: "resident",
+    }),
+  );
+  const guidance = (availableToolIds: string[]) =>
+    f.support(
+      "prompts",
+      "provide",
+      {
+        id: "yomni.app-assistants.guidance",
+        request: { sessionId: chat.id, runId: context.runId, availableToolIds },
+      },
+      context,
+    );
+  expect(await guidance(["assistant_agents"])).toContain(
+    "first call assistant_agents with action roles",
+  );
+  expect(await guidance(["assistant_memory"])).not.toContain(
+    "assistant_agents",
+  );
   expect(
     await f.provider.validate(
       "assistant_memory",
@@ -645,7 +665,7 @@ it("resolves configured foreign child agents through the public executor service
     expect.objectContaining({ sessionId: chat.id }),
     expect.objectContaining({
       id: definition.members[0].id,
-      mode: "background",
+      mode: "foreground",
     }),
     "Summarize this file",
   );

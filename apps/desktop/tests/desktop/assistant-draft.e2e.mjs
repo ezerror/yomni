@@ -129,11 +129,25 @@ try {
   const textbox = page.locator(".assistant-plugin-native .composer textarea");
   await expect(textbox).toBeEditable();
   const assistantHeader = page.locator(".assistant-controls");
-  await expect(assistantHeader.getByRole("button")).toHaveCount(1);
+  await expect(assistantHeader.getByRole("button")).toHaveCount(2);
   await expect(
     assistantHeader.getByRole("button", { name: "概览", exact: true }),
   ).toHaveText("");
   await expect(assistantHeader.locator('[data-icon="id-card"]')).toHaveCount(1);
+  const team = assistantHeader.getByRole("button", {
+    name: "团队",
+    exact: true,
+  });
+  await team.focus();
+  await team.press("Enter");
+  const profilePanel = page.locator(".yomni-assistant-profile");
+  await expect(
+    profilePanel.getByRole("heading", { name: "子智能体", exact: true }),
+  ).toBeVisible();
+  await profilePanel
+    .getByRole("button", { name: "返回聊天", exact: true })
+    .click();
+  await expect(textbox).toBeEditable();
   const welcome = page.locator(
     ".assistant-plugin-native .yomni-conversation-welcome",
   );

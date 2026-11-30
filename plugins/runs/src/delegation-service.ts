@@ -51,7 +51,10 @@ export class DelegationService {
     private readonly runs: RunRegistry,
     private readonly executor: ToolExecutor | undefined,
     private readonly models: ModelProfileService,
-    private readonly start: (input: StartRunInput) => Promise<{ runId: RunId }>,
+    private readonly start: (
+      input: StartRunInput,
+      parentRunId: RunId,
+    ) => Promise<{ runId: RunId }>,
     private readonly available: (
       owner: string,
       projectId: string | undefined,
@@ -300,12 +303,15 @@ export class DelegationService {
           parent.controller.signal.throwIfAborted();
           lifetime.throwIfAborted();
           context.signal.throwIfAborted();
-          await this.start({
-            ...(parent.projectId ? { projectId: parent.projectId } : {}),
-            sessionId: child.id,
-            content: task.trim(),
-            selection,
-          });
+          await this.start(
+            {
+              ...(parent.projectId ? { projectId: parent.projectId } : {}),
+              sessionId: child.id,
+              content: task.trim(),
+              selection,
+            },
+            parentRunId,
+          );
           if (
             parent.controller.signal.aborted ||
             lifetime.aborted ||

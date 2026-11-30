@@ -7,6 +7,7 @@ import {
   Trash2,
   MessageSquarePlus,
   IdCard,
+  Users,
 } from "@yomni/ui/icons";
 import { AssistantConversations } from "./AssistantConversations";
 import type { AssistantSummary } from "../shared/types";
@@ -657,6 +658,19 @@ function AssistantWorkspace({
               ),
               headerActions: active ? (
                 <div className="assistant-controls">
+                  <Tooltip content={t("team")}>
+                    <IconButton
+                      variant="quiet"
+                      size="icon"
+                      aria-label={t("team")}
+                      onClick={() => {
+                        setOverviewOpen(false);
+                        controls.openProfile("subagents");
+                      }}
+                    >
+                      <Users size={16} />
+                    </IconButton>
+                  </Tooltip>
                   <Tooltip content={t("overview")}>
                     <IconButton
                       variant="quiet"

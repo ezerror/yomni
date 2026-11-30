@@ -61,7 +61,8 @@
       "id": "assistant_agents",
       "title": "Child agents",
       "contextCategory": "agents",
-      "description": "Use the configured child agents as tools for bounded parallel work inside the current task. actions: roles, spawn (roleId, task, optional mode), list, wait (ids), stop (id). Inspect roles before spawning; tools and model policy are frozen by the host. These children join the current run.",
+      "loadingMode": "resident",
+      "description": "List and delegate work to the companion's configured team members. Call roles first to find member names and role IDs, then use spawn with the returned roleId and a concrete task. Spawn defaults to foreground for dependent work. Use background and wait with ids for independent work. Use list for status and stop with id to cancel. These children join the current run with their host-enforced tools and model policy.",
       "requiredPermissions": ["yomni.runs.delegate"],
       "inputSchema": {
         "type": "object",
@@ -79,17 +80,20 @@
             "type": "string"
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "description": "Task ID for stop."
           },
           "ids": {
             "type": "array",
+            "description": "Task IDs returned by spawn or list. Required for wait, even for one task.",
             "items": {
               "type": "string"
             }
           },
           "mode": {
             "type": "string",
-            "enum": ["foreground", "background"]
+            "enum": ["foreground", "background"],
+            "description": "Use foreground (the default) when a later task needs this result. Choose background only for independent work."
           },
           "timeoutMs": {
             "type": "integer",

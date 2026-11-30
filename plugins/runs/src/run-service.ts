@@ -1,6 +1,7 @@
 import { prepareConversationExecution } from "./conversation-execution";
 import type { AgentRuntimeFactory } from "./domain";
 import { randomUUID } from "node:crypto";
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import type {
   SessionId,
@@ -53,6 +54,10 @@ export class RunService {
   private updatingApplication = false;
   private closing = false;
   private readonly shutdown = new AbortController();
+  private readonly runLaunchContexts = new Map<
+    RunId,
+    <T>(operation: () => T) => T
+  >();
   private readonly preparationTasks = new Set<Promise<void>>();
   async hasUnsettledWork(): Promise<boolean> {
     return (
@@ -711,18 +716,7 @@ export class RunService {
       this.registry,
       executor,
       models,
-      async (input) => {
-        const token = this.registry.reserve(
-          input.sessionId,
-          "starting subagent",
-        );
-        if (!token) throw new Error("Subagent is already starting");
-        try {
-          return await this.startReserved(input, undefined, token, true);
-        } finally {
-          this.registry.release(input.sessionId, token);
-        }
-      },
+      (input, parentRunId) => this.startDelegate(input, parentRunId),
       canDelegate,
       canStartScheduledRole,
     );
@@ -1182,6 +1176,28 @@ export class RunService {
     return this.continuation.retry(input);
   }
 
+  private async startDelegate(input: StartRunInput, parentRunId: RunId) {
+    const launch = this.runLaunchContexts.get(parentRunId);
+    const parent = this.registry.get(parentRunId);
+    if (!launch || !parent?.acceptingInput || parent.controller.signal.aborted)
+      throw new Error("The parent run is no longer available for delegation");
+    return launch(async () => {
+      const token = this.registry.reserve(input.sessionId, "starting subagent");
+      if (!token) throw new Error("Subagent is already starting");
+      try {
+        return await this.startReserved(
+          input,
+          undefined,
+          token,
+          true,
+          parent.controller.signal,
+        );
+      } finally {
+        this.registry.release(input.sessionId, token);
+      }
+    });
+  }
+
   private async startReserved(
     input: StartRunInput,
     queued?: ChatMessage,
@@ -1258,8 +1274,11 @@ export class RunService {
       : undefined;
     try {
       if (token) this.registry.release(input.sessionId, token);
-      const execution = this.launchOwned(() =>
-        this.execution
+      const execution = this.launchOwned(() => {
+        // Child runs inherit this run's policy. The active handoff call only
+        // authorizes delegation and does not define the child's tool budget.
+        this.runLaunchContexts.set(runId, AsyncLocalStorage.snapshot());
+        return this.execution
           .execute(input, runId, messages, profile, controller, workspacePath)
           .catch((error: unknown) => {
             if (error instanceof CommittedRunJournalError) {
@@ -1286,11 +1305,12 @@ export class RunService {
             }
           })
           .finally(() => {
+            this.runLaunchContexts.delete(runId);
             releaseWorkspace();
             if (deadline) clearTimeout(deadline);
             signal?.removeEventListener("abort", abort);
-          }),
-      );
+          });
+      });
       this.registry.trackExecution(runId, execution);
       return { runId };
     } catch (error) {

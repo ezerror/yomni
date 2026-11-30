@@ -377,8 +377,8 @@ export function ApplicationWorkspace({
         if (!conversation || conversation.deletedAt)
           throw new ConversationRoutingError("unavailable");
         if (
-          options.expectedProjectId &&
-          conversation.projectId !== options.expectedProjectId
+          options.expectedProjectId !== undefined &&
+          conversation.projectId !== domainProjectId(options.expectedProjectId)
         )
           throw new ConversationRoutingError("unavailable");
         let childSessionId: string | undefined;
