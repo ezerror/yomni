@@ -45,8 +45,12 @@ import { workflowError, workflowStatus, workflowText } from "./i18n";
 import { useWorkflowSnapshot } from "./use-workflow-snapshot";
 import { WorkflowTheme } from "./workflow-theme";
 import css from "./workbench.css";
+import {
+  WorkflowEventDialog,
+  type WorkflowEventData,
+} from "./event-trigger-dialog";
 
-export interface WorkflowWorkbenchData {
+export interface WorkflowWorkbenchData extends WorkflowEventData {
   workflows: WorkflowDefinition[];
   flows: FlowRecord[];
   models: WorkflowModelOption[];
@@ -115,6 +119,7 @@ export default function WorkflowWorkbench({
   const [nameDialog, setNameDialog] = useState<"create" | "rename">();
   const [name, setName] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [eventWorkflow, setEventWorkflow] = useState<string>();
   const selectedResource = useRef<string | undefined>(undefined);
   const createButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -429,7 +434,9 @@ export default function WorkflowWorkbench({
             </>
           ) : selectedRun ? (
             <>
-              <span className={`yomni-wf-run-status yomni-wf-run-${run?.status}`}>
+              <span
+                className={`yomni-wf-run-status yomni-wf-run-${run?.status}`}
+              >
                 {run
                   ? workflowStatus(run.status, locale)
                   : t("Run unavailable", "运行记录不可用")}
@@ -661,6 +668,16 @@ export default function WorkflowWorkbench({
                             label: t("Edit workflow", "编辑工作流"),
                             onSelect: () => open(item),
                           },
+                          ...(item.projectId &&
+                          item.projectId === data?.currentProjectId
+                            ? [
+                                {
+                                  label: t("MCP event trigger", "MCP 事件触发"),
+                                  disabled: busy,
+                                  onSelect: () => setEventWorkflow(item.id),
+                                },
+                              ]
+                            : []),
                           {
                             label: t("Delete workflow", "删除工作流"),
                             icon: Trash2,
@@ -700,6 +717,21 @@ export default function WorkflowWorkbench({
           />
         )}
       </ManagementWorkspace>
+      {eventWorkflow && (
+        <WorkflowEventDialog
+          key={eventWorkflow}
+          workflowId={eventWorkflow}
+          data={data}
+          locale={locale}
+          busy={busy}
+          close={() => setEventWorkflow(undefined)}
+          act={act}
+          openRun={(flowId) => {
+            setEventWorkflow(undefined);
+            setSelectedRun(flowId);
+          }}
+        />
+      )}
       <Dialog
         open={!!nameDialog}
         onOpenChange={(open) => {

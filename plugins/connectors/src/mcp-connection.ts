@@ -1,29 +1,57 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import {
+  StreamableHTTPClientTransport,
+  StreamableHTTPError,
+} from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
   StdioClientTransport,
   getDefaultEnvironment,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
+import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
+import type { JsonSchemaType } from "@modelcontextprotocol/sdk/validation";
 import { createHash } from "node:crypto";
+import { MCP_SKILLS_EXTENSION, McpSkills } from "./mcp-skills";
 import type {
   McpServerConfig,
   ToolContribution,
   ToolContext,
+  ToolDefinition,
 } from "@yomni/contracts";
+
+export interface McpToolDescriptor {
+  readonly name: string;
+  readonly definition: ToolDefinition;
+  readonly signature: string;
+}
 
 /** A transport owns its client, process, published definitions and in-flight RPCs. */
 export class McpConnection {
-  private readonly client = new Client({ name: "yomni", version: "1.0.0" });
+  private readonly client = new Client(
+    { name: "yomni", version: "1.0.0" },
+    {
+      capabilities: { extensions: { [MCP_SKILLS_EXTENSION]: {} } },
+    },
+  );
   private readonly transport:
     | StdioClientTransport
     | StreamableHTTPClientTransport
     | SSEClientTransport;
   private readonly controller = new AbortController();
+  private readonly outputSchemas = new AjvJsonSchemaValidator();
   private closing: Promise<void> | undefined;
   private contributions: readonly ToolContribution[] = [];
+  private descriptors: readonly McpToolDescriptor[] = [];
   readonly signal = this.controller.signal;
+  skillTransport() {
+    const capabilities = this.client.getServerCapabilities();
+    return capabilities?.resources &&
+      capabilities.extensions?.[MCP_SKILLS_EXTENSION]
+      ? new McpSkills(this.client, this.signal)
+      : undefined;
+  }
   constructor(
     readonly config: McpServerConfig,
     onClose: () => void,
@@ -88,7 +116,10 @@ export class McpConnection {
         }),
       ]);
       clearTimeout(timer);
+      if (!this.client.getServerCapabilities()?.tools && this.skillTransport())
+        return [];
       const tools: ToolContribution[] = [];
+      const descriptors: McpToolDescriptor[] = [];
       const names: string[] = [];
       const seen = new Set<string>();
       let cursor: string | undefined;
@@ -103,6 +134,11 @@ export class McpConnection {
           if (names.includes(tool.name))
             throw new Error("Duplicate MCP tool name");
           names.push(tool.name);
+          const validateOutput = tool.outputSchema
+            ? this.outputSchemas.getValidator(
+                tool.outputSchema as JsonSchemaType,
+              )
+            : undefined;
           tools.push({
             definition: {
               contextCategory: "mcp",
@@ -138,18 +174,64 @@ export class McpConnection {
                 throw new Error(
                   "Enable this connector for the current scope before calling it",
                 );
-              return this.client.callTool(
-                {
-                  name: tool.name,
-                  arguments: input as Record<string, unknown>,
-                },
-                undefined,
-                {
-                  signal: AbortSignal.any([this.signal, context.signal]),
-                  timeout: this.config.toolTimeoutMs ?? 60000,
-                },
-              );
+              if (tool.execution?.taskSupport === "required")
+                throw new Error("This MCP tool requires task-based execution");
+              let result;
+              try {
+                result = await this.client.request(
+                  {
+                    method: "tools/call",
+                    params: {
+                      name: tool.name,
+                      arguments: input as Record<string, unknown>,
+                    },
+                  },
+                  CallToolResultSchema,
+                  {
+                    signal: AbortSignal.any([this.signal, context.signal]),
+                    timeout: this.config.toolTimeoutMs ?? 60000,
+                  },
+                );
+              } catch (cause) {
+                if (this.signal.aborted || context.signal.aborted) throw cause;
+                throw new Error(
+                  "MCP_RESULT_UNAVAILABLE: No verifiable response was received. Check the server outcome before retrying.",
+                  { cause },
+                );
+              }
+              if (result.isError)
+                return { ...result, mcpOutcome: "server-error" };
+              if (
+                validateOutput &&
+                (!result.structuredContent ||
+                  !validateOutput(result.structuredContent).valid)
+              )
+                return {
+                  content: result.content,
+                  isError: true,
+                  mcpOutcome: "invalid-output",
+                  error:
+                    "The server response did not match the tool output schema. Check the result or the server before retrying.",
+                };
+              return result;
             },
+          });
+          descriptors.push({
+            name: tool.name,
+            definition: tools[tools.length - 1]!.definition,
+            signature: createHash("sha256")
+              .update(
+                JSON.stringify(tool, (_key, value) =>
+                  value && typeof value === "object" && !Array.isArray(value)
+                    ? Object.fromEntries(
+                        Object.entries(value).sort(([a], [b]) =>
+                          a < b ? -1 : a > b ? 1 : 0,
+                        ),
+                      )
+                    : value,
+                ),
+              )
+              .digest("hex"),
           });
         }
         cursor = page.nextCursor;
@@ -159,6 +241,7 @@ export class McpConnection {
       } while (cursor);
       remaining();
       this.contributions = tools;
+      this.descriptors = descriptors;
       return names;
     } catch (error) {
       await this.close();
@@ -171,9 +254,28 @@ export class McpConnection {
   tools() {
     return this.contributions;
   }
+  toolDescriptors() {
+    return this.descriptors;
+  }
+  async verify(signal: AbortSignal) {
+    await this.client.ping({
+      signal: AbortSignal.any([signal, this.signal]),
+      timeout: this.config.startupTimeoutMs ?? 15000,
+    });
+  }
+  isSessionExpired(error: unknown): boolean {
+    const cause = error instanceof Error ? (error.cause ?? error) : error;
+    return (
+      this.transport instanceof StreamableHTTPClientTransport &&
+      Boolean(this.transport.sessionId) &&
+      cause instanceof StreamableHTTPError &&
+      cause.code === 404
+    );
+  }
   close(): Promise<void> {
     this.controller.abort(new Error("MCP connection closed"));
     this.contributions = [];
+    this.descriptors = [];
     return (this.closing ??= this.client.close().catch(() => {}));
   }
 }

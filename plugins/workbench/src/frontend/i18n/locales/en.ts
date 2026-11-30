@@ -635,6 +635,11 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversations.rename": "Rename",
   "conversations.delete": "Delete",
   "conversations.forgetDerivedData":
+  "mcp.onDemand": "Starts on demand",
+  "mcp.testConnection": "Test connection",
+  "mcp.toolStatus.server-error": "The MCP server reported an error",
+  "mcp.toolStatus.invalid-output": "The MCP response did not match the published output schema",
+  "mcp.toolStatus.unavailable": "No MCP result was received. Check the server outcome before retrying.",
     "Also remove plugin data derived from these conversations, including project and global memories",
   "conversations.cleanupPendingNote":
     "Failed cleanup is retried. Disabled plugins process it after reactivation. Exported files are unaffected.",

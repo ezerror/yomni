@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import type { ModelSelection } from "@yomni/contracts";
 import type { RunExecutionTarget as ScheduledRunTarget } from "@yomni/contracts/run-execution";
 import type { WorkflowGraph } from "./graph";
+import type { WorkflowEvent } from "./event-inbox";
 
 export type NodeStatus =
   | "pending"
@@ -36,6 +37,7 @@ export interface NodeState {
 }
 export interface FlowRecord {
   id: string;
+  eventInput?: WorkflowEvent;
   projectId?: string;
   workspacePath?: string;
   workspaceResource?: string;

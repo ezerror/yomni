@@ -7,7 +7,11 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import { createRequire } from "node:module";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  SKILL_SOURCE_CONTRACT,
+  type SkillSourceCatalog,
+} from "@yomni/contracts/skills";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { __bindPluginModule } from "@yomni/plugin-sdk";
 import {
@@ -33,9 +37,10 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
 async function fixture(
-  options: { privateConfigs?: boolean; spawn?: boolean } = {},
+  options: { privateConfigs?: boolean; spawn?: boolean; root?: string } = {},
 ) {
-  const root = await mkdtemp(join(tmpdir(), "yomni-connectors-owner-"));
+  const root =
+    options.root ?? (await mkdtemp(join(tmpdir(), "yomni-connectors-owner-")));
   const enabled = new Set([
     "yomni.connectors",
     "yomni.agent-tools",
@@ -49,7 +54,7 @@ async function fixture(
   );
   cleanup.push(async () => {
     await runtime.close();
-    await rm(root, { recursive: true, force: true });
+    if (!options.root) await rm(root, { recursive: true, force: true });
   });
   runtime.add({
     manifest: parsePluginManifest({
@@ -169,6 +174,7 @@ async function fixture(
       declarations: {},
       permissions: [
         "yomni.connectors.read",
+        "yomni.storage.read",
         "yomni.agent-tools.read",
         "yomni.agent-tools.execute",
         "yomni.agent-tools.manage",
@@ -212,6 +218,7 @@ async function fixture(
           bindingMode: "dynamic",
         },
         tools: { ...TOOL_PROVIDER_CONTRACT, autoBind: true },
+        skillSource: { ...SKILL_SOURCE_CONTRACT, autoBind: true },
       },
     }),
     load: async () =>
@@ -252,7 +259,11 @@ async function fixture(
       args: [
         fileURLToPath(new URL("./fixtures/mcp-server.cjs", import.meta.url)),
       ],
-      env: { MCP_LOG: log, TEST_SECRET: "sensitive-key" },
+      env: {
+        MCP_LOG: log,
+        MCP_FIXTURE_CONTROL: join(root, "mcp-control"),
+        TEST_SECRET: "sensitive-key",
+      },
     });
   return {
     root,
@@ -261,12 +272,221 @@ async function fixture(
     context,
     client,
     tools,
+    skillSource: context.services!.skillSource!,
     create,
     log,
     browser,
     manager,
   };
 }
+it("discovers verified skills from a scoped tools-free MCP server and rejects a changed manifest", async () => {
+  const f = await fixture();
+  const uri = "skill://guide/SKILL.md";
+  const resourceUri = "skill://guide/references/note.txt";
+  const doc =
+    "---\nname: guide\ndescription: Project guide\n---\nVerified instructions";
+  const requests: string[] = [];
+  let attachment = "first";
+  let corrupt = false;
+  const file = (uri: string, value: string) => ({
+    uri,
+    size: Buffer.byteLength(value),
+    digest: "sha256:" + createHash("sha256").update(value).digest("hex"),
+  });
+  const server = createServer(async (req, res) => {
+    if (req.method !== "POST") {
+      res.writeHead(405).end();
+      return;
+    }
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const request = JSON.parse(body);
+    if (request.id === undefined) {
+      res.writeHead(202).end();
+      return;
+    }
+    requests.push(request.method);
+    const skill = {
+      uri,
+      frontmatter: { name: "guide", description: "Project guide" },
+      resources: [file(uri, doc), file(resourceUri, attachment)],
+    };
+    const result =
+      request.method === "initialize"
+        ? {
+            protocolVersion: "2025-11-25",
+            capabilities: {
+              resources: {},
+              extensions: { "io.modelcontextprotocol/skills": {} },
+            },
+            serverInfo: { name: "skill-server", version: "1" },
+          }
+        : request.method === "skills/list"
+          ? { skills: [] }
+          : request.method === "skills/get"
+            ? { skill }
+            : {
+                contents: [
+                  {
+                    uri: request.params.uri,
+                    text: corrupt
+                      ? "changed in transit"
+                      : request.params.uri === uri
+                        ? doc
+                        : attachment,
+                  },
+                ],
+              };
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  cleanup.push(async () => {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+  const { port } = server.address() as { port: number };
+  const id = await f.client.save({
+    name: "Skills fixture",
+    url: `http://127.0.0.1:${port}/mcp`,
+  });
+  const scope = { projectId: "project-a", sessionId: "session-a" };
+  await f.client.connect(id, scope);
+  expect(requests).not.toContain("tools/list");
+  expect(await f.skillSource.call("catalog", {}, scope)).toMatchObject({
+    skills: [],
+    supportsLookup: true,
+  });
+  const lookup = (scope: { projectId: string; sessionId: string }) =>
+    f.skillSource.call("lookup", { sourceId: id, uri }, scope) as Promise<{
+      revision: string;
+      metadata: SkillSourceCatalog["skills"][number];
+    } | null>;
+  expect(
+    await lookup({ projectId: "outside", sessionId: "outside" }),
+  ).toBeNull();
+  const entry = (await lookup(scope))!;
+  const request = {
+    id: entry.metadata.id,
+    revision: entry.revision,
+    contentVersion: entry.metadata.contentVersion,
+  };
+  expect(requests).not.toContain("resources/read");
+  expect(await f.skillSource.call("read", request, scope)).toBe(
+    "Verified instructions",
+  );
+  expect(
+    await f.skillSource.call(
+      "resource",
+      { ...request, path: "references/note.txt", offset: 0 },
+      scope,
+    ),
+  ).toMatchObject({ content: "first", nextOffset: null });
+  corrupt = true;
+  await expect(f.skillSource.call("read", request, scope)).rejects.toThrow(
+    "digest verification",
+  );
+  corrupt = false;
+  attachment = "second";
+  expect(await f.skillSource.call("validate", request, scope)).toBe(false);
+  expect((await lookup(scope))?.metadata.contentVersion).not.toBe(
+    request.contentVersion,
+  );
+  await f.client.disconnect(id, scope);
+  expect(await lookup(scope)).toBeNull();
+}, 12_000);
+async function stdioEvents(log: string) {
+  return (await readFile(log, "utf8"))
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { type: string; method?: string; pid?: number });
+}
+
+it("keeps a scoped stdio catalog across restart and shares the first startup", async () => {
+  const first = await fixture();
+  const id = await first.create();
+  await first.client.connect(id, { projectId: "project-a" });
+  await first.runtime.close();
+  const restarted = await fixture({ root: first.root });
+  expect(
+    (await restarted.client.list({ projectId: "project-a" }))[0],
+  ).toMatchObject({
+    onDemand: true,
+    tools: ["echo"],
+  });
+  expect(
+    (await catalog(restarted.tools, request("other"))).definitions,
+  ).toHaveLength(0);
+  expect(
+    (await stdioEvents(first.log)).filter((event) => event.type === "started"),
+  ).toHaveLength(1);
+  const [one, two] = await Promise.all([
+    pendingTool(restarted.manager, request(), { value: "one" }),
+    pendingTool(restarted.manager, request(), { value: "two" }),
+  ]);
+  await Promise.all([one.approve(), two.approve()]);
+  const [firstResult, secondResult] = await Promise.all([
+    one.result,
+    two.result,
+  ]);
+  expect(JSON.stringify(firstResult)).toContain("one");
+  expect(JSON.stringify(secondResult)).toContain("two");
+  expect(
+    (await stdioEvents(first.log)).filter((event) => event.type === "started"),
+  ).toHaveLength(2);
+  expect(
+    (await stdioEvents(first.log)).filter(
+      (event) => event.method === "tools/call",
+    ),
+  ).toHaveLength(2);
+}, 12_000);
+
+it("rejects stale cached tools after discovery and preserves scope during an explicit test", async () => {
+  const first = await fixture();
+  const id = await first.create();
+  const scope = { projectId: "project-a" };
+  await first.client.connect(id, scope);
+  await first.runtime.close();
+  await writeFile(join(first.root, "mcp-control"), "changed");
+  const restarted = await fixture({ root: first.root });
+  const stale = await pendingTool(restarted.manager);
+  await stale.approve();
+  const failure = await stale.result.catch((error: unknown) => String(error));
+  expect(JSON.stringify(failure)).toMatch(
+    /tool changed|tool no longer|no longer available/i,
+  );
+  expect(
+    (await stdioEvents(first.log)).some(
+      (event) => event.method === "tools/call",
+    ),
+  ).toBe(false);
+  await restarted.client.testConnection(id, scope);
+  expect((await restarted.client.list())[0]).toMatchObject({ enabled: false });
+  expect((await restarted.client.list(scope))[0]).toMatchObject({
+    enabled: true,
+    state: "connected",
+  });
+}, 12_000);
+it("closes a lazy stdio startup when its last approved caller cancels", async () => {
+  const first = await fixture();
+  const id = await first.create();
+  await first.client.connect(id, { projectId: "project-a" });
+  await first.runtime.close();
+  await writeFile(join(first.root, "mcp-control"), "slow");
+  const restarted = await fixture({ root: first.root });
+  const pending = await pendingTool(restarted.manager);
+  await pending.approve();
+  let pid: number | undefined;
+  await waitFor(async () => {
+    pid = (await stdioEvents(first.log)).filter((event) => event.type === "started")[1]?.pid;
+    return pid !== undefined;
+  });
+  pending.lifetime.abort();
+  await pending.result.catch(() => {});
+  await waitFor(() => !running(pid!));
+  expect((await stdioEvents(first.log)).filter((event) => event.method === "tools/call")).toHaveLength(0);
+}, 12_000);
 function request(
   projectId = "project-a",
   sessionId = "session-a",
@@ -329,10 +549,13 @@ function running(pid: number) {
     return false;
   }
 }
-async function httpFixture() {
+async function httpFixture({ sessionful = false } = {}) {
   let base = "";
+  let sessionId: string | undefined;
+  let sessionCount = 0;
   const authorizations: string[] = [];
   const grants: URLSearchParams[] = [];
+  const requests: { method: string; sessionId?: string }[] = [];
   const server = createServer(async (req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.url?.startsWith("/.well-known/oauth-authorization-server"))
@@ -366,6 +589,19 @@ async function httpFixture() {
     for await (const chunk of req) body += chunk;
     const input = JSON.parse(body);
     if (input.id === undefined) return res.writeHead(202).end();
+    if (sessionful) {
+      const received = req.headers["mcp-session-id"] as string | undefined;
+      requests.push({
+        method: input.method,
+        ...(received ? { sessionId: received } : {}),
+      });
+      if (input.method === "initialize") {
+        sessionId = `session-${++sessionCount}`;
+        res.setHeader("mcp-session-id", sessionId);
+      } else if (!sessionId || received !== sessionId) {
+        return res.writeHead(404).end("{}");
+      }
+    }
     const result =
       input.method === "initialize"
         ? {
@@ -385,7 +621,15 @@ async function httpFixture() {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
-  return { base, grants, authorizations };
+  return {
+    base,
+    grants,
+    authorizations,
+    requests,
+    expire: () => {
+      sessionId = undefined;
+    },
+  };
 }
 describe("connectors owner through ordinary declared services", () => {
   it("owns scoped installation plans without returning secrets and deduplicates confirmed imports", async () => {
@@ -518,14 +762,15 @@ describe("connectors owner through ordinary declared services", () => {
     const id = await f.create();
     await f.client.connect(id);
     await f.runtime.close();
-    await f.runtime.reconcile(f.enabled, {});
-    await waitFor(
-      async () =>
-        (await readFile(f.log, "utf8"))
-          .split("\n")
-          .filter((line) => line.includes('"started"')).length === 2,
-    );
-    await f.runtime.close();
+    const restarted = await fixture({ root: f.root });
+    expect((await restarted.client.list())[0]).toMatchObject({
+      onDemand: true,
+    });
+    expect(
+      (await stdioEvents(f.log)).filter((event) => event.type === "started"),
+    ).toHaveLength(1);
+    await restarted.client.testConnection(id);
+    await restarted.runtime.close();
     const path = join(f.root, "yomni.connectors", "connectors.json"),
       state = JSON.parse(await readFile(path, "utf8"));
     const row = state.records.find((row: { id: string }) => row.id === id);
@@ -536,16 +781,18 @@ describe("connectors owner through ordinary declared services", () => {
     row.sealed =
       "sealed:" + Buffer.from(JSON.stringify(payload)).toString("base64");
     await writeFile(path, JSON.stringify(state));
-    await f.runtime.reconcile(f.enabled, {});
+    const changed = await fixture({ root: f.root });
     expect(
       (await readFile(f.log, "utf8"))
         .split("\n")
         .filter((line) => line.includes('"started"')),
     ).toHaveLength(2);
     expect(
-      f.runtime.list().find((row) => row.manifest.id === "yomni.connectors")
-        ?.state,
+      changed.runtime
+        .list()
+        .find((row) => row.manifest.id === "yomni.connectors")?.state,
     ).toBe("active");
+    expect((await changed.client.list())[0]?.onDemand).toBeUndefined();
   });
   it("validates an entire import before persisting or opening any server", async () => {
     const f = await fixture();
@@ -589,7 +836,10 @@ describe("connectors owner through ordinary declared services", () => {
       "sensitive-key",
     );
     expect(
-      await readFile(join(f.root, "yomni.connectors", "connectors.json"), "utf8"),
+      await readFile(
+        join(f.root, "yomni.connectors", "connectors.json"),
+        "utf8",
+      ),
     ).not.toContain("sensitive-key");
     const lifetime = new AbortController();
     const snapshot = await f.client.snapshot(
@@ -630,6 +880,36 @@ describe("connectors owner through ordinary declared services", () => {
     expect((await readFile(f.log, "utf8")).split('"tools/call"')).toHaveLength(
       before,
     );
+  });
+  it("reconnects an expired HTTP session without replaying the failed tool call", async () => {
+    const f = await fixture();
+    const http = await httpFixture({ sessionful: true });
+    const id = await f.client.save({
+      name: "Recoverable HTTP fixture",
+      transport: "http",
+      url: http.base + "/mcp",
+    });
+    const scope = { projectId: "project-a" };
+    await f.client.connect(id, scope);
+    http.expire();
+    const expired = await pendingTool(f.manager);
+    await expired.approve();
+    expect(await expired.result).not.toContain("HTTP result");
+    await vi.waitFor(async () => {
+      expect(
+        http.requests.filter(({ method }) => method === "initialize"),
+      ).toHaveLength(2);
+      expect((await catalog(f.tools)).definitions).toHaveLength(1);
+    });
+    const subsequent = await pendingTool(f.manager);
+    await subsequent.approve();
+    expect(await subsequent.result).toContain("HTTP result");
+    expect(
+      http.requests.filter(({ method }) => method === "tools/call"),
+    ).toEqual([
+      { method: "tools/call", sessionId: "session-1" },
+      { method: "tools/call", sessionId: "session-2" },
+    ]);
   });
   it("cancels only a disabled scope while another scope's approval remains usable", async () => {
     const f = await fixture(),

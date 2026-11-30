@@ -43,7 +43,7 @@ export function ConnectorDetail({
   onCreated(id: string): void;
 }) {
   const services = useApplicationServices();
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const entry = definition
     ? localizeMetadata(definition, i18n.language)
@@ -430,11 +430,17 @@ export function ConnectorDetail({
                   disabled={busy || unavailable}
                   onClick={() =>
                     void perform(() =>
-                      services.connectors.connect(instance.id, scope),
+                      instance.enabled
+                        ? services.connectors.testConnection(instance.id, scope)
+                        : services.connectors.connect(instance.id, scope),
                     )
                   }
                 >
-                  {zh ? "连接并检查工具" : "Connect and discover tools"}
+                  {instance.enabled
+                    ? t("mcp.testConnection")
+                    : zh
+                      ? "连接并检查工具"
+                      : "Connect and discover tools"}
                 </Button>
               )}
               {instance.authState === "signed-in" && (

@@ -72,6 +72,7 @@ export interface ConnectorInstance {
     | "error"
     | "unavailable";
   readonly authState?: "signed-in" | "signed-out" | "authorizing";
+  readonly onDemand?: true;
   readonly tools: readonly string[];
   readonly configuredFields: readonly string[];
   readonly fieldValues: Readonly<Record<string, string>>;
@@ -99,6 +100,7 @@ export interface ConnectorsApi {
   create(input: ConnectorCreateInput): Promise<string>;
   update(input: ConnectorUpdateInput): Promise<void>;
   connect(id: string, scope?: ConfigurationScope): Promise<void>;
+  testConnection?(id: string, scope?: ConfigurationScope): Promise<void>;
   disconnect(id: string, scope?: ConfigurationScope): Promise<void>;
   setEnabled(
     id: string,

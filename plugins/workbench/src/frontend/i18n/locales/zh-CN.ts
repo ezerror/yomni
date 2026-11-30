@@ -589,6 +589,11 @@ export const zhCN = {
   "conversations.delete": "删除",
   "conversations.forgetDerivedData":
     "同时清理这些会话在插件中保存的数据（包括项目及全局记忆）",
+  "mcp.onDemand": "按需启动",
+  "mcp.testConnection": "测试连接",
+  "mcp.toolStatus.server-error": "MCP 服务返回错误",
+  "mcp.toolStatus.invalid-output": "MCP 响应不符合服务声明的输出格式",
+  "mcp.toolStatus.unavailable": "未收到 MCP 结果。重试前请先确认服务端的执行结果。",
   "conversations.cleanupPendingNote":
     "清理失败会自动重试；停用的插件会在重新启用后处理。已导出的文件不受影响。",
   "conversations.archive": "归档",

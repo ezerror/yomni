@@ -4,6 +4,7 @@ import type { McpServerConfig, ConnectorSource } from "@yomni/contracts";
 import { randomUUID } from "node:crypto";
 import type { SecretCodec } from "./secret-codec";
 import { readJson, writeJson } from "./atomic-json";
+import type { McpToolDescriptor } from "./mcp-connection";
 
 const rowSchema = z
   .object({
@@ -23,6 +24,7 @@ const rowSchema = z
     ]),
     sealed: z.string().min(1),
     approvedConfiguration: z.string().nullable(),
+    toolCache: z.string().optional(),
   })
   .strict();
 const settingsSchema = z
@@ -82,6 +84,40 @@ export class ConnectorStore {
       .parse(
         JSON.parse(await this.codec.decrypt(row.sealed)),
       ) as ConnectorPayload;
+  }
+  async cachedTools(row: ConnectorRecord, configuration: string) {
+    if (!row.toolCache || row.approvedConfiguration !== configuration) return;
+    try {
+      const value = JSON.parse(await this.codec.decrypt(row.toolCache)) as {
+        configuration?: string;
+        tools?: McpToolDescriptor[];
+      };
+      if (value.configuration === configuration && Array.isArray(value.tools))
+        return value.tools;
+    } catch {
+      // An invalid cache only requires normal live discovery.
+    }
+  }
+  async cacheTools(
+    id: string,
+    configuration: string,
+    tools: readonly McpToolDescriptor[],
+  ) {
+    const sealed = await this.codec.encrypt(
+      JSON.stringify({ configuration, tools }),
+    );
+    if (this.get(id)?.toolCache === sealed) return;
+    await this.mutate((state) => {
+      const row = state.records.find((entry) => entry.id === id);
+      if (row?.approvedConfiguration === configuration) row.toolCache = sealed;
+    });
+  }
+  clearToolCache(id: string) {
+    if (!this.get(id)?.toolCache) return Promise.resolve();
+    return this.mutate((state) => {
+      const row = state.records.find((entry) => entry.id === id);
+      if (row) delete row.toolCache;
+    });
   }
   private mutate(
     operation: (state: State) => Promise<void> | void,
@@ -146,13 +182,21 @@ export class ConnectorStore {
     });
   }
   setting(id: string, scope: ConfigurationScope, defaultValue = false) {
-    const global = this.state.settings.find(
+    return this.settingIn(this.state.settings, id, scope, defaultValue);
+  }
+  private settingIn(
+    settings: State["settings"],
+    id: string,
+    scope: ConfigurationScope,
+    defaultValue = false,
+  ) {
+    const global = settings.find(
       (row) => row.id === id && row.projectId === null && !row.sessionId,
     );
     const project =
       scope.projectId === null
         ? undefined
-        : this.state.settings.find(
+        : settings.find(
             (row) =>
               row.id === id &&
               row.projectId === scope.projectId &&
@@ -160,7 +204,7 @@ export class ConnectorStore {
           );
     const session = !scope.sessionId
       ? undefined
-      : this.state.settings.find(
+      : settings.find(
           (row) =>
             row.id === id &&
             row.projectId === scope.projectId &&
@@ -180,9 +224,12 @@ export class ConnectorStore {
     };
   }
   scopes(): ConfigurationScope[] {
+    return this.scopesIn(this.state.settings);
+  }
+  private scopesIn(settings: State["settings"]): ConfigurationScope[] {
     return [
       { projectId: null },
-      ...this.state.settings
+      ...settings
         .filter((row) => row.projectId !== null || row.sessionId)
         .map(({ projectId, sessionId }) => ({
           projectId,
@@ -190,17 +237,34 @@ export class ConnectorStore {
         })),
     ];
   }
+  private changedSettings(
+    settings: State["settings"],
+    id: string,
+    enabled: boolean | null,
+    scope: ConfigurationScope,
+  ): State["settings"] {
+    const next = settings.filter(
+      (row) =>
+        row.id !== id ||
+        row.projectId !== scope.projectId ||
+        row.sessionId !== scope.sessionId,
+    );
+    if (enabled !== null) next.push({ id, enabled, ...scope });
+    return next;
+  }
+  keepsEnabledScope(
+    id: string,
+    enabled: boolean | null,
+    scope: ConfigurationScope,
+  ) {
+    const next = this.changedSettings(this.state.settings, id, enabled, scope);
+    return this.scopesIn(next).some(
+      (item) => this.settingIn(next, id, item).enabled,
+    );
+  }
   setEnabled(id: string, enabled: boolean | null, scope: ConfigurationScope) {
     return this.mutate((state) => {
-      state.settings = state.settings.filter(
-        (row) =>
-          !(
-            row.id === id &&
-            row.projectId === scope.projectId &&
-            row.sessionId === scope.sessionId
-          ),
-      );
-      if (enabled !== null) state.settings.push({ id, enabled, ...scope });
+      state.settings = this.changedSettings(state.settings, id, enabled, scope);
     });
   }
   flush() {

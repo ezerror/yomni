@@ -104,3 +104,14 @@
     display: none;
   }
 }
+.yomni-wf-event-dialog {
+  display: grid;
+  gap: 10px;
+}
+
+.yomni-wf-event-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}

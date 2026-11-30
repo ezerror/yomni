@@ -36,10 +36,19 @@
       "apiVersion": 1,
       "transport": "reference"
     },
+    "yomni.connectors.skills": {
+      "contract": "yomni.skills.source",
+      "apiVersion": 1
+    },
     "yomni.connectors.configuration-read": {
       "contract": "yomni.connectors.configuration.read",
       "apiVersion": 1,
       "transport": "clone"
+    },
+    "yomni.connectors.events": {
+      "contract": "yomni.connectors.events",
+      "apiVersion": 1,
+      "transport": "reference"
     }
   },
   "consumes": {
@@ -167,6 +176,42 @@
         }
       ],
       "access": [
+        {
+          "id": "yomni.connectors.events.sources",
+          "title": "List event connectors",
+          "description": "Find approved HTTP connectors enabled in the current project",
+          "group": { "id": "yomni.connectors", "title": "Connectors" },
+          "effect": "read",
+          "scope": "project",
+          "target": { "kind": "service-method", "contract": "yomni.connectors.events", "operation": "sources" }
+        },
+        {
+          "id": "yomni.connectors.events.list",
+          "title": "Discover event types",
+          "description": "Read event types advertised by an enabled connector",
+          "group": { "id": "yomni.connectors", "title": "Connectors" },
+          "effect": "read",
+          "scope": "project",
+          "target": { "kind": "service-method", "contract": "yomni.connectors.events", "operation": "list" }
+        },
+        {
+          "id": "yomni.connectors.events.validate",
+          "title": "Validate an event subscription",
+          "description": "Check selected connector event type and filter values",
+          "group": { "id": "yomni.connectors", "title": "Connectors" },
+          "effect": "read",
+          "scope": "project",
+          "target": { "kind": "service-method", "contract": "yomni.connectors.events", "operation": "validate" }
+        },
+        {
+          "id": "yomni.connectors.events.stream",
+          "title": "Subscribe to connector events",
+          "description": "Read named push events from an enabled connector in the current project",
+          "group": { "id": "yomni.connectors", "title": "Connectors" },
+          "effect": "read",
+          "scope": "project",
+          "target": { "kind": "service-method", "contract": "yomni.connectors.events", "operation": "stream" }
+        },
         {
           "id": "yomni.connectors.read",
           "title": "Read connectors",
@@ -422,6 +467,195 @@
             "zh": {
               "title": "更改连接器作用域开关",
               "description": "更改连接器作用域开关"
+            }
+          },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.connectors.skills.catalog",
+          "title": "List MCP skills",
+          "description": "List MCP skills",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "catalog"
+          },
+          "locales": {
+            "zh": {
+              "title": "列出 MCP 技能",
+              "description": "列出 MCP 技能"
+            }
+          },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.connectors.skills.lookup",
+          "title": "Find an MCP skill by URI",
+          "description": "Find an MCP skill by URI",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "lookup"
+          },
+          "locales": {
+            "zh": {
+              "title": "按 URI 查找 MCP 技能",
+              "description": "按 URI 查找 MCP 技能"
+            }
+          },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.connectors.skills.validate",
+          "title": "Check an MCP skill version",
+          "description": "Check an MCP skill version",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "validate"
+          },
+          "locales": {
+            "zh": {
+              "title": "检查 MCP 技能版本",
+              "description": "检查 MCP 技能版本"
+            }
+          },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.connectors.skills.read",
+          "title": "Read verified MCP skill instructions",
+          "description": "Read verified MCP skill instructions",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "read"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取已校验的 MCP 技能正文",
+              "description": "读取已校验的 MCP 技能正文"
+            }
+          },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.connectors.skills.resources",
+          "title": "List verified MCP skill resources",
+          "description": "List verified MCP skill resources",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "resources"
+          },
+          "locales": {
+            "zh": {
+              "title": "列出已校验的 MCP 技能资源",
+              "description": "列出已校验的 MCP 技能资源"
+            }
+          },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.connectors.skills.resource",
+          "title": "Read a verified MCP skill resource",
+          "description": "Read a verified MCP skill resource",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.source",
+            "operation": "resource"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取已校验的 MCP 技能资源",
+              "description": "读取已校验的 MCP 技能资源"
+            }
+          },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.connectors.operations.test-connection",
+          "title": "Test a connector connection",
+          "description": "Open or verify an authorized connector connection",
+          "scope": "global",
+          "effect": "write",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.connectors.operations",
+            "operation": "testConnection"
+          },
+          "locales": {
+            "zh": {
+              "title": "测试连接器连接",
+              "description": "建立或验证已授权的连接器连接"
             }
           },
           "group": {

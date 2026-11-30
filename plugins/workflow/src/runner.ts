@@ -264,6 +264,16 @@ export class WorkflowRunner {
     if (node.kind === "trigger") {
       flow.nodes[node.id] = {
         status: "completed",
+        ...(flow.eventInput
+          ? {
+              handoff: JSON.stringify({
+                eventId: flow.eventInput.eventId,
+                name: flow.eventInput.name,
+                timestamp: flow.eventInput.timestamp,
+                data: flow.eventInput.data,
+              }),
+            }
+          : {}),
         finishedAt: new Date().toISOString(),
       };
       await this.persist(flow);
@@ -506,7 +516,9 @@ export class WorkflowRunner {
             backgroundSignal.removeEventListener("abort", stop);
             signal.removeEventListener("abort", stop);
             await command
-              .execute("yomni.process.release", { processId: started.processId })
+              .execute("yomni.process.release", {
+                processId: started.processId,
+              })
               .catch(() => {});
           }
         },

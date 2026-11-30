@@ -22,8 +22,13 @@ import { builtinConnectors } from "./connector-catalog";
 import { ConnectorStore, type ConnectorRecord } from "./store";
 import { secretCodec } from "./secret-codec";
 import { McpOAuth } from "./mcp-oauth";
-import { McpConnection } from "./mcp-connection";
+import { McpConnection, type McpToolDescriptor } from "./mcp-connection";
 import { parseMcpSource, validateMcpConfig } from "./mcp-config";
+import type { McpSkills } from "./mcp-skills";
+import { McpEventsHttp } from "./mcp-events";
+import { auth, extractWWWAuthenticateParams } from "@modelcontextprotocol/sdk/client/auth.js";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
+import type { JsonSchemaType } from "@modelcontextprotocol/sdk/validation";
 
 const globalScope: ConfigurationScope = { projectId: null };
 const hash = (input: unknown) =>
@@ -40,16 +45,23 @@ const hash = (input: unknown) =>
       ),
     )
     .digest("hex");
+const toolSignatures = (tools: readonly McpToolDescriptor[]) =>
+  hash(tools.map(({ signature }) => signature).sort());
 interface Connection {
   readonly client: McpConnection;
   readonly config: McpServerConfig;
   names: readonly string[];
-  epoch: number;
+  epoch: number | string;
 }
 interface ActiveCall {
   id: string;
   scope: ConfigurationScope;
   controller: AbortController;
+}
+interface StdioStartup {
+  readonly controller: AbortController;
+  readonly work: Promise<void>;
+  waiters: number;
 }
 interface Snapshot {
   scope: ConfigurationScope;
@@ -64,9 +76,16 @@ export class ConnectorsOwner {
   private readonly store: ConnectorStore;
   private readonly oauth: McpOAuth;
   private readonly connections = new Map<string, Connection>();
+  private readonly eventOnly = new Map<string, string>();
+  private readonly cached = new Map<string, readonly McpToolDescriptor[]>();
+  private readonly startups = new Map<string, StdioStartup>();
   private readonly pending = new Map<
     string,
-    { controller: AbortController; scope?: ConfigurationScope }
+    {
+      controller: AbortController;
+      scope?: ConfigurationScope;
+      recovering?: true;
+    }
   >();
   private readonly errors = new Map<string, string>();
   private readonly active = new Set<ActiveCall>();
@@ -311,6 +330,10 @@ export class ConnectorsOwner {
           : undefined;
         const setting = this.store.setting(row.id, scope);
         const connection = this.connections.get(row.id);
+        const cached =
+          setting.enabled && !this.errors.has(row.id)
+            ? this.cached.get(row.id)
+            : undefined;
         let values: Record<string, string> = {};
         let readable = true;
         try {
@@ -338,13 +361,16 @@ export class ConnectorsOwner {
             ? ("unavailable" as const)
             : !readable || this.errors.has(row.id)
               ? ("error" as const)
-              : connection
+              : connection || this.eventOnly.has(row.id)
                 ? ("connected" as const)
                 : this.pending.has(row.id)
                   ? ("connecting" as const)
                   : ("disconnected" as const),
           ...(authState ? { authState } : {}),
-          tools: connection?.names ?? [],
+          ...(cached && !connection && !this.pending.has(row.id)
+            ? { onDemand: true as const }
+            : {}),
+          tools: connection?.names ?? cached?.map((tool) => tool.name) ?? [],
           configuredFields: Object.keys(values),
           fieldValues: Object.fromEntries(
             (definition?.fields ?? [])
@@ -390,16 +416,17 @@ export class ConnectorsOwner {
               ? { projectOverride: row.projectOverride }
               : {}),
             ...(row.authState ? { authState: row.authState } : {}),
+            ...(row.onDemand ? { onDemand: true as const } : {}),
             state: row.state === "unavailable" ? ("error" as const) : row.state,
             tools: row.tools,
             toolProvider: {
               owner: this.host.pluginId,
               service: this.host.pluginId + ".tools",
-              toolIds:
-                this.connections
-                  .get(row.id)
-                  ?.client.tools()
-                  .map((tool) => tool.definition.id) ?? [],
+              toolIds: (
+                this.connections.get(row.id)?.client.toolDescriptors() ??
+                (row.onDemand ? this.cached.get(row.id) : undefined) ??
+                []
+              ).map((tool) => tool.definition.id),
             },
           };
         }),
@@ -837,7 +864,9 @@ export class ConnectorsOwner {
     config: McpServerConfig,
   ) {
     const permission =
-      config.transport === "stdio" ? "yomni.process.spawn" : "yomni.network.fetch";
+      config.transport === "stdio"
+        ? "yomni.process.spawn"
+        : "yomni.network.fetch";
     this.requirePermission(context, permission);
   }
   private requirePermission(context: ServiceCallContext, permission: string) {
@@ -919,6 +948,10 @@ export class ConnectorsOwner {
     });
   }
   private abort(id: string) {
+    this.cached.delete(id);
+    this.startups
+      .get(id)
+      ?.controller.abort(new Error("Connector configuration changed"));
     this.pending
       .get(id)
       ?.controller.abort(new Error("Connector configuration changed"));
@@ -939,12 +972,16 @@ export class ConnectorsOwner {
     this.record(id);
     if (enabled !== true) {
       const pending = this.pending.get(id);
-      if (
-        !pending?.scope ||
-        (pending.scope.projectId === scope.projectId &&
-          (!scope.sessionId || pending.scope.sessionId === scope.sessionId))
-      )
-        pending?.controller.abort(new Error("Connector scope was disabled"));
+      if (pending) {
+        const affectsConnection = pending.recovering
+          ? !this.store.keepsEnabledScope(id, enabled, scope)
+          : !pending.scope ||
+            (pending.scope.projectId === scope.projectId &&
+              (!scope.sessionId ||
+                pending.scope.sessionId === scope.sessionId));
+        if (affectsConnection)
+          pending.controller.abort(new Error("Connector scope was disabled"));
+      }
       for (const call of this.active)
         if (
           call.id === id &&
@@ -984,10 +1021,36 @@ export class ConnectorsOwner {
       await this.refreshNow();
     });
   }
+  async testConnection(
+    id: string,
+    scope: ConfigurationScope,
+    context: ServiceCallContext,
+  ) {
+    return this.serialize(async () => {
+      context.signal.throwIfAborted();
+      const row = this.record(id);
+      if (!this.store.setting(id, scope).enabled)
+        throw new Error("Enable the connector in this scope before testing");
+      const config = await this.config(row);
+      this.requireExecution(context, config);
+      if (row.approvedConfiguration !== hash(config))
+        throw new Error(
+          "Connect again to authorize the changed server configuration",
+        );
+      const live = this.connections.get(id);
+      if (live && hash(live.config) === hash(config)) {
+        await live.client.verify(context.signal);
+        return;
+      }
+      if (live) await this.stop(id);
+      await this.ensure(row, context.signal, scope);
+    });
+  }
   private async ensure(
     row: ConnectorRecord,
     signal: AbortSignal,
     scope?: ConfigurationScope,
+    recovering?: true,
   ) {
     const config = await this.config(row);
     signal.throwIfAborted();
@@ -1003,28 +1066,35 @@ export class ConnectorsOwner {
       )
     )
       throw new Error("Authorize the connector provider before connecting");
-    if (this.connections.has(row.id)) return;
+    if (this.connections.has(row.id) || this.eventOnly.get(row.id) === hash(config)) return;
     const controller = new AbortController();
-    this.pending.set(row.id, { controller, ...(scope ? { scope } : {}) });
+    this.pending.set(row.id, {
+      controller,
+      ...(scope ? { scope } : {}),
+      ...(recovering ? { recovering } : {}),
+    });
     const combined = AbortSignal.any([
       signal,
       controller.signal,
       this.host.signal,
     ]);
-    const provider = config.oauth
-      ? await this.oauth.provider(config)
-      : undefined;
-    const client = new McpConnection(
-      config,
-      () => {
-        if (this.connections.get(row.id)?.client === client) {
-          this.connections.delete(row.id);
-          this.notify();
-        }
-      },
-      provider,
-    );
+    let client: McpConnection | undefined;
     try {
+      const provider = config.oauth
+        ? await this.oauth.provider(config)
+        : undefined;
+      combined.throwIfAborted();
+      const candidate = new McpConnection(
+        config,
+        () => {
+          if (this.connections.get(row.id)?.client === candidate) {
+            this.connections.delete(row.id);
+            this.notify();
+          }
+        },
+        provider,
+      );
+      client = candidate;
       const names = await client.open(
         combined,
         (context) =>
@@ -1035,21 +1105,50 @@ export class ConnectorsOwner {
           }).enabled,
       );
       combined.throwIfAborted();
+      const cached = this.cached.get(row.id);
+      const epoch =
+        cached &&
+        toolSignatures(cached) === toolSignatures(client.toolDescriptors())
+          ? toolSignatures(cached)
+          : ++this.revision;
+      if (config.transport === "stdio") {
+        await (
+          client.skillTransport()
+            ? this.store.clearToolCache(row.id)
+            : this.store.cacheTools(
+                row.id,
+                hash(config),
+                client.toolDescriptors(),
+              )
+        ).catch(() => {});
+        combined.throwIfAborted();
+      }
       this.connections.set(row.id, {
         client,
         config,
         names,
-        epoch: ++this.revision,
+        epoch,
       });
+      this.cached.delete(row.id);
       this.errors.delete(row.id);
       this.notify();
     } catch (error) {
-      await client.close();
-      if (!combined.aborted)
+      await client?.close();
+      if (!combined.aborted && config.transport === "http" &&
+          await this.eventClient(config).discover(combined).catch(() => false)) {
+        this.eventOnly.set(row.id, hash(config));
+        this.errors.delete(row.id);
+        this.notify();
+        return;
+      }
+      if (!combined.aborted) {
+        this.cached.delete(row.id);
         this.errors.set(
           row.id,
           "Connection failed. Check the server settings and connect again.",
         );
+        this.notify();
+      }
       if (combined.aborted) throw error;
       throw Object.assign(
         new Error(
@@ -1067,13 +1166,33 @@ export class ConnectorsOwner {
     this.abort(id);
     const connection = this.connections.get(id);
     this.connections.delete(id);
+    this.eventOnly.delete(id);
     await connection?.client.close();
     this.notify();
+  }
+  private recoverSession(id: string, failed: Connection): void {
+    if (this.closed || this.connections.get(id) !== failed) return;
+    // Retire this client before scheduling the handshake. Other calls on the
+    // same session can fail too, but only the first retires it.
+    this.connections.delete(id);
+    const closed = failed.client.close();
+    this.notify();
+    void this.serialize(async () => {
+      await closed;
+      const row = this.store.get(id);
+      if (!row || !this.wanted(row) || this.connections.has(id)) return;
+      try {
+        await this.ensure(row, this.host.signal, undefined, true);
+      } finally {
+        this.notify();
+      }
+    }).catch(() => {});
   }
   refresh() {
     return this.serialize(() => this.refreshNow());
   }
   private async refreshNow() {
+    const nextCache = new Map<string, readonly McpToolDescriptor[]>();
     for (const [id, connection] of this.connections) {
       const row = this.store.get(id);
       let current: McpServerConfig | undefined;
@@ -1083,13 +1202,35 @@ export class ConnectorsOwner {
       if (!current || hash(current) !== hash(connection.config))
         await this.stop(id);
     }
+    for (const [id, configuration] of this.eventOnly) {
+      const row = this.store.get(id);
+      if (!row || !this.wanted(row) || !this.available(row) ||
+          (await this.config(row).then(hash).catch(() => undefined)) !== configuration)
+        await this.stop(id);
+    }
     for (const row of this.store.list())
       if (
         this.wanted(row) &&
         !this.connections.has(row.id) &&
+        !this.eventOnly.has(row.id) &&
         !this.errors.has(row.id)
-      )
-        await this.ensure(row, this.host.signal).catch(() => {});
+      ) {
+        try {
+          const config = await this.config(row);
+          const cached =
+            config.transport === "stdio" &&
+            this.host.grantedPermissions.has("yomni.process.spawn")
+              ? await this.store.cachedTools(row, hash(config))
+              : undefined;
+          if (cached) {
+            nextCache.set(row.id, cached);
+            continue;
+          }
+          await this.ensure(row, this.host.signal);
+        } catch {}
+      }
+    this.cached.clear();
+    for (const [id, tools] of nextCache) this.cached.set(id, tools);
     for (const snapshot of this.snapshots) {
       let revision: string | undefined;
       try {
@@ -1103,22 +1244,282 @@ export class ConnectorsOwner {
     this.notify();
   }
   toolSnapshot(scope: ConfigurationScope) {
-    const selected = [...this.connections].filter(
-      ([id]) => this.store.setting(id, scope).enabled,
-    );
+    const selected = this.tools(scope);
+    const epochs = this.store
+      .list()
+      .filter((row) => this.store.setting(row.id, scope).enabled)
+      .flatMap(({ id }) => {
+        const live = this.connections.get(id);
+        if (live) return [[id, live.epoch]];
+        const cached = this.cachedAvailable(id, scope) && this.cached.get(id);
+        return cached ? [[id, toolSignatures(cached)]] : [];
+      })
+      .sort(([a], [b]) => String(a).localeCompare(String(b)));
     return {
-      revision: hash(
-        selected.map(([id, connection]) => [
-          id,
-          connection.epoch,
-          connection.client.tools().map((tool) => tool.definition),
-        ]),
-      ),
-      tools: this.tools(scope),
+      revision: hash(epochs),
+      tools: selected,
     };
   }
-  tools(scope: ConfigurationScope): readonly ToolContribution[] {
+  private async startCached(id: string, signal: AbortSignal) {
+    signal.throwIfAborted();
+    if (this.connections.has(id)) return;
+    let startup = this.startups.get(id);
+    if (!startup || startup.controller.signal.aborted) {
+      const controller = new AbortController();
+      const work = this.serialize(async () => {
+        controller.signal.throwIfAborted();
+        if (this.connections.has(id)) return;
+        const row = this.record(id);
+        if (!this.wanted(row) || !this.cached.has(id))
+          throw new Error(
+            "Enable and test this connector before running its tools",
+          );
+        try {
+          await this.ensure(row, controller.signal, undefined, true);
+        } catch (error) {
+          if (!controller.signal.aborted) this.cached.delete(id);
+          this.notify();
+          throw error;
+        }
+      });
+      startup = { controller, work, waiters: 0 };
+      const current = startup;
+      this.startups.set(id, current);
+      void work
+        .finally(() => {
+          if (this.startups.get(id) === current) this.startups.delete(id);
+        })
+        .catch(() => {});
+    }
+    const { controller, work } = startup;
+    startup.waiters++;
+    let abort: () => void = () => {};
+    try {
+      await Promise.race([
+        work,
+        new Promise<never>((_, reject) => {
+          abort = () => reject(signal.reason);
+          signal.addEventListener("abort", abort, { once: true });
+        }),
+      ]);
+      signal.throwIfAborted();
+    } finally {
+      signal.removeEventListener("abort", abort);
+      if (--startup.waiters === 0 && !this.connections.has(id))
+        controller.abort();
+    }
+  }
+  private cachedAvailable(id: string, scope: ConfigurationScope) {
+    const row = this.store.get(id);
+    return (
+      !!row &&
+      this.available(row) &&
+      this.host.grantedPermissions.has("yomni.process.spawn") &&
+      this.store.setting(id, scope).enabled
+    );
+  }
+  skillServers(scope: ConfigurationScope) {
     return [...this.connections]
+      .filter(
+        ([id, connection]) =>
+          this.store.setting(id, scope).enabled &&
+          !connection.client.signal.aborted &&
+          connection.client.skillTransport(),
+      )
+      .map(([id, connection]) => ({ id, name: connection.config.name }));
+  }
+  async withSkills<T>(
+    id: string,
+    scope: ConfigurationScope,
+    lifetime: AbortSignal,
+    action: (
+      transport: McpSkills,
+      identity: string,
+      signal: AbortSignal,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const connection = this.connections.get(id);
+    const transport = connection?.client.skillTransport();
+    if (!connection || !transport)
+      throw new Error("Connect the MCP skill source before using it");
+    const controller = new AbortController();
+    const call = { id, scope, controller };
+    this.active.add(call);
+    const signal = AbortSignal.any([
+      lifetime,
+      controller.signal,
+      this.host.signal,
+      connection.client.signal,
+    ]);
+    const identity = async () => {
+      signal.throwIfAborted();
+      const row = this.record(id);
+      if (
+        !this.store.setting(id, scope).enabled ||
+        this.connections.get(id) !== connection
+      )
+        throw new Error(
+          "MCP skill source is no longer available in this scope",
+        );
+      const config = await this.config(row);
+      const configuration = hash(config);
+      if (
+        !this.host.grantedPermissions.has(
+          config.transport === "stdio"
+            ? "yomni.process.spawn"
+            : "yomni.network.fetch",
+        ) ||
+        row.approvedConfiguration !== configuration ||
+        hash(connection.config) !== configuration
+      )
+        throw new Error(
+          "Authorize the current MCP skill source before using it",
+        );
+      const credentials = config.oauth
+        ? await this.oauth.credentialIdentity(config)
+        : undefined;
+      signal.throwIfAborted();
+      return hash([configuration, credentials]);
+    };
+    try {
+      const before = await identity();
+      const result = await action(transport, before, signal);
+      if (before !== (await identity()))
+        throw new Error("MCP skill credentials changed. Try again.");
+      return result;
+    } catch (error) {
+      if (connection.client.isSessionExpired(error))
+        this.recoverSession(id, connection);
+      throw error;
+    } finally {
+      this.active.delete(call);
+    }
+  }
+  async eventSources(projectId: string) {
+    const scope = { projectId };
+    const candidates = this.store.list().filter((row) =>
+      this.available(row) && this.store.setting(row.id, scope).enabled,
+    );
+    return (await Promise.all(candidates.map(async (row) => {
+      try {
+        const config = await this.config(row);
+        return config.transport === "http" && row.approvedConfiguration === hash(config)
+          ? { id: row.id, name: row.name }
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    }))).filter((source) => source !== undefined);
+  }
+
+  private eventLease(id: string, projectId: string, lifetime: AbortSignal) {
+    const scope = { projectId };
+    const controller = new AbortController();
+    const call = { id, scope, controller };
+    const signal = AbortSignal.any([lifetime, controller.signal, this.host.signal]);
+    signal.throwIfAborted();
+    this.active.add(call);
+    const close = () => {
+      controller.abort();
+      this.active.delete(call);
+    };
+    signal.addEventListener("abort", () => this.active.delete(call), { once: true });
+    const check = async () => {
+      signal.throwIfAborted();
+      const row = this.record(id);
+      if (!this.available(row) || !this.store.setting(id, scope).enabled ||
+          !this.host.grantedPermissions.has("yomni.network.fetch"))
+        throw new Error("Enable the MCP event source in this project.");
+      const config = await this.config(row);
+      const configuration = hash(config);
+      if (config.transport !== "http" || !config.url || row.approvedConfiguration !== configuration)
+        throw new Error("Authorize the current HTTP connector before listening for events.");
+      const credentials = config.oauth ? await this.oauth.credentialIdentity(config) : undefined;
+      signal.throwIfAborted();
+      return { config, identity: hash([configuration, credentials]) };
+    };
+    return { signal, close, check };
+  }
+
+  private eventClient(config: McpServerConfig) {
+    const url = new URL(config.url!);
+    return new McpEventsHttp(async ({ headers, body, signal }) => {
+      const provider = config.oauth ? await this.oauth.provider(config) : undefined;
+      const merged = new Headers(config.headers);
+      headers.forEach((value, key) => merged.set(key, value));
+      const post = async () => {
+        signal.throwIfAborted();
+        const tokens = await provider?.tokens();
+        if (tokens) merged.set("Authorization", "Bearer " + tokens.access_token);
+        return fetch(url, { method: "POST", headers: merged, body, signal, redirect: "error" });
+      };
+      const response = await post();
+      if (!provider || response.status !== 401) return response;
+      const { resourceMetadataUrl, scope } = extractWWWAuthenticateParams(response);
+      await response.body?.cancel();
+      const authorized = await auth(provider, {
+        serverUrl: url,
+        ...(resourceMetadataUrl ? { resourceMetadataUrl } : {}),
+        ...(scope ? { scope } : {}),
+        fetchFn: (input, init) => fetch(input, { ...init, signal, redirect: "error" }),
+      });
+      if (authorized !== "AUTHORIZED")
+        throw new Error("Sign in to the MCP connector before listening for events.");
+      return post();
+    });
+  }
+
+  async eventTypes(id: string, projectId: string, lifetime: AbortSignal) {
+    const lease = this.eventLease(id, projectId, lifetime);
+    try {
+      const before = await lease.check();
+      const events = await this.eventClient(before.config).list(lease.signal);
+      if ((await lease.check()).identity !== before.identity)
+        throw new Error("The MCP event source changed. Refresh and try again.");
+      return events.filter((event) => event.delivery.includes("push"));
+    } finally {
+      lease.close();
+    }
+  }
+
+  async validateEvent(input: { id: string; name: string; arguments: Record<string, unknown> }, projectId: string, lifetime: AbortSignal) {
+    const event = (await this.eventTypes(input.id, projectId, lifetime)).find(({ name }) => name === input.name);
+    if (!event) throw new Error("Choose an event type offered by the connector.");
+    const validate = new AjvJsonSchemaValidator().getValidator(event.inputSchema as JsonSchemaType);
+    if (!validate(input.arguments).valid)
+      throw new Error("The event filter does not match the connector's input schema.");
+  }
+
+  openEventStream(input: { id: string; name: string; arguments: Record<string, unknown>; cursor: string | null }, projectId: string, lifetime: AbortSignal) {
+    const lease = this.eventLease(input.id, projectId, lifetime);
+    const createClient = this.eventClient.bind(this);
+    const frames = (async function* () {
+      try {
+        const before = await lease.check();
+        const client = createClient(before.config);
+        const event = (await client.list(lease.signal)).find(({ name }) => name === input.name);
+        if (!event) throw new Error("Choose an event type offered by the connector.");
+        const validator = new AjvJsonSchemaValidator();
+        const validate = (schema: Record<string, unknown>, data: unknown) =>
+          validator.getValidator(schema as JsonSchemaType)(data).valid;
+        if (!validate(event.inputSchema, input.arguments))
+          throw new Error("The event filter does not match the connector's input schema.");
+        for await (const frame of client.stream({ event, arguments: input.arguments, cursor: input.cursor }, lease.signal)) {
+          if ((await lease.check()).identity !== before.identity)
+            throw new Error("The MCP event source changed. Reconnect to continue.");
+          if (frame.kind === "event" && !validate(event.payloadSchema, frame.event.data))
+            throw new Error("The connector returned an event that does not match its payload schema.");
+          yield frame;
+        }
+      } finally {
+        lease.close();
+      }
+    })();
+    return { signal: lease.signal, close: lease.close, frames };
+  }
+
+  tools(scope: ConfigurationScope): readonly ToolContribution[] {
+    const live = [...this.connections]
       .filter(([id]) => this.store.setting(id, scope).enabled)
       .flatMap(([id, connection]) =>
         connection.client.tools().map((tool) => ({
@@ -1138,12 +1539,86 @@ export class ConnectorsOwner {
             ]);
             try {
               return await tool.execute(input, { ...context, signal });
+            } catch (error) {
+              if (connection.client.isSessionExpired(error))
+                this.recoverSession(id, connection);
+              throw error;
             } finally {
               this.active.delete(call);
             }
           },
         })),
       );
+    const cached = [...this.cached]
+      .filter(([id]) => this.cachedAvailable(id, scope))
+      .flatMap(([id, tools]) =>
+        tools.map(
+          (descriptor): ToolContribution => ({
+            definition: descriptor.definition,
+            isAvailable: (context) =>
+              this.cachedAvailable(id, {
+                projectId: context.projectId ?? null,
+                sessionId: context.sessionId,
+              }),
+            execute: async (input, context) => {
+              const scope = {
+                projectId: context.projectId ?? null,
+                sessionId: context.sessionId,
+              };
+              const controller = new AbortController();
+              const call = { id, scope, controller };
+              this.active.add(call);
+              const signal = AbortSignal.any([
+                context.signal,
+                controller.signal,
+                this.host.signal,
+              ]);
+              try {
+                if (!this.cachedAvailable(id, scope))
+                  throw new Error(
+                    "Enable this connector for the current scope before calling it",
+                  );
+                const row = this.record(id);
+                const config = await this.config(row);
+                signal.throwIfAborted();
+                if (
+                  config.transport !== "stdio" ||
+                  row.approvedConfiguration !== hash(config)
+                )
+                  throw new Error(
+                    "Connect again to authorize the changed server configuration",
+                  );
+                await this.startCached(id, signal);
+                const connection = this.connections.get(id);
+                const discovered = connection?.client
+                  .toolDescriptors()
+                  .find(
+                    (tool) => tool.definition.id === descriptor.definition.id,
+                  );
+                if (
+                  !connection ||
+                  hash(config) !== hash(connection.config) ||
+                  discovered?.signature !== descriptor.signature
+                )
+                  throw new Error(
+                    "The MCP tool changed. Refresh the tool list before trying again.",
+                  );
+                const tool = connection.client
+                  .tools()
+                  .find(
+                    (tool) => tool.definition.id === descriptor.definition.id,
+                  );
+                if (!tool)
+                  throw new Error("The MCP tool is no longer available");
+                return await tool.execute(input, { ...context, signal });
+              } finally {
+                this.active.delete(call);
+              }
+            },
+          }),
+        ),
+      );
+    return [...live, ...cached];
   }
   async login(
     id: string,
@@ -1187,6 +1662,7 @@ export class ConnectorsOwner {
     for (const plan of this.plans.values()) plan.detach();
     this.plans.clear();
     for (const entry of this.pending.values()) entry.controller.abort();
+    for (const startup of this.startups.values()) startup.controller.abort();
     for (const call of this.active) call.controller.abort();
     for (const snapshot of this.snapshots) snapshot.controller.abort();
     await this.oauth.close();

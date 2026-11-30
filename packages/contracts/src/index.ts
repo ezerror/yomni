@@ -89,6 +89,13 @@ export * from "./connection-tasks";
 
 export * from "./connection-task-commands";
 export * from "./connectors";
+export type {
+  ConnectorEventFrame,
+  ConnectorEventOccurrence,
+  ConnectorEventSource,
+  ConnectorEventStream,
+  ConnectorEventType,
+} from "./connectors-entry";
 
 export type {
   PluginSandboxDocumentsApi,

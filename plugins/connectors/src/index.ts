@@ -16,6 +16,8 @@ import {
 import { createDynamicToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import manifest from "../yomni-manifest.json";
 import { ConnectorsOwner } from "./owner";
+import { mcpSkillSource } from "./mcp-skill-source";
+import { mcpEventSource } from "./mcp-event-source";
 const id = z.string().trim().min(1).max(200);
 const target = z.object({ id }).strict();
 const scopeSchema = z
@@ -63,7 +65,8 @@ export const activate: PluginModule["activate"] = async (host) => {
       }),
   });
   return {
-    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
+    slotContributions: manifest.declarations.consumes
+      .slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
@@ -173,17 +176,27 @@ export const activate: PluginModule["activate"] = async (host) => {
               return owner.installPlan(value.id, value.scope, context);
             },
           ),
-          setEnabled: method("yomni.connectors.write", async (input, context) => {
-            const value = scopeTarget
-              .extend({ enabled: z.boolean().nullable() })
-              .parse(input);
-            return owner.setEnabled(
-              value.id,
-              value.enabled,
-              value.scope,
-              context,
-            );
-          }),
+          setEnabled: method(
+            "yomni.connectors.write",
+            async (input, context) => {
+              const value = scopeTarget
+                .extend({ enabled: z.boolean().nullable() })
+                .parse(input);
+              return owner.setEnabled(
+                value.id,
+                value.enabled,
+                value.scope,
+                context,
+              );
+            },
+          ),
+          testConnection: method(
+            "yomni.connectors.write",
+            async (input, context) => {
+              const value = scopeTarget.parse(input);
+              return owner.testConnection(value.id, value.scope, context);
+            },
+          ),
           remove: method("yomni.connectors.write", async (input) =>
             owner.remove(target.parse(input).id),
           ),
@@ -230,6 +243,8 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
       },
       [`${host.pluginId}.tools`]: dynamic,
+      [`${host.pluginId}.skills`]: mcpSkillSource(owner, host.pluginId),
+      [`${host.pluginId}.events`]: mcpEventSource(owner),
     },
   };
 };

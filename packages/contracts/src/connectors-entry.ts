@@ -34,6 +34,39 @@ export const MCP_CONFIGURATIONS_CONTRACT = {
   apiVersion: 1,
   transport: "reference",
 } as const;
+export const CONNECTOR_EVENTS_CONTRACT = {
+  contract: "yomni.connectors.events",
+  apiVersion: 1,
+  transport: "reference",
+} as const;
+export interface ConnectorEventType {
+  readonly name: string;
+  readonly description?: string | undefined;
+  readonly delivery: readonly ("poll" | "push" | "webhook")[];
+  readonly inputSchema: Readonly<Record<string, unknown>>;
+  readonly payloadSchema: Readonly<Record<string, unknown>>;
+}
+export interface ConnectorEventOccurrence {
+  readonly eventId: string;
+  readonly name: string;
+  readonly timestamp: string;
+  readonly data: Record<string, unknown>;
+  readonly cursor?: string | null | undefined;
+}
+export type ConnectorEventFrame =
+  | { readonly kind: "active"; readonly cursor: string | null; readonly heartbeatMs: number; readonly truncated: boolean }
+  | { readonly kind: "heartbeat"; readonly cursor: string | null }
+  | { readonly kind: "event"; readonly event: ConnectorEventOccurrence }
+  | { readonly kind: "error" | "terminated"; readonly code: number };
+export interface ConnectorEventSource {
+  readonly id: string;
+  readonly name: string;
+}
+export interface ConnectorEventStream {
+  readonly signal: AbortSignal;
+  readonly frames: AsyncIterable<ConnectorEventFrame>;
+  close(): void;
+}
 export interface McpConfigurationSnapshot {
   readonly revision: string;
   readonly configurations: readonly import("./mcp").McpServerConfig[];

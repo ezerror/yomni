@@ -20,6 +20,7 @@ interface Credentials {
   client?: OAuthClientInformationMixed;
   tokens?: OAuthTokens;
   discovery?: OAuthDiscoveryState;
+  consentId?: string;
 }
 
 /** Credentials never enter configuration files or renderer IPC responses. */
@@ -79,6 +80,16 @@ export class McpOAuth {
     if (this.pending.has(config.id)) return "authorizing";
     return (await this.read(config)).tokens ? "signed-in" : "signed-out";
   }
+  async credentialIdentity(config: McpServerConfig) {
+    const record = await this.read(config);
+    if (!record.tokens) return "";
+    return (
+      record.consentId ??
+      createHash("sha256")
+        .update(record.tokens.refresh_token ?? record.tokens.access_token)
+        .digest("hex")
+    );
+  }
   async provider(
     config: McpServerConfig,
     interactive?: {
@@ -120,6 +131,8 @@ export class McpOAuth {
       },
       tokens: () => record.tokens,
       saveTokens: async (tokens) => {
+        if (interactive || !record.consentId)
+          record.consentId = randomBytes(16).toString("hex");
         record.tokens = {
           ...tokens,
           ...(tokens.refresh_token

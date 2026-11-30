@@ -11,6 +11,7 @@ import type {
 } from "@yomni/contracts";
 import { WorkflowService } from "./service";
 import { WorkflowStore } from "./store";
+import type { ServiceHandle } from "@yomni/contracts/plugin";
 
 const directories: string[] = [];
 afterEach(async () => {
@@ -38,7 +39,7 @@ const graph = (prompt: string) => ({
   ],
   edges: [{ source: "manual", target: "review" }],
 });
-async function fixture(legacy?: string) {
+async function fixture(legacy?: string, connectorEvents?: ServiceHandle) {
   const directory = await mkdtemp(join(tmpdir(), "yomni-workflow-"));
   directories.push(directory);
   if (legacy !== undefined)
@@ -48,6 +49,7 @@ async function fixture(legacy?: string) {
   const host = {
     storagePath: directory,
     signal,
+    ...(connectorEvents ? { services: { connectorEvents } } : {}),
     scheduling: {
       options: async () => ({
         conversations: [],
@@ -91,6 +93,98 @@ async function fixture(legacy?: string) {
   });
   return { service, act, input, background, directory, signal };
 }
+
+it("runs distinct connector events through the saved workflow after a busy manual run", async () => {
+  const seenScopes: string[] = [];
+  const connector: ServiceHandle = {
+    apiVersion: 1,
+    async *stream() {},
+    async call(method, input, scope) {
+      if (scope?.projectId) seenScopes.push(scope.projectId);
+      if (method === "sources") return [{ id: "connector", name: "Fixture" }];
+      if (method === "validate") return;
+      if (method !== "stream")
+        throw new Error("Unexpected connector operation");
+      const controller = new AbortController();
+      const signal = AbortSignal.any([
+        controller.signal,
+        (input as { lifetime: AbortSignal }).lifetime,
+      ]);
+      return {
+        signal,
+        close: () => controller.abort(),
+        frames: (async function* () {
+          yield {
+            kind: "active",
+            cursor: "initial",
+            heartbeatMs: 30000,
+            truncated: false,
+          };
+          for (const eventId of ["first", "first", "second"])
+            yield {
+              kind: "event",
+              event: {
+                eventId,
+                name: "change",
+                timestamp: "2026-11-30T00:00:00Z",
+                cursor: eventId,
+                data: { title: eventId },
+              },
+            };
+          if (!signal.aborted)
+            await new Promise<void>((resolve) =>
+              signal.addEventListener("abort", () => resolve(), { once: true }),
+            );
+        })(),
+      };
+    },
+    async *subscribe() {},
+  };
+  const { service, act, input, background, signal } = await fixture(
+    undefined,
+    connector,
+  );
+  try {
+    const { id } = (await act(
+      "createWorkflow",
+      input("Existing workflow"),
+    )) as { id: string };
+    const calls: string[] = [];
+    vi.spyOn(service.runner, "run").mockImplementation(async (flowId) => {
+      calls.push(service.store.flow(flowId)?.eventInput?.eventId ?? "manual");
+      return { success: true, flowId, summary: [] };
+    });
+    await act("runWorkflow", { workflowId: id });
+    await act("eventConfigure", {
+      workflowId: id,
+      connectorId: "connector",
+      name: "change",
+      arguments: {},
+    });
+    await expect
+      .poll(() => service.events.inbox.receipts("project", id).length)
+      .toBe(2);
+    expect(calls).toEqual([]);
+    await background[0]!(signal);
+    await expect
+      .poll(() =>
+        service.events.inbox
+          .receipts("project", id)
+          .map((receipt) => receipt.status),
+      )
+      .toEqual(["completed", "completed"]);
+    expect(calls).toEqual(["manual", "first", "second"]);
+    expect(seenScopes.every((scope) => scope === "project")).toBe(true);
+    expect(
+      service.store
+        .flows("project")
+        .filter((flow) => flow.eventInput)
+        .map((flow) => flow.eventInput?.data),
+    ).toEqual([{ title: "first" }, { title: "second" }]);
+  } finally {
+    await service.events.close();
+  }
+});
 
 it("serializes reusable definition changes and gives each manual execution a graph snapshot", async () => {
   const { service, act, input, background, signal } = await fixture();

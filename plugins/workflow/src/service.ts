@@ -21,6 +21,9 @@ import {
   type FlowRecord,
   type WorkflowDefinition,
 } from "./store";
+import { WorkflowEventTriggers } from "./event-triggers";
+import type { WorkflowEvent, WorkflowEventReceipt } from "./event-inbox";
+import type { ConnectorEventType } from "@yomni/contracts";
 
 type DomainPluginContext = PluginContext &
   AgentPluginCapabilities &
@@ -54,6 +57,12 @@ export function canViewWorkflowCanvas(
 export class WorkflowService {
   readonly store: WorkflowStore;
   readonly runner: WorkflowRunner;
+  readonly events: WorkflowEventTriggers;
+  private readonly eventCatalog = new Map<
+    string,
+    { connectorId: string; types: readonly ConnectorEventType[] }
+  >();
+  private readonly savedFlows = new Map<string, string>();
   private pending = new Map<string, Pending>();
   private workflowWrites: Promise<unknown> = Promise.resolve();
   constructor(
@@ -62,6 +71,15 @@ export class WorkflowService {
   ) {
     this.store = new WorkflowStore(host.storagePath);
     this.runner = new WorkflowRunner(host, this.store, scheduling);
+    this.events = new WorkflowEventTriggers(host.storagePath, {
+      signal: host.signal,
+      connector: () => host.services?.connectorEvents,
+      workflowExists: (projectId, workflowId) =>
+        this.store.workflow(workflowId)?.projectId === projectId,
+      run: (receipt, source, execution) =>
+        this.runEvent(receipt, source, execution),
+      changed: () => host.invalidateUi?.(),
+    });
   }
   async initialize(): Promise<void> {
     await this.store.load();
@@ -78,11 +96,80 @@ export class WorkflowService {
       }
       await this.store.saveFlow(flow);
     }
+    await this.events.initialize();
   }
   dispose(): void {
     for (const pending of this.pending.values())
       pending.finish({ success: false, error: "Workflow was interrupted" });
     this.pending.clear();
+  }
+  async eventSnapshot(context: ToolContext) {
+    if (!context.projectId) return {};
+    const projectId = context.projectId;
+    const triggers = this.events.inbox.list(projectId);
+    return {
+      eventSources: await this.events
+        .sources(projectId, context.signal)
+        .catch(() => []),
+      eventCatalog: this.eventCatalog.get(projectId),
+      eventTriggers: triggers,
+      eventReceipts: triggers.flatMap(({ workflowId }) =>
+        this.events.inbox
+          .receipts(projectId, workflowId)
+          .slice(-30)
+          .map(({ event, ...receipt }) => ({
+            ...receipt,
+            eventId: event.eventId,
+            name: event.name,
+          })),
+      ),
+    };
+  }
+
+  private async eventAction(
+    action: string,
+    value: Record<string, unknown>,
+    context: ToolContext,
+  ) {
+    const projectId = context.projectId;
+    const workflow = this.store.workflow(String(value.workflowId ?? ""));
+    if (!projectId || !workflow || workflow.projectId !== projectId)
+      throw new Error("Choose a saved workflow in the current project.");
+    if (action === "eventCatalog" && typeof value.connectorId === "string") {
+      const types = await this.events.types(
+        projectId,
+        value.connectorId,
+        context.signal,
+      );
+      this.eventCatalog.set(projectId, {
+        connectorId: value.connectorId,
+        types,
+      });
+    } else if (
+      action === "eventConfigure" &&
+      typeof value.connectorId === "string" &&
+      typeof value.name === "string"
+    ) {
+      await this.events.configure(
+        {
+          workflowId: workflow.id,
+          projectId,
+          connectorId: value.connectorId,
+          name: value.name,
+          arguments: asObject(value.arguments),
+        },
+        context.signal,
+      );
+    } else if (action === "eventPause" && typeof value.paused === "boolean") {
+      await this.events.pause(projectId, workflow.id, value.paused);
+    } else if (action === "eventRetry" && typeof value.eventId === "string") {
+      await this.events.retry(projectId, workflow.id, value.eventId);
+    } else if (action === "eventRemove") {
+      await this.events.remove(projectId, workflow.id);
+    } else {
+      throw new Error("Choose a valid workflow event action.");
+    }
+    return { ok: true };
   }
   private newFlow(
     projectId: string | undefined,
@@ -250,6 +337,10 @@ export class WorkflowService {
     const value = jsonValue(input.value);
     const action = input.action;
     if (action === "refresh") return { ok: true };
+    if (projectWide && action.startsWith("event"))
+      return this.changeWorkflow(() =>
+        this.eventAction(action, value, context),
+      );
     if (action === "toggleMode") {
       await this.store.setMode(
         context.projectId,
@@ -449,6 +540,8 @@ export class WorkflowService {
       );
     if (action === "removeWorkflow") {
       await this.store.removeWorkflow(workflow.id);
+      if (workflow.projectId)
+        await this.events.remove(workflow.projectId, workflow.id);
     } else if (action === "updateWorkflow") {
       return this.saveWorkflow(value, context, workflow);
     } else {
@@ -456,51 +549,12 @@ export class WorkflowService {
         throw new Error(
           "Background execution is unavailable. Re-enable the plugin and try again.",
         );
-      const graph = normalizeGraph(workflow.graph);
-      const flow = this.newFlow(
-        workflow.projectId,
-        "",
-        graph,
-        workflow.selection,
-        {
-          taskId: workflow.id,
-          workspacePath: workflow.workspacePath,
-          workspaceResource: workflow.workspaceResource,
-        },
-      );
-      await this.store.saveFlow(flow);
-      workflow.lastFlowId = flow.id;
-      workflow.lastRunAt = flow.createdAt;
-      workflow.runCount = (workflow.runCount ?? 0) + 1;
-      delete workflow.lastError;
-      workflow.updatedAt = flow.createdAt;
-      await this.store.saveWorkflow(workflow);
+      const flow = await this.saveRun(workflow);
       this.host.tasks.start({
         context,
         title: workflow.title,
         run: async ({ signal }) => {
-          let error: string | undefined;
-          try {
-            const outcome = await this.runner.run(flow.id, signal);
-            if (!outcome.success)
-              error = outcome.failedNode?.error ?? "Workflow did not complete";
-          } catch (cause) {
-            error = cause instanceof Error ? cause.message : String(cause);
-            const current = this.store.flow(flow.id) ?? flow;
-            current.status = "failed";
-            current.error = error;
-            await this.store.saveFlow(current);
-          } finally {
-            await this.changeWorkflow(async () => {
-              const current = this.store.workflow(workflow.id);
-              if (current?.lastFlowId === flow.id) {
-                current.lastError = error;
-                current.updatedAt = new Date().toISOString();
-                await this.store.saveWorkflow(current);
-              }
-            });
-            this.host.invalidateUi?.();
-          }
+          await this.runSavedFlow(flow, workflow.id, signal);
         },
       });
       this.host.invalidateUi?.();
@@ -508,5 +562,100 @@ export class WorkflowService {
     }
     this.host.invalidateUi?.();
     return { ok: true };
+  }
+
+  private async saveRun(workflow: WorkflowDefinition, event?: WorkflowEvent) {
+    const flow = this.newFlow(
+      workflow.projectId,
+      "",
+      normalizeGraph(workflow.graph),
+      workflow.selection,
+      {
+        taskId: workflow.id,
+        workspacePath: workflow.workspacePath,
+        workspaceResource: workflow.workspaceResource,
+      },
+    );
+    if (event) flow.eventInput = event;
+    await this.store.saveFlow(flow);
+    workflow.lastFlowId = flow.id;
+    workflow.lastRunAt = flow.createdAt;
+    workflow.runCount = (workflow.runCount ?? 0) + 1;
+    delete workflow.lastError;
+    workflow.updatedAt = flow.createdAt;
+    await this.store.saveWorkflow(workflow);
+    this.savedFlows.set(flow.id, workflow.id);
+    return flow;
+  }
+
+  private async runEvent(
+    receipt: WorkflowEventReceipt,
+    source: AbortSignal,
+    execution: AbortSignal,
+  ) {
+    const flow = await this.changeWorkflow(async () => {
+      if (
+        source.aborted ||
+        [...this.savedFlows.values()].includes(receipt.workflowId)
+      )
+        return undefined;
+      const workflow = this.store.workflow(receipt.workflowId);
+      if (!workflow || workflow.projectId !== receipt.projectId)
+        return undefined;
+      return this.saveRun(workflow, receipt.event);
+    });
+    if (!flow) return undefined;
+    try {
+      await this.events.inbox.linkRun(
+        receipt.triggerId,
+        receipt.event.eventId,
+        flow.id,
+      );
+    } catch (error) {
+      this.savedFlows.delete(flow.id);
+      flow.status = "cancelled";
+      await this.store.saveFlow(flow);
+      throw error;
+    }
+    if (!source.aborted)
+      return {
+        flowId: flow.id,
+        success: await this.runSavedFlow(flow, receipt.workflowId, execution),
+      };
+    this.savedFlows.delete(flow.id);
+    flow.status = "cancelled";
+    await this.store.saveFlow(flow);
+    return undefined;
+  }
+
+  private async runSavedFlow(
+    flow: FlowRecord,
+    workflowId: string,
+    signal: AbortSignal,
+  ) {
+    let error: string | undefined;
+    try {
+      const outcome = await this.runner.run(flow.id, signal);
+      if (!outcome.success)
+        error = outcome.failedNode?.error ?? "Workflow did not complete";
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+      const current = this.store.flow(flow.id) ?? flow;
+      current.status = "failed";
+      current.error = error;
+      await this.store.saveFlow(current);
+    } finally {
+      this.savedFlows.delete(flow.id);
+      await this.changeWorkflow(async () => {
+        const current = this.store.workflow(workflowId);
+        if (current?.lastFlowId === flow.id) {
+          current.lastError = error;
+          current.updatedAt = new Date().toISOString();
+          await this.store.saveWorkflow(current);
+        }
+      });
+      this.host.invalidateUi?.();
+    }
+    return error === undefined;
   }
 }

@@ -142,6 +142,11 @@ export class ConnectorsClient {
   connect(id: string, scope: ConfigurationScope = { projectId: null }) {
     return this.setEnabled(id, true, scope);
   }
+  testConnection(id: string, scope: ConfigurationScope = { projectId: null }) {
+    return this.handle("operations")
+      .call("testConnection", { id, scope }, this.scoped(scope))
+      .then(() => {});
+  }
   disconnect(id: string, scope: ConfigurationScope = { projectId: null }) {
     return this.setEnabled(id, false, scope);
   }
@@ -226,6 +231,9 @@ export class McpClient {
   }
   connect(id: string, scope?: ConfigurationScope) {
     return this.client.connect(id, scope);
+  }
+  testConnection(id: string, scope?: ConfigurationScope) {
+    return this.client.testConnection(id, scope);
   }
   disconnect(id: string, scope?: ConfigurationScope) {
     return this.client.disconnect(id, scope);

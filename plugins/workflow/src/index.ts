@@ -23,6 +23,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     service = new WorkflowService(host);
     await service.initialize();
     const current = service;
+    host.lifetime.defer(() => current.events.close());
     const action = (
       input: unknown,
       context: ToolContext,
@@ -122,6 +123,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           "updateWorkflow",
           "removeWorkflow",
           "runWorkflow",
+          "eventCatalog",
+          "eventConfigure",
+          "eventPause",
+          "eventRetry",
+          "eventRemove",
           "stop",
           "resume",
           "refresh",
@@ -142,6 +148,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             data: {
               ...current.snapshot(context, undefined, true),
               ...(await current.options(context)),
+              ...(await current.eventSnapshot(context)),
               selectedWorkflowId: request.resource,
               currentProjectId: context.projectId,
               canCreate: !!host.services?.runScheduling,

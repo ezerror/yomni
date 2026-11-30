@@ -22,6 +22,7 @@
     "yomni.process.spawn",
     "yomni.agent-support.read",
     "yomni.conversation-workflow.read",
+    "yomni.connectors.read",
     "yomni.executors.read"
   ],
   "hostRenderers": {
@@ -829,6 +830,14 @@
     }
   ],
   "consumes": {
+    "connectorEvents": {
+      "contract": "yomni.connectors.events",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "executors": {
       "contract": "yomni.conversations.executors",
       "apiVersion": 1,
@@ -868,6 +877,7 @@
   },
   "optionalPermissions": [
     "yomni.agent-support.read",
+    "yomni.connectors.read",
     "yomni.executors.read"
   ],
   "contributions": [

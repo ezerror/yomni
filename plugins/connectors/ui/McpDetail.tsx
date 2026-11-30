@@ -192,15 +192,19 @@ export function McpDetail({
         </Button>
       )}
       {!connectorMode && importAction}
-      {item && item.state !== "connected" && (
+      {item && (item.enabled || item.state !== "connected") && (
         <Button
           variant="outline"
           disabled={busy}
           onClick={() =>
-            void perform(() => services.mcp.connect(item.id, scope))
+            void perform(() =>
+              item.enabled
+                ? services.mcp.testConnection(item.id, scope)
+                : services.mcp.connect(item.id, scope),
+            )
           }
         >
-          {t("mcp.retry")}
+          {t(item.enabled ? "mcp.testConnection" : "mcp.retry")}
         </Button>
       )}
       {item?.oauth && (

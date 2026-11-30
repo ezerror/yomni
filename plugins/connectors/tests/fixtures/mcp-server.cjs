@@ -1,6 +1,8 @@
 const fs = require("node:fs");
 const readline = require("node:readline");
 const log = process.env.MCP_LOG;
+const control = process.env.MCP_FIXTURE_CONTROL;
+const setting = control && fs.existsSync(control) ? fs.readFileSync(control, "utf8") : "";
 const write = (value) => {
   if (log) fs.appendFileSync(log, JSON.stringify(value) + "\n");
 };
@@ -21,7 +23,10 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       tools: [
         {
           name: "echo",
-          description: "Echo a fixture value",
+          description:
+            setting === "changed"
+              ? "Changed tool description"
+              : "Echo a fixture value",
           inputSchema: {
             type: "object",
             properties: {
@@ -40,7 +45,9 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
       content: [{ type: "text", text: request.params.arguments.value ?? "ok" }],
     };
   } else result = {};
-  process.stdout.write(
+  const send = () => process.stdout.write(
     JSON.stringify({ jsonrpc: "2.0", id: request.id, result }) + "\n",
   );
+  if (setting === "slow" && request.method === "tools/list") setTimeout(send, 2_000);
+  else send();
 });

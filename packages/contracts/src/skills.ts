@@ -41,10 +41,14 @@ export interface SkillMetadata {
   readonly description: string;
   readonly allowedTools?: readonly string[];
   readonly locales?: MetadataLocales;
+  readonly contentVersion?: string;
+  readonly remoteSource?: { readonly id: string; readonly name: string; readonly uri: string };
+  readonly unavailableReason?: "dynamic-content";
 }
 export interface SkillSourceCatalog {
   readonly revision: string;
   readonly skills: readonly SkillMetadata[];
+  readonly supportsLookup?: true;
 }
 export interface SkillResourceTree {
   readonly entries: readonly {
@@ -62,6 +66,7 @@ export interface SkillResourcePage {
 export interface SkillSourceRequest {
   readonly id: string;
   readonly revision: string;
+  readonly contentVersion?: string;
   readonly execution?: SkillExecutionContext;
 }
 /** Data identifying the current execution's artifacts; this DTO grants no authority. */
@@ -71,6 +76,8 @@ export interface SkillExecutionContext {
 export interface SkillDiscovery {
   /** A registered resource, never an unchecked path copied from model arguments. */
   readonly workspaceResource?: string;
+  /** Return the scoped catalog only when this project or conversation uses SSH. */
+  readonly sshWorkspaceOnly?: boolean;
 }
 export interface SkillRefreshOptions extends SkillDiscovery {
   /** Restore missing artwork for existing market installs; requires network, skill management and storage write access. */
