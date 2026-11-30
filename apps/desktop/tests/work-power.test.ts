@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { EventEmitter, on } from "node:events";
+import { ServiceRegistry } from "@yomni/plugin-host";
 import type { ConversationWorkflowRun } from "@yomni/contracts/conversation-workflow";
 import type { ToolApprovalRequest } from "@yomni/contracts/mcp";
 import type {
@@ -169,8 +170,15 @@ it("applies persisted settings and releases or reacquires on real run and approv
     const source = workPowerSource(power);
     const { activate } = await source.load();
     const result = await activate(host);
-    if (!result) throw new Error("Expected work-power service contributions");
-    const methods = result.services![source.manifest.id]!.methods;
+    if (!result?.services)
+      throw new Error("Expected work-power service contributions");
+    const registry = new ServiceRegistry(() => true);
+    registry.register(source.manifest.id, result.services, owner.signal);
+    const [serviceId] = Object.keys(source.manifest.provides ?? {});
+    const service = serviceId && registry.resolve(serviceId);
+    if (!service)
+      throw new Error("The advertised work-power service must be registered");
+    const { methods } = service;
     const scope = { signal: owner.signal } as ServiceCallContext;
     await expect(methods.get!.call({}, scope)).resolves.toBe("never");
     expect(blocker.start).not.toHaveBeenCalled();

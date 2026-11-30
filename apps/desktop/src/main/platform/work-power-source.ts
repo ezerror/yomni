@@ -22,6 +22,7 @@ import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { hasLocalAgentWork, type WorkPower } from "./work-power";
 
 const OWNER = "yomni.platform.work-power";
+const SERVICE = `${OWNER}.settings`;
 const READ = `${OWNER}.read`;
 const WRITE = `${OWNER}.write`;
 const modeSchema = z.enum(WORK_POWER_MODES);
@@ -137,7 +138,7 @@ export function workPowerSource(power: WorkPower): PluginSource {
           bindingMode: "dynamic",
         },
       },
-      provides: { [OWNER]: PLATFORM_WORK_POWER_CONTRACT },
+      provides: { [SERVICE]: PLATFORM_WORK_POWER_CONTRACT },
     },
     load: async () => ({
       activate: async (host) => {
@@ -179,7 +180,7 @@ export function workPowerSource(power: WorkPower): PluginSource {
         return {
           permissions,
           services: {
-            [OWNER]: { ...PLATFORM_WORK_POWER_CONTRACT, methods: { get, set } },
+            [SERVICE]: { ...PLATFORM_WORK_POWER_CONTRACT, methods: { get, set } },
           },
         };
       },
