@@ -2,9 +2,15 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import type { ChildProcess } from "node:child_process";
+import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
+import type { ConnectionAdapter } from "../src/adapter";
 import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
 import { CodexAdapter } from "../src/adapters/codex-adapter";
+import { ClaudeAdapter } from "../src/adapters/claude-adapter";
 import type { AgentRpc } from "../src/transport/stdio-rpc";
 
 it("separates CLI account ownership, persists model capabilities and isolates managed homes", async () => {
@@ -90,6 +96,81 @@ it("separates CLI account ownership, persists model capabilities and isolates ma
       store.save({ ...cli, authentication: "isolated-cli" }),
     ).rejects.toThrow("ownership");
   } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it("reads model options from the selected SSH workspace and leaves local options intact", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-ssh-model-options-"));
+  const store = new ConnectionStore(root);
+  const workspace = "ssh://fixture/home/qa/project";
+  const requested = "provider-model";
+  const inspected: Array<{ executable: string; workspace?: string }> = [];
+  let missing = false;
+  const remove = installRemoteWorkspaceTransport({
+    spawn: (_shell, args, options) => {
+      expect(options.cwd).toBe(workspace);
+      const child = Object.assign(new EventEmitter(), {
+        stdin: new PassThrough(),
+        stdout: new PassThrough(),
+        stderr: new PassThrough(),
+      });
+      queueMicrotask(() => {
+        child.stdout.end(args.includes("status") ? '{"loggedIn":true}' : "Claude Code");
+        child.stderr.end();
+        child.emit("close", missing ? 127 : 0);
+      });
+      return child as unknown as ChildProcess;
+    },
+    async file() { throw new Error("Unexpected remote file operation"); },
+    async pty() { throw new Error("Unexpected remote terminal"); },
+  });
+  const adapter: ConnectionAdapter = {
+    descriptor: new ClaudeAdapter().descriptor,
+    async inspect(connection, cwd) {
+      inspected.push({ executable: connection.executable, ...(cwd ? { workspace: cwd } : {}) });
+      return {
+        status: "connected",
+        connected: true,
+        models: [{
+          id: "sonnet",
+          name: requested,
+          reasoningEfforts: [],
+          reasoningOptions: [{ id: "high", label: "High" }],
+        }],
+        account: { state: "connected", label: "remote", managed: false },
+      };
+    },
+    runtime() { throw new Error("Unexpected model execution"); },
+  };
+  try {
+    const cli = await store.save({
+      adapterId: "claude",
+      name: "Claude",
+      executable: "C:/desktop/claude.exe",
+      authentication: "cli",
+      models: [requested],
+      enabled: true,
+    });
+    await store.saveMetadata(cli.id, {
+      status: "connected",
+      connected: true,
+      models: [{ id: requested, name: requested, reasoningEfforts: [], reasoningOptions: [] }],
+      account: { state: "connected", label: "local", managed: false },
+    });
+    const service = new ConnectionService(store, async () => {}, [adapter]);
+    expect(await service.modelOptions(cli.id, requested, workspace)).toMatchObject({
+      id: requested,
+      reasoningOptions: [{ id: "high", label: "High" }],
+    });
+    expect(inspected).toEqual([{ executable: "claude", workspace }]);
+    expect(await service.modelOptions(cli.id, requested)).toMatchObject({ reasoningOptions: [] });
+    missing = true;
+    await expect(service.modelOptions(cli.id, requested, workspace))
+      .rejects.toThrow("SSH_CLAUDE_NOT_FOUND");
+    expect(inspected).toHaveLength(1);
+  } finally {
+    remove();
     await rm(root, { recursive: true, force: true });
   }
 });

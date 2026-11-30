@@ -7,6 +7,7 @@ import type { ConnectionAdapter, RuntimePorts } from "../adapter";
 import { probeCli } from "../transport/probe";
 import { ClaudeChannel } from "../protocols/claude-channel";
 import { ClaudeRuntime } from "../protocols/claude-runtime";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 
 export class ClaudeAdapter implements ConnectionAdapter {
   readonly descriptor = {
@@ -23,24 +24,36 @@ export class ClaudeAdapter implements ConnectionAdapter {
       approvals: true,
     },
   };
-  async inspect(connection: AgentConnection): Promise<ConnectionInspection> {
-    const result = await probeCli(connection.executable, ["auth", "status"]);
+  async inspect(connection: AgentConnection, workspace?: string): Promise<ConnectionInspection> {
+    const remote = isRemotePath(workspace);
     let auth: { loggedIn?: boolean; email?: string };
-    try {
-      auth = JSON.parse(result.stdout);
-    } catch {
-      throw new Error(
-        "CLI does not support Claude authentication inspection; check the executable and version",
-      );
+    if (remote) {
+      // The scoped SSH probe already checked authentication on this host.
+      auth = { loggedIn: true };
+    } else {
+      const result = await probeCli(connection.executable, ["auth", "status"]);
+      try {
+        auth = JSON.parse(result.stdout);
+        auth.loggedIn = result.code === 0 && auth.loggedIn === true;
+      } catch {
+        throw new Error(
+          "CLI does not support Claude authentication inspection; check the executable and version",
+        );
+      }
     }
-    const channel = new ClaudeChannel(connection.executable);
+    const model = remote ? connection.models[0] : undefined;
+    const channel = new ClaudeChannel(
+      connection.executable,
+      model ? ["--model", model] : [],
+      workspace,
+    );
     try {
       const initialized = await channel.initialize();
       return {
         connected: true,
         account: {
           state:
-            result.code === 0 && auth.loggedIn
+            auth.loggedIn
               ? "connected"
               : "sign-in-required",
           label: auth.email ?? "Claude Code",

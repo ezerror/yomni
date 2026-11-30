@@ -34,6 +34,7 @@ import type { ModelWorkerTransportLease } from "@yomni/contracts/model-backgroun
 import { HostToolGateway } from "./protocols/host-tool-gateway";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
+import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 
 interface Operation {
   readonly context: ServiceCallContext;
@@ -361,8 +362,25 @@ export class ModelCliOwner {
       if (method === "profiles") return this.connections.profiles();
       const { id, model } = raw as { id: string; model: string };
       identifier.parse(id);
-      const result = await this.connections.modelOptions(id, model);
-      await this.publish();
+      const { scope } = this.current();
+      const { projectId, sessionId, signal } = scope;
+      let workspace: string | undefined;
+      if (projectId || sessionId) {
+        const service = this.host.services?.workspaceContext;
+        if (!service) throw new Error("SSH_CLI_WORKSPACE_UNAVAILABLE");
+        const binding = await new ConversationWorkspaceClient(service).context({
+          ...(projectId ? { projectId } : {}),
+          ...(sessionId ? { sessionId } : {}),
+        }, scope);
+        workspace = binding.path;
+        if (projectId && !workspace) throw new Error("SSH_CLI_WORKSPACE_UNAVAILABLE");
+      }
+      const result = await withWorkspaceOperation(
+        this.host,
+        { ...scope, signal: signal ?? context.signal },
+        () => this.connections.modelOptions(id, model, workspace),
+      );
+      if (!isRemotePath(workspace)) await this.publish();
       return result;
     });
   }
@@ -555,7 +573,7 @@ export class ModelCliOwner {
       const within = <T>(callback: () => T) =>
         processScope.run(() =>
           this.operation.run(operation, () =>
-            withWorkspaceOperation(this.host, { ...input.request, signal }, callback),
+            withWorkspaceOperation(this.host, scope, callback),
           ),
         );
       const start = {

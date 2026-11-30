@@ -1,4 +1,4 @@
-import { AsyncResource } from "node:async_hooks";
+import { AsyncLocalStorage, AsyncResource } from "node:async_hooks";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
@@ -19,7 +19,21 @@ import {
   type WorkspacePty,
 } from "./workspace-transport";
 import { currentYomniOperationContext } from "./yomni-binding";
-export { withYomniOperationContext as withWorkspaceOperation } from "./yomni-binding";
+
+const workspaceScope = new AsyncLocalStorage<{
+  owner: PluginContext;
+  scope: ServiceCallScope & { signal: AbortSignal };
+}>();
+
+/** Scope workspace I/O to a service invocation, including unsent project drafts. */
+export function withWorkspaceOperation<T>(
+  owner: PluginContext,
+  scope: ServiceCallScope & { signal: AbortSignal },
+  operation: () => T,
+): T {
+  scope.signal.throwIfAborted();
+  return workspaceScope.run({ owner, scope }, operation);
+}
 
 const writing = (operation: string, args: unknown[]) => {
   if (operation === "open")
@@ -54,7 +68,11 @@ const contracts = {
 export function workspaceServices(host: PluginContext): void {
   const owned = AsyncResource.bind(<T>(operation: () => T) => operation());
   const scope = (): ServiceCallScope & { signal: AbortSignal } => {
-    const context = currentYomniOperationContext({ context: host });
+    const active = workspaceScope.getStore();
+    const context = active?.owner === host
+      ? active.scope
+      : currentYomniOperationContext({ context: host });
+    context?.signal?.throwIfAborted();
     return {
       signal: context?.signal ?? host.signal,
       ...(context?.projectId ? { projectId: context.projectId } : {}),

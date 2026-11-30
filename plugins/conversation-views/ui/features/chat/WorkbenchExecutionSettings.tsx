@@ -26,6 +26,8 @@ interface Props {
   readonly available: boolean;
   readonly modelFailure: string;
   readonly workspace?: ConversationWorkspace;
+  readonly projectId?: string | undefined;
+  readonly sessionId?: string | undefined;
   readonly workspaceFailure: string;
   readonly currentRole?: {
     readonly name: string;
@@ -142,6 +144,8 @@ export function WorkbenchExecutionSettings(props: Props): React.JSX.Element {
             <ModelMenu
               profiles={props.profiles}
               selection={props.selection}
+              projectId={props.workspace?.projectId ?? props.projectId}
+              sessionId={props.workspace?.sessionId ?? props.sessionId}
               disabled={props.disabled}
               nextTurn={props.nextTurn ?? false}
               onChange={props.onChange}

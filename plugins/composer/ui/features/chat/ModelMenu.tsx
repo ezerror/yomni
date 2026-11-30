@@ -7,7 +7,9 @@ import {
   harnessDefaultEffort,
   modelPickerCapabilities,
 } from "@yomni/model-catalog";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { domainProjectId } from "../../app/project-scope";
+import { MODEL_CONNECTION_ERRORS } from "@yomni/contracts/model-inference";
 import { useTranslation } from "react-i18next";
 import type {
   AgentModel,
@@ -21,6 +23,8 @@ import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 interface Props {
   readonly profiles: readonly ModelProfile[];
   readonly selection: ModelSelection;
+  readonly projectId?: string | null | undefined;
+  readonly sessionId?: string | undefined;
   readonly disabled: boolean;
   readonly nextTurn?: boolean;
   readonly onChange: (value: ModelSelection) => void;
@@ -30,6 +34,8 @@ interface Props {
 export function ModelMenu({
   profiles,
   selection,
+  projectId,
+  sessionId,
   disabled,
   nextTurn = false,
   onChange,
@@ -41,6 +47,13 @@ export function ModelMenu({
   const [nativeCache, setNativeCache] = useState<Record<string, AgentModel>>(
     {},
   );
+  const project = domainProjectId(projectId);
+  const scopeKey = JSON.stringify([project, sessionId]);
+  const currentScope = useRef(scopeKey);
+  currentScope.current = scopeKey;
+  const modelKey = (profileId: string, model: string) =>
+    JSON.stringify([scopeKey, profileId, model]);
+  useEffect(() => setOptionError(""), [scopeKey]);
   const profile = profiles.find((item) => item.id === selection.profileId);
   const isCli = profile?.connection?.kind === "agent";
   const routes = modelHarnesses(profile, selection.model);
@@ -55,7 +68,7 @@ export function ModelMenu({
     initialHarness,
     isCli,
   ]);
-  const nativeModel = nativeCache[`${selection.profileId}/${selection.model}`];
+  const nativeModel = nativeCache[modelKey(selection.profileId, selection.model)];
   const currentCapabilities = modelPickerCapabilities(
     profile,
     selection.model,
@@ -116,7 +129,7 @@ export function ModelMenu({
         capabilities: modelPickerCapabilities(
           item,
           model,
-          nativeCache[`${item.id}/${model}`],
+          nativeCache[modelKey(item.id, model)],
         ),
         profile: item,
         model,
@@ -208,10 +221,15 @@ export function ModelMenu({
             const info = await services.connections.modelOptions(
               next.profile.id,
               next.model,
+              {
+                ...(project ? { projectId: project } : {}),
+                ...(sessionId ? { sessionId } : {}),
+              },
             );
+            if (currentScope.current !== scopeKey) return;
             setNativeCache((values) => ({
               ...values,
-              [`${next.profile.id}/${next.model}`]: info,
+              [modelKey(next.profile.id, next.model)]: info,
             }));
           }
           const nextHarness = modelHarnesses(next.profile, next.model).find(
@@ -228,8 +246,15 @@ export function ModelMenu({
             ),
           });
         } catch (error) {
+          if (currentScope.current !== scopeKey) return;
+          const detail = error instanceof Error ? error.message : String(error);
+          const code = MODEL_CONNECTION_ERRORS.find(
+            (value) => value.startsWith("SSH_") && detail.endsWith(value),
+          );
           setOptionError(
-            i18n.language.startsWith("zh")
+            code
+              ? t(`conversation.modelError.${code}`)
+              : i18n.language.startsWith("zh")
               ? "无法读取模型选项，请检查连接后重试。"
               : "Check the connection and try loading model options again.",
           );

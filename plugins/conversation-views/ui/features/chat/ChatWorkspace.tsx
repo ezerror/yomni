@@ -2418,6 +2418,8 @@ export function ChatWorkspace({
                   `${projectId}:${workbenchView.id}`
                 }
                 draft={!!executionDraftKey}
+                projectId={projectId}
+                sessionId={activeComposerDraft ? undefined : conversation?.id}
                 profiles={profiles}
                 selection={nextModel}
                 overridden={!!draftExecution || !!workbenchModel}

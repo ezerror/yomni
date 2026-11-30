@@ -127,11 +127,11 @@ export class ModelCliClient {
       this.scope,
     ) as Promise<ConnectionInspection>;
   }
-  modelOptions(id: string, model: string): Promise<AgentModel> {
+  modelOptions(id: string, model: string, scope?: ServiceCallScope): Promise<AgentModel> {
     return this.handles.catalog.call(
       "modelOptions",
       { id, model },
-      this.scope,
+      scope ? { ...this.scope, ...scope } : this.scope,
     ) as Promise<AgentModel>;
   }
   login(id: string): Promise<void> {

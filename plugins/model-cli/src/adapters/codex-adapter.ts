@@ -154,8 +154,8 @@ export class CodexAdapter implements ConnectionAdapter {
       await rpc.waitForExit();
     }
   }
-  async inspect(connection: AgentConnection): Promise<ConnectionInspection> {
-    const rpc = await this.connect(connection);
+  async inspect(connection: AgentConnection, workspace?: string): Promise<ConnectionInspection> {
+    const rpc = await this.connect(connection, workspace);
     try {
       const account = await rpc.request("account/read", {
         refreshToken: false,

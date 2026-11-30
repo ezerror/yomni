@@ -49,7 +49,7 @@ export interface RuntimePorts {
 /** Domain operations only. Wire protocols never escape an adapter. */
 export interface ConnectionAdapter {
   descriptor: ConnectionAdapterDescriptor;
-  inspect(connection: AgentConnection): Promise<ConnectionInspection>;
+  inspect(connection: AgentConnection, workspace?: string): Promise<ConnectionInspection>;
   fastModels?(executable: string): Promise<readonly string[]>;
   runtime(
     connection: AgentConnection,

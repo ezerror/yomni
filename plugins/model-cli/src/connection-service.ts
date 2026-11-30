@@ -100,10 +100,20 @@ export class ConnectionService {
       throw new Error("CLI account is managed externally");
     await adapter.login(connection);
   }
-  async modelOptions(id: string, model: string) {
+  async modelOptions(id: string, model: string, workspace?: string) {
     const connection = await this.store.get(id);
     if (!connection.models.includes(model))
       throw new Error("CLI model is disabled");
+    const adapter = this.adapter(connection.adapterId);
+    if (isRemotePath(workspace)) {
+      if (!connection.enabled) throw new Error("CLI model is disabled");
+      const remote = await this.remoteConnection(connection, workspace);
+      const { models } = await adapter.inspect({ ...remote, models: [model] }, workspace);
+      // Claude Code can expose a provider model through a named CLI preset.
+      const options = models.find((entry) => entry.id === model) ??
+        models.find((entry) => entry.name === model);
+      return options ? { ...options, id: model } : { id: model, name: model, reasoningEfforts: [] };
+    }
     const cached = (await this.store.metadata(id))?.models.find(
       (item) => item.id === model,
     );
@@ -113,7 +123,7 @@ export class ConnectionService {
         cached.supportsFastMode !== undefined)
     )
       return cached;
-    const info = await this.adapter(connection.adapterId).inspect({
+    const info = await adapter.inspect({
       ...connection,
       models: [model],
     });
@@ -191,20 +201,23 @@ export class ConnectionService {
     )
       throw new Error("CLI model is disabled");
     if (isRemotePath(input.workspacePath)) {
-      if (connection.adapterId !== "codex" && connection.adapterId !== "claude")
-        throw new Error("SSH_CLI_UNSUPPORTED");
-      const executable = await prepareRemoteCli(
-        connection.adapterId,
-        input.workspacePath,
-        currentCliProcessScope()?.signal,
-      );
       return this.boundRuntime(
         id,
-        { ...connection, executable, authentication: "cli" },
+        await this.remoteConnection(connection, input.workspacePath),
         input,
       );
     }
     return this.boundRuntime(id, connection, input, undefined, hostTools);
+  }
+  private async remoteConnection(connection: AgentConnection, workspace: string) {
+    if (connection.adapterId !== "codex" && connection.adapterId !== "claude")
+      throw new Error("SSH_CLI_UNSUPPORTED");
+    const executable = await prepareRemoteCli(
+      connection.adapterId,
+      workspace,
+      currentCliProcessScope()?.signal,
+    );
+    return { ...connection, executable, authentication: "cli" as const };
   }
   async harnessExecutable(adapter: ApiHarnessId): Promise<string | undefined> {
     const configured = (await this.store.list())

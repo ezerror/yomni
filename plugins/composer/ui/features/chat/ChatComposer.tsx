@@ -1568,6 +1568,8 @@ export function ChatComposer({
             <ModelMenu
               profiles={profiles}
               selection={selection}
+              projectId={projectId}
+              sessionId={sessionId}
               disabled={selectionLocked || (!running && pending) || commandBusy}
               nextTurn={running && !selectionLocked}
               onChange={onSelection}

@@ -14,7 +14,8 @@
     "yomni.storage.read",
     "yomni.storage.write",
     "yomni.process.spawn",
-    "yomni.connectors.configurations.read"
+    "yomni.connectors.configurations.read",
+    "yomni.app-workspaces.read"
   ],
   "provides": {
     "yomni.model-cli.claude-harness": {
@@ -58,6 +59,13 @@
     }
   },
   "consumes": {
+    "workspaceContext": {
+      "contract": "yomni.conversations.workspaces",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "remoteWorkspaceProcess": {
       "contract": "yomni.workspaces.remote-process",
       "apiVersion": 1,
@@ -640,6 +648,7 @@
   },
   "optionalPermissions": [
     "yomni.connectors.configurations.read",
-    "yomni.agent-tools.execute"
+    "yomni.agent-tools.execute",
+    "yomni.app-workspaces.read"
   ]
 }
