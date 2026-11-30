@@ -53,6 +53,11 @@ export function Pane({
     return tab ? [tab] : [];
   });
   const active = panels.layout.activeTabs[id] ?? "";
+  const fillsCompactWorkspace =
+    region === "right" &&
+    panels.layout.regions.right?.kind === "pane" &&
+    panels.layout.expandedRegion === "right" &&
+    !panels.canSplitRightRegion;
   const expandedPane = visibleExpandedPane(panels.layout);
   const controlsPane =
     expandedPane ??
@@ -318,22 +323,24 @@ export function Pane({
           ))}
         </PanelTabStrip>
         <PanelDockToolbar>
-          <PanelDockAction
-            className="panel-expand-action"
-            disabled={!tabs.some((tab) => tab.key === active)}
-            aria-label={
-              expanded
-                ? zh
-                  ? "还原面板组"
-                  : "Restore panel group"
-                : zh
-                  ? "全屏面板组"
-                  : "Maximize panel group"
-            }
-            onClick={onExpand}
-          >
-            {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-          </PanelDockAction>
+          {!fillsCompactWorkspace && (
+            <PanelDockAction
+              className="panel-expand-action"
+              disabled={!tabs.some((tab) => tab.key === active)}
+              aria-label={
+                expanded
+                  ? zh
+                    ? "还原面板组"
+                    : "Restore panel group"
+                  : zh
+                    ? "全屏面板组"
+                    : "Maximize panel group"
+              }
+              onClick={onExpand}
+            >
+              {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+            </PanelDockAction>
+          )}
           {showLayoutControls && <PanelLayoutControls />}
           {region === "bottom" &&
             (expandedPane === id ||

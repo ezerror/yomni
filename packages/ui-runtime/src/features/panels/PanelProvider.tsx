@@ -27,6 +27,7 @@ import {
 } from "./useResponsivePanelVisibility";
 import { keysToClose } from "./panel-tab-operations";
 import { panelFileKey, panelFileTarget } from "./panel-file-target";
+import { responsiveDockLayout } from "./dock-region-resize";
 import {
   closeTabs,
   focusPane,
@@ -82,6 +83,8 @@ const Context = createContext({
   ) => {},
   active: "",
   visible: false,
+  canSplitRightRegion: true,
+  setCanSplitRightRegion: (_canSplit: boolean) => {},
   rightAutoHidden: false,
   toggle: () => {},
   showLauncher: () => {},
@@ -165,6 +168,7 @@ export function PanelProvider({
     adoptedDraftSessionId,
   );
   const { tabs, setTabs, layout: preferredLayout, setLayout } = workspace;
+  const [canSplitRightRegion, setCanSplitRightRegion] = useState(true);
   const panelState = (scope: string, key: string): PanelWorkspaceApi => {
     const instance = workspace.instance(scope, key);
     return {
@@ -211,12 +215,20 @@ export function PanelProvider({
         (sidebarVisible && shellWidth <= RIGHT_PANEL_COLLAPSE_WIDTH),
     );
   const layout = useMemo(
-    () => ({
-      ...preferredLayout,
-      visible: { ...preferredLayout.visible, right: rightVisible },
-    }),
-    [preferredLayout, rightVisible],
+    () => responsiveDockLayout(preferredLayout, { canSplit: canSplitRightRegion, rightVisible }),
+    [preferredLayout, canSplitRightRegion, rightVisible],
   );
+  const toggleRight = useStableEvent(() => {
+    revealRight();
+    setLayout((current) => {
+      if (!layout.visible.right && !canSplitRightRegion)
+        return showRegion(current, "right");
+      return {
+        ...current,
+        visible: { ...current.visible, right: !layout.visible.right },
+      };
+    });
+  });
   const revealTab = useStableEvent((key: string) => {
     const pane = paneForTab(preferredLayout, key);
     if (!pane || regionForPane(preferredLayout, pane) === "right")
@@ -532,16 +544,15 @@ export function PanelProvider({
       geometry: (value) => setLayout((current) => ({ ...current, ...value })),
       layout,
       visible: layout.visible.right || layout.visible.bottom,
-      rightAutoHidden: preferredLayout.visible.right && !rightVisible,
-      toggle: () => {
-        revealRight();
-        setLayout((current) => ({
-          ...current,
-          visible: { ...current.visible, right: !rightVisible },
-        }));
-      },
+      canSplitRightRegion,
+      setCanSplitRightRegion,
+      rightAutoHidden: preferredLayout.visible.right && !layout.visible.right,
+      toggle: toggleRight,
       toggleRegion: (region) => {
-        if (region === "right") revealRight();
+        if (region === "right") {
+          toggleRight();
+          return;
+        }
         setLayout((current) => ({
           ...current,
           visible: { ...current.visible, [region]: !layout.visible[region] },
@@ -621,7 +632,8 @@ export function PanelProvider({
       setStageTarget,
       available,
       layout,
-      rightVisible,
+      canSplitRightRegion,
+      toggleRight,
       preferredLayout.visible.right,
       revealRight,
       revealTab,

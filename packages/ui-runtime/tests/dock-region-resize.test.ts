@@ -3,6 +3,7 @@ import {
   rightRegionDragAction,
   rightRegionBounds,
   rightRegionDragWidth,
+  responsiveDockLayout,
   visibleExpandedRegion,
   leftSidebarDragWidth,
   leftSidebarWidth,
@@ -12,6 +13,7 @@ import {
   initialDockLayout,
   moveTabToRegion,
   openTab,
+  focusPane,
   showRegion,
 } from "../src/features/panels/dock-layout";
 
@@ -74,6 +76,47 @@ describe("expanded region visibility", () => {
   });
 });
 
+describe("compact dock presentation", () => {
+  const compact = { canSplit: false, rightVisible: true };
+
+  it("opens the right region across the workspace and restores the saved split when space returns", () => {
+    const layout = {
+      ...openTab(initialDockLayout(), "browser"),
+      rightRatio: 0.46,
+    };
+    expect(responsiveDockLayout(layout, compact)).toMatchObject({
+      expandedRegion: "right",
+      rightRatio: 0.46,
+    });
+    expect(responsiveDockLayout(layout, { ...compact, canSplit: true })).toEqual(
+      layout,
+    );
+    expect(
+      responsiveDockLayout(layout, { ...compact, rightVisible: false }).visible
+        .right,
+    ).toBe(false);
+  });
+
+  it("shows the bottom drawer when focused and keeps explicit panel maximization", () => {
+    const initial = openTab(openTab(initialDockLayout(), "files"), "terminal");
+    const layout = moveTabToRegion(initial, "terminal", "bottom");
+    const bottom = focusPane(layout, "bottom-root");
+    expect(responsiveDockLayout(bottom, compact).visible).toEqual({
+      right: false,
+      bottom: true,
+    });
+    const right = focusPane(bottom, "right-root");
+    expect(responsiveDockLayout(right, compact).expandedRegion).toBe("right");
+    const expanded = { ...bottom, expandedPane: "right-root" };
+    expect(responsiveDockLayout(expanded, compact)).toEqual(expanded);
+    const expandedBottom = { ...right, expandedRegion: "bottom" as const };
+    expect(responsiveDockLayout(expandedBottom, compact)).toMatchObject({
+      visible: { right: false, bottom: true },
+      expandedRegion: "bottom",
+    });
+  });
+});
+
 describe("right region drag", () => {
   it("reserves 480px for the conversation when resizing either sidebar", () => {
     expect(leftSidebarWidth(NaN)).toBe(232);
@@ -85,11 +128,11 @@ describe("right region drag", () => {
     expect(rightRegionBounds(1200)).toEqual({ minimum: 325, maximum: 712 });
     expect(rightRegionBounds(2000)).toEqual({ minimum: 325, maximum: 1512 });
   });
-  it("shrinks the side panel first when both minimum widths cannot fit", () => {
-    expect(rightRegionBounds(700)).toEqual({ minimum: 212, maximum: 212 });
-    expect(rightRegionBounds(400)).toEqual({ minimum: 0, maximum: 0 });
-    expect(rightRegionDragWidth(200, 700)).toBe(212);
-    expect(rightRegionDragWidth(100, 400)).toBe(0);
+  it("uses the compact conversation width before switching to a single region", () => {
+    expect(rightRegionBounds(700)).toEqual({ minimum: 325, maximum: 325 });
+    expect(rightRegionBounds(653)).toEqual({ minimum: 325, maximum: 325 });
+    expect(rightRegionBounds(652)).toEqual({ minimum: 0, maximum: 0 });
+    expect(rightRegionDragWidth(200, 700)).toBe(325);
   });
   it("holds the conversation minimum until a deliberate expansion overdrag", () => {
     expect(rightRegionDragWidth(712, 1200)).toBe(712);

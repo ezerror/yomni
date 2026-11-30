@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -15,6 +16,7 @@ import {
 import {
   rightRegionDragAction,
   rightRegionBounds,
+  rightRegionFits,
   RIGHT_PANEL_MIN_WIDTH,
   MAIN_CONTENT_MIN_WIDTH,
   PANEL_RESIZER_WIDTH,
@@ -70,6 +72,19 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   const layoutRef = useRef<HTMLDivElement>(null);
   const stopDrag = useRef<(() => void) | null>(null);
   useEffect(() => () => stopDrag.current?.(), []);
+  const { canSplitRightRegion, setCanSplitRightRegion } = panels;
+  useLayoutEffect(() => {
+    const upper = upperRef.current;
+    if (!upper) return;
+    const measure = () =>
+      setCanSplitRightRegion(
+        rightRegionFits(upper.getBoundingClientRect().width),
+      );
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(upper);
+    return () => observer.disconnect();
+  }, [setCanSplitRightRegion]);
   const rightVisible =
     panels.layout.visible.right &&
     !!panels.layout.regions.right &&
@@ -81,6 +96,8 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   const rightExpanded =
     rightVisible &&
     (rightDragWidth !== null ? rightDragExpanded : expanded === "right");
+  const rightResizable =
+    rightVisible && canSplitRightRegion;
   const resizeRegion = (
     region: DockRegion,
     event: ReactPointerEvent<HTMLDivElement>,
@@ -237,10 +254,10 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
               aria-label={zh ? "调整面板宽度" : "Resize panel"}
               aria-orientation="vertical"
               style={{
-                flexBasis: rightVisible ? 8 : 0,
-                overflow: rightVisible ? "visible" : "hidden",
+                flexBasis: rightResizable ? 8 : 0,
+                overflow: rightResizable ? "visible" : "hidden",
               }}
-              inert={!rightVisible}
+              inert={!rightResizable}
               onPointerDown={(event) => resizeRegion("right", event)}
               onKeyDown={(event) => {
                 if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
@@ -272,7 +289,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
                     ? `${rightDragWidth}px`
                     : expanded === "right"
                       ? "100%"
-                      : `clamp(min(${RIGHT_PANEL_MIN_WIDTH}px, max(0px, calc(100% - ${MAIN_CONTENT_MIN_WIDTH + PANEL_RESIZER_WIDTH}px))), ${rightRatio * 100}%, max(0px, calc(100% - ${MAIN_CONTENT_MIN_WIDTH + PANEL_RESIZER_WIDTH}px)))`,
+                      : `clamp(${RIGHT_PANEL_MIN_WIDTH}px, ${rightRatio * 100}%, max(${RIGHT_PANEL_MIN_WIDTH}px, calc(100% - ${MAIN_CONTENT_MIN_WIDTH + PANEL_RESIZER_WIDTH}px)))`,
               }}
             >
               <DockTreeView
