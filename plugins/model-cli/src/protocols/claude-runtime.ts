@@ -129,8 +129,7 @@ export class ClaudeRuntime implements AgentRuntime {
     const gatewayCalls = new Set<string>();
     const isGatewayTool = (name?: string) =>
       !!hostTools && !!name?.startsWith(claudeHostToolPrefix);
-    let streamedText = false;
-    let streamedThinking = false;
+    const streamed = { text: "", thinking: "" };
     let beganWork = false;
     const abort = () => channel.close();
     request.signal.addEventListener("abort", abort, { once: true });
@@ -226,24 +225,35 @@ export class ClaudeRuntime implements AgentRuntime {
               };
           }
           const delta = stream?.delta;
-          if (delta?.type === "text_delta") {
-            streamedText = true;
+          if (delta?.type === "text_delta" && typeof delta.text === "string") {
+            streamed.text += delta.text;
             yield { type: "text-delta", text: delta.text };
           }
-          if (delta?.type === "thinking_delta") {
-            streamedThinking = true;
+          if (delta?.type === "thinking_delta" && typeof delta.thinking === "string") {
+            streamed.thinking += delta.thinking;
             yield { type: "thinking-delta", text: delta.thinking };
           }
         }
         if (message.type === "assistant") {
+          const snapshot = { text: "", thinking: "" };
           for (const block of message.message?.content ?? []) {
-            if (block.type === "text" && !streamedText)
-              yield { type: "text-delta", text: block.text };
-            if (block.type === "thinking" && !streamedThinking)
-              yield { type: "thinking-delta", text: block.thinking };
+            const kind: unknown = block.type;
+            if (kind !== "text" && kind !== "thinking") continue;
+            const text = block[kind];
+            if (typeof text !== "string") continue;
+            if (streamed[kind]) snapshot[kind] += text;
+            else yield { type: `${kind}-delta`, text };
           }
-          streamedText = false;
-          streamedThinking = false;
+          for (const kind of ["text", "thinking"] as const) {
+            const prefix = streamed[kind];
+            streamed[kind] = "";
+            // A snapshot can include a tail that never arrived as deltas. The
+            // append-only stream can reconcile it only when the prefix matches.
+            if (prefix && snapshot[kind].startsWith(prefix)) {
+              const text = snapshot[kind].slice(prefix.length);
+              if (text) yield { type: `${kind}-delta`, text };
+            }
+          }
         }
         if (message.type === "result") {
           if (message.is_error || message.subtype !== "success") {

@@ -6,7 +6,17 @@ import type { ModelRequest } from "@yomni/contracts";
 import { ClaudeRuntime } from "../src/protocols/claude-runtime";
 import { ClaudeChannel } from "../src/protocols/claude-channel";
 import type { ThreadBinding } from "../src/adapter";
-function fixture(permission = false, process = false) {
+function fixture(
+  permission = false,
+  process = false,
+  reply: readonly unknown[] = [
+    {
+      type: "stream_event",
+      event: { delta: { type: "text_delta", text: "answer" } },
+    },
+    { type: "assistant", message: { content: [{ type: "text", text: "answer" }] } },
+  ],
+) {
   const invocations: Array<{ args: readonly string[]; message: any }> = [];
   const decisions: any[] = [];
   let kills = 0;
@@ -58,14 +68,7 @@ function fixture(permission = false, process = false) {
           },
         });
       }
-      emit({
-        type: "stream_event",
-        event: { delta: { type: "text_delta", text: "answer" } },
-      });
-      emit({
-        type: "assistant",
-        message: { content: [{ type: "text", text: "answer" }] },
-      });
+      for (const frame of reply) emit(frame);
       emit({
         type: "result",
         subtype: "success",
@@ -145,6 +148,68 @@ it("discovers CLI-native models and effort levels without submitting a user prom
     channel.close();
   }
 });
+it("reconciles a matching streamed prefix with the complete Claude assistant snapshot", async () => {
+  const f = fixture(false, false, [
+    {
+      type: "stream_event",
+      event: { delta: { type: "thinking_delta", thinking: "Verifying" } },
+    },
+    {
+      type: "stream_event",
+      event: { delta: { type: "text_delta", text: "First " } },
+    },
+    {
+      type: "assistant",
+      message: {
+        content: [
+          { type: "thinking", thinking: "Verifying path." },
+          { type: "text", text: "First " },
+          { type: "text", text: "line.\nSecond line." },
+        ],
+      },
+    },
+    {
+      type: "assistant",
+      message: { content: [{ type: "text", text: "\nA separate message." }] },
+    },
+  ]);
+  const runtime = new ClaudeRuntime("claude", {
+    load: async () => undefined,
+    save: async () => {},
+    approve: async () => false,
+  }, { profileId: "profile", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+  const events = [];
+  for await (const event of runtime.run(input)) events.push(event);
+  expect(
+    events.filter((event) => event.type === "text-delta").map((event) => event.text),
+  ).toEqual(["First ", "line.\nSecond line.", "\nA separate message."]);
+  expect(
+    events.filter((event) => event.type === "thinking-delta").map((event) => event.text),
+  ).toEqual(["Verifying", " path."]);
+  expect(events.at(-1)).toEqual({ type: "completed" });
+});
+
+it("keeps streamed Claude text when a snapshot cannot be reconciled by appending", async () => {
+  const f = fixture(false, false, [
+    {
+      type: "stream_event",
+      event: { delta: { type: "text_delta", text: "Original" } },
+    },
+    { type: "assistant", message: { content: [{ type: "text", text: "Different text" }] } },
+  ]);
+  const runtime = new ClaudeRuntime("claude", {
+    load: async () => undefined,
+    save: async () => {},
+    approve: async () => false,
+  }, { profileId: "profile", model: "sonnet", reasoningEffort: "none" }, f.spawn);
+  const events = [];
+  for await (const event of runtime.run(input)) events.push(event);
+  expect(events).toEqual([
+    { type: "text-delta", text: "Original" },
+    { type: "completed" },
+  ]);
+});
+
 it("streams without duplicate text, passes native effort and resumes the CLI session", async () => {
   const f = fixture();
   let binding: ThreadBinding | undefined;
