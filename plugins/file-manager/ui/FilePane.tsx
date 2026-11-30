@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { FileEditor } from "./editor/FileEditor";
+import type { FileSelection } from "./editor/selection-draft";
 import { ConflictReview } from "./editor/ConflictReview";
 import type { ConflictAction } from "./state/file-conflict";
 import { MediaPreview } from "./MediaPreview";
@@ -20,6 +21,7 @@ export const FilePane = React.memo(function FilePane({
   busy,
   onResolveConflict,
   onError,
+  onQuoteSelection,
 }: {
   locale: string;
   onError(error: unknown, action?: string): void;
@@ -31,6 +33,7 @@ export const FilePane = React.memo(function FilePane({
   visible: boolean;
   dark: boolean;
   update(change: (state: TabsState) => TabsState): void;
+  onQuoteSelection?(path: string, selection: FileSelection): Promise<boolean>;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const latest = useRef(tab);
@@ -147,6 +150,17 @@ export const FilePane = React.memo(function FilePane({
               onChange={onChange}
               dark={dark}
               readOnly={tab.file.external || tab.file.readOnly}
+              quote={
+                visible && !tab.preview && onQuoteSelection
+                  ? {
+                      label: locale.startsWith("zh")
+                        ? "引用到聊天"
+                        : "Quote in chat",
+                      add: (selection) =>
+                        onQuoteSelection(tab.file.path, selection),
+                    }
+                  : undefined
+              }
             />
           </div>
           {tab.preview && /\.html?$/i.test(tab.file.path) ? (

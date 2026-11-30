@@ -1,9 +1,40 @@
-import React, { useMemo, useRef, useLayoutEffect, useCallback } from "react";
+import React, {
+  useMemo,
+  useRef,
+  useLayoutEffect,
+  useCallback,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { File, Virtualizer, EditProvider } from "@pierre/diffs/react";
-import { Editor, type EditorFactory } from "@pierre/diffs/edit";
+import {
+  Editor,
+  type EditorFactory,
+  type EditorOptions,
+} from "@pierre/diffs/edit";
 import { getFiletypeFromFileName } from "@pierre/diffs";
+import { Button } from "@yomni/ui";
+import { MessageCircle } from "@yomni/ui/icons";
 import { pierreThemeStyles, pierreThemeVariables } from "@yomni/ui/files";
 import { bundledLanguages } from "./shiki-runtime";
+import type { FileSelection } from "./selection-draft";
+
+type SelectionAction = Parameters<
+  NonNullable<
+    EditorOptions<"file", undefined, undefined>["renderSelectionAction"]
+  >
+>[0];
+const editorStyles = `${pierreThemeStyles}
+  .file-quote-button {
+    display: inline-flex; align-items: center; gap: 5px; height: 24px;
+    padding: 0 6px; border: 0; border-radius: 7px;
+    background: transparent; color: var(--yomni-ink); cursor: pointer;
+    font: 500 12px var(--yomni-font-ui, system-ui); white-space: nowrap;
+  }
+  .file-quote-button:hover { background: var(--yomni-soft); }
+  .file-quote-button:focus { outline: none; }
+  .file-quote-button:disabled { opacity: .65; cursor: default; }
+`;
 
 const languageAliases: Record<
   string,
@@ -31,6 +62,7 @@ export const FileEditor = React.memo(function FileEditor({
   readOnly = false,
   autoFocus = false,
   documentKey = file.version,
+  quote,
 }: {
   file: { path: string; version: string };
   location?: import("../state/file-tabs").FileLocation;
@@ -40,7 +72,46 @@ export const FileEditor = React.memo(function FileEditor({
   readOnly?: boolean;
   autoFocus?: boolean;
   documentKey?: string | number;
+  quote?: { label: string; add(selection: FileSelection): Promise<boolean> };
 }) {
+  const [quoteWidget, setQuoteWidget] = useState<{
+    node: HTMLElement;
+    action: SelectionAction;
+  }>();
+  const [quoting, setQuoting] = useState(false);
+  const collapseSelection =
+    useRef<(end: FileSelection["end"]) => void>(undefined);
+  const quoteAvailable = Boolean(quote);
+  const editorOptions = useMemo<EditorOptions<"file", undefined, undefined>>(
+    () => ({
+      enabledSelectionAction: quoteAvailable,
+      renderSelectionAction(action) {
+        const node = document.createElement("span");
+        setQuoteWidget({ node, action });
+        return node;
+      },
+    }),
+    [quoteAvailable],
+  );
+  const addQuote = async () => {
+    if (!quote || !quoteWidget?.node.isConnected || quoting) return;
+    const { action } = quoteWidget;
+    const selection = action.selection;
+    setQuoting(true);
+    try {
+      if (await quote.add({ ...selection, text: action.getSelectionText() })) {
+        if (quoteWidget.node.isConnected && action.selection === selection) {
+          collapseSelection.current?.(selection.end);
+          action.close();
+        }
+        setQuoteWidget((current) =>
+          current === quoteWidget ? undefined : current,
+        );
+      }
+    } finally {
+      setQuoting(false);
+    }
+  };
   const selectLocation = useRef<(() => void) | undefined>(undefined);
   const navigation = useRef(location);
   navigation.current = location;
@@ -114,6 +185,10 @@ export const FileEditor = React.memo(function FileEditor({
           ...options,
           onAttach(editor, instance) {
             options.onAttach?.(editor, instance);
+            collapseSelection.current = (point) =>
+              editor.setSelections([
+                { start: point, end: point, direction: "none" },
+              ]);
             selectLocation.current = () => {
               const target = navigation.current;
               if (!target?.line || !target.column) return;
@@ -174,7 +249,7 @@ export const FileEditor = React.memo(function FileEditor({
       preferredHighlighter: "shiki-js" as const,
       // Bound individual minified/embedded lines without disabling the whole file.
       tokenizeMaxLineLength: 1000,
-      unsafeCSS: pierreThemeStyles,
+      unsafeCSS: editorStyles,
       onPostRender(element: HTMLElement) {
         node.current = element;
         reveal();
@@ -183,34 +258,70 @@ export const FileEditor = React.memo(function FileEditor({
     [dark, reveal],
   );
   return (
-    <EditProvider createEditor={createEditor}>
-      <Virtualizer className="editor-host">
-        <File
-          key={`${file.path}:${documentKey}`}
-          file={source}
-          selectedLines={
-            location?.line
-              ? {
-                  start: Math.min(location.line, value.split("\n").length),
-                  end: Math.min(
-                    location.endLine ?? location.line,
-                    value.split("\n").length,
-                  ),
-                }
-              : undefined
-          }
-          options={options}
-          edit={!readOnly}
-          onEditChange={(event) => latest.current(event.file.contents)}
-          onEditComplete={() => "reject"}
-          style={
-            {
-              ...pierreThemeVariables,
-              background: "var(--yomni-page)",
-            } as React.CSSProperties
-          }
-        />
-      </Virtualizer>
-    </EditProvider>
+    <div
+      className="file-editor-content"
+      onKeyDownCapture={(event) => {
+        if (
+          !quoteWidget?.node.isConnected ||
+          event.key !== "Enter" ||
+          !event.shiftKey ||
+          !(event.ctrlKey || event.metaKey) ||
+          event.altKey ||
+          event.nativeEvent.isComposing
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) void addQuote();
+      }}
+    >
+      <EditProvider createEditor={createEditor}>
+        <Virtualizer className="editor-host">
+          <File
+            key={`${file.path}:${documentKey}`}
+            file={source}
+            selectedLines={
+              location?.line
+                ? {
+                    start: Math.min(location.line, value.split("\n").length),
+                    end: Math.min(
+                      location.endLine ?? location.line,
+                      value.split("\n").length,
+                    ),
+                  }
+                : undefined
+            }
+            options={options}
+            editorOptions={editorOptions}
+            edit={!readOnly}
+            onEditChange={(event) => latest.current(event.file.contents)}
+            onEditComplete={() => "reject"}
+            style={
+              {
+                ...pierreThemeVariables,
+                background: "var(--yomni-page)",
+              } as React.CSSProperties
+            }
+          />
+        </Virtualizer>
+        {quote &&
+          quoteWidget &&
+          createPortal(
+            <Button
+              className="file-quote-button"
+              variant="ghost"
+              size="small"
+              disabled={quoting}
+              aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => void addQuote()}
+            >
+              <MessageCircle size={13} aria-hidden />
+              {quote.label}
+            </Button>,
+            quoteWidget.node,
+          )}
+      </EditProvider>
+    </div>
   );
 });

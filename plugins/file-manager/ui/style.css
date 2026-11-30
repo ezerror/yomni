@@ -749,6 +749,7 @@ nav {
   opacity: 1;
 }
 .file-pane,
+.file-editor-content,
 .file-editor-pane {
   height: 100%;
   min-height: 0;

@@ -5,6 +5,8 @@
     "ssh"
   ],
   "author": "Yomni",
+  "permissions": ["yomni.composer.write"],
+  "optionalPermissions": ["yomni.composer.write"],
   "category": "files",
   "icon": "folder",
   "locales": {
@@ -952,6 +954,13 @@
       ]
     },
     "consumes": {
+      "access": [
+        {
+          "id": "yomni.composer.draft-edits.apply",
+          "reason": "Stage selected editor text in the scoped conversation draft",
+          "optional": true
+        }
+      ],
       "commands": [
         {
           "id": "yomni.fs.read",
@@ -1056,6 +1065,14 @@
     }
   ],
   "consumes": {
+    "composerDraftEdits": {
+      "contract": "yomni.composer.draft-edits",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "remoteWorkspaceRead": {
       "contract": "yomni.workspaces.remote-read",
       "apiVersion": 1,

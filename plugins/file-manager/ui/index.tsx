@@ -34,6 +34,8 @@ import {
 
 import { FileBreadcrumbs } from "./FileBreadcrumbs";
 import { FilePane } from "./FilePane";
+import { selectionDraft, type FileSelection } from "./editor/selection-draft";
+import type { ComposerDraftEditResult } from "@yomni/contracts/composer-drafts";
 import { hasRichPreview } from "./RichTextPreview";
 import { useFileTabs } from "./state/use-file-tabs";
 import {
@@ -160,6 +162,7 @@ export default function App({
   active,
 }: {
   api: Pick<PluginFrontendApi, "command" | "slots" | "dialog" | "toast"> & {
+    services?: PluginFrontendApi["services"];
     workspace?: PanelWorkspaceApi;
   };
   snapshot: PluginSurfaceSnapshot;
@@ -305,6 +308,40 @@ export default function App({
         .catch((error) => console.error("File manager toast failed", error));
     },
     [api, snapshot.locale],
+  );
+  const quoteSelection = useCallback(
+    async (path: string, selection: FileSelection) => {
+      if (!api.services || !selection.text.trim()) return false;
+      const limit = 96_000;
+      const source = [data?.menuBasePath, path].filter(Boolean).join("/");
+      const text =
+        selection.text.length <= limit
+          ? selectionDraft(source, selection)
+          : undefined;
+      if (!text || text.length > limit) {
+        await api.toast
+          .show({
+            text: zh
+              ? "选区太长，请选择较短的片段。"
+              : "Choose a shorter selection.",
+            level: "error",
+          })
+          .catch(() => {});
+        return false;
+      }
+      try {
+        const result = await api.services.call<ComposerDraftEditResult>(
+          "composerDraftEdits",
+          "apply",
+          { text },
+        );
+        return result.status === "staged";
+      } catch (error) {
+        reportError(error, "quote-selection");
+        return false;
+      }
+    },
+    [api, data?.menuBasePath, reportError, zh],
   );
   useEffect(() => {
     if (fileMenuActive && fileSlot.error) reportError(fileSlot.error);
@@ -1629,6 +1666,11 @@ export default function App({
                   busy={busy}
                   onResolveConflict={resolveFileConflict}
                   onError={reportError}
+                  onQuoteSelection={
+                    active && api.services && data?.allowPluginMenu !== false
+                      ? quoteSelection
+                      : undefined
+                  }
                   onOpenLink={openLinkedFile}
                   loadPage={async (path, offset, version) => {
                     const data = await api.command.execute<{

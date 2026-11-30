@@ -21,7 +21,9 @@ test("provides and consumes are the single source of command metadata", () =>
     const manifest = JSON.parse(
       readFileSync(new URL("../yomni-manifest.json", import.meta.url), "utf8"),
     );
-    assert.equal(manifest.permissions, undefined);
+    assert.deepEqual(manifest.permissions, ["yomni.composer.write"]);
+    assert.deepEqual(manifest.optionalPermissions, manifest.permissions);
+    assert.equal(manifest.consumes.composerDraftEdits.optional, true);
     assert.equal(manifest.promptSections[0].mode, "static");
     assert.equal(manifest.extensions, undefined);
     assert.deepEqual(

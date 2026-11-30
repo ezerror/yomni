@@ -24,6 +24,7 @@ const messages = {
     fullscreen: "无法进入全屏，请重试。",
     directory: "无法读取目录，请重试。",
     preview: "无法打开文件，请重试。",
+    "quote-selection": "无法引用选区，请打开对应聊天后重试。",
   },
   en: {
     failed: "Operation failed. Please retry.",
@@ -44,6 +45,7 @@ const messages = {
     fullscreen: "Cannot enter fullscreen. Please retry.",
     directory: "Cannot read the folder. Please retry.",
     preview: "Cannot open the file. Please retry.",
+    "quote-selection": "Cannot quote the selection. Open its chat and retry.",
   },
 };
 export function fileActionErrorText(
