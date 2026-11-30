@@ -15,40 +15,49 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
   const viewport = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const trailing = useRef<HTMLDivElement>(null);
-  const [compressed, setCompressed] = useState(false);
+  const [hasOverflow, setHasOverflow] = useState(false);
   const count = Children.count(children);
   const preferredWidth = Math.max(0, count * 204 - 4);
   useLayoutEffect(() => {
-    const measure = () => {
-      const width = root.current?.clientWidth ?? 0;
-      const reserved = trailing.current?.offsetWidth ?? 0;
-      setCompressed(count > 0 && preferredWidth > width - reserved - (reserved ? 4 : 0) + 1);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    if (root.current) observer.observe(root.current);
-    if (trailing.current) observer.observe(trailing.current);
-    return () => observer.disconnect();
-  }, [count, preferredWidth, trailingAction]);
-  useLayoutEffect(() => {
+    const strip = root.current;
     const node = viewport.current;
-    if (!node) return;
-    const reveal = () => {
+    const action = trailing.current;
+    if (!strip || !node) return;
+
+    const update = () => {
       if (node.querySelector('[data-dragging="true"]')) return;
+      const tabs = node.childElementCount;
+      const viewportStyle = getComputedStyle(node);
+      const actionSpace = action
+        ? action.offsetWidth + (parseFloat(getComputedStyle(strip).columnGap) || 0)
+        : 0;
+      const available = Math.max(0, strip.clientWidth - actionSpace);
+      const tabMinimum = parseFloat(viewportStyle.getPropertyValue("--yomni-panel-tab-min-width")) || 0;
+      const tabGap = parseFloat(viewportStyle.columnGap) || 0;
+      // In very narrow splits each tab is capped by the viewport. Measure that floor
+      // without the menu's own width so adding the menu cannot undo the decision.
+      const minimumContentWidth =
+        tabs * Math.min(tabMinimum, available) + Math.max(0, tabs - 1) * tabGap;
+      setHasOverflow(
+        tabs > 0 && Math.max(minimumContentWidth, node.scrollWidth) > available + 1,
+      );
+
       const selected = Array.from(node.children).find(child => (child as HTMLElement).dataset.panelTabId === activeId) as HTMLElement | undefined;
       if (!selected) return;
       const bounds = selected.getBoundingClientRect(), area = node.getBoundingClientRect();
       if (bounds.left < area.left) node.scrollLeft -= area.left - bounds.left;
       else if (bounds.right > area.right) node.scrollLeft += bounds.right - area.right;
     };
-    reveal();
-    const observer = new ResizeObserver(reveal);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(strip);
     observer.observe(node);
+    if (action) observer.observe(action);
     for (const child of node.children) observer.observe(child);
     return () => observer.disconnect();
-  }, [activeId, children, compressed]);
-  return <div ref={root} className="yomni-panel-tab-strip" data-compressed={compressed || undefined}>
-    {compressed && <Tooltip content={listLabel}><button type="button" className="yomni-panel-dock-action" aria-label={listLabel} aria-haspopup="dialog" onClick={event => onOpenList(event.currentTarget)}><ChevronDown size={15} /></button></Tooltip>}
+  }, [activeId, children, hasOverflow, trailingAction]);
+  return <div ref={root} className="yomni-panel-tab-strip" data-compressed={hasOverflow || undefined}>
+    {hasOverflow && <Tooltip content={listLabel}><button type="button" className="yomni-panel-dock-action" aria-label={listLabel} aria-haspopup="dialog" onClick={event => onOpenList(event.currentTarget)}><ChevronDown size={15} /></button></Tooltip>}
     <div ref={viewport} style={{ flexBasis: preferredWidth }} className="yomni-panel-tab-viewport" role="tablist" aria-label={listLabel}>{children}</div>
     {trailingAction && <div ref={trailing} className="yomni-panel-tab-trailing">{trailingAction}</div>}
   </div>;

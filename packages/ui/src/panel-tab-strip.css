@@ -1,11 +1,11 @@
 .yomni-panel-tab-strip{display:flex;align-items:center;flex:1;min-width:0;gap:4px;overflow:hidden}
-.yomni-panel-tab-viewport{display:flex;align-items:center;flex:0 1 auto;min-width:0;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.yomni-panel-tab-viewport{--yomni-panel-tab-min-width:132px;display:flex;align-items:center;flex:0 1 auto;min-width:0;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 .yomni-panel-tab-trailing{display:flex;align-items:center;flex:none}
 .yomni-panel-tab-viewport::-webkit-scrollbar{display:none}
 /* Scroll before tab controls crowd out the title. In very small splits, one tab still fits. */
 .yomni-panel-tab-viewport > * {
   flex: 0 1 200px;
-  min-inline-size: min(132px, 100%);
+  min-inline-size: min(var(--yomni-panel-tab-min-width), 100%);
   max-inline-size: min(200px, 100%);
 }
 .yomni-panel-tab-viewport .yomni-panel-dock-tab{min-width:0;width:100%;max-width:100%}

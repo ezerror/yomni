@@ -14,12 +14,26 @@ test("list appears only when compressed and the add action follows tabs until sp
   await page.getByRole("button", { name: "Resize", exact: true }).click();
   await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Add tab", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Add tab", exact: true }).click();
   await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toBeVisible();
   const strip = await page.locator(".yomni-panel-tab-strip").boundingBox();
   const fixed = await add.boundingBox();
   expect(Math.abs(fixed!.x + fixed!.width - strip!.x - strip!.width)).toBeLessThanOrEqual(1);
   await page.getByRole("button", { name: "Resize", exact: true }).click();
   await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Resize", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Added 2" }).locator("..").getByRole("button", { name: "Close tab" }).click();
+  await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toHaveCount(0);
+  const header = page.locator("[data-header]");
+  await header.evaluate((node) => { node.style.width = "132px"; });
+  const list = page.getByRole("button", { name: "Search tabs", exact: true });
+  await expect(list).toBeVisible();
+  await list.click();
+  await expect(page.getByRole("textbox", { name: "Search tabs" })).toBeFocused();
+  await header.evaluate((node) => { node.style.width = "360px"; });
+  await expect(list).toHaveCount(0);
 });
 
 test("many tabs stay inside the group and reveal the active tab after selection and resize", async ({ page }) => {
