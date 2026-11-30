@@ -11,6 +11,7 @@ import type {
   PluginHostWorkbenchProps,
   PluginHostWorkbenchApi,
 } from "@yomni/contracts";
+import type { ModelLifecycle } from "@yomni/contracts/model-profiles";
 import {
   Button,
   IconButton,
@@ -99,6 +100,7 @@ type Data = {
     profileId: string;
     name: string;
     models: string[];
+    modelLifecycle?: Readonly<Record<string, ModelLifecycle>>;
     efforts?: Record<
       string,
       ScheduledJob["target"]["selection"]["reasoningEffort"][]
@@ -115,6 +117,7 @@ const localTime = (time: number) => {
 const editable = (job: ScheduledJob) =>
   !job.runId &&
   !job.uncertain &&
+  (!job.chatMessage || ["active", "paused"].includes(job.status)) &&
   !["running", "dispatching"].includes(job.status);
 
 function Scheduler({
@@ -754,13 +757,14 @@ function ScheduleDetails({
               label={t("Task management", "任务管理")}
               items={[
                 {
-                  label: t("Edit task", "编辑任务"),
+                  label: job.chatMessage ? t("Reschedule message", "改期发送") : t("Edit task", "编辑任务"),
                   icon: Pencil,
                   disabled: busy || !editable(job),
                   onSelect: edit,
                 },
                 {
-                  label: t("Remove task", "移除任务"),
+                  label: job.chatMessage && editable(job)
+                    ? t("Cancel scheduled message", "取消预约发送") : t("Remove task", "移除任务"),
                   icon: Trash2,
                   danger: true,
                   separatorBefore: true,
@@ -775,7 +779,16 @@ function ScheduleDetails({
       {job.error && (
         <div className="scheduler-error">
           <AlertCircle size={15} />
-          {errorText(job.error, zh)}
+          {job.modelIssue === "MODEL_CONNECTION_RETIRED" ? (
+            <>
+              {t("The model retired on this connection. Choose another model before running the task.", "此连接上的模型已退役。请选择其他模型，再运行任务。")}
+              {!job.chatMessage && (
+                <Button size="small" variant="quiet" disabled={busy || !editable(job)} onClick={edit}>
+                  {t("Edit execution model", "编辑执行模型")}
+                </Button>
+              )}
+            </>
+          ) : errorText(job.error, zh)}
         </div>
       )}
       {job.uncertain && (
@@ -843,7 +856,13 @@ function ScheduleDetails({
               </dd>
               <dt>{t("Conversation", "对话方式")}</dt>
               <dd>
-                {job.newConversationEachRun
+                {job.chatMessage ? (
+                  job.target.sessionId ? (
+                    <Button size="small" variant="quiet" onClick={() => openConversation(job.target.sessionId)}>
+                      {t("Open target conversation", "打开目标对话")}
+                    </Button>
+                  ) : t("New conversation at send time", "发送时新建对话")
+                ) : job.newConversationEachRun
                   ? t("New conversation each run", "每次新建对话")
                   : t("Reuse task conversation", "复用任务对话")}
               </dd>
@@ -1037,7 +1056,9 @@ function ScheduleEditor({
   const [projectId, setProjectId] = useState(
       job?.target.projectId ?? initialProjectId,
     ),
-    [modelIndex, setModelIndex] = useState("0"),
+    [modelChoice, setModelChoice] = useState(() => job
+      ? JSON.stringify([job.target.selection.profileId, job.target.selection.model])
+      : undefined),
     [validation, setValidation] = useState("");
   const [newConversationEachRun, setNewConversationEachRun] = useState(
     job?.newConversationEachRun ?? false,
@@ -1050,32 +1071,43 @@ function ScheduleEditor({
       profileId: profile.profileId,
       model,
       name: `${profile.name} · ${model}`,
+      key: JSON.stringify([profile.profileId, model]),
+      lifecycle: profile.modelLifecycle?.[model],
     })),
   );
-  const choice = choices[Number(modelIndex)];
+  const choice = modelChoice === undefined
+    ? choices.find((item) => item.lifecycle?.state !== "retired")
+    : choices.find((item) => item.key === modelChoice);
   const efforts = data?.models.find(
     (item) => item.profileId === choice?.profileId,
   )?.efforts?.[choice?.model ?? ""] ?? ["minimal", "low", "medium", "high"];
   useEffect(() => {
     if (!efforts.includes(reasoningEffort))
       setReasoningEffort(efforts[0] ?? "none");
-  }, [data, modelIndex, reasoningEffort]);
-  useEffect(() => {
-    if (job) {
-      const index = choices.findIndex(
-        (item) =>
-          item.profileId === job.target.selection.profileId &&
-          item.model === job.target.selection.model,
-      );
-      if (index >= 0) setModelIndex(String(index));
-    }
-  }, [job?.id]);
+  }, [data, choice?.key, reasoningEffort]);
   const canSave =
     title.trim() &&
     prompt.trim() &&
     (immediate || at) &&
     data?.canCreate &&
-    choices.length;
+    choice && choice.lifecycle?.state !== "retired";
+  if (job?.chatMessage) {
+    const future = Date.parse(at) > Date.now();
+    return (
+      <Dialog open onOpenChange={(open) => { if (!open && !busy) close(); }}
+        title={t("Reschedule message", "改期发送")}
+        presentation="inline" className="scheduler-editor" size="form"
+        footer={<>
+          <Button variant="quiet" disabled={busy} onClick={close}>{t("Cancel", "取消")}</Button>
+          <Button variant="primary" loading={busy} disabled={!future}
+            onClick={() => void save({ id: job.id, at: new Date(at).toISOString() })}>
+            {t("Reschedule", "改期")}
+          </Button>
+        </>}>
+        <Input label={t("Send at", "发送时间")} type="datetime-local" value={at} onChange={setAt} />
+      </Dialog>
+    );
+  }
   return (
     <Dialog
       open
@@ -1101,6 +1133,7 @@ function ScheduleEditor({
             loading={busy}
             disabled={!canSave}
             onClick={() => {
+              if (!choice || choice.lifecycle?.state === "retired") return;
               setValidation("");
               const timestamp = Date.parse(at),
                 interval = Number(minutes) * 60;
@@ -1162,8 +1195,8 @@ function ScheduleEditor({
                 ...(job ? { id: job.id } : {}),
                 projectId,
                 selection: {
-                  ...choices[Number(modelIndex)],
-                  name: undefined,
+                  profileId: choice.profileId,
+                  model: choice.model,
                   reasoningEffort,
                 },
                 newConversationEachRun,
@@ -1226,11 +1259,19 @@ function ScheduleEditor({
               <Combobox
                 size="small"
                 label={t("Model", "执行模型")}
-                value={modelIndex}
-                onValueChange={setModelIndex}
-                options={choices.map((item, index) => ({
-                  value: String(index),
+                value={choice?.key ?? ""}
+                onValueChange={setModelChoice}
+                options={choices.map((item) => ({
+                  value: item.key,
                   label: item.name,
+                  ...(item.lifecycle ? {
+                    description: item.lifecycle.state === "retired"
+                      ? t("Retired", "已退役")
+                      : item.lifecycle.state === "retirement-due"
+                        ? t("Retirement date reached", "已到退役日")
+                        : t(`Retires ${item.lifecycle.retirementDate}`, `计划于 ${item.lifecycle.retirementDate} 退役`),
+                    disabled: item.lifecycle.state === "retired",
+                  } : {}),
                 }))}
               />
             </DialogFormGrid>

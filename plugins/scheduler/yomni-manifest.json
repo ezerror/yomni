@@ -5,6 +5,10 @@
   "permissions": [
     "yomni.runs.schedule",
     "yomni.runs.observe",
+    "yomni.runs.read",
+    "yomni.runs.execute",
+    "yomni.conversation-workflow.read",
+    "yomni.conversation-workflow.write",
     "yomni.storage.read",
     "yomni.storage.write",
     "yomni.agent-support.manage",
@@ -128,7 +132,8 @@
     }
   },
   "contributions": [
-    "services"
+    "services",
+    "permissions"
   ],
   "title": "Scheduled tasks",
   "hostRenderers": {
@@ -149,7 +154,23 @@
   },
   "declarations": {
     "provides": {
+      "permissions": [
+        {
+          "id": "yomni.scheduler.messages.schedule",
+          "title": "Schedule confirmed chat messages",
+          "description": "Save a text message after confirmation for a later single send in the current chat or project",
+          "scope": "project"
+        }
+      ],
       "access": [
+        {
+          "id": "yomni.scheduler.messages.create",
+          "title": "Schedule a chat message",
+          "description": "Schedule a confirmed plain-text chat message",
+          "effect": "write",
+          "scope": "project",
+          "target": { "kind": "service-method", "contract": "yomni.scheduled-chat-messages", "operation": "create" }
+        },
         {
           "id": "yomni.scheduler.tools.catalog",
           "title": "Read provided tools",
@@ -472,6 +493,15 @@
     }
   },
   "consumes": {
+    "conversationRuns": {
+      "contract": "yomni.conversations.runs", "apiVersion": 1, "autoBind": true, "optional": true
+    },
+    "workflowQuery": {
+      "contract": "yomni.conversations.workflow.query", "apiVersion": 1, "autoBind": true, "optional": true
+    },
+    "workflowWrite": {
+      "contract": "yomni.conversations.workflow.write", "apiVersion": 1, "autoBind": true, "optional": true
+    },
     "toolAuthorizations": {
       "contract": "yomni.tools.authorizations",
       "apiVersion": 1,
@@ -487,6 +517,7 @@
     }
   },
   "provides": {
+    "yomni.scheduler.messages": { "contract": "yomni.scheduled-chat-messages", "apiVersion": 1 },
     "yomni.scheduler.tools": {
       "contract": "yomni.tools.provider",
       "apiVersion": 1,
@@ -502,6 +533,10 @@
     }
   },
   "optionalPermissions": [
+    "yomni.runs.read",
+    "yomni.runs.execute",
+    "yomni.conversation-workflow.read",
+    "yomni.conversation-workflow.write",
     "yomni.agent-support.manage",
     "yomni.agent-support.observe"
   ]

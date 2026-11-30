@@ -13,6 +13,13 @@ import type { ConversationWorkflowClient } from "@yomni/plugin-sdk/conversation-
 import type { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import type { RunService } from "./run-service";
 import { readJson, writeJson } from "./atomic-json";
+import { HostError } from "./host-error";
+import { CONVERSATION_INPUT_BUSY, reportedModelConnectionError } from "@yomni/contracts";
+import type { SubmittedRunStatus } from "@yomni/contracts";
+
+function busyInput() {
+  return new Error(`${CONVERSATION_INPUT_BUSY}: Conversation is busy. Wait for its current run.`);
+}
 
 function redactHistory(text: string): string {
   return text.replace(
@@ -265,7 +272,7 @@ export class ConversationRunBridge {
       );
     const execute = async () => {
       if (await this.ports.runs().isSessionBusy(value.sessionId))
-        throw new Error("Conversation is busy. Wait for its current run.");
+        throw busyInput();
       const receipt: Receipt = {
         key,
         owner: context.caller,
@@ -358,6 +365,8 @@ export class ConversationRunBridge {
           for (const result of cleanup)
             if (result.status === "rejected")
               console.warn("External input rollback failed", result.reason);
+          if (error instanceof HostError && error.code === "CONFLICT" && error.retryable &&
+              cleanup.every((result) => result.status === "fulfilled")) throw busyInput();
         }
         throw error;
       }
@@ -388,6 +397,18 @@ export class ConversationRunBridge {
         "No submitted run belongs to this plugin and conversation",
       );
     return { conversation, runId: receipt.runId };
+  }
+  async status(raw: unknown, context: ServiceCallContext): Promise<SubmittedRunStatus> {
+    const { conversation, runId } = await this.owned(raw, context);
+    const busy = await this.ports.runs().isSessionBusy(conversation.id);
+    const run = busy ? conversation.run : (await this.conversation(conversation.id, context)).run;
+    if (run?.runId !== runId) return { busy, outcome: "unknown" };
+    if (run.status === "completed" || run.status === "failed" || run.status === "cancelled" || run.status === "interrupted") {
+      const issue = run.status === "failed" ? reportedModelConnectionError(run.error) : undefined;
+      this.release(runId);
+      return { busy, outcome: run.status, ...(issue ? { modelIssue: issue } : {}) };
+    }
+    return { busy, outcome: busy ? "running" : "interrupted" };
   }
   async snapshot(
     raw: unknown,

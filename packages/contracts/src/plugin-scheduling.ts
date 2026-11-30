@@ -182,6 +182,7 @@ export interface PluginSchedulingApi {
     runId?: string;
     /** Live native interaction wait, not a terminal outcome or a restartable stack. */
     waitingForInput?: boolean;
+    modelIssue?: import("./model-errors").ModelConnectionError;
     outcome:
       | "running"
       | "completed"
@@ -228,4 +229,17 @@ export interface PluginSchedulingApi {
     target: ScheduledRunTarget,
     runId: string,
   ): Promise<ScheduledRunSnapshot>;
+}
+export const SCHEDULED_CHAT_MESSAGES = {
+  contract: "yomni.scheduled-chat-messages",
+  apiVersion: 1,
+} as const;
+export const SCHEDULE_CHAT_MESSAGE_PERMISSION = "yomni.scheduler.messages.schedule";
+
+/** The caller's service scope binds the original conversation or a new-chat draft. */
+export interface ScheduleChatMessageInput {
+  readonly id: string;
+  readonly content: string;
+  readonly at: string;
+  readonly selection: import("./model-profiles").ModelSelection;
 }

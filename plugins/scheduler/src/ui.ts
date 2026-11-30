@@ -71,6 +71,14 @@ export function schedulerUi(
             projectId?: string;
             selection: ScheduledRunTarget["selection"];
           };
+          if (action.id === "edit" && existing?.chatMessage) {
+            if (!["active", "paused"].includes(existing.status))
+              throw new Error("Only a pending message can be rescheduled");
+            await editSchedule(store, input.id, scope, {
+              title: existing.title, prompt: existing.prompt, at: input.at,
+            });
+            return;
+          }
           if (!scheduling?.target)
             throw new Error("Schedule editor unavailable");
           const target = await scheduling.target(

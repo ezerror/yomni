@@ -109,6 +109,22 @@ test("failed dispatch is persisted and does not retry every tick", async () => {
     error: "Error: Disabled",
   });
 });
+test("a retired model pauses a recurring task and keeps its failure reason across restart", async () => {
+  const { store, path } = await setup();
+  const signal = new AbortController().signal;
+  const start = vi.fn(async () => ({ runId: "failed-model-run" }));
+  await dispatchDue(store, start, signal, 1000);
+  await reconcileRuns(store, async () => ({ busy: false, outcome: "failed", modelIssue: "MODEL_CONNECTION_RETIRED" }), signal);
+  const reopened = new ScheduleStore(path);
+  await reopened.initialize();
+  await dispatchDue(reopened, start, signal, Date.now() + 86400000);
+  expect(start).toHaveBeenCalledTimes(1);
+  const [job] = await reopened.list();
+  expect(job).toMatchObject({ status: "error", modelIssue: "MODEL_CONNECTION_RETIRED" });
+  expect(job!.history.at(-1)).toMatchObject({
+    runId: "failed-model-run", outcome: "failed", modelIssue: "MODEL_CONNECTION_RETIRED",
+  });
+});
 test("completion arriving before start returns is retained and replay is idempotent", async () => {
   const { store } = await setup();
   const signal = new AbortController().signal;

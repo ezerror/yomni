@@ -45,6 +45,7 @@ export function conversationInputServices(
         snapshot: method(RUN_OBSERVE, (input, context) =>
           active.snapshot(input, context),
         ),
+        status: method(RUN_OBSERVE, (input, context) => active.status(input, context)),
         stop: method(RUN_RESPOND, (input, context) =>
           active.stop(input, context),
         ),

@@ -7,6 +7,7 @@ import type {
   RunSchedulingOperations as PluginSchedulingApi,
 } from "@yomni/contracts/run-execution";
 import type { CompletedRunObservation } from "@yomni/plugin-sdk/agent";
+import { CONVERSATION_INPUT_BUSY, reportedModelConnectionError, type ModelConnectionError } from "@yomni/contracts";
 
 export interface ScheduledJob {
   id: string;
@@ -19,6 +20,8 @@ export interface ScheduledJob {
   /** Task-created conversations never reuse an unrelated user conversation. */
   ownedConversation?: boolean;
   newConversationEachRun?: boolean;
+  /** A user's once-only, text-only message, with its originally confirmed scope. */
+  chatMessage?: { owner: string; originalSessionId: string; requestedAt: string };
   status:
     | "active"
     | "paused"
@@ -28,6 +31,7 @@ export interface ScheduledJob {
     | "error";
   runId?: string;
   error?: string;
+  modelIssue?: ModelConnectionError;
   uncertain?: boolean;
   earlyCompletions?: { runId: string; outcome: string; at: number }[];
   history: {
@@ -38,6 +42,7 @@ export interface ScheduledJob {
     finishedAt?: number;
     durationMs?: number;
     sessionId?: string;
+    modelIssue?: ModelConnectionError;
   }[];
 }
 export class ScheduleStore {
@@ -97,9 +102,14 @@ export async function dispatchDue(
     const job = await store.update((jobs) => {
       const item = jobs.find((job) => job.id === snapshot.id);
       if (!item || item.status !== "active" || item.nextAt > now) return;
+      if (item.chatMessage && item.target.sessionId && jobs.some((job) =>
+        job.id !== item.id && job.chatMessage && job.target.sessionId === item.target.sessionId &&
+        ["dispatching", "running"].includes(job.status),
+      )) return;
       item.status = "dispatching";
       item.earlyCompletions = [];
       delete item.error;
+      delete item.modelIssue;
       return structuredClone(item);
     });
     if (!job) continue;
@@ -133,22 +143,29 @@ export async function dispatchDue(
       await store.update((jobs) => {
         const item = jobs.find((item) => item.id === job.id);
         if (!item) return;
+        if (item.chatMessage && !dispatchedRunId && String(error).includes(`${CONVERSATION_INPUT_BUSY}:`)) {
+          item.status = "active";
+          delete item.earlyCompletions;
+          return;
+        }
         item.status = "error";
         if (dispatchedRunId) {
           item.runId = dispatchedRunId;
           item.uncertain = true;
         }
         item.error = String(error);
+        const modelIssue = reportedModelConnectionError(item.error);
+        if (modelIssue) item.modelIssue = modelIssue;
         item.history = [
           ...item.history,
-          { at: now, outcome: "dispatch failed" },
+          { at: now, outcome: "dispatch failed", ...(modelIssue ? { modelIssue } : {}) },
         ].slice(-30);
       });
     }
   }
 }
 
-function finishJob(job: ScheduledJob, outcome: string, now: number) {
+function finishJob(job: ScheduledJob, outcome: string, now: number, modelIssue?: ModelConnectionError) {
   const keepPaused = job.status === "paused" && !job.uncertain;
   const start = [...job.history]
     .reverse()
@@ -168,6 +185,7 @@ function finishJob(job: ScheduledJob, outcome: string, now: number) {
         : {}),
       sessionId: job.target.sessionId,
       outcome,
+      ...(modelIssue ? { modelIssue } : {}),
       runId: job.runId,
     },
   ].slice(-30);
@@ -175,6 +193,8 @@ function finishJob(job: ScheduledJob, outcome: string, now: number) {
   delete job.uncertain;
   delete job.earlyCompletions;
   delete job.error;
+  delete job.modelIssue;
+  if (modelIssue) job.modelIssue = modelIssue;
   const calendarNext = job.recurrence
     ? nextOccurrence(job.recurrence, now)
     : undefined;
@@ -185,7 +205,9 @@ function finishJob(job: ScheduledJob, outcome: string, now: number) {
       job.intervalMs;
   if (keepPaused) return;
   job.status =
-    job.intervalMs || calendarNext !== undefined
+    modelIssue === "MODEL_CONNECTION_RETIRED"
+      ? "error"
+      : job.intervalMs || calendarNext !== undefined
       ? "active"
       : outcome === "completed"
         ? "completed"
@@ -234,13 +256,16 @@ export async function reconcileRuns(
   store: ScheduleStore,
   inspect: PluginSchedulingApi["inspect"],
   signal: AbortSignal,
+  inspectMessage?: (job: ScheduledJob, signal: AbortSignal) => ReturnType<PluginSchedulingApi["inspect"]>,
 ) {
   for (const snapshot of await store.list()) {
     if (!snapshot.runId) continue;
     signal.throwIfAborted();
     let state: Awaited<ReturnType<PluginSchedulingApi["inspect"]>>;
     try {
-      state = await inspect(snapshot.target, snapshot.runId);
+      state = snapshot.chatMessage && inspectMessage
+        ? await inspectMessage(snapshot, signal)
+        : await inspect(snapshot.target, snapshot.runId);
     } catch {
       continue; /* Disabled/deleted scope cannot authorize a retry. */
     }
@@ -249,7 +274,7 @@ export async function reconcileRuns(
         const job = jobs.find(
           (job) => job.id === snapshot.id && job.runId === snapshot.runId,
         );
-        if (job) finishJob(job, state.outcome, Date.now());
+        if (job) finishJob(job, state.outcome, Date.now(), state.modelIssue);
       });
     } else if (
       !state.busy &&
@@ -276,13 +301,14 @@ export async function recoverJob(
   id: string | undefined,
   projectId: string | undefined,
   inspect: PluginSchedulingApi["inspect"],
+  inspectMessage?: (job: ScheduledJob) => ReturnType<PluginSchedulingApi["inspect"]>,
 ) {
   const before = (await store.list()).find(
     (job) => job.id === id && job.target.projectId === projectId,
   );
   if (!before || !before.uncertain)
     throw new Error("Task does not need recovery");
-  const state = await inspect(before.target, before.runId);
+  const state = before.chatMessage && inspectMessage ? await inspectMessage(before) : await inspect(before.target, before.runId);
   if (state.busy || state.outcome === "running")
     throw new Error(
       "Conversation still has a live run; recover after it finishes",
@@ -334,6 +360,8 @@ export function updateJob(
       return { job };
     }
     if (action === "resume" || action === "runNow") {
+      if (job.chatMessage && !["active", "paused"].includes(job.status))
+        throw new Error("Only a pending message can be sent before its scheduled time");
       if (job.runId || job.uncertain)
         throw new Error(
           "Review the previous run before resuming; create a new task if its outcome is unknown",

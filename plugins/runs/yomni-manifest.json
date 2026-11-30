@@ -1608,6 +1608,14 @@
               "title": "停止已提交运行",
               "description": "取消本调用方所提交的指定运行"
             }
+        {
+          "id": "yomni.runs.conversations.status",
+          "title": "Read a submitted run status",
+          "description": "Read the outcome of a run submitted by this caller without its conversation content",
+          "effect": "read",
+          "scope": "conversation",
+          "target": { "kind": "service-method", "contract": "yomni.conversations.runs", "operation": "status" }
+        },
           },
           "group": {
             "id": "yomni.runs",

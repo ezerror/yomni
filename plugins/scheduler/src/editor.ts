@@ -105,6 +105,7 @@ export function editSchedule(
     if (
       job.runId ||
       job.uncertain ||
+      (job.chatMessage && !["active", "paused"].includes(job.status)) ||
       ["dispatching", "running"].includes(job.status)
     )
       throw new Error("Review or finish the current execution before editing");
@@ -123,6 +124,7 @@ export function editSchedule(
     if (job.status !== "paused" || input.immediate === true)
       job.status = "active";
     delete job.error;
+    delete job.modelIssue;
     return { job };
   });
 }

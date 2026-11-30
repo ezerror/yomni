@@ -19,6 +19,8 @@ import { schedulerUi } from "./ui";
 import { createSchedule } from "./editor";
 import type { Recurrence } from "./recurrence";
 import manifest from "../yomni-manifest.json";
+import { ScheduledMessages, SCHEDULED_MESSAGES_SERVICE } from "./scheduled-messages";
+import type { PluginPermissionDefinition } from "@yomni/contracts";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
@@ -39,6 +41,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     const scheduling = runSchedulingClient(handle, { signal: host.signal });
     const store = new ScheduleStore(join(host.storagePath, "schedules.json"));
     await store.initialize();
+    const messages = new ScheduledMessages(host, store, scheduling);
+    const recover = (id: string | undefined, projectId: string | undefined) =>
+      recoverJob(store, id, projectId, scheduling.inspect, (job) => messages.status(job, host.signal));
     let busy = false;
     let previous = JSON.stringify(await store.list());
     timer = setInterval(() => {
@@ -46,10 +51,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       busy = true;
       inFlight = (async () => {
         try {
-          await reconcileRuns(store, scheduling.inspect, host.signal);
+          await reconcileRuns(store, scheduling.inspect, host.signal, (job, signal) => messages.status(job, signal));
           await dispatchDue(
             store,
             async (job) => {
+              if (job.chatMessage) return messages.start(job, host.signal);
               if (!scheduling.prepare)
                 throw new Error("Task conversation allocation unavailable");
               const target = await scheduling.prepare(
@@ -97,9 +103,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       once: true,
     });
     return {
+      permissions: manifest.declarations.provides.permissions as PluginPermissionDefinition[],
+      services: { [SCHEDULED_MESSAGES_SERVICE]: messages.service() },
       renderers: schedulerUi(
         store,
-        (id, projectId) => recoverJob(store, id, projectId, scheduling.inspect),
+        recover,
         scheduling,
       ),
       async runCompleted(event) {
@@ -138,12 +146,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 ),
               };
             if (input.action === "recover")
-              return await recoverJob(
-                store,
-                input.id,
-                context.projectId,
-                scheduling.inspect,
-              );
+              return await recover(input.id, context.projectId);
             if (input.action === "create") {
               const captured = await scheduling.capture(context);
               if (!scheduling.target)

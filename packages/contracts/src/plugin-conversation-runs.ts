@@ -5,6 +5,7 @@ export const CONVERSATION_RUNS_CONTRACT = {
   contract: "yomni.conversations.runs",
   apiVersion: 1,
 } as const;
+export const CONVERSATION_INPUT_BUSY = "CONVERSATION_INPUT_BUSY";
 export const CONVERSATION_INTERACTIONS_CONTRACT = {
   contract: "yomni.conversations.interactions",
   apiVersion: 1,
@@ -53,6 +54,12 @@ export interface ConversationRunSnapshot {
   readonly toolHints?: readonly string[];
   readonly waitingForInput?: boolean;
   readonly attachments?: readonly ConversationRunAttachment[];
+}
+
+export interface SubmittedRunStatus {
+  readonly busy: boolean;
+  readonly outcome: "running" | "completed" | "failed" | "cancelled" | "interrupted" | "unknown";
+  readonly modelIssue?: import("./model-errors").ModelConnectionError;
 }
 
 export interface ConversationRunQuestion {
