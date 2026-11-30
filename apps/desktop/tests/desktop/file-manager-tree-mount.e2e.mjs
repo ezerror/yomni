@@ -8,7 +8,6 @@ import { bundledPluginPath } from "./bundled-plugins.mjs";
 
 const source = await readFile(
   process.env.YOMNI_TEST_FILE_MANAGER_MODULE ??
-    process.env.YOMNI_TEST_FILE_MANAGER_MODULE ??
     bundledPluginPath("file-manager", "dist/ui/host.js"),
   "utf8",
 );
@@ -17,9 +16,11 @@ const harness = await build({
     resolveDir: process.cwd(),
     contents: `
   import * as React from "react";
+  import * as ReactDom from "react-dom";
   import {createRoot} from "react-dom/client";
-  import {loadTrustedComponent} from "./../../plugins/workbench/src/frontend/features/plugin-ui/trusted-renderer-module";
-  const Panel=await loadTrustedComponent(await(await fetch('/panel.js')).text());
+  import {configurePluginModules, loadPluginComponent} from "@yomni/ui/plugin-module";
+  configurePluginModules({ reactDom: ReactDom });
+  const Panel=await loadPluginComponent(await(await fetch('/panel.js')).text());
   window.calls=[];window.slotCalls=[];window.errors=[];window.toasts=[];window.confirm=false;window.failSave=false;window.failMove=false;
   class Boundary extends React.Component {
     state={failed:false};static getDerivedStateFromError(){return {failed:true};}
@@ -99,7 +100,10 @@ try {
   page.on("console", (message) => {
     if (message.type() === "error") console.error(message.text());
   });
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => {
+    errors.push(error.message);
+    console.error(error);
+  });
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.waitForFunction(() => window.ready);
   await page.evaluate(() => window.resourceError("ENOENT: missing-first.txt"));
@@ -306,6 +310,60 @@ try {
       readsBefore,
     );
     assert.equal(await editorBefore.evaluate((el) => el.isConnected), true);
+    const toggleTree = page.getByRole("button", { name: "切换目录树" });
+    const search = page.locator(".tree-titlebar input");
+    const workspace = page.locator(".file-workbench > .workspace");
+    await toggleTree.click();
+    await expect(tree).toBeHidden();
+    await page.locator("#panel").evaluate((element) => {
+      element.style.width = "340px";
+    });
+    await expect(page.locator("main.shell")).toHaveClass(/\bcompact\b/);
+    await expect
+      .poll(async () => (await workspace.boundingBox())?.width)
+      .toBe(340);
+    await expect(tree).toBeHidden();
+    await page.getByRole("button", { name: "查找文件" }).click();
+    await expect(search).toBeFocused();
+    assert.equal(
+      await search.evaluate((input) => getComputedStyle(input.parentElement).boxShadow),
+      "none",
+    );
+    await expect(tree).toBeVisible();
+    await expect(workspace).toBeHidden();
+    await search.press("Escape");
+    await expect(toggleTree).toBeFocused();
+    await expect(workspace).toBeVisible();
+    await toggleTree.press("Enter");
+    await tree.getByRole("treeitem", { name: "root.txt", exact: true }).click();
+    await expect(tree).toBeHidden();
+    await expect(
+      page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+    ).toHaveText("content: root.txt");
+    await page.getByRole("tab", { name: /child.js/ }).click();
+    await expect(
+      page.locator(".file-pane:not([inert]) .editor-host").getByRole("textbox"),
+    ).toContainText("src/child.js modified");
+    assert.equal(await editorBefore.evaluate((el) => el.isConnected), true);
+    assert.equal(
+      await page.evaluate(
+        () => window.calls.filter((c) => c.id.endsWith(".read")).length,
+      ),
+      readsBefore,
+    );
+    await page.locator("#panel").evaluate((element) => {
+      element.style.width = "520px";
+    });
+    await expect(page.locator("main.shell")).not.toHaveClass(/\bcompact\b/);
+    await expect(tree).toBeHidden();
+    await toggleTree.click();
+    await expect(tree).toBeVisible();
+    await expect
+      .poll(async () => (await workspace.boundingBox())?.width)
+      .toBeGreaterThanOrEqual(300);
+    await page.locator("#panel").evaluate((element) => {
+      element.style.width = "";
+    });
     console.log("Warm file tab event-to-DOM (ms):", JSON.stringify(warmTimes));
     await mkdir("artifacts/desktop/file-manager-tree", { recursive: true });
     await page.screenshot({
@@ -451,7 +509,7 @@ try {
     assert.deepEqual(errors, []);
     assert.deepEqual(await page.evaluate(() => window.errors), []);
     console.log(
-      "PASS: packaged file tree lazy loading, cached expansion, read, right-click/button menus, slot context, dirty guard and keyboard navigation",
+      "PASS: packaged file tree, responsive editor width, cached expansion, menus, dirty drafts and keyboard navigation",
     );
   }
 } finally {

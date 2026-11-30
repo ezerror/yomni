@@ -25,6 +25,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -69,6 +70,11 @@ import {
   FileTreeView,
   filePathLabels,
 } from "@yomni/ui/files";
+
+const MIN_EDITOR_WIDTH = 300;
+const MIN_TREE_WIDTH = 170;
+const TREE_RESIZER_WIDTH = 5;
+const MIN_SPLIT_WIDTH = MIN_EDITOR_WIDTH + MIN_TREE_WIDTH + TREE_RESIZER_WIDTH;
 
 type Entry = {
   name: string;
@@ -199,6 +205,12 @@ export default function App({
   const readSequence = useRef(0);
   const pendingReads = useRef(new Map<string, Promise<{ result?: Result }>>());
   const [collapsed, setCollapsed] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [compactTreeOpen, setCompactTreeOpen] = useState(false);
+  const showTree =
+    !file?.external && (compact ? !file || compactTreeOpen : !collapsed);
+  const treeId = useId();
+  const treeToggle = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const operations = useRef(0);
   const savingPaths = useRef(new Map<string, number>());
@@ -253,6 +265,30 @@ export default function App({
     active && data?.canOpenExternally !== false,
   );
   const shellRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    if (!active || !shell) return;
+    const measure = () => {
+      const width = shell.clientWidth;
+      if (!width) return;
+      const next = width < MIN_SPLIT_WIDTH;
+      setCompact(next);
+      if (!next) setCompactTreeOpen(false);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, [active]);
+  const findFile = () => {
+    if (compact) setCompactTreeOpen(true);
+    else setCollapsed(false);
+    requestAnimationFrame(() => searchInput.current?.focus());
+  };
+  const returnToEditor = () => {
+    setCompactTreeOpen(false);
+    requestAnimationFrame(() => treeToggle.current?.focus());
+  };
   const dirty = !!file && content !== saved;
   const activeBinding = useRef(true);
   const bindingRevision = useRef(0);
@@ -358,6 +394,7 @@ export default function App({
   const beginTreeDrag = (event: React.PointerEvent<HTMLElement>) => {
     if (
       event.button !== 0 ||
+      compact ||
       !shellRef.current ||
       (event.target as HTMLElement).closest("button, input")
     )
@@ -370,7 +407,12 @@ export default function App({
       startX: event.clientX,
       x: event.clientX,
       target: treeSide,
-      dockSpan: Math.max(0, bounds.width - treeWidth - 5),
+      dockSpan: Math.max(
+        0,
+        bounds.width -
+          (header.parentElement?.offsetWidth ?? treeWidth) -
+          TREE_RESIZER_WIDTH,
+      ),
     };
     treeDragRef.current = initial;
     header.setPointerCapture(pointerId);
@@ -810,17 +852,28 @@ export default function App({
         reportError(error);
     }
   };
-  const initialResource = useRef(false);
+  const previousResource = useRef<{
+    path: string;
+    navigationId: string | undefined;
+  }>(undefined);
   const revealResource = useEffectEvent(() => {
     const resource = data?.resourceFile;
     if (!resource) return;
     const location = data.resourceLocation;
-    const restoring = !initialResource.current && restored.state.tabs.length > 0;
-    initialResource.current = true;
+    const previous = previousResource.current;
+    const restoring = !previous && restored.state.tabs.length > 0;
+    const navigating =
+      previous?.path !== resource.path ||
+      previous.navigationId !== location?.navigationId;
+    previousResource.current = {
+      path: resource.path,
+      navigationId: location?.navigationId,
+    };
     if (restoring && !location?.line && !location?.navigationId) return;
     const request = ++readSequence.current;
     const reveal = () => {
       if (request !== readSequence.current) return;
+      if (navigating) setCompactTreeOpen(false);
       tabs.update((state) =>
         openFileLocation(state, resource, multiple, isMarkdown(resource.path), location),
       );
@@ -853,11 +906,16 @@ export default function App({
     addEventListener("keydown", save);
     return () => removeEventListener("keydown", save);
   }, [file, content, dirty, busy]);
-  const openFile = (entry: Entry) => {
-    if (entry.path === tabs.current.current.selected) return;
-    return multiple
-      ? run("read", { path: entry.path })
-      : guarded(() => run("read", { path: entry.path }));
+  const openFile = async (entry: Entry) => {
+    if (entry.path === tabs.current.current.selected) {
+      if (compact) returnToEditor();
+      return;
+    }
+    const select = async () => {
+      if ((await run("read", { path: entry.path })) && compact) returnToEditor();
+    };
+    if (multiple) await select();
+    else await guarded(select);
   };
   const confirmDiscard = async (items: FileTab[]) => {
     const revision = bindingRevision.current;
@@ -1022,9 +1080,8 @@ export default function App({
     binding: bindingRevision.current,
     search: (path) => {
       setSearchScope(path);
-      setCollapsed(false);
       setSearchResult(undefined);
-      requestAnimationFrame(() => searchInput.current?.focus());
+      findFile();
     },
     refresh: () => {
       for (const path of Object.keys(tree)) void run("list", { path });
@@ -1095,8 +1152,29 @@ export default function App({
     <main
       ref={shellRef}
       data-theme={snapshot.theme?.mode ?? "light"}
-      style={{ colorScheme: snapshot.theme?.mode ?? "light" }}
-      className={`shell${collapsed ? " collapsed" : ""}${file?.external ? " external-only" : ""}${treeDrag?.active ? ` dragging-tree dock-${treeDrag.target}` : ""}${treeSettling ? " tree-settling" : ""}`}
+      style={
+        {
+          colorScheme: snapshot.theme?.mode ?? "light",
+          "--file-tree-min-width": `${MIN_TREE_WIDTH}px`,
+          "--file-editor-min-width": `${MIN_EDITOR_WIDTH}px`,
+          "--file-tree-resizer-width": `${TREE_RESIZER_WIDTH}px`,
+        } as React.CSSProperties
+      }
+      className={`shell${compact ? " compact" : ""}${!showTree ? " collapsed" : ""}${compact && showTree ? " tree-only" : ""}${!compact && treeDrag?.active ? ` dragging-tree dock-${treeDrag.target}` : ""}${!compact && treeSettling ? " tree-settling" : ""}`}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          compact &&
+          showTree &&
+          file &&
+          !contextMenu &&
+          !tabMenu
+        ) {
+          event.stopPropagation();
+          returnToEditor();
+        }
+      }}
     >
       <nav className="file-toolbar">
         <div className="file-navigation">
@@ -1125,6 +1203,7 @@ export default function App({
                         aria-selected={path === file?.path}
                         onClick={() => {
                           ++readSequence.current;
+                          setCompactTreeOpen(false);
                           tabs.update((s) => ({ ...s, selected: path }));
                         }}
                       >
@@ -1194,43 +1273,41 @@ export default function App({
                 },
               ]}
             />
-            <Tooltip content={zh ? "查找文件" : "Find file"}>
-              <CapsuleButton
-                aria-label={zh ? "查找文件" : "Find file"}
-                onClick={() => {
-                  setCollapsed(false);
-                  requestAnimationFrame(() =>
-                    shellRef.current
-                      ?.querySelector<HTMLInputElement>(".search-box input")
-                      ?.focus(),
-                  );
-                }}
-              >
-                <Search />
-              </CapsuleButton>
-            </Tooltip>
             {!file?.external && (
-              <>
-                <Tooltip content={zh ? "切换目录树" : "Toggle tree"}>
-                  <CapsuleButton
-                    aria-label={zh ? "切换目录树" : "Toggle tree"}
-                    aria-pressed={!collapsed}
-                    onClick={() => setCollapsed(!collapsed)}
-                  >
-                    {collapsed ? (
-                      treeSide === "left" ? (
-                        <PanelLeftOpen />
-                      ) : (
-                        <PanelRightOpen />
-                      )
-                    ) : treeSide === "left" ? (
-                      <PanelLeftClose />
+              <Tooltip content={zh ? "查找文件" : "Find file"}>
+                <CapsuleButton
+                  aria-label={zh ? "查找文件" : "Find file"}
+                  onClick={findFile}
+                >
+                  <Search />
+                </CapsuleButton>
+              </Tooltip>
+            )}
+            {!file?.external && (!compact || file) && (
+              <Tooltip content={zh ? "切换目录树" : "Toggle tree"}>
+                <CapsuleButton
+                  ref={treeToggle}
+                  aria-label={zh ? "切换目录树" : "Toggle tree"}
+                  aria-controls={treeId}
+                  aria-pressed={showTree}
+                  onClick={() => {
+                    if (compact) setCompactTreeOpen(!showTree);
+                    else setCollapsed(showTree);
+                  }}
+                >
+                  {!showTree ? (
+                    treeSide === "left" ? (
+                      <PanelLeftOpen />
                     ) : (
-                      <PanelRightClose />
-                    )}
-                  </CapsuleButton>
-                </Tooltip>
-              </>
+                      <PanelRightOpen />
+                    )
+                  ) : treeSide === "left" ? (
+                    <PanelLeftClose />
+                  ) : (
+                    <PanelRightClose />
+                  )}
+                </CapsuleButton>
+              </Tooltip>
             )}
           </CapsuleGroup>
           {file &&
@@ -1282,10 +1359,11 @@ export default function App({
       </nav>
       <div className="file-workbench">
         <aside
+          id={treeId}
           className="tree-panel"
           style={
             {
-              width: treeWidth,
+              "--file-tree-width": `${treeWidth}px`,
               order: treeSide === "left" ? 0 : 2,
               "--tree-drag-x": treeDrag?.active
                 ? `${treeDrag.x - treeDrag.startX}px`
@@ -1491,8 +1569,12 @@ export default function App({
                 treeSide === "left"
                   ? next.clientX - bounds.left
                   : bounds.right - next.clientX;
+              const max = Math.min(
+                bounds.width * 0.62,
+                bounds.width - MIN_EDITOR_WIDTH - TREE_RESIZER_WIDTH,
+              );
               setTreeWidth(
-                Math.round(Math.min(bounds.width * 0.62, Math.max(170, raw))),
+                Math.round(Math.max(MIN_TREE_WIDTH, Math.min(max, raw))),
               );
             };
             const end = () => {

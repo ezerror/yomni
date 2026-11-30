@@ -437,17 +437,17 @@
       "id": "yomni.file-manager",
       "version": "0.3.3",
       "directory": "file-manager",
-      "package": "yomni.file-manager-0.3.3-win32-x64-149-4da481043af0.yomni.tgz",
+      "package": "yomni.file-manager-0.3.3-win32-x64-149-6e1b0db0f65b.yomni.tgz",
       "packageName": "@yomni/plugin-file-manager",
-      "sha256": "244b985ac2520567311d215d1bcc5fac18c0e6785629cf85884387027189da9b",
-      "generation": "4da481043af026b8b69cf871064832f620a408ce6a8c0df6c01a8eba6e531e0a",
+      "sha256": "365f8e5d7d38e11515a12cc9ede7999fff371934d5c3dc67812e607ed43569a5",
+      "generation": "6e1b0db0f65b2150cefdf808aabac0db7ab771883b64c43e43c009cab00cde53",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/file-manager",
-        "commit": "e452a2378a200f5b2ed5e9b61abb3aeb3c13eb48",
+        "commit": "1509ebb4ca241ae8f74d5a8fa95942b6b9ed987a",
         "dirty": true
       }
     },

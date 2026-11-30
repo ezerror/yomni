@@ -152,7 +152,7 @@ aside {
 }
 .tree-resize {
   position: relative;
-  width: 5px;
+  width: var(--file-tree-resizer-width);
   flex: none;
   cursor: col-resize;
   background: transparent;
@@ -253,8 +253,7 @@ svg {
   background: var(--bg);
 }
 .search-box:focus-within {
-  border-color: var(--accent-fg);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-fg) 18%, transparent);
+  background: var(--surface2);
 }
 .search-box > svg {
   width: 14px;
@@ -273,6 +272,11 @@ svg {
   width: 22px;
   height: 22px;
   padding: 4px;
+}
+.search-box button:focus-visible,
+.file-action-capsule button:focus-visible {
+  outline: none;
+  background: var(--hover);
 }
 .search-results > small {
   display: block;
@@ -543,10 +547,9 @@ nav {
   border-color: var(--danger);
   background: var(--danger);
 }
-.collapsed aside,
+.collapsed .tree-panel,
 .collapsed .tree-resize,
-.external-only aside,
-.external-only .tree-resize {
+.compact .tree-resize {
   display: none;
 }
 @media (max-width: 520px) {
@@ -618,6 +621,7 @@ nav {
 }
 .file-workbench {
   display: flex;
+  position: relative;
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -673,6 +677,22 @@ nav {
 }
 .tree-panel {
   background: var(--bg);
+  width: clamp(
+    var(--file-tree-min-width),
+    var(--file-tree-width),
+    calc(100% - var(--file-editor-min-width) - var(--file-tree-resizer-width))
+  );
+}
+.compact .tree-panel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.compact .tree-titlebar {
+  cursor: default;
+}
+.tree-only .workspace {
+  visibility: hidden;
 }
 .file-tabs {
   display: flex;
