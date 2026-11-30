@@ -4,7 +4,7 @@ import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { replaceText } from "./edit-text";
 import { copyText, type CopyInput } from "./copy-text";
 import { FILE_LIMIT, hash, snapshot } from "./file-snapshot";
-import { writeTarget } from "./write-path";
+import { localPath, writeTarget } from "./write-path";
 import { fileReview } from "./review";
 import { encodeText, type TextEncoding } from "./codec";
 import { WriteQueue } from "./write-queue";
@@ -37,6 +37,24 @@ interface Plan {
   expires: number;
   result: Record<string, unknown>;
 }
+
+const MAX_READ_VERSIONS = 4096;
+
+function fileKey(path: string) {
+  return process.platform === "win32" && !isRemotePath(path)
+    ? path.toLowerCase()
+    : path;
+}
+
+function readVersionKey(context: ToolContext, path: string) {
+  return JSON.stringify([
+    context.projectId,
+    context.sessionId,
+    context.runId,
+    fileKey(path),
+  ]);
+}
+
 export class WorkspaceWriter {
   constructor(
     private queue = new WriteQueue(),
@@ -50,11 +68,34 @@ export class WorkspaceWriter {
     ) => void,
   ) {}
   private plans = new Map<string, Plan>();
+  private readonly readVersions = new Map<
+    string,
+    { target: string; hash: string }
+  >();
+  observeRead(
+    context: ToolContext,
+    requested: string,
+    target: string,
+    hash: string,
+  ) {
+    if (!context.runId || context.signal.aborted) return;
+    const version = { target: fileKey(target), hash };
+    for (const key of new Set([
+      readVersionKey(context, requested),
+      readVersionKey(context, target),
+    ])) {
+      this.readVersions.delete(key);
+      this.readVersions.set(key, version);
+    }
+    while (this.readVersions.size > MAX_READ_VERSIONS)
+      this.readVersions.delete(this.readVersions.keys().next().value!);
+  }
   discard(previewId: string): void {
     this.plans.delete(previewId);
   }
   clear(): void {
     this.plans.clear();
+    this.readVersions.clear();
   }
   async prepare(kind: Kind, raw: unknown, context: ToolContext) {
     const input = raw as Input;
@@ -138,10 +179,34 @@ export class WorkspaceWriter {
       if (inspectOnly) return { status: "preview", ...plan.result };
       this.plans.delete(input.previewId!);
       await applyChanges(root, plan.changes, context, plan.observed);
+      // Advance a matching read only to bytes from this commit, even if the file changes again.
+      for (const change of plan.changes) {
+        const key = readVersionKey(context, change.target);
+        const observed = this.readVersions.get(key);
+        if (observed && observed.hash === change.before?.hash)
+          this.readVersions.set(key, {
+            ...observed,
+            hash: hash(encodeText(change.after, change.encoding)),
+          });
+      }
       this.onApplied?.(context, plan.changes);
       return { status: "applied", ...plan.result };
     }
     const before = await snapshot(target, input.encoding);
+    if (kind === "create" && input.overwrite === true && context.runId) {
+      const requested = this.readVersions.get(
+        readVersionKey(context, localPath(root, input.path)),
+      );
+      const observed =
+        this.readVersions.get(readVersionKey(context, target)) ?? requested;
+      if (
+        (requested && requested.target !== fileKey(target)) ||
+        (observed && observed.hash !== before?.hash)
+      )
+        throw new Error(
+          "File changed since it was read. Read the entire file again before overwriting it.",
+        );
+    }
     let encoding = before?.encoding ?? input.encoding ?? "utf8",
       after: string;
     let matchedLine = 1,

@@ -102,8 +102,18 @@ const activateContributions: PluginModule["activate"] = async (host) => {
                 execution.context,
               );
             }
-            if (action === "read")
-              return readWorkspace(input, execution.context, host.resourcePath);
+            if (action === "read") {
+              const { context } = execution;
+              return readWorkspace(
+                input,
+                context,
+                host.resourcePath,
+                context.toolCallId && context.runId
+                  ? (requested, target, hash) =>
+                      writer.observeRead(context, requested, target, hash)
+                  : undefined,
+              );
+            }
             return writer.execute(
               action as "create" | "edit" | "copy",
               input,

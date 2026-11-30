@@ -2,6 +2,7 @@ import { open } from "./files";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { readOptions } from "./read-options";
 import { decodeText, type TextEncoding } from "./codec";
+import { hash } from "./file-snapshot";
 
 interface ReadInput {
   path: string;
@@ -16,6 +17,7 @@ export async function readText(
   target: string,
   input: ReadInput,
   context: ToolContext,
+  observeComplete?: (contentHash: string) => void,
 ) {
   input = readOptions(input, true);
   const file = await open(target, "r");
@@ -36,6 +38,7 @@ export async function readText(
     }
     context.signal.throwIfAborted();
     await file.stat();
+    if (count !== buffer.length) throw new Error("File changed while reading");
     const { text, encoding } = decodeText(
       buffer.subarray(0, count),
       input.encoding,
@@ -52,6 +55,8 @@ export async function readText(
     }
     const nextLine = start + selected.length;
     const hasMore = nextLine <= lines.length;
+    if (observeComplete && start === 1 && !hasMore)
+      observeComplete(hash(buffer));
     return {
       type: "file",
       path: input.path,

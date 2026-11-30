@@ -1,4 +1,4 @@
-import { opendir, stat } from "./files";
+import { opendir, realpath, stat } from "./files";
 import { localPath } from "./write-path";
 import { readText } from "./read-text";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
@@ -11,6 +11,11 @@ export async function readWorkspace(
   input: unknown,
   context: ToolContext,
   resourcePath?: string,
+  observeComplete?: (
+    requested: string,
+    target: string,
+    contentHash: string,
+  ) => void,
 ): Promise<unknown> {
   const options = readOptions(
     input as {
@@ -88,5 +93,14 @@ export async function readWorkspace(
   }
   if (options.offset !== undefined)
     throw new Error("Text files use line ranges, not offset");
-  return readText(target, input as Parameters<typeof readText>[1], context);
+  if (!observeComplete || options.startLine !== 1)
+    return readText(target, input as Parameters<typeof readText>[1], context);
+
+  const actual = await realpath(target);
+  return readText(
+    actual,
+    input as Parameters<typeof readText>[1],
+    context,
+    (contentHash) => observeComplete(target, actual, contentHash),
+  );
 }
