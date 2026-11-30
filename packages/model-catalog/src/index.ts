@@ -9,6 +9,7 @@ export { modelBudgetPreset } from "./budget-presets";
 export * from "./provider-presets";
 export * from "./model-purpose";
 export * from "./harness-routes";
+export * from "./model-lifecycle";
 export function completionEndpoint(
   baseUrl: string,
   protocol: ModelProtocol,

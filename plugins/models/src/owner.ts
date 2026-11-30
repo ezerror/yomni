@@ -18,6 +18,7 @@ import {
   modelHarnesses,
   modelSupportsFastMode,
   harnessEfforts,
+  withModelLifecycle,
 } from "@yomni/model-catalog";
 import { ModelCatalog } from "./catalog";
 import { ModelProfileRepository } from "./profile-repository";
@@ -55,7 +56,9 @@ export class ModelsOwner {
     const local = await this.profiles.list();
     const localIds = new Set(local.map((profile) => profile.id));
     return [
-      ...local.map((profile) => withCatalogModels(profile, catalog.models)),
+      ...local.map((profile) =>
+        withModelLifecycle(withCatalogModels(profile, catalog.models)),
+      ),
       ...this.providers.profiles(),
     ].map((profile) => {
       if (
@@ -153,9 +156,11 @@ export class ModelsOwner {
         ];
       }),
     );
-    const profile = withCatalogModels(
-      await this.profiles.save({ ...input, modelConfigurations }),
-      catalog.models,
+    const profile = withModelLifecycle(
+      withCatalogModels(
+        await this.profiles.save({ ...input, modelConfigurations }),
+        catalog.models,
+      ),
     );
     this.changed();
     return profile;
@@ -190,9 +195,11 @@ export class ModelsOwner {
       throw new Error("Selected model is unavailable");
     const catalog = await this.catalog.list();
     const resolved = local
-      ? withCatalogModels(
-          withCatalogBudgets(profile, catalog.models),
-          catalog.models,
+      ? withModelLifecycle(
+          withCatalogModels(
+            withCatalogBudgets(profile, catalog.models),
+            catalog.models,
+          ),
         )
       : profile;
     const selectionProfile = routes
@@ -239,9 +246,11 @@ export class ModelsOwner {
     );
     if (local) {
       const catalog = await this.catalog.list();
-      return withCatalogModels(
-        withCatalogBudgets(local, catalog.models),
-        catalog.models,
+      return withModelLifecycle(
+        withCatalogModels(
+          withCatalogBudgets(local, catalog.models),
+          catalog.models,
+        ),
       );
     }
     const external = this.providers

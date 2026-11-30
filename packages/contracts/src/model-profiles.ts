@@ -23,6 +23,7 @@ export interface PluginModelOption {
   readonly models: readonly string[];
   readonly efforts?: Readonly<Record<string, readonly ReasoningEffort[]>>;
   readonly defaultEfforts?: Readonly<Record<string, ReasoningEffort>>;
+  readonly modelLifecycle?: Readonly<Record<string, ModelLifecycle>>;
   /** Presence selects CLI-native reasoning semantics, including an empty option list.
    * IDs are opaque provider values. Omit selection.cliReasoning to follow the CLI default. */
   readonly cliReasoningOptions?: Readonly<
@@ -63,6 +64,14 @@ export interface ModelRuntimeBudget {
   readonly maxOutputTokens?: number;
 }
 
+/** A vendor announcement for the API endpoint configured on this connection. */
+export interface ModelLifecycle {
+  readonly state: "deprecated" | "retirement-due" | "retired";
+  readonly retirementDate: string;
+  readonly replacementModel: string;
+  readonly sourceUrl: string;
+}
+
 export type ModelWorkerRoutes = Readonly<
   Partial<
     Record<"openai-responses" | "anthropic-messages", "direct" | "compatible">
@@ -82,6 +91,8 @@ export interface ModelProfile {
   readonly modelCatalog?: Readonly<
     Record<string, import("./model-configuration").CatalogModel>
   >;
+  /** API-specific lifecycle facts. Kept separate from persisted user choices. */
+  readonly modelLifecycle?: Readonly<Record<string, ModelLifecycle>>;
   readonly connection?: import("./model-configuration").ModelConnection;
   readonly providerId?: string;
   readonly modelConfigurations?: Readonly<

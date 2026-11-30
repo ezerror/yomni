@@ -22,6 +22,7 @@ import {
 } from "@yomni/model-transport/worker-endpoint";
 import { createApiModelAdapter } from "./pi-api-adapter";
 import { resolveModelBudget } from "./runtime-budget";
+import { assertModelEndpointAvailable } from "@yomni/model-catalog";
 
 const target = z.object({
   profileId: z.string().min(1),
@@ -228,6 +229,7 @@ export class ApiBackgroundTransport {
         ? { ...profile, protocol: input.protocol, baseUrl: preferred.baseUrl }
         : profile;
     const wireModel = preferred?.model || input.model;
+    assertModelEndpointAvailable(upstream.protocol, upstream.baseUrl, wireModel);
     const configured = customHeaders(upstream.headers);
     const connection = { ...input, profileId: profile.id, model: wireModel };
     if (input.protocol && input.protocol !== upstream.protocol) {

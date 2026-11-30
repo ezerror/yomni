@@ -20,6 +20,7 @@ import {
 import { createApiModelAdapter } from "./pi-api-adapter";
 import { headers } from "./endpoint";
 import { resolveModelBudget } from "./runtime-budget";
+import { assertModelEndpointAvailable } from "@yomni/model-catalog";
 
 /** A provider owns transport construction. Public bindings, never host adapter objects, select it. */
 export async function* inference(
@@ -75,6 +76,7 @@ export async function* inference(
       );
     if (profile.connection && profile.connection.kind !== "api")
       throw new Error("This profile belongs to another model provider");
+    assertModelEndpointAvailable(profile.protocol, profile.baseUrl, input.model);
     const maxOutputTokens = resolveModelBudget(
       profile,
       input.model,
