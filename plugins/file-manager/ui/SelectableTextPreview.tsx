@@ -40,6 +40,7 @@ export function SelectableTextPreview({
   zh,
   label,
   onQuote,
+  selectAllText = false,
   projectSelection,
   children,
 }: {
@@ -50,6 +51,7 @@ export function SelectableTextPreview({
   zh: boolean;
   label?: string;
   onQuote?: (selection: FileSelection) => Promise<boolean>;
+  selectAllText?: boolean;
   projectSelection(
     source: string,
     range: Range,
@@ -69,6 +71,7 @@ export function SelectableTextPreview({
   }>();
   const [quoting, setQuoting] = useState(false);
   const preview = useRef<HTMLElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
   const frame = useRef(0);
   const canQuote = Boolean(onQuote);
   const visible = canQuote && pending?.source === source ? pending : undefined;
@@ -154,6 +157,26 @@ export function SelectableTextPreview({
           readSelection(event.currentTarget);
       }}
       onKeyDownCapture={(event) => {
+        if (
+          selectAllText &&
+          event.target === event.currentTarget &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          !event.shiftKey &&
+          event.key.toLowerCase() === "a"
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          const container = event.currentTarget;
+          const selection = container.ownerDocument.getSelection();
+          if (!text.current || !selection) return;
+          const range = container.ownerDocument.createRange();
+          range.selectNodeContents(text.current);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          readSelection(container);
+          return;
+        }
         if (!visible || !isFileQuoteShortcut(event.nativeEvent)) return;
         event.preventDefault();
         event.stopPropagation();
@@ -161,7 +184,7 @@ export function SelectableTextPreview({
       }}
       onScroll={() => setPending(undefined)}
     >
-      {children}
+      {selectAllText ? <span ref={text}>{children}</span> : children}
       <span
         aria-hidden
         ref={setAnchor}

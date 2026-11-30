@@ -6,17 +6,14 @@ import React, {
   useState,
 } from "react";
 import { Button, Tooltip } from "@yomni/ui";
-import { ChevronLeft, ChevronRight } from "@yomni/ui/icons";
+import { ChevronLeft, ChevronRight, Copy } from "@yomni/ui/icons";
 import type { FileData, FileLocation } from "./state/file-tabs";
 import { SelectableTextPreview } from "./SelectableTextPreview";
 import { fileSelectionForOffsets } from "./editor/markdown-source-selection";
 import type { FileSelection } from "./editor/selection-draft";
+import { readPagedText, type PagedTextRead } from "./state/read-paged-text";
 
 type Cursor = { offset: number; line: number; fromJump?: boolean };
-export type PagedTextRead = { version: string; identity?: string } & (
-  | { offset: number }
-  | { line: number }
-);
 
 const lineOffset = (source: string, relativeLine: number) => {
   let offset = 0;
@@ -34,6 +31,8 @@ export function PagedTextPreview({
   visible = true,
   locale = "zh-CN",
   onQuote,
+  copyText,
+  onCopyError,
   load,
 }: {
   file: FileData;
@@ -41,6 +40,8 @@ export function PagedTextPreview({
   visible?: boolean;
   locale?: string;
   onQuote?: (selection: FileSelection) => Promise<boolean>;
+  copyText?: (text: string) => Promise<void>;
+  onCopyError(error: unknown): void;
   load(request: PagedTextRead): Promise<FileData>;
 }) {
   const zh = locale.startsWith("zh");
@@ -50,6 +51,8 @@ export function PagedTextPreview({
   const [highlight, setHighlight] = useState<FileLocation>();
   const [pending, setPending] = useState<{ line?: number }>();
   const [error, setError] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const copyingRequest = useRef<AbortController | null>(null);
   const sequence = useRef(0);
   const seen = useRef<FileLocation | undefined>(undefined);
   const row = useRef<HTMLElement>(null);
@@ -63,7 +66,36 @@ export function PagedTextPreview({
       ? "上一页"
       : "Previous page";
   const nextLabel = zh ? "下一页" : "Next page";
+  const copyLabel = zh ? "复制整个文件" : "Copy entire file";
   const size = `${(file.size / (1024 * 1024)).toFixed(1)} MiB`;
+
+  const canCopy = visible && Boolean(copyText);
+  useLayoutEffect(() => {
+    if (!canCopy) setCopying(false);
+    return () => {
+      copyingRequest.current?.abort();
+      copyingRequest.current = null;
+    };
+  }, [canCopy]);
+
+  const copyFile = async () => {
+    if (!canCopy || !copyText || copyingRequest.current) return;
+    const request = new AbortController();
+    copyingRequest.current = request;
+    setCopying(true);
+    try {
+      const text = await readPagedText(page, load, request.signal);
+      request.signal.throwIfAborted();
+      await copyText(text);
+    } catch (error) {
+      if (!request.signal.aborted) onCopyError(error);
+    } finally {
+      if (copyingRequest.current === request) {
+        copyingRequest.current = null;
+        setCopying(false);
+      }
+    }
+  };
 
   useEffect(
     () => () => {
@@ -170,6 +202,19 @@ export function PagedTextPreview({
             ? `只读 · 第 ${firstLine} 行起 · ${size}`
             : `Read-only · From line ${firstLine} · ${size}`}
         </span>
+        {copyText && (
+          <Tooltip content={copyLabel}>
+            <Button
+              variant="ghost"
+              size="small"
+              disabled={!canCopy || copying}
+              aria-label={copyLabel}
+              onClick={() => void copyFile()}
+            >
+              <Copy size={14} aria-hidden />
+            </Button>
+          </Tooltip>
+        )}
         <Tooltip content={previousLabel}>
           <Button
             variant="ghost"
@@ -203,6 +248,9 @@ export function PagedTextPreview({
           </Button>
         </Tooltip>
       </div>
+      {copying && (
+        <p role="status">{zh ? "正在复制整个文件…" : "Copying entire file…"}</p>
+      )}
       {pending && (
         <p role="status">
           {pending.line
@@ -227,6 +275,7 @@ export function PagedTextPreview({
         source={page.content}
         firstLine={firstLine}
         zh={zh}
+        selectAllText
         projectSelection={projectSelection}
         onQuote={visible && !pending ? onQuote : undefined}
       >

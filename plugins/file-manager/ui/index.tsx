@@ -161,7 +161,10 @@ export default function App({
   snapshot,
   active,
 }: {
-  api: Pick<PluginFrontendApi, "command" | "slots" | "dialog" | "toast"> & {
+  api: Pick<
+    PluginFrontendApi,
+    "command" | "slots" | "dialog" | "toast" | "copyText"
+  > & {
     services?: PluginFrontendApi["services"];
     workspace?: PanelWorkspaceApi;
   };
@@ -308,6 +311,18 @@ export default function App({
         .catch((error) => console.error("File manager toast failed", error));
     },
     [api, snapshot.locale],
+  );
+  const copyText = useCallback(
+    async (text: string) => {
+      await api.copyText(text);
+      void api.toast
+        .show({
+          text: zh ? "已复制整个文件" : "Entire file copied",
+          level: "success",
+        })
+        .catch(() => {});
+    },
+    [api, zh],
   );
   const quoteSelection = useCallback(
     async (path: string, selection: FileSelection) => {
@@ -1666,6 +1681,11 @@ export default function App({
                   busy={busy}
                   onResolveConflict={resolveFileConflict}
                   onError={reportError}
+                  copyText={
+                    active && typeof api.copyText === "function"
+                      ? copyText
+                      : undefined
+                  }
                   onQuoteSelection={
                     active && api.services && data?.allowPluginMenu !== false
                       ? quoteSelection

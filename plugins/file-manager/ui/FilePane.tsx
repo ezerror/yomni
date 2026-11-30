@@ -5,7 +5,8 @@ import { ConflictReview } from "./editor/ConflictReview";
 import type { ConflictAction } from "./state/file-conflict";
 import { MediaPreview } from "./MediaPreview";
 import { MarkdownFilePreview } from "./MarkdownFilePreview";
-import { PagedTextPreview, type PagedTextRead } from "./PagedTextPreview";
+import { PagedTextPreview } from "./PagedTextPreview";
+import type { PagedTextRead } from "./state/read-paged-text";
 import { HtmlPreview, NotebookPreview } from "./RichTextPreview";
 import { DocumentPreview } from "./preview/DocumentPreview";
 import type { FileData } from "./state/file-tabs";
@@ -22,6 +23,7 @@ export const FilePane = React.memo(function FilePane({
   onResolveConflict,
   onError,
   onQuoteSelection,
+  copyText,
 }: {
   locale: string;
   onError(error: unknown, action?: string): void;
@@ -34,6 +36,7 @@ export const FilePane = React.memo(function FilePane({
   dark: boolean;
   update(change: (state: TabsState) => TabsState): void;
   onQuoteSelection?(path: string, selection: FileSelection): Promise<boolean>;
+  copyText?: (text: string) => Promise<void>;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const latest = useRef(tab);
@@ -142,12 +145,14 @@ export const FilePane = React.memo(function FilePane({
         />
       ) : tab.file.textPage ? (
         <PagedTextPreview
-          key={tab.file.version}
+          key={`${tab.file.version}:${tab.file.textPage.identity ?? ""}`}
           file={tab.file}
           location={tab.location}
           visible={visible}
           locale={locale}
           onQuote={quote}
+          copyText={copyText}
+          onCopyError={(error) => onError(error, "copy-file")}
           load={(request) => loadPage(tab.file.path, request)}
         />
       ) : (
