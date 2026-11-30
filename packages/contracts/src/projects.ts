@@ -6,6 +6,8 @@ export interface ProjectAppearance {
 export interface ProjectDetailsPatch {
   readonly name?: string;
   readonly appearance?: ProjectAppearance;
+  /** Rebind a local project to an existing directory without moving files. */
+  readonly path?: string;
 }
 export interface Project {
   readonly id: string;

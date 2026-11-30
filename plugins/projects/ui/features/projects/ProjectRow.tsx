@@ -22,8 +22,9 @@ import { Menu, type MenuItem } from "@yomni/ui/menu";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@yomni/contracts";
 import { ProjectPreview } from "./ProjectPreview";
-import { ProjectRenameDialog } from "./ProjectRenameDialog";
+import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
 import { ProjectRemoveDialog } from "./ProjectRemoveDialog";
+import { useProjectDialogText } from "./project-dialog-text";
 import { projectApi } from "../../app/project-api";
 import { unwrapHostResult } from "@yomni/contracts";
 
@@ -54,6 +55,7 @@ export function ProjectRow({
   const services = useApplicationServices();
 
   const { t } = useTranslation("core");
+  const text = useProjectDialogText();
   const host = useRef<HTMLDivElement>(null);
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -102,7 +104,7 @@ export function ProjectRow({
         ]
       : []),
     {
-      label: t("project.edit"),
+      label: text("settings"),
       icon: Settings,
       disabled: busy,
       onSelect: () => {
@@ -247,11 +249,8 @@ export function ProjectRow({
         )}
       </Menu>
       {editing && (
-        <ProjectRenameDialog
-          projectId={project.id}
-          initialName={project.name}
-          initialAppearance={project.appearance}
-          remote={project.source === "ssh"}
+        <ProjectSettingsDialog
+          project={project}
           close={() => setEditing(false)}
         />
       )}

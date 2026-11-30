@@ -145,10 +145,56 @@ it("does not publish a partial name or icon edit when persistence fails", async 
     service.updateDetails(id, {
       name: "Changed",
       appearance: { icon: "star", color: "blue" },
+      path: "/replacement",
     }),
   ).rejects.toThrow("offline");
-  expect(service.get(id)).toMatchObject({ name: "Original" });
+  expect(service.get(id)).toMatchObject({
+    name: "Original",
+    path: "/original",
+  });
   expect(service.get(id).appearance).toBeUndefined();
   expect(changed).not.toHaveBeenCalled();
+  await service.close();
+});
+
+it("saves local directory and appearance together without rebinding SSH or another project", async () => {
+  const resources = workspace();
+  const service = new ProjectService(
+    { load: async () => undefined, save: async () => {} },
+    resources,
+  );
+  await service.initialize();
+  await service.importDirectory("/original", "Original");
+  const original = service.get(service.snapshot().activeId);
+  await service.importDirectory("/used", "Other");
+  await service.importDirectory("ssh://connection/home/code", "Remote");
+  const remote = service.snapshot().activeId;
+  const changed = vi.fn();
+  service.onChanged(changed);
+
+  await expect(
+    service.updateDetails(original.id, { name: "Conflict", path: "/used" }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  await expect(
+    service.updateDetails(remote, { name: "Conflict", path: "/replacement" }),
+  ).rejects.toMatchObject({ code: "INVALID_STATE" });
+  expect(service.get(original.id)).toEqual(original);
+  expect(service.get(remote).name).toBe("Remote");
+  expect(changed).not.toHaveBeenCalled();
+
+  const appearance = { icon: "star", color: "blue" };
+  await service.updateDetails(original.id, {
+    name: "Changed",
+    path: "/replacement",
+    appearance,
+  });
+  const updated = service.get(original.id);
+  expect(updated).toMatchObject({
+    name: "Changed",
+    path: "/replacement",
+    appearance,
+  });
+  expect(updated.resourceId).not.toBe(original.resourceId);
+  expect(changed).toHaveBeenCalledOnce();
   await service.close();
 });

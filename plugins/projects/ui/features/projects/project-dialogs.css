@@ -1,5 +1,4 @@
-.yomni-dialog.project-create-dialog,
-.yomni-dialog.project-name-dialog {
+.yomni-dialog.project-create-dialog {
   width: min(480px, calc(100vw - 32px));
   min-width: 0;
 }
@@ -12,9 +11,6 @@
 }
 .yomni-dialog.project-create-dialog.ssh-connections-dialog {
   width: min(640px, calc(100vw - 32px));
-}
-.yomni-dialog.project-name-dialog {
-  width: min(380px, calc(100vw - 32px));
 }
 .yomni-dialog.project-flow-dialog .yomni-dialog-header {
   border: 0;
@@ -127,11 +123,80 @@
   min-height: 28px;
   border-radius: 6px;
 }
+
+.yomni-dialog.project-settings-dialog {
+  width: min(460px, calc(100vw - 32px));
+  min-width: 0;
+  border-radius: 16px;
+}
+.yomni-dialog.project-settings-dialog .yomni-dialog-header {
+  padding: 14px 20px 8px;
+}
+.yomni-dialog.project-settings-dialog .yomni-dialog-body {
+  padding: 4px 20px 12px;
+}
+.yomni-dialog.project-settings-dialog .yomni-dialog-footer {
+  border-top: 1px solid var(--yomni-line);
+  padding: 10px 20px;
+}
+.project-settings-row {
+  display: grid;
+  grid-template-columns: minmax(76px, 26%) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding-block: 4px;
+}
+.project-settings-row > :first-child {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.project-settings-row .yomni-input {
+  height: 30px;
+}
+.project-settings-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.project-settings-value .yomni-button {
+  flex: none;
+}
+.project-settings-value .yomni-icon-button {
+  border-radius: 50%;
+}
+.project-settings-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--yomni-control-radius, 9px);
+  background: var(--yomni-soft);
+}
+.project-settings-path {
+  font-family: var(--yomni-code-font);
+  font-size: var(--yomni-code-size, 12px);
+  user-select: text;
+}
+.project-settings-path,
+.project-settings-connection-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.project-settings-location {
+  border-top: 1px solid var(--yomni-line);
+  margin-top: 6px;
+  padding-top: 6px;
+}
 @media (max-width: 420px) {
   .project-type-options {
     grid-template-columns: 1fr;
   }
-  .yomni-dialog.project-method-dialog .project-type-options .project-type-option {
+  .yomni-dialog.project-method-dialog
+    .project-type-options
+    .project-type-option {
     min-height: 54px;
     padding: 10px 12px;
   }

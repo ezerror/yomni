@@ -5,6 +5,7 @@ export type ProjectDialogErrorKey =
   | "directoryInvalid"
   | "createFailed"
   | "importFailed"
+  | "relocateFailed"
   | "renameFailed";
 
 export {

@@ -233,6 +233,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                   .object({
                     name: name.optional(),
                     appearance: projectAppearanceSchema.optional(),
+                    path: path.optional(),
                   })
                   .strict(),
               })

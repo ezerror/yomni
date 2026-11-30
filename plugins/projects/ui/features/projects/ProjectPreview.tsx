@@ -14,6 +14,7 @@ import {
 import { PopoverMorph } from "@yomni/ui/popover-morph";
 import { type ProjectSnapshot } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
+import { useProjectDialogText } from "./project-dialog-text";
 
 export function ProjectPreview({
   project,
@@ -30,7 +31,8 @@ export function ProjectPreview({
 }): React.JSX.Element {
   const services = useApplicationServices();
 
-  const { i18n, t } = useTranslation("core");
+  const { i18n } = useTranslation("core");
+  const text = useProjectDialogText();
   const [count, setCount] = useState<number>();
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -118,7 +120,7 @@ export function ProjectPreview({
         </Tooltip>
         <Button variant="quiet" onClick={onEdit}>
           <Settings size={15} />
-          {t("project.edit")}
+          {text("settings")}
         </Button>
       </div>
     </PopoverMorph>

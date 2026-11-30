@@ -272,15 +272,19 @@ try {
     .filter({ has: page.getByText("Project preview", { exact: true }) })
     .click({ button: "right" });
   await page
-    .getByRole("menuitem", { name: "Edit project", exact: true })
+    .getByRole("menuitem", { name: "Project settings", exact: true })
     .click();
-  const rename = page.locator(".project-name-dialog");
+  const rename = page.locator(".project-settings-dialog");
   await expect(rename).toBeVisible();
+  await expect(rename.getByText(created.path, { exact: true })).toBeVisible();
+  await expect(
+    rename.getByRole("button", { name: "Save", exact: true }),
+  ).toBeDisabled();
   await expect(rename.locator('[data-appearance-icon="rocket"]')).toHaveCount(
     1,
   );
   await rename
-    .getByRole("button", { name: "Choose project icon and color", exact: true })
+    .getByRole("button", { name: "Change project icon and color", exact: true })
     .click();
   await page
     .locator(".yomni-appearance-picker")
@@ -329,7 +333,7 @@ try {
   );
   await capture("project-preview-dark-en");
   await preview
-    .getByRole("button", { name: "Edit project", exact: true })
+    .getByRole("button", { name: "Project settings", exact: true })
     .click();
   await expect(
     rename.locator('[data-appearance-color="purple"]'),
@@ -632,9 +636,9 @@ try {
     .filter({ has: page.getByText("Renamed preview", { exact: true }) })
     .click({ button: "right" });
   await capture("project-menu-light-zh");
-  await page.getByRole("menuitem", { name: "编辑项目", exact: true }).click();
+  await page.getByRole("menuitem", { name: "项目设置", exact: true }).click();
   await expect(
-    page.locator('.project-name-dialog [data-appearance-icon="book"]'),
+    page.locator('.project-settings-dialog [data-appearance-icon="book"]'),
   ).toHaveCount(1);
   await capture("rename-project-light-zh-narrow");
   await page.keyboard.press("Escape");
@@ -695,15 +699,17 @@ try {
 } finally {
   if (app) {
     const child = app.process();
+    const exited = new Promise((done) => child.once("exit", done));
     let closeTimer;
     try {
+      void app.evaluate(({ app }) => app.exit(0)).catch(() => {});
       await Promise.race([
-        app.evaluate(({ app }) => app.exit(0)).catch(() => {}),
+        exited,
         new Promise((done) => {
           closeTimer = setTimeout(done, 3000);
         }),
       ]);
-      if (child.exitCode === null) {
+      if (child.exitCode === null && child.signalCode === null) {
         if (process.platform === "win32")
           await exec("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
             windowsHide: true,

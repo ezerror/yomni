@@ -133,6 +133,7 @@ export function IconAppearancePicker({
   value,
   onChange,
   label,
+  triggerText,
   disabled,
   fallback,
   locale: requestedLocale,
@@ -140,6 +141,7 @@ export function IconAppearancePicker({
   value: IconAppearance;
   onChange(value: IconAppearance): void;
   label: string;
+  triggerText?: string;
   disabled?: boolean;
   fallback?: ReactNode;
   locale?: string;
@@ -151,20 +153,26 @@ export function IconAppearancePicker({
   const content = useRef<HTMLDivElement>(null);
   const [hint, setHint] = useState(false);
   const text = (en: string, cn: string) => (zh ? cn : en);
+  const triggerProps = {
+    ref: trigger,
+    "aria-label": label,
+    disabled,
+    "aria-haspopup": "dialog" as const,
+    "aria-expanded": open,
+  };
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Tooltip content={label} open={hint && !open} onOpenChange={setHint}>
         <Popover.Trigger asChild>
-          <IconButton
-            ref={trigger}
-            className="yomni-appearance-trigger"
-            aria-label={label}
-            disabled={disabled}
-            aria-haspopup="dialog"
-            aria-expanded={open}
-          >
-            <AppearanceIcon value={value} fallback={fallback} size={20} />
-          </IconButton>
+          {triggerText ? (
+            <Button {...triggerProps} size="small">
+              {triggerText}
+            </Button>
+          ) : (
+            <IconButton {...triggerProps} className="yomni-appearance-trigger">
+              <AppearanceIcon value={value} fallback={fallback} size={20} />
+            </IconButton>
+          )}
         </Popover.Trigger>
       </Tooltip>
       <Popover.Portal
@@ -181,7 +189,7 @@ export function IconAppearancePicker({
           data-ui-overlay="popover"
           style={{ pointerEvents: "auto" }}
           aria-label={label}
-          align="start"
+          align={triggerText ? "end" : "start"}
           sideOffset={6}
           collisionPadding={8}
           onOpenAutoFocus={(event) => {

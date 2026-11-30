@@ -1,0 +1,216 @@
+import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
+import type { Project, ProjectDetailsPatch } from "@yomni/contracts";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { Button, Input } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { Folder, Server } from "@yomni/ui/icons";
+import {
+  AppearanceIcon,
+  defaultIconAppearance,
+  IconAppearancePicker,
+} from "@yomni/ui/icon-appearance";
+import { SshProjectLocation } from "./SshProjectLocation";
+import {
+  useProjectDialogText,
+  type ProjectDialogTextKey,
+} from "./project-dialog-text";
+import {
+  projectDialogError,
+  validProjectName,
+} from "./project-dialog-validation";
+import "./project-dialogs.css";
+
+export function ProjectSettingsDialog({
+  project,
+  close,
+}: {
+  project: Project;
+  close(): void;
+}): React.JSX.Element {
+  const { projects } = useApplicationServices();
+  const platform = useApplicationPlatform();
+  const text = useProjectDialogText();
+  const remote = project.source === "ssh";
+  const [initial] = useState(project);
+  const initialAppearance = initial.appearance ?? defaultIconAppearance;
+  const [name, setName] = useState(initial.name);
+  const [appearance, setAppearance] = useState(initialAppearance);
+  const [path, setPath] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState<ProjectDialogTextKey>();
+  const input = useRef<HTMLInputElement>(null);
+  const pending = useRef(false);
+  const formId = useId();
+  const nameId = useId();
+  const busy = saving || picking;
+  const renamed = name.trim() !== initial.name;
+  const appearanceChanged =
+    appearance.icon !== initialAppearance.icon ||
+    appearance.color !== initialAppearance.color;
+  const relocated = !remote && path !== undefined && path !== project.path;
+  const canSave =
+    !busy &&
+    validProjectName(name) &&
+    (renamed || appearanceChanged || relocated);
+  const fallback = remote ? <Server size={18} /> : <Folder size={18} />;
+
+  useLayoutEffect(() => {
+    const timer = requestAnimationFrame(() => {
+      input.current?.focus();
+      input.current?.select();
+    });
+    return () => cancelAnimationFrame(timer);
+  }, []);
+
+  const chooseFolder = async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setPicking(true);
+    setError(undefined);
+    try {
+      const [selected] = await platform.dialogs.pickPaths({
+        kind: "directory",
+      });
+      if (selected) setPath(selected);
+    } catch (cause) {
+      console.warn("Project folder picker failed", cause);
+      setError("pickFailed");
+    } finally {
+      pending.current = false;
+      setPicking(false);
+    }
+  };
+  const save = async () => {
+    if (pending.current || !canSave) return;
+    pending.current = true;
+    setSaving(true);
+    setError(undefined);
+    const patch: ProjectDetailsPatch = {
+      ...(renamed && { name: name.trim() }),
+      ...(appearanceChanged && { appearance }),
+      ...(relocated && { path }),
+    };
+    try {
+      await projects.update(project.id, patch);
+      close();
+    } catch (cause) {
+      console.warn("Project settings could not be saved", cause);
+      setError(
+        (cause as { code?: string } | null)?.code === "CONFLICT"
+          ? "folderInUse"
+          : projectDialogError(
+              cause,
+              relocated ? "relocateFailed" : "renameFailed",
+            ),
+      );
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open
+      size="form"
+      className="project-settings-dialog project-flow-dialog"
+      title={text("settings")}
+      onOpenChange={(open) => {
+        if (!open && !pending.current) close();
+      }}
+      footer={
+        <>
+          <Button size="small" variant="quiet" disabled={busy} onClick={close}>
+            {text("cancel")}
+          </Button>
+          <Button
+            size="small"
+            variant="primary"
+            type="submit"
+            form={formId}
+            disabled={!canSave}
+            loading={saving}
+          >
+            {text("save")}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <div className="project-settings-row">
+          <label id={`${nameId}-label`} htmlFor={nameId}>
+            {text("name")}
+          </label>
+          <Input
+            id={nameId}
+            ref={input}
+            label={text("name")}
+            aria-labelledby={`${nameId}-label`}
+            hideLabel
+            value={name}
+            maxLength={80}
+            disabled={busy}
+            onChange={setName}
+          />
+        </div>
+        <div className="project-settings-row">
+          <span>{text("appearanceLabel")}</span>
+          <div className="project-settings-value">
+            <span className="project-settings-icon" aria-hidden="true">
+              <AppearanceIcon
+                value={appearance}
+                fallback={fallback}
+                size={18}
+              />
+            </span>
+            <IconAppearancePicker
+              value={appearance}
+              onChange={setAppearance}
+              label={text("changeAppearanceLabel")}
+              triggerText={text("changeAppearance")}
+              fallback={fallback}
+              disabled={busy}
+            />
+          </div>
+        </div>
+        {!remote && (
+          <div className="project-settings-location">
+            <div className="project-settings-row">
+              <span>{text("workingDirectory")}</span>
+              <div className="project-settings-value">
+                <span className="project-settings-path">
+                  {(path ?? project.path)
+                    .split(/(?<=[\\/])/)
+                    .map((part, index) => (
+                      <Fragment key={index}>
+                        <wbr />
+                        {part}
+                      </Fragment>
+                    ))}
+                </span>
+                <Button
+                  size="small"
+                  disabled={busy}
+                  onClick={() => void chooseFolder()}
+                >
+                  {text("chooseAgain")}
+                </Button>
+              </div>
+            </div>
+            {relocated && <DialogNotice>{text("relocateNotice")}</DialogNotice>}
+          </div>
+        )}
+        {error && <DialogNotice tone="error">{text(error)}</DialogNotice>}
+      </form>
+      {remote && <SshProjectLocation uri={project.path} disabled={busy} />}
+    </Dialog>
+  );
+}

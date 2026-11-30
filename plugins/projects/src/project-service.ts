@@ -186,50 +186,8 @@ export class ProjectService {
     }
   }
 
-  async relocate(
-    id: string,
-    path: string,
-    signal?: AbortSignal,
-  ): Promise<void> {
-    this.assertOpen(signal);
-    const project = this.get(id);
-    if (project.source !== "local")
-      throw new ProjectError(
-        "INVALID_STATE",
-        "project-directory",
-        "只能重新选择本地项目的文件夹",
-        false,
-      );
-    if (path.startsWith("ssh://"))
-      throw new ProjectError(
-        "INVALID_STATE",
-        "project-directory",
-        "请选择本地文件夹",
-        false,
-      );
-    const resource = await this.workspaces.register({ path }, { signal });
-    await this.update((state) => {
-      this.get(id);
-      if (
-        state.items.some(
-          (item) => item.id !== id && item.resourceId === resource.id,
-        )
-      )
-        throw new ProjectError(
-          "CONFLICT",
-          "project-directory",
-          "此文件夹已经属于另一个项目，请选择其他文件夹",
-          false,
-        );
-      return {
-        ...state,
-        items: state.items.map((item) =>
-          item.id === id
-            ? { ...item, path: resource.path, resourceId: resource.id }
-            : item,
-        ),
-      };
-    }, signal);
+  relocate(id: string, path: string, signal?: AbortSignal): Promise<void> {
+    return this.updateDetails(id, { path }, signal);
   }
 
   select(id: string, signal?: AbortSignal): Promise<void> {
@@ -250,14 +208,39 @@ export class ProjectService {
       };
     }, signal);
   }
-  updateDetails(
+  async updateDetails(
     id: string,
     patch: ProjectDetailsPatch,
     signal?: AbortSignal,
   ): Promise<void> {
+    this.assertOpen(signal);
     const name = patch.name === undefined ? undefined : this.name(patch.name);
+    const path = patch.path;
+    let resource: WorkspaceResource | undefined;
+    if (path !== undefined) {
+      if (this.get(id).source !== "local" || path.startsWith("ssh://"))
+        throw new ProjectError(
+          "INVALID_STATE",
+          "project-directory",
+          "请选择本地项目的文件夹",
+          false,
+        );
+      resource = await this.workspaces.register({ path }, { signal });
+    }
     return this.update((state) => {
       this.get(id);
+      if (
+        resource &&
+        state.items.some(
+          (item) => item.id !== id && item.resourceId === resource.id,
+        )
+      )
+        throw new ProjectError(
+          "CONFLICT",
+          "project-directory",
+          "此文件夹已经属于另一个项目，请选择其他文件夹",
+          false,
+        );
       return {
         ...state,
         items: state.items.map((item) =>
@@ -268,6 +251,10 @@ export class ProjectService {
                 ...(patch.appearance
                   ? { appearance: { ...patch.appearance } }
                   : {}),
+                ...(resource && {
+                  path: resource.path,
+                  resourceId: resource.id,
+                }),
               }
             : item,
         ),
