@@ -10,6 +10,7 @@ import { WorkspaceBindingService } from "./owner";
 import type { PluginModule } from "@yomni/contracts";
 import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import manifest from "../yomni-manifest.json";
 const OWNER = "yomni.app-workspaces";
 const READ = `${OWNER}.read`,
@@ -38,6 +39,7 @@ const method = (
 });
 
 export const activate: PluginModule["activate"] = async (host) => {
+  workspaceServices(host);
   const service = (alias: string) => {
     const handle = host.services?.[alias];
     if (!handle)

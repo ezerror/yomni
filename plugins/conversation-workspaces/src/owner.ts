@@ -1,5 +1,5 @@
-import { realpath } from "node:fs/promises";
-import { resolve } from "node:path";
+import { realpath } from "@yomni/plugin-sdk/workspace-fs";
+import { isRemotePath, resolve } from "@yomni/plugin-sdk/workspace-path";
 import type {
   SessionId,
   ConversationWorkspaceBinding,
@@ -15,7 +15,7 @@ import type { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resour
 import { HostError } from "./workspace-error";
 
 const samePath = (left: string, right: string) =>
-  process.platform === "win32"
+  process.platform === "win32" && !isRemotePath(left) && !isRemotePath(right)
     ? resolve(left).toLowerCase() === resolve(right).toLowerCase()
     : resolve(left) === resolve(right);
 const activeRun = (status?: string) =>
@@ -63,7 +63,9 @@ export class WorkspaceBindingService {
 
   private pathKey(path: string): string {
     const absolute = resolve(path);
-    return process.platform === "win32" ? absolute.toLowerCase() : absolute;
+    return process.platform === "win32" && !isRemotePath(path)
+      ? absolute.toLowerCase()
+      : absolute;
   }
 
   private async available(path: string): Promise<string> {

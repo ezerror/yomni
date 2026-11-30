@@ -110,9 +110,11 @@ export function ToolTimeline({
         const source =
           origin === "codex"
             ? t("tools.source.codexNative")
-            : origin === "yomni"
-              ? t("tools.source.yomniPlugin")
-              : undefined;
+            : origin === "claude"
+              ? t("tools.source.claudeNative")
+              : origin === "yomni"
+                ? t("tools.source.yomniPlugin")
+                : undefined;
         const awaitingInput = awaitingInteraction(call);
         const cli = cliToolPresentation(
           call.name,

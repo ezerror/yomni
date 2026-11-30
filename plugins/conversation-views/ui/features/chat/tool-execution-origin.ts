@@ -13,9 +13,10 @@ export function toolExecutionOrigin(
   call: ToolCall,
   registered: boolean,
   result?: ChatMessage,
-): "codex" | "yomni" | undefined {
+): "codex" | "claude" | "yomni" | undefined {
   if (call.executionOrigin) {
     if (call.executionOrigin === "yomni-plugin") return "yomni";
+    if (call.executionOrigin === "claude-native") return "claude";
     return call.executionOrigin === "codex-native" ? "codex" : undefined;
   }
   // Older Codex records used ordered activity and the original App Server item names.

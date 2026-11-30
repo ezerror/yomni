@@ -161,6 +161,7 @@ export interface ToolCall {
   readonly executionOrigin?:
     | "yomni-plugin"
     | "codex-native"
+    | "claude-native"
     | "external-mcp"
     | "external-client";
   /** Live output only. Completed tool messages store the authoritative result. */

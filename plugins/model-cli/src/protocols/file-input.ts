@@ -13,6 +13,7 @@ export async function fileInput(
   request: ModelRequest,
   ports: RuntimePorts,
   binding?: ThreadBinding,
+  stageRequest = request,
 ) {
   const index = binding
     ? request.messages.findIndex(
@@ -31,7 +32,7 @@ export async function fileInput(
     attachments.map(async (file) => {
       const value = await ports.file!(file.id);
       const path = physicalPath(
-        await stageRemoteAttachment(value.path, request),
+        await stageRemoteAttachment(value.path, stageRequest),
       )!;
       return { ...value, path };
     }),
@@ -84,7 +85,7 @@ export async function harnessAttachments(
             ...request,
             messages: [{ ...message, attachments: [attachment] }],
           };
-          files.unshift(...(await fileInput(scoped, ports)));
+          files.unshift(...(await fileInput(scoped, ports, undefined, request)));
         }
       } catch (error) {
         request.signal.throwIfAborted();

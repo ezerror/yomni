@@ -10,7 +10,7 @@ import type { RuntimePorts } from "../adapter";
 import { spawnCli } from "../transport/launch";
 import type { ApiCliRoute } from "../api-harness";
 import { claudeUsage } from "./usage";
-import { claudeTools } from "./tool-events";
+import { claudeToolOrigin, claudeTools } from "./tool-events";
 import { harnessAttachments } from "./file-input";
 import { harnessTurnInput } from "./session-input";
 import {
@@ -221,6 +221,7 @@ export class ClaudeRuntime implements AgentRuntime {
                 type: "external-tool",
                 id: stream.content_block.id,
                 name: stream.content_block.name ?? "tool",
+                executionOrigin: claudeToolOrigin(stream.content_block.name),
                 status: "running",
               };
           }

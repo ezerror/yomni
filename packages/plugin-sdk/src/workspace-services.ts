@@ -19,6 +19,7 @@ import {
   type WorkspacePty,
 } from "./workspace-transport";
 import { currentYomniOperationContext } from "./yomni-binding";
+export { withYomniOperationContext as withWorkspaceOperation } from "./yomni-binding";
 
 const writing = (operation: string, args: unknown[]) => {
   if (operation === "open")

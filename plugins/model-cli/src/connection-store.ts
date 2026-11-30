@@ -81,20 +81,20 @@ export class ConnectionStore {
   saveMetadata(id: string, value: ConnectionInspection) {
     return writeJson(join(this.root, "metadata", `${id}.json`), value);
   }
-  loadBinding(id: string, sessionId: string) {
+  private bindingPath(id: string, sessionId: string, workspace?: string) {
     const key = createHash("sha256")
-      .update(JSON.stringify([this.caller(), sessionId]))
+      .update(JSON.stringify([this.caller(), sessionId, ...(workspace ? [workspace] : [])]))
       .digest("hex");
+    return join(this.root, "threads", id, `${key}.json`);
+  }
+  loadBinding(id: string, sessionId: string, workspace?: string) {
     return readJson<ThreadBinding | undefined>(
-      join(this.root, "threads", id, `${key}.json`),
+      this.bindingPath(id, sessionId, workspace),
       undefined,
     );
   }
-  saveBinding(id: string, sessionId: string, binding: ThreadBinding) {
-    const key = createHash("sha256")
-      .update(JSON.stringify([this.caller(), sessionId]))
-      .digest("hex");
-    return writeJson(join(this.root, "threads", id, `${key}.json`), binding);
+  saveBinding(id: string, sessionId: string, binding: ThreadBinding, workspace?: string) {
+    return writeJson(this.bindingPath(id, sessionId, workspace), binding);
   }
   private mutate<T>(action: () => Promise<T>): Promise<T> {
     const result = this.writes.then(action);

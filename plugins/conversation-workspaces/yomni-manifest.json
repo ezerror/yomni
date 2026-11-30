@@ -21,6 +21,14 @@
     }
   },
   "consumes": {
+    "remoteWorkspaceRead": {
+      "contract": "yomni.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "workflowQuery": {
       "contract": "yomni.conversations.workflow.query",
       "apiVersion": 1,

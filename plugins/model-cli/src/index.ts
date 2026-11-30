@@ -14,8 +14,10 @@ import { ModelCliOwner } from "./owner";
 import { apiHarnessServices } from "./api-harness";
 import { HandoffFiles } from "./protocols/handoff-files";
 import { join } from "node:path";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 
 export const activate: PluginModule["activate"] = async (host) => {
+  workspaceServices(host);
   const owner = new ModelCliOwner(host);
   host.lifetime.defer(() => owner.close());
   await HandoffFiles.cleanAbandoned(join(host.storagePath, "handoffs"));

@@ -32,6 +32,8 @@ import { connectionInput, discoveryInput, identifier, runInput } from "./schemas
 import type { ApiHarnessId } from "./api-harness";
 import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
 import { HostToolGateway } from "./protocols/host-tool-gateway";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 
 interface Operation {
   readonly context: ServiceCallContext;
@@ -551,7 +553,11 @@ export class ModelCliOwner {
         revoke: (reason) => controller.abort(reason),
       };
       const within = <T>(callback: () => T) =>
-        processScope.run(() => this.operation.run(operation, callback));
+        processScope.run(() =>
+          this.operation.run(operation, () =>
+            withWorkspaceOperation(this.host, { ...input.request, signal }, callback),
+          ),
+        );
       const start = {
         ...input.request,
         content: "",
@@ -560,7 +566,7 @@ export class ModelCliOwner {
         ...(input.executionMode ? { executionMode: input.executionMode } : {}),
       } as StartRunInput;
       const request = { ...input.request, signal } as ModelRequest;
-      if (tools)
+      if (tools && !isRemotePath(request.workspacePath))
         gateway = new HostToolGateway(request, tools.executor, tools.maxResultTokens);
       const endpoint = await gateway?.open();
       const runtime = await within(() =>

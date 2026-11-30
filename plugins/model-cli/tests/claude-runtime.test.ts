@@ -206,11 +206,12 @@ it("projects Claude thinking and live tool execution without duplicate thinking"
     { type: "thinking-delta", text: "Checking file" },
   ]);
   expect(events.filter((event) => event.type === "external-tool")).toEqual([
-    { type: "external-tool", id: "tool-1", name: "Read", status: "running" },
+    { type: "external-tool", id: "tool-1", name: "Read", executionOrigin: "claude-native", status: "running" },
     {
       type: "external-tool",
       id: "tool-1",
       name: "Read",
+      executionOrigin: "claude-native",
       input: { file_path: "a.txt" },
       status: "running",
     },

@@ -1,4 +1,5 @@
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import { spawn as spawnWorkspace } from "@yomni/plugin-sdk/workspace-process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import {
@@ -99,18 +100,21 @@ export function spawnCli(
   args: readonly string[],
   options: { cwd?: string; env?: NodeJS.ProcessEnv; replaceEnv?: boolean } = {},
 ) {
+  const scope = currentCliProcessScope();
+  scope?.signal.throwIfAborted();
   if (isRemotePath(options.cwd)) {
-    throw new Error(
-      "SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型，避免自动在服务器启动 AI CLI",
-    );
+    const child = spawnWorkspace("sh", remoteCliArgs(executable, args), {
+      cwd: options.cwd,
+      stdio: "pipe",
+    }) as ChildProcessWithoutNullStreams;
+    scope?.track(child);
+    return child;
   }
   // Every CLI child (codex/claude/acp) inherits the configured outbound proxy
   // here, so a sandboxed child that only speaks HTTP cannot silently bypass it.
   const env = options.replaceEnv
     ? { ...options.env }
     : { ...process.env, ...options.env };
-  const scope = currentCliProcessScope();
-  scope?.signal.throwIfAborted();
   const launch = resolveLaunch(executable, env);
   const child = spawn(launch.executable, [...launch.args, ...args], {
     shell: false,
@@ -123,4 +127,14 @@ export function spawnCli(
   scope?.track(child);
   child.stderr.resume();
   return child;
+}
+
+export function remoteCliArgs(executable: string, args: readonly string[]) {
+  return [
+    "-c",
+    'export PATH="$HOME/.local/bin:$PATH"; exec "$@"',
+    "yomni-cli",
+    executable,
+    ...args,
+  ];
 }

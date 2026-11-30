@@ -171,6 +171,7 @@ export function claudeTools(message: Record<string, any>): ToolEvent[] {
           type: "external-tool",
           id: block.id,
           name: block.name,
+          executionOrigin: claudeToolOrigin(block.name),
           input: block.input,
           status: "running",
         },
@@ -190,4 +191,10 @@ export function claudeTools(message: Record<string, any>): ToolEvent[] {
       ];
     return [];
   });
+}
+
+export function claudeToolOrigin(name: unknown) {
+  return typeof name === "string" && name.startsWith("mcp__")
+    ? "external-mcp"
+    : "claude-native";
 }

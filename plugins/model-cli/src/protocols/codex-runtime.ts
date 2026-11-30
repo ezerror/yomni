@@ -1,5 +1,5 @@
 import { stageRemoteAttachment } from "./local-attachments";
-import { physicalPath } from "@yomni/plugin-sdk/workspace-path";
+import { isRemotePath, physicalPath } from "@yomni/plugin-sdk/workspace-path";
 import { externalToolCallIdentity } from "@yomni/contracts";
 import type {
   AgentEvent,
@@ -156,7 +156,7 @@ export class CodexRuntime implements AgentRuntime {
       });
       const imageBlocks = await Promise.all([
         ...images.map((image) =>
-          image.path
+          image.path && !(isRemotePath(request.workspacePath) && image.data)
             ? localImage(image.path)
             : {
                 type: "image",

@@ -22,6 +22,8 @@ import { createAdapters } from "./adapters/registry";
 import type { ApiCliRoute, ApiHarnessId } from "./api-harness";
 import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
 import { isDeepStrictEqual } from "node:util";
+import { prepareRemoteCli } from "./transport/remote-cli";
+import { currentCliProcessScope } from "./transport/process-scope";
 
 export class ConnectionService {
   approvalMode: () => import("@yomni/contracts").ApprovalMode = () => "ask";
@@ -182,14 +184,26 @@ export class ConnectionService {
     input: StartRunInput,
     hostTools?: RuntimePorts["hostTools"],
   ): Promise<AgentRuntime> {
-    if (isRemotePath(input.workspacePath))
-      throw new Error("SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型");
     const connection = await this.store.get(id);
     if (
       !connection.enabled ||
       !connection.models.includes(input.selection.model)
     )
       throw new Error("CLI model is disabled");
+    if (isRemotePath(input.workspacePath)) {
+      if (connection.adapterId !== "codex" && connection.adapterId !== "claude")
+        throw new Error("SSH_CLI_UNSUPPORTED");
+      const executable = await prepareRemoteCli(
+        connection.adapterId,
+        input.workspacePath,
+        currentCliProcessScope()?.signal,
+      );
+      return this.boundRuntime(
+        id,
+        { ...connection, executable, authentication: "cli" },
+        input,
+      );
+    }
     return this.boundRuntime(id, connection, input, undefined, hostTools);
   }
   async harnessExecutable(adapter: ApiHarnessId): Promise<string | undefined> {
@@ -278,6 +292,8 @@ export class ConnectionService {
     apiRoute?: ApiCliRoute,
     hostTools?: RuntimePorts["hostTools"],
   ): AgentRuntime {
+    const workspace = input.workspacePath;
+    const remoteWorkspace = isRemotePath(workspace) ? workspace : undefined;
     const runtime = this.adapter(connection.adapterId).runtime(
       connection,
       input,
@@ -288,19 +304,20 @@ export class ConnectionService {
         ...(this.file ? { file: this.file } : {}),
         ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),
         ...(this.inspectImage ? { inspectImage: this.inspectImage } : {}),
-        load: (session) => this.store.loadBinding(id, session),
+        load: (session) => this.store.loadBinding(id, session, remoteWorkspace),
         save: (session, binding) =>
-          this.store.saveBinding(id, session, binding),
+          this.store.saveBinding(id, session, binding, remoteWorkspace),
         approve: (params, context, call) => this.approve(params, context, call),
         approvalMode: () => this.approvalMode(),
       },
     );
     return {
       async *run(request) {
-        if (isRemotePath(request.workspacePath))
-          throw new Error(
-            "SSH 项目请使用 API 模型与远程工具；暂不支持 CLI 模型",
-          );
+        if (
+          (remoteWorkspace || isRemotePath(request.workspacePath)) &&
+          request.workspacePath !== workspace
+        )
+          throw new Error("SSH_CLI_WORKSPACE_UNAVAILABLE");
         try {
           yield* runtime.run(request);
         } finally {

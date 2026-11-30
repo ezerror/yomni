@@ -94,6 +94,11 @@ export class CodexAdapter implements ConnectionAdapter {
       const rpc = new CodexRpc(connection.executable, home, cwd, route, hostTools);
       try {
         await rpc.initialize();
+        if (isRemotePath(cwd)) {
+          const account = await rpc.request("account/read", { refreshToken: false });
+          if (!account.account && account.requiresOpenaiAuth)
+            throw new Error("SSH_CODEX_LOGIN_REQUIRED");
+        }
         return rpc;
       } catch (error) {
         rpc.close();
@@ -107,17 +112,16 @@ export class CodexAdapter implements ConnectionAdapter {
     route?: ApiCliRoute,
     hostTools?: RuntimePorts["hostTools"],
   ) {
+    if (isRemotePath(cwd)) return this.transport(connection, undefined, cwd);
     if (route) return this.transport(connection, route.home, cwd, route, hostTools);
     const home =
-      !isRemotePath(cwd) && connection.authentication === "isolated-cli"
+      connection.authentication === "isolated-cli"
         ? join(this.root, "cli-homes", connection.id)
         : undefined;
     if (home) await mkdir(home, { recursive: true });
     if (hostTools)
       return this.transport(connection, home, undefined, undefined, hostTools);
-    return isRemotePath(cwd)
-      ? this.transport(connection, home, cwd)
-      : this.transport(connection, home);
+    return this.transport(connection, home);
   }
   fastModels(executable: string): Promise<readonly string[]> {
     const previous = this.fastCatalog;

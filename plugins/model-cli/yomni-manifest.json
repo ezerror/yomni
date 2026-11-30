@@ -58,6 +58,22 @@
     }
   },
   "consumes": {
+    "remoteWorkspaceProcess": {
+      "contract": "yomni.workspaces.remote-process",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceWrite": {
+      "contract": "yomni.workspaces.remote-write",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "selection": {
       "contract": "yomni.models.selection",
       "apiVersion": 1,

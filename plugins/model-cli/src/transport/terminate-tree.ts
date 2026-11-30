@@ -1,10 +1,11 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
+import { isRemoteProcess } from "@yomni/plugin-sdk/workspace-process";
 
 /** Stop the CLI and its helpers when the user cancels or the app closes. */
 export function terminateTree(child: ChildProcess) {
   if (child.exitCode !== null && child.exitCode !== undefined) return;
-  if (!child.pid) {
+  if (isRemoteProcess(child) || !child.pid) {
     child.kill();
     return;
   }

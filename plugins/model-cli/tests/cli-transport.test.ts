@@ -5,6 +5,9 @@ import { expect, it, vi } from "vitest";
 import { CodexRpc } from "../src/adapters/codex-rpc";
 import { StdioRpc } from "../src/transport/stdio-rpc";
 import { workspaceUri } from "@yomni/plugin-sdk/workspace-path";
+import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
+import { EventEmitter } from "node:events";
+import type { ChildProcess } from "node:child_process";
 import { spawnCli, resolveLaunch } from "../src/transport/launch";
 import { discoverClis, withCliVersion } from "../src/discovery";
 
@@ -151,8 +154,29 @@ it("finds a CLI installed under a Windows fnm Node version", async () => {
   }
 });
 
-it("does not launch an AI CLI on an SSH workspace", () => {
+it("does not fall back to a local CLI when the SSH workspace transport is missing", () => {
   expect(() =>
     spawnCli("codex", [], { cwd: workspaceUri("test", "/project") }),
-  ).toThrow("API 模型");
+  ).toThrow("Enable an SSH workspace provider");
+});
+
+it("keeps native CLI stdio in the bound remote directory without sending the desktop environment", () => {
+  const child = new EventEmitter() as ChildProcess;
+  const spawn = vi.fn(() => child);
+  const remove = installRemoteWorkspaceTransport({
+    spawn,
+    file: vi.fn(),
+    pty: vi.fn(),
+  });
+  const cwd = workspaceUri("fixture", "/project with spaces");
+  try {
+    expect(spawnCli("codex", ["app-server"], { cwd, env: { OPENAI_API_KEY: "desktop-only" } })).toBe(child);
+    expect(spawn).toHaveBeenCalledWith(
+      "sh",
+      ["-c", expect.any(String), "yomni-cli", "codex", "app-server"],
+      { cwd, stdio: "pipe" },
+    );
+  } finally {
+    remove();
+  }
 });

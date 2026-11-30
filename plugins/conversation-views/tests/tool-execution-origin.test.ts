@@ -16,6 +16,9 @@ it("distinguishes a Codex command and a Yomni tool as soon as each starts", () =
       false,
     ),
   ).toBe("codex");
+  expect(
+    toolExecutionOrigin(call("cli.Bash", { executionOrigin: "claude-native" }), false),
+  ).toBe("claude");
   expect(toolExecutionOrigin(call("filesystem_create"), true)).toBe("yomni");
 });
 
