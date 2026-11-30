@@ -57,3 +57,29 @@ it("opens Windows drive links written as URL pathnames", () => {
     path: "//server/share/app.ts",
   });
 });
+
+it("decodes file name escapes separately from the line suffix", () => {
+  const filename = "Todo #qa 例子?.txt";
+  const path = "/home/qa/" + encodeURIComponent(filename);
+  for (const href of [`${path}#L3C2`, `file://${path}#L3C2`]) {
+    expect(parseFileReference(href)).toEqual({
+      path: "/home/qa/" + filename,
+      line: 3,
+      column: 2,
+    });
+  }
+  expect(parseFileReference("notes%23L9.txt")).toEqual({
+    path: "./notes#L9.txt",
+  });
+  expect(parseFileReference("file:///home/qa/percent%2523.txt:2")).toEqual({
+    path: "/home/qa/percent%23.txt",
+    line: 2,
+  });
+  expect(parseFileReference("D:/work/Todo%20%23qa.txt:7")).toEqual({
+    path: "D:/work/Todo #qa.txt",
+    line: 7,
+  });
+  expect(parseFileReference("notes.txt#unknown")).toBeUndefined();
+  expect(parseFileReference("notes%00.txt:3")).toBeUndefined();
+  expect(parseFileReference("https%3A%2F%2Fexample.com/notes.txt")).toBeUndefined();
+});

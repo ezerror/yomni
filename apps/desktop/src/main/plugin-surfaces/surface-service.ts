@@ -1033,13 +1033,16 @@ export class SurfaceService {
       });
       return;
     }
-    const view = await this.requestUi({
-      id,
-      ...(!context.sessionId && projectId ? { projectId } : {}),
-      ...(resource ? { resource } : {}),
-      sessionId: context.sessionId,
-      locale: this.plugins.commandLocale(context) ?? app.getLocale(),
-    });
+    const view = await this.requestUi(
+      {
+        id,
+        ...(!context.sessionId && projectId ? { projectId } : {}),
+        ...(resource ? { resource } : {}),
+        sessionId: context.sessionId,
+        locale: this.plugins.commandLocale(context) ?? app.getLocale(),
+      },
+      context.signal,
+    );
     context.signal.throwIfAborted();
     parent.webContents.send("surfaces:open-panel", {
       id,
@@ -1259,6 +1262,7 @@ export class SurfaceService {
   private async dataScope(input: {
     projectId?: string | null | undefined;
     sessionId?: string | undefined;
+    signal?: AbortSignal;
   }) {
     const scope = {
       ...(input.projectId && input.projectId !== "independent"
@@ -1267,7 +1271,10 @@ export class SurfaceService {
       ...(input.sessionId ? { sessionId: input.sessionId } : {}),
     };
     if (this.scopeResolver && (scope.projectId || scope.sessionId))
-      return this.scopeResolver.context(scope);
+      return this.scopeResolver.context(
+        scope,
+        input.signal ? { signal: input.signal } : undefined,
+      );
     return {
       ...scope,
       source: "session" as const,

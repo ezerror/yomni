@@ -10,6 +10,7 @@ import { ModelConversationClient } from "@yomni/plugin-sdk/model-profiles";
 import { ComposerInputsClient } from "@yomni/plugin-sdk/composer";
 import { configurationLifecycleSource } from "./platform/configuration-lifecycle-source";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
+import { AsyncResource } from "node:async_hooks";
 import { commandsSource } from "./platform/commands-source";
 import { ComposerClient } from "@yomni/plugin-sdk/composer-drafts";
 import {
@@ -658,12 +659,20 @@ app.whenReady().then(async () => {
     query: nativeHandle(DESKTOP_COMPOSER_OWNER, "inputsQuery"),
     operations: nativeHandle(DESKTOP_COMPOSER_OWNER, "inputsOperations"),
   });
+  // Panel admission resolves the host's current workspace binding, which can
+  // require SSH metadata. Keep that lookup out of the initiating command's
+  // permission budget while leaving panel commands in their own context.
+  const uiWorkspaceBindings = {
+    context: AsyncResource.bind(
+      workspaceBindings.context.bind(workspaceBindings),
+    ),
+  };
   const requestUi = registerPluginUiIpc(
     plugins,
     tools,
     () => webPages,
     sandboxDocuments,
-    workspaceBindings,
+    uiWorkspaceBindings,
     (contents) => applicationWindows!.signal(contents),
     () => surfaces,
   );
@@ -671,7 +680,7 @@ app.whenReady().then(async () => {
     plugins,
     conversations,
     requestUi,
-    workspaceBindings,
+    uiWorkspaceBindings,
     attachments,
     new ComposerClient(nativeHandle(DESKTOP_COMPOSER_OWNER, "drafts")),
     modelChoices,
