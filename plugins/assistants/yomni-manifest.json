@@ -5,6 +5,9 @@
     "yomni.app-assistants.write",
     "yomni.runs.delegate",
     "yomni.runs.observe",
+    "yomni.runs.execute",
+    "yomni.runs.read",
+    "yomni.runs.interact",
     "yomni.storage.read",
     "yomni.storage.write",
     "yomni.process.spawn",
@@ -1123,6 +1126,20 @@
       ]
     },
     "consumes": {
+      "access": [
+        {
+          "id": "yomni.runs.execute",
+          "reason": "Run messages addressed to companions in a group chat"
+        },
+        {
+          "id": "yomni.runs.read",
+          "reason": "Show group replies and progress from the originating run"
+        },
+        {
+          "id": "yomni.runs.interact",
+          "reason": "Relay group approvals, responses, and stop requests to the originating run"
+        }
+      ],
       "slots": [
         {
           "id": "yomni.app-assistants.workspace-mode",
@@ -1233,6 +1250,20 @@
       "optional": true,
       "bindingMode": "dynamic"
     },
+    "groupRuns": {
+      "contract": "yomni.conversations.runs",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "groupInteractions": {
+      "contract": "yomni.conversations.interactions",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "toolsCatalog": {
       "contract": "yomni.agent-tools.catalog",
       "apiVersion": 1,
@@ -1266,6 +1297,9 @@
     "yomni.models.generate",
     "yomni.runs.delegate",
     "yomni.runs.observe",
+    "yomni.runs.execute",
+    "yomni.runs.read",
+    "yomni.runs.interact",
     "yomni.executors.read"
   ]
 }

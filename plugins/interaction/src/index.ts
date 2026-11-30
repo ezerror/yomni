@@ -99,7 +99,6 @@ const activateContributions: PluginModule["activate"] = async (host) => {
             async call(input, context) {
               const value = input as { sessionId?: unknown; runId?: unknown };
               if (
-                !context.projectId ||
                 !context.sessionId ||
                 value?.sessionId !== context.sessionId ||
                 typeof value.runId !== "string"
@@ -122,7 +121,6 @@ const activateContributions: PluginModule["activate"] = async (host) => {
                 value?: unknown;
               };
               if (
-                !context.projectId ||
                 !context.sessionId ||
                 value?.sessionId !== context.sessionId ||
                 typeof value.runId !== "string" ||

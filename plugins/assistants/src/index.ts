@@ -11,9 +11,11 @@ import { completeMemoryModel } from "./memory-model";
 import { createAssistantPorts } from "./ports";
 import { assistantContributions } from "./provider";
 import { assistantUi } from "./ui";
+import { createGroupChatPorts } from "./group-chat-ports";
+import { GroupChatService } from "./group-chat-service";
 
 type DomainPluginContext = PluginContext;
-let active: AssistantService | undefined;
+let active: { service: AssistantService; rooms: GroupChatService } | undefined;
 const activateContributions: PluginModule<DomainPluginContext>["activate"] =
   async (host) => {
     if (!host.storagePath || !host.resourcePath)
@@ -45,22 +47,38 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           signal,
         ),
     });
-    service = new AssistantService(
-      directory,
-      createAssistantPorts(host),
-      memory,
+    const ports = createAssistantPorts(host);
+    service = new AssistantService(directory, ports, memory);
+    const group = createGroupChatPorts(host, ports, () =>
+      service.list().map(({ id, name, avatar }) => ({
+        id,
+        name,
+        ...(avatar ? { avatar } : {}),
+      })),
     );
-    active = service;
+    const rooms = new GroupChatService(directory, group.ports, host.signal);
+    active = { service, rooms };
     try {
       await service.initialize();
+      await rooms.initialize();
       const stop = service.onChanged(() => host.invalidateUi?.());
       host.lifetime.defer(stop);
+      host.lifetime.defer(rooms.onChanged(() => host.invalidateUi?.()));
       host.lifetime.finalize(() => service.dispose());
+      host.lifetime.finalize(() => rooms.dispose());
       return await assistantContributions(
         host,
         () => service,
         {
           conversation: (id) => service.conversation(id),
+          async groupContext(conversation) {
+            if (!conversation.hidden || conversation.projectId)
+              return undefined;
+            const id = group.forWorkspace(conversation.workspaceBinding?.path);
+            return id && (await rooms.list()).some((item) => item.id === id)
+              ? `group:${id}`
+              : undefined;
+          },
           resolve: async (reference, context) => {
             const projectId = context.projectId;
             return (await host.services!.executors!.call(
@@ -74,10 +92,13 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             )) as import("@yomni/contracts").ConversationExecutorResolutionResult;
           },
         },
-        assistantUi(host, () => service),
+        assistantUi(host, () => service, {
+          rooms,
+          workspaceSession: group.workspaceSession,
+        }),
       );
     } catch (error) {
-      await service.dispose();
+      await Promise.allSettled([rooms.dispose(), service.dispose()]);
       active = undefined;
       throw error;
     }
@@ -87,7 +108,8 @@ export const deactivate: NonNullable<
 > = async () => {
   const previous = active;
   active = undefined;
-  await previous?.dispose();
+  if (previous)
+    await Promise.all([previous.rooms.dispose(), previous.service.dispose()]);
 };
 
 export const activate: typeof activateContributions = async (host) =>

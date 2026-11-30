@@ -216,7 +216,10 @@ export class Questions {
   private pending = new Map<string, Pending>();
   private finished = new Map<string, { question: Question; answer: Answer }>();
   constructor(private host: PluginContext) {}
-  private key(callId: string, context: ToolContext) {
+  private key(
+    callId: string,
+    context: { projectId?: string | undefined; sessionId: string },
+  ) {
     return JSON.stringify([context.projectId, context.sessionId, callId]);
   }
   snapshot(
@@ -306,7 +309,7 @@ export class Questions {
   }
   /** A declared service exposes each outstanding question using the original run scope. */
   relayList(
-    projectId: string,
+    projectId: string | undefined,
     sessionId: string,
     runId: string,
   ): import("@yomni/contracts").ConversationRunInteraction[] {
@@ -339,7 +342,7 @@ export class Questions {
       );
   }
   relayRespond(
-    projectId: string,
+    projectId: string | undefined,
     sessionId: string,
     runId: string,
     id: string,
@@ -349,7 +352,7 @@ export class Questions {
     signal.throwIfAborted();
     const [callId, questionId] = JSON.parse(id) as [string, string];
     const item = this.pending.get(
-      this.key(callId, { projectId, sessionId, runId, signal }),
+      this.key(callId, { projectId, sessionId }),
     );
     if (!item || item.context.runId !== runId || item.context.signal.aborted)
       throw new Error("Question is no longer pending in this run");

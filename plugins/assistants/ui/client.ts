@@ -14,6 +14,13 @@ import type {
 } from "../shared/types";
 import { ASSISTANT_MEMORY_READ_OPERATIONS } from "../shared/types";
 import { executeAssistantOperation } from "./operation-client";
+import type {
+  GroupChat,
+  GroupConfigure,
+  GroupInteractionInput,
+  GroupSend,
+  GroupSummary,
+} from "../shared/group-chat";
 let current:
   | {
       api: PluginWorkspaceModeProps<unknown>["api"];
@@ -65,6 +72,19 @@ const assistants: AssistantsApi = {
 };
 export const client = {
   assistants,
+  groups: {
+    list: () => call<readonly GroupSummary[]>("groupList"),
+    get: (id: string) => call<GroupChat>("groupGet", { id }),
+    create: (input: GroupConfigure) => call<GroupChat>("groupCreate", input),
+    update: (id: string, input: GroupConfigure) =>
+      call<GroupChat>("groupUpdate", { id, ...input }),
+    remove: (id: string) => call<void>("groupRemove", { id }),
+    send: (input: GroupSend) => call<GroupChat>("groupSend", input),
+    respond: (input: GroupInteractionInput) =>
+      call<void>("groupRespond", input),
+    stop: (id: string) => call<void>("groupStop", { id }),
+    workspace: (id: string) => call<string>("groupWorkspace", { id }),
+  },
   conversations: {
     ownership: (id: SessionId) =>
       result<AssistantConversationIdentity | null>("conversationOwnership", {

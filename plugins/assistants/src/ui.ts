@@ -10,6 +10,9 @@ import type {
 import type { AssistantService } from "./assistant-service";
 import { z } from "zod";
 import { AssistantUiOperations } from "./ui-operation-jobs";
+import type { GroupChatService } from "./group-chat-service";
+import { assistantModelSelection } from "./provider";
+import { GROUP_MAX_MEMBERS, GROUP_MIN_MEMBERS } from "../shared/group-chat";
 
 type DomainPluginContext = PluginContext;
 const request = z
@@ -17,6 +20,18 @@ const request = z
   .strict();
 const selected = z.object({ id: z.string().uuid() }).passthrough();
 const operationTarget = z.object({ id: z.string().uuid() }).strict();
+const groupMembers = z.array(z.string().uuid()).max(GROUP_MAX_MEMBERS);
+const groupConfigure = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    memberIds: groupMembers.min(GROUP_MIN_MEMBERS),
+  })
+  .strict();
+const groupSend = operationTarget.extend({
+  content: z.string().trim().min(1).max(8_000),
+  memberIds: groupMembers.optional(),
+  selection: assistantModelSelection,
+});
 const backgroundMethods = new Set([
   "memoryManage",
   "memorySave",
@@ -26,6 +41,10 @@ const backgroundMethods = new Set([
 export function assistantUi(
   host: DomainPluginContext,
   service: () => AssistantService,
+  group?: {
+    rooms: GroupChatService;
+    workspaceSession(room: { id: string; name: string }): Promise<string>;
+  },
 ) {
   const operations = new AssistantUiOperations(host, service());
   return async (
@@ -36,6 +55,44 @@ export function assistantUi(
     const value = request.parse(raw);
     const signal = AbortSignal.any([host.signal, execution.context.signal]);
     signal.throwIfAborted();
+    if (group) {
+      const { rooms, workspaceSession } = group;
+      switch (value.operation) {
+        case "groupList":
+          return rooms.list();
+        case "groupGet":
+          return rooms.get(operationTarget.parse(value.input).id);
+        case "groupCreate":
+          return rooms.create(groupConfigure.parse(value.input));
+        case "groupUpdate": {
+          const { id, ...input } = groupConfigure
+            .extend({ id: operationTarget.shape.id })
+            .parse(value.input);
+          return rooms.update(id, input);
+        }
+        case "groupRemove":
+          return rooms.remove(operationTarget.parse(value.input).id);
+        case "groupSend": {
+          const { memberIds, ...input } = groupSend.parse(value.input);
+          return rooms.send({ ...input, ...(memberIds ? { memberIds } : {}) });
+        }
+        case "groupRespond":
+          return rooms.respond(
+            operationTarget
+              .extend({
+                interactionId: z.string().min(1),
+                value: z.union([z.boolean(), z.string(), z.null()]),
+              })
+              .parse(value.input),
+          );
+        case "groupStop":
+          return rooms.stop(operationTarget.parse(value.input).id);
+        case "groupWorkspace": {
+          const room = await rooms.get(operationTarget.parse(value.input).id);
+          return workspaceSession(room);
+        }
+      }
+    }
     const scope = { signal };
     const context = {
       caller: host.pluginId,

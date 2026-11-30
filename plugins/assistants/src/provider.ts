@@ -45,7 +45,7 @@ const DELEGATION_TOOL = "assistant_agents";
 const id = z.string().min(1);
 const target = z.object({ id }).strict();
 const reference = z.object({ source: id, id }).strict();
-const model = z
+export const assistantModelSelection = z
   .object({
     profileId: id,
     model: z.string().min(1),
@@ -70,7 +70,7 @@ const input = z
     avatar: z.string().min(1).optional(),
     prompt: z.string(),
     memoryEnabled: z.boolean().optional(),
-    selection: model.nullable().optional(),
+    selection: assistantModelSelection.nullable().optional(),
     tools: z.union([z.literal("inherit"), z.array(id)]).optional(),
     childAgents: z.array(reference).optional(),
   })
@@ -112,6 +112,7 @@ export interface AssistantSourcePorts {
     definition: ConversationExecutorDefinition;
   }>;
   conversation(sessionId: SessionId): Promise<Conversation | null | undefined>;
+  groupContext?(conversation: Conversation): Promise<string | undefined>;
 }
 
 const permissions = manifest.declarations.provides
@@ -505,9 +506,11 @@ export async function assistantContributions(
               throw new Error(
                 "The conversation is unavailable. Refresh and try again.",
               );
-            return conversation.assistant
-              ? { contextKey: conversation.assistant.id }
-              : null;
+            const contextKey =
+              conversation.assistant?.id ??
+              (await ports.groupContext?.(conversation));
+            execution.context.signal.throwIfAborted();
+            return contextKey ? { contextKey } : null;
           }
           throw new Error("Choose an available assistant action");
         },

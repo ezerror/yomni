@@ -39,11 +39,15 @@ import { i18n } from "./i18n";
 import { onOperationError, reportOperationError } from "./operation-errors";
 import { useAssistantControls } from "./AssistantControls";
 import { useAssistants } from "./useAssistants";
+import { GroupChatPanel, GroupChatSidebar } from "./GroupChat";
+import { useGroupChats } from "./useGroupChats";
 import "./assistant-i18n";
 import assistantCss from "./assistants.css";
 import controlsCss from "./assistant-controls.css";
 import memoryCss from "./assistant-memory.css";
 import modeCss from "./mode.css";
+import groupCss from "./group-chat.css";
+import markdownCss from "@yomni/ui/markdown.css";
 import { AssistantAvatar } from "@yomni/ui";
 
 export default function AssistantMode(
@@ -55,7 +59,14 @@ export default function AssistantMode(
   }, [props.snapshot.locale]);
   return (
     <>
-      <style>{assistantCss + controlsCss + memoryCss + modeCss}</style>
+      <style>
+        {assistantCss +
+          controlsCss +
+          memoryCss +
+          modeCss +
+          markdownCss +
+          groupCss}
+      </style>
       <I18nextProvider i18n={i18n}>
         <AssistantWorkspace {...props} />
       </I18nextProvider>
@@ -72,6 +83,9 @@ function AssistantWorkspace({
 }: PluginWorkspaceModeProps<React.ReactNode>) {
   const { t } = useTranslation("assistants");
   const assistants = useAssistants();
+  const [groupView, setGroupView] = React.useState<string>();
+  const [groupWorkspace, setGroupWorkspace] = React.useState<string>();
+  const group = useGroupChats(api, groupView);
   const selectionKey = `yomni.app-assistants:selected:${snapshot.accountKey}`;
   const [selected, setSelected] = React.useState(
     () => localStorage.getItem(selectionKey) ?? "",
@@ -138,11 +152,15 @@ function AssistantWorkspace({
     }
   }, [active?.id, selectionKey]);
   React.useEffect(() => {
-    if (
-      snapshot.navigation?.contextKey &&
-      navigation.current.acceptsRoute(snapshot.navigation.id)
-    )
-      setSelected(snapshot.navigation.contextKey);
+    const route = snapshot.navigation;
+    if (!route?.contextKey || !navigation.current.acceptsRoute(route.id))
+      return;
+    if (route.contextKey.startsWith("group:"))
+      setGroupView(route.contextKey.slice("group:".length));
+    else {
+      setGroupView(undefined);
+      setSelected(route.contextKey);
+    }
   }, [snapshot.navigation?.id, snapshot.navigation?.contextKey]);
 
   const openAssistant = React.useCallback(
@@ -155,6 +173,8 @@ function AssistantWorkspace({
         !fresh && !ensureSession && draftAssistants.current.has(id);
       const attempt = navigation.current.begin(undefined, id);
       bootstrapStarted.current = true;
+      setGroupView(undefined);
+      setGroupWorkspace(undefined);
       setDraftRequest(undefined);
       setSelected(id);
       setOpening(true);
@@ -284,6 +304,7 @@ function AssistantWorkspace({
   React.useEffect(() => {
     if (
       !bootstrapStarted.current &&
+      groupView === undefined &&
       initialOwnership.current &&
       inspectedLocation === locationKey &&
       !assistants.loading &&
@@ -292,6 +313,7 @@ function AssistantWorkspace({
       void openAssistant(active.id);
   }, [
     active?.id,
+    groupView,
     assistants.loading,
     inspectedLocation,
     locationKey,
@@ -300,6 +322,7 @@ function AssistantWorkspace({
   React.useEffect(() => {
     if (
       !assistants.loading &&
+      groupView === undefined &&
       selected &&
       active?.id !== selected &&
       active &&
@@ -310,6 +333,7 @@ function AssistantWorkspace({
       void openAssistant(active.id);
   }, [
     active?.id,
+    groupView,
     selected,
     assistants.loading,
     locationKey,
@@ -333,6 +357,8 @@ function AssistantWorkspace({
     unownedConversation && !navigation.current.opening ? undefined : active;
   const openHistory = React.useCallback(
     async (id: string) => {
+      setGroupView(undefined);
+      setGroupWorkspace(undefined);
       const attempt = navigation.current.begin(
         {
           projectId: snapshot.projectId,
@@ -379,7 +405,12 @@ function AssistantWorkspace({
     if (activeId.current) await openAssistant(activeId.current, true);
   }, [openAssistant, controls.closeProfile]);
   React.useEffect(() => {
-    if (contextAssistant)
+    if (groupView !== undefined)
+      api.setContext({
+        key: `group:${groupView}`,
+        newConversation: () => setGroupView(""),
+      });
+    else if (contextAssistant)
       api.setContext({
         key: contextAssistant.id,
         executor: contextAssistant.executor,
@@ -395,6 +426,7 @@ function AssistantWorkspace({
     else if (unownedConversation || !assistants.loading) api.setContext(null);
   }, [
     api,
+    groupView,
     contextAssistant?.id,
     contextAssistant?.executor,
     contextAssistant?.selection,
@@ -543,94 +575,184 @@ function AssistantWorkspace({
     draftKey,
   ]);
   const home = snapshot.view === "conversation";
+  const showGroup = home && groupView !== undefined;
+  const selectGroup = (id: string) => {
+    controls.closeProfile();
+    setOverviewOpen(false);
+    setWorkspaceFailed(false);
+    setGroupWorkspace(undefined);
+    setGroupView(id);
+  };
+  const closeGroup = () => {
+    setGroupView(undefined);
+    setGroupWorkspace(undefined);
+    if (active) void openAssistant(active.id);
+  };
+  const openGroupWorkspace = async (id: string) => {
+    try {
+      setWorkspaceFailed(false);
+      const session = await client.groups.workspace(id);
+      if (snapshot.sessionId !== session) await api.openConversation(session);
+      setGroupWorkspace(session);
+    } catch (cause) {
+      if (!api.signal.aborted) {
+        setWorkspaceFailed(true);
+        reportOperationError(cause);
+      }
+    }
+  };
+  React.useEffect(() => {
+    if (!groupWorkspace || snapshot.sessionId !== groupWorkspace) return;
+    setGroupWorkspace(undefined);
+    void api.openFile(".").catch((cause) => {
+      if (!api.signal.aborted) {
+        setWorkspaceFailed(true);
+        reportOperationError(cause);
+      }
+    });
+  }, [api, groupWorkspace, snapshot.sessionId]);
   // Each mode-owned region keeps its translations inside the shared shell.
   const ownContent = (content: React.ReactNode) => (
     <I18nextProvider i18n={i18n}>{content}</I18nextProvider>
   );
   return renderLayout({
     sidebar: ownContent(
-      <AssistantList
-        items={assistants.items.map((item) => ({
-          id: item.id,
-          name: item.name,
-          avatar: (
-            <AssistantAvatar
-              identity={item.id}
-              avatar={item.avatar}
-              size={24}
+      <>
+        <AssistantList
+          items={assistants.items.map((item) => ({
+            id: item.id,
+            name: item.name,
+            avatar: (
+              <AssistantAvatar
+                identity={item.id}
+                avatar={item.avatar}
+                size={24}
+              />
+            ),
+          }))}
+          activeId={showGroup ? undefined : active?.id}
+          onSelect={(id) => {
+            controls.closeProfile();
+            void openAssistant(id);
+          }}
+          onCreate={controls.openCreate}
+          onNewConversation={(id) => {
+            manage(id, "active");
+            controls.closeProfile();
+            if (active?.id === id) void openAssistant(id, true);
+            else {
+              setSelected(id);
+              void openAssistant(id, true);
+            }
+          }}
+          storageKey={`yomni.assistants.collapsed:${snapshot.accountKey}`}
+          reveal={management}
+          itemMenu={assistantMenu}
+          renderConversations={(id) => (
+            <AssistantConversations
+              id={id}
+              scopeKey={`assistant:${snapshot.accountKey}:${id}`}
+              activeId={snapshot.sessionId}
+              request={management?.id === id ? management : undefined}
+              renderList={renderConversationList}
+              onSelect={(sessionId) => {
+                controls.closeProfile();
+                void openHistory(sessionId);
+              }}
+              onUpdated={(sessionId, patch) => {
+                if (patch.archived && snapshot.sessionId === sessionId)
+                  void openAssistant(id, true);
+              }}
+              onRemoved={(sessionId) => {
+                if (snapshot.sessionId === sessionId) {
+                  manage(id, "active");
+                  void openAssistant(id, true);
+                }
+              }}
             />
-          ),
-        }))}
-        activeId={active?.id}
-        onSelect={(id) => {
-          controls.closeProfile();
-          void openAssistant(id);
-        }}
-        onCreate={controls.openCreate}
-        onNewConversation={(id) => {
-          manage(id, "active");
-          controls.closeProfile();
-          if (active?.id === id) void openAssistant(id, true);
-          else {
-            setSelected(id);
-            void openAssistant(id, true);
-          }
-        }}
-        storageKey={`yomni.assistants.collapsed:${snapshot.accountKey}`}
-        reveal={management}
-        itemMenu={assistantMenu}
-        renderConversations={(id) => (
-          <AssistantConversations
-            id={id}
-            scopeKey={`assistant:${snapshot.accountKey}:${id}`}
-            activeId={snapshot.sessionId}
-            request={management?.id === id ? management : undefined}
-            renderList={renderConversationList}
-            onSelect={(sessionId) => {
-              controls.closeProfile();
-              void openHistory(sessionId);
-            }}
-            onUpdated={(sessionId, patch) => {
-              if (patch.archived && snapshot.sessionId === sessionId)
-                void openAssistant(id, true);
-            }}
-            onRemoved={(sessionId) => {
-              if (snapshot.sessionId === sessionId) {
-                manage(id, "active");
-                void openAssistant(id, true);
-              }
-            }}
-          />
-        )}
-        busy={assistants.busy || opening}
-        loading={assistants.loading}
-        error={assistants.loadError ? t("loadFailed") : undefined}
-        onRetry={() => {
-          void assistants.refresh().catch(() => {});
-        }}
-        labels={{
-          actions: t("actions"),
-          expand: t("expandChats"),
-          collapse: t("collapseChats"),
-          title: t("assistants"),
-          create: t("create"),
-          empty: t("empty"),
-          loading: t("loading"),
-          retry: t("retry"),
-          profile: t("profile"),
-          newConversation: t("newChat"),
-          conversations: t("history"),
-          emptyConversations: t("noHistory"),
-          showMore: t("showMoreChats"),
-          showLess: t("showFewerChats"),
-        }}
-      />,
+          )}
+          busy={assistants.busy || opening}
+          loading={assistants.loading}
+          error={assistants.loadError ? t("loadFailed") : undefined}
+          onRetry={() => {
+            void assistants.refresh().catch(() => {});
+          }}
+          labels={{
+            actions: t("actions"),
+            expand: t("expandChats"),
+            collapse: t("collapseChats"),
+            title: t("assistants"),
+            create: t("create"),
+            empty: t("empty"),
+            loading: t("loading"),
+            retry: t("retry"),
+            profile: t("profile"),
+            newConversation: t("newChat"),
+            conversations: t("history"),
+            emptyConversations: t("noHistory"),
+            showMore: t("showMoreChats"),
+            showLess: t("showFewerChats"),
+          }}
+        />
+        <GroupChatSidebar
+          groups={group.groups}
+          activeId={groupView ?? null}
+          onSelect={selectGroup}
+          onCreate={() => selectGroup("")}
+        />
+      </>,
     ),
     main: ownContent(
       <div className="assistant-plugin-content">
+        {showGroup &&
+          (groupView === "" || group.room ? (
+            <GroupChatPanel
+              key={groupView}
+              group={group.room ?? null}
+              members={assistants.items}
+              selection={snapshot.selection}
+              onCreate={async (input) => {
+                const created = await client.groups.create(input);
+                setGroupView(created.id);
+              }}
+              onUpdate={async (input) => {
+                await client.groups.update(groupView, input);
+              }}
+              onDelete={async () => {
+                await client.groups.remove(groupView);
+                closeGroup();
+              }}
+              onSend={async (input) => {
+                await client.groups.send({
+                  ...input,
+                  id: groupView,
+                  selection: snapshot.selection,
+                });
+              }}
+              onRespond={(input) =>
+                client.groups.respond({ ...input, id: groupView })
+              }
+              onStop={() => client.groups.stop(groupView)}
+              onOpenWorkspace={() => void openGroupWorkspace(groupView)}
+              onBack={closeGroup}
+            />
+          ) : (
+            <div className="assistant-plugin-empty" role="status">
+              {group.failed ? (
+                <DialogNotice>
+                  {t("loadFailed")}{" "}
+                  <Button variant="quiet" onClick={group.retry}>
+                    {t("retry")}
+                  </Button>
+                </DialogNotice>
+              ) : (
+                t("loading")
+              )}
+            </div>
+          ))}
         <div
           className="assistant-plugin-chat"
-          hidden={home && controls.profileOpen}
+          hidden={showGroup || (home && controls.profileOpen)}
         >
           {!active && !assistants.loading ? (
             <div className="assistant-plugin-empty">
@@ -687,7 +809,7 @@ function AssistantWorkspace({
               welcomeTitle: null,
               executor: contextAssistant?.executor,
               defaultSelection: contextAssistant?.selection,
-              hidden: home && controls.profileOpen,
+              hidden: showGroup || (home && controls.profileOpen),
               pending:
                 opening ||
                 !active ||
@@ -711,7 +833,7 @@ function AssistantWorkspace({
             <div className="assistant-plugin-overview">{controls.overview}</div>
           )}
         </div>
-        {home && controls.profile}
+        {home && !showGroup && controls.profile}
         {openFailed && (
           <DialogNotice>
             {t("openFailed")}{" "}
