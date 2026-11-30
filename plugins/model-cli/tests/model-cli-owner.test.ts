@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   copyFile,
+  mkdir,
   mkdtemp,
   readFile,
   rm,
   readdir,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -675,6 +677,31 @@ describe("native CLI owner", () => {
     f.enabled.delete("example.cli-consumer");
     await f.runtime.reconcile(f.enabled);
     await vi.waitFor(() => expect(() => process.kill(secondPid, 0)).toThrow());
+  });
+  it("starts an isolated Codex login without sharing the CLI-owned credential file", async () => {
+    const f = await fixture();
+    const connection = await f.save("login");
+    const nativeHome = join(f.root, "native-codex");
+    const nativeAuth = join(nativeHome, "auth.json");
+    const isolatedHome = join(
+      f.root,
+      "yomni.model-cli",
+      "cli-homes",
+      connection.id,
+    );
+    await mkdir(nativeHome);
+    await writeFile(nativeAuth, "{}");
+    vi.stubEnv("CODEX_HOME", nativeHome);
+    try {
+      await f.client.login(connection.id);
+      expect(f.openExternal).toHaveBeenCalledOnce();
+      expect(await readdir(isolatedHome)).toEqual([]);
+      expect((await stat(nativeAuth)).nlink).toBe(1);
+      expect(await readFile(nativeAuth, "utf8")).toBe("{}");
+      await f.client.cancelLogin(connection.id);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
   it("resumes only its own confirmed thread after closing and reopening the actual owners", async () => {
     const first = await fixture();
