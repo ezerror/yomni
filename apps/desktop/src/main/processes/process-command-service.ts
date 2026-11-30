@@ -1,4 +1,5 @@
 import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
+import { AsyncResource } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import {
   PROCESS_COMMAND_DEFINITIONS,
@@ -52,14 +53,19 @@ interface Resource {
 /** A resource ledger, not a second task scheduler or command dispatcher. */
 export class ProcessCommandService {
   private readonly resources = new Map<string, Resource>();
+  private readonly bindingValid: (context: ToolContext) => Promise<boolean>;
   constructor(
     private readonly runtime: PluginRuntime,
     private readonly accountSignal: () => AbortSignal,
     private readonly start = startProcess,
-    private readonly bindingValid: (
+    bindingValid: (
       context: ToolContext,
     ) => Promise<boolean> = async () => true,
-  ) {}
+  ) {
+    // Resolving the host's workspace binding may require an SSH metadata read.
+    // Only this verifier runs in the host's creation context.
+    this.bindingValid = AsyncResource.bind(bindingValid);
+  }
   register(): void {
     this.runtime.permissions.define(
       "yomni.process",

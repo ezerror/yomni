@@ -114,6 +114,31 @@ it("registers reserved commands and derives process permission from consumed dec
     requiredHostCapabilities(manifest)["yomni.plugin.process.commands"],
   ).toBe(1);
 });
+it("checks the workspace binding under host authority before starting a scoped process", async () => {
+  let commands: CommandRegistry;
+  const verify = vi.fn(async () => commands.currentContext() === undefined);
+  const start = vi.fn(async () => {
+    expect(commands.currentContext()?.projectId).toBe("p");
+    return { stop() {}, write() {}, resize() {} };
+  });
+  const f = await fixture(start, verify);
+  commands = f.commands;
+  await expect(
+    f.call("yomni.process.start", {
+      mode: "pipe",
+      executable: "fixture",
+      cwd: f.root,
+    }),
+  ).resolves.toMatchObject({ status: "running" });
+  expect(verify).toHaveBeenCalledWith(
+    expect.objectContaining({
+      projectId: "p",
+      sessionId: "s",
+      workspacePath: f.root,
+    }),
+  );
+  expect(start).toHaveBeenCalledOnce();
+});
 it("a directory mapping changed during startup rolls back the late process", async () => {
   let valid = true,
     resolve!: (value: any) => void;
