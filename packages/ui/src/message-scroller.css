@@ -1,4 +1,4 @@
-.yomni-message-scroller{position:relative;min-height:0;min-width:0;height:100%;isolation:isolate}
+.yomni-message-scroller{position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 28px;min-height:0;min-width:0;height:100%;isolation:isolate}
 /* Animate the viewport/thumb only, without invalidating inherited styles in the transcript. */
 @property --yomni-message-scrollbar-opacity{syntax:"<number>";inherits:false;initial-value:0}
 .yomni-message-scroller-viewport{height:100%;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;outline:none;scrollbar-gutter:stable;--yomni-message-scrollbar-opacity:0;transition:--yomni-message-scrollbar-opacity .28s ease;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--yomni-scrollbar-thumb,color-mix(in srgb,var(--yomni-ink,#242831) 16%,transparent)) calc(var(--yomni-message-scrollbar-opacity)*100%),transparent) transparent}
@@ -12,11 +12,10 @@
 .yomni-message-scroller-viewport::-webkit-scrollbar-button{display:none;width:0;height:0}
 @supports selector(::-webkit-scrollbar){.yomni-message-scroller-viewport{scrollbar-width:auto;scrollbar-color:auto}}
 .yomni-message-scroller-content{min-height:100%}
-.yomni-message-scroller-bottom{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:4;display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid var(--yomni-line);border-radius:50%;background:var(--yomni-card);color:var(--yomni-ink);cursor:pointer;box-shadow:0 2px 8px #00000024;transition:transform .15s ease-out}
-.yomni-message-scroller-bottom::before{content:"";position:absolute;inset:-4px;border-radius:50%}
-.yomni-message-scroller-bottom-arrow{width:16px;height:16px}
+.yomni-message-scroller-bottom{grid-row:2;place-self:center;display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid var(--yomni-line);border-radius:50%;background:var(--yomni-card);color:var(--yomni-ink);cursor:pointer;transition:transform .15s ease-out}
+.yomni-message-scroller-bottom-arrow{width:14px;height:14px}
 .yomni-message-scroller-bottom:hover{background:var(--yomni-hover,var(--yomni-card))}
-.yomni-message-scroller-bottom:active{transform:translateX(-50%) translateY(1px)}
+.yomni-message-scroller-bottom:active{transform:translateY(1px)}
 .yomni-message-scroller-bottom-arrow,.yomni-message-scroller-bottom-signal{grid-area:1/1;transition:opacity .14s ease-out}
 .yomni-message-scroller-bottom-signal{display:flex;align-items:center;justify-content:center;gap:1.5px;width:16px;height:16px;opacity:0;pointer-events:none}
 .yomni-message-scroller-bottom-signal>span{width:2px;height:12px;border-radius:1px;background:currentColor;transform:scaleY(.35);animation:yomni-message-scroller-signal 1s ease-in-out infinite;animation-delay:calc(var(--yomni-signal-index) * -140ms);animation-play-state:paused}

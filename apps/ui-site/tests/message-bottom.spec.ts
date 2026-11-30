@@ -10,12 +10,22 @@ test("return to bottom restores following and supports keyboard activation", asy
   const distance = () =>
     view.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
   await expect(view).toBeVisible();
+  const viewportHeight = await view.evaluate((el) => el.clientHeight);
   await expect.poll(distance).toBeLessThan(2);
   await expect(button).toHaveCount(0);
   await view.evaluate((el) => {
     el.scrollTop = 0;
   });
   await expect(button).toBeVisible();
+  const box = await button.boundingBox();
+  const readingArea = await view.boundingBox();
+  expect(box!.y).toBeGreaterThanOrEqual(readingArea!.y + readingArea!.height);
+  expect(await view.evaluate((el) => el.clientHeight)).toBe(viewportHeight);
+  await button.hover();
+  const tooltip = page.getByRole("tooltip").filter({ hasText: /回到最新|Jump to latest/ });
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toBeHidden();
   await page.screenshot({ path: "test-results/message-bottom.png" });
   await view.evaluate((el) => {
     const p = document.createElement("p");

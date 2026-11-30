@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type Ref } from "react";
 import { cx, useUi } from "./provider.js";
 import { ArrowDown } from "./icons.js";
+import { Tooltip } from "./tooltip.js";
 import { useChatViewportWidth } from "./chat-viewport-width.js";
 
 type NavigationAction = { label: string; onSelect: () => void };
@@ -304,12 +305,14 @@ export function MessageScroller({ children, navigation, navigationActions, follo
       }}>
       <div ref={content} className={cx("yomni-message-scroller-content", contentClassName)} role="log" aria-live={busy ? "off" : "polite"} aria-busy={busy}>{children}</div>
     </div>
-    {awayFromBottom && <button type="button" className="yomni-message-scroller-bottom" data-busy={busy || undefined} aria-label={zh ? "回到最新" : "Jump to latest"} title={zh ? "回到最新" : "Jump to latest"} onClick={returnToBottom}>
-      <ArrowDown className="yomni-message-scroller-bottom-arrow" size={18} aria-hidden="true" />
-      <span className="yomni-message-scroller-bottom-signal" aria-hidden="true">
-        {[0, 1, 2, 3, 4].map(index => <span key={index} style={{ "--yomni-signal-index": index } as CSSProperties} />)}
-      </span>
-    </button>}
+    {awayFromBottom && <Tooltip content={zh ? "回到最新" : "Jump to latest"} side="right">
+      <button type="button" className="yomni-message-scroller-bottom" data-busy={busy || undefined} aria-label={zh ? "回到最新" : "Jump to latest"} onClick={returnToBottom}>
+        <ArrowDown className="yomni-message-scroller-bottom-arrow" size={14} aria-hidden="true" />
+        <span className="yomni-message-scroller-bottom-signal" aria-hidden="true">
+          {[0, 1, 2, 3, 4].map(index => <span key={index} style={{ "--yomni-signal-index": index } as CSSProperties} />)}
+        </span>
+      </button>
+    </Tooltip>}
     {navigation === "rail" && entries.length >= (navigationActions ? 2 : 6) && <nav className="yomni-message-scroller-rail" aria-label={navigationActions ? (zh ? "回合导航" : "Turn navigation") : (zh ? "消息导航" : "Message navigation")} onMouseLeave={() => setPreview(null)} onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setPreview(null);
     }}>

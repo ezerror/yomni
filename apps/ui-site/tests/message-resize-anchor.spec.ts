@@ -5,6 +5,7 @@ test("width changes preserve the visible reading anchor", async ({ page }) => {
   const root = page.locator(".yomni-message-scroller").first();
   const view = root.locator(".yomni-message-scroller-viewport");
   await expect(view).toBeVisible();
+  const readingHeight = await view.evaluate((el) => el.clientHeight);
   await root.evaluate(el => {
     (el as HTMLElement).style.width = "700px";
     el.querySelectorAll("p").forEach(p => { p.textContent = "内容较长，需要随着面板宽度重新换行。".repeat(30); });
@@ -22,7 +23,7 @@ test("width changes preserve the visible reading anchor", async ({ page }) => {
   for (const width of [340, 580, 420, 700]) {
     await root.evaluate((el, width) => { (el as HTMLElement).style.width = `${width}px`; }, width);
     await expect.poll(() => view.evaluate((el, offset) => Math.abs(el.querySelector("[data-resize-anchor]")!.getBoundingClientRect().top - el.getBoundingClientRect().top - offset), anchor)).toBeLessThan(1);
-    await expect(view).toHaveCSS("height", "420px");
+    await expect.poll(() => view.evaluate((el) => el.clientHeight)).toBe(readingHeight);
   }
 
   await root.getByRole("button", { name: /^(回到最新|Jump to latest)$/ }).click();
