@@ -5,22 +5,27 @@ export interface FileLocation {
   endLine?: number;
   endColumn?: number;
 }
-/** Parse explicit Markdown destinations, never prose or inline code. */
-export function parseFileReference(href: string): FileLocation | undefined {
+/** Parse a Markdown destination or an explicitly entered filesystem path. */
+export function parseFileReference(
+  href: string,
+  { literalPath = false }: { literalPath?: boolean } = {},
+): FileLocation | undefined {
   const match =
     /^(.*?)(?::(\d+)(?::(\d+))?(?:[-–](\d+)(?::(\d+))?)?|#L(\d+)(?:C(\d+))?(?:-L(\d+)(?:C(\d+))?)?)$/.exec(
       href,
     );
   let path = match?.[1] ?? href;
   // Split link syntax before decoding so escaped filename characters stay literal.
-  if (/[\r\n\0?#]/.test(path)) return;
+  const fileUri = /^file:/i.test(path);
+  if (/[\r\n\0]/.test(path) || ((!literalPath || fileUri) && /[?#]/.test(path)))
+    return;
   try {
-    if (path.startsWith("file:")) {
+    if (fileUri) {
       const url = new URL(path);
       path = decodeURIComponent(url.pathname);
       if (url.host && url.host !== "localhost") path = `//${url.host}${path}`;
     } else {
-      path = decodeURIComponent(path);
+      if (!literalPath) path = decodeURIComponent(path);
       if (
         !/^[a-z]:[\\/]/i.test(path) &&
         (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("//"))
