@@ -1,14 +1,15 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   mkdtemp,
   mkdir,
   readFile,
+  readdir,
   writeFile,
   rm,
   symlink,
   realpath,
 } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import Database from "better-sqlite3";
 import {
@@ -16,7 +17,12 @@ import {
   profileLocation,
   relocatePaths,
   completeProfileRelocation,
+  ProfileRelocationBlockedError,
 } from "../src/main/infrastructure/profile-location";
+import { nativeStorageManagement } from "../src/main/platform/storage-management";
+
+vi.mock("electron", () => ({ dialog: {}, shell: {}, session: {} }));
+
 const roots: string[] = [];
 afterEach(async () => {
   for (const root of roots.splice(0))
@@ -28,6 +34,29 @@ async function fixture() {
   const source = join(home, ".yomni");
   await mkdir(source);
   return { home, source, target: join(home, "relocated") };
+}
+
+async function registration(
+  home: string,
+  checkout: string,
+  id: string,
+  relativePaths = false,
+) {
+  const common = join(home, "repository", ".git");
+  const admin = join(common, "worktrees", id);
+  const marker = join(checkout, ".git");
+  await mkdir(admin, { recursive: true });
+  await mkdir(checkout, { recursive: true });
+  await writeFile(
+    marker,
+    `gitdir: ${relativePaths ? relative(checkout, admin) : admin}\n`,
+  );
+  await writeFile(join(admin, "commondir"), "../..\n");
+  await writeFile(
+    join(admin, "gitdir"),
+    `${relativePaths ? relative(admin, marker) : marker}\n`,
+  );
+  return marker;
 }
 it("starts fresh without reading old profiles and lets explicit launch paths override the saved location", async () => {
   const { home, target } = await fixture();
@@ -123,4 +152,94 @@ it("persists the move request after draining and finishes it before the next pro
     readFile(join(home, ".yomni-relocation.json")),
   ).rejects.toThrow();
   await completeProfileRelocation(home);
+});
+
+const layouts = [
+  "data/plugins/storage/yomni.worktrees/interactive-worktrees/id/repository",
+  "data/plugins/storage/yomni.worktrees/worktrees/task-id",
+  "arbitrary/moved/path/repository",
+];
+
+it.each(layouts)(
+  "blocks relocation of a registered worktree at %s",
+  async (path) => {
+    const { home, source, target } = await fixture();
+    const marker = await registration(home, join(source, path), "id", true);
+    const gitfile = await readFile(marker, "utf8");
+    const relocation = new ProfileRelocation(home, source);
+
+    await expect(relocation.request(target)).rejects.toMatchObject({
+      reason: "registered-worktrees",
+    });
+    expect(relocation.pending).toBe(false);
+    expect(profileLocation(home)).toBe(source);
+    expect(await readdir(target)).toEqual([]);
+    expect(await readFile(marker, "utf8")).toBe(gitfile);
+  },
+);
+
+it("retains the legacy directory guard", async () => {
+  const { home, source, target } = await fixture();
+  await mkdir(join(source, "worktrees"));
+  await writeFile(join(source, "worktrees", "legacy-entry"), "legacy");
+  await expect(
+    new ProfileRelocation(home, source).request(target),
+  ).rejects.toBeInstanceOf(ProfileRelocationBlockedError);
+});
+
+it("returns the worktree block through the native storage service", async () => {
+  const { home, source, target } = await fixture();
+  await registration(home, join(source, layouts[0]!), "interactive");
+  const relocation = new ProfileRelocation(home, source);
+  const restart = vi.fn();
+  const { provider } = nativeStorageManagement(relocation, restart);
+  const result = await provider.methods.configure!.call(
+    { id: "profile", path: target },
+    { caller: "test", depth: 0, signal: new AbortController().signal },
+  );
+
+  expect(result).toEqual({ blockedReason: "registered-worktrees" });
+  expect(relocation.pending).toBe(false);
+  expect(restart).not.toHaveBeenCalled();
+});
+
+it("ignores empty directories, stale Git file copies, and ordinary repositories", async () => {
+  const { home, source, target } = await fixture();
+  await mkdir(join(source, "worktrees"));
+  await mkdir(join(source, "ordinary", ".git"), { recursive: true });
+  const marker = await registration(
+    home,
+    join(home, "external-checkout"),
+    "id",
+  );
+  await mkdir(join(source, "old-checkout"));
+  await writeFile(join(source, "old-checkout", ".git"), await readFile(marker));
+  const relocation = new ProfileRelocation(home, source);
+
+  expect(await relocation.request(target)).toBe(true);
+  expect(await relocation.finish()).toBe(true);
+  expect(profileLocation(home)).toBe(target);
+});
+
+it("checks again before copying and clears the rejected restart plan", async () => {
+  const { home, source, target } = await fixture();
+  await writeFile(join(source, "keep"), "unchanged");
+  const relocation = new ProfileRelocation(home, source);
+  await relocation.request(target);
+  await relocation.prepareRestart();
+  await registration(home, join(source, layouts[0]!), "interactive");
+  await registration(home, join(source, layouts[1]!), "task");
+
+  await expect(relocation.finish()).rejects.toBeInstanceOf(
+    ProfileRelocationBlockedError,
+  );
+  await expect(completeProfileRelocation(home)).rejects.toBeInstanceOf(
+    ProfileRelocationBlockedError,
+  );
+  expect(await readdir(target)).toEqual([]);
+  expect(profileLocation(home)).toBe(source);
+  expect(await readFile(join(source, "keep"), "utf8")).toBe("unchanged");
+  await expect(
+    readFile(join(home, ".yomni-relocation.json")),
+  ).rejects.toMatchObject({ code: "ENOENT" });
 });

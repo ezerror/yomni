@@ -4,9 +4,13 @@ import { join } from "node:path";
 import {
   STORAGE_PROVIDER_CONTRACT,
   type StorageArea,
+  type StorageConfigureResult,
 } from "@yomni/contracts/storage-usage";
 import type { PluginService } from "@yomni/contracts/plugin";
-import type { ProfileRelocation } from "../infrastructure/profile-location";
+import {
+  ProfileRelocationBlockedError,
+  type ProfileRelocation,
+} from "../infrastructure/profile-location";
 import { z } from "zod";
 import { measureNativeStorage } from "./storage-source";
 const read = "yomni.native-storage.read",
@@ -95,7 +99,7 @@ export function nativeStorageManagement(
       },
       configure: {
         requiredPermissions: [manage],
-        call: async (input) => {
+        call: async (input): Promise<StorageConfigureResult> => {
           const value = z
             .object({
               id: z.literal("profile"),
@@ -103,8 +107,14 @@ export function nativeStorageManagement(
             })
             .strict()
             .parse(input);
-          if (await location.request(value.path))
-            setTimeout(restart, 250).unref();
+          try {
+            if (await location.request(value.path))
+              setTimeout(restart, 250).unref();
+          } catch (error) {
+            if (error instanceof ProfileRelocationBlockedError)
+              return { blockedReason: error.reason };
+            throw error;
+          }
         },
       },
       clear: {

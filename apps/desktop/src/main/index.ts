@@ -1,5 +1,6 @@
 import {
   ProfileRelocation,
+  ProfileRelocationBlockedError,
   profileLocation,
   completeProfileRelocation,
 } from "./infrastructure/profile-location";
@@ -30,6 +31,9 @@ import {
 } from "./plugins/embedded/desktop-tools";
 import { networkSource } from "./platform/network-source";
 import { NativeNetworkAdapter } from "./platform/native-network";
+import { WorkPower } from "./platform/work-power";
+import { workPowerSource } from "./platform/work-power-source";
+import { readWorkPowerSupply } from "./platform/work-power-supply";
 import { storageSource, measureNativeStorage } from "./platform/storage-source";
 import { mkdirSync } from "node:fs";
 import { profilePaths } from "./infrastructure/profile-paths";
@@ -59,6 +63,8 @@ import {
   protocol,
   nativeImage,
 } from "electron";
+  powerMonitor,
+  powerSaveBlocker,
 import { SurfaceService } from "./plugin-surfaces/surface-service";
 
 import { marketFetch } from "./plugins/market-fetch";
@@ -141,7 +147,9 @@ if (!requestedProfile) {
     console.error("Storage relocation failed", error);
     dialog.showErrorBox(
       "Yomni storage",
-      "Could not finish changing the data directory. Your original data is kept. Check free space and choose a new empty directory to retry.",
+      error instanceof ProfileRelocationBlockedError
+        ? error.message
+        : "Could not finish changing the data directory. Your original data is kept. Check free space and choose a new empty directory to retry.",
     );
   }
 }
@@ -314,6 +322,21 @@ app.whenReady().then(async () => {
     nativeHandle(DESKTOP_DATA_OWNER, alias);
   const getAttachmentHandle = (alias: string) =>
     nativeHandle(DESKTOP_CONTENT_OWNER, alias);
+  const workPower = new WorkPower(powerSaveBlocker);
+  let powerCheck: AbortController | undefined;
+  const refreshSupply = () => {
+    powerCheck?.abort();
+    const { signal } = (powerCheck = new AbortController());
+    workPower.setSupply("unknown");
+    void readWorkPowerSupply(process.platform, process.env.SystemRoot, signal)
+      .then((supply) => {
+        if (!signal.aborted) workPower.setSupply(supply);
+      });
+  };
+  powerMonitor.on("on-ac", refreshSupply);
+  powerMonitor.on("on-battery", refreshSupply);
+  powerMonitor.on("resume", refreshSupply);
+  refreshSupply();
   const attachments = new AttachmentClient({
     content: getAttachmentHandle("attachmentContent"),
     catalog: getAttachmentHandle("attachmentCatalog"),
@@ -369,6 +392,7 @@ app.whenReady().then(async () => {
         }),
         directoryGrantsSource(directoryGrants),
         configurationLifecycleSource({
+        workPowerSource(workPower),
           forget: (scope) => plugins.forgetConfiguration(scope),
         }),
         commandsSource({
@@ -740,6 +764,11 @@ app.whenReady().then(async () => {
     shutdownMark("documents-released");
     void Promise.allSettled([
       previewRunner.close().finally(() => shutdownMark("preview-stopped")),
+    powerCheck?.abort();
+    powerMonitor.off("on-ac", refreshSupply);
+    powerMonitor.off("on-battery", refreshSupply);
+    powerMonitor.off("resume", refreshSupply);
+    workPower.close();
       plugins.close().finally(() => shutdownMark("plugins-stopped")),
     ])
       .then(async (results) => {

@@ -14,6 +14,7 @@ import {
 } from "@yomni/ui/settings";
 import { StorageBar } from "@yomni/ui/storage-bar";
 import type {
+  StorageConfigureBlockedReason,
   StorageSnapshot,
   StorageArea,
 } from "@yomni/contracts/storage-usage";
@@ -40,6 +41,8 @@ const translations = {
     "无法统计存储空间，请刷新重试。",
   "Could not complete this operation. Wait for active tasks to finish, check the directory and available space, then retry.":
     "无法完成此操作。请等待正在进行的任务结束，检查目录和可用空间后重试。",
+  "Archive or remove the Git worktrees in the application data directory, then try again.":
+    "请先归档或移除应用资料目录内的 Git 工作树，然后重试。",
   "Choose an empty directory outside the current application data directory.":
     "请选择当前应用资料目录之外的空目录。",
   "Yomni uses {{size}}": "Yomni 已占用 {{size}}",
@@ -102,7 +105,9 @@ export function StorageSettings() {
   const [snapshot, setSnapshot] = useState<StorageSnapshot>();
   const [areas, setAreas] = useState<StorageArea[]>([]);
   const [failed, setFailed] = useState(false),
-    [operationFailed, setOperationFailed] = useState(false);
+    [operationFailure, setOperationFailure] = useState<
+      StorageConfigureBlockedReason | "failed"
+    >();
   const [busy, setBusy] = useState(false),
     [decision, setDecision] = useState<Decision>();
   const lock = useRef(false);
@@ -134,14 +139,23 @@ export function StorageSettings() {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
-    setOperationFailed(false);
+    setOperationFailure(undefined);
     try {
-      await action();
+      const result = await action();
+      if (
+        result &&
+        typeof result === "object" &&
+        "blockedReason" in result &&
+        result.blockedReason === "registered-worktrees"
+      ) {
+        setOperationFailure(result.blockedReason);
+        return;
+      }
       await loadAreas();
       await storage.refresh();
     } catch (error) {
       console.warn("Storage operation failed", error);
-      setOperationFailed(true);
+      setOperationFailure("failed");
     } finally {
       lock.current = false;
       setBusy(false);
@@ -208,10 +222,12 @@ export function StorageSettings() {
               />
             )}
           </SettingsPanel>
-          {operationFailed && (
+          {operationFailure && (
             <DialogNotice tone="error">
               {t(
-                "Could not complete this operation. Wait for active tasks to finish, check the directory and available space, then retry.",
+                operationFailure === "registered-worktrees"
+                  ? "Archive or remove the Git worktrees in the application data directory, then try again."
+                  : "Could not complete this operation. Wait for active tasks to finish, check the directory and available space, then retry.",
               )}
             </DialogNotice>
           )}

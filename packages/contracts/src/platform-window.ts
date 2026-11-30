@@ -8,6 +8,14 @@ export const PLATFORM_WINDOW_DELIVERY_CONTRACT = {
   apiVersion: 1,
 } as const;
 
+export const PLATFORM_WORK_POWER_CONTRACT = {
+  contract: "yomni.platform.work-power",
+  apiVersion: 1,
+} as const;
+
+export const WORK_POWER_MODES = ["whenPluggedIn", "always", "never"] as const;
+export type WorkPowerMode = (typeof WORK_POWER_MODES)[number];
+
 export interface PlatformWindowDelivery {
   readonly id: string;
   readonly source: string;

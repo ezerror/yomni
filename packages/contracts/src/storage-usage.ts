@@ -47,6 +47,14 @@ export const STORAGE_MANAGEMENT_CONTRACT = {
   apiVersion: 1,
   transport: "clone" as const,
 };
+
+/** A storage owner may return an actionable reason when the request is blocked. */
+export type StorageConfigureBlockedReason = "registered-worktrees";
+export type StorageConfigureResult =
+  | { cancelled: true }
+  | { blockedReason: StorageConfigureBlockedReason }
+  | void;
+
 export const NATIVE_STORAGE_LOCATIONS_CONTRACT = {
   contract: "yomni.platform.storage-locations",
   apiVersion: 1,

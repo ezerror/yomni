@@ -4,7 +4,9 @@
   "permissions": [
     "yomni.plugins.read",
     "yomni.app-shell.appearance.read",
-    "yomni.app-shell.appearance.write"
+    "yomni.app-shell.appearance.write",
+    "yomni.platform.work-power.read",
+    "yomni.platform.work-power.write"
   ],
   "consumes": {
     "pluginCatalog": {
@@ -25,6 +27,14 @@
     },
     "appearance": {
       "contract": "yomni.app-shell.appearance",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "workPower": {
+      "contract": "yomni.platform.work-power",
       "apiVersion": 1,
       "transport": "clone",
       "autoBind": true,

@@ -1,5 +1,8 @@
 import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
-import type { StorageSnapshot } from "@yomni/contracts/storage-usage";
+import type {
+  StorageConfigureResult,
+  StorageSnapshot,
+} from "@yomni/contracts/storage-usage";
 export * from "@yomni/contracts/storage-usage";
 export class StorageUsageClient {
   constructor(
@@ -40,7 +43,7 @@ export class StorageUsageClient {
       "configure",
       { id, reset },
       { ...this.scope, timeoutMs: 120000 },
-    );
+    ) as Promise<StorageConfigureResult>;
   }
   changes() {
     return this.handle.subscribe(

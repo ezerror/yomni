@@ -16,6 +16,22 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import Database from "better-sqlite3";
 import { parse, stringify } from "yaml";
+import { hasProfileWorktrees } from "./profile-worktrees";
+
+export class ProfileRelocationBlockedError extends Error {
+  readonly reason = "registered-worktrees" as const;
+
+  constructor() {
+    super(
+      "Archive or remove the Git worktrees in the application data directory, then try again.",
+    );
+  }
+}
+
+async function assertNoWorktrees(source: string) {
+  if (await hasProfileWorktrees(source))
+    throw new ProfileRelocationBlockedError();
+}
 
 export function profileLocation(home: string, explicit?: string) {
   if (explicit) return resolve(explicit);
@@ -150,13 +166,7 @@ export class ProfileRelocation {
       );
     if ((await readdir(canonical)).length)
       throw new Error("Choose an empty directory");
-    if (
-      existsSync(join(source, "worktrees")) &&
-      (await readdir(join(source, "worktrees"))).length
-    )
-      throw new Error(
-        "Remove managed Git worktrees before changing the application data directory",
-      );
+    await assertNoWorktrees(source);
     this.destination = canonical;
     return true;
   }
@@ -185,6 +195,7 @@ export class ProfileRelocation {
     if ((await readdir(target)).length)
       throw new Error("Destination changed; original data was kept");
     const source = await realpath(this.root);
+    await assertNoWorktrees(source);
     const files: string[] = [];
     const copy = async (from: string) => {
       const part = relative(source, from);
