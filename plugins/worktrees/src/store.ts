@@ -31,6 +31,7 @@ const record = z
     owner: z.string().min(1),
     request,
     workspace,
+    root: z.string().min(1).optional(),
     resourceId: z.string().uuid().optional(),
     state: z.enum(["allocating", "active", "archiving", "released"]),
   })

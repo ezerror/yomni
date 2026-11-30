@@ -266,7 +266,11 @@ export class TaskCoordinator {
             repositoryResource = previous.repositoryResource;
           }
         }
-        isolated = await this.backend().allocate({
+        const backend = this.backend();
+        const scopedBackend = scope
+          ? backend.withScope({ projectId: scope })
+          : backend;
+        isolated = await scopedBackend.allocate({
           repositoryResource,
           key: JSON.stringify([owner, scope, source.taskId]),
           checkout: source.checkout!,

@@ -2,6 +2,8 @@ import { Fragment, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Project, ProjectDetailsPatch } from "@yomni/contracts";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { ApplicationContribution } from "@yomni/ui-runtime";
+import { useTranslation } from "react-i18next";
 import { Button, Input } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Folder, Server } from "@yomni/ui/icons";
@@ -30,6 +32,7 @@ export function ProjectSettingsDialog({
 }): React.JSX.Element {
   const { projects } = useApplicationServices();
   const platform = useApplicationPlatform();
+  const { i18n } = useTranslation("core");
   const text = useProjectDialogText();
   const remote = project.source === "ssh";
   const [initial] = useState(project);
@@ -64,15 +67,15 @@ export function ProjectSettingsDialog({
     return () => cancelAnimationFrame(timer);
   }, []);
 
+  const pickDirectory = async () =>
+    (await platform.dialogs.pickPaths({ kind: "directory" }))[0];
   const chooseFolder = async () => {
     if (pending.current) return;
     pending.current = true;
     setPicking(true);
     setError(undefined);
     try {
-      const [selected] = await platform.dialogs.pickPaths({
-        kind: "directory",
-      });
+      const selected = await pickDirectory();
       if (selected) setPath(selected);
     } catch (cause) {
       console.warn("Project folder picker failed", cause);
@@ -210,6 +213,17 @@ export function ProjectSettingsDialog({
         )}
         {error && <DialogNotice tone="error">{text(error)}</DialogNotice>}
       </form>
+      {!remote && (
+        <ApplicationContribution
+          slot="yomni.app-projects.local-settings"
+          context={{ projectId: project.id }}
+          ownerProps={{
+            locale: i18n.resolvedLanguage ?? i18n.language,
+            disabled: busy,
+            pickDirectory,
+          }}
+        />
+      )}
       {remote && <SshProjectLocation uri={project.path} disabled={busy} />}
     </Dialog>
   );

@@ -27,8 +27,15 @@ export class RegisteredWorktrees {
     input: unknown,
     signal?: AbortSignal,
     report?: (update: { label: string; detail?: string }) => Promise<void>,
+    selectRoot?: () => Promise<string | undefined>,
   ) {
-    const created = await this.manager.create(workspace, input, signal, report);
+    const created = await this.manager.create(
+      workspace,
+      input,
+      signal,
+      report,
+      selectRoot,
+    );
     // Registration failure preserves the actual Git worktree; a later scan retries it.
     const resource = await this.resources.register(
       { path: created.path, label: created.name },

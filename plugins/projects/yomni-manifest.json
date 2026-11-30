@@ -21,6 +21,37 @@
   "contributions": ["permissions", "slotContributions"],
   "declarations": {
     "provides": {
+      "kinds": [
+        {
+          "id": "yomni.app-projects.settings-field",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": { "type": "string", "minLength": 1 },
+              "locale": { "type": "string" }
+            },
+            "required": ["projectId"],
+            "additionalProperties": false
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": { "type": "string" },
+                  "export": { "type": "string" }
+                },
+                "required": ["module", "export"]
+              },
+              "props": { "type": "object" }
+            },
+            "required": ["component", "props"]
+          }
+        }
+      ],
       "permissions": [
         {
           "id": "yomni.app-projects.read",
@@ -657,6 +688,14 @@
         }
       ],
       "slots": [
+        {
+          "id": "yomni.app-projects.local-settings",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-projects.settings-field",
+            "version": 1
+          }
+        },
         {
           "id": "yomni.app-projects.connection-editor",
           "version": 1,

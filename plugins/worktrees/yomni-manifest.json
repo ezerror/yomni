@@ -18,6 +18,7 @@
     "yomni.storage.write",
     "yomni.app-workspaces.read",
     "yomni.app-workspaces.write",
+    "yomni.app-projects.read",
     "yomni.workspace-resources.manage",
     "yomni.worktrees.read",
     "yomni.worktrees.manage",
@@ -27,6 +28,13 @@
     "yomni.composer.coordinate"
   ],
   "consumes": {
+    "projects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "workspaceBindings": {
       "contract": "yomni.conversations.workspaces",
       "apiVersion": 1,
@@ -417,6 +425,45 @@
           "inputSchema": {
             "type": "object",
             "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.worktrees.root.read",
+          "title": "Read the worktree directory",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "yomni.app-projects.read",
+            "yomni.storage.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.worktrees.root.update",
+          "title": "Change the worktree directory",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.app-projects.read",
+            "yomni.fs.read",
+            "yomni.fs.write",
+            "yomni.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": ["string", "null"],
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            },
+            "required": ["path"],
             "additionalProperties": false
           }
         },
@@ -1162,6 +1209,24 @@
     "consumes": {
       "slots": [
         {
+          "id": "yomni.worktrees.project-settings",
+          "target": {
+            "slot": "yomni.app-projects.local-settings",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "project-settings",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": [
+            "yomni.worktrees.root.read",
+            "yomni.worktrees.root.update"
+          ]
+        },
+        {
           "id": "yomni.worktrees.project-entry",
           "target": {
             "slot": "yomni.project-actions.workspace",
@@ -1204,6 +1269,10 @@
     "yomni.ui.named-slots": 1
   },
   "hostRenderers": {
+    "project-settings": {
+      "root": "dist/ui",
+      "entry": "project-settings.js"
+    },
     "project-entry": {
       "root": "dist/ui",
       "entry": "project-entry.js"
@@ -1212,6 +1281,7 @@
   "optionalPermissions": [
     "yomni.app-workspaces.read",
     "yomni.app-workspaces.write",
+    "yomni.app-projects.read",
     "yomni.agent-support.manage",
     "yomni.composer.read",
     "yomni.composer.coordinate"

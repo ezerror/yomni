@@ -117,6 +117,8 @@ export const activate: PluginModule["activate"] = async (host) => {
   host.lifetime.defer(stopReplay);
   void removals.replayPending();
   return {
+    kinds: manifest.declarations.provides
+      .kinds as import("@yomni/contracts").PluginKindDefinition[],
     slots: manifest.declarations.provides.slots,
     slotContributions: manifest.declarations.consumes.slots,
     permissions: manifest.declarations.provides

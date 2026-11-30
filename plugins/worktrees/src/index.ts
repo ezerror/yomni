@@ -18,14 +18,23 @@ import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { RegisteredWorktrees } from "./registered-worktrees";
 import { worktreeEnvironment } from "./environment";
+import {
+  ProjectWorktreeRoots,
+  WorktreeRootUnavailable,
+} from "./project-worktree-root";
 
 export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
-  const owned = await activateResourceOwner(host);
   const manager = new WorktreeManager(
     host.storagePath,
     join(host.storagePath, "interactive-worktrees"),
   );
+  const roots = new ProjectWorktreeRoots(
+    host.storagePath,
+    () => host.services?.projects,
+    manager.repositoryIdentity.bind(manager),
+  );
+  const owned = await activateResourceOwner(host, roots);
   const composerSettings = new ComposerSettingsStore(host.storagePath);
   const resourceHandle = host.services?.workspaceResources;
   const removalHandle = host.services?.workspaceRemovals;
@@ -76,6 +85,15 @@ export const activate: PluginModule["activate"] = async (host) => {
   };
   const defaults = async (projectId?: string) =>
     Number((await host.config?.read())?.values.workers ?? 1);
+  const allocationRoot = (root: string, context: ToolContext) => () =>
+    roots.forWorkspace(context.projectId, root, context.signal);
+  const projectSetting = (input: unknown, context: ToolContext) => {
+    if (!context.projectId) throw new WorktreeRootUnavailable();
+    const { path } = input as { path?: string | null };
+    return path === undefined
+      ? roots.setting(context.projectId, context.signal)
+      : roots.update(context.projectId, path, context.signal);
+  };
   const execute = async (
     action: string,
     raw: unknown,
@@ -92,6 +110,8 @@ export const activate: PluginModule["activate"] = async (host) => {
           workers: input.workers ?? (await defaults(context.projectId)),
         },
         context.signal,
+        undefined,
+        allocationRoot(root, context),
       );
       return created;
     }
@@ -290,6 +310,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                   },
                   context.signal,
                   report,
+                  allocationRoot(root, context),
                 );
                 host.invalidateUi?.();
                 return { resourceId: created.resourceId, path: created.path };
@@ -303,20 +324,22 @@ export const activate: PluginModule["activate"] = async (host) => {
               ...definition,
               visibility: definition.visibility,
               run: (input, execution) =>
-                definition.id.startsWith("yomni.worktrees.project.")
-                  ? projectCommand(
-                      definition.id,
-                      input,
-                      execution.context,
-                    ).catch((error) => {
-                      console.warn("Worktree project entry", error);
-                      throw new WorktreeError(friendlyError(error));
-                    })
-                  : run(
-                      definition.id.slice("yomni.worktrees.".length),
-                      input,
-                      execution.context,
-                    ),
+                definition.id.startsWith("yomni.worktrees.root.")
+                  ? projectSetting(input, execution.context)
+                  : definition.id.startsWith("yomni.worktrees.project.")
+                    ? projectCommand(
+                        definition.id,
+                        input,
+                        execution.context,
+                      ).catch((error) => {
+                        console.warn("Worktree project entry", error);
+                        throw new WorktreeError(friendlyError(error));
+                      })
+                    : run(
+                        definition.id.slice("yomni.worktrees.".length),
+                        input,
+                        execution.context,
+                      ),
             }) as PluginCommandContribution,
         ),
         tools: manifest.tools.map((definition) => ({

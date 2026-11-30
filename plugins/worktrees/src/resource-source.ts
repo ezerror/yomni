@@ -10,6 +10,7 @@ import { WORKTREE_RESOURCES_CONTRACT } from "@yomni/contracts/worktrees";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { WorktreesOwner } from "./owner";
 import { WorktreeStore } from "./store";
+import type { ProjectWorktreeRoots } from "./project-worktree-root";
 import manifest from "../yomni-manifest.json";
 
 const id = z.string().uuid(),
@@ -35,7 +36,10 @@ const read = ["yomni.worktrees.read", "yomni.fs.read", "yomni.process.spawn"],
     "yomni.fs.write",
     "yomni.process.spawn",
   ];
-export const activateResourceOwner: PluginModule["activate"] = async (host) => {
+export async function activateResourceOwner(
+  host: Parameters<PluginModule["activate"]>[0],
+  roots?: ProjectWorktreeRoots,
+) {
   const handles = host.services;
   if (!handles?.resources || !handles.leases || !handles.removals)
     throw new Error(
@@ -49,6 +53,7 @@ export const activateResourceOwner: PluginModule["activate"] = async (host) => {
       leases: handles.leases,
       removals: handles.removals,
     },
+    roots?.forWorkspace.bind(roots),
   );
   await owner.initialize();
   host.signal.throwIfAborted();
@@ -142,4 +147,4 @@ export const activateResourceOwner: PluginModule["activate"] = async (host) => {
       },
     },
   };
-};
+}

@@ -27,6 +27,11 @@ export class WorktreesOwner {
       leases: ServiceHandle;
       removals: ServiceHandle;
     },
+    private readonly projectRoot?: (
+      projectId: string | undefined,
+      workspace: string,
+      signal: AbortSignal,
+    ) => Promise<string | undefined>,
   ) {
     this.resources = new WorkspaceResourceClient(
       handles.resources,
@@ -91,19 +96,33 @@ export class WorktreesOwner {
   private async repository<T>(
     id: string,
     context: ServiceCallContext,
-    action: (backend: GitWorkspaceBackend) => Promise<T>,
+    action: (
+      backend: GitWorkspaceBackend,
+      root: string | undefined,
+    ) => Promise<T>,
+    root?:
+      | string
+      | ((
+          workspace: string,
+          signal: AbortSignal,
+        ) => Promise<string | undefined>),
   ): Promise<T> {
     const scope = this.scope(context),
       value = await this.resources.resolve(id, scope),
       lease = await this.resources.acquire(id, scope);
     try {
       lease.assertActive();
+      const signal = AbortSignal.any([context.signal, lease.signal]);
+      const selected =
+        typeof root === "function" ? await root(value.path, signal) : root;
+      signal.throwIfAborted();
       const backend = gitWorktreeBackend(
         this.root,
         value.path,
-        AbortSignal.any([context.signal, lease.signal]),
+        signal,
+        selected,
       );
-      const result = await action(backend);
+      const result = await action(backend, selected);
       lease.assertActive();
       return result;
     } finally {
@@ -153,7 +172,7 @@ export class WorktreesOwner {
         return this.repository(
           input.repositoryResource,
           context,
-          async (backend) => {
+          async (backend, root) => {
             if (record?.state === "active") {
               await backend.inspect(
                 record.request as GitWorkspaceRequest,
@@ -172,6 +191,7 @@ export class WorktreesOwner {
                 owner: context.caller,
                 request: { ...request, baseCommit: prepared.baseCommit },
                 workspace: { ...prepared, checkout: input.checkout },
+                ...(root ? { root } : {}),
                 state: "allocating",
               };
               await this.store.save(record);
@@ -225,6 +245,10 @@ export class WorktreesOwner {
             await this.store.save(record);
             return this.view(record);
           },
+          record
+            ? record.root
+            : async (workspace, signal) =>
+                this.projectRoot?.(context.projectId, workspace, signal),
         );
       },
     );
@@ -250,6 +274,7 @@ export class WorktreesOwner {
           record.request as GitWorkspaceRequest,
           record.workspace,
         ),
+      record.root,
     );
   }
   createBranch(
@@ -279,6 +304,7 @@ export class WorktreesOwner {
                 record.workspace,
                 name,
               ),
+            record.root,
           );
           record = {
             ...record,
@@ -323,6 +349,7 @@ export class WorktreesOwner {
                 record.request as GitWorkspaceRequest,
                 record.workspace,
               ),
+            record.root,
           ))
         ) {
           const registered = (
@@ -379,6 +406,7 @@ export class WorktreesOwner {
                 record.workspace,
               );
             },
+            record.root,
           );
           await reservation.finish();
           record = {

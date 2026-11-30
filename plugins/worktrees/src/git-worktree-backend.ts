@@ -27,6 +27,10 @@ import type {
   GitWorkspaceRequest as ScheduledWorkspaceRequest,
   GitWorkspaceBackend as ScheduledWorkspaceAllocator,
 } from "./backend";
+import {
+  checkedWorktreeRoot,
+  WorktreeRootUnavailable,
+} from "./project-worktree-root";
 
 const exec = promisify(execFile);
 const operationSignal = new AsyncLocalStorage<AbortSignal>();
@@ -52,7 +56,12 @@ const safeFile = (root: string, name: string) => {
     throw new Error("Unsafe worktree file path");
   return path;
 };
-async function capture(source: string) {
+async function capture(source: string, allocationPath: string) {
+  const child = relative(source, allocationPath);
+  const pathspec =
+    child && !isAbsolute(child) && !child.split(/[\\/]/).includes("..")
+      ? ["--", ":(exclude,literal)" + child.replace(/\\/g, "/")]
+      : [];
   const head = (await git(source, "rev-parse", "HEAD")).trim();
   const branch = (await git(source, "branch", "--show-current")).trim();
   const status = await git(
@@ -61,6 +70,7 @@ async function capture(source: string) {
     "--porcelain=v1",
     "-z",
     "--untracked-files=all",
+    ...pathspec,
   );
   const staged = await git(
     source,
@@ -71,6 +81,7 @@ async function capture(source: string) {
     "--no-ext-diff",
     "--no-textconv",
     "HEAD",
+    ...pathspec,
   );
   const unstaged = await git(
     source,
@@ -79,9 +90,17 @@ async function capture(source: string) {
     "--full-index",
     "--no-ext-diff",
     "--no-textconv",
+    ...pathspec,
   );
   const names = (
-    await git(source, "ls-files", "--others", "--exclude-standard", "-z")
+    await git(
+      source,
+      "ls-files",
+      "--others",
+      "--exclude-standard",
+      "-z",
+      ...pathspec,
+    )
   )
     .split("\0")
     .filter(Boolean);
@@ -102,12 +121,19 @@ async function capture(source: string) {
   );
   const trackedNames = [
     ...new Set(
-      (await git(source, "diff", "--name-only", "-z"))
+      (await git(source, "diff", "--name-only", "-z", ...pathspec))
         .split("\0")
         .concat(
-          (await git(source, "diff", "--cached", "--name-only", "-z")).split(
-            "\0",
-          ),
+          (
+            await git(
+              source,
+              "diff",
+              "--cached",
+              "--name-only",
+              "-z",
+              ...pathspec,
+            )
+          ).split("\0"),
         )
         .filter(Boolean),
     ),
@@ -165,6 +191,7 @@ export function gitWorktreeBackend(
   configuredRoot: string,
   sourcePath: string,
   signal: AbortSignal,
+  savedRoot?: string,
 ): ScheduledWorkspaceAllocator {
   const rootFor = async (source: string) =>
     isRemotePath(source)
@@ -175,7 +202,19 @@ export function gitWorktreeBackend(
           ),
           "yomni-worktrees",
         )
-      : configuredRoot;
+      : (savedRoot ?? configuredRoot);
+  const allocationRoot = async (source: string) => {
+    const root = await rootFor(source);
+    if (savedRoot && !isRemotePath(source)) return checkedWorktreeRoot(root);
+    await mkdir(root, { recursive: true });
+    return realpath(root);
+  };
+  const existingRoot = async (source: string) => {
+    const root = await realpath(await rootFor(source));
+    if (savedRoot && !isRemotePath(source) && !samePath(savedRoot, root))
+      throw new WorktreeRootUnavailable();
+    return root;
+  };
   const repository = async (
     _repositoryResource: string,
   ): Promise<string | undefined> => {
@@ -206,13 +245,10 @@ export function gitWorktreeBackend(
     const source = await repository(request.repositoryResource);
     if (!source || workspace.released)
       throw new Error("Task worktree is unavailable");
-    const root = await rootFor(source);
-    const expected = join(await realpath(root), taskId(source, request)),
+    const root = await existingRoot(source);
+    const expected = join(root, taskId(source, request)),
       path = await realpath(workspace.path);
-    if (
-      !samePath(path, expected) ||
-      !samePath(dirname(path), await realpath(root))
-    )
+    if (!samePath(path, expected) || !samePath(dirname(path), root))
       throw new Error("Task worktree does not belong to this owner and task");
     const common = async (cwd: string) =>
       realpath(
@@ -253,8 +289,7 @@ export function gitWorktreeBackend(
         throw new Error(
           "Choose a registered Git repository containing a commit",
         );
-      const root = await rootFor(source);
-      await mkdir(root, { recursive: true });
+      const root = await allocationRoot(source);
       const base = (
         await git(
           source,
@@ -266,7 +301,7 @@ export function gitWorktreeBackend(
       const branch = `yomni/task-${taskId(source, request)}`;
       return {
         kind: "git-worktree",
-        path: join(await realpath(root), taskId(source, request)),
+        path: join(root, taskId(source, request)),
         baseCommit: base,
         ...(request.baseBranch ? { baseBranch: request.baseBranch } : {}),
         checkout: request.checkout,
@@ -280,8 +315,8 @@ export function gitWorktreeBackend(
         throw new Error(
           "Choose the original Git repository before recovering this release",
         );
-      const root = await rootFor(source),
-        expected = join(await realpath(root), taskId(source, request));
+      const root = await existingRoot(source),
+        expected = join(root, taskId(source, request));
       if (!samePath(resolve(workspace.path), expected))
         throw new Error("Worktree recovery path does not belong to this owner");
       const exists = await stat(expected).then(
@@ -329,8 +364,11 @@ export function gitWorktreeBackend(
         base.toLowerCase() !== request.baseCommit.toLowerCase()
       )
         throw new Error("Task base commit is unavailable in this repository");
+      const root = await allocationRoot(source);
+      const path = join(root, taskId(source, request)),
+        branch = `yomni/task-${taskId(source, request)}`;
       const snapshot = request.includeLocalChanges
-        ? await capture(source)
+        ? await capture(source, path)
         : undefined;
       if (
         snapshot &&
@@ -341,14 +379,13 @@ export function gitWorktreeBackend(
         throw new Error(
           "Local changes require the current branch HEAD as the starting commit",
         );
-      const root = await rootFor(source);
-      await mkdir(root, { recursive: true });
-      const path = join(await realpath(root), taskId(source, request)),
-        branch = `yomni/task-${taskId(source, request)}`;
       if (
-        await stat(path).then(
+        await lstat(path).then(
           () => true,
-          () => false,
+          (error: NodeJS.ErrnoException) => {
+            if (error.code === "ENOENT") return false;
+            throw error;
+          },
         )
       )
         throw new Error(
@@ -365,7 +402,10 @@ export function gitWorktreeBackend(
       try {
         if (snapshot) {
           const temporary = await mkdtemp(
-            join(isRemotePath(source) ? root : tmpdir(), "yomni-worktree-patch-"),
+            join(
+              isRemotePath(source) ? root : tmpdir(),
+              "yomni-worktree-patch-",
+            ),
           );
           try {
             for (const [name, patch, indexed] of [
@@ -403,7 +443,9 @@ export function gitWorktreeBackend(
               await writeFile(target, file.data);
               await chmod(target, file.mode);
             }
-            if ((await capture(source)).fingerprint !== snapshot.fingerprint)
+            if (
+              (await capture(source, path)).fingerprint !== snapshot.fingerprint
+            )
               throw new Error(
                 "Project state changed while copying local changes; retry",
               );

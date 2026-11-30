@@ -6,6 +6,7 @@ import { simpleGit } from "simple-git";
 import lockfile from "proper-lockfile";
 import writeFileAtomic from "write-file-atomic";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import { checkedWorktreeRoot, WorktreeRootUnavailable } from "./project-worktree-root";
 
 export type Mode = "full" | "deferred" | "sparse";
 export interface CreateInput { name: string; ref: string; branch?: string; mode: Mode; directories?: string[]; workers?: number }
@@ -49,7 +50,7 @@ export function checkedInput(raw: unknown): CreateInput {
   return { name: input.name.trim(), ref: input.ref.trim(), mode: input.mode, directories, workers, ...(input.branch ? { branch: input.branch.trim() } : {}) };
 }
 export function friendlyError(error: unknown): string {
-  if (error instanceof WorktreeError) return error.message;
+  if (error instanceof WorktreeError || error instanceof WorktreeRootUnavailable) return error.message;
   const message = error instanceof Error ? error.message : String(error);
   if (/仍有对话使用/.test(message)) return "仍有对话使用此工作树，请在这些对话中切回项目工作区后再移除。";
   if (/待发送消息|当前任务.*结束/.test(message)) return "请等待当前任务结束并处理待发送消息后再切换工作区。";
@@ -81,6 +82,15 @@ export class WorktreeManager {
     const key = keyOf(common);
     const directory = join(this.storagePath, key);
     return { root, common, key, directory, registry: join(directory, "worktrees.json") };
+  }
+  async repositoryIdentity(workspace: string, signal: AbortSignal): Promise<string | undefined> {
+    try {
+      return (await this.repository(workspace, signal)).common;
+    } catch (error) {
+      signal.throwIfAborted();
+      if (/not a git repository|cannot change to|ENOENT/i.test(String(error))) return undefined;
+      throw error;
+    }
   }
   private async read(repo: Repository): Promise<Registry> {
     try {
@@ -126,7 +136,7 @@ export class WorktreeManager {
       return { ...entry, id: saved?.id ?? keyOf(entry.path), name: saved?.name ?? basename(entry.path), managed: Boolean(saved), primary: index === 0, state: saved?.state ?? "external", ...(saved ? { mode: saved.mode, ...(saved.timing ? { timing: saved.timing } : {}) } : {}) };
     }), branches: refs.trim().split("\n").filter(Boolean).map(value => value.split("\t")[0]!), remoteBranches: refs.trim().split("\n").filter(value => value.includes("\trefs/remotes/")).map(value => value.split("\t")[0]!) };
   }
-  async create(workspace: string, raw: unknown, signal?: AbortSignal, report?: (update: { label: string; detail?: string }) => Promise<void>): Promise<Managed> {
+  async create(workspace: string, raw: unknown, signal?: AbortSignal, report?: (update: { label: string; detail?: string }) => Promise<void>, selectRoot?: () => Promise<string | undefined>): Promise<Managed> {
     const input = checkedInput(raw);
     return this.locked(workspace, signal, async (repo, registry) => {
       const started = performance.now();
@@ -144,9 +154,18 @@ export class WorktreeManager {
       if (input.branch) await this.git(repo.root, ["check-ref-format", "--branch", input.branch], signal);
       const main = (await this.entries(repo, signal))[0]!;
       const id = randomUUID();
-      const parent = join(this.worktreesPath, id);
-      await mkdir(parent, { recursive: true });
-      const target = join(await realpath(parent), basename(main.path));
+      const selected = await selectRoot?.();
+      const parent = join(
+        selected ? await checkedWorktreeRoot(selected) : this.worktreesPath,
+        id,
+      );
+      await mkdir(parent, { recursive: !selected }).catch((error: unknown) => {
+        if (selected) throw new WorktreeRootUnavailable();
+        throw error;
+      });
+      const actualParent = await realpath(parent);
+      if (selected && !same(parent, actualParent)) throw new WorktreeRootUnavailable();
+      const target = join(actualParent, basename(main.path));
       const item: Managed = { id, path: target, name: input.name, base, mode: input.mode, state: "creating", directories: input.directories ?? [], workers: input.workers ?? 1, createdAt: new Date().toISOString() };
       registry.items.push(item);
       await this.save(repo, registry);
