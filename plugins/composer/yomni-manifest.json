@@ -18,6 +18,8 @@
     "yomni.plugins.read",
     "yomni.app-projects.read",
     "yomni.model-cli.read",
+    "yomni.skills.read",
+    "yomni.ssh.read",
     "yomni.process.spawn",
     "yomni.browser.control"
   ],
@@ -58,6 +60,20 @@
     }
   },
   "consumes": {
+    "skills": {
+      "contract": "yomni.skills.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "sshCatalog": {
+      "contract": "yomni.ssh.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "uiFrames": {
       "contract": "yomni.platform.ui-frames",
       "apiVersion": 1,
@@ -689,6 +705,8 @@
     "slotContributions"
   ],
   "optionalPermissions": [
+    "yomni.skills.read",
+    "yomni.ssh.read",
     "yomni.conversation-workflow.write",
     "yomni.app-workspaces.read",
     "yomni.plugins.read",

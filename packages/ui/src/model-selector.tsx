@@ -19,6 +19,7 @@ import { Tooltip } from "./tooltip.js";
 import { cx, useUi } from "./provider.js";
 import { Button, Input } from "./primitives.js";
 import { ModelEffortSlider } from "./model-effort-slider.js";
+import type { ModelLifecycle } from "@yomni/contracts/model-profiles";
 
 function EngineMark({ name }: { name: string }) {
   if (name.toLowerCase() === "yomni")
@@ -48,6 +49,7 @@ export interface ChatModelOption {
   badges?: ReactNode;
   capabilities?: ModelCapabilitiesProps;
   disabled?: boolean;
+  lifecycle?: ModelLifecycle;
 }
 
 export interface ModelSelectorProps {
@@ -155,6 +157,11 @@ export function ModelSelector({
   const results = useRef<HTMLDivElement>(null);
   const reasonTrigger = useRef<HTMLButtonElement>(null);
   const current = models.find((model) => model.id === value);
+  const replacementId = current?.lifecycle?.replacementModel;
+  const replacement = replacementId && models.find((model) =>
+    model.modelId === replacementId && model.providerId === current?.providerId &&
+    !model.disabled && model.lifecycle?.state !== "retired",
+  );
   const selectedEngine = harnessOptions.find(
     (option) => option.value === harnessValue,
   );
@@ -186,7 +193,7 @@ export function ModelSelector({
   const sources = new Map<string, ChatModelOption>();
   const groups = new Map<string, ChatModelOption[]>();
   const term = query.trim().toLocaleLowerCase();
-  for (const model of models) {
+  for (const model of replacement ? [replacement, ...models.filter((item) => item !== replacement)] : models) {
     const sourceId = model.providerId ?? model.provider;
     sources.set(sourceId, model);
     if (source && sourceId !== source) continue;
@@ -245,7 +252,7 @@ export function ModelSelector({
     return () => owner?.removeEventListener("keydown", escape, true);
   }, [open, reasoningOpen, query]);
   async function choose(id: string) {
-    if (pending.current || disabled) return;
+    if (pending.current || disabled || models.find((model) => model.id === id)?.lifecycle?.state === "retired") return;
     pending.current = true;
     setPendingModel(id);
     setSelectionError(false);
@@ -299,6 +306,7 @@ export function ModelSelector({
   function modelRow(model: ChatModelOption, nested: boolean) {
     const name = nested ? model.provider : model.label;
     const sourceName = nested ? model.sourceKind : model.provider;
+    const lifecycle = lifecycleLabel(model.lifecycle);
     const details =
       capabilityDetails(model.capabilities, zh) ||
       (model.badges && (
@@ -317,10 +325,10 @@ export function ModelSelector({
         className="picker-model"
         data-model-id={model.id}
         data-source-option={nested || undefined}
-        aria-label={`${model.label} · ${model.provider}`}
+        aria-label={[model.label, model.provider, lifecycle].filter(Boolean).join(" · ")}
         aria-pressed={model.id === value}
         aria-disabled={busy || undefined}
-        disabled={disabled || model.disabled}
+        disabled={disabled || model.disabled || model.lifecycle?.state === "retired"}
         onClick={() => void choose(model.id)}
       >
         {nested ? (
@@ -332,6 +340,7 @@ export function ModelSelector({
         {sourceName && sourceName !== name && (
           <span className="yomni-picker-source-name">{sourceName}</span>
         )}
+        {lifecycle && <span className="yomni-picker-source-name">{lifecycle}</span>}
         {pendingModel === model.id ? (
           <LoaderCircle size={13} className="yomni-spin" />
         ) : (
@@ -346,6 +355,12 @@ export function ModelSelector({
     ) : (
       button
     );
+  }
+  function lifecycleLabel(lifecycle?: ModelLifecycle) {
+    if (!lifecycle) return undefined;
+    if (lifecycle.state === "retired") return zh ? "已退役" : "Retired";
+    if (lifecycle.state === "retirement-due") return zh ? "已到退役日" : "Retirement date reached";
+    return zh ? `计划于 ${lifecycle.retirementDate} 退役` : `Retires ${lifecycle.retirementDate}`;
   }
   const runtimeName = currentEngine && (
     <>
@@ -397,6 +412,7 @@ export function ModelSelector({
                 ? `${zh ? "下一回合" : "Next turn"} · ${currentEngine.label}`
                 : (current?.label ?? (zh ? "选择模型" : "Choose model"))}
             </span>
+            {current?.lifecycle && <span className="yomni-picker-source-name">{lifecycleLabel(current.lifecycle)}</span>}
             {fastMode && <Zap size={12} />}
             <ChevronDown size={11} />
           </Button>
@@ -522,6 +538,14 @@ export function ModelSelector({
                 </div>
               )}
             </div>
+            {replacementId && !replacement && onSettings && (
+              <Button size="small" variant="quiet" onClick={() => {
+                show(false);
+                onSettings();
+              }}>
+                {zh ? `在模型设置启用 ${replacementId}` : `Enable ${replacementId} in model settings`}
+              </Button>
+            )}
             {(currentEngine || canReason || hasFast) && (
               <div className="yomni-picker-footer">
                 <div className="yomni-picker-parameters">

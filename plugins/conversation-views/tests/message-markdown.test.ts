@@ -25,6 +25,11 @@ vi.mock("../ui/features/chat/MarkdownImage", () => ({
 const render = (content: string) =>
   renderToStaticMarkup(createElement(MessageMarkdown, { content }));
 describe("message Markdown", () => {
+  it("preserves canonical conversation links and removes non-navigation Yomni URLs", () => {
+    const url = "yomni://conversations/c43933c1-0d3b-4a6d-b218-9d9a0f9c942e?message=one";
+    expect(render(`[open](${url})`)).toContain(`href="${url}"`);
+    expect(render(`[unsafe](${url}&command=send)`)).not.toContain("yomni://");
+  });
   it("preserves soft and explicit line breaks without adding breaks to code", () => {
     const html = render(
       "One\n**Two**  \nThree\n\n```text\ncode one\ncode two\n```",

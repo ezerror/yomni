@@ -1,6 +1,7 @@
 import { ToolExecution } from "@yomni/ui/tool-execution";
 import { AgentFileChange } from "@yomni/ui";
 import { AlertCircle } from "@yomni/ui/icons";
+import { useTranslation } from "react-i18next";
 import type {
   ChatMessage,
   ToolCall,
@@ -49,6 +50,7 @@ export function ToolCard({
   onToggle: (value: boolean) => void;
   renderResult?: (fallback: React.ReactNode) => React.ReactNode;
 }) {
+  const { t } = useTranslation();
   const presentation = definition?.presentation;
   const nativeCommand = nativeCommandDetails(call, message);
   const nativeFiles = codexFileChanges(call);
@@ -57,6 +59,7 @@ export function ToolCard({
   const output = nativeCommand ? nativeCommand.output : parsedResult(message);
   const metric = toolMetric(output, presentation, zh);
   const failure = state === "failed" ? toolResult(message) : undefined;
+  const mcpStatus = failure?.mcpOutcome && t(`mcp.toolStatus.${failure.mcpOutcome}`);
   const status =
     state === "running"
       ? zh
@@ -111,8 +114,8 @@ export function ToolCard({
     <div className="tool-failure">
       <AlertCircle size={18} />
       <div>
-        <strong>{status}</strong>
-        <p>{failure.preview}</p>
+        <strong>{mcpStatus || status}</strong>
+        {failure.preview && <p>{failure.preview}</p>}
       </div>
     </div>
   ) : nativeFiles.length > 0 ? (

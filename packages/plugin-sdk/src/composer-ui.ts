@@ -31,6 +31,7 @@ export interface ComposerDraftReceipt {
 export interface ComposerDraftController {
   readonly ready: boolean;
   readonly signal: AbortSignal;
+  stageEmptyComposerDraft?(key: string, draft: ComposerDraft): (() => void) | undefined;
   retain(): () => void;
   subscribeComposerDraft(key: string, listener: () => void): () => void;
   composerDraftRevision(key: string): number;
@@ -294,6 +295,7 @@ export interface ChatComposerProps {
   readonly waitForCompletion?: boolean;
   readonly pending: boolean;
   readonly onSend: () => void;
+  readonly onScheduleMessage?: (input: { id: string; at: string }) => Promise<void>;
   readonly onCommandMessage?: (sessionId: string) => void | Promise<void>;
   readonly executionMode: NonNullable<
     import("@yomni/contracts").StartRunInput["executionMode"]
@@ -306,6 +308,7 @@ export interface ChatComposerProps {
   readonly advancedModeAvailable: boolean;
   readonly onSteer: () => void;
   readonly onCancel: () => void;
+  readonly onEscape?: () => boolean;
   readonly onSettings: () => void;
 }
 

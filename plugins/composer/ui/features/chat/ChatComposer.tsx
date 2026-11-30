@@ -49,6 +49,7 @@ import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
 import { ComposerRunPanel, type RunPanelActivity } from "./ComposerRunPanel";
 import { composerSkillMarker as skillMarker } from "@yomni/plugin-sdk/composer-ui";
+import { ScheduleMessageAction } from "./ScheduleMessageAction";
 
 const clipboardExtension: Readonly<Record<string, string>> = {
   "image/gif": "gif",
@@ -205,12 +206,14 @@ export function ChatComposer({
   waitForCompletion = false,
   pending,
   onSend,
+  onScheduleMessage,
   onCommandMessage,
   executionMode,
   onExecutionMode,
   advancedModeAvailable,
   onSteer,
   onCancel,
+  onEscape,
   onSettings,
 }: Props): React.JSX.Element {
   const platform = useApplicationPlatform();
@@ -221,10 +224,16 @@ export function ChatComposer({
   const beforeCaret = input.slice(0, caret);
   const slashMatch = /(?:^|\s)\/([^\s/]*)$/.exec(beforeCaret);
   const slashIndex = slashMatch ? beforeCaret.lastIndexOf("/") : -1;
+  const currentProfile = profiles.find((p) => p.id === selection.profileId);
+  const external = currentProfile?.connection?.kind === "agent";
+  const managedSkills = !external && (!selection.harness ||
+    ["yomni.default-agent.runtime", "yomni.pi-agent.runtime"].includes(selection.harness));
   const commands = useComposerCommands(
     projectId,
     input,
     slashMatch?.[1] ?? null,
+    sessionId,
+    managedSkills,
   );
   const pluginModes = usePluginComposerModes();
   const inputLayout = useActionBarLayoutMenu();
@@ -541,8 +550,6 @@ export function ChatComposer({
       if (mounted.current) setCommandBusy(false);
     }
   }
-  const currentProfile = profiles.find((p) => p.id === selection.profileId);
-  const external = currentProfile?.connection?.kind === "agent";
   const cliConfig = currentProfile?.modelConfigurations?.[selection.model];
   const attachmentsDisabled =
     external && !cliConfig?.cliImages && !cliConfig?.cliFiles;
@@ -1004,6 +1011,11 @@ export function ChatComposer({
                 !event.altKey &&
                 !event.ctrlKey &&
                 !event.metaKey
+              if (event.key === "Escape" && onEscape?.()) {
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+              }
               ) {
                 event.preventDefault();
                 if (!voice && !pluginModes.busy) onSend();
@@ -1255,6 +1267,11 @@ export function ChatComposer({
                 !event.altKey &&
                 !event.ctrlKey &&
                 !event.metaKey &&
+              if (event.key === "Escape" && onEscape?.()) {
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+              }
                 !event.nativeEvent.isComposing
               ) {
                 event.preventDefault();
@@ -1362,7 +1379,9 @@ export function ChatComposer({
                     </small>
                   </span>
                   <span className="composer-command-alias">
-                    {item.id.startsWith("skill:")
+                    {commands.skills.some((skill) => skill.origin === "workspace" && `skill:${skill.id}` === item.id)
+                      ? "SSH"
+                      : item.id.startsWith("skill:")
                       ? commands.skills.find(
                           (skill) => `skill:${skill.id}` === item.id,
                         )?.origin === "bundled"
@@ -1619,6 +1638,16 @@ export function ChatComposer({
                         : executionMode === "goal"
                           ? "conversation.createGoal"
                           : "conversation.send",
+            {onScheduleMessage && executionMode === "default" && (
+              <ScheduleMessageAction
+                schedule={onScheduleMessage}
+                disabled={pending || uploading || commandBusy || !!voice}
+                restriction={attachments.length || references.length || skill || input.includes(skillMarker)
+                  ? t("conversation.scheduleMessage.textOnly")
+                  : !input.trim() || !modelAvailable(profiles, selection)
+                    ? t("conversation.scheduleMessage.missingInput") : ""}
+              />
+            )}
                     )
               }
               disabled={

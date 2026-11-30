@@ -6,6 +6,7 @@ import {
   harnessEfforts,
   harnessDefaultEffort,
   modelPickerCapabilities,
+  modelLifecycleForSelection,
 } from "@yomni/model-catalog";
 import { useState, useEffect, useRef } from "react";
 import { domainProjectId } from "../../app/project-scope";
@@ -69,7 +70,8 @@ export function ModelMenu({
     initialHarness,
     isCli,
   ]);
-  const nativeModel = nativeCache[modelKey(selection.profileId, selection.model)];
+  const nativeModel =
+    nativeCache[modelKey(selection.profileId, selection.model)];
   const currentCapabilities = modelPickerCapabilities(
     profile,
     selection.model,
@@ -111,30 +113,47 @@ export function ModelMenu({
   const models = profiles
     .filter((item) => item.enabled)
     .flatMap((item) =>
-      item.models.map((model) => ({
-        id: `${item.id}/${model}`,
-        modelId: model,
-        label: modelLabel(item, model),
-        provider: item.name,
-        providerId: item.id,
-        sourceKind:
-          item.connection?.kind === "agent"
-            ? (item.connection.adapterName ?? "CLI")
-            : item.connection?.kind === "account"
-              ? i18n.language.startsWith("zh")
-                ? "账户"
-                : "Account"
-              : "API",
-        icon: <ModelBrandIcon model={model} size={16} />,
-        providerBrand: item.providerId ?? item.name,
-        capabilities: modelPickerCapabilities(
-          item,
+      [
+        ...new Set([
+          ...item.models,
+          ...(item.id === selection.profileId &&
+          item.modelLifecycle?.[selection.model]
+            ? [selection.model]
+            : []),
+        ]),
+      ].map((model) => {
+        const harnesses = modelHarnesses(item, model);
+        const harness =
+          harnesses.find((candidate) => candidate.id === selection.harness) ??
+          harnesses[0];
+        const lifecycle = modelLifecycleForSelection(item, model, harness?.id);
+        return {
+          id: `${item.id}/${model}`,
+          modelId: model,
+          ...(lifecycle ? { lifecycle } : {}),
+          disabled: !item.models.includes(model),
+          label: modelLabel(item, model),
+          provider: item.name,
+          providerId: item.id,
+          sourceKind:
+            item.connection?.kind === "agent"
+              ? (item.connection.adapterName ?? "CLI")
+              : item.connection?.kind === "account"
+                ? i18n.language.startsWith("zh")
+                  ? "账户"
+                  : "Account"
+                : "API",
+          icon: <ModelBrandIcon model={model} size={16} />,
+          providerBrand: item.providerId ?? item.name,
+          capabilities: modelPickerCapabilities(
+            item,
+            model,
+            nativeCache[modelKey(item.id, model)],
+          ),
+          profile: item,
           model,
-          nativeCache[modelKey(item.id, model)],
-        ),
-        profile: item,
-        model,
-      })),
+        };
+      }),
     );
   return (
     <ModelSelector
@@ -256,8 +275,8 @@ export function ModelMenu({
             code
               ? t(`conversation.modelError.${code}`)
               : i18n.language.startsWith("zh")
-              ? "无法读取模型选项，请检查连接后重试。"
-              : "Check the connection and try loading model options again.",
+                ? "无法读取模型选项，请检查连接后重试。"
+                : "Check the connection and try loading model options again.",
           );
           throw error;
         }

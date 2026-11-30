@@ -635,8 +635,9 @@ export function useConversations(
   return {
     fork: async (
       messageId: string,
+      selection: ModelSelection,
       editContent?: string,
-      selection?: ModelSelection,
+      resumeEdited = false,
     ) => {
       const source = activeRef.current;
       if (!source) throw new Error("Conversation unavailable");
@@ -647,11 +648,12 @@ export function useConversations(
         messageId,
         editContent,
       );
+      saveConversationModel(branch, selection);
       if (projectRef.current !== projectId || scopeRef.current !== selectionKey)
         return;
       await refresh();
       if (version === selectionVersion.current) await select(branch.id);
-      if (editContent !== undefined && selection) {
+      if (editContent !== undefined && resumeEdited) {
         try {
           await runApi.retryQueued({
             sessionId: branch.id,

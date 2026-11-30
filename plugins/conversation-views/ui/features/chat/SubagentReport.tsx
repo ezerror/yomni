@@ -23,6 +23,13 @@ export function SubagentReport({ message }: { message: ChatMessage }) {
       >
         {source.name} · {t(`conversation.delegateStatus.${source.status}`)}
       </button>
+      {!!source.backgroundTasks?.length && (
+        <span>
+          {t("conversation.delegateBackground")} ·{" "}
+          {source.backgroundTasks.map(({ status }) =>
+            t(`conversation.delegateTask.${status}`)).join(" · ")}
+        </span>
+      )}
       {error && <p role="alert">{error}</p>}
     </div>
   );

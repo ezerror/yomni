@@ -93,12 +93,28 @@ export function toolResult(message?: ChatMessage): {
   failed: boolean;
   preview: string;
   approvalDeclined?: true;
+  mcpOutcome?: "server-error" | "invalid-output" | "unavailable";
 } {
   const value = parsedResult(message);
   if (message?.commandOutcome?.approvalDeclined ||
       (projectField(value, "error") === "PERMISSION_DENIED" &&
        projectField(value, "reason") === "user_rejected"))
     return { failed: true, preview: "PERMISSION_DENIED", approvalDeclined: true };
+  const mcpOutcome = projectField(value, "mcpOutcome");
+  if (mcpOutcome === "server-error" || mcpOutcome === "invalid-output") {
+    const content = projectField(value, "content");
+    const preview = Array.isArray(content)
+      ? content.map((item) => projectField(item, "type") === "text"
+          ? projectField(item, "text") : undefined)
+          .filter((item): item is string => typeof item === "string").join("\n")
+      : "";
+    return { failed: true, preview, mcpOutcome };
+  }
+  const error = projectField(value, "error");
+  if ((typeof error === "string" && error.includes("MCP_RESULT_UNAVAILABLE:")) ||
+      (typeof value === "string" && value.includes("MCP_RESULT_UNAVAILABLE:"))) {
+    return { failed: true, preview: "", mcpOutcome: "unavailable" };
+  }
   if (message?.outcome === "failed")
     return { failed: true, preview: message.content };
   if (value && typeof value === "object" && "error" in value)

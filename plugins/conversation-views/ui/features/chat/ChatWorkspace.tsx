@@ -1,5 +1,11 @@
 import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
+import { conversationLink } from "@yomni/contracts/application-ui";
+import { MessageLinkContext } from "./message-link-context";
+import { retractEarlySend } from "./retract-early-send";
+import type { ComposerDraft } from "@yomni/plugin-sdk/composer-ui";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { createFrontendServiceHandle } from "@yomni/plugin-sdk/frontend-services";
+import type { ScheduleChatMessageInput } from "@yomni/contracts";
 import { domainUiRequest } from "../../app/project-scope";
 import { conversationWorkspace } from "../../app/conversation-workspace";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
@@ -54,6 +60,7 @@ import {
 import { ConversationTerminalOutputContext, ConversationTerminalOutputStore } from "./terminal-find-output";
 import { ToolApprovalScope } from "./ToolApprovalScope";
 import { CapsuleButton } from "@yomni/ui/capsule-toolbar";
+import { Button } from "@yomni/ui/primitives";
 import {
   ActionBarLayoutProvider,
   ChatComposerDock,
@@ -155,7 +162,9 @@ interface Props {
   ) => Promise<void>;
   readonly onBranch: (
     messageId: string,
+    selection: ModelSelection,
     editContent?: string,
+    resumeEdited?: boolean,
   ) => Promise<import("@yomni/contracts").SessionId | undefined>;
   readonly onRefresh: () => Promise<void>;
   readonly onNewConversation: () => void;
@@ -1135,6 +1144,109 @@ export function ChatWorkspace({
     ? t(`conversation.modelError.${connectionError}`)
     : runError;
   const running = Boolean(stream.runId);
+  const sentDraft = useRef<{
+    project: string;
+    scope: string;
+    generation: number;
+    originSessionId: string | undefined;
+    original: ComposerDraft;
+    visible: boolean;
+    requested: boolean;
+    receipt?: { sessionId: string; runId: string };
+  }>(undefined);
+  const escapeStops = useRef(new Set<string>());
+  const draftScope = presentation.contextKey ?? projectId;
+  const retractionContext = useRef({ projectId, draftScope, draftGeneration, sessionId: conversation?.id });
+  retractionContext.current = { projectId, draftScope, draftGeneration, sessionId: conversation?.id };
+  const scheduleDraft = useRef({ input, attachments, references, skill });
+  scheduleDraft.current = { input, attachments, references, skill };
+  const canScheduleMessage = !workbenchView && !activeComposerDraft &&
+    !conversationPending && !conversation?.scheduledSource && !conversation?.delegateExecution &&
+    !conversation?.delegationSource && conversation?.sideConversation?.persistence !== "temporary";
+  const scheduleMessage = useStableEvent(async (request: { id: string; at: string }) => {
+    const content = input;
+    if (!canScheduleMessage || pendingRef.current || executionMode !== "default" ||
+        !content.trim() || attachments.length || references.length || skill ||
+        content.includes(composerSkillMarker) || !modelAvailable(profiles, selection))
+      throw new Error("Schedule a plain-text message from an available chat");
+    const owner = retractionContext.current;
+    const scopeProject = conversation ? conversation.projectId : domainProjectId(projectId);
+    const payload: ScheduleChatMessageInput = { ...request, content, selection };
+    pendingRef.current = true;
+    setPending(true);
+    try {
+      if (environmentActions.size && !(await Promise.all(environmentActions)).every(Boolean))
+        throw new Error("Save the environment selection before scheduling a message");
+      await createFrontendServiceHandle(platform.services, "scheduledMessages").call("create", payload, {
+        ...(scopeProject ? { projectId: scopeProject } : {}),
+        ...(owner.sessionId ? { sessionId: owner.sessionId } : {}),
+      });
+      const current = retractionContext.current;
+      const latest = scheduleDraft.current;
+      if (owner.projectId === current.projectId && owner.draftScope === current.draftScope &&
+          owner.draftGeneration === current.draftGeneration && owner.sessionId === current.sessionId &&
+          latest.input === content && !latest.attachments.length && !latest.references.length && !latest.skill)
+        setInput("");
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
+  });
+  if (
+    sentDraft.current?.receipt?.runId === stream.runId &&
+    (stream.content.trim() || stream.toolCalls.length || stream.toolResults.size ||
+      stream.activityMessages?.some((item) => item.content.trim() || item.toolCalls?.length))
+  )
+    sentDraft.current!.visible = true;
+  const stopFromComposer = useStableEvent((runId: import("@yomni/contracts").RunId) => {
+    if (escapeStops.current.has(runId)) return;
+    escapeStops.current.add(runId);
+    const candidate = sentDraft.current;
+    const receipt = candidate?.receipt;
+    void (async () => {
+      if (!candidate || receipt?.runId !== runId) {
+        await runApi.cancel(runId);
+        return;
+      }
+      const sessionId = receipt.sessionId as import("@yomni/contracts").SessionId;
+      const key = composerDraftKey(candidate.scope, sessionId);
+      const stillCurrent = () => {
+        const value = retractionContext.current;
+        return !drafts.signal.aborted &&
+          sentDraft.current === candidate && !candidate.visible &&
+          value.projectId === candidate.project && value.draftScope === candidate.scope &&
+          value.draftGeneration === candidate.generation &&
+          value.sessionId === sessionId;
+      };
+      const restored = await retractEarlySend({
+        runId,
+        requestCancellation: () => runApi.cancel(runId),
+        read: () => services.conversations.get(sessionId),
+        stage: () => drafts.stageEmptyComposerDraft?.(key, candidate.original),
+        consume: (messageId) => services.conversations.retractCancelledInput(
+          sessionId, domainProjectId(candidate.project), runId, messageId,
+        ),
+        current: stillCurrent,
+      });
+      if (restored) await onRefresh();
+    })().catch((error) => {
+      console.warn("Could not confirm early message retraction", error);
+      setError(t("conversation.retractionFailed"));
+    }).finally(() => {
+      escapeStops.current.delete(runId);
+      if (sentDraft.current === candidate && receipt?.runId === runId)
+        sentDraft.current = undefined;
+    });
+  });
+  const interruptedTools = conversation?.run &&
+    ["interrupted", "cancelled", "failed"].includes(conversation.run.status)
+    ? conversation.toolExecution
+    : undefined;
+  const interruptedModel =
+    !interruptedTools &&
+    !conversation?.delegationSource &&
+    conversation?.run?.status === "interrupted" &&
+    conversation.run.phase === "model";
   const restoredFollowupKey = followupStageKey(references);
   useEffect(() => {
     // Rehydrated mentions use the same staging path once; failures never auto-retry.
@@ -1645,6 +1757,25 @@ export function ChatWorkspace({
           )?.reference
         : undefined);
     const sendingReferences = override === undefined ? references : [];
+    const retractable: NonNullable<typeof sentDraft.current> | undefined =
+      override === undefined && !draft && !running && !workbenchView &&
+      conversation?.sideConversation?.persistence !== "temporary"
+      ? {
+          project: projectId,
+          scope: draftScope,
+          generation: draftGeneration,
+          originSessionId: conversation?.id,
+          original: {
+            input,
+            attachments: sendingAttachments,
+            references: sendingReferences,
+            ...(selectedSkill ? { skill: selectedSkill } : {}),
+          },
+          requested: false,
+          visible: false,
+        }
+      : undefined;
+    if (retractable) sentDraft.current = retractable;
     if (override === undefined && !draft) {
       setInput("");
       setAttachments([]);
@@ -1754,7 +1885,7 @@ export function ChatWorkspace({
           (message, position) => position > index && message.role === "user",
         );
         if (index >= 0 && nextUser > index) {
-          const branchId = await onBranch(history[nextUser - 1]!.id);
+          const branchId = await onBranch(history[nextUser - 1]!.id, selection);
           if (!branchId)
             throw new Error("Conversation changed before branching");
         }
@@ -1780,8 +1911,14 @@ export function ChatWorkspace({
           undefined,
           modeOverride ?? executionMode,
         );
+        if (retractable && sentDraft.current === retractable) {
+          sentDraft.current.receipt = started;
+          if (retractable.requested)
+            stopFromComposer(started.runId as import("@yomni/contracts").RunId);
+        }
       }
     } catch (cause) {
+      if (sentDraft.current === retractable) sentDraft.current = undefined;
       setSubmission(undefined);
       if (override === undefined && !draft) {
         restore({
@@ -1852,6 +1989,10 @@ export function ChatWorkspace({
         lastUser?.id !== message.id
       )
         return Promise.reject(new Error(t("conversation.editLastOnly")));
+      if (!modelAvailable(profiles, selection)) {
+        setError(t("queue.chooseModel"));
+        return;
+      }
       pendingRef.current = true;
       setPending(true);
       return (async () => {
@@ -1875,6 +2016,10 @@ export function ChatWorkspace({
           domainProjectId(projectId),
           message.id,
           preview.revision,
+          {
+            content: message.content,
+            attachmentIds: message.attachments?.map((item) => item.id) ?? [],
+          },
         );
         await onRefresh();
         await onSend(
@@ -1914,7 +2059,12 @@ export function ChatWorkspace({
       if (pendingRef.current) return;
       pendingRef.current = true;
       setPending(true);
-      return onBranch(user.id, displayMessageContent(user))
+      return onBranch(
+        user.id,
+        selection,
+        displayMessageContent(user),
+        modelAvailable(profiles, selection),
+      )
         .catch((cause) => {
           setError(String(cause));
           throw cause;
@@ -1929,7 +2079,7 @@ export function ChatWorkspace({
       if (pendingRef.current) return;
       pendingRef.current = true;
       setPending(true);
-      return onBranch(message.id)
+      return onBranch(message.id, selection)
         .catch((cause) => {
           setError(String(cause));
           throw cause;
@@ -1997,6 +2147,15 @@ export function ChatWorkspace({
       pending,
     ],
   );
+  const linkForMessage = useMemo(() => {
+    if (!conversation || conversation.recordRevision === undefined ||
+        conversation.sideConversation?.persistence === "temporary")
+      return undefined;
+    const sessionId = conversation.id;
+    const ids = new Set(conversation.messages.map((message) => message.id));
+    return (messageId: string) =>
+      ids.has(messageId) ? conversationLink({ sessionId, messageId }) : undefined;
+  }, [conversation?.id, conversation?.messages, conversation?.recordRevision, conversation?.sideConversation?.persistence]);
   const liveMessage = useMemo(
     () =>
       running || stream.content || stream.thinking
@@ -2823,6 +2982,7 @@ export function ChatWorkspace({
                         }
                   }
                 >
+                  <MessageLinkContext.Provider value={linkForMessage}>
                   <ConversationMessages
                     disclosureScope={readingScope}
                     identity={conversationAgentIdentity(
@@ -2873,6 +3033,7 @@ export function ChatWorkspace({
                         : liveMessage
                     }
                   />
+                  </MessageLinkContext.Provider>
                 </MessageFollowUp.Provider>
                 <ToolApprovals
                   onWaitingChange={setStageWaiting}
@@ -2894,6 +3055,13 @@ export function ChatWorkspace({
                 {displayedRunError && (
                   <p role="alert" className="run-error">
                     {t("conversation.error")}：{displayedRunError}
+                    {connectionError === "MODEL_CONNECTION_RETIRED" && (
+                      <Button size="small" variant="quiet" onClick={() =>
+                        composerRef.current?.querySelector<HTMLButtonElement>(".yomni-model-trigger")?.click()
+                      }>
+                        {t("conversation.changeRetiredModel")}
+                      </Button>
+                    )}
                   </p>
                 )}
                 {presentation.showMetrics !== false &&
@@ -2932,7 +3100,8 @@ export function ChatWorkspace({
           </footer>
         )}
       </div>
-      {conversation?.toolExecution && !taskSource && !running && (
+      {(interruptedTools ||
+        (interruptedModel && (!scopedDetail || scopedDetail.latest))) && !taskSource && !running && (
         <div className="execution-recovery" role="status">
           <Clock
             size={16}
@@ -2942,19 +3111,32 @@ export function ChatWorkspace({
           <div className="execution-recovery-copy">
             <strong>{t("conversation.recoveryTitle")}</strong>
             <p>
-              {t("conversation.recoveryHelp", {
-                saved: conversation.toolExecution.results.length,
-                total:
-                  conversation.toolExecution.assistant.toolCalls?.length ?? 0,
-              })}
+              {interruptedTools
+                ? t("conversation.recoveryHelp", {
+                    saved: interruptedTools.results.length,
+                    total: interruptedTools.assistant.toolCalls?.length ?? 0,
+                  })
+                : t("conversation.recoveryModelHelp")}
             </p>
           </div>
           <button
             type="button"
             disabled={pending || !selection.profileId || !selection.model}
-            onClick={() => void send(t("conversation.recoveryInstruction"))}
+            onClick={() =>
+              void send(
+                t(
+                  interruptedTools
+                    ? "conversation.recoveryInstruction"
+                    : "conversation.recoveryModelInstruction",
+                ),
+              )
+            }
           >
-            {t("conversation.recoveryContinue")}
+            {t(
+              interruptedTools
+                ? "conversation.recoveryContinue"
+                : "conversation.recoveryModelContinue",
+            )}
             <ArrowRight size={14} aria-hidden="true" />
           </button>
         </div>
@@ -3044,6 +3226,11 @@ export function ChatWorkspace({
                 conversation={conversation}
                 onRefresh={onRefresh}
                 selection={selection}
+                retryUnavailable={
+                  !!conversation.branchedFrom &&
+                  !conversation.pendingInputs?.[0]?.queueSelection &&
+                  !modelAvailable(profiles, selection)
+                }
                 running={running}
                 runId={stream.runId}
                 steerAvailable={
@@ -3487,6 +3674,7 @@ export function ChatWorkspace({
               waitForCompletion={!!workbenchView || conversationPending}
               onSettings={onOpenSettings}
               onSend={() => void send()}
+              {...(canScheduleMessage ? { onScheduleMessage: scheduleMessage } : {})}
               onCommandMessage={async (id) => {
                 if (id !== conversation?.id)
                   await onOpenConversation(
@@ -3498,6 +3686,21 @@ export function ChatWorkspace({
               onExecutionMode={setExecutionMode}
               advancedModeAvailable={advancedModeAvailable}
               onSteer={() => void send(undefined, "steer")}
+              onEscape={() => {
+                const current = sentDraft.current;
+                if (current && !current.receipt && pendingRef.current &&
+                    current.project === projectId && current.scope === draftScope &&
+                    current.generation === draftGeneration &&
+                    current.originSessionId === conversation?.id) {
+                  current.requested = true;
+                  if (stream.runId)
+                    void runApi.cancel(stream.runId).catch(() => setError(t("conversation.retractionFailed")));
+                  return true;
+                }
+                if (!stream.runId) return false;
+                stopFromComposer(stream.runId);
+                return true;
+              }}
               onCancel={() => {
                 if (stream.runId)
                   void runApi

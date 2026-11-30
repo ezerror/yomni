@@ -62,3 +62,25 @@ it("distinguishes a declined approval from a provider permission error without c
   expect(toolResult(providerDenied).approvalDeclined).toBeUndefined();
   expect(failedToolIds([tool], new Map([[tool.id, declined]]))).toEqual([tool.id]);
 });
+
+it("preserves MCP server details and distinguishes unknown execution outcomes", () => {
+  const tool = call("mcp", "mcp_test_structured");
+  const serverError = result(tool.id, JSON.stringify({
+    content: [{ type: "text", text: "server detail" }],
+    isError: true,
+    mcpOutcome: "server-error",
+  }), "completed");
+  const invalid = result(tool.id, JSON.stringify({
+    content: [{ type: "text", text: "text from invalid response" }],
+    isError: true,
+    mcpOutcome: "invalid-output",
+  }), "completed");
+  const unavailable = result(tool.id, JSON.stringify({
+    error: "MCP_RESULT_UNAVAILABLE: No verifiable response was received.",
+  }), "failed");
+  expect(processToolState(tool, serverError)).toBe("failed");
+  expect(toolResult(serverError)).toMatchObject({ preview: "server detail", mcpOutcome: "server-error" });
+  expect(processToolState(tool, invalid)).toBe("failed");
+  expect(toolResult(invalid)).toMatchObject({ preview: "text from invalid response", mcpOutcome: "invalid-output" });
+  expect(toolResult(unavailable)).toMatchObject({ failed: true, mcpOutcome: "unavailable" });
+});

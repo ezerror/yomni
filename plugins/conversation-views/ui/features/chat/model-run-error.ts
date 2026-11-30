@@ -1,16 +1,19 @@
+import { MODEL_NO_VISIBLE_RESPONSE, reportedModelConnectionError } from "@yomni/contracts";
 import {
-  MODEL_CONNECTION_ERRORS,
   modelConnectionError,
   type ModelConnectionError,
 } from "@yomni/contracts/model-inference";
 
 export function modelRunError(
   message?: string,
-): ModelConnectionError | undefined {
+): ModelConnectionError | "MODEL_NO_VISIBLE_RESPONSE" | undefined {
   if (!message) return undefined;
-  const known = MODEL_CONNECTION_ERRORS.find(
-    (code) => message === code || message.endsWith(`: ${code}`),
-  );
+  if (
+    message === MODEL_NO_VISIBLE_RESPONSE ||
+    message.endsWith(`: ${MODEL_NO_VISIBLE_RESPONSE}`)
+  )
+    return "MODEL_NO_VISIBLE_RESPONSE";
+  const known = reportedModelConnectionError(message);
   if (known) return known;
 
   // Saved API failures can contain the same wrapper at multiple service boundaries.

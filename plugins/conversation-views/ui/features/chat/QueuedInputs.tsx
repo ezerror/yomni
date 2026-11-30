@@ -28,12 +28,14 @@ export function QueuedInputs({
   onRestore,
   onRestoreQueue,
   selection,
+  retryUnavailable = false,
   running,
   runId,
   steerAvailable,
 }: {
   onRestoreQueue: (messages: readonly ChatMessage[]) => void;
   selection: ModelSelection;
+  retryUnavailable?: boolean;
   running: boolean;
   runId: RunId | null;
   steerAvailable: boolean;
@@ -160,7 +162,7 @@ export function QueuedInputs({
     }
   }
   async function retry() {
-    if (busyRef.current) return;
+    if (busyRef.current || retryUnavailable) return;
     busyRef.current = true;
     setBusy(true);
     setError("");
@@ -211,11 +213,14 @@ export function QueuedInputs({
         <strong>{t("conversation.queuedInput")}</strong>
         <div className="queued-inputs-header-actions">
           {interrupting && <p role="status">{t("queue.interrupting")}</p>}
+          {!!items.length && !running && retryUnavailable && (
+            <p role="status">{t("queue.chooseModel")}</p>
+          )}
           {!!items.length && !running && (
             <Button
               size="sm"
               variant="quiet"
-              disabled={busy || editing !== null}
+              disabled={busy || editing !== null || retryUnavailable}
               onClick={() => void retry()}
             >
               {t("queue.retryNext")}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { conversationLink } from "@yomni/contracts/application-ui";
 import type { ConversationWorkflowSummary as ConversationSummary } from "@yomni/contracts/conversation-workflow";
 import { SidebarRowStatus } from "../../app/SidebarRowStatus";
 import {
@@ -13,6 +14,7 @@ import {
   Trash2,
   Eye,
   EyeOff,
+  Link,
   MessageSquare,
 } from "@yomni/ui/icons";
 import type { MenuItem } from "@yomni/ui/menu";
@@ -101,6 +103,8 @@ export function ConversationRow({
 }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [linkFeedback, setLinkFeedback] = useState<"copied" | "failed">();
+  const link = conversationLink({ sessionId: item.id });
   const actions = [
     { action: "rename", label: "rename", Icon: Pencil },
     {
@@ -180,6 +184,11 @@ export function ConversationRow({
           </SidebarConversationPreview>
         </>
       )}
+      {linkFeedback && (
+        <span className="yomni-visually-hidden" role="status">
+          {t(linkFeedback === "copied" ? "conversation.linkCopied" : "conversation.copyFailed")}
+        </span>
+      )}
     </>
   );
   const className = `conversation-row${active ? " active" : ""}${selected ? " selected" : ""}`;
@@ -209,6 +218,21 @@ export function ConversationRow({
           onSelect: () => onAction("pin-global"),
         },
       ],
+    });
+  if (link)
+    menuItems.splice(1, 0, {
+      label: t("conversation.copyConversationLink"),
+      icon: Link,
+      disabled: busy,
+      onSelect: async () => {
+        setLinkFeedback(undefined);
+        try {
+          await navigator.clipboard.writeText(link);
+          setLinkFeedback("copied");
+        } catch {
+          setLinkFeedback("failed");
+        }
+      },
     });
   return (
     <SidebarConversationRow

@@ -50,6 +50,13 @@ function ToolApprovalList({
   const files = !streamedFiles.length && patchRequest ? codexFileChanges(patchRequest) : streamedFiles;
   const reason = projectField(current?.call.input, "reason");
   const grantRoot = projectField(patchRequest?.input, "grantRoot");
+  const preview = current?.call.approvalPreview;
+  const versionName = projectField(preview, "name");
+  const versionSource = projectField(preview, "source");
+  const versionUri = projectField(preview, "uri");
+  const versionDescription = projectField(preview, "description");
+  const contentApproval = projectField(preview, "kind") === "content-version" &&
+    typeof versionName === "string" && typeof versionSource === "string";
   const otherCount = requests.filter(
     (request) => request.sessionId !== sessionId,
   ).length;
@@ -80,7 +87,7 @@ function ToolApprovalList({
           {...(current.rememberScope
             ? {
                 onAlwaysApprove: () => void resolve(current.id, true, true),
-                alwaysLabel: t("tools.allowAlways"),
+                alwaysLabel: t(current.rememberVersion ? "tools.allowVersion" : "tools.allowAlways"),
               }
             : {})}
         >
@@ -102,6 +109,12 @@ function ToolApprovalList({
                     <AgentFileChange value={{ files }} locale={locale} paginate />
                   </div>
                 ) : <p role="status">{t("tools.approvalChangesPending")}</p>}
+              </>
+            ) : contentApproval ? (
+              <>
+                <strong>{versionName} · {versionSource}</strong>
+                {typeof versionDescription === "string" && <p>{versionDescription}</p>}
+                {typeof versionUri === "string" && <code>{versionUri}</code>}
               </>
             ) : (
               <>

@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { MODEL_NO_VISIBLE_RESPONSE } from "@yomni/contracts";
 import { modelRunError } from "../ui/features/chat/model-run-error";
 
 describe("model run error presentation", () => {
+  it("localizes the actionable message when the model finished without a visible reply", () => {
+    expect(modelRunError(MODEL_NO_VISIBLE_RESPONSE)).toBe("MODEL_NO_VISIBLE_RESPONSE");
+    expect(modelRunError(`Error: ${MODEL_NO_VISIBLE_RESPONSE}`)).toBe("MODEL_NO_VISIBLE_RESPONSE");
+  });
   it("recognizes a saved API rejection with duplicate wrappers and a provider JSON body", () => {
     const message =
       'MODEL_REQUEST_REJECTED: MODEL_REQUEST_REJECTED: 402: {"message":"Insufficient Balance (request_id: test)","type":"insufficient_balance_error","code":"invalid_request_error"}';

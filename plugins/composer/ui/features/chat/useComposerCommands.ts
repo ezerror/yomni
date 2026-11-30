@@ -1,13 +1,17 @@
 import { useComposerServices } from "../../services";
-import { domainUiRequest } from "../../app/project-scope";
+import { domainProjectId, domainUiRequest } from "../../app/project-scope";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ComposerContributionDescriptor } from "@yomni/contracts";
+
+type MenuSkill = { id: string; name: string; description: string; origin: "bundled" | "installed" | "workspace" };
 
 export function useComposerCommands(
   projectId: string,
   input: string,
   slashQuery: string | null,
+  sessionId: string | undefined,
+  managed: boolean,
 ) {
   const platform = useApplicationPlatform();
   const { services, scopedComposer, scopedPlugins, observePluginChanges } = useComposerServices();
@@ -42,14 +46,13 @@ export function useComposerCommands(
   const [plugins, setPlugins] = useState<
     readonly (ComposerContributionDescriptor & { owner: string })[]
   >([]);
-  const [skills, setSkills] = useState<
-    readonly {
-      id: string;
-      name: string;
-      description: string;
-      origin: "bundled" | "installed";
-    }[]
-  >([]);
+  const [skills, setSkills] = useState<readonly MenuSkill[]>([]);
+  const [workspaceSkills, setWorkspaceSkills] = useState<{
+    scope: string;
+    items: readonly MenuSkill[];
+  }>();
+  const workspaceScope = JSON.stringify([projectId, sessionId]);
+  const epoch = useRef(0);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const changed = () => setRevision((value) => value + 1);
@@ -64,6 +67,50 @@ export function useComposerCommands(
   const [dismissed, setDismissed] = useState<string | null>(null);
   const open = slashQuery !== null && dismissed !== input;
   const hasArguments = /^\/\S+\s/.test(input);
+  useEffect(() => {
+    if (!open || !managed || !domainProjectId(projectId)) return;
+    const controller = new AbortController();
+    const scope = {
+      projectId: domainProjectId(projectId)!,
+      ...(sessionId ? { sessionId } : {}),
+      signal: controller.signal,
+    };
+    let alive = true;
+    const refresh = async () => {
+      const request = ++epoch.current;
+      try {
+        const listed = await services.skills.withScope(scope).list({ sshWorkspaceOnly: true });
+        if (alive && request === epoch.current) setWorkspaceSkills(listed.length ? {
+          scope: workspaceScope,
+          items: listed.filter(({ enabled }) => enabled).map((skill) => ({
+            id: skill.id,
+            name: skill.invocationId,
+            description: skill.description,
+            origin: skill.id.startsWith("yomni.skills.ssh.") ? "workspace" : skill.origin === "plugin" ? "bundled" : "installed",
+          })),
+        } : undefined);
+      } catch {
+        if (alive && request === epoch.current) setWorkspaceSkills(undefined);
+      }
+    };
+    const ssh = services.ssh.withScope(scope).changes();
+    void (async () => {
+      try {
+        for await (const _ of ssh) {
+          if (!alive) break;
+          setWorkspaceSkills(undefined);
+          void refresh();
+        }
+      } catch { /* SSH status is optional for ordinary local drafts. */ }
+    })();
+    void refresh();
+    return () => {
+      alive = false;
+      controller.abort();
+      void ssh.return?.().catch(() => {});
+      setWorkspaceSkills(undefined);
+    };
+  }, [open, managed, projectId, sessionId, workspaceScope, revision, services]);
   useEffect(() => {
     if (!open && !hasArguments) return;
     let active = true;
@@ -126,7 +173,7 @@ export function useComposerCommands(
   }, [input]);
   return {
     plugins,
-    skills,
+    skills: open && managed && workspaceSkills?.scope === workspaceScope ? workspaceSkills.items : skills,
     index,
     setIndex,
     open,

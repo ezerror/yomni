@@ -18,6 +18,27 @@ function disk() {
   return values;
 }
 
+test("stages early retraction durably and never rolls back a later edit or another window's draft", () => {
+  disk();
+  const one = createComposerDraftStore("one");
+  const another = createComposerDraftStore("one");
+  const closeOne = one.retain(), closeAnother = another.retain();
+  const key = composerDraftKey("project", "session");
+  const attachment = { id: "file", name: "file.png", mimeType: "image/png", size: 2 };
+  one.readComposerDraft(key);
+  another.updateComposerDraft(key, { input: "other window" });
+  expect(one.stageEmptyComposerDraft!(key, { input: "recalled", attachments: [attachment] })).toBeUndefined();
+  another.updateComposerDraft(key, { input: "" });
+  const undo = one.stageEmptyComposerDraft!(key, { input: "recalled", attachments: [attachment] });
+  expect(undo).toBeTypeOf("function");
+  expect(createComposerDraftStore("one").readComposerDraft(key)).toMatchObject({ input: "recalled", attachments: [attachment] });
+  one.updateComposerDraft(key, { input: "edited restored draft" });
+  undo!();
+  expect(one.readComposerDraft(key).input).toBe("edited restored draft");
+  closeOne();
+  closeAnother();
+});
+
 test("the Composer owner retains one account controller across views, then restores its persisted draft", async () => {
   const values = disk();
   const key = composerDraftKey("project", "conversation");

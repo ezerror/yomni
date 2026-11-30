@@ -7,8 +7,11 @@ import type { NotificationNavigation } from "@yomni/contracts/notifications-entr
 import { Blocks, Plug } from "@yomni/ui/icons";
 import type {
   ApplicationLayoutRegions,
+  ApplicationLaunchInput,
   WorkspaceModes,
 } from "@yomni/contracts/application-ui";
+import { parseConversationLink } from "@yomni/contracts/application-ui";
+import { claimConversationLinkLaunch, openConversationLinkEvent } from "./conversation-link-event";
 import { PluginComposerEdgeSlot, PluginWorkbench } from "@yomni/ui-runtime";
 import { useMountedUiSlot, useUiSlotDirectory } from "@yomni/ui-runtime";
 import type { PluginUiActions } from "@yomni/ui-runtime";
@@ -36,6 +39,7 @@ import {
   ConversationNavigation,
   ConversationRoutingError,
   resolveConversationRoute,
+  resolveConversationMessageId,
   isConversationNavigationPending,
   waitForConversationNavigation,
   type ConversationRoute,
@@ -277,13 +281,14 @@ export function ApplicationWorkspace({
   useEffect(() => () => routing.current.cancel(), []);
   const [routingFailure, setRoutingFailure] = useState<{
     sessionId: string;
-    code: "unavailable" | "conflict";
+    code: ConversationRoutingError["code"];
     target?: import("@yomni/contracts").NotificationTarget | undefined;
     attention?: boolean | undefined;
     messageId?: string | undefined;
     messageMatchText?: string | undefined;
     expectedProjectId?: string | undefined;
     childPanel?: boolean | undefined;
+    link?: boolean | undefined;
   }>();
   const modeLocationsKey = `yomni.workspace-mode.locations.v1:${account}`;
   const modeLocations = useRef(
@@ -357,6 +362,7 @@ export function ApplicationWorkspace({
         messageMatchText?: string | undefined;
         expectedProjectId?: string | undefined;
         childPanel?: boolean | undefined;
+        link?: boolean | undefined;
       } = {},
     ): Promise<boolean> => {
       const request = routing.current.begin();
@@ -377,10 +383,20 @@ export function ApplicationWorkspace({
         if (!conversation || conversation.deletedAt)
           throw new ConversationRoutingError("unavailable");
         if (
+          options.link &&
+          (conversation.recordRevision === undefined ||
+            conversation.sideConversation?.persistence === "temporary" ||
+            (conversation.projectId &&
+              !projects.snapshot.items.some(({ id }) => id === conversation!.projectId)))
+        )
+          throw new ConversationRoutingError("unavailable");
+        if (
           options.expectedProjectId !== undefined &&
           conversation.projectId !== domainProjectId(options.expectedProjectId)
         )
           throw new ConversationRoutingError("unavailable");
+        if (options.link && conversation.archived)
+          throw new ConversationRoutingError("archived");
         let childSessionId: string | undefined;
         if (options.childPanel && conversation.delegationSource) {
           const parent = await conversationApi.get(
@@ -401,14 +417,16 @@ export function ApplicationWorkspace({
             ? { ...current, projectId: conversation.projectId }
             : current,
         );
+        const messageId =
+          options.messageId === undefined || childSessionId
+            ? undefined
+            : resolveConversationMessageId(conversation.messages, options.messageId, options.link === true);
         if (
           options.messageId &&
           !childSessionId &&
-          !conversation.messages.some(
-            (message: { id: string }) => message.id === options.messageId,
-          )
+          messageId === undefined
         )
-          throw new ConversationRoutingError("unavailable");
+          throw new ConversationRoutingError(options.link ? "message-unavailable" : "unavailable");
         const descriptors = await scopedPlugins(
           conversation.projectId,
           conversation.id,
@@ -456,7 +474,7 @@ export function ApplicationWorkspace({
             sessionId: conversation.id,
           },
           attention: options.attention,
-          messageId: childSessionId ? undefined : options.messageId,
+          messageId,
           messageMatchText: childSessionId ? undefined : options.messageMatchText,
           key: request.id,
           route,
@@ -540,7 +558,10 @@ export function ApplicationWorkspace({
   useEffect(
     () =>
       platform.surfaces.onOpenConversation((value) => {
-        void openConversation(value.sessionId);
+        void openConversation(value.sessionId, {
+          messageId: value.messageId,
+          expectedProjectId: value.projectId,
+        });
       }),
     [projects.snapshot?.activeId, scope],
   );
@@ -552,6 +573,35 @@ export function ApplicationWorkspace({
     };
     window.addEventListener(WORKBENCH_OPEN_CONVERSATION, open);
     return () => window.removeEventListener(WORKBENCH_OPEN_CONVERSATION, open);
+  }, [openConversation]);
+  const [launchLink, setLaunchLink] = useState<ApplicationLaunchInput["conversationLink"]>();
+  useEffect(() => {
+    let active = true;
+    const accept = (input: unknown) => {
+      if (!active || !input || typeof input !== "object" || !("conversationLink" in input)) return;
+      const link = (input as ApplicationLaunchInput).conversationLink;
+      if (link && Number.isSafeInteger(link.sequence) && parseConversationLink(link.url))
+        setLaunchLink((old) => old && old.sequence >= link.sequence ? old : link);
+    };
+    const stop = platform.window.onInputChanged(accept);
+    void platform.window.input().then(accept, () => {});
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [platform.window]);
+  useEffect(() => {
+    if (!projectsReady || !launchLink || !claimConversationLinkLaunch(launchLink.sequence)) return;
+    const target = parseConversationLink(launchLink.url);
+    if (target) void openConversation(target.sessionId, { messageId: target.messageId, link: true });
+  }, [launchLink, openConversation, projectsReady]);
+  useEffect(() => {
+    const open = (event: Event) => {
+      const target = parseConversationLink((event as CustomEvent<unknown>).detail);
+      if (target) void openConversation(target.sessionId, { messageId: target.messageId, link: true });
+    };
+    window.addEventListener(openConversationLinkEvent, open);
+    return () => window.removeEventListener(openConversationLinkEvent, open);
   }, [openConversation]);
   const onNotificationNavigate = useStableEvent(
     async (value: NotificationNavigation) => {
@@ -581,15 +631,22 @@ export function ApplicationWorkspace({
             {t(
               routingFailure.code === "conflict"
                 ? "conversation.sourceConflict"
-                : "conversation.sourceUnavailable",
+                : routingFailure.code === "archived"
+                  ? "conversation.linkArchived"
+                  : routingFailure.code === "message-unavailable"
+                    ? "conversation.linkMessageUnavailable"
+                    : "conversation.sourceUnavailable",
             )}
-            <Button
+            {routingFailure.code !== "archived" && <Button
               onClick={() => {
-                void openConversation(routingFailure.sessionId, routingFailure);
+                void openConversation(routingFailure.sessionId, {
+                  ...routingFailure,
+                  ...(routingFailure.code === "message-unavailable" ? { messageId: undefined } : {}),
+                });
               }}
             >
-              {t("conversation.sourceRetry")}
-            </Button>
+              {t(routingFailure.code === "message-unavailable" ? "conversation.linkOpenConversation" : "conversation.sourceRetry")}
+            </Button>}
           </DialogNotice>
         </div>
       )}
@@ -1870,8 +1927,8 @@ function ProjectApp({
                   })().catch((cause) => setWorkbenchError(String(cause)));
                 }}
                 onRefresh={conversations.refresh}
-                onBranch={(id, content) =>
-                  conversations.fork(id, content, selection)
+                onBranch={(id, sourceSelection, content, resumeEdited) =>
+                  conversations.fork(id, sourceSelection, content, resumeEdited)
                 }
                 onOpenBranchSource={async (origin) => {
                   if (

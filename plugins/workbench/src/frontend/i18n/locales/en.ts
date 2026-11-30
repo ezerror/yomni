@@ -101,6 +101,13 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversation.sourceConflict":
     "More than one plugin can open this conversation. Check enabled plugins, then retry.",
   "conversation.sourceRetry": "Retry",
+  "conversation.linkArchived": "This conversation is archived. Open it from the archive list.",
+  "conversation.linkMessageUnavailable": "This message is no longer available.",
+  "conversation.linkOpenConversation": "Open conversation",
+  "conversation.copyConversationLink": "Copy conversation link",
+  "conversation.copyMessageLink": "Copy message link",
+  "conversation.linkCopied": "Link copied",
+  "conversation.retractionFailed": "Could not confirm the message was recalled. Check the draft and conversation before sending again.",
   "conversation.refreshFailed":
     "Conversation refresh failed. Displayed content is retained. Please retry.",
   "conversation.retryRefresh": "Reload conversations",
@@ -284,6 +291,7 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversation.addReference": "Add reference",
   "conversation.mentions": "Reference context",
   "conversation.contextSearching": "Searching context…",
+  "queue.chooseModel": "Select an available model to continue.",
   "conversation.contextEmpty":
     "No matching context; enable a plugin that provides context sources",
   "conversation.closeMentions": "Close reference list",
@@ -356,6 +364,11 @@ export const en: Record<keyof typeof zhCN, string> &
   "trust.global": "Global scope",
   "trust.permissions": "Declared capabilities",
   "trust.none": "No additional permissions declared",
+  "conversation.recoveryModelHelp":
+    "The app closed before the previous reply finished. Continue using the saved conversation.",
+  "conversation.recoveryModelContinue": "Continue reply",
+  "conversation.recoveryModelInstruction":
+    "Continue the previous task from the saved conversation. Reuse the partial reply and completed tool results. Before repeating any operation whose outcome is uncertain, verify it or ask me.",
   "trust.warning":
     "Only enable plugins you trust. Plugins run in the application process. Declared permissions are not an OS sandbox: code may access your files, network and programs.",
   "trust.cancel": "Cancel",
@@ -413,6 +426,14 @@ export const en: Record<keyof typeof zhCN, string> &
   "extensions.importSkill": "Import SKILL.md",
   "extensions.addMcp": "Add MCP",
   "extensions.mcpScope":
+  "conversation.delegateBackground": "Background tasks",
+  "conversation.delegateTask.queued": "Queued",
+  "conversation.delegateTask.running": "Running",
+  "conversation.delegateTask.cancelling": "Stopping",
+  "conversation.delegateTask.succeeded": "Succeeded",
+  "conversation.delegateTask.failed": "Failed",
+  "conversation.delegateTask.cancelled": "Cancelled",
+  "conversation.delegateTask.unknown": "Status unavailable",
     "Connection details are global. Enablement can be overridden for a project or conversation workspace.",
   "extensions.connectTools": "Connect to discover available tools.",
   "extensions.removeMcp": "Remove this MCP configuration and disconnect?",
@@ -477,6 +498,9 @@ export const en: Record<keyof typeof zhCN, string> &
   "plugins.manifestChanged":
     "The plugin manifest has changed. Remove and re-import it, then review its updated permissions.",
   "plugins.loadErrorHint":
+  "tools.allowVersion": "Allow and remember this version",
+  "skills.dynamicContent": "Unavailable because the source does not publish a verifiable file list",
+  "skills.previewInstructions": "Preview instructions",
     "This plugin could not be loaded. View details or re-import it.",
   "plugins.errorDetails": "Technical details",
   "plugins.title": "Plugins",
@@ -611,6 +635,11 @@ export const en: Record<keyof typeof zhCN, string> &
   "tools.result": "Tool result",
   "tools.call": "Tool call",
   "conversations.multiSelect": "Select conversations",
+  "mcp.onDemand": "Starts on demand",
+  "mcp.testConnection": "Test connection",
+  "mcp.toolStatus.server-error": "The MCP server reported an error",
+  "mcp.toolStatus.invalid-output": "The MCP response did not match the published output schema",
+  "mcp.toolStatus.unavailable": "No MCP result was received. Check the server outcome before retrying.",
   "conversations.exitSelection": "Exit selection",
   "conversations.showArchive": "Show archived conversations",
   "conversations.showActive": "Back to conversations",
@@ -635,11 +664,6 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversations.rename": "Rename",
   "conversations.delete": "Delete",
   "conversations.forgetDerivedData":
-  "mcp.onDemand": "Starts on demand",
-  "mcp.testConnection": "Test connection",
-  "mcp.toolStatus.server-error": "The MCP server reported an error",
-  "mcp.toolStatus.invalid-output": "The MCP response did not match the published output schema",
-  "mcp.toolStatus.unavailable": "No MCP result was received. Check the server outcome before retrying.",
     "Also remove plugin data derived from these conversations, including project and global memories",
   "conversations.cleanupPendingNote":
     "Failed cleanup is retried. Disabled plugins process it after reactivation. Exported files are unaffected.",
@@ -782,6 +806,15 @@ export const en: Record<keyof typeof zhCN, string> &
   "model.reasoning.minimal": "Minimal",
   "model.reasoning.low": "Low",
   "model.reasoning.medium": "Medium",
+  "conversation.scheduleMessage.sendOptions": "Send options",
+  "conversation.scheduleMessage.open": "Send later",
+  "conversation.scheduleMessage.at": "Send at",
+  "conversation.scheduleMessage.confirm": "Schedule message",
+  "conversation.scheduleMessage.future": "Choose a future time.",
+  "conversation.scheduleMessage.saved": "Message scheduled. Manage it in Scheduled tasks.",
+  "conversation.scheduleMessage.failed": "Could not schedule the message. Your draft is still here. Check Scheduled tasks before retrying.",
+  "conversation.scheduleMessage.textOnly": "Send later accepts plain text. Remove attachments, references and skills to schedule this message.",
+  "conversation.scheduleMessage.missingInput": "Write a message and choose an available model.",
   "model.reasoning.high": "High",
   "model.reasoning.xhigh": "Extra high",
   "model.reasoning.max": "Maximum",
@@ -792,12 +825,17 @@ export const en: Record<keyof typeof zhCN, string> &
   "settings.baseUrl": "API URL",
   "settings.apiKey": "API key",
   "settings.apiKeyHint": "Leave empty to preserve the saved key",
+  "conversation.modelError.MODEL_CONNECTION_RETIRED":
+    "This model has retired on this connection. Choose another model, then resend your message.",
+  "conversation.changeRetiredModel": "Change model",
   "settings.defaultModel": "Default model",
   "settings.models": "Available models (one per line)",
   "settings.fetchModels": "Fetch models from provider",
 
   "settings.save": "Save profile",
   "settings.close": "Close",
+  "conversation.modelError.MODEL_NO_VISIBLE_RESPONSE":
+    "The model finished without returning a visible reply. Send a message in this conversation to continue, or switch models and try again.",
   "settings.saved": "Saved securely",
   "navigation.conversations": "Conversations",
   "navigation.settings": "Settings",

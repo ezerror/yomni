@@ -8,7 +8,7 @@ import {
   DeleteMessageTurn,
   type MessageDeletionContext,
 } from "./DeleteMessageTurn";
-import { Children, memo, useEffect, useRef, useState } from "react";
+import { Children, memo, useContext, useEffect, useRef, useState } from "react";
 import {
   Bookmark,
   BookmarkCheck,
@@ -17,6 +17,7 @@ import {
   Ellipsis,
   FileDown,
   GitBranch,
+  Link,
   Pencil,
   Quote,
   RotateCcw,
@@ -31,6 +32,7 @@ import { SubagentReport } from "./SubagentReport";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { sentSkillParts } from "./sent-skill-content";
 import type { ConversationFindMatch } from "./conversation-find-documents";
+import { MessageLinkContext } from "./message-link-context";
 
 export interface MessageBookmarks {
   readonly ids: readonly string[];
@@ -74,7 +76,8 @@ export const MessageView = memo(function MessageView({
   const messageDate = new Date(message.createdAt);
   const validMessageDate = Number.isFinite(messageDate.getTime());
   const thinkingActive = live && !message.content;
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"content" | "link">();
+  const link = useContext(MessageLinkContext)?.(message.id);
   const [reasoningExpanded, setReasoningExpanded] = useState<boolean>();
   const [copyError, setCopyError] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -90,7 +93,7 @@ export const MessageView = memo(function MessageView({
   }, [reasoningMatch]);
   useEffect(() => {
     if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1500);
+    const timer = setTimeout(() => setCopied(undefined), 1500);
     return () => clearTimeout(timer);
   }, [copied]);
   const copy = async (plain = false): Promise<void> => {
@@ -100,7 +103,16 @@ export const MessageView = memo(function MessageView({
           ? messagePlainText(contentElement.current)
           : displayContent,
       );
-      setCopied(true);
+      setCopied("content");
+      setCopyError(false);
+    } catch {
+      setCopyError(true);
+    }
+  };
+  const copyLink = async (href: string) => {
+    try {
+      await navigator.clipboard.writeText(href);
+      setCopied("link");
       setCopyError(false);
     } catch {
       setCopyError(true);
@@ -305,9 +317,20 @@ export const MessageView = memo(function MessageView({
                 )}
                 onClick={() => void copy()}
               >
-                {copied ? <Check size={14} /> : <Copy size={14} />}
+                {copied === "content" ? <Check size={14} /> : <Copy size={14} />}
               </button>
             </Tooltip>
+            {link && (
+              <Tooltip content={t("conversation.copyMessageLink")}>
+                <button
+                  type="button"
+                  aria-label={t("conversation.copyMessageLink")}
+                  onClick={() => void copyLink(link)}
+                >
+                  {copied === "link" ? <Check size={14} /> : <Link size={14} />}
+                </button>
+              </Tooltip>
+            )}
             {message.role === "user" && canEdit && !live && onQuote && (
               <Tooltip content={t("conversation.editMessage")}>
                 <button

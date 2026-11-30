@@ -16,6 +16,8 @@ import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "@yomni/ui-runtime";
 import { InlineFileCode } from "./InlineFileCode";
 import { parseFileReference } from "@yomni/ui/files";
+import { parseConversationLink } from "@yomni/contracts/application-ui";
+import { openConversationLinkEvent } from "../../app/conversation-link-event";
 // Match Codex's tighter spacing marker for adjacent paragraphs containing Han text.
 function containsHan(node: unknown): boolean {
   if (!node || typeof node !== "object") return false;
@@ -41,9 +43,18 @@ const MessageContent = lazy(() =>
   })),
 );
 import { MarkdownDocument } from "./MarkdownDocument";
+const MessageLink: NonNullable<MarkdownComponents["a"]> = (props) => {
+  const { node: _node, href, children, ...rest } = props;
+  return href && parseConversationLink(href) ? (
+    <a {...rest} href={href} onClick={(event) => {
+      event.preventDefault();
+      window.dispatchEvent(new CustomEvent(openConversationLinkEvent, { detail: href }));
+    }}>{children}</a>
+  ) : <PreviewLink {...props} />;
+};
 const components = {
   p: Paragraph,
-  a: PreviewLink,
+  a: MessageLink,
   pre: MarkdownCode,
   table: MarkdownTable,
   img: MarkdownImage,
@@ -51,7 +62,7 @@ const components = {
 };
 const urlTransform = (url: string, key: string) =>
   (key === "src" && isLocalImage(url)) ||
-  (key === "href" && (!!parseFileReference(url) || url.startsWith("file:")))
+  (key === "href" && (!!parseConversationLink(url) || !!parseFileReference(url) || url.startsWith("file:")))
     ? url
     : defaultUrlTransform(url);
 const cache = new Map<string, ReactElement>();

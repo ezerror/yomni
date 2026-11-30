@@ -5,6 +5,7 @@ import type {
   WorkspaceConversationResolutionResult,
 } from "@yomni/contracts";
 import type { WorkspaceModeEntry } from "@yomni/contracts/application-ui";
+import type { ChatMessage } from "@yomni/contracts";
 
 export interface ConversationRoute {
   readonly modeId: string;
@@ -18,9 +19,22 @@ export interface ConversationRoute {
 }
 
 export class ConversationRoutingError extends Error {
-  constructor(readonly code: "unavailable" | "conflict") {
+  constructor(readonly code: "unavailable" | "conflict" | "archived" | "message-unavailable") {
     super(`Conversation source ${code}`);
   }
+}
+
+export function resolveConversationMessageId(
+  messages: readonly ChatMessage[],
+  messageId: string,
+  followReplacements: boolean,
+): string | undefined {
+  return messages.find(({ id }) => id === messageId)?.id ??
+    (followReplacements
+      ? messages.find((message) =>
+          message.role === "user" && message.previousLinkIds?.includes(messageId),
+        )?.id
+      : undefined);
 }
 
 export function isConversationNavigationPending(

@@ -247,6 +247,39 @@ function updateComposerDraft(
   return true;
 }
 
+/** Persist first so history can only be consumed after the draft has a durable copy. */
+function stageEmptyComposerDraft(key: string, draft: ComposerDraft) {
+  const emptyDraft = (value: Pick<ComposerDraft, "input" | "attachments" | "references" | "skill">) =>
+    !value.input && !value.attachments?.length && !value.references?.length && !value.skill;
+  if (lifetime.signal.aborted || unavailableDraft(key)) return undefined;
+  const previous = readComposerDraft(key);
+  if (!emptyDraft(previous)) return undefined;
+  let before: string | null;
+  const next = { ...previous, ...draft };
+  const staged = JSON.stringify(next);
+  try {
+    before = localStorage.getItem(key);
+    if (before !== null && !emptyDraft(JSON.parse(before))) return undefined;
+    localStorage.setItem(key, staged);
+  } catch {
+    return undefined;
+  }
+  cache.set(key, next);
+  listeners.get(key)?.forEach((listener) => listener());
+  return () => {
+    if (unavailableDraft(key) || cache.get(key) !== next) return;
+    try {
+      if (localStorage.getItem(key) !== staged) return;
+      if (before === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, before);
+    } catch {
+      return;
+    }
+    cache.set(key, previous);
+    listeners.get(key)?.forEach((listener) => listener());
+  };
+}
+
 /** Persist before removing queued originals. Failure leaves cache and queue untouched. */
 function persistQueueDraft(
   projectId: string,
@@ -321,7 +354,7 @@ function requestComposerSubmit(
 
   const journal = createComposerStartJournal(localStorage);
   let refs = 0;
-  const methods = { discardUnsentComposerDraft, reconcileUnsentComposerDrafts, removeComposerDraft, resetNewComposerDraft, composerDraftRevision, discardProjectComposerDrafts, readComposerDraft, updateComposerDraft, persistQueueDraft, moveNewComposerDraft, ...journal, requestComposerSubmit };
+  const methods = { discardUnsentComposerDraft, reconcileUnsentComposerDrafts, removeComposerDraft, resetNewComposerDraft, composerDraftRevision, discardProjectComposerDrafts, readComposerDraft, updateComposerDraft, stageEmptyComposerDraft, persistQueueDraft, moveNewComposerDraft, ...journal, requestComposerSubmit };
   const controller = {
     ready: true,
     signal: lifetime.signal,
