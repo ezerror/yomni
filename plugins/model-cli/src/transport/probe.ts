@@ -6,19 +6,28 @@ export function probeCli(
   args: readonly string[],
   env?: NodeJS.ProcessEnv,
 ): Promise<{ code: number | null; stdout: string }> {
+  return runCli(executable, args, env, 10_000);
+}
+
+export function runCli(
+  executable: string,
+  args: readonly string[],
+  env: NodeJS.ProcessEnv | undefined,
+  timeoutMs: number,
+): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve, reject) => {
     const child = spawnCli(executable, args, env ? { env } : {});
     let stdout = "";
     const timer = setTimeout(() => {
       terminateTree(child);
-      reject(new Error("CLI inspection timed out"));
-    }, 10_000);
+      reject(new Error("CLI command timed out"));
+    }, timeoutMs);
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
       if (stdout.length > 1_000_000) {
         terminateTree(child);
-        reject(new Error("CLI inspection exceeds limit"));
+        reject(new Error("CLI command exceeds output limit"));
       }
     });
     child.on("error", (error) => {

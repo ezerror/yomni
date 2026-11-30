@@ -24,10 +24,12 @@ import type { ModelWorkerTransportLease } from "@yomni/contracts/model-backgroun
 import { isDeepStrictEqual } from "node:util";
 import { prepareRemoteCli } from "./transport/remote-cli";
 import { currentCliProcessScope } from "./transport/process-scope";
+import { CliMaintenance } from "./cli-maintenance";
 
 export class ConnectionService {
   approvalMode: () => import("@yomni/contracts").ApprovalMode = () => "ask";
   private readonly registry = new Map<string, ConnectionAdapter>();
+  private readonly maintenance = new CliMaintenance();
   private installations: readonly CliInstallation[] = [];
   private discoveryEnv = process.env;
   image: RuntimePorts["image"];
@@ -90,8 +92,42 @@ export class ConnectionService {
   async inspect(id: string) {
     const connection = await this.store.get(id);
     const result = await this.adapter(connection.adapterId).inspect(connection);
-    await this.store.saveMetadata(id, result);
+    const { resetOffer: _resetOffer, ...metadata } = result;
+    await this.store.saveMetadata(id, metadata);
     return result;
+  }
+  private async maintenanceTarget(id: string) {
+    const connection = await this.store.get(id);
+    const definition = this.adapter(connection.adapterId).versionMaintenance;
+    if (!definition) throw new Error("Version maintenance is unavailable for this CLI");
+    return { connection, definition };
+  }
+  async checkVersion(id: string, signal: AbortSignal) {
+    const { connection, definition } = await this.maintenanceTarget(id);
+    const env = await discoveryEnvironment();
+    return this.maintenance.check(connection, definition, env, signal);
+  }
+  async upgrade(
+    id: string,
+    expected: { installedVersion: string; latestVersion: string },
+    signal: AbortSignal,
+  ) {
+    const { connection, definition } = await this.maintenanceTarget(id);
+    const env = await discoveryEnvironment();
+    return this.maintenance.upgrade(connection, definition, expected, env, signal, async () => {
+      const current = await this.store.get(id);
+      return current.adapterId === connection.adapterId && current.executable === connection.executable;
+    });
+  }
+  async redeemResetCredit(id: string, token: string) {
+    const connection = await this.store.get(id);
+    const adapter = this.adapter(connection.adapterId);
+    if (!adapter.redeemResetCredit) return "refresh-required" as const;
+    return adapter.redeemResetCredit(connection, token);
+  }
+  async invalidateAccount(id: string) {
+    const connection = await this.store.get(id);
+    this.adapter(connection.adapterId).invalidateAccount?.(id);
   }
   async login(id: string) {
     const connection = await this.store.get(id);
@@ -127,7 +163,8 @@ export class ConnectionService {
       ...connection,
       models: [model],
     });
-    await this.store.saveMetadata(id, info);
+    const { resetOffer: _resetOffer, ...metadata } = info;
+    await this.store.saveMetadata(id, metadata);
     return (
       info.models.find((item) => item.id === model) ?? {
         id: model,

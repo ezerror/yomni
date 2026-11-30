@@ -7,6 +7,8 @@ import type {
   AgentModel,
   CliDiscoveryInput,
   CliInstallation,
+  CliResetOutcome,
+  CliVersionStatus,
   ConnectionAdapterDescriptor,
   ConnectionInspection,
   ModelCliEvent,
@@ -126,6 +128,15 @@ export class ModelCliClient {
       { id },
       this.scope,
     ) as Promise<ConnectionInspection>;
+  }
+  checkVersion(id: string): Promise<CliVersionStatus> {
+    return this.handles.catalog.call("checkVersion", { id }, this.scope) as Promise<CliVersionStatus>;
+  }
+  upgrade(id: string, installedVersion: string, latestVersion: string): Promise<CliVersionStatus> {
+    return this.handles.operations.call("upgrade", { id, installedVersion, latestVersion }, this.scope) as Promise<CliVersionStatus>;
+  }
+  redeemResetCredit(id: string, token: string): Promise<CliResetOutcome> {
+    return this.handles.operations.call("redeemResetCredit", { id, token }, this.scope) as Promise<CliResetOutcome>;
   }
   modelOptions(id: string, model: string, scope?: ServiceCallScope): Promise<AgentModel> {
     return this.handles.catalog.call(

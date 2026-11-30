@@ -30,6 +30,7 @@ export interface AgentModel {
 }
 export interface ConnectionInspection {
   status?: import("./model-account-status").ModelAccountStatus;
+  resetOffer?: { token: string; retry: boolean };
   connected: boolean;
   account: {
     state: "connected" | "sign-in-required";
@@ -61,6 +62,19 @@ export interface CliInstallation {
   version?: string;
   error?: string;
 }
+export interface CliVersionStatus {
+  state: "not-installed" | "unavailable" | "current" | "update-available";
+  installedVersion?: string;
+  latestVersion?: string;
+  canUpgrade: boolean;
+  releasesUrl: string;
+}
+export type CliResetOutcome =
+  | "reset"
+  | "nothing-to-reset"
+  | "no-credit"
+  | "refresh-required"
+  | "retry";
 export interface ConnectionAdapterDescriptor {
   id: string;
   name: string;
@@ -73,6 +87,8 @@ export interface ConnectionAdapterDescriptor {
     manualModels: boolean;
     resume: boolean;
     approvals: boolean;
+    resetCredits?: boolean;
+    versionMaintenance?: boolean;
   };
 }
 export type ConnectedModelProfile = ModelProfile & {

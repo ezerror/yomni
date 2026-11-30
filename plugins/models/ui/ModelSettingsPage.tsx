@@ -29,6 +29,7 @@ import {
   ModelCatalogLimits,
 } from "@yomni/ui/model-controls";
 import { AccountUsage } from "@yomni/ui/account-usage";
+import type { CliResetOutcome } from "@yomni/contracts/model-cli";
 import type { ModelAccountStatus } from "@yomni/contracts";
 import {
   Plus,
@@ -49,6 +50,8 @@ import { ProviderDirectory, type ProviderChoice } from "./ProviderDirectory";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
 import { AgentConnectionEditor } from "./AgentConnectionEditor";
 import { VendorLoginDialog } from "./VendorLoginDialog";
+import { CliVersionMaintenance } from "./CliVersionMaintenance";
+import { useConnectionMaintenanceCopy } from "./connection-maintenance-copy";
 import "./models.css";
 import "@yomni/ui/model-controls.css";
 import "./model-connections.css";
@@ -545,6 +548,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                       )
                     }
                     onDirtyChange={setDirty}
+                    onMaintenanceBusyChange={setEditorBusy}
                     onNavigate={navigate}
                     adapter={
                       current.kind === "cli"
@@ -798,6 +802,7 @@ function ManagedDetails({
   onInspection,
   adapter,
   onDirtyChange,
+  onMaintenanceBusyChange,
   onNavigate,
 }: {
   row: Extract<ConnectionRow, { kind: "cli" | "account" }>;
@@ -806,10 +811,12 @@ function ManagedDetails({
   onInspection(id: string, inspection: ConnectionInspection): void;
   adapter?: ConnectionAdapterDescriptor | undefined;
   onDirtyChange(value: boolean): void;
+  onMaintenanceBusyChange(value: boolean): void;
   onNavigate(action: () => void): void;
 }) {
   const services = useApplicationServices();
-  const { i18n } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
+  const copy = useConnectionMaintenanceCopy();
   const zh = i18n.language.startsWith("zh");
   const [editingModel, setEditingModel] = useState("");
   const [query, setQuery] = useState("");
@@ -829,23 +836,58 @@ function ManagedDetails({
       : row.connection.inspection?.status,
   );
   const [statusBusy, setStatusBusy] = useState(false);
+  const [resetOffer, setResetOffer] = useState<ConnectionInspection["resetOffer"]>();
+  const [resetBusy, setResetBusy] = useState(false);
+  const [upgradeBusy, setUpgradeBusy] = useState(false);
+  const [resetFeedback, setResetFeedback] = useState<CliResetOutcome>();
+  const [pendingReset, setPendingReset] = useState<string>();
   async function readStatus(refresh: boolean) {
     if (row.kind === "account")
       return services.accounts.usage(row.account.id, refresh);
     const inspection = await services.connections.inspect(row.connection.id);
     onInspection(row.connection.id, inspection);
+    setResetOffer(inspection.resetOffer);
     return inspection.status;
   }
-  const unavailable = () =>
+  const unavailable = () => {
+    setResetOffer(undefined);
     setAccountStatus((value) => ({
       ...value,
       state: "unavailable",
       observedAt: value?.observedAt ?? 0,
       windows: value?.windows ?? [],
     }));
+  };
+  async function refreshStatus() {
+    setStatusBusy(true);
+    try {
+      setAccountStatus(await readStatus(true));
+    } catch {
+      unavailable();
+    } finally {
+      setStatusBusy(false);
+    }
+  }
+  async function redeem(token: string) {
+    if (row.kind !== "cli") return;
+    setPendingReset(undefined);
+    setResetFeedback(undefined);
+    setResetBusy(true);
+    onMaintenanceBusyChange(true);
+    try {
+      const result = await services.connections.redeemResetCredit(row.connection.id, token);
+      setResetFeedback(result);
+    } catch {
+      setResetFeedback("retry");
+    } finally {
+      await refreshStatus();
+      setResetBusy(false);
+      onMaintenanceBusyChange(false);
+    }
+  }
   useEffect(() => {
     let active = true;
-    if (row.kind === "cli" && row.connection.inspection?.status) return;
+    if (row.kind === "cli" && row.connection.inspection?.status && !adapter?.capabilities.resetCredits) return;
     setStatusBusy(true);
     void readStatus(false)
       .then((value) => {
@@ -860,7 +902,7 @@ function ManagedDetails({
     return () => {
       active = false;
     };
-  }, [row.key]);
+  }, [row.key, adapter?.capabilities.resetCredits]);
   const account = row.kind === "account" ? row.account : undefined;
   const models = account
     ? account.models
@@ -907,7 +949,7 @@ function ManagedDetails({
   }
   return (
     <>
-      {(row.kind === "account" || inspection) && (
+      {(row.kind === "account" || inspection || adapter?.capabilities.resetCredits) && (
         <AccountUsage
           status={accountStatus}
           connected={
@@ -915,16 +957,57 @@ function ManagedDetails({
               ? row.account.connected
               : inspection?.account.state === "connected"
           }
-          busy={statusBusy}
+          busy={statusBusy || resetBusy}
           locale={zh ? "zh" : "en"}
-          onRefresh={() => {
-            setStatusBusy(true);
-            void readStatus(true)
-              .then(setAccountStatus)
-              .catch(unavailable)
-              .finally(() => setStatusBusy(false));
+          onRefresh={() => void refreshStatus()}
+          resetCredits={adapter?.capabilities.resetCredits ? {
+            label: copy("credits"),
+            expiresAt: (date) => copy("expires", { date }),
+            action: resetOffer && accountStatus?.state === "ready" && (
+              <Button
+                size="small"
+                disabled={busy || statusBusy || resetBusy || upgradeBusy}
+                loading={resetBusy}
+                onClick={() => {
+                  if (resetOffer.retry) void redeem(resetOffer.token);
+                  else setPendingReset(resetOffer.token);
+                }}
+              >
+                {copy(resetOffer.retry ? "retryCredit" : "useCredit")}
+              </Button>
+            ),
+            feedback: resetFeedback && (
+              <div className="model-cli-maintenance-status" role="status">{copy(resetFeedback)}</div>
+            ),
+          } : undefined}
+        />
+      )}
+      {row.kind === "cli" && adapter?.capabilities.versionMaintenance && (
+        <CliVersionMaintenance
+          key={row.connection.executable}
+          connection={row.connection}
+          disabled={busy || resetBusy}
+          onUpgradeBusyChange={(value) => {
+            setUpgradeBusy(value);
+            onMaintenanceBusyChange(value);
           }}
         />
+      )}
+      {pendingReset && (
+        <Dialog
+          open
+          size="compact"
+          title={copy("resetTitle")}
+          onOpenChange={(open) => { if (!open) setPendingReset(undefined); }}
+          footer={
+            <>
+              <Button variant="quiet" onClick={() => setPendingReset(undefined)}>{t("settings.cancel")}</Button>
+              <Button variant="primary" onClick={() => void redeem(pendingReset)}>{copy("useCredit")}</Button>
+            </>
+          }
+        >
+          {copy("resetDescription")}
+        </Dialog>
       )}
       <section className="model-managed-catalog">
         <header className="model-managed-toolbar">

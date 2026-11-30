@@ -14,6 +14,7 @@
     "yomni.storage.read",
     "yomni.storage.write",
     "yomni.process.spawn",
+    "yomni.network.fetch",
     "yomni.connectors.configurations.read",
     "yomni.app-workspaces.read"
   ],
@@ -398,6 +399,63 @@
             }
           },
           "effects": ["read", "execute"]
+        },
+        {
+          "id": "yomni.model-cli.check-version",
+          "title": "Check CLI version",
+          "description": "Read the installed and latest stable CLI versions",
+          "scope": "global",
+          "effect": "read",
+          "effects": ["read", "execute", "external"],
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-catalog",
+            "operation": "checkVersion"
+          },
+          "locales": {
+            "zh": {
+              "title": "检查 CLI 版本",
+              "description": "读取已安装版本和最新稳定版"
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.upgrade",
+          "title": "Upgrade an installed CLI",
+          "description": "Upgrade the CLI through its verified installation method",
+          "scope": "global",
+          "effect": "write",
+          "effects": ["write", "execute", "external"],
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-operations",
+            "operation": "upgrade"
+          },
+          "locales": {
+            "zh": {
+              "title": "升级已安装的 CLI",
+              "description": "通过已确认的安装方式升级 CLI"
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.redeem-reset-credit",
+          "title": "Use an account reset credit",
+          "description": "Redeem a reset credit on the signed-in CLI account",
+          "scope": "global",
+          "effect": "external",
+          "effects": ["external", "execute", "write"],
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-operations",
+            "operation": "redeemResetCredit"
+          },
+          "locales": {
+            "zh": {
+              "title": "使用账号重置卡",
+              "description": "兑换当前 CLI 登录账号的一张重置卡"
+            }
+          }
         },
         {
           "id": "yomni.model-cli.save",

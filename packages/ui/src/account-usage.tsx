@@ -142,12 +142,19 @@ export function AccountUsage({
   connected,
   busy,
   onRefresh,
+  resetCredits,
   locale = "en",
 }: {
   status?: ModelAccountStatus | undefined;
   connected: boolean;
   busy?: boolean | undefined;
   onRefresh(): void;
+  resetCredits?: {
+    label: string;
+    expiresAt(date: string): string;
+    action?: import("react").ReactNode;
+    feedback?: import("react").ReactNode;
+  } | undefined;
   locale?: "en" | "zh";
 }) {
   const zh = locale === "zh";
@@ -247,6 +254,28 @@ export function AccountUsage({
               )}
             </>
           )}
+        </div>
+      )}
+      {signedIn && resetCredits && (status?.resetCredits || resetCredits.feedback) && (
+        <div className="yomni-account-reset-credits">
+          {status?.resetCredits && (
+            <div className="yomni-account-reset-credits-row">
+              <div>
+                <span>{resetCredits.label}</span>{" "}
+                <strong>{status.resetCredits.availableCount}</strong>
+                {status.resetCredits.nextExpiresAt && (
+                  <small>
+                    {resetCredits.expiresAt(new Intl.DateTimeFormat(zh ? "zh-CN" : "en", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(status.resetCredits.nextExpiresAt))}
+                  </small>
+                )}
+              </div>
+              {resetCredits.action}
+            </div>
+          )}
+          {resetCredits.feedback}
         </div>
       )}
       {!!status?.pools?.length && (

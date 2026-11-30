@@ -28,7 +28,7 @@ import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { ConnectionService } from "./connection-service";
 import { ConnectionStore } from "./connection-store";
 import { CliProcessScope } from "./transport/process-scope";
-import { connectionInput, discoveryInput, identifier, runInput } from "./schemas";
+import { cliResetInput, cliUpgradeInput, connectionInput, discoveryInput, identifier, runInput } from "./schemas";
 import type { ApiHarnessId } from "./api-harness";
 import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
 import { HostToolGateway } from "./protocols/host-tool-gateway";
@@ -349,7 +349,7 @@ export class ModelCliOwner {
     raw: unknown,
     context: ServiceCallContext,
   ): Promise<unknown> {
-    if (method === "discover" || method === "modelOptions")
+    if (["discover", "modelOptions", "checkVersion"].includes(method))
       this.requireProcess(context);
     return this.invoke(context, async () => {
       if (method === "adapters") return this.connections.adapters();
@@ -362,6 +362,8 @@ export class ModelCliOwner {
       if (method === "profiles") return this.connections.profiles();
       const { id, model } = raw as { id: string; model: string };
       identifier.parse(id);
+      if (method === "checkVersion")
+        return this.connections.checkVersion(id, this.current().context.signal);
       const { scope } = this.current();
       const { projectId, sessionId, signal } = scope;
       let workspace: string | undefined;
@@ -438,13 +440,22 @@ export class ModelCliOwner {
     raw: unknown,
     context: ServiceCallContext,
   ): Promise<unknown> {
-    if (["login", "inspect", "logout"].includes(method))
+    if (["login", "inspect", "logout", "redeemResetCredit", "upgrade"].includes(method))
       this.requireProcess(context);
     if (method === "login")
       return this.beginLogin(
         identifier.parse((raw as { id: string }).id),
         context,
       );
+    if (method === "redeemResetCredit") {
+      const { id, token } = cliResetInput.parse(raw);
+      return this.invoke(context, () => this.connections.redeemResetCredit(id, token), id);
+    }
+    if (method === "upgrade") {
+      const { id, ...expected } = cliUpgradeInput.parse(raw);
+      return this.invoke(context, () =>
+        this.connections.upgrade(id, expected, this.current().context.signal), id);
+    }
     return this.invoke(context, async () => {
       if (method === "save") {
         const input = connectionInput.parse(raw) as AgentConnectionInput;
@@ -461,6 +472,7 @@ export class ModelCliOwner {
       if (method === "remove") {
         this.revoke(id);
         await this.endLogin(id);
+        await this.connections.invalidateAccount(id);
         await this.store.remove(id);
         await this.publish();
         return;

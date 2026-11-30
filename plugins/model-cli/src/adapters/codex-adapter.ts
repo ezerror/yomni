@@ -12,6 +12,8 @@ import { CodexRpc, type AgentRpc } from "./codex-rpc";
 import { CodexRuntime } from "../protocols/codex-runtime";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";
 import type { ApiCliRoute } from "../api-harness";
+import { CodexResetCredits } from "./codex-reset-credits";
+import { npmCliMaintenance } from "../npm-cli-maintenance";
 
 interface CodexModelListItem {
   model: string;
@@ -58,6 +60,12 @@ async function readModels(rpc: AgentRpc) {
 }
 
 export class CodexAdapter implements ConnectionAdapter {
+  private readonly resetCredits: CodexResetCredits;
+  readonly versionMaintenance = npmCliMaintenance({
+    npmPackage: "@openai/codex",
+    binName: "codex",
+    releasesUrl: "https://github.com/openai/codex/releases",
+  });
   readonly descriptor = {
     id: "codex",
     name: "Codex CLI",
@@ -70,6 +78,8 @@ export class CodexAdapter implements ConnectionAdapter {
       manualModels: false,
       resume: true,
       approvals: true,
+      resetCredits: true,
+      versionMaintenance: true,
     },
   };
   private readonly logins = new Map<
@@ -105,7 +115,9 @@ export class CodexAdapter implements ConnectionAdapter {
         throw error;
       }
     },
-  ) {}
+  ) {
+    this.resetCredits = new CodexResetCredits(root);
+  }
   private async connect(
     connection: AgentConnection,
     cwd?: string,
@@ -161,8 +173,12 @@ export class CodexAdapter implements ConnectionAdapter {
         refreshToken: false,
       });
       const models = await readModels(rpc);
+      const quota = await rpc.request("account/rateLimits/read", {}).catch(() => undefined);
+      const status = codexAccountStatus(account, quota);
+      const reset = isRemotePath(workspace) ? undefined : await this.resetCredits.inspect(connection, account, quota);
       const result: ConnectionInspection = {
-        status: codexAccountStatus(account, await rpc.request("account/rateLimits/read", {}).catch(() => undefined)),
+        status: reset?.summary ? { ...status, resetCredits: reset.summary } : status,
+        ...(reset?.resetOffer ? { resetOffer: reset.resetOffer } : {}),
         connected: true,
         models,
         account: {
@@ -179,10 +195,17 @@ export class CodexAdapter implements ConnectionAdapter {
       rpc.close();
     }
   }
+  redeemResetCredit(connection: AgentConnection, token: string) {
+    return this.resetCredits.redeem(connection, token, () => this.connect(connection));
+  }
+  invalidateAccount(id: string) {
+    this.resetCredits.invalidate(id);
+  }
   async login(connection: AgentConnection) {
     const id = connection.id;
     if (connection.authentication !== "isolated-cli")
       throw new Error("Use codex login to manage the CLI-owned account");
+    this.invalidateAccount(id);
     await this.cancelLogin(id);
     const rpc = await this.connect(connection);
     try {
@@ -240,6 +263,7 @@ export class CodexAdapter implements ConnectionAdapter {
     const id = connection.id;
     if (connection.authentication !== "isolated-cli")
       throw new Error("CLI account is managed externally");
+    this.invalidateAccount(id);
     await this.cancelLogin(id);
     const rpc = await this.connect(connection);
     try {

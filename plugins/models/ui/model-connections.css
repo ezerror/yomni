@@ -677,6 +677,43 @@
 .model-connection-editor-v2
   .service-model-section-refined
   .service-model-toolbar,
+.model-cli-maintenance {
+  border-bottom: 1px solid var(--yomni-line);
+  padding: 12px 0;
+}
+.model-cli-maintenance-row,
+.model-cli-maintenance-actions,
+.model-cli-maintenance-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.model-cli-maintenance-row {
+  justify-content: space-between;
+}
+.model-cli-maintenance-version {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+}
+.model-cli-maintenance-version strong {
+  font-weight: 500;
+}
+.model-cli-maintenance-status,
+.model-cli-maintenance-version span {
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
+.model-cli-maintenance-status {
+  margin-top: 6px;
+}
+.model-cli-maintenance-status a {
+  color: var(--yomni-ink);
+  text-decoration: underline;
+}
 .model-managed-catalog .model-managed-toolbar {
   display: flex;
   align-items: center;

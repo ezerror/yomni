@@ -20,4 +20,5 @@ export interface ModelAccountStatus {
     windows: readonly ModelQuotaWindow[];
   }[];
   credits?: { balance?: string; unlimited?: boolean; hasCredits?: boolean };
+  resetCredits?: { availableCount: number; nextExpiresAt?: number };
 }

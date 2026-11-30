@@ -6,6 +6,8 @@ export type {
   AgentModel,
   CliDiscoveryInput,
   CliInstallation,
+  CliResetOutcome,
+  CliVersionStatus,
   ConnectionAdapterDescriptor,
   ConnectionInspection,
 } from "./connections";

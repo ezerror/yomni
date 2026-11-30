@@ -1,10 +1,23 @@
 import { z } from "zod";
 export const identifier = z.string().uuid();
-export const discoveryInput = z.object({
-  adapterId: z.string().min(1).max(80).optional(),
-  executable: z.string().trim().min(1).max(4096).optional(),
-  version: z.boolean().optional(),
-}).strict().refine((input) => !input.executable || !!input.adapterId);
+export const cliUpgradeInput = z
+  .object({
+    id: identifier,
+    installedVersion: z.string().max(64),
+    latestVersion: z.string().max(64),
+  })
+  .strict();
+export const cliResetInput = z
+  .object({ id: identifier, token: identifier })
+  .strict();
+export const discoveryInput = z
+  .object({
+    adapterId: z.string().min(1).max(80).optional(),
+    executable: z.string().trim().min(1).max(4096).optional(),
+    version: z.boolean().optional(),
+  })
+  .strict()
+  .refine((input) => !input.executable || !!input.adapterId);
 export const connectionInput = z.object({
   id: identifier.optional(),
   name: z.string().trim().min(1).max(80),

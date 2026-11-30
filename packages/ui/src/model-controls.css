@@ -1077,6 +1077,28 @@
 .yomni-account-credits > span {
   margin-left: 6px;
 }
+.yomni-account-reset-credits {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--yomni-line);
+}
+.yomni-account-reset-credits-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.yomni-account-reset-credits-row strong {
+  font-weight: 500;
+}
+.yomni-account-reset-credits-row small {
+  display: block;
+  margin-top: 3px;
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
 .yomni-account-pools {
   margin-top: 14px;
   border-top: 1px solid var(--yomni-line);
