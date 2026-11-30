@@ -45,6 +45,8 @@ import {
   reasoningEffortLabel,
   selectAgentModel,
 } from "../src/model-selection.ts";
+import { pruneReportsTo } from "../shared/organization.ts";
+import { TeamOrganization } from "./TeamOrganization.tsx";
 import "@yomni/ui/styles.css";
 
 type Scope = "personal" | "project";
@@ -344,13 +346,14 @@ function AgentSettings() {
         value: id,
         label: t("Unavailable tool (remove or enable it)"),
       });
-  const members = (state?.rows ?? [])
+  const memberOptions = (state?.rows ?? [])
     .filter((row) => row.kind === "agent" && !row.archived)
     .map((row) => ({
       value: row.id,
       label: row.name,
       description: row.description,
     }));
+  const members = [...memberOptions];
   for (const id of profile?.members ?? [])
     if (!members.some((row) => row.value === id))
       members.push({
@@ -686,7 +689,16 @@ function AgentSettings() {
                 placeholder={t("Search agents")}
                 value={profile.members}
                 options={members}
-                onValueChange={(members) => patch({ members })}
+                onValueChange={(members) => {
+                  const reportsTo = pruneReportsTo(
+                    members,
+                    profile.reportsTo ?? [],
+                  );
+                  patch({
+                    members,
+                    reportsTo: reportsTo.length ? reportsTo : undefined,
+                  });
+                }}
               />
               <p className="yomni-editor-hint">
                 {t(
@@ -694,6 +706,19 @@ function AgentSettings() {
                 )}
               </p>
             </SettingsEditorSection>
+          )}
+          {profile.kind === "team" && (
+            <TeamOrganization
+              name={profile.name || t("New team")}
+              members={profile.members}
+              memberOptions={memberOptions}
+              reportsTo={profile.reportsTo}
+              locale={locale}
+              disabled={busy}
+              onChange={(reportsTo) =>
+                patch({ reportsTo: reportsTo.length ? reportsTo : undefined })
+              }
+            />
           )}
           <SettingsEditorSection
             title={t("Execution limits")}

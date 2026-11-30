@@ -585,6 +585,25 @@
                     "maxItems": 32,
                     "uniqueItems": true
                   },
+                  "reportsTo": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "memberId": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+                        },
+                        "managerId": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+                        }
+                      },
+                      "required": ["memberId", "managerId"],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 32
+                  },
                   "tools": {
                     "anyOf": [
                       {

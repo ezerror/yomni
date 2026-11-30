@@ -7,6 +7,10 @@ import type {
 } from "@yomni/contracts";
 import { isReasoningEffort } from "./model-selection.ts";
 import { agentText } from "./localization.ts";
+import {
+  validTeamReportsTo,
+  type AgentReportingEdge,
+} from "../shared/organization.ts";
 
 export interface Profile {
   id: string;
@@ -19,6 +23,7 @@ export interface Profile {
   icon?: "bot" | "code" | "compass" | "book" | "sparkles" | "users";
   limits?: DelegateDefinition["limits"];
   members: string[];
+  reportsTo?: AgentReportingEdge[];
   archived: boolean;
 }
 interface State {
@@ -105,6 +110,14 @@ function validate(profile: Profile) {
     profile.members.some((id) => typeof id !== "string")
   )
     throw new Error("请检查名称、工作指令和团队成员");
+  if (
+    profile.reportsTo !== undefined &&
+    (profile.kind !== "team" ||
+      !validTeamReportsTo(profile.members, profile.reportsTo))
+  )
+    throw new Error(
+      "Choose one manager from this team for each reporting member and remove any reporting cycles.",
+    );
   if (
     profile.tools !== undefined &&
     profile.tools !== "inherit" &&

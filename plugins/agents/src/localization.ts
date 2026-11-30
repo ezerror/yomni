@@ -160,6 +160,12 @@ export const agentMessages: Record<string, string> = {
     "未能完成操作，请重试；若仍然失败，请检查插件是否已启用。",
   "Choose an available model and one of its supported reasoning efforts before saving.":
     "请选择可用模型及其支持的推理强度后保存。",
+  Organization: "组织架构",
+  "Reporting structure": "汇报结构",
+  "Reports to": "汇报给",
+  "Team coordinator": "团队协调者",
+  "Choose one manager from this team for each reporting member and remove any reporting cycles.":
+    "请为有汇报关系的成员选择一位本团队内的直属主管，并移除循环汇报关系。",
 };
 const englishByChinese = new Map(
   Object.entries(agentMessages).map(([en, zh]) => [zh, en]),

@@ -1,0 +1,48 @@
+.yomni-team-org {
+  --team-org-indent: clamp(4px, 1.4vw, 12px);
+}
+
+.yomni-team-org,
+.yomni-team-org-branch {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.yomni-team-org-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(44%, 230px));
+  align-items: center;
+  min-width: 0;
+  min-height: 34px;
+  gap: 8px;
+}
+
+.yomni-team-org-root {
+  min-height: 28px;
+  border-bottom: 1px solid var(--yomni-line);
+}
+
+.yomni-team-org-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.yomni-team-org-name > svg {
+  flex: none;
+  color: var(--yomni-muted);
+}
+
+.yomni-team-org-column {
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+
+.yomni-team-org-row .yomni-select-trigger {
+  width: 100%;
+  min-width: 0;
+}

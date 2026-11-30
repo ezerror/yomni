@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AgentStore } from "../src/store.ts";
@@ -13,6 +13,152 @@ async function fixture(t) {
   await store.load();
   return { store, directory };
 }
+
+test("team reporting relationships persist through restart without changing existing execution definitions", async (t) => {
+  const { store, directory } = await fixture(t);
+  const starting = store.snapshot(null);
+  const team = starting.rows.find((row) => row.id === "engineering");
+  const { scope, ...profile } = team;
+  await store.save(null, scope, starting.revision, profile);
+  const restarted = new AgentStore(directory);
+  await restarted.load();
+  assert.deepEqual(restarted.snapshot(null), store.snapshot(null));
+  const executionBefore = restarted.resolve(undefined, profile.id);
+  const reportsTo = [
+    { memberId: "implementer", managerId: "planner" },
+    { memberId: "reviewer", managerId: "implementer" },
+  ];
+  await restarted.save(null, scope, restarted.snapshot(null).revision, {
+    ...profile,
+    reportsTo,
+  });
+  const withOrganization = new AgentStore(directory);
+  await withOrganization.load();
+  const snapshotAfter = withOrganization.snapshot(null);
+  assert.deepEqual(
+    snapshotAfter.rows.find((row) => row.id === profile.id),
+    {
+      ...team,
+      reportsTo,
+    },
+  );
+  assert.deepEqual(withOrganization.resolve(undefined, profile.id), {
+    ...executionBefore,
+    revision: String(snapshotAfter.revision),
+  });
+});
+
+test("invalid reporting relationships and stale saves leave the durable graph intact", async (t) => {
+  const { store, directory } = await fixture(t);
+  const snapshot = store.snapshot(null);
+  const { scope, ...team } = snapshot.rows.find(
+    (row) => row.id === "engineering",
+  );
+  const memberReportsToPlanner = {
+    memberId: "implementer",
+    managerId: "planner",
+  };
+  await store.save(null, scope, snapshot.revision, {
+    ...team,
+    reportsTo: [memberReportsToPlanner],
+  });
+  const before = store.snapshot(null);
+  const storedFile = join(directory, "agents.json");
+  const persisted = await readFile(storedFile, "utf8");
+  const invalidReportsTo = [
+    [null],
+    [{ memberId: "planner", managerId: "planner" }],
+    [{ memberId: "researcher", managerId: "planner" }],
+    [{ memberId: "planner", managerId: "missing" }],
+    [
+      memberReportsToPlanner,
+      { memberId: "implementer", managerId: "reviewer" },
+    ],
+    [
+      memberReportsToPlanner,
+      { memberId: "planner", managerId: "reviewer" },
+      { memberId: "reviewer", managerId: "implementer" },
+    ],
+  ];
+  const error = /Choose one manager from this team/;
+  for (const reportsTo of invalidReportsTo) {
+    await assert.rejects(
+      store.save(null, scope, before.revision, { ...team, reportsTo }),
+      error,
+    );
+  }
+  const { scope: agentScope, ...agent } = before.rows.find(
+    (row) => row.id === "planner",
+  );
+  await assert.rejects(
+    store.save(null, agentScope, before.revision, { ...agent, reportsTo: [] }),
+    error,
+  );
+  await assert.rejects(
+    store.save(null, scope, snapshot.revision, { ...team, reportsTo: [] }),
+    /配置已在其他窗口更新/,
+  );
+  assert.deepEqual(store.snapshot(null), before);
+  assert.equal(await readFile(storedFile, "utf8"), persisted);
+});
+
+test("team reporting edits and copies are isolated from personal and other project configurations", async (t) => {
+  const { store } = await fixture(t);
+  const starting = store.snapshot(null);
+  const { scope, ...team } = starting.rows.find(
+    (row) => row.id === "engineering",
+  );
+  const personalReportsTo = [{ memberId: "implementer", managerId: "planner" }];
+  const projectReportsTo = [{ memberId: "planner", managerId: "reviewer" }];
+  await store.save(null, scope, starting.revision, {
+    ...team,
+    reportsTo: personalReportsTo,
+  });
+  const teamIn = (projectId) =>
+    store.snapshot(projectId).rows.find((row) => row.id === team.id);
+  await store.mutate(
+    "project-a",
+    "personal",
+    store.snapshot(null).revision,
+    team.id,
+    "override",
+  );
+  assert.deepEqual(teamIn("project-a").reportsTo, personalReportsTo);
+  await store.save("project-a", "project", store.snapshot(null).revision, {
+    ...team,
+    reportsTo: projectReportsTo,
+  });
+  assert.deepEqual(teamIn("project-a").reportsTo, projectReportsTo);
+  assert.deepEqual(teamIn("project-b").reportsTo, personalReportsTo);
+  assert.deepEqual(teamIn(null).reportsTo, personalReportsTo);
+
+  await store.mutate(
+    "project-a",
+    "project",
+    store.snapshot(null).revision,
+    team.id,
+    "copy",
+  );
+  const copy = store
+    .snapshot("project-a")
+    .rows.find((row) => row.kind === "team" && row.id !== team.id);
+  assert.deepEqual(copy.reportsTo, projectReportsTo);
+  const { scope: copyScope, ...copyProfile } = copy;
+  await store.save("project-a", copyScope, store.snapshot(null).revision, {
+    ...copyProfile,
+    reportsTo: [],
+  });
+  assert.deepEqual(teamIn("project-a").reportsTo, projectReportsTo);
+
+  await store.mutate(
+    "project-a",
+    "project",
+    store.snapshot(null).revision,
+    team.id,
+    "reset",
+  );
+  assert.deepEqual(teamIn("project-a").reportsTo, personalReportsTo);
+});
 
 test("source listeners receive only committed personal or project edits and can unsubscribe", async (t) => {
   const { store } = await fixture(t);
