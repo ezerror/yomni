@@ -25,6 +25,7 @@ import { NotificationPresentations } from "./presentations";
 import { notificationDelivery } from "./notification-policy";
 import { ActivityNotifications } from "./activity-notifications";
 import { RequestNotifications } from "./request-notifications";
+import { isSnoozed } from "../shared/inbox-state";
 
 export const clientIdSchema = z.string().min(1).max(200);
 export const anchorSchema = z
@@ -138,6 +139,7 @@ export class NotificationsOwner {
     this.followNative();
     this.activity.refresh();
     this.requests.refresh();
+    this.service.startSnoozeExpiry(() => this.requests.recheck());
     const watching = (async () => {
       try {
         for await (const _revision of this.host.catalog!.changes(
@@ -416,7 +418,12 @@ export class NotificationsOwner {
     if (!handle || this.host.signal.aborted) return;
     for (const [id, pending] of this.native) {
       const item = snapshot.items.find((item) => item.id === id);
-      if (!item || (item.read && !item.pending) || (pending && !item.pending)) {
+      if (
+        !item ||
+        isSnoozed(item) ||
+        (item.read && !item.pending) ||
+        (pending && !item.pending)
+      ) {
         await handle.call("close", { id });
         this.native.delete(id);
       }

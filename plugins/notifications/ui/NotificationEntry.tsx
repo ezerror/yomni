@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useNotifications } from "./useNotifications";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { NotificationAnchor } from "@yomni/contracts/notifications-entry";
+import { needsAttention } from "../shared/inbox-state";
 import "./notification-entry.css";
 export function NotificationEntry({
   anchored = false,
@@ -25,9 +26,11 @@ export function NotificationEntry({
   const { snapshot, error } = useNotifications();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const count = snapshot?.items.filter((item) => item.pending).length ?? 0;
+  const count =
+    snapshot?.items.filter((item) => item.pending && needsAttention(item))
+      .length ?? 0;
   const unread = snapshot?.items.some(
-    (item) => !item.pending && !item.read && !item.resolvedAt,
+    (item) => !item.pending && needsAttention(item),
   );
   return (
     <button

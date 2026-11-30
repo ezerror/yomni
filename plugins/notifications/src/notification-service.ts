@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { AsyncResource } from "node:async_hooks";
 import { z } from "zod";
 import type {
   NotificationInput,
@@ -7,6 +8,12 @@ import type {
   NotificationActionValues,
 } from "@yomni/contracts";
 import { NotificationStore } from "./notification-store";
+import {
+  isInboxItemActive,
+  isSnoozed,
+  snoozeMinutes,
+  type SnoozePreset,
+} from "../shared/inbox-state";
 
 export const notificationTargetSchema = z.discriminatedUnion("type", [
   z
@@ -152,6 +159,24 @@ export class NotificationService {
     (values: NotificationActionValues) => void | Promise<void>
   >();
   private executing = new Set<string>();
+  private snoozeTimer: ReturnType<typeof setTimeout> | undefined;
+  private snoozeWork: Promise<void> | undefined;
+  private recheckSnoozedRequests: (() => Promise<void>) | undefined;
+  private expiryActive = false;
+  private readonly onSnoozeDeadline = AsyncResource.bind(() => {
+    this.snoozeTimer = undefined;
+    let retryDelay = 0;
+    this.snoozeWork = this.expireSnoozes()
+      .catch((error) => {
+        if (!this.expiryActive) return;
+        console.warn("Inbox snoozes could not be resumed", error);
+        retryDelay = 1000;
+      })
+      .finally(() => {
+        this.snoozeWork = undefined;
+        this.scheduleSnoozes(this.snapshot(), retryDelay);
+      });
+  });
   private actionKey(source: string, projectId: string | undefined, id: string) {
     return JSON.stringify([source, projectId, id]);
   }
@@ -228,6 +253,9 @@ export class NotificationService {
     ) => Promise<void>,
   ) {}
   async close() {
+    this.expiryActive = false;
+    clearTimeout(this.snoozeTimer);
+    await this.snoozeWork;
     this.actions.clear();
     this.listeners.clear();
     await this.store.close();
@@ -260,7 +288,69 @@ export class NotificationService {
   snapshot() {
     return this.store.snapshot();
   }
+  startSnoozeExpiry(recheck?: () => Promise<void>) {
+    this.recheckSnoozedRequests = recheck;
+    this.expiryActive = true;
+    this.scheduleSnoozes(this.snapshot());
+  }
+  private snoozeDeadline(item: NotificationRecord) {
+    if (item.checking || !isSnoozed(item)) return Infinity;
+    return Date.parse(item.snoozedUntil!) || 0;
+  }
+  private scheduleSnoozes(snapshot: NotificationSnapshot, retryDelay = 0) {
+    if (!this.expiryActive || this.snoozeWork) return;
+    clearTimeout(this.snoozeTimer);
+    this.snoozeTimer = undefined;
+    const deadline = snapshot.items.reduce(
+      (earliest, item) => Math.min(earliest, this.snoozeDeadline(item)),
+      Infinity,
+    );
+    if (!Number.isFinite(deadline)) return;
+    this.snoozeTimer = setTimeout(
+      this.onSnoozeDeadline,
+      Math.min(2_147_483_647, Math.max(retryDelay, deadline - Date.now())),
+    );
+    this.snoozeTimer.unref();
+  }
+  private async expireSnoozes() {
+    const cutoff = Date.now();
+    const due = (item: NotificationRecord) =>
+      this.snoozeDeadline(item) <= cutoff;
+    const items = this.snapshot().items.filter(due);
+    if (!items.length) return;
+    if (items.some((item) => item.pending && item.request))
+      await this.recheckSnoozedRequests?.();
+    if (!this.expiryActive || !this.snapshot().items.some(due)) return;
+    await this.mutate((next) => {
+      for (const item of next.items) if (due(item)) this.changeSnooze(item);
+    });
+  }
+  private changeSnooze(item: NotificationRecord, until?: string) {
+    if (until === undefined) delete item.snoozedUntil;
+    else item.snoozedUntil = until;
+    item.version = (item.version ?? 1) + 1;
+  }
+  setSnooze(id: string, version: number, preset?: SnoozePreset) {
+    return this.mutate((next) => {
+      const item = next.items.find((notice) => notice.id === id);
+      if (
+        !item ||
+        item.checking ||
+        !isInboxItemActive(item) ||
+        (item.version ?? 1) !== version ||
+        !!item.snoozedUntil !== (preset === undefined)
+      )
+        throw new Error("This item changed. Refresh the Inbox and try again.");
+      this.changeSnooze(
+        item,
+        preset === undefined
+          ? undefined
+          : new Date(Date.now() + snoozeMinutes[preset] * 60_000).toISOString(),
+      );
+    });
+  }
   private emit(snapshot: NotificationSnapshot, notice?: NotificationRecord) {
+    this.scheduleSnoozes(snapshot);
     for (const listener of this.listeners) {
       try {
         listener(snapshot, notice);
@@ -295,6 +385,10 @@ export class NotificationService {
         );
       if (existing) {
         if (input.request) {
+          const newRequest =
+            !existing.pending ||
+            existing.request?.id !== input.request.id ||
+            existing.request?.runId !== input.request.runId;
           const changed =
             !existing.pending ||
             JSON.stringify(existing.request) !== JSON.stringify(input.request);
@@ -305,6 +399,7 @@ export class NotificationService {
             existing.version = (existing.version ?? 1) + 1;
             existing.read = false;
           }
+          if (newRequest) delete existing.snoozedUntil;
         }
         notice = existing;
         return;

@@ -1,5 +1,6 @@
 import type { NotificationSnapshot } from "@yomni/contracts";
 import { readJson, writeJson } from "./atomic-json";
+import { isInboxItemActive } from "../shared/inbox-state";
 
 export const emptyNotifications = (): NotificationSnapshot => ({
   revision: 0,
@@ -41,6 +42,7 @@ export class NotificationStore {
         if (previous?.pending && !item.pending)
           item.resolvedAt = new Date().toISOString();
         if (item.pending) delete item.resolvedAt;
+        if (!isInboxItemActive(item)) delete item.snoozedUntil;
       }
       next.revision++;
       // Never evict actionable notices to make room for transient history.

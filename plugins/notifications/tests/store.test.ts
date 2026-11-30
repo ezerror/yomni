@@ -1,12 +1,139 @@
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NotificationStore } from "../src/notification-store";
 import { NotificationService } from "../src/notification-service";
 import { notificationDelivery } from "../src/notification-policy";
+import { inboxItems } from "../ui/inbox-model";
 
 const directories: string[] = [];
+
+test("snoozes one item at a time, rejects a stale window, and resumes early after reopening the store", async () => {
+  const { service, file } = await fixture();
+  const target = {
+    type: "conversation" as const,
+    sessionId: "00000000-0000-4000-8000-000000000001",
+  };
+  const request = await service.publish("one", "One", {
+    title: "First",
+    body: "",
+    pending: true,
+    key: "request-a",
+    request: { id: "a", runId: "run" },
+    target,
+  });
+  const competing = await Promise.allSettled([
+    service.setSnooze(request.id, 1, "1h"),
+    service.setSnooze(request.id, 1, "1d"),
+  ]);
+  expect(competing.map(({ status }) => status)).toEqual([
+    "fulfilled",
+    "rejected",
+  ]);
+  const independent = await service.publish("one", "One", {
+    title: "Second",
+    body: "",
+    pending: true,
+    key: "request-b",
+    request: { id: "b", runId: "run" },
+    target,
+  });
+  await expect(service.setSnooze(request.id, 1)).rejects.toThrow("changed");
+  expect(
+    inboxItems(service.snapshot().items, "now").map(({ id }) => id),
+  ).toEqual([independent.id]);
+  await service.close();
+
+  const store = new NotificationStore(file);
+  await store.initialize();
+  const reopened = new NotificationService(store);
+  const snoozed = inboxItems(reopened.snapshot().items, "later");
+  expect(snoozed).toMatchObject([
+    { id: request.id, version: 2, snoozedUntil: expect.any(String) },
+  ]);
+  await reopened.setSnooze(request.id, 2);
+  expect(inboxItems(reopened.snapshot().items, "later")).toEqual([]);
+  expect(
+    inboxItems(reopened.snapshot().items, "now").map(({ id }) => id),
+  ).toContain(request.id);
+  await reopened.close();
+});
+
+test("after reopening it resumes simultaneous deadlines once and leaves resolved or read notices in history", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(new Date("2026-11-30T00:00:00.000Z"));
+  try {
+    const { service, file } = await fixture();
+    const expired = await service.publish("one", "One", {
+      title: "Expires",
+      body: "",
+      pending: true,
+      request: { id: "expire", runId: "run" },
+    });
+    const pending = await service.publish("one", "One", {
+      title: "Stays pending",
+      body: "",
+      pending: true,
+      request: { id: "keep", runId: "run" },
+    });
+    const unread = await service.publish("one", "One", {
+      title: "Unread",
+      body: "",
+      kind: "result",
+    });
+    const read = await service.publish("one", "One", {
+      title: "Already read",
+      body: "",
+      kind: "result",
+    });
+    await Promise.all(
+      [expired, pending, unread, read].map(({ id }) =>
+        service.setSnooze(id, 1, "30m"),
+      ),
+    );
+    await service.mutate((next) => {
+      next.items.find((item) => item.id === read.id)!.read = true;
+    });
+    await service.close();
+
+    vi.setSystemTime(new Date("2026-11-30T00:30:01.000Z"));
+    const store = new NotificationStore(file);
+    await store.initialize();
+    const reopened = new NotificationService(store);
+    const observed = [[], []] as string[][][];
+    let finish!: () => void;
+    const resumed = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    for (const window of observed)
+      reopened.subscribe((snapshot) => {
+        const attention = inboxItems(snapshot.items, "now").map(({ id }) => id);
+        window.push(attention);
+        if (attention.includes(unread.id)) finish();
+      });
+    const recheck = vi.fn(async () => {
+      await reopened.mutate((next) => {
+        const item = next.items.find((notice) => notice.id === expired.id)!;
+        item.pending = false;
+        item.resolution = "expired";
+      });
+    });
+    reopened.startSnoozeExpiry(recheck);
+    await vi.advanceTimersByTimeAsync(1);
+    await resumed;
+    expect(recheck).toHaveBeenCalledOnce();
+    expect(observed[0]).toEqual([[], [pending.id, unread.id]]);
+    expect(observed[1]).toEqual(observed[0]);
+    expect(
+      inboxItems(reopened.snapshot().items, "history").map(({ id }) => id),
+    ).toEqual(expect.arrayContaining([expired.id, read.id]));
+    expect(inboxItems(reopened.snapshot().items, "later")).toEqual([]);
+    await reopened.close();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 test("opening a conversation reads only its notifications without resolving pending requests", async () => {
   const { service, file } = await fixture();
   const sessionId = "00000000-0000-4000-8000-000000000001";
@@ -70,7 +197,9 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
 });
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), "yomni-system-notifications-"));
+  const directory = await mkdtemp(
+    join(tmpdir(), "yomni-system-notifications-"),
+  );
   directories.push(directory);
   const store = new NotificationStore(join(directory, "notifications.json"));
   await store.initialize();

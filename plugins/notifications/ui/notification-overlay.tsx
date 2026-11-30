@@ -16,6 +16,7 @@ import {
   type NotificationOverlayState,
 } from "./client";
 import type { NotificationRecord } from "@yomni/contracts";
+import { isSnoozed, needsAttention } from "../shared/inbox-state";
 import "./notifications.css";
 
 export function NotificationOverlay() {
@@ -189,14 +190,12 @@ export function NotificationOverlay() {
       Number(b.pending) - Number(a.pending) ||
       b.createdAt.localeCompare(a.createdAt),
   );
-  const needsAttention = (item: NotificationRecord) =>
-    item.pending || (!item.read && !item.resolvedAt);
   const attention = sorted.filter(needsAttention);
   const items = sorted.filter((item) =>
     filter === "pending"
       ? needsAttention(item)
       : filter === "unread"
-        ? !item.read
+        ? !item.read && !isSnoozed(item)
         : true,
   );
   return (

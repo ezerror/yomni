@@ -24,6 +24,7 @@ import {
   InboxDetail,
   QuestionInteraction,
 } from "@yomni/ui";
+import { Menu } from "@yomni/ui/menu";
 import {
   Inbox,
   MessageCircleQuestion,
@@ -34,15 +35,18 @@ import {
   RefreshCw,
   Search,
   CheckCheck,
+  Clock,
 } from "@yomni/ui/icons";
 import uiCss from "@yomni/ui/styles.css";
 import css from "./inbox.css";
 import { inboxItems, type InboxTab } from "./inbox-model";
+import { needsAttention, snoozePresets } from "../shared/inbox-state";
 
 const copy = {
   en: {
     title: "Inbox",
     now: "Needs attention",
+    later: "Snoozed",
     history: "History",
     search: "Search inbox",
     project: "Project",
@@ -57,12 +61,17 @@ const copy = {
     open: "Open conversation",
     empty: "You're all caught up",
     noHistory: "No history yet",
+    noSnoozed: "No snoozed items",
     noMatches: "No matching items",
     clear: "Clear filters",
     pending: "Needs you",
     processed: "Handled",
     expired: "Ended",
     checking: "Checking request",
+    snooze: "Snooze",
+    resume: "Resume now",
+    resumesAt: (time: string) => `Resumes ${time}`,
+    presets: { "30m": "30 minutes", "1h": "1 hour", "1d": "1 day" },
     approve: "Approve once",
     reject: "Reject",
     cancel: "Cancel request",
@@ -73,6 +82,7 @@ const copy = {
   zh: {
     title: "收件箱",
     now: "待关注",
+    later: "稍后处理",
     history: "历史",
     search: "搜索收件箱",
     project: "项目",
@@ -87,12 +97,17 @@ const copy = {
     open: "打开对话",
     empty: "暂时没有待关注事项",
     noHistory: "暂无历史记录",
+    noSnoozed: "暂无稍后处理的事项",
     noMatches: "没有匹配的事项",
     clear: "清除筛选",
     pending: "等待处理",
     processed: "已处理",
     expired: "已结束",
     checking: "正在核对请求",
+    snooze: "稍后处理",
+    resume: "立即恢复",
+    resumesAt: (time: string) => `${time}恢复`,
+    presets: { "30m": "30 分钟", "1h": "1 小时", "1d": "1 天" },
     approve: "允许一次",
     reject: "拒绝",
     cancel: "取消请求",
@@ -133,6 +148,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
   const body = useRef<HTMLDivElement>(null);
   const selectedOnce = useRef(false);
   const selectedIndex = useRef(0);
+  const moveFocusFrom = useRef<string | undefined>(undefined);
   const operation = useRef(false);
   const mounted = useRef(true);
   const accept = (next: PluginSurfaceSnapshot) =>
@@ -190,6 +206,9 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
   const inbox = data(snapshot);
   const items = inbox?.items ?? [];
   const shown = inboxItems(items, tab, query, project, source);
+  const attentionCount = items.filter(
+    (item) => item.pending && needsAttention(item),
+  ).length;
   const selected = shown.find((item) => item.id === selectedId);
   useEffect(() => {
     if (!body.current) return;
@@ -206,11 +225,25 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
     }
   }, [wide, shown.length, selectedId, tab]);
   useEffect(() => {
-    if (selectedId && !shown.some((item) => item.id === selectedId))
-      setSelectedId(
-        shown[Math.min(selectedIndex.current, shown.length - 1)]?.id,
-      );
-  }, [inbox?.revision, selectedId, tab, query, project, source]);
+    if (!selectedId || shown.some((item) => item.id === selectedId)) return;
+    const next = shown[Math.min(selectedIndex.current, shown.length - 1)]?.id;
+    if (moveFocusFrom.current !== selectedId) {
+      setSelectedId(next);
+      return;
+    }
+    moveFocusFrom.current = undefined;
+    setSelectedId(wide ? next : undefined);
+    requestAnimationFrame(() => {
+      const target = next
+        ? body.current?.querySelector<HTMLElement>(
+            `[data-inbox-item="${next}"]`,
+          )
+        : body.current
+            ?.closest(".inbox-workbench")
+            ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      target?.focus();
+    });
+  }, [inbox?.revision, selectedId, tab, query, project, source, wide]);
   const select = (id: string) => {
     selectedOnce.current = true;
     selectedIndex.current = shown.findIndex((item) => item.id === id);
@@ -224,6 +257,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
   ) => {
     if (operation.current) return false;
     operation.current = true;
+    if (id === "snooze" || id === "resume") moveFocusFrom.current = item?.id;
     setBusy(true);
     setError(false);
     try {
@@ -240,6 +274,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
       if (mounted.current) accept(next);
       return true;
     } catch {
+      moveFocusFrom.current = undefined;
       if (mounted.current) setError(true);
       return false;
     } finally {
@@ -315,12 +350,11 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
               <TabsList aria-label={t.title}>
                 <TabsTrigger
                   value="now"
-                  {...(items.some((item) => item.pending)
-                    ? { count: items.filter((item) => item.pending).length }
-                    : {})}
+                  {...(attentionCount ? { count: attentionCount } : {})}
                 >
                   {t.now}
                 </TabsTrigger>
+                <TabsTrigger value="later">{t.later}</TabsTrigger>
                 <TabsTrigger value="history">{t.history}</TabsTrigger>
               </TabsList>
             </Tabs>
@@ -411,7 +445,9 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                     ? t.noMatches
                     : tab === "now"
                       ? t.empty
-                      : t.noHistory
+                      : tab === "later"
+                        ? t.noSnoozed
+                        : t.noHistory
                 }
                 action={
                   hasFilters ? (
@@ -436,12 +472,28 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                       meta: [item.projectLabel, item.sourceLabel]
                         .filter(Boolean)
                         .join(" · "),
-                      time: new Date(item.createdAt).toLocaleDateString(
-                        snapshot.locale,
-                        { month: "short", day: "numeric" },
-                      ),
-                      pending: item.pending,
-                      unread: !item.read,
+                      time:
+                        tab === "later" && item.snoozedUntil
+                          ? t.resumesAt(
+                              new Date(item.snoozedUntil).toLocaleString(
+                                snapshot.locale,
+                                {
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                },
+                              ),
+                            )
+                          : new Date(item.createdAt).toLocaleDateString(
+                              snapshot.locale,
+                              {
+                                month: "short",
+                                day: "numeric",
+                              },
+                            ),
+                      pending: tab !== "later" && item.pending,
+                      unread: tab !== "later" && !item.read,
                       status: item.checking ? t.checking : t.pending,
                       icon: icon(item),
                     }))}
@@ -467,11 +519,50 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                       ]
                         .filter(Boolean)
                         .join(" · ")}
-                      status={<span>{label(selected)}</span>}
+                      status={
+                        <span>
+                          {tab === "later" && selected.snoozedUntil
+                            ? t.resumesAt(
+                                new Date(selected.snoozedUntil).toLocaleString(
+                                  snapshot.locale,
+                                ),
+                              )
+                            : label(selected)}
+                        </span>
+                      }
                       onBack={() => setSelectedId(undefined)}
                       backLabel={t.back}
                       actions={
                         <>
+                          {tab === "now" && !selected.checking && (
+                            <Menu
+                              label={t.snooze}
+                              size="compact"
+                              popupPlacement="above-start"
+                              disabled={busy}
+                              triggerContent={
+                                <>
+                                  <Clock size={14} />
+                                  {t.snooze}
+                                </>
+                              }
+                              items={snoozePresets.map((preset) => ({
+                                label: t.presets[preset],
+                                onSelect: () =>
+                                  void act("snooze", selected, preset),
+                              }))}
+                            />
+                          )}
+                          {tab === "later" && (
+                            <Button
+                              size="small"
+                              variant="outline"
+                              disabled={busy || selected.checking}
+                              onClick={() => void act("resume", selected)}
+                            >
+                              {t.resume}
+                            </Button>
+                          )}
                           {selected.target &&
                             "sessionId" in selected.target && (
                               <Button

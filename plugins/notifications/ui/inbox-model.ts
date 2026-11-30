@@ -1,9 +1,15 @@
 import type { NotificationRecord } from "@yomni/contracts";
+import {
+  isInboxItemActive,
+  isSnoozed,
+  needsAttention,
+} from "../shared/inbox-state";
 
-export type InboxTab = "now" | "history";
+export type InboxTab = "now" | "later" | "history";
 export function inInbox(item: NotificationRecord, tab: InboxTab) {
-  const current = item.pending || (!item.read && !item.resolvedAt);
-  return tab === "now" ? current : !current;
+  if (tab === "now") return needsAttention(item);
+  if (tab === "later") return isSnoozed(item);
+  return !isInboxItemActive(item);
 }
 export function inboxItems(
   items: readonly NotificationRecord[],
@@ -30,6 +36,9 @@ export function inboxItems(
     .sort(
       (a, b) =>
         (tab === "now" ? Number(b.pending) - Number(a.pending) : 0) ||
+        (tab === "later"
+          ? a.snoozedUntil!.localeCompare(b.snoozedUntil!)
+          : 0) ||
         b.createdAt.localeCompare(a.createdAt),
     );
 }

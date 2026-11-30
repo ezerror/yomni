@@ -7,6 +7,7 @@ import type {
   NotificationSnapshot,
 } from "@yomni/contracts/notifications-entry";
 import type { NotificationService } from "./notification-service";
+import { isSnoozed } from "../shared/inbox-state";
 
 /** Per-page presentation is ephemeral. Durable notification truth remains in the store. */
 export class NotificationPresentations {
@@ -134,6 +135,7 @@ export class NotificationPresentations {
       const banners = state.banners.flatMap((item) => {
         const current = snapshot.items.find((record) => record.id === item.id);
         return current &&
+          !isSnoozed(current) &&
           (!current.read || current.pending) &&
           (!item.pending || current.pending)
           ? [current]

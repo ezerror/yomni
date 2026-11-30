@@ -72,6 +72,8 @@ export interface NotificationRecord extends NotificationInput {
   createdAt: string;
   read: boolean;
   resolvedAt?: string | undefined;
+  /** The Inbox hides this item from attention until this ISO timestamp. */
+  snoozedUntil?: string | undefined;
   resolution?: "resolved" | "expired" | undefined;
   version?: number | undefined;
   /** Pending records are checked against the source after activation. */

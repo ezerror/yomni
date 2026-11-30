@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { PluginUiRenderer } from "@yomni/contracts";
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { NotificationsOwner } from "./owner";
+import { snoozePresets } from "../shared/inbox-state";
 
 const actionInput = z
   .object({
@@ -28,13 +29,21 @@ export function inboxUi(
       "yomni.notifications.read",
       "yomni.notifications.manage",
     ],
-    actions: ["refresh", "read", "readAll", "respond"],
+    actions: ["refresh", "read", "readAll", "respond", "snooze", "resume"],
     actionLimits: { maxValueChars: 50000, timeoutMs: 30000 },
     viewLimits: { maxChars: 6000000, maxValues: 100000 },
     async act(action, context) {
       if (action.id === "refresh") return owner.requests.recheck();
       if (action.id === "readAll") return owner.readAll();
       const value = actionInput.parse(JSON.parse(action.value ?? "{}"));
+      if (action.id === "snooze" || action.id === "resume")
+        return owner.service.setSnooze(
+          value.id,
+          value.version,
+          action.id === "snooze"
+            ? z.enum(snoozePresets).parse(value.value)
+            : undefined,
+        );
       const item = owner.service
         .snapshot()
         .items.find((item) => item.id === value.id);
