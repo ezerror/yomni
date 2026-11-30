@@ -28,6 +28,7 @@ import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
 import { ConversationTerminalOutputContext } from "./terminal-find-output";
 import { usePendingToolCalls } from "./ToolApprovalScope";
+import { toolGroupCounts } from "./tool-group-counts";
 export function ToolTimeline({
   calls,
   results,
@@ -99,13 +100,18 @@ export function ToolTimeline({
     wasRunning.current = running;
   }, [pendingId, running, autoFollow, calls]);
   if (!calls.length) return null;
+  const zh = i18n.language.startsWith("zh");
+  const entries = calls.map((call) => ({
+    call,
+    definition: (definitions ?? tools).find(
+      (tool) => tool.id === call.name.replace(/-/g, "_"),
+    ),
+    cli: cliToolPresentation(call.name, zh),
+  }));
   const content = (
     <>
-      {calls.map((call, index) => {
+      {entries.map(({ call, definition, cli }, index) => {
         const message = results?.get(call.id);
-        const definition = (definitions ?? tools).find(
-          (tool) => tool.id === call.name.replace(/-/g, "_"),
-        );
         const origin = toolExecutionOrigin(call, !!definition, message);
         const source =
           origin === "codex"
@@ -116,10 +122,6 @@ export function ToolTimeline({
                 ? t("tools.source.yomniPlugin")
                 : undefined;
         const awaitingInput = awaitingInteraction(call);
-        const cli = cliToolPresentation(
-          call.name,
-          i18n.language.startsWith("zh"),
-        );
         const state = processToolState(call, message, running);
         const awaitingApproval = state === "running" && (pendingApprovalCalls?.has(call.id) ?? false);
         const nativeCommand = isNativeCommandTool(call.name);
@@ -145,7 +147,7 @@ export function ToolTimeline({
             state={state}
             awaitingInput={awaitingInput}
             awaitingApproval={awaitingApproval}
-            zh={i18n.language.startsWith("zh")}
+            zh={zh}
             open={open}
             revealDiff={revealTool?.toolCallId === call.id ? revealTool : undefined}
             onToggle={(value) => toggle(call.id, value)}
@@ -224,6 +226,11 @@ export function ToolTimeline({
   );
   if (standalone)
     return <div className="tool-interaction-standalone">{content}</div>;
+  const groupLabel = [...toolGroupCounts(entries)]
+    .map(([category, count]) =>
+      t(category === "other" ? "tools.count" : `tools.group.${category}`, { count }),
+    )
+    .join(" · ");
   return (
     <details className="tool-timeline" open>
       <summary
@@ -234,11 +241,11 @@ export function ToolTimeline({
           else setLocalGroupOpen(!visibleGroup);
         }}
       >
-        {t("tools.count", { count: calls.length })}
+        <span>{groupLabel}</span>
         {!visibleGroup && (
           <AgentToolFailureCount count={failedToolIds(calls, results).length} />
         )}
-        <ChevronRight size={12} />
+        <ChevronRight size={12} aria-hidden="true" />
       </summary>
       <AgentDisclosure open={visibleGroup}>
         <div className="tool-timeline-list">{content}</div>

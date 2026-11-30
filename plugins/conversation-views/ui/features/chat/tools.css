@@ -21,7 +21,11 @@
 }
 .tool-timeline > summary {
   width: fit-content;
+  max-width: 100%;
   margin-bottom: 5px;
+}
+.tool-timeline > summary > svg {
+  flex-shrink: 0;
 }
 .tool-timeline > summary > svg,
 .tool-node > summary > svg:last-child {

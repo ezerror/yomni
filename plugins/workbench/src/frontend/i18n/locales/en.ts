@@ -1,6 +1,7 @@
 import type { zhCN } from "./zh-CN";
 
-export const en: Record<keyof typeof zhCN, string> = {
+export const en: Record<keyof typeof zhCN, string> &
+  Partial<Record<`${keyof typeof zhCN}_one`, string>> = {
   "conversation.restoring": "Opening conversation…",
   "ssh.hostKeyTitle": "Trust this SSH server?",
   "ssh.hostKeyChanged": "SSH server identity changed",
@@ -427,7 +428,16 @@ export const en: Record<keyof typeof zhCN, string> = {
     "Some members are missing or incompatible. Reinstall or update this bundle.",
   "extensions.tab.mcp": "MCP",
   "extensions.tab.skill": "Skills",
+  "tools.count_one": "{{count}} tool",
   "tools.count": "{{count}} tools",
+  "tools.group.command_one": "{{count}} command",
+  "tools.group.command": "{{count}} commands",
+  "tools.group.terminal_one": "{{count}} terminal action",
+  "tools.group.terminal": "{{count}} terminal actions",
+  "tools.group.file_one": "{{count}} file action",
+  "tools.group.file": "{{count}} file actions",
+  "tools.group.edit_one": "{{count}} edit",
+  "tools.group.edit": "{{count}} edits",
   "tools.source.codexNative": "Codex native",
   "tools.source.claudeNative": "Claude Code native",
   "conversation.modelError.SSH_CLI_WORKSPACE_UNAVAILABLE": "Can't start the CLI. Check the SSH connection and project directory, then try again.",

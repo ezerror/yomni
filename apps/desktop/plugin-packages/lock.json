@@ -77,17 +77,17 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-18c174b4c0ee.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-da0e17e42c47.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "25e2253d6c823a7152e44ecdebf4c3fd90f5f5d83f54eb364996cd27d2ca9c39",
-      "generation": "18c174b4c0eea00911b1c1c7d9f088671d69f4a91c8425860f2e40269369d904",
+      "sha256": "67f76a34d645226034936588d6232f4c530559b28782a03b1a59cca8bcdf8731",
+      "generation": "da0e17e42c47bbdf3953dd36d906e3bb14988113de224e3f4cd8dc9cb63de04d",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "ff5f90c2b85e429e203f6293782277aae14366f6",
+        "commit": "65212b145c6feadafcf3b7d6eafb5b559c0e19d3",
         "dirty": true
       }
     },
@@ -110,11 +110,11 @@
       }
     },
     {
-      "sha256": "e376616b254a222302861c001ba35171c7e07b31b22b18f24f5255a2fa7d05f8",
-      "generation": "4e5f8630cb75fd82494c8c12432ef9a574a8aea7df5e13c8180fad2a18572059",
+      "sha256": "49400c551fdf6b99e9de314322b1ea28f58bb154f73c7a2e34fb393fd9099174",
+      "generation": "056c62f81fd984d41541666a0ea9f17c01a373b6a72e8012f3cd73c6cecc057c",
       "id": "yomni.app-shell",
       "version": "1.0.0",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-4e5f8630cb75.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-056c62f81fd9.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
       "platform": "win32",
       "arch": "x64",
@@ -123,7 +123,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "0409e95d9f016075210c588e7e9788d841c79e02",
+        "commit": "65212b145c6feadafcf3b7d6eafb5b559c0e19d3",
         "dirty": true
       }
     },
