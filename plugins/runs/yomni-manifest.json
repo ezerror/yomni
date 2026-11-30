@@ -1739,7 +1739,8 @@
     "yomni.executors.read",
     "yomni.agent-tools.read",
     "yomni.agent-tools.manage",
-    "yomni.app-workspaces.write"
+    "yomni.app-workspaces.write",
+    "yomni.plugins.presentation.read"
   ],
   "requiresHost": {
     "yomni.context.catalog": 1,

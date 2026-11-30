@@ -233,6 +233,22 @@ export class Questions {
       callId,
     ]);
   }
+  presentationContext(callId: string, context: ToolContext): ToolContext {
+    // Legacy host-bound UI commands carry the surface identity instead of the run.
+    // Restored questions always use the real run supplied by the tool slot.
+    if (context.runId !== "user-interface") return context;
+    const matches = [...this.pending.values()].filter(
+      (item) =>
+        item.context.projectId === context.projectId &&
+        item.context.sessionId === context.sessionId &&
+        item.context.toolCallId === callId &&
+        !item.context.signal.aborted,
+    );
+    const item = matches.length === 1 ? matches[0] : undefined;
+    return item && !item.decide
+      ? { ...context, runId: item.context.runId }
+      : context;
+  }
   snapshot(
     callId: string,
     context: ToolContext,

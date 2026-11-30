@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type {
   PluginContributions,
-  PluginUiContribution,
+  PluginUiRenderer,
   ToolContext,
 } from "@yomni/contracts";
 import {
@@ -27,8 +27,11 @@ async function consumer(name: string) {
   };
   return {
     source,
-    ui: (id: string) =>
-      contributions?.ui?.find((item) => item.id === id) as PluginUiContribution,
+    ui: (id: string): PluginUiRenderer => {
+      const renderer = contributions?.renderers?.find((item) => item.id === id);
+      if (!renderer) throw new Error(`Expected an activated renderer: ${id}`);
+      return renderer;
+    },
   };
 }
 

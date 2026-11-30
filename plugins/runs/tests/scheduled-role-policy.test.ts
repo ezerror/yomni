@@ -1916,6 +1916,9 @@ test("native worktrees start external agents through the ordinary connection run
         sessionId: target.sessionId,
         content: expect.stringContaining(role.prompt),
       }),
+      expect.objectContaining({
+        context: expect.objectContaining({ inputBudget: expect.any(Number) }),
+      }),
     );
     expect(
       (await h.conversations.get(target.sessionId as SessionId))!

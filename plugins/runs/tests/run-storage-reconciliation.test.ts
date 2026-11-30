@@ -68,6 +68,8 @@ it("reconciles a stopped run after storage recovers without disturbing another l
       if (sessionId === secondId) {
         yield { type: "text-delta", text: "still running" };
         await secondGate;
+      } else {
+        yield { type: "text-delta", text: "saved reply" };
       }
       yield { type: "completed" };
     },

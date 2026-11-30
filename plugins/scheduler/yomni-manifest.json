@@ -3,6 +3,7 @@
   "category": "productivity",
   "icon": "clock",
   "permissions": [
+    "yomni.scheduler.messages.schedule",
     "yomni.runs.schedule",
     "yomni.runs.observe",
     "yomni.runs.read",
@@ -533,6 +534,7 @@
     }
   },
   "optionalPermissions": [
+    "yomni.scheduler.messages.schedule",
     "yomni.runs.read",
     "yomni.runs.execute",
     "yomni.conversation-workflow.read",

@@ -68,6 +68,15 @@ it("restores the pending question and accepts only one answer across its two UI 
   const answer = restored.ask(batch, reopened);
   await vi.waitFor(() => expect(restored.requests()).toHaveLength(1));
   expect(restored.requests()[0]?.input.key).toBe(originalKey);
+  const legacy = { ...reopened, runId: "user-interface" };
+  const legacyPresentation = restored.presentationContext(
+    reopened.toolCallId,
+    legacy,
+  );
+  expect(legacyPresentation.runId).toBe(legacy.runId);
+  expect(() =>
+    restored.respond(reopened.toolCallId, undefined, legacyPresentation, true),
+  ).toThrow("no longer pending");
   const value = JSON.stringify({ answers });
   const settled = await Promise.allSettled([
     restored.respond(reopened.toolCallId, value, reopened),

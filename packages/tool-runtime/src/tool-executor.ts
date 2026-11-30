@@ -515,8 +515,10 @@ export class ToolExecutor implements AgentToolExecutor {
             ...context,
             signal: AbortSignal.any([context.signal, prepared.approvalSignal]),
           } : context,
-          prepared?.approvalVersion,
-          prepared?.restartSafeApproval,
+          ...(prepared && (prepared.approvalVersion !== undefined ||
+            prepared.restartSafeApproval !== undefined)
+            ? [prepared.approvalVersion, prepared.restartSafeApproval] as const
+            : []),
         ))
       ) {
         context.signal.throwIfAborted();

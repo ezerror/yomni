@@ -38,7 +38,14 @@ const activateContributions: PluginModule["activate"] = async (host) => {
             request.approvalId
           )
             throw new Error("Interaction presentation binding required");
-          const snapshot = questions.snapshot(request.toolCallId, context);
+          const presentationContext = questions.presentationContext(
+            request.toolCallId,
+            context,
+          );
+          const snapshot = questions.snapshot(
+            request.toolCallId,
+            presentationContext,
+          );
           if (declaration.id.endsWith(".respond")) {
             if (request.tool.result !== undefined)
               throw new Error("Interaction is no longer pending");
@@ -48,7 +55,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
             await questions.respond(
               request.toolCallId,
               action.value,
-              context,
+              presentationContext,
               action.action === "cancel",
             );
             return { ok: true };
