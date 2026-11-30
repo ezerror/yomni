@@ -59,35 +59,6 @@ export function markMarkdownSource(source: string) {
   };
 }
 
-export function markdownPreviewRange(
-  container: HTMLElement,
-  selection: Selection,
-) {
-  if (selection.rangeCount !== 1) return;
-  const shadowRoots: ShadowRoot[] = [];
-  for (
-    let root = container.getRootNode();
-    root instanceof ShadowRoot;
-    root = root.host.getRootNode()
-  )
-    shadowRoots.push(root);
-  const selected =
-    selection.getComposedRanges?.({ shadowRoots })[0] ??
-    selection.getRangeAt(0);
-  // Chromium retargets the document selection to the panel host, where it can
-  // appear collapsed even when the selection in the panel contains text.
-  if (
-    selected.collapsed ||
-    !container.contains(selected.startContainer) ||
-    !container.contains(selected.endContainer)
-  )
-    return;
-  const range = container.ownerDocument.createRange();
-  range.setStart(selected.startContainer, selected.startOffset);
-  range.setEnd(selected.endContainer, selected.endOffset);
-  return range;
-}
-
 export function markdownSourceSelection(
   source: string,
   range: Range,
@@ -129,10 +100,19 @@ export function markdownSourceSelection(
     }
   }
   if (first == null || last == null || first >= last) return;
+  return fileSelectionForOffsets(source, first, last);
+}
+
+export function fileSelectionForOffsets(
+  source: string,
+  first: number,
+  last: number,
+  firstLine = 1,
+): FileSelection | undefined {
   const text = source.slice(first, last);
   if (!text.trim()) return;
   const position = (offset: number) => {
-    let line = 0;
+    let line = firstLine - 1;
     let lineStart = 0;
     for (
       let i = source.indexOf("\n");

@@ -20,7 +20,7 @@ const bundle = await build({
       import {HtmlPreview,NotebookPreview} from './ui/RichTextPreview';
       const root=createRoot(document.getElementById('root'));
       window.showMedia=(source,visible=true)=>root.render(React.createElement(MediaPreview,{kind:'video',source,visible}));
-      window.showText=()=>root.render(React.createElement(PagedTextPreview,{file:{path:'large.txt',content:'first page',size:12*1024*1024,version:'v1',readOnly:true,textPage:{offset:0,nextOffset:10,eof:false}},load:async(offset,version)=>{window.pageRequests.push({offset,version});return {content:offset?'second page':'first page',version:'v1',textPage:{offset,nextOffset:20,eof:offset>0}}}}));
+      window.showText=()=>root.render(React.createElement(PagedTextPreview,{file:{path:'large.txt',content:'first page',size:12*1024*1024,version:'v1',readOnly:true,textPage:{offset:0,nextOffset:10,eof:false}},load:async({offset,version})=>{window.pageRequests.push({offset,version});return {content:offset?'second page':'first page',version:'v1',textPage:{offset,nextOffset:20,eof:offset>0}}}}));
       window.showHtml=()=>root.render(React.createElement(HtmlPreview,{content:'<h1>Static HTML</h1><script>parent.executed=true</script><img src="https://invalid.example/blocked.png">'}));
       window.showNotebook=()=>root.render(React.createElement(NotebookPreview,{content:JSON.stringify({cells:[{cell_type:'markdown',source:['# Notebook preview']},{cell_type:'code',source:['print(42)'],outputs:[{text:['42']}]}]})}));
       window.invalidNotebook=(content)=>root.render(React.createElement(NotebookPreview,{content}));

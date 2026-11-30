@@ -584,6 +584,15 @@
                 "minimum": 0,
                 "maximum": 9007199254740991
               },
+              "line": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "identity": {
+                "type": "string",
+                "maxLength": 4096
+              },
               "version": {
                 "type": "string",
                 "maxLength": 4096

@@ -5,7 +5,7 @@ import { ConflictReview } from "./editor/ConflictReview";
 import type { ConflictAction } from "./state/file-conflict";
 import { MediaPreview } from "./MediaPreview";
 import { MarkdownFilePreview } from "./MarkdownFilePreview";
-import { PagedTextPreview } from "./PagedTextPreview";
+import { PagedTextPreview, type PagedTextRead } from "./PagedTextPreview";
 import { HtmlPreview, NotebookPreview } from "./RichTextPreview";
 import { DocumentPreview } from "./preview/DocumentPreview";
 import type { FileData } from "./state/file-tabs";
@@ -27,7 +27,7 @@ export const FilePane = React.memo(function FilePane({
   onError(error: unknown, action?: string): void;
   busy: boolean;
   onResolveConflict(path: string, action: ConflictAction): void;
-  loadPage(path: string, offset: number, version: string): Promise<FileData>;
+  loadPage(path: string, request: PagedTextRead): Promise<FileData>;
   onOpenLink(path: string, href: string): void;
   tab: FileTab;
   visible: boolean;
@@ -143,7 +143,11 @@ export const FilePane = React.memo(function FilePane({
         <PagedTextPreview
           key={tab.file.version}
           file={tab.file}
-          load={(offset, version) => loadPage(tab.file.path, offset, version)}
+          location={tab.location}
+          visible={visible}
+          locale={locale}
+          onQuote={quote}
+          load={(request) => loadPage(tab.file.path, request)}
         />
       ) : (
         <>

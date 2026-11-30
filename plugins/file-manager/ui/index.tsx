@@ -1672,10 +1672,10 @@ export default function App({
                       : undefined
                   }
                   onOpenLink={openLinkedFile}
-                  loadPage={async (path, offset, version) => {
+                  loadPage={async (path, request) => {
                     const data = await api.command.execute<{
                       result: { type: "file" } & FileData;
-                    }>("yomni.file-manager.read", { path, offset, version });
+                    }>("yomni.file-manager.read", { path, ...request });
                     return data.result;
                   }}
                 />

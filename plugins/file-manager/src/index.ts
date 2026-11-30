@@ -14,8 +14,8 @@ import {
   previewKind,
   unsupportedFormat,
   MAX_EDIT_BYTES,
-  TEXT_PAGE_BYTES,
 } from "./preview-formats";
+import { readTextPreview, type TextPreviewRequest } from "./text-preview";
 import manifest from "../yomni-manifest.json";
 import { operationErrorDetail } from "@yomni/contracts";
 import { spawn } from "@yomni/plugin-sdk/workspace-process";
@@ -179,7 +179,7 @@ type Result =
       mimeType?: string;
       readOnly?: boolean;
       deferred?: boolean;
-      textPage?: { offset: number; nextOffset: number; eof: boolean };
+      textPage?: import("./text-preview").TextPreviewPage;
     }
   | {
       type: "changed";
@@ -366,18 +366,16 @@ async function search(
 async function read(
   root: string,
   value: unknown,
-  offset?: unknown,
-  expectedVersion?: unknown,
+  request: TextPreviewRequest = {},
 ): Promise<Result> {
   const { rel, target } = await existing(root, value);
-  return readTarget(target, rel, false, offset, expectedVersion);
+  return readTarget(target, rel, false, request);
 }
 async function readTarget(
   target: string,
   displayPath: string,
   external = false,
-  offset?: unknown,
-  expectedVersion?: unknown,
+  request: TextPreviewRequest = {},
   defer = false,
 ): Promise<Extract<Result, { type: "file" }>> {
   const info = await stat(target);
@@ -408,44 +406,8 @@ async function readTarget(
   if (unsupportedFormat(displayPath))
     return { ...base, previewKind: "unsupported", readOnly: true };
   if (defer && info.size > 512 * 1024) return { ...base, deferred: true };
-  if (info.size > MAX_TEXT_BYTES || offset !== undefined) {
-    const position = offset === undefined ? 0 : offset;
-    if (
-      typeof position !== "number" ||
-      !Number.isSafeInteger(position) ||
-      position < 0
-    )
-      throw new Error("无效的文本页位置");
-    const page = await fileCommand("yomni.fs.read", {
-      operation: "readChunk",
-      path: target,
-      offset: position,
-      length: TEXT_PAGE_BYTES,
-      ...(typeof expectedVersion === "string" ? { expectedVersion } : {}),
-    });
-    let bytes = Buffer.from(page.content, "base64");
-    if (bytes.includes(0))
-      return { ...base, previewKind: "unsupported", readOnly: true };
-    // End pages on a UTF-8 boundary, then resume at that exact byte on the next page.
-    if (!page.eof && bytes.length) {
-      let lead = bytes.length - 1;
-      while (lead > 0 && (bytes[lead]! & 0xc0) === 0x80) lead--;
-      const first = bytes[lead]!;
-      const width = first < 0x80 ? 1 : first < 0xe0 ? 2 : first < 0xf0 ? 3 : 4;
-      if (lead + width > bytes.length) bytes = bytes.subarray(0, lead);
-    }
-    return {
-      ...base,
-      version: page.version,
-      content: bytes.toString("utf8"),
-      readOnly: true,
-      textPage: {
-        offset: position,
-        nextOffset: position + bytes.length,
-        eof: page.eof,
-      },
-    };
-  }
+  if (info.size > MAX_TEXT_BYTES || request.offset !== undefined || request.line !== undefined)
+    return { ...base, ...(await readTextPreview(target, version, request)) };
   const remote = isRemotePath(target)
     ? ((await remoteTransport().file("readVersion", [
         target,
@@ -475,7 +437,6 @@ async function resourceFile(
         resolved.target,
         resolved.path,
         resolved.external,
-        undefined,
         undefined,
         true,
       )) as Extract<Result, { type: "file" }>)
@@ -854,10 +815,9 @@ async function executeFileCommand(
               opened.path,
               opened.path,
               true,
-              input.offset,
-              input.version,
+              input,
             )
-          : await read(root, input.path, input.offset, input.version);
+          : await read(root, input.path, input);
     } else if (id === "save") {
       const { rel, target } = await existing(root, input.path);
       if (previewKind(rel) || unsupportedFormat(rel))

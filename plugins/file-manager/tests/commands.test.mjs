@@ -122,6 +122,7 @@ async function fixture(operation) {
   await mkdir(b);
   const lifetime = new AbortController();
   const opened = [];
+  const textReads = [];
   const host = pluginContext({
     panels: { open: async (...args) => opened.push(args) },
     signal: lifetime.signal,
@@ -204,12 +205,16 @@ async function fixture(operation) {
         };
       }
       if (operation === "readChunk") {
+        textReads.push({ offset: input.offset, length: input.length });
         const handle = await nodeFs.open(path, "r");
         try {
           const info = await handle.stat();
           const version = `${info.mtimeMs}:${info.size}`;
           if (input.expectedVersion && input.expectedVersion !== version)
             throw new Error("File changed");
+          const identity = `${info.dev}:${info.ino}:${info.ctimeMs}`;
+          if (input.expectedIdentity && input.expectedIdentity !== identity)
+            throw new Error("File identity changed");
           const buffer = Buffer.alloc(
             Math.min(input.length, Math.max(0, info.size - input.offset)),
           );
@@ -222,6 +227,7 @@ async function fixture(operation) {
           return {
             content: buffer.subarray(0, bytesRead).toString("base64"),
             version,
+            identity,
             size: info.size,
             nextOffset: input.offset + bytesRead,
             eof: input.offset + bytesRead >= info.size,
@@ -286,6 +292,7 @@ async function fixture(operation) {
       contributions,
       lifetime,
       opened,
+      textReads,
       processes,
       releases: () => releases,
     });
@@ -549,6 +556,37 @@ test("pages large UTF-8 text without breaking characters and rejects partial sav
       }),
       /changed/,
     );
+  }));
+
+test("seeks large UTF-8 previews by file line and reuses versioned offsets", () =>
+  fixture(async ({ a, run, textReads }) => {
+    const path = "deep.txt";
+    const target = 4100;
+    const prefix = "前".repeat(900) + "\r\n";
+    const content = prefix.repeat(target - 1) + "第一个标记\r\n最后一行";
+    await writeFile(join(a, path), content);
+    const { result: first } = await run("read", { path });
+    assert.equal(first.textPage.startLine, 1);
+    assert.equal(first.content.endsWith("\r\n"), true);
+    const { result: located } = await run("read", {
+      path, line: target, version: first.version, identity: first.textPage.identity,
+    });
+    assert.equal(located.textPage.startLine, target);
+    assert.equal(located.textPage.offset, Buffer.byteLength(prefix) * (target - 1));
+    assert.equal(located.content, "第一个标记\r\n最后一行");
+    assert.ok(textReads.length > 2 && textReads.every(({ length }) => length <= 1024 * 1024));
+
+    textReads.length = 0;
+    const { result: repeated } = await run("read", {
+      path, line: target, version: first.version, identity: first.textPage.identity,
+    });
+    assert.equal(repeated.content, located.content);
+    assert.deepEqual(textReads, [{ offset: located.textPage.offset, length: 256 * 1024 }]);
+    const { result: eof } = await run("read", { path, line: target + 100 });
+    assert.equal(eof.textPage.startLine, target + 1);
+    assert.equal(eof.content, "最后一行");
+    await writeFile(join(a, path), "changed\n");
+    await assert.rejects(run("read", { path, line: target, version: first.version }), /changed/i);
   }));
 
 test("defers large resource text outside the serialized initial view and shows binary as unsupported", () =>

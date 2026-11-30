@@ -1018,6 +1018,7 @@ nav {
   opacity: 0.5;
 }
 .file-paged-text pre {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -1030,6 +1031,12 @@ nav {
   overflow-wrap: anywhere;
   tab-size: 2;
 }
+.file-paged-text .file-preview-controls { gap: 4px; padding: 5px 8px; }
+.file-paged-text .file-preview-controls span { margin-inline-end: auto; }
+.file-paged-text .file-preview-controls button { width: 26px; min-height: 26px; padding: 0; border: 0; background: transparent; }
+.file-paged-text .file-preview-controls button:not(:disabled):hover { background: var(--yomni-soft); }
+.file-paged-text mark { color: inherit; background: var(--yomni-soft); }
+.file-paged-text mark:empty::before { content: "\00a0"; }
 .file-paged-text > p,
 .file-media-preview > p {
   color: var(--muted);

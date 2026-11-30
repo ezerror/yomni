@@ -9,7 +9,7 @@ export type FileData = {
   mimeType?: string;
   readOnly?: boolean;
   deferred?: boolean;
-  textPage?: { offset: number; nextOffset: number; eof: boolean };
+  textPage?: import("../../src/text-preview").TextPreviewPage;
 };
 export type FileLocation = {
   line?: number;
