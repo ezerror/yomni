@@ -4,11 +4,11 @@ import type { FileSelection } from "./editor/selection-draft";
 import { ConflictReview } from "./editor/ConflictReview";
 import type { ConflictAction } from "./state/file-conflict";
 import { MediaPreview } from "./MediaPreview";
+import { MarkdownFilePreview } from "./MarkdownFilePreview";
 import { PagedTextPreview } from "./PagedTextPreview";
 import { HtmlPreview, NotebookPreview } from "./RichTextPreview";
 import { DocumentPreview } from "./preview/DocumentPreview";
 import type { FileData } from "./state/file-tabs";
-import { MarkdownView } from "@yomni/ui/markdown";
 import { updateTab, type FileTab, type TabsState } from "./state/file-tabs";
 export const FilePane = React.memo(function FilePane({
   tab,
@@ -60,6 +60,14 @@ export const FilePane = React.memo(function FilePane({
       update((s) => updateTab(s, tab.file.path, (t) => ({ ...t, content }))),
     [update, tab.file.path],
   );
+  const openPreviewLink = useCallback(
+    (href: string) => onOpenLink(tab.file.path, href),
+    [onOpenLink, tab.file.path],
+  );
+  const quote =
+    visible && !tab.file.external && onQuoteSelection
+      ? (selection: FileSelection) => onQuoteSelection(tab.file.path, selection)
+      : undefined;
   return (
     <div
       ref={root}
@@ -151,13 +159,12 @@ export const FilePane = React.memo(function FilePane({
               dark={dark}
               readOnly={tab.file.external || tab.file.readOnly}
               quote={
-                visible && !tab.preview && onQuoteSelection
+                !tab.preview && quote
                   ? {
                       label: locale.startsWith("zh")
                         ? "引用到聊天"
                         : "Quote in chat",
-                      add: (selection) =>
-                        onQuoteSelection(tab.file.path, selection),
+                      add: quote,
                     }
                   : undefined
               }
@@ -169,35 +176,12 @@ export const FilePane = React.memo(function FilePane({
             <NotebookPreview content={tab.content} />
           ) : (
             tab.preview && (
-              <article className="markdown">
-                <MarkdownView
-                  components={{
-                    a: ({ href, children, ...props }) => (
-                      <a
-                        {...props}
-                        href={href}
-                        onAuxClick={(event) => {
-                          if (!href || href.startsWith("#")) return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          if (event.button === 1)
-                            onOpenLink(tab.file.path, href);
-                        }}
-                        onClick={(event) => {
-                          if (!href || href.startsWith("#")) return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          onOpenLink(tab.file.path, href);
-                        }}
-                      >
-                        {children}
-                      </a>
-                    ),
-                  }}
-                >
-                  {tab.content}
-                </MarkdownView>
-              </article>
+              <MarkdownFilePreview
+                source={tab.content}
+                zh={locale.startsWith("zh")}
+                onOpenLink={openPreviewLink}
+                onQuote={quote}
+              />
             )
           )}
         </>

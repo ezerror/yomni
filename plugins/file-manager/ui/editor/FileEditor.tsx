@@ -17,7 +17,11 @@ import { Button } from "@yomni/ui";
 import { MessageCircle } from "@yomni/ui/icons";
 import { pierreThemeStyles, pierreThemeVariables } from "@yomni/ui/files";
 import { bundledLanguages } from "./shiki-runtime";
-import type { FileSelection } from "./selection-draft";
+import {
+  fileQuoteShortcutLabel,
+  isFileQuoteShortcut,
+  type FileSelection,
+} from "./selection-draft";
 
 type SelectionAction = Parameters<
   NonNullable<
@@ -263,11 +267,7 @@ export const FileEditor = React.memo(function FileEditor({
       onKeyDownCapture={(event) => {
         if (
           !quoteWidget?.node.isConnected ||
-          event.key !== "Enter" ||
-          !event.shiftKey ||
-          !(event.ctrlKey || event.metaKey) ||
-          event.altKey ||
-          event.nativeEvent.isComposing
+          !isFileQuoteShortcut(event.nativeEvent)
         )
           return;
         event.preventDefault();
@@ -312,7 +312,7 @@ export const FileEditor = React.memo(function FileEditor({
               variant="ghost"
               size="small"
               disabled={quoting}
-              aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
+              aria-keyshortcuts={fileQuoteShortcutLabel}
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => void addQuote()}
             >

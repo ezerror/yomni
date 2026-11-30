@@ -9,6 +9,18 @@ export interface FileSelection {
   text: string;
 }
 
+export const fileQuoteShortcutLabel = "Control+Shift+Enter Meta+Shift+Enter";
+
+export function isFileQuoteShortcut(event: KeyboardEvent) {
+  return (
+    event.key === "Enter" &&
+    event.shiftKey &&
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.isComposing
+  );
+}
+
 export function selectionDraft(
   path: string,
   { start, end, text }: FileSelection,
