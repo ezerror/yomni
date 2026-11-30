@@ -110,11 +110,11 @@
       }
     },
     {
-      "sha256": "42ca13abefe6ba6c559266bb1fbcbee3907a6c7184983c15dfcb613896a1bca8",
-      "generation": "9945c20a50ea75fc78d880c385f62e074be0e2607dd650dadab98b5ebd36ff0e",
+      "sha256": "e376616b254a222302861c001ba35171c7e07b31b22b18f24f5255a2fa7d05f8",
+      "generation": "4e5f8630cb75fd82494c8c12432ef9a574a8aea7df5e13c8180fad2a18572059",
       "id": "yomni.app-shell",
       "version": "1.0.0",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-9945c20a50ea.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-4e5f8630cb75.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
       "platform": "win32",
       "arch": "x64",
@@ -123,7 +123,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "c6df10655db5a425a2d3126485678de498e71214",
+        "commit": "0409e95d9f016075210c588e7e9788d841c79e02",
         "dirty": true
       }
     },
@@ -1229,17 +1229,17 @@
       "id": "yomni.worktrees",
       "version": "0.1.6",
       "directory": "worktrees",
-      "package": "yomni.worktrees-0.1.6-win32-x64-149-f625be23010a.yomni.tgz",
+      "package": "yomni.worktrees-0.1.6-win32-x64-149-f74b5c4fe09e.yomni.tgz",
       "packageName": "@yomni/plugin-worktrees",
-      "sha256": "2bec320f082412970724f01d60f13fa55c9970e8fd51d0f2642fa0bd665860d8",
-      "generation": "f625be23010a5619833d6794ba726faf8af86440b51c928094b2b94dd00029d1",
+      "sha256": "fe887034f9595a78df56dcc9aaa9bba5f0dcf3304800784c086354be6491db65",
+      "generation": "f74b5c4fe09ed8b716bb35b7261c990fdb2f761c3fcdf19959c326b76e86a981",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/worktrees",
-        "commit": "e452a2378a200f5b2ed5e9b61abb3aeb3c13eb48",
+        "commit": "0409e95d9f016075210c588e7e9788d841c79e02",
         "dirty": true
       }
     }

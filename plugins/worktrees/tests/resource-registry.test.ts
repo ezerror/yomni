@@ -142,6 +142,28 @@ async function fixture(t: test.TestContext) {
     | undefined;
   let worktreeHandles: Readonly<Record<string, ServiceHandle>> = {};
   const worktrees = parsePluginPackage(pkg, declaration).manifest;
+  const composerOwner = "yomni.app-conversations";
+  const slots = [
+    {
+      id: "yomni.app-conversations.composer-environment",
+      version: 1,
+      kind: { id: "yomni.ui.renderer", version: 1 },
+      presentation: "composer.environment",
+    },
+  ] as const;
+  runtime.add({
+    manifest: {
+      id: composerOwner,
+      name: "Composer environment fixture",
+      version: "1.0.0",
+      apiVersion: 1,
+      main: "test",
+      permissions: [],
+      contributions: ["slots"],
+      declarations: { provides: { slots } },
+    },
+    load: async () => ({ activate: async () => ({ slots }) }),
+  });
   runtime.add({
     manifest: worktrees,
     load: async () => ({
@@ -217,6 +239,7 @@ async function fixture(t: test.TestContext) {
       "yomni.agent-tools",
       "yomni.agent-support",
       worktrees.id,
+      composerOwner,
       worker,
     ]),
   );
@@ -299,6 +322,13 @@ async function fixture(t: test.TestContext) {
     command,
     context,
     tools: () => activeExecutor.catalog(),
+    planRemote: async () => {
+      const { signal: _signal, ...request } = context;
+      return preparation.workspacePlan({
+        ...request,
+        workspacePath: "ssh://linux/home/qa/Project%20One",
+      });
+    },
     prepare: async () => {
       const { signal: _signal, ...request } = context;
       const plan = await preparation.workspacePlan(request);
@@ -323,6 +353,7 @@ test("the registered environment accepts a startup request with no project or wo
     { id: "yomni.worktrees.environment", sessionId: "", locale: "en" },
     { sessionId: "", runId: "startup", signal: new AbortController().signal },
   );
+  assert.equal(view.title, "Execution environment");
   assert.equal(view.badge, "此计算机");
   assert.equal(view.children.length, 1);
   const toggle = view.children[0];
@@ -375,6 +406,7 @@ test("worktree creation, scanning, selection and preparation use the same regist
   };
   assert.equal(projection.current, created.resourceId);
   await host.command("select", { id: "new" });
+  assert.equal(await host.planRemote(), undefined);
   const prepared = await host.prepare();
   assert.equal(
     (await host.resources.resolve(prepared.resourceId)).path,

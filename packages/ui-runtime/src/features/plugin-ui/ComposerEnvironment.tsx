@@ -12,6 +12,7 @@ import type { PluginUiDescriptor, PluginUiView } from "@yomni/contracts";
 import { useActionBarLabels, useSlotOwnerNames } from "../../action-bar-labels";
 import { usePluginUi, useMountedUiSlot } from "./PluginUiProvider";
 import { ComposerContribution } from "./ComposerContribution";
+import { ComposerWorkspaceLocation } from "./ComposerWorkspaceLocation";
 import { PluginView } from "./PluginView";
 import {
   environmentRefreshKey,
@@ -105,6 +106,7 @@ export function ComposerEnvironment({
   const [items, setItems] = useState<readonly PluginUiDescriptor[]>([]);
   const [open, setOpen] = useState(false);
   const [views, setViews] = useState<Record<string, PluginUiView>>({});
+  const [loadedProject, setLoadedProject] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const anchor = useRef<HTMLButtonElement>(null);
@@ -130,6 +132,7 @@ export function ComposerEnvironment({
         ),
       );
       if (version === generation.current) {
+        setLoadedProject(projectId);
         setItems(contributions);
         setViews(result.views);
         setError(
@@ -165,26 +168,23 @@ export function ComposerEnvironment({
     setOpen(false);
     setError("");
   }, [projectId]);
-  if (!items.length) return null;
+  const currentItems = loadedProject === projectId ? items : [];
+  if (sessionId || (!currentItems.length && !projectId)) return null;
+  const title = i18n.language.startsWith("zh")
+    ? "执行环境"
+    : "Execution environment";
+  const choosing = currentItems.some((item) =>
+    views[item.id]?.children.some((node) => node.type === "choice-list"),
+  );
   return (
     <>
-      <Tooltip
-        content={
-          i18n.language.startsWith("zh")
-            ? "配置本地环境"
-            : "Configure local environment"
-        }
-      >
+      <Tooltip content={title}>
         <Button
           size="icon"
           variant="quiet"
           className="composer-environment-trigger"
           ref={anchor}
-          aria-label={
-            i18n.language.startsWith("zh")
-              ? "配置本地环境"
-              : "Configure local environment"
-          }
+          aria-label={title}
           aria-expanded={open}
           aria-haspopup="dialog"
           disabled={disabled}
@@ -202,11 +202,7 @@ export function ComposerEnvironment({
       >
         <MenuSurface
           role="dialog"
-          aria-label={
-            i18n.language.startsWith("zh")
-              ? "配置本地环境"
-              : "Configure local environment"
-          }
+          aria-label={title}
           className="composer-environment"
           style={{
             boxSizing: "border-box",
@@ -215,20 +211,18 @@ export function ComposerEnvironment({
             overflowY: "auto",
           }}
         >
-          {!items.some((item) =>
-            views[item.id]?.children.some(
-              (node) => node.type === "choice-list",
-            ),
-          ) && (
+          {!choosing && (
             <strong>
-              {(items.length === 1 && views[items[0]!.id]?.title) ||
-                (i18n.language.startsWith("zh")
-                  ? "配置本地环境"
-                  : "Configure local environment")}
+              {(currentItems.length === 1 &&
+                views[currentItems[0]!.id]?.title) ||
+                title}
             </strong>
           )}
-          {error && <p role="alert">{error}</p>}
-          {items.map((item) => (
+          {open && !choosing && projectId && (
+            <ComposerWorkspaceLocation key={projectId} projectId={projectId} />
+          )}
+          {loadedProject === projectId && error && <p role="alert">{error}</p>}
+          {currentItems.map((item) => (
             <section
               key={item.id}
               data-plugin-environment={item.id}
@@ -240,6 +234,7 @@ export function ComposerEnvironment({
                   busy={busy || disabled}
                   act={async (id, value) => {
                     if (busy || disabled) return false;
+                    const version = generation.current;
                     setBusy(true);
                     setError("");
                     try {
@@ -258,15 +253,17 @@ export function ComposerEnvironment({
                           resolveProjectId,
                         ),
                       );
+                      if (version !== generation.current) return false;
                       setViews((current) => ({ ...current, [item.id]: view }));
                       window.dispatchEvent(new Event("yomni.composer-state"));
                       return true;
                     } catch {
-                      setError(
-                        i18n.language.startsWith("zh")
-                          ? "设置未保存，请重试"
-                          : "Setting was not saved. Please retry.",
-                      );
+                      if (version === generation.current)
+                        setError(
+                          i18n.language.startsWith("zh")
+                            ? "设置未保存，请重试"
+                            : "Setting was not saved. Please retry.",
+                        );
                       return false;
                     } finally {
                       setBusy(false);

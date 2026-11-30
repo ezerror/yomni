@@ -729,3 +729,39 @@
 .plugin-status-row:last-child {
   border-bottom: 0;
 }
+.composer-workspace-location {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  margin-inline: 10px;
+  padding-block: 7px 9px;
+  border-bottom: 1px solid var(--yomni-line);
+}
+.composer-workspace-location > svg {
+  margin-block-start: 2px;
+  color: var(--yomni-muted);
+}
+.composer-workspace-location-detail {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.composer-workspace-location-detail code {
+  color: var(--yomni-muted);
+  font-family: var(--yomni-code-font);
+  font-size: var(--yomni-code-size, 12px);
+  user-select: text;
+}
+.composer-workspace-location .yomni-icon-button {
+  border-radius: 50%;
+}
+.composer-workspace-location-error {
+  grid-column: 2 / -1;
+  margin: 0;
+  color: var(--yomni-muted);
+}
+.composer-environment > [data-plugin-environment] > .plugin-view > .plugin-text {
+  padding: 5px 10px;
+}

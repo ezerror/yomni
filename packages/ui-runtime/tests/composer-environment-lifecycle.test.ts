@@ -143,7 +143,14 @@ it("does not re-read environment views for unrelated notifications or equivalent
   hooks.descriptors = [];
   render();
   await flush();
-  expect(render()).toBeNull();
+  expect(
+    nodes(render()).some(
+      (node) => node.props["aria-label"] === "Execution environment",
+    ),
+  ).toBe(true);
+  render("");
+  await flush();
+  expect(render("")).toBeNull();
 });
 
 it("keeps a healthy environment rendered beside a failing provider and recovers its controls", async () => {
@@ -164,4 +171,17 @@ it("keeps a healthy environment rendered beside a failing provider and recovers 
   tree = nodes(render());
   expect(tree.filter((node) => node.type === "plugin-view")).toHaveLength(2);
   expect(tree.some((node) => node.props.role === "alert")).toBe(false);
+});
+
+it("drops the previous project's controls while the next project loads", async () => {
+  render("local");
+  await flush();
+  expect(nodes(render("local")).some((node) => node.type === "plugin-view")).toBe(true);
+  const next = { title: "Remote", children: [{ type: "text", text: "Remote controls" }] };
+  hooks.read.mockResolvedValueOnce(next);
+  expect(nodes(render("remote")).some((node) => node.type === "plugin-view")).toBe(false);
+  await flush();
+  expect(
+    nodes(render("remote")).find((node) => node.type === "plugin-view")?.props.nodes,
+  ).toEqual(next.children);
 });

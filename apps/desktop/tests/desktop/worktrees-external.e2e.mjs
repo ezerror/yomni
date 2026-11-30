@@ -178,13 +178,13 @@ try {
   await page.waitForFunction(() => !!window.yomni);
   await page
     .locator(".composer-project-bar")
-    .getByRole("button", { name: "配置本地环境" })
+    .getByRole("button", { name: "执行环境" })
     .click();
   await page.getByText("新建工作树", { exact: true }).waitFor();
   await page.waitForTimeout(400);
   const triggerBounds = await page
     .locator(".composer-project-bar")
-    .getByRole("button", { name: "配置本地环境" })
+    .getByRole("button", { name: "执行环境" })
     .boundingBox();
   const menuBounds = await page
     .locator(".composer-environment-popover")
@@ -283,7 +283,7 @@ try {
   );
   await page
     .locator(".composer-project-bar")
-    .getByRole("button", { name: "配置本地环境" })
+    .getByRole("button", { name: "执行环境" })
     .click();
   console.log(
     "admission:",

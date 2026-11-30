@@ -1,4 +1,5 @@
 import type { PluginUiRenderer, ToolContext } from "@yomni/contracts";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import type { ComposerSettingsStore } from "./composer-settings";
 import { WorktreeError, type WorktreeManager } from "./worktrees";
 
@@ -21,7 +22,22 @@ export function worktreeEnvironment(
     ],
     actions: ["toggle", "branches", "select-branch", "back"],
     readOnlyActions: [],
-    async render(_request, context) {
+    async render(request, context) {
+      const zh = request.locale.startsWith("zh");
+      const title = zh ? "执行环境" : "Execution environment";
+      if (isRemotePath(context.workspacePath))
+        return {
+          title,
+          children: [
+            {
+              type: "text",
+              tone: "muted",
+              text: zh
+                ? "此处暂不支持为 SSH 项目新建工作树"
+                : "Creating a worktree here is unavailable for SSH projects.",
+            },
+          ],
+        };
       const settings = context.projectId
         ? await composerSettings.read(context.projectId)
         : { enabled: false, ref: "HEAD" };
@@ -35,7 +51,7 @@ export function worktreeEnvironment(
         icon: "worktree" as const,
       };
       if (!available || !context.projectId)
-        return { title: "配置本地环境", badge: "此计算机", children: [toggle] };
+        return { title, badge: "此计算机", children: [toggle] };
       const screen = screens.get(context.projectId) ?? "main";
       const branch =
         settings.ref === "HEAD" && (settings.enabled || screen === "branches")
@@ -58,7 +74,7 @@ export function worktreeEnvironment(
             }))
           : [{ label: branch, value: "HEAD", icon: "branch" as const }];
       return {
-        title: "配置本地环境",
+        title,
         badge: settings.enabled ? `新建工作树 · ${branch}` : "此计算机",
         children:
           screen === "branches"
@@ -99,7 +115,13 @@ export function worktreeEnvironment(
               ],
       };
     },
-    async act(action, context) {
+    async act(action, context, request) {
+      if (isRemotePath(context.workspacePath))
+        throw new WorktreeError(
+          request.locale.startsWith("zh")
+            ? "请在本地 Git 项目中使用此工作树操作。"
+            : "Open a local Git project to use this worktree action.",
+        );
       if (!context.projectId) throw new WorktreeError("请先打开一个项目。");
       if (
         (action.id === "branches" ||

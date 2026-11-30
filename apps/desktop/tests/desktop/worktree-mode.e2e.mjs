@@ -77,11 +77,11 @@ try {
   await expect(popup.getByRole("switch")).toBeChecked();
   const header = page.locator(".composer-project-bar");
   await expect(
-    header.getByRole("button", { name: "配置本地环境", exact: true }),
+    header.getByRole("button", { name: "执行环境", exact: true }),
   ).toBeVisible();
   const bounds = await header.boundingBox();
   const buttonBounds = await header
-    .getByRole("button", { name: "配置本地环境", exact: true })
+    .getByRole("button", { name: "执行环境", exact: true })
     .boundingBox();
   assert.ok(
     buttonBounds.x > bounds.x + bounds.width - 60,

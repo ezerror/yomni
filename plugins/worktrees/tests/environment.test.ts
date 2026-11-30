@@ -150,3 +150,43 @@ test("repository detection preserves cancellation and real Git failures", async 
   );
   await assert.rejects(real.isRepository(h.root, AbortSignal.abort()));
 });
+
+test("an SSH workspace skips the local Git probe and ignores saved worktree settings", async (t) => {
+  const h = await fixture(t);
+  const context = {
+    ...h.context,
+    workspacePath: "ssh://linux/home/qa/Project%20One",
+  };
+  const unexpected = async () => {
+    assert.fail("An SSH draft must not read local Git or worktree settings");
+  };
+  h.manager.isRepository = unexpected;
+  h.manager.currentBranch = unexpected;
+  h.manager.listBranches = unexpected;
+  h.settings.read = unexpected;
+  h.settings.update = unexpected;
+
+  const view = await h.view.render(h.request, context);
+  assert.equal(view.title, "Execution environment");
+  assert.deepEqual(view.children, [
+    {
+      type: "text",
+      tone: "muted",
+      text: "Creating a worktree here is unavailable for SSH projects.",
+    },
+  ]);
+  for (const [id, value] of [
+    ["toggle", "true"],
+    ["branches"],
+    ["select-branch", "HEAD"],
+  ]) {
+    await assert.rejects(
+      h.view.act!({ id: id!, ...(value ? { value } : {}) }, context, h.request),
+      /local Git project/,
+    );
+  }
+  await assert.rejects(
+    h.manager.git(context.workspacePath, ["status"]),
+    /local Git project/,
+  );
+});

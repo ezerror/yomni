@@ -15,6 +15,7 @@ import manifest from "../yomni-manifest.json";
 import { WorktreeManager, WorktreeError, friendlyError } from "./worktrees";
 import { ComposerSettingsStore } from "./composer-settings";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { RegisteredWorktrees } from "./registered-worktrees";
 import { worktreeEnvironment } from "./environment";
 
@@ -69,7 +70,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       context,
     ) as Promise<Snapshot>;
   const workspace = (context: ToolContext) => {
-    if (!context.workspacePath)
+    if (!context.workspacePath || isRemotePath(context.workspacePath))
       throw new WorktreeError("请打开本地 Git 项目后使用工作树。");
     return context.workspacePath;
   };
@@ -257,7 +258,11 @@ export const activate: PluginModule["activate"] = async (host) => {
             execute: async () => [],
             workspacePreparation: {
               async plan(context) {
-                if (!context.projectId || !context.workspacePath)
+                if (
+                  !context.projectId ||
+                  !context.workspacePath ||
+                  isRemotePath(context.workspacePath)
+                )
                   return undefined;
                 const settings = await composerSettings.read(context.projectId);
                 return settings.enabled &&
@@ -271,11 +276,12 @@ export const activate: PluginModule["activate"] = async (host) => {
               async prepare(context, report) {
                 if (!context.projectId)
                   throw new WorktreeError("请先打开本地 Git 项目。");
+                const root = workspace(context);
                 const settings = await composerSettings.read(context.projectId);
                 if (!settings.enabled)
                   throw new WorktreeError("新建工作树已关闭，请重新发送。");
                 const created = await registered.create(
-                  workspace(context),
+                  root,
                   {
                     name: "对话工作树",
                     ref: settings.ref,

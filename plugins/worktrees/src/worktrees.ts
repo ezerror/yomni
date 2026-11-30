@@ -5,6 +5,7 @@ import { performance } from "node:perf_hooks";
 import { simpleGit } from "simple-git";
 import lockfile from "proper-lockfile";
 import writeFileAtomic from "write-file-atomic";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 
 export type Mode = "full" | "deferred" | "sparse";
 export interface CreateInput { name: string; ref: string; branch?: string; mode: Mode; directories?: string[]; workers?: number }
@@ -69,6 +70,7 @@ export class WorktreeManager {
   constructor(private storagePath: string, private worktreesPath: string) {}
   async git(cwd: string, args: string[], signal?: AbortSignal, workers = 1): Promise<string> {
     signal?.throwIfAborted();
+    if (isRemotePath(cwd)) throw new WorktreeError("This worktree action requires a local Git project.");
     const git = simpleGit({ baseDir: cwd, maxConcurrentProcesses: 1, config: [`checkout.workers=${workers}`, "checkout.thresholdForParallelism=100"], ...(signal ? { abort: signal } : {}), timeout: { block: 120000 } });
     return git.raw(args);
   }
