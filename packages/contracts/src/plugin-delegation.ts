@@ -85,6 +85,10 @@ export interface PluginDelegationApi {
   stop(context: ToolContext, id: string): Promise<void>;
 }
 /** Metadata only for a host-inserted report; report text is untrusted child output. */
+export interface DelegationBackgroundTask {
+  readonly id: string;
+  readonly status: import("./public-tasks").TaskStatus | "unknown";
+}
 export interface DelegationReportSource {
   readonly name: string;
   readonly status: DelegationSnapshot["status"];
@@ -93,4 +97,6 @@ export interface DelegationReportSource {
   readonly sessionId: SessionId;
   readonly runId?: RunId;
   readonly parentRunId: RunId;
+  readonly backgroundTasks?: readonly DelegationBackgroundTask[];
+  readonly taskUpdate?: true;
 }

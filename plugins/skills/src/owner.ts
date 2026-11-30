@@ -1,10 +1,13 @@
 import { mkdir, realpath } from "@yomni/plugin-sdk/workspace-fs";
-import { randomUUID } from "node:crypto";
-import { isAbsolute, join } from "@yomni/plugin-sdk/workspace-path";
+import { createHash, randomUUID } from "node:crypto";
+import { isAbsolute, isRemotePath, join, remotePath, workspaceUri } from "@yomni/plugin-sdk/workspace-path";
+import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
+import { withOptionalRemoteOperations } from "@yomni/plugin-sdk/workspace-transport";
 import { homedir } from "node:os";
 import type { PluginContext, ServiceCallScope } from "@yomni/contracts/plugin";
 import type { PreferenceScope } from "@yomni/contracts/preference-scope";
 import type { SkillDiscovery, SkillView } from "@yomni/contracts/skills";
+import type { SshProfile } from "@yomni/contracts/ssh";
 import { SKILL_VALIDATION_CONTRACT } from "@yomni/contracts/skills";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { SkillPreferences } from "./preferences";
@@ -31,7 +34,11 @@ interface Candidate {
   readonly iconUrl?: string;
   readonly local?: LocalSkill;
   readonly plugin?: PluginSkill;
+  readonly sshAccount?: string;
 }
+type WorkspaceDiscovery = SkillDiscovery & {
+  readonly activeWorkspace?: () => Promise<string | undefined>;
+};
 const xml = (value: string) =>
   value
     .replace(/&/g, "&amp;")
@@ -39,6 +46,8 @@ const xml = (value: string) =>
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 export class SkillsOwner {
+  private readonly resolvedRemotes = new Map<string, NonNullable<Candidate["metadata"]["remoteSource"]>>();
+  private readonly loadedRemotes = new Map<string, string>();
   readonly preferences: SkillPreferences;
   readonly globalRoot: string;
   private readonly sources: SkillSourceDirectory;
@@ -93,25 +102,38 @@ export class SkillsOwner {
     }
   }
   private async candidates(
-    discovery: SkillDiscovery,
+    discovery: WorkspaceDiscovery,
     scope: ServiceCallScope,
   ): Promise<Candidate[]> {
+    if (discovery.sshWorkspaceOnly && !discovery.activeWorkspace) return [];
     const signal = scope.signal ?? this.host.signal,
       result: Candidate[] = [];
     const add = async (
       path: string,
       priority: number,
       origin: SkillView["origin"],
+      target = result,
+      workspaceSignal = signal,
+      account?: string,
     ) => {
-      for (const local of await scanSkills(path, signal))
-        result.push({
+      for (const scanned of await scanSkills(path, workspaceSignal)) {
+        const local = account ? {
+          ...scanned,
+          metadata: {
+            ...scanned.metadata,
+            id: `yomni.skills.ssh.${createHash("sha256").update(JSON.stringify([account, scanned.metadata.id])).digest("hex").slice(0, 24)}`,
+          },
+        } : scanned;
+        target.push({
           metadata: local.metadata,
           revision: local.revision,
           local,
           owner: this.host.pluginId,
           origin,
           priority,
+          ...(account ? { sshAccount: account } : {}),
         });
+      }
     };
     await add(this.globalRoot, 0, "global");
     await add(join(homedir(), ".agents", "skills"), 1, "global");
@@ -119,15 +141,55 @@ export class SkillsOwner {
     const state = this.preferences.snapshot();
     for (const [index, root] of state.roots.entries())
       await add(root.path, 10 + index, "global");
-    if (discovery.workspaceResource)
+    const resource = discovery.workspaceResource;
+    const registered = resource && discovery.activeWorkspace
+      ? await this.registeredWorkspace(resource, scope)
+      : undefined;
+    const ssh = isRemotePath(registered);
+    let workspaceAccount: string | undefined;
+    if (ssh && registered && resource) {
+      const { profileId } = remotePath(registered);
+      const account = await this.sshAccount(profileId, scope);
+      if (account) {
+        const remote: Candidate[] = [];
+        try {
+          await this.readSsh(scope, async () => {
+            await add(join(registered, ".agents", "skills"), 100, "workspace", remote, signal, account);
+            await add(join(registered, ".yomni", "skills"), 110, "workspace", remote, signal, account);
+            await add(workspaceUri(profileId, "/~/.agents/skills"), 90, "workspace", remote, signal, account)
+              .catch((error: { code?: string }) => {
+                if (!["EACCES", "EPERM"].includes(error?.code ?? "")) throw error;
+              });
+          });
+        } catch (error) {
+          signal.throwIfAborted();
+          if (await this.sshAccount(profileId, scope) === account && (error as { code?: string })?.code !== "SSH_WORKSPACE_OFFLINE") throw error;
+          remote.length = 0;
+        }
+        if (await discovery.activeWorkspace?.() === resource &&
+            await this.registeredWorkspace(resource, scope) === registered &&
+            await this.sshAccount(profileId, scope) === account) {
+          workspaceAccount = account;
+          const deduped = new Map<string, Candidate>();
+          for (const candidate of remote) {
+            const previous = deduped.get(candidate.metadata.id);
+            if (!previous || candidate.priority > previous.priority)
+              deduped.set(candidate.metadata.id, candidate);
+          }
+          result.push(...deduped.values());
+        }
+      }
+    } else if (resource && (!discovery.activeWorkspace || registered) && !discovery.sshWorkspaceOnly) {
       await this.inWorkspace(
-        discovery.workspaceResource,
+        resource,
         scope,
-        async (path) => {
-          await add(join(path, ".agents", "skills"), 100, "workspace");
-          await add(join(path, ".yomni", "skills"), 110, "workspace");
+        async (path, workspaceSignal) => {
+          await add(join(path, ".agents", "skills"), 100, "workspace", result, workspaceSignal);
+          await add(join(path, ".yomni", "skills"), 110, "workspace", result, workspaceSignal);
         },
       );
+    }
+    if (discovery.sshWorkspaceOnly && !ssh) return [];
     for (const installed of state.installed) {
       if (
         (installed.scope.projectId &&
@@ -138,12 +200,13 @@ export class SkillsOwner {
           installed.resource !== discovery.workspaceResource)
       )
         continue;
-      const local = await localSkill(
-        installed.file,
-        installed.invocationId,
-        installed.id,
-      ).catch((error: unknown) => {
-        if (missing(error)) return undefined;
+      const installedSsh = ssh && isRemotePath(installed.file);
+      if (installedSsh && (!workspaceAccount ||
+          remotePath(installed.file).profileId !== remotePath(registered!).profileId)) continue;
+      const read = () => localSkill(installed.file, installed.invocationId, installed.id);
+      const local = await (installedSsh ? this.readSsh(scope, read) : read()).catch(async (error: unknown) => {
+        if (missing(error) || (installedSsh && ((error as { code?: string })?.code === "SSH_WORKSPACE_OFFLINE" ||
+            await this.sshAccount(remotePath(installed.file).profileId, scope) !== workspaceAccount))) return undefined;
         throw error;
       });
       if (!local) continue;
@@ -159,6 +222,7 @@ export class SkillsOwner {
         owner: this.host.pluginId,
         origin: "installed",
         priority: installed.resource ? 200 : 50,
+        ...(installedSsh && workspaceAccount ? { sshAccount: workspaceAccount } : {}),
         ...(installed.source ? { installSource: installed.source } : {}),
         ...(iconUrl ? { iconUrl } : {}),
       });
@@ -166,7 +230,7 @@ export class SkillsOwner {
     for (const plugin of await this.sources.list(scope))
       result.push({
         metadata: plugin.metadata,
-        revision: plugin.revision,
+        revision: plugin.metadata.contentVersion ?? plugin.revision,
         plugin,
         owner: plugin.owner,
         origin: "plugin",
@@ -184,8 +248,36 @@ export class SkillsOwner {
       }
       available.push(entry);
     }
+    if (workspaceAccount && registered && (await discovery.activeWorkspace?.() !== resource ||
+        await this.registeredWorkspace(resource!, scope) !== registered ||
+        await this.sshAccount(remotePath(registered).profileId, scope) !== workspaceAccount)) {
+      return available.filter((entry) => !entry.sshAccount);
+    }
     signal.throwIfAborted();
     return available;
+  }
+  private async registeredWorkspace(resource: string, scope: ServiceCallScope) {
+    const resources = this.host.services?.workspaceResources;
+    if (!resources) return undefined;
+    // resolve() and acquire() can connect to SSH when verifying a directory.
+    const registered = await new WorkspaceResourceClient(resources).list(scope);
+    return registered.find(({ id }) => id === resource)?.path;
+  }
+  private readSsh<T>(scope: ServiceCallScope, read: () => Promise<T>) {
+    return withWorkspaceOperation(this.host, { ...scope, signal: scope.signal ?? this.host.signal }, () =>
+      withOptionalRemoteOperations(read),
+    );
+  }
+  private async sshAccount(profileId: string, scope: ServiceCallScope) {
+    try {
+      const profiles = await this.host.services?.sshCatalog?.call("list", {}, scope) as readonly SshProfile[] | undefined;
+      const profile = profiles?.find((entry) => entry.id === profileId);
+      if (profile?.status !== "connected") return;
+      return JSON.stringify([profile.id, profile.host, profile.port, profile.username, profile.jumpHost, profile.jumpProfileId]);
+    } catch {
+      scope.signal?.throwIfAborted();
+      return undefined;
+    }
   }
   private async validator(
     skill: LocalSkill,
@@ -266,7 +358,7 @@ export class SkillsOwner {
             : {}),
           ...(entry.iconUrl ? { iconUrl: entry.iconUrl } : {}),
           shadowed,
-          enabled: settings.scopeEnabled && !shadowed,
+          enabled: settings.scopeEnabled && !shadowed && !entry.metadata.unavailableReason,
           ...settings,
         };
       })
@@ -358,7 +450,20 @@ export class SkillsOwner {
       throw new Error(
         "Ambiguous skill name; choose the exact ID from the skills catalog",
       );
-    const entry = exact ?? matches[0];
+    const locator = this.resolvedRemotes.get(JSON.stringify([scope.projectId, scope.sessionId, normalized]));
+    const listed = entries.some((item) => item.metadata.id === normalized);
+    const lookedUp = !listed && !exact && !matches.length && locator
+      ? await this.sources.lookup(locator.id, locator.uri, scope) : undefined;
+    const direct = lookedUp && {
+      metadata: lookedUp.metadata, plugin: lookedUp, owner: lookedUp.owner,
+      origin: "plugin" as const, revision: lookedUp.metadata.contentVersion!, priority: -100,
+    };
+    const entry = exact ?? matches[0] ??
+      (direct && this.views([direct], scope)[0]?.enabled ? direct : undefined);
+    if (direct?.metadata.unavailableReason || entry?.metadata.unavailableReason ||
+        entries.some((item) => (item.metadata.id === normalized || item.metadata.invocationId === normalized) &&
+          item.metadata.unavailableReason))
+      throw new Error("This MCP skill does not publish a verifiable resource manifest");
     if (!entry)
       throw new Error(
         "Skill unavailable in this scope; enable it or refresh the available skills catalog",
@@ -383,20 +488,75 @@ export class SkillsOwner {
       ? await this.validator(entry.local, scope)
       : undefined;
     const value = entry.local
-      ? await local(entry.local)
+      ? entry.sshAccount
+        ? await this.readSsh(scope, () => local(entry.local!))
+        : await local(entry.local)
       : await this.sources.invoke<T>(entry.plugin!, method, input, scope);
     await validate?.();
     scope.signal?.throwIfAborted();
     this.host.signal.throwIfAborted();
     const current = await this.selected(
       entry.metadata.id,
-      entry.plugin ? undefined : entry.revision,
+      entry.plugin && !entry.metadata.contentVersion ? undefined : entry.revision,
       discovery,
       scope,
     );
     if (current.owner !== entry.owner)
       throw new Error("Skill provider changed; refresh the catalog");
     return value;
+  }
+  async prepareLoad(
+    input: { skill?: string; source?: string; uri?: string },
+    discovery: SkillDiscovery,
+    scope: ServiceCallScope,
+  ) {
+    let id = input.skill;
+    if (input.source || input.uri) {
+      if (id || !input.source || !input.uri)
+        throw new Error("Choose a skill ID or provide an MCP source and URI");
+      const direct = await this.sources.lookup(input.source, input.uri, scope);
+      if (!direct?.metadata.remoteSource)
+        throw new Error("That skill is unavailable from the selected MCP source");
+      id = direct.metadata.id;
+      const key = JSON.stringify([scope.projectId, scope.sessionId, id]);
+      this.resolvedRemotes.set(key, direct.metadata.remoteSource);
+      if (this.resolvedRemotes.size > 500)
+        this.resolvedRemotes.delete(this.resolvedRemotes.keys().next().value!);
+    }
+    if (!id) throw new Error("Choose a skill to load");
+    const entry = await this.selected(id, undefined, discovery, scope);
+    if (!entry.metadata.contentVersion || !entry.plugin) return { skill: entry.metadata };
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, this.host.signal]);
+    const plugin = entry.plugin;
+    let waiting = false;
+    const timer = setInterval(() => {
+      if (waiting || signal.aborted) return;
+      waiting = true;
+      void this.sources.currentVersion(plugin, { ...scope, signal }).then((current) => {
+        if (!current) controller.abort(new Error("MCP skill changed while waiting for approval"));
+      }).catch((cause) => controller.abort(cause)).finally(() => { waiting = false; });
+    }, 3_000);
+    timer.unref();
+    const dispose = () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+    signal.addEventListener("abort", () => clearInterval(timer), { once: true });
+    return { skill: entry.metadata, approvalSignal: signal, dispose };
+  }
+  private remoteLoadKey(id: string, scope: ServiceCallScope, runId: string) {
+    return JSON.stringify([scope.projectId, scope.sessionId, runId, id]);
+  }
+  async runResource(
+    id: string, path: string, offset: number, discovery: SkillDiscovery,
+    scope: ServiceCallScope, runId: string,
+  ) {
+    const entry = await this.selected(id, undefined, discovery, scope);
+    if (entry.metadata.contentVersion &&
+        this.loadedRemotes.get(this.remoteLoadKey(entry.metadata.id, scope, runId)) !== entry.metadata.contentVersion)
+      throw new Error("Load and approve this version of the MCP skill before reading its files");
+    return this.resource(entry.metadata.id, path, offset, entry.revision, discovery, scope, { runId });
   }
   read(
     id: string,
@@ -456,9 +616,12 @@ export class SkillsOwner {
     discovery: SkillDiscovery,
     scope: ServiceCallScope,
     execution?: import("@yomni/contracts/skills").SkillExecutionContext,
+    approvedVersion?: string,
   ) {
-    const entry = await this.selected(id, undefined, discovery, scope),
-      text = await this.read(
+    const entry = await this.selected(id, undefined, discovery, scope);
+    if (entry.metadata.contentVersion && entry.metadata.contentVersion !== approvedVersion)
+      throw new Error("MCP skill changed. Review and approve its current version.");
+    const text = await this.read(
         entry.metadata.id,
         entry.revision,
         discovery,
@@ -472,6 +635,11 @@ export class SkillsOwner {
         scope,
         execution,
       );
+    if (entry.metadata.contentVersion && execution?.runId) {
+      this.loadedRemotes.set(this.remoteLoadKey(entry.metadata.id, scope, execution.runId), entry.metadata.contentVersion);
+      if (this.loadedRemotes.size > 500)
+        this.loadedRemotes.delete(this.loadedRemotes.keys().next().value!);
+    }
     const restrictions = entry.metadata.allowedTools?.length
       ? `\n\n<tool-restrictions>\nUse only the following tools, within existing permissions and the user's constraints:\n${entry.metadata.allowedTools.map((tool) => `- ${xml(tool)}`).join("\n")}\n</tool-restrictions>`
       : "";

@@ -25,6 +25,7 @@ export interface ToolAuthorizationClaim {
   readonly context: ToolProviderContext;
   readonly input?: unknown;
   readonly preparedId?: string;
+  readonly approvalVersion?: string;
 }
 export interface ToolAuthorizationGrant {
   readonly signal: AbortSignal;
@@ -64,10 +65,14 @@ export interface ToolProviderPreparation {
   readonly id: string;
   readonly input: unknown;
   readonly preview: unknown;
+  readonly restartSafeApproval?: string;
+  readonly approvalVersion?: string;
+  readonly approvalSignal?: AbortSignal;
   readonly executionTimeoutMs?: number;
 }
 export interface ToolProviderExecuteRequest extends ToolProviderRequest {
   readonly preparedId: string;
+  readonly approvalVersion?: string;
 }
 export type ToolProviderExecutionEvent =
   | { readonly type: "progress"; readonly message: string }

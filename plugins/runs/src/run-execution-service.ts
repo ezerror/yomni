@@ -23,12 +23,31 @@ import type { RunTerminalCommitter } from "./run-terminal-committer";
 import type { SessionInputQueue } from "./session-input-queue";
 import { isWorkspaceDisconnected } from "./workspace-availability";
 import { recordRunStartTiming } from "./run-start-timing";
-import { runFailureMessage } from "./run-failure-message";
+import {
+  NoVisibleModelResponseError,
+  runFailureMessage,
+} from "./run-failure-message";
+import type { RunSessionSnapshot } from "@yomni/contracts/run-state";
+import type { RunToolExecutors } from "./run-tool-executors";
+import {
+  ParkedToolWaitUnavailable,
+  restoreParkedToolTurn,
+  TOOL_WAIT_RECOVERY_ERROR,
+} from "./parked-tool-turn";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
+export interface RunToolWaitRecovery {
+  readonly state: RunSessionSnapshot;
+  readonly lookup: () => Promise<RunSessionSnapshot | null>;
+  readonly tools: RunToolExecutors | undefined;
+}
 
 /** Owns one model/agent execution and its durable terminal transition. */
 export class RunExecutionService {
+  preserveWaitOnShutdown?: (
+    sessionId: StartRunInput["sessionId"],
+    signal: AbortSignal,
+  ) => Promise<boolean>;
   private readonly cleanupFailures: unknown[] = [];
   assertCleaned(): void {
     if (this.cleanupFailures.length)
@@ -87,6 +106,7 @@ export class RunExecutionService {
     profile: ResolvedProfile,
     controller: AbortController,
     workspacePath?: string,
+    recovery?: RunToolWaitRecovery,
   ): Promise<void> {
     const executionAt = performance.now();
     recordRunStartTiming({
@@ -94,7 +114,7 @@ export class RunExecutionService {
       sessionId: input.sessionId,
       runId,
     });
-    const context = selectRunContext(messages);
+    let context = selectRunContext(messages);
     const cliTools = new CliToolProjection(
       input.sessionId,
       runId,
@@ -129,6 +149,7 @@ export class RunExecutionService {
     const captureController = new AbortController();
     const finishChanges = () =>
       isWorkspaceDisconnected(workspacePath) ? [] : (changes?.finish() ?? []);
+    let completedChanges: Awaited<ReturnType<typeof finishChanges>> | undefined;
     try {
       controller.signal.throwIfAborted();
       const captureChanges = async () => {
@@ -178,14 +199,40 @@ export class RunExecutionService {
       };
       // Open the tool scope and register change capture while saving the run.
       // Wait for every setup to settle so cleanup owns every acquired resource.
+      const toolWait = recovery?.state.data.toolWait;
+      if (recovery && !toolWait) throw new ParkedToolWaitUnavailable();
       const startup = await Promise.allSettled([
         captureChanges(),
-        publishStart(),
-        this.agentResolver.prepareTools(toolContext),
+        recovery ? Promise.resolve() : publishStart(),
+        this.agentResolver.prepareTools(
+          toolContext,
+          toolWait?.decision ? undefined : toolWait,
+        ),
       ]);
       for (const result of startup)
-        if (result.status === "rejected") throw result.reason;
+        if (result.status === "rejected") {
+          if (recovery) throw new ParkedToolWaitUnavailable(result.reason);
+          throw result.reason;
+        }
       controller.signal.throwIfAborted();
+      if (recovery && toolWait) {
+        const active = this.registry.get(runId);
+        if (!toolWait.decision && active)
+          (active.waitingForInput ??= new Set()).add(toolWait.callId);
+        try {
+          const restored = await restoreParkedToolTurn(
+            recovery.state,
+            toolContext,
+            recovery.lookup,
+            recovery.tools,
+            projection,
+          );
+          messages = [...messages, ...restored];
+          context = selectRunContext(messages);
+        } finally {
+          active?.waitingForInput?.delete(toolWait.callId);
+        }
+      }
       const conversation = await this.conversations.get(input.sessionId);
       const primary = !!conversation?.executionBinding;
       const delegate =
@@ -249,6 +296,7 @@ export class RunExecutionService {
           : undefined,
       );
       const checkpoint = conversation?.contextCheckpoint;
+      let streamCompleted = false;
       for await (const event of loop.run({
         reportToolProgress: async (toolCallId, message) => {
           if (controller.signal.aborted) return;
@@ -277,7 +325,10 @@ export class RunExecutionService {
         ...(workspacePath ? { workspacePath } : {}),
         signal: controller.signal,
       })) {
-        if (await projection.accept(event)) break;
+        if (await projection.accept(event)) {
+          streamCompleted = true;
+          break;
+        }
         if (event.type === "tool-finished" && event.message.toolCallId)
           toolProgressAt.delete(event.message.toolCallId);
         const active = this.registry.get(runId);
@@ -325,7 +376,18 @@ export class RunExecutionService {
       const goalComplete =
         input.executionMode === "goal" &&
         goalCompletionSignal(projection.content);
-      const completedChanges = changes ? await finishChanges() : undefined;
+      completedChanges = changes ? await finishChanges() : undefined;
+      if (
+        streamCompleted &&
+        profile.connection?.kind !== "agent" &&
+        !profile.harnesses?.some(
+          (route) => route.id === input.selection.harness && route.protocol,
+        ) &&
+        !projection.content.trim() &&
+        !projection.hasVisibleStep &&
+        !completedChanges?.length
+      )
+        throw new NoVisibleModelResponseError();
       const assistantMessage: ChatMessage = {
         id: randomUUID(),
         sourceRunId: runId,
@@ -403,7 +465,23 @@ export class RunExecutionService {
         },
       );
     } catch (error) {
-      this.delegation?.finishParent(runId);
+      if (await this.preserveWaitOnShutdown?.(input.sessionId, controller.signal))
+        return;
+      if (error instanceof ParkedToolWaitUnavailable && !controller.signal.aborted) {
+        await this.conversations.updateRun(input.sessionId, runId, {
+          status: "interrupted",
+          error: TOOL_WAIT_RECOVERY_ERROR,
+          updatedAt: new Date().toISOString(),
+        });
+        this.events.notify({
+          type: "run.failed",
+          sessionId: input.sessionId,
+          runId,
+          message: TOOL_WAIT_RECOVERY_ERROR,
+          interrupted: true,
+        });
+        return;
+      }
       // Preserve an uncertain terminal identity; do not reinterpret it as a model failure.
       if (
         error instanceof TerminalPersistenceError ||
@@ -418,6 +496,10 @@ export class RunExecutionService {
         !timedOut &&
         (controller.signal.aborted ||
           (error instanceof Error && error.name === "AbortError"));
+      const loadDelegationReports = cancelled
+        ? this.delegation?.completedReportsOnStop(runId)
+        : undefined;
+      this.delegation?.finishParent(runId);
       const failureUsage =
         error instanceof ModelStreamInterruptedError
           ? error.usage
@@ -429,14 +511,17 @@ export class RunExecutionService {
       const createdAt = new Date().toISOString();
       await projection.finishActivity();
       await cliTools.finish(cancelled ? "cancelled" : "failed");
-      const changeSummaries = changes ? await finishChanges() : undefined;
+      const changeSummaries =
+        completedChanges ?? (changes ? await finishChanges() : undefined);
       const hasPartial = !!(
         projection.content || projection.thinking || changeSummaries?.length
       );
       // Keep terminal timing even if all visible activity was already saved as steps.
-      const partial = hasPartial || cancelled
+      const partial =
+        hasPartial || cancelled || error instanceof NoVisibleModelResponseError
           ? ({
-              id: hasPartial ? randomUUID() : cancellationReceiptId(runId),
+              id:
+                cancelled && !hasPartial ? cancellationReceiptId(runId) : randomUUID(),
               sourceRunId: runId,
               role: "assistant",
               content: projection.content,
@@ -466,6 +551,7 @@ export class RunExecutionService {
         ...(workspacePath ? { workspacePath } : {}),
         ...(partial ? { message: partial } : {}),
         ...(terminalError ? { error: terminalError } : {}),
+        ...(loadDelegationReports ? { loadDelegationReports } : {}),
       });
       if (input.executionMode === "goal")
         await this.conversations

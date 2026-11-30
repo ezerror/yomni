@@ -96,6 +96,7 @@ export interface RunObservationGenerationResult {
 export interface RunScheduledTerminal {
   readonly runId: RunId;
   readonly status: "completed" | "cancelled" | "failed";
+  readonly modelIssue?: import("./model-errors").ModelConnectionError;
 }
 
 export interface RunExecutionOperations {

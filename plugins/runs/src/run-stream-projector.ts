@@ -18,6 +18,32 @@ type ProjectionStore = Pick<
   | "appendToolTurn"
 >;
 
+function completedToolResult(message: ChatMessage): boolean {
+  if (
+    message.role !== "tool" ||
+    !message.toolCallId ||
+    message.outcome === "failed" ||
+    message.outcome === "cancelled" ||
+    message.commandOutcome?.approvalDeclined ||
+    (message.commandOutcome?.exitCode !== undefined &&
+      message.commandOutcome.exitCode !== 0)
+  )
+    return false;
+  if (message.outcome === "completed" || message.images?.length) return true;
+  if (!message.content.trim()) return false;
+  try {
+    const result: unknown = JSON.parse(message.content);
+    if (result && typeof result === "object") {
+      if ("error" in result || ("isError" in result && result.isError === true))
+        return false;
+      if ("mcpOutcome" in result && result.mcpOutcome !== "success") return false;
+    }
+  } catch {
+    // A normal tool may return plain text instead of JSON.
+  }
+  return true;
+}
+
 /** Persists run checkpoints and projects live status to the conversation. */
 export class RunStreamProjector {
   readonly metrics: RunMetricsTracker;
@@ -29,6 +55,7 @@ export class RunStreamProjector {
   private readonly activity = new Map<string, ChatMessage>();
   private lastMetricsAt = 0;
   private warnedDraftConflict = false;
+  private visibleStep = false;
 
   constructor(
     private readonly sessionId: SessionId,
@@ -69,6 +96,10 @@ export class RunStreamProjector {
     return this.blocksValue;
   }
 
+  get hasVisibleStep(): boolean {
+    return this.visibleStep;
+  }
+
   private metricsEvent(): Extract<RunEvent, { type: "run.metrics" }> {
     this.lastMetricsAt = performance.now();
     return {
@@ -104,6 +135,7 @@ export class RunStreamProjector {
 
   private async saveActivity(message: ChatMessage): Promise<void> {
     await this.store.appendToolTurn(this.sessionId, [message]);
+    if (message.content.trim()) this.visibleStep = true;
     this.activity.delete(message.id);
     await this.events.publish({
       type: "run.step.saved",
@@ -138,6 +170,12 @@ export class RunStreamProjector {
         throw new Error("External tool events require a CLI connection");
       await this.acceptExternalTool(event);
       if (event.type === "external-tool-output") return false;
+      if (
+        event.status === "completed" &&
+        !event.commandOutcome?.approvalDeclined &&
+        (event.commandOutcome?.exitCode ?? 0) === 0
+      )
+        this.visibleStep = true;
     } else if (event.type === "activity-message") {
       const id = `${this.runId}:activity:${event.id}`;
       const previous = this.activity.get(id);
@@ -215,6 +253,14 @@ export class RunStreamProjector {
       });
     } else if (event.type === "messages") {
       await this.store.appendToolTurn(this.sessionId, event.messages);
+      if (
+        event.messages.some((message) =>
+          message.role === "assistant"
+            ? !!message.content.trim()
+            : completedToolResult(message),
+        )
+      )
+        this.visibleStep = true;
       if (!event.preserveDraft) this.clearDraft();
       await this.events.publish({
         type: "run.step.saved",
@@ -228,6 +274,7 @@ export class RunStreamProjector {
         type: "result",
         message: event.message,
       });
+      if (completedToolResult(event.message)) this.visibleStep = true;
       await this.events.publish({
         type: "tool.finished",
         message: event.message,

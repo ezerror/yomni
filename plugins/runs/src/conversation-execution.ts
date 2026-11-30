@@ -65,7 +65,7 @@ export async function prepareConversationExecution(
       input.selection,
       context,
       undefined,
-      true,
+      "primary",
     );
     return {
       ...stored,
@@ -95,7 +95,7 @@ export async function prepareConversationExecution(
       input.selection,
       context,
       undefined,
-      true,
+      "primary",
     );
     const members = await Promise.all(
       (definition.members ?? []).map(async (member) => {
@@ -103,6 +103,8 @@ export async function prepareConversationExecution(
           member,
           execution.selection,
           context,
+          undefined,
+          "member",
         );
         return {
           ...member,

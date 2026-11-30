@@ -17,7 +17,7 @@ import {
   RUN_RESPOND,
 } from "./conversation-input";
 import { conversationInputServices } from "./conversation-input-services";
-import { AGENT_RUNTIME_CONTRACT } from "@yomni/contracts";
+import { AGENT_RUNTIME_CONTRACT, reportedModelConnectionError } from "@yomni/contracts";
 import type {
   PluginModule,
   PluginPermissionDefinition,
@@ -536,6 +536,14 @@ export const activate: PluginModule["activate"] = async (host) => {
     },
     launchOwned,
   );
+  run.delegation.backgroundTasks = async (child) => {
+    if (!host.services?.taskCatalog || !child.run) return undefined;
+    return await service("taskCatalog").call("listForRun", { runId: child.run.runId }, {
+      signal: host.signal,
+      sessionId: child.id,
+      ...(child.projectId ? { projectId: child.projectId } : {}),
+    }) as readonly import("@yomni/contracts").DelegationBackgroundTask[];
+  };
   run.setWorkspaceLease(async (input, signal) => {
     const resource = await workspace(
       input.projectId,
@@ -784,6 +792,36 @@ export const activate: PluginModule["activate"] = async (host) => {
   await run.initializeObservationReplay(
     join(host.storagePath, "observations.json"),
   );
+  run.preserveToolWaits(
+    (id) => gateway.retryOnQuiesce(() => state.get(id)),
+    () => {
+      const policy = policies.getStore();
+      return Boolean(
+        policy && !policy.permissionBudget && !policy.readOnly && !policy.scheduledOwner,
+      );
+    },
+  );
+  const toolWaits = (await state.list()).filter((item) => item.data.toolWait);
+  for (const waiting of toolWaits) {
+    const wait = waiting.data.toolWait!;
+    const scope = {
+      sessionId: waiting.sessionId,
+      ...(wait.projectId ? { projectId: wait.projectId } : {}),
+    };
+    void track(calls, scopes.run(scope, () => {
+      return run.reopenToolWait(
+        waiting,
+        () => state.get(waiting.sessionId, scope),
+        (wait) => {
+          const sources = host.catalog?.list() ?? [];
+          return [wait.source, wait.toolOwner].every((id) => sources.some(
+            (source) => source.manifest.id === id && source.enabled &&
+              (source.available || source.demandable),
+          ));
+        },
+      );
+    })).catch((error) => console.warn("Pending tool wait could not be restored", error));
+  }
 
   function boundContext(
     value: unknown,
@@ -1323,7 +1361,12 @@ export const activate: PluginModule["activate"] = async (host) => {
                       : event.type === "run.failed"
                         ? "failed"
                         : undefined;
-                if (status) emit({ runId: event.runId, status });
+                if (status) {
+                  const modelIssue = event.type === "run.failed"
+                    ? reportedModelConnectionError(event.message)
+                    : undefined;
+                  emit({ runId: event.runId, status, ...(modelIssue ? { modelIssue } : {}) });
+                }
               };
               listeners.add(forward);
               return () => listeners.delete(forward);

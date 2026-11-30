@@ -1,4 +1,5 @@
 import type { SkillView } from "@yomni/contracts/skills";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
@@ -11,6 +12,57 @@ import {
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { skillOperationMessage, type SkillLibrary } from "./useSkillLibrary";
 
+function RemoteSkillPreview({
+  item,
+  client,
+  zh,
+}: {
+  item: SkillView;
+  client: SkillLibrary["client"];
+  zh: boolean;
+}) {
+  const { t } = useTranslation();
+  const [body, setBody] = useState<string>();
+  const [error, setError] = useState<unknown>();
+  const [loading, setLoading] = useState(false);
+  const pending = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => pending.current?.abort(), []);
+  const load = () => {
+    const controller = new AbortController();
+    pending.current = controller;
+    setError(undefined);
+    setLoading(true);
+    void client
+      .previewInstructions(item.id, item.revision, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted) setBody(value);
+      })
+      .catch((cause) => {
+        if (!controller.signal.aborted) setError(cause);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+  };
+  if (item.unavailableReason)
+    return <DialogNotice>{t("skills.dynamicContent")}</DialogNotice>;
+  return (
+    <div className="skill-remote-preview">
+      {body === undefined && (
+        <Button disabled={loading || !item.enabled} onClick={load}>
+          {t("skills.previewInstructions")}
+        </Button>
+      )}
+      {body !== undefined && <pre tabIndex={0}>{body}</pre>}
+      {error !== undefined && (
+        <DialogNotice tone="error">
+          {skillOperationMessage(error, zh)}
+        </DialogNotice>
+      )}
+    </div>
+  );
+}
+
 export function SkillCatalog({
   library,
   query,
@@ -22,24 +74,26 @@ export function SkillCatalog({
   selected: string | undefined;
   onSelect(id: string | undefined): void;
 }) {
-  const { i18n } = useTranslation();
+  const { i18n, t } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const { skills, busy, loading, error, perform, client } = library;
   const detail = skills.find((item) => item.id === selected);
   const toggle = (item: SkillView) =>
     void perform(() => client.setEnabled([item.id], !item.scopeEnabled));
   const status = (item: SkillView) =>
-    item.shadowed
-      ? zh
-        ? "已被同名技能覆盖"
-        : "Overridden by another skill"
-      : item.enabled
+    item.unavailableReason
+      ? t("skills.dynamicContent")
+      : item.shadowed
         ? zh
-          ? "已启用"
-          : "Enabled"
-        : zh
-          ? "已停用"
-          : "Disabled";
+          ? "已被同名技能覆盖"
+          : "Overridden by another skill"
+        : item.enabled
+          ? zh
+            ? "已启用"
+            : "Enabled"
+          : zh
+            ? "已停用"
+            : "Disabled";
   const filtered = skills.filter((item) =>
     `${item.name} ${item.description} ${item.invocationId}`
       .toLowerCase()
@@ -71,11 +125,14 @@ export function SkillCatalog({
                 fallback={<ExtensionIcon kind="skill" bare />}
               />
             }
-            metadata={status(detail)}
+            metadata={detail.remoteSource?.name ?? status(detail)}
             onBack={() => onSelect(undefined)}
             backLabel={zh ? "返回列表" : "Back"}
             actions={
-              <Button disabled={busy} onClick={() => toggle(detail)}>
+              <Button
+                disabled={busy || Boolean(detail.unavailableReason)}
+                onClick={() => toggle(detail)}
+              >
                 {detail.scopeEnabled
                   ? zh
                     ? "停用"
@@ -86,6 +143,14 @@ export function SkillCatalog({
               </Button>
             }
           />
+          {detail.remoteSource && (
+            <RemoteSkillPreview
+              key={`${detail.id}:${detail.revision}`}
+              item={detail}
+              client={client}
+              zh={zh}
+            />
+          )}
         </div>
       ) : (
         <>
@@ -106,7 +171,8 @@ export function SkillCatalog({
                 }
                 iconBare
                 metadata={
-                  item.origin === "workspace"
+                  item.remoteSource?.name ??
+                  (item.origin === "workspace"
                     ? zh
                       ? "工作区"
                       : "Workspace"
@@ -116,11 +182,11 @@ export function SkillCatalog({
                         : "From a plugin"
                       : zh
                         ? "全局"
-                        : "Global"
+                        : "Global")
                 }
                 status={status(item)}
                 enabled={item.scopeEnabled}
-                disabled={busy}
+                disabled={busy || Boolean(item.unavailableReason)}
                 onEnabledChange={() => toggle(item)}
                 onOpen={() => onSelect(item.id)}
               />

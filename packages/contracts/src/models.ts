@@ -181,4 +181,6 @@ type RunEventPayload =
       readonly sessionId: SessionId;
       readonly runId: RunId;
       readonly message: string;
+      readonly interrupted?: true;
+      readonly modelIssue?: import("./model-errors").ModelConnectionError;
     };

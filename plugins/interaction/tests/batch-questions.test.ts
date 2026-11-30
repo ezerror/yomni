@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { normalizeQuestion, Questions } from "../src/questions";
 
 const context = {
@@ -35,6 +35,54 @@ const answers = {
   text: { questionId: "text", selectedIds: [], otherText: "Details from user" },
   optional: { questionId: "optional", selectedIds: [], skipped: true },
 };
+
+it("restores the pending question and accepts only one answer across its two UI entry points", async () => {
+  let waiting: Record<string, unknown> | undefined;
+  let chosen: unknown;
+  const binding = {
+    call: vi.fn(async (method: string, input: Record<string, unknown>) => {
+      if (method === "park")
+        return (waiting ??= { ...input, source: host.pluginId });
+      if (chosen !== undefined) return false;
+      chosen = input.decision;
+      return true;
+    }),
+  };
+  const source = { ...host, services: { runToolWait: binding as never } };
+  const first = new Questions(source);
+  const controller = new AbortController();
+  const original = {
+    ...context,
+    toolCallId: "restored",
+    signal: controller.signal,
+  };
+  const pending = first.ask(batch, original);
+  await vi.waitFor(() => expect(first.requests()).toHaveLength(1));
+  const originalKey = first.requests()[0]?.input.key;
+  controller.abort();
+  expect((await pending).cancelled).toBe(true);
+  expect(chosen).toBeUndefined();
+
+  const restored = new Questions(source);
+  const reopened = { ...context, toolCallId: original.toolCallId };
+  const answer = restored.ask(batch, reopened);
+  await vi.waitFor(() => expect(restored.requests()).toHaveLength(1));
+  expect(restored.requests()[0]?.input.key).toBe(originalKey);
+  const value = JSON.stringify({ answers });
+  const settled = await Promise.allSettled([
+    restored.respond(reopened.toolCallId, value, reopened),
+    restored.respondRequest(
+      { id: reopened.toolCallId, runId: reopened.runId, value: null },
+      reopened as never,
+    ),
+  ]);
+  expect(settled.map((result) => result.status)).toEqual([
+    "fulfilled",
+    "rejected",
+  ]);
+  expect(await answer).toMatchObject({ answered: true, cancelled: false });
+  expect(chosen).toMatchObject({ type: "answer", answer: { answered: true } });
+});
 
 it("Inbox keeps repeated tool IDs in separate conversations and rejects an outdated run", async () => {
   const questions = new Questions(host);

@@ -110,7 +110,7 @@ export class RunRegistry {
     run?.controller.abort();
   }
 
-  cancelAll(): void {
-    for (const run of this.active.values()) run.controller.abort();
+  cancelAll(reason?: unknown): void {
+    for (const run of this.active.values()) run.controller.abort(reason);
   }
 }

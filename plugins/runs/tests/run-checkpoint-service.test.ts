@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { RunId, SessionId } from "@yomni/contracts";
+import type { ChatMessage, RunId, SessionId } from "@yomni/contracts";
 import {
   RunCheckpointService,
   TerminalPersistenceError,
@@ -57,6 +57,43 @@ describe("RunCheckpointService", () => {
     );
     await service.reconcileTerminal(sessionId, "project");
     expect(conversations.finishRun).toHaveBeenCalledTimes(2);
+    expect(service.hasPending(sessionId)).toBe(false);
+  });
+
+  it("retries a stopped run if its completed delegation reports cannot be read", async () => {
+    const { service, conversations } = harness();
+    const reports: readonly ChatMessage[] = [
+      {
+        id: "completed-report",
+        role: "user",
+        content: "Report",
+        createdAt: "",
+      },
+    ];
+    const loadDelegationReports = vi.fn(async () => reports);
+    loadDelegationReports.mockRejectedValueOnce(new Error("read unavailable"));
+    await expect(
+      service.persistTerminal(sessionId, {
+        projectId: "project",
+        runId,
+        status: "cancelled",
+        loadDelegationReports,
+      }),
+    ).rejects.toBeInstanceOf(TerminalPersistenceError);
+    expect(conversations.finishRun).not.toHaveBeenCalled();
+    expect(service.hasPending(sessionId)).toBe(true);
+
+    await service.reconcileTerminal(sessionId, "project");
+    expect(conversations.finishRun).toHaveBeenCalledExactlyOnceWith(
+      sessionId,
+      "project",
+      runId,
+      "cancelled",
+      undefined,
+      undefined,
+      undefined,
+      reports,
+    );
     expect(service.hasPending(sessionId)).toBe(false);
   });
 });

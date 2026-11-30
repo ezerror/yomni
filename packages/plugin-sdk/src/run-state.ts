@@ -12,12 +12,50 @@ import type {
   RunSessionData,
   RunSessionSnapshot,
   RunStateChange,
+  PersistedToolWait,
+  ToolWaitDecision,
+  ToolWaitIdentity,
+  ToolWaitIntent,
 } from "@yomni/contracts/run-state";
 import {
   matchesRecordHistory,
   recordHistoryBase,
   type ConversationRecordsClient,
 } from "./conversation-records";
+
+export class RunToolWaitClient {
+  constructor(private readonly binding: ServiceHandle) {}
+
+  async park(
+    intent: ToolWaitIntent,
+    scope: ServiceCallScope,
+  ): Promise<PersistedToolWait | null> {
+    return (await this.binding.call(
+      "park",
+      intent,
+      scope,
+    )) as PersistedToolWait | null;
+  }
+
+  async decide(
+    {
+      sessionId,
+      runId,
+      callId,
+      fingerprint,
+    }: ToolWaitIdentity & { readonly fingerprint: string },
+    decision: ToolWaitDecision,
+    scope: ServiceCallScope,
+  ): Promise<boolean> {
+    return (
+      (await this.binding.call(
+        "decide",
+        { sessionId, runId, callId, fingerprint, decision },
+        scope,
+      )) === true
+    );
+  }
+}
 
 export interface RunStateClient {
   get(

@@ -6,6 +6,7 @@ import type {
   UnstartedRunReconciliation,
   ConversationWorkflowOperations,
 } from "@yomni/contracts/conversation-workflow";
+import { retractableCancelledInput } from "@yomni/contracts/conversation-workflow";
 import type { ConversationRecordsClient } from "@yomni/plugin-sdk/conversation-records";
 import {
   runCommitCoordinator,
@@ -26,9 +27,9 @@ import {
   WorkflowAttachmentLifetime,
   messageAttachmentIds,
 } from "./attachment-lifetime";
-import type { RunSessionData } from "@yomni/contracts/run-state";
+import { matchesToolWait, type RunSessionData } from "@yomni/contracts/run-state";
 import type { WorkflowCleanupStore } from "./cleanup-store";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { editedMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
@@ -37,10 +38,15 @@ import {
   messageHistoryRevision,
   planMessageDeletion,
 } from "./message-deletion";
-import { archiveInterruptedOutput } from "./interrupted-output";
+import {
+  archiveInterruptedOutput,
+  canArchiveInterruptedOutput,
+  restoreInterruptedDraft,
+} from "./interrupted-output";
 import { HostError } from "./workflow-error";
 
 import { SessionDraftStore } from "./session-draft-store";
+
 import { isTaskSourcePresentation } from "./task-source-presentation";
 import {
   commitToolExecution,
@@ -68,6 +74,12 @@ export interface ConversationWorkflowPorts {
 }
 
 export class ConversationWorkflow implements ConversationWorkflowOperations {
+function messageLinkFingerprint(content: string, attachments: readonly string[]) {
+  return createHash("sha256")
+    .update(JSON.stringify([content.trim(), [...attachments].sort()]))
+    .digest("hex");
+}
+
   private readonly cleanupListeners = new Set<
     (
       change: import("@yomni/contracts/conversation-workflow").ConversationCleanupChange,
@@ -590,7 +602,10 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         pending,
       );
   }
-  private async rewriteHistory(value: Conversation): Promise<void> {
+  private async rewriteHistory(
+    value: Conversation,
+    retainedDraftAttachments?: readonly string[],
+  ): Promise<void> {
     const record = await this.ports.records.get({ id: value.id });
     if (!record || record.revision !== value.recordRevision)
       throw new Error("History changed; preview the deletion again");
@@ -634,6 +649,8 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     if (!record || record.deletedAt) {
       await this.ports.cleanup.completeHistory(id);
       return;
+      messageLinkReplacement: value.pendingMessageLinkReplacement ?? null,
+      ...(retainedDraftAttachments?.length ? { retainedDraftAttachments } : {}),
     }
     if (!(await this.ports.records.operation(id, intent.operationId))) {
       if (
@@ -665,13 +682,24 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       await this.attachments.change(
         id,
         record.attachmentRefs,
-        messages.flatMap((message) => message.attachmentRefs ?? []),
+        [
+          ...messages.flatMap((message) => message.attachmentRefs ?? []),
+          ...(intent.retainedDraftAttachments ?? []),
+        ],
         () =>
           this.ports.records.commit({
             id,
             expectedRevision: record.revision,
             operationId: intent.operationId,
             messages,
+      const references = record.preferences.references;
+      const referenceWorkflow = references?.workflow;
+      const {
+        pendingMessageLinkReplacement: _replacement,
+        ...otherReferences
+      } = referenceWorkflow && typeof referenceWorkflow === "object" && !Array.isArray(referenceWorkflow)
+        ? referenceWorkflow as Record<string, import("@yomni/contracts/conversation-records").ConversationRecordJson>
+        : {};
             patch: {
               preferences: {
                 ...record.preferences,
@@ -693,6 +721,17 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     const state = await this.ports.runs.get(id);
     if (state && state.data.run?.runId === intent.runId) {
       if (
+                ...(intent.messageLinkReplacement === undefined ? {} : {
+                  references: {
+                    ...references,
+                    workflow: {
+                      ...otherReferences,
+                      ...(intent.messageLinkReplacement
+                        ? { pendingMessageLinkReplacement: intent.messageLinkReplacement }
+                        : {}),
+                    },
+                  },
+                }),
         state.data.run &&
         !["completed", "cancelled", "failed", "interrupted"].includes(
           state.data.run.status,
@@ -765,6 +804,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         (stored.run &&
           !["completed", "cancelled", "failed", "interrupted"].includes(
             stored.run.status,
+    replacement?: { readonly content: string; readonly attachmentIds: readonly string[] },
           )) ||
         (stored.toolExecution && !stored.run) ||
         (await this.ports.runs.queue.view(id)).claimedIds.length > 0
@@ -799,13 +839,28 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
           (id) => !removed.has(id),
         ),
         pendingObservations: [],
+      const replacedMessage = replacement
+        ? current.messages.filter((message) => message.role === "user" && !message.delegationReport).at(-1)
+        : undefined;
+      if (replacement && (replacedMessage?.id !== messageId || typeof replacement.content !== "string" ||
+        !Array.isArray(replacement.attachmentIds) || replacement.attachmentIds.some((id) => typeof id !== "string")))
+        throw new Error("Choose the latest saved user message to edit");
         pendingAttachmentCleanup: [
           ...new Set([
             ...(current.pendingAttachmentCleanup ?? []),
+        pendingMessageLinkReplacement: _replacement,
             ...plan.attachmentIds,
           ]),
         ],
         updatedAt: new Date().toISOString(),
+        ...(replacement && replacedMessage
+          ? {
+              pendingMessageLinkReplacement: {
+                ids: [...new Set([replacedMessage.id, ...(replacedMessage.previousLinkIds ?? [])])],
+                fingerprint: messageLinkFingerprint(replacement.content, replacement.attachmentIds),
+              },
+            }
+          : {}),
       });
     });
   }
@@ -824,6 +879,30 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         throw new Error("Message unavailable");
       const ids = new Set(current.bookmarkedMessageIds ?? []);
       if (bookmarked) ids.add(messageId);
+  retractCancelledInput(
+    id: SessionId,
+    projectId: string | undefined,
+    runId: RunId,
+    messageId: string,
+  ): Promise<boolean> {
+    return this.serialize(id, async () => {
+      const stored = await this.get(id);
+      if (!stored || stored.projectId !== projectId) return false;
+      const input = retractableCancelledInput(stored, runId);
+      if (
+        !input || input.id !== messageId ||
+        (await this.ports.runs.queue.view(id)).claimedIds.length
+      )
+        return false;
+      const index = stored.messages.findIndex(({ id }) => id === messageId);
+      await this.rewriteHistory(
+        { ...stored, messages: stored.messages.slice(0, index) },
+        input.attachments?.map((attachment) => attachment.id),
+      );
+      return true;
+    });
+  }
+
       else ids.delete(messageId);
       await this.writeRecord({
         ...current,
@@ -903,9 +982,12 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
           });
         }
         const now = new Date().toISOString();
-        const edited = editedContent
-          ? { ...messages.pop()!, ...editedContent, createdAt: now }
-          : undefined;
+        let edited: ChatMessage | undefined;
+        if (editedContent) {
+          // Queue selections belong to the original send. Regeneration uses the branch selection.
+          const { queueSelection: _selection, ...input } = messages.pop()!;
+          edited = { ...input, ...editedContent, createdAt: now };
+        }
         const branch: Conversation = {
           id: branchId,
           ...(projectId !== undefined ? { projectId } : {}),
@@ -1204,20 +1286,69 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
             updatedAt: now,
           };
         }
-        if (current.run && active.has(current.run.status)) {
+        const currentRun = current.run;
+        const wasActive = currentRun && active.has(currentRun.status);
+        if (wasActive && currentRun?.recoverableInvocation && current.toolExecution) {
+          const state = await this.ports.runs.get(current.id);
+          const wait = state?.data.toolWait;
+          if (
+            state && wait && wait.projectId === current.projectId &&
+            wait.decision?.type !== "allow" && matchesToolWait(state.data, wait)
+          ) {
+            if (interruptedSetup) await this.writeRecord(current);
+            return;
+          }
+        }
+        const missedModelArchive =
+          currentRun?.status === "interrupted" &&
+          canArchiveInterruptedOutput(current) &&
+          current.messages.some(
+            (message) => message.id === currentRun.startMessageId,
+          ) &&
+          !current.messages.some(
+            (message) => message.id === `interrupted-${currentRun.runId}`,
+          );
+        if (currentRun && (wasActive || missedModelArchive)) {
           const now = new Date().toISOString();
-          await this.commitRunOutput({
-            ...current,
-            messages: archiveInterruptedOutput(current),
+          let recovered = current;
+          if (canArchiveInterruptedOutput(current)) {
+            try {
+              recovered = restoreInterruptedDraft(
+                current,
+                await this.ports.runs.journal.list(current.id),
+              );
+            } catch (error) {
+              // An unreadable journal must not prevent the existing durable draft from being recovered.
+              console.warn(
+                "Interrupted model journal could not be read",
+                error,
+              );
+            }
+          }
+          const messages = archiveInterruptedOutput(recovered);
+          if (!wasActive && messages === current.messages) {
+            if (interruptedSetup) await this.writeRecord(current);
+            return;
+          }
+          const interrupted: Conversation = {
+            ...recovered,
+            messages,
             run: {
-              ...current.run,
+              ...currentRun,
+              ...recovered.run,
               status: "interrupted",
               updatedAt: now,
-              error:
-                "应用退出后任务执行状态已中断；请先核查未确认的操作，再显式继续。",
+              ...(wasActive
+                ? {
+                    error:
+                      "应用退出后任务执行状态已中断；请先核查未确认的操作，再显式继续。",
+                  }
+                : {}),
             },
             updatedAt: now,
-          });
+          };
+          if (wasActive) await this.commitRunOutput(interrupted);
+          else await this.restoreRunOutput(interrupted);
           return;
         }
         if (interruptedSetup) await this.writeRecord(current);
@@ -1313,7 +1444,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         updatedAt: message.createdAt,
         messages: current.messages.some((item) => item.id === message.id)
           ? archiveInterruptedOutput(current)
-          : [...archiveInterruptedOutput(current), message],
+          : [...archiveInterruptedOutput(current), savedMessage],
         pendingInputs: queuedMessageId
           ? (current.pendingInputs ?? []).filter(
               (item) => item.id !== queuedMessageId,
@@ -1339,7 +1470,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       if (!current.run || current.run.runId !== runId)
         throw new Error("Run lifecycle checkpoint is unavailable");
       await this.writeRun({
-        ...current,
+        ...record,
         run: { ...current.run, ...patch },
       });
     });
@@ -1355,6 +1486,16 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       if (!stored) return "absent";
       if (stored.deletedAt) return "deleted";
       if (stored.projectId !== projectId) throw new Error("对话不属于该项目");
+      const { pendingMessageLinkReplacement, ...record } = current;
+      const original = pendingMessageLinkReplacement && !queuedMessageId &&
+        message.role === "user" && !message.delegationReport &&
+        pendingMessageLinkReplacement.fingerprint === messageLinkFingerprint(
+          message.content,
+          message.attachments?.map((attachment) => attachment.id) ?? [],
+        );
+      const savedMessage = original
+        ? { ...message, previousLinkIds: pendingMessageLinkReplacement.ids }
+        : message;
       if (stored.run?.runId !== runId) return "conflict";
       if (
         ["completed", "cancelled", "failed", "interrupted"].includes(
@@ -1445,10 +1586,11 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
               ],
             }
           : {}),
-        messages:
-          message && !current.messages.some((item) => item.id === message.id)
-            ? [...current.messages, message]
-            : current.messages,
+        messages: [
+          ...current.messages,
+          ...additionalReports,
+          ...(message && !messageIds.has(message.id) ? [message] : []),
+        ],
         run: {
           ...stored.run,
           status,
@@ -1479,6 +1621,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       sessionId: SessionId;
       projectId?: string;
     })[] = [];
+    delegationReports: readonly ChatMessage[] = [],
     for (const summary of await this.listAll()) {
       if (summary.deletedAt) continue;
       const conversation = await this.persisted(summary.id);
@@ -1503,6 +1646,24 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     return this.serialize(id, async () => {
       const current = await this.persisted(id);
       if (
+      const messageIds = new Set(current.messages.map((item) => item.id));
+      const additionalReports: ChatMessage[] = [];
+      for (const item of delegationReports) {
+        const report = item.delegationReport;
+        if (
+          status !== "cancelled" ||
+          item.role !== "user" ||
+          report?.status !== "completed" ||
+          report.parentRunId !== runId ||
+          !report.runId ||
+          item.id !== `delegate-report:${report.sessionId}:${report.runId}` ||
+          item.id === message?.id
+        )
+          throw new Error("Invalid delegation report for stopped run");
+        if (messageIds.has(item.id)) continue;
+        messageIds.add(item.id);
+        additionalReports.push(item);
+      }
         !current ||
         current.projectId !== projectId ||
         !current.pendingObservations?.some((item) => item.runId === runId)

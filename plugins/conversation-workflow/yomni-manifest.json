@@ -562,6 +562,29 @@
           }
         },
         {
+          "id": "yomni.conversation-workflow.retract-cancelled-input",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": { "zh": { "title": "会话工作流" } }
+          },
+          "title": "Retract cancelled input",
+          "description": "Return eligible cancelled input to the composer draft",
+          "locales": {
+            "zh": {
+              "title": "收回已取消的输入",
+              "description": "将符合条件的已取消输入退回编辑器草稿"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "retractCancelledInput"
+          }
+        },
+        {
           "id": "yomni.conversation-workflow.set-bookmark",
           "group": {
             "id": "yomni.conversation-workflow",

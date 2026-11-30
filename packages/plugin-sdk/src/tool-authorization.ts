@@ -74,6 +74,7 @@ export function toolAuthorizationFingerprint(
           context.toolCallId,
           context.toolVersions,
           context.userMessage,
+          ...(value.approvalVersion === undefined ? [] : [value.approvalVersion]),
         ]),
       ),
     )

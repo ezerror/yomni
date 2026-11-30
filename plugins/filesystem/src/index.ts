@@ -169,10 +169,10 @@ const activateContributions: PluginModule["activate"] = async (host) => {
               await context.reportProgress?.("正在校验文件改动");
               const input = raw as Record<string, unknown>;
               const key = action === "copy" ? "phase" : "mode";
-              const preview = (await client(context).execute(
+              const { restartSafeApproval, ...preview } = (await client(context).execute(
                 `yomni.filesystem.preview-${action}`,
                 input,
-              )) as { previewId: string };
+              )) as { previewId: string; restartSafeApproval?: string };
               await context.reportProgress?.("文件改动已准备，等待执行");
               return {
                 input: {
@@ -181,6 +181,9 @@ const activateContributions: PluginModule["activate"] = async (host) => {
                   previewId: preview.previewId,
                 },
                 preview,
+                ...(restartSafeApproval === undefined
+                  ? {}
+                  : { restartSafeApproval }),
                 dispose: () => writer.discard(preview.previewId),
               };
             },

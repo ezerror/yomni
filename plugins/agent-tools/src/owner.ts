@@ -36,6 +36,8 @@ import { ToolAuthorizations } from "./authorizations";
 import { isReadOnlyToolPermission } from "@yomni/plugin-sdk/tool-provider";
 import { executionSnapshot } from "./execution-snapshot";
 import { SettingsDefinitions } from "./settings-definitions";
+import { RunToolWaitClient } from "@yomni/plugin-sdk/run-state";
+import type { PersistedToolWait, ToolWaitIntent } from "@yomni/contracts/run-state";
 interface ToolScope {
   readonly sessionId: string;
   readonly key: string;
@@ -59,6 +61,7 @@ interface Execution {
   readonly allowed: ReadonlySet<string> | undefined;
   readonly controller: AbortController;
   readonly detach: () => void;
+  readonly resumeToolWait?: PersistedToolWait;
   snapshot?: AgentToolsExecutionSnapshot;
 }
 function record(input: unknown): Record<string, unknown> {
@@ -335,13 +338,28 @@ export class AgentToolsOwner {
     });
     const executor = new ToolExecutor(
       registry,
-      async (call, context) => {
-        const source = directory.signal(registry.get(call.name)?.contribution);
+      async (call, context, approvalVersion, restartSafeApproval) => {
+        const registered = registry.get(call.name);
+        const source = directory.signal(registered?.contribution);
+        const recovery = this.current.getStore()?.resumeToolWait;
+        const reopening = recovery?.callId === call.id;
+        const bound = source
+          ? { ...context, signal: AbortSignal.any([context.signal, source]) }
+          : context;
+        const park = restartSafeApproval && registered
+          ? () => this.parkApproval(
+              call, bound, registered.ownerPluginId, registered.version,
+              restartSafeApproval, approvalVersion,
+            )
+          : undefined;
         const allowed = await this.approvals.request(
           call,
-          source
-            ? { ...context, signal: AbortSignal.any([context.signal, source]) }
-            : context,
+          bound,
+          {
+            ...(approvalVersion === undefined ? {} : { approvalVersion }),
+            ...(reopening ? { reopening } : {}),
+            ...(park ? { park } : {}),
+          },
         );
         await this.refreshQuarantine(context.signal);
         if (source?.aborted) {
@@ -682,6 +700,14 @@ export class AgentToolsOwner {
       caller = authority(context),
       data = toolContext(value.context, context);
     text(data.runId, "the active run");
+    const resume = value.resumeToolWait;
+    if (resume !== undefined && (
+      !resume || resume.sessionId !== data.sessionId || resume.runId !== data.runId ||
+      resume.projectId !== data.projectId || resume.workspacePath !== data.workspacePath ||
+      resume.decision || !resume.callId || !resume.toolOwner ||
+      !["question", "approval"].includes(resume.kind)
+    ))
+      throw new Error("The pending tool action does not belong to this run");
     if (!(value.lifetime instanceof AbortSignal))
       throw new Error("Tool execution needs its original lifetime");
     if (
@@ -752,6 +778,7 @@ export class AgentToolsOwner {
       allowed: value.allowedToolIds ? new Set(value.allowedToolIds) : undefined,
       controller,
       detach: () => signal.removeEventListener("abort", cancel),
+      ...(resume ? { resumeToolWait: structuredClone(resume) } : {}),
     };
     this.executions.set(id, execution);
     signal.addEventListener("abort", cancel, { once: true });
@@ -854,6 +881,46 @@ export class AgentToolsOwner {
       },
     );
   }
+  private async parkApproval(
+    call: ToolCall,
+    context: ToolContext,
+    toolOwner: string,
+    version: string | undefined,
+    proposal: string,
+    approvalVersion: string | undefined,
+  ) {
+    const binding = this.host.services?.runToolWait;
+    if (!binding || !/^[a-f0-9]{64}$/.test(proposal)) return undefined;
+    const client = new RunToolWaitClient(binding);
+    const scope = {
+      signal: context.signal,
+      sessionId: context.sessionId,
+      ...(context.projectId ? { projectId: context.projectId } : {}),
+    };
+    const intent: ToolWaitIntent = {
+      kind: "approval",
+      sessionId: context.sessionId,
+      runId: context.runId,
+      callId: call.id,
+      tool: call.name,
+      toolOwner,
+      fingerprint: createHash("sha256")
+        .update(JSON.stringify([toolOwner, version, proposal, approvalVersion]))
+        .digest("hex"),
+      ...(context.workspacePath ? { workspacePath: context.workspacePath } : {}),
+    };
+    const wait = await client.park(intent, scope);
+    if (!wait) return undefined;
+    return {
+      id: createHash("sha256")
+        .update(JSON.stringify([wait.sessionId, wait.runId, wait.callId, wait.fingerprint]))
+        .digest("hex"),
+      decide: async (allow: boolean) => {
+        if (!await client.decide(wait, { type: allow ? "allow" : "deny" }, scope))
+          throw new Error("Approval is no longer pending in this run");
+      },
+    };
+  }
   async execute(
     input: unknown,
     context: ServiceCallContext,
@@ -870,6 +937,17 @@ export class AgentToolsOwner {
     const call = structuredClone(record(value.call)) as unknown as ToolCall;
     text(call.id, "the tool call ID");
     text(call.name, "the tool name");
+    const reopening = execution.resumeToolWait;
+    if (reopening?.callId === call.id) {
+      const provider = execution.scope.registry.get(call.name);
+      if (
+        !this.host.services?.runToolWait ||
+        reopening.tool !== call.name ||
+        reopening.toolOwner !== provider?.ownerPluginId ||
+        (reopening.kind === "question") !== (provider.contribution.definition.executionKind === "interaction")
+      )
+        throw new Error("The tool provider changed before the action could be resumed");
+    }
     for (const key of ["maxResultBytes", "maxResultTokens"] as const)
       if (
         value[key] !== undefined &&

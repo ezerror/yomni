@@ -3,6 +3,7 @@ import { mkdir, open, readFile, readdir, rm, truncate } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import type { RunId } from "@yomni/contracts";
+import { matchesToolWait } from "@yomni/contracts/run-state";
 import type {
   AcknowledgeRunCommit,
   PendingRunCommit,
@@ -16,6 +17,10 @@ import type {
   RunSessionData,
   RunSessionSnapshot,
   RunStateChange,
+  PersistedToolWait,
+  ToolWaitDecision,
+  ToolWaitIdentity,
+  ToolWaitIntent,
 } from "@yomni/contracts/run-state";
 import { writeJson } from "./atomic-json";
 
@@ -102,6 +107,25 @@ const message = z
     createdAt: z.string().datetime(),
   })
   .catchall(json);
+const selection = z
+  .object({
+    profileId: z.string().min(1),
+    model: z.string().min(1),
+    reasoningEffort: z.enum([
+      "none",
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max",
+      "default",
+    ]),
+    harness: z.string().min(1).max(200).optional(),
+    fastMode: z.boolean().optional(),
+    cliReasoning: z.string().optional(),
+  })
+  .strict();
 const run = z
   .object({
     version: z.literal(1),
@@ -119,8 +143,33 @@ const run = z
     phase: z.enum(["model", "tool"]),
     startedAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
+    recoverableInvocation: z
+      .object({
+        selection,
+        projectId: z.string().min(1).optional(),
+        workspacePath: z.string().min(1).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .catchall(json);
+export const toolWaitIdentity = z.object({
+  sessionId: id,
+  runId: id,
+  callId: z.string().min(1),
+});
+export const toolWaitDecision = z.union([
+  z.object({ type: z.literal("answer"), answer: object }).strict(),
+  z.object({ type: z.enum(["allow", "deny", "cancel"]) }).strict(),
+]);
+const toolWaitProof = toolWaitIdentity.extend({
+  kind: z.enum(["question", "approval"]),
+  tool: z.string().min(1),
+  toolOwner: z.string().min(1),
+  fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+  workspacePath: z.string().min(1).optional(),
+});
+export const toolWaitIntent = toolWaitProof.strict();
 export const dataSchema = z
   .object({
     run: run.optional(),
@@ -133,6 +182,14 @@ export const dataSchema = z
         assistant: message,
         dispatched: z.array(z.string()),
         results: z.array(message),
+      })
+      .strict()
+      .optional(),
+    toolWait: toolWaitProof
+      .extend({
+        source: z.string().min(1),
+        projectId: z.string().min(1).optional(),
+        decision: toolWaitDecision.optional(),
       })
       .strict()
       .optional(),
@@ -359,6 +416,103 @@ export class RunStateStore {
     );
   }
 
+  parkToolWait(
+    intent: ToolWaitIntent,
+    source: string,
+    projectId: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<PersistedToolWait | null> {
+    return this.serialize(
+      intent.sessionId,
+      async () => {
+        const current = this.states.get(intent.sessionId);
+        if (
+          !current ||
+          current.pendingCommit ||
+          (intent.kind === "question" && intent.toolOwner !== source) ||
+          current.data.run?.recoverableInvocation?.projectId !== projectId ||
+          !matchesToolWait(current.data, intent)
+        )
+          return null;
+        const wait = current.data.toolWait;
+        if (wait) {
+          if (
+            wait.decision ||
+            wait.source !== source ||
+            wait.projectId !== projectId ||
+            wait.toolOwner !== intent.toolOwner ||
+            wait.kind !== intent.kind ||
+            wait.fingerprint !== intent.fingerprint ||
+            wait.callId !== intent.callId
+          )
+            throw new RunStateError(
+              "CONFLICT",
+              "The saved tool wait no longer matches",
+            );
+          return structuredClone(wait);
+        }
+        const toolWait: PersistedToolWait = {
+          ...intent,
+          source,
+          ...(projectId === undefined ? {} : { projectId }),
+        };
+        await this.save(
+          {
+            ...current,
+            revision: current.revision + 1,
+            updatedAt: new Date().toISOString(),
+            data: { ...current.data, toolWait },
+          },
+          "state",
+        );
+        return structuredClone(toolWait);
+      },
+      signal,
+    );
+  }
+
+  decideToolWait(
+    identity: ToolWaitIdentity & { readonly fingerprint: string },
+    source: string,
+    projectId: string | undefined,
+    decision: ToolWaitDecision,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    return this.serialize(
+      identity.sessionId,
+      async () => {
+        const current = this.states.get(identity.sessionId);
+        const wait = current?.data.toolWait;
+        if (
+          !current ||
+          current.pendingCommit ||
+          !wait ||
+          wait.decision ||
+          wait.source !== source ||
+          wait.projectId !== projectId ||
+          wait.runId !== identity.runId ||
+          wait.callId !== identity.callId ||
+          wait.fingerprint !== identity.fingerprint ||
+          (decision.type !== "cancel" &&
+            (wait.kind === "question") !== (decision.type === "answer")) ||
+          !matchesToolWait(current.data, wait)
+        )
+          return false;
+        await this.save(
+          {
+            ...current,
+            revision: current.revision + 1,
+            updatedAt: new Date().toISOString(),
+            data: { ...current.data, toolWait: { ...wait, decision } },
+          },
+          "state",
+        );
+        return true;
+      },
+      signal,
+    );
+  }
+
   commit(
     raw: RunSessionCommit,
     signal?: AbortSignal,
@@ -408,13 +562,16 @@ export class RunStateStore {
             ...(previous?.lastCommit
               ? { lastCommit: previous.lastCommit }
               : {}),
-            data: {
-              ...value.data,
-              ...(previous?.data.run?.runId === value.data.run?.runId &&
-              previous?.data.inputClosed
-                ? { inputClosed: true }
-                : {}),
-            },
+            data: retainToolWait(
+              {
+                ...value.data,
+                ...(previous?.data.run?.runId === value.data.run?.runId &&
+                previous?.data.inputClosed
+                  ? { inputClosed: true }
+                  : {}),
+              },
+              previous?.data.toolWait,
+            ),
           },
           "state",
         );
@@ -594,7 +751,7 @@ export class RunStateStore {
             revision: previous.revision + 1,
             updatedAt: new Date().toISOString(),
             recordRevision: value.receipt.revision,
-            data: intent.next,
+            data: retainToolWait(intent.next, previous.data.toolWait),
             lastCommit: value.receipt,
           },
           "acknowledged",
@@ -1159,4 +1316,14 @@ function terminal(
   status: NonNullable<RunSessionData["run"]>["status"],
 ): boolean {
   return ["completed", "cancelled", "failed", "interrupted"].includes(status);
+}
+
+function retainToolWait(
+  data: RunSessionData,
+  previous?: PersistedToolWait,
+): RunSessionData {
+  const { toolWait: _, ...base } = data;
+  return previous && matchesToolWait(data, previous)
+    ? { ...base, toolWait: previous }
+    : base;
 }

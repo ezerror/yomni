@@ -88,6 +88,28 @@ it("distinguishes refusal from timeout and removes the pending request", async (
   expect(f.approvals.snapshot().pending).toEqual([]);
 });
 
+it("requires explicit approval for new content versions even in full mode", async () => {
+  const f = await fixture();
+  const first = "1".repeat(64);
+  const next = "2".repeat(64);
+  await f.approvals.mode("full");
+  const pending = f.approvals.request(f.call, f.context, { approvalVersion: first });
+  expect(f.approvals.snapshot().pending[0]).toMatchObject({ rememberVersion: true, rememberScope: "project" });
+  await f.approvals.mode("smart");
+  expect(f.approvals.snapshot().pending).toHaveLength(1);
+  await f.decide(true, true);
+  expect(await pending).toBe(true);
+  expect(await f.approvals.request(f.call, { ...f.context, sessionId: "later" }, { approvalVersion: first })).toBe(true);
+  const newVersion = f.approvals.request(f.call, f.context, { approvalVersion: next });
+  expect(f.approvals.snapshot().pending).toHaveLength(1);
+  await f.decide(false);
+  expect(await newVersion).toBe(false);
+  const other = f.approvals.request(f.call, { ...f.context, projectId: "other" }, { approvalVersion: first });
+  expect(f.approvals.snapshot().pending).toHaveLength(1);
+  f.controller.abort();
+  expect(await other).toBe(false);
+});
+
 it("Inbox decisions validate the original conversation and run and never remember approval", async () => {
   const f = await fixture();
   const pending = f.approvals.request(f.call, f.context);
@@ -116,6 +138,38 @@ it("Inbox decisions validate the original conversation and run and never remembe
   await expect(
     f.approvals.respondRequest(response, f.context as never),
   ).rejects.toThrow("pending");
+});
+
+it("requires a fresh one-time decision for a reopened approval even in full mode", async () => {
+  const f = await fixture();
+  await f.approvals.mode("full");
+  await expect(f.approvals.request(f.call, f.context, {
+    reopening: true,
+    park: async () => undefined,
+  })).rejects.toThrow("pending action changed");
+  let claimed = false;
+  const pending = f.approvals.request(f.call, f.context, {
+    reopening: true,
+    park: async () => ({
+      id: "restored-approval",
+      decide: async () => {
+        if (claimed) throw new Error("Decision already claimed");
+        claimed = true;
+      },
+    }),
+  });
+  await vi.waitFor(() => expect(f.approvals.snapshot().pending[0]?.id).toBe("restored-approval"));
+  expect(f.approvals.snapshot().pending[0]?.rememberScope).toBeUndefined();
+  await f.approvals.mode("smart");
+  await f.approvals.mode("full");
+  expect(f.approvals.snapshot().pending).toHaveLength(1);
+  await expect(f.approvals.resolve("restored-approval", true, true)).rejects.toThrow("cannot be remembered");
+  const settled = await Promise.allSettled([
+    f.approvals.resolve("restored-approval", true, false),
+    f.approvals.respondRequest({ id: "restored-approval", runId: f.context.runId, value: false }, f.context as never),
+  ]);
+  expect(settled.map((result) => result.status)).toEqual(["fulfilled", "rejected"]);
+  await expect(pending).resolves.toBe(true);
 });
 
 it("persists the approval mode and keeps unknown or writing actions pending in smart mode", async () => {

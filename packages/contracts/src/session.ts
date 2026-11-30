@@ -83,6 +83,8 @@ export interface AttachmentExtraction {
 }
 
 export interface ChatMessage {
+  /** Previous saved user messages replaced by a successful edit in this conversation. */
+  readonly previousLinkIds?: readonly string[];
   /** Host provenance used to avoid importing an engine's own output back into its thread. */
   readonly sourceRunId?: RunId;
   /** Producer-declared presentation provenance; not part of the model message. */
@@ -298,6 +300,7 @@ export interface RunLifecycle {
   readonly endMessageId?: string;
   /** Storage generation; rejects draft files from an earlier committed boundary. */
   readonly checkpointRevision?: string;
+  readonly recoverableInvocation?: import("./run-state").RecoverableRunInvocation;
   readonly version: 1;
   readonly runId: RunId;
   readonly status: RunLifecycleStatus;

@@ -43,6 +43,14 @@ function harness() {
 }
 
 describe("SessionSchedulingService", () => {
+  it("returns the exact terminal model issue without exposing the raw failure", async () => {
+    const { service, conversation } = harness();
+    Object.assign(conversation.run, { status: "failed", error: "Provider failure: MODEL_CONNECTION_RETIRED" });
+    expect(await service.inspect(target, runId)).toEqual({
+      busy: false, outcome: "failed", runId, modelIssue: "MODEL_CONNECTION_RETIRED",
+    });
+    expect(await service.inspect(target, "old-run")).toEqual({ busy: false, outcome: "unknown" });
+  });
   it("returns a task worktree only to its owning plugin and project", async () => {
     const conversation: Conversation = {
       id: sessionId,

@@ -15,6 +15,7 @@ import type { RunRegistry } from "./run-registry";
 import { recordRunStartTiming } from "./run-start-timing";
 import { RunHookDeniedError } from "./run-hook-denied-error";
 import { HostError } from "./host-error";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
@@ -35,6 +36,7 @@ export interface PreparedRunStart {
 
 /** Confirms an authoritative run start before exposing it as active in memory. */
 export class RunStartService {
+  canRecoverToolWait?: () => boolean;
   private acquireWorkspace?: (
     input: StartRunInput,
     signal: AbortSignal,
@@ -327,6 +329,14 @@ export class RunStartService {
           ...(attachments.length ? { attachments } : {}),
         };
     let conversation;
+    const recoverableLocalRun =
+      this.canRecoverToolWait?.() &&
+      !delegate && !executionBinding && !current?.delegationSource &&
+      !current?.delegateExecution && !current?.scheduledSource &&
+      !current?.sideConversation && !input.contextMode && !input.workspaceGuard &&
+      !input.toolRestrictions && input.executionMode !== "goal" &&
+      !input.selection.harness && profile.connection?.kind !== "agent" &&
+      !isRemotePath(workspacePath);
     try {
       conversation = await this.conversations.beginRun(
         input.sessionId,
@@ -337,6 +347,15 @@ export class RunStartService {
           runId,
           startMessageId: message.id,
           model: input.selection.model,
+          ...(recoverableLocalRun
+            ? {
+                recoverableInvocation: {
+                  selection: { ...input.selection },
+                  ...(input.projectId ? { projectId: input.projectId } : {}),
+                  ...(workspacePath ? { workspacePath } : {}),
+                },
+              }
+            : {}),
           status: "starting",
           phase: "model",
           startedAt: now,

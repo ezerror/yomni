@@ -3,6 +3,7 @@ import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { AsyncResource } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { NotificationPendingClient } from "@yomni/plugin-sdk/notifications";
+import { RunToolWaitClient } from "@yomni/plugin-sdk/run-state";
 
 export interface Question {
   questions: BatchQuestion[];
@@ -43,6 +44,7 @@ interface Pending {
   context: ToolContext;
   description?: string;
   relayAnswers: Record<string, unknown>;
+  decide?(answer: Answer): Promise<void>;
   finish(answer: Answer): void;
 }
 export function normalizeQuestion(raw: unknown): Question {
@@ -203,7 +205,7 @@ export class Questions {
     );
     if (!item || !["string", "object"].includes(typeof value.value))
       throw new Error("Question is no longer pending");
-    this.respond(
+    return this.respond(
       value.id,
       typeof value.value === "string" ? value.value : undefined,
       item.context,
@@ -218,9 +220,18 @@ export class Questions {
   constructor(private host: PluginContext) {}
   private key(
     callId: string,
-    context: { projectId?: string | undefined; sessionId: string },
+    context: {
+      projectId?: string | undefined;
+      sessionId: string;
+      runId: string;
+    },
   ) {
-    return JSON.stringify([context.projectId, context.sessionId, callId]);
+    return JSON.stringify([
+      context.projectId,
+      context.sessionId,
+      context.runId,
+      callId,
+    ]);
   }
   snapshot(
     callId: string,
@@ -246,6 +257,35 @@ export class Questions {
       this.finished.has(key)
     )
       throw new Error("Question already exists or capacity reached");
+    const binding = this.host.services?.runToolWait;
+    const waitClient = binding ? new RunToolWaitClient(binding) : undefined;
+    const scope = {
+      signal,
+      sessionId: context.sessionId,
+      ...(context.projectId ? { projectId: context.projectId } : {}),
+    };
+    const wait =
+      waitClient &&
+      (await waitClient.park(
+        {
+          sessionId: context.sessionId,
+          runId: context.runId,
+          callId: context.toolCallId,
+          kind: "question",
+          tool: "ask_user_question",
+          toolOwner: this.host.pluginId,
+          fingerprint: createHash("sha256")
+            .update(JSON.stringify(question))
+            .digest("hex"),
+          ...(context.workspacePath
+            ? { workspacePath: context.workspacePath }
+            : {}),
+        },
+        scope,
+      ));
+    signal.throwIfAborted();
+    if (this.pending.has(key) || this.finished.has(key))
+      throw new Error("Question already exists in this run");
     let activity: { close(): Promise<void> } | undefined;
     const notifications = this.host.services?.notificationPending;
     let settled = false;
@@ -268,6 +308,21 @@ export class Questions {
         finish,
         context,
         relayAnswers: {},
+        ...(wait && waitClient
+          ? {
+              decide: async (answer: Answer) => {
+                if (
+                  !(await waitClient.decide(
+                    wait,
+                    { type: "answer", answer },
+                    scope,
+                  ))
+                )
+                  throw new Error("Question is no longer pending in this run");
+                finish(answer);
+              },
+            }
+          : {}),
         ...(description ? { description } : {}),
       });
       signal.addEventListener("abort", cancelled, { once: true });
@@ -348,11 +403,11 @@ export class Questions {
     id: string,
     value: boolean | string | null,
     signal: AbortSignal,
-  ): void {
+  ): void | Promise<void> {
     signal.throwIfAborted();
     const [callId, questionId] = JSON.parse(id) as [string, string];
     const item = this.pending.get(
-      this.key(callId, { projectId, sessionId }),
+      this.key(callId, { projectId, sessionId, runId }),
     );
     if (!item || item.context.runId !== runId || item.context.signal.aborted)
       throw new Error("Question is no longer pending in this run");
@@ -362,15 +417,13 @@ export class Questions {
     if (!question || item.relayAnswers[questionId])
       throw new Error("Question is no longer pending");
     if (value === null || value === false || value === "reject") {
-      this.respond(callId, undefined, item.context, true);
-      return;
+      return this.respond(callId, undefined, item.context, true);
     }
     // Full structured answers remain available for multiselect or richer clients.
     if (typeof value === "string" && value.trim().startsWith("{")) {
       const parsed = JSON.parse(value) as { answers?: unknown };
       if (parsed.answers) {
-        this.respond(callId, value, item.context);
-        return;
+        return this.respond(callId, value, item.context);
       }
     }
     const text =
@@ -394,7 +447,7 @@ export class Questions {
     if (!text.trim() || text.length > 1000)
       throw new Error("Answer required, with at most 1000 characters");
     if (Object.keys(answers).length === item.question.questions.length)
-      this.respond(callId, JSON.stringify({ answers }), item.context);
+      return this.respond(callId, JSON.stringify({ answers }), item.context);
     else item.relayAnswers = answers;
   }
   respond(
@@ -409,8 +462,8 @@ export class Questions {
     if (!item)
       throw new Error("Question is no longer pending in this conversation");
     if (cancel) {
-      item.finish(this.cancelled(item.question));
-      return;
+      const answer = this.cancelled(item.question);
+      return item.decide ? item.decide(answer) : item.finish(answer);
     }
     if (!value || value.length > 40000) throw new Error("Invalid answer");
     {
@@ -479,7 +532,7 @@ export class Questions {
           skipped: raw.skipped === true,
         };
       });
-      item.finish({
+      const answer = {
         question: item.question.questions.map((q) => q.title).join("\n"),
         answered: responses.some((r) => !r.skipped),
         cancelled: false,
@@ -493,8 +546,8 @@ export class Questions {
           ...(r.otherText ? [r.otherText] : []),
         ]),
         responses,
-      });
-      return;
+      };
+      return item.decide ? item.decide(answer) : item.finish(answer);
     }
   }
   private cancelled(question: Question): Answer {

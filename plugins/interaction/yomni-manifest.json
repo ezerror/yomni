@@ -5,7 +5,8 @@
     "yomni.notifications.show",
     "yomni.agent-support.read",
     "yomni.notifications.read",
-    "yomni.notifications.manage"
+    "yomni.notifications.manage",
+    "yomni.run-state.tool-wait"
   ],
   "provides": {
     "yomni.interaction.questions": {
@@ -694,6 +695,10 @@
       ],
       "access": [
         {
+          "id": "yomni.run-state.tool-wait",
+          "reason": "Save the question before waiting and claim the explicit answer once"
+        },
+        {
           "id": "yomni.notifications.read",
           "reason": "Expose source-owned pending requests to the Inbox"
         },
@@ -716,6 +721,13 @@
     }
   ],
   "consumes": {
+    "runToolWait": {
+      "contract": "yomni.runs.tool-wait",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "toolAuthorizations": {
       "contract": "yomni.tools.authorizations",
       "apiVersion": 1,
@@ -736,7 +748,8 @@
   "optionalPermissions": [
     "yomni.agent-support.read",
     "yomni.notifications.read",
-    "yomni.notifications.manage"
+    "yomni.notifications.manage",
+    "yomni.run-state.tool-wait"
   ],
   "contributions": ["services"]
 }

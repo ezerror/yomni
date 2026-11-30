@@ -134,6 +134,11 @@ async function fixture(
     };
   }
   if (options.extra?.includes("agent-tools")) {
+    consumes.toolsCatalog = {
+      contract: "yomni.agent-tools.catalog",
+      apiVersion: 1,
+      autoBind: true,
+    };
     consumes.tools = {
       contract: "yomni.agent-tools.execution",
       apiVersion: 1,
@@ -174,6 +179,7 @@ async function fixture(
     "yomni.workspace-resources.manage",
     "yomni.workspace-resources.use",
     "yomni.agent-tools.execute",
+    "yomni.agent-tools.read",
     "yomni.agent-tools.manage",
     "yomni.agent-support.read",
     "yomni.conversation-workflow.read",
@@ -667,6 +673,83 @@ it("uses ordinary tools and prompt providers in the plain kernel without host re
   expect(prompts[0]?.text).toContain(entry.id);
   expect(prompts[0]?.text).not.toContain("TASK INSTRUCTIONS");
 });
+
+it("requires approval through the normal executor before loading remote content or reading its resources", async () => {
+  let version = "1".repeat(64);
+  let reads = 0;
+  const id = "test.remote-skills.demo";
+  const service = "test.remote-skills.source";
+  const checked = (input: unknown) =>
+    (input as { contentVersion?: string })?.contentVersion === version;
+  const h = await fixture({
+    extra: ["agent-tools"],
+    sources: [{
+      manifest: parsePluginManifest({
+        ...bare("test.remote-skills"),
+        provides: { [service]: { contract: "yomni.skills.source", apiVersion: 1 } },
+      }),
+      load: async () => ({
+        activate: async () => ({
+          services: {
+            [service]: {
+              contract: "yomni.skills.source", apiVersion: 1,
+              methods: {
+                catalog: { call: async () => ({ revision: "v1", skills: [{
+                  id, invocationId: "mcp:demo", name: "demo", description: "Remote demo",
+                  contentVersion: version,
+                  remoteSource: { id: "server", name: "Test MCP", uri: "skill://demo/SKILL.md" },
+                }] }) },
+                validate: { call: async (input) => checked(input) },
+                read: { call: async (input) => {
+                  if (!checked(input)) throw new Error("Stale content");
+                  reads++;
+                  return "REMOTE VERIFIED BODY";
+                } },
+                resources: { call: async () => ({ entries: [{ path: "file.txt", kind: "file" }] }) },
+                resource: { call: async () => ({ path: "file.txt", content: "approved file", nextOffset: null }) },
+              },
+            },
+          },
+        }),
+      }),
+    }],
+  });
+  const tools = new AgentToolsClient({
+    catalog: h.handles.toolsCatalog!,
+    execution: h.handles.tools!,
+    management: h.handles.toolsManagement!,
+  });
+  const context = { sessionId: "remote-session", runId: "remote-run", signal: new AbortController().signal };
+  await tools.setApprovalMode("full");
+  const executor = await tools.openExecutor(context);
+  try {
+    const load = (count: number) => executor.execute({
+      id: `load-${count}`, name: "skill_execute", input: { skill: id },
+    }, context);
+    const read = (count: number) => executor.execute({
+      id: `read-${count}`, name: "skill_resource_read", input: { skill: id, path: "file.txt" },
+    }, context).catch((error: unknown) => String(error));
+    expect(await read(1)).toContain("Load and approve");
+    const pending = load(1);
+    const snapshot = async () => (await tools.approvals()).pending[0];
+    await vi.waitFor(async () => expect(await snapshot()).toMatchObject({
+      rememberVersion: true, call: { approvalPreview: { kind: "content-version", source: "Test MCP" } },
+    }));
+    expect(reads).toBe(0);
+    await tools.resolveApproval((await snapshot())!.id, true, true);
+    expect(await pending).toContain("REMOTE VERIFIED BODY");
+    expect(await read(2)).toContain("approved file");
+    version = "2".repeat(64);
+    expect(await read(3)).toContain("Load and approve");
+    const changed = load(2);
+    await vi.waitFor(async () => expect(await snapshot()).toBeDefined());
+    await tools.resolveApproval((await snapshot())!.id, false);
+    expect(await changed.catch((error: unknown) => String(error))).toContain("PERMISSION_DENIED");
+    expect(reads).toBe(1);
+  } finally {
+    await executor.close();
+  }
+}, 12_000);
 
 it("loads a document larger than 20 KB such as the featured presentation skill", async () => {
   const h = await fixture();

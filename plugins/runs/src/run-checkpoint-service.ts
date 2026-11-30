@@ -13,6 +13,7 @@ export interface PendingTerminal {
   readonly status: "completed" | "cancelled" | "failed";
   readonly message?: ChatMessage;
   readonly error?: string;
+  readonly loadDelegationReports?: () => Promise<readonly ChatMessage[]>;
 }
 
 interface PendingStart {
@@ -98,6 +99,7 @@ export class RunCheckpointService {
   ): Promise<void> {
     this.terminals.set(sessionId, terminal);
     try {
+      const reports = await terminal.loadDelegationReports?.();
       await this.conversations.finishRun(
         sessionId,
         terminal.projectId,
@@ -106,6 +108,7 @@ export class RunCheckpointService {
         terminal.message,
         terminal.error,
         terminal.observation,
+        reports,
       );
     } catch (error) {
       throw new TerminalPersistenceError(error);

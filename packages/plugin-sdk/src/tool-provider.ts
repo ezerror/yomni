@@ -309,6 +309,9 @@ export function createToolProviderState(
       ...(typeof input.preparedId === "string"
         ? { preparedId: input.preparedId }
         : {}),
+      ...(typeof input.approvalVersion === "string"
+        ? { approvalVersion: input.approvalVersion }
+        : {}),
     });
     if (
       !tools
@@ -386,7 +389,7 @@ export function createToolProviderState(
     progress?: (message: string) => Promise<void>,
   ): Promise<unknown> => {
     const input = object(raw);
-    keys(input, ["tool", "context", "preparedId", "revision", "authorization"]);
+    keys(input, ["tool", "context", "preparedId", "revision", "authorization", "approvalVersion"]);
     requireRevision(input.revision);
     const { caller, tool } = admitted(input.tool, context);
     const value = contextData(input.context, context);
@@ -403,6 +406,9 @@ export function createToolProviderState(
       throw new Error(
         "Tool preparation is unavailable; prepare this call again",
       );
+    if (entry.prepared.approvalVersion !== input.approvalVersion)
+      throw new Error("This tool requires a version-aware approval. Reload the tool manager and approve the current version.");
+    entry.prepared.approvalSignal?.throwIfAborted();
     const policy = await authorize(
       input,
       context,
@@ -583,6 +589,13 @@ export function createToolProviderState(
               id: randomUUID(),
               input: data(prepared.input),
               preview: data(prepared.preview),
+              ...(prepared.restartSafeApproval === undefined
+                ? {}
+                : { restartSafeApproval: prepared.restartSafeApproval }),
+              ...(prepared.approvalVersion === undefined ? {} :
+                { approvalVersion: prepared.approvalVersion }),
+              ...(prepared.approvalSignal === undefined ? {} :
+                { approvalSignal: prepared.approvalSignal }),
               ...(prepared.executionTimeoutMs === undefined
                 ? {}
                 : { executionTimeoutMs: prepared.executionTimeoutMs }),

@@ -61,7 +61,33 @@ export type ConversationWorkflowSnapshot = Omit<
   readonly inputHistory?: ConversationRecordHistoryBase;
   readonly inputClosed?: boolean;
   readonly recordBase?: ConversationRecordHistoryBase;
+  readonly pendingMessageLinkReplacement?: {
+    readonly ids: readonly string[];
+    readonly fingerprint: string;
+  };
 };
+
+/** Eligible only after a cancelled run confirms its exact initiating message. */
+export function retractableCancelledInput(
+  conversation: ConversationWorkflowSnapshot | null,
+  runId: string,
+): ChatMessage | undefined {
+  const run = conversation?.run;
+  if (!conversation || conversation.deletedAt || conversation.archived ||
+      run?.status !== "cancelled" || run.runId !== runId ||
+      !run.startMessageId || conversation.pendingInputs?.length ||
+      conversation.toolExecution || conversation.pendingObservations?.length)
+    return undefined;
+  const index = conversation.messages.findIndex(({ id }) => id === run.startMessageId);
+  const input = conversation.messages[index];
+  if (input?.role !== "user" || input.delegationReport) return undefined;
+  return conversation.messages.slice(index + 1).every((message) =>
+    message.role === "assistant" && !message.content.trim() &&
+    !message.toolCalls?.length && !message.toolCallId &&
+    !message.attachments?.length && !message.uiAttachments?.length &&
+    !message.images?.length && !message.changes?.length,
+  ) ? input : undefined;
+}
 export type ConversationWorkflowSummary = Omit<
   ConversationSummary,
   "projectId"
@@ -134,7 +160,14 @@ export interface ConversationWorkflowOperations {
     projectId: string | undefined,
     messageId: string,
     revision: string,
+    replacement?: { readonly content: string; readonly attachmentIds: readonly string[] },
   ): Promise<void>;
+  retractCancelledInput(
+    id: SessionId,
+    projectId: string | undefined,
+    runId: RunId,
+    messageId: string,
+  ): Promise<boolean>;
   setBookmark(
     id: SessionId,
     projectId: string | undefined,
@@ -224,6 +257,7 @@ export interface ConversationWorkflowOperations {
   >;
   acknowledgeObservation(
     id: SessionId,
+    delegationReports?: readonly ChatMessage[],
     projectId: string | undefined,
     runId: RunId,
   ): Promise<void>;
@@ -336,6 +370,7 @@ export const CONVERSATION_WORKFLOW_WRITE_METHODS = [
   "setScheduledRoleExecution",
   "delete",
   "acknowledgePluginCleanup",
+  "retractCancelledInput",
   "create",
   "createDelegate",
   "discardDrafts",

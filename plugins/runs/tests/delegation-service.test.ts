@@ -6,6 +6,7 @@ import type {
   SessionId,
   ToolContext,
   ModelProfile,
+  DelegationBackgroundTask,
 } from "@yomni/contracts";
 import { REASONING_EFFORTS } from "@yomni/model-catalog";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
@@ -256,7 +257,7 @@ describe("host delegation", () => {
         selection,
         h.context,
         undefined,
-        primary,
+        primary ? "primary" : undefined,
       );
     expect((await resolve(definition, true)).limits).toEqual({});
     expect((await resolve(definition, false)).limits).toEqual({});
@@ -276,6 +277,71 @@ describe("host delegation", () => {
         "Invalid subagent",
       );
   });
+
+  it("freezes a member's tool policy and checks its model when delegated", async () => {
+    const h = await harness();
+    const unavailable = { ...selection, profileId: "removed" };
+    const member = {
+      ...definition,
+      selection: unavailable,
+      tools: "inherit" as const,
+      limits: { maxSteps: 12 },
+    };
+    const binding = await h.service.resolveExecution(
+      member,
+      selection,
+      h.context,
+      undefined,
+      "member",
+    );
+    expect(binding).toMatchObject({
+      selection: unavailable,
+      toolIds: ["read", "write"],
+      limits: member.limits,
+    });
+    await expect(
+      h.service.resolveExecution(
+        { ...member, selection: { ...unavailable, profileId: "" } },
+        selection,
+        h.context,
+        undefined,
+        "member",
+      ),
+    ).rejects.toThrow("Invalid subagent model selection");
+    expect(h.models.resolve).not.toHaveBeenCalled();
+
+    h.models.resolve.mockRejectedValueOnce(new Error("Unavailable model"));
+    await expect(h.api.spawn(h.context, member, "task")).rejects.toThrow(
+      "Unavailable model",
+    );
+    expect(h.models.resolve).toHaveBeenCalledWith(unavailable.profileId);
+    expect(h.start).not.toHaveBeenCalled();
+
+    const healthy = { ...selection, profileId: "healthy", model: "other" };
+    const child = await h.api.spawn(
+      { ...h.context, toolCallId: "healthy-spawn" },
+      { ...member, selection: healthy },
+      "another task",
+    );
+    expect(h.models.resolve).toHaveBeenLastCalledWith(healthy.profileId);
+    expect(h.start.mock.calls[0]?.[0]).toMatchObject({
+      sessionId: child.id,
+      selection: healthy,
+    });
+    expect(h.runs.get(h.runId)?.controller.signal.aborted).toBe(false);
+
+    h.models.resolve.mockRejectedValueOnce(new Error("Unavailable model"));
+    await expect(
+      h.service.resolveExecution(
+        member,
+        selection,
+        h.context,
+        undefined,
+        "primary",
+      ),
+    ).rejects.toThrow("Unavailable model");
+  });
+
   it("enforces frozen team membership and keeps primary interactions separate from child authority", async () => {
     const h = await harness();
     const execution = await h.service.resolveExecution(
@@ -283,7 +349,7 @@ describe("host delegation", () => {
       selection,
       h.context,
       undefined,
-      true,
+      "primary",
     );
     expect(execution.toolIds).toEqual(["read", "write", "spawn", "ask"]);
     const members = [
@@ -738,6 +804,48 @@ describe("host delegation", () => {
     );
     controller.abort();
     await expect(join).rejects.toBeDefined();
+  });
+  it("reports a detached task separately and publishes one update per settled task", async () => {
+    const h = await harness();
+    const child = await h.api.spawn(h.context, definition, "work with a detached task");
+    let tasks: readonly DelegationBackgroundTask[] = [
+      { id: "live", status: "running" },
+      { id: "lost", status: "cancelling" },
+      { id: "finished-before-report", status: "succeeded" },
+    ];
+    h.service.backgroundTasks = async (session) => {
+      expect(session.id).toBe(child.id);
+      expect(session.projectId).toBe("project");
+      expect(session.run?.runId).toBe(child.runId);
+      return tasks;
+    };
+    await h.conversations.finishRun(child.id, "project", child.runId!, "completed", {
+      id: "child-answer",
+      role: "assistant",
+      content: "The child completed its own work.",
+      createdAt: "2026-11-01T00:00:00.000Z",
+    });
+    h.runs.deactivate(child.runId!);
+    h.service.settled(child.id);
+    const reports = () => h.service.takeReports(h.parent.id, h.runId, false, h.controller.signal);
+    const [initial] = await reports();
+    expect(initial?.delegationReport).toMatchObject({
+      status: "completed",
+      backgroundTasks: [
+        { id: "live", status: "running" },
+        { id: "lost", status: "cancelling" },
+      ],
+    });
+    expect(initial?.content).toContain("live=running");
+    await h.conversations.appendMessage(h.parent.id, initial!, "project");
+    tasks = [{ id: "live", status: "failed" }];
+    const settled = await reports();
+    expect(settled.map((message) => message.delegationReport?.backgroundTasks?.[0]))
+      .toEqual([{ id: "live", status: "failed" }, { id: "lost", status: "unknown" }]);
+    expect(settled.every((message) => message.delegationReport?.taskUpdate))
+      .toBe(true);
+    for (const item of settled) await h.conversations.appendMessage(h.parent.id, item, "project");
+    expect(await reports()).toEqual([]);
   });
   it("persists an isolated child and snapshots read-only tools; repeated calls are idempotent", async () => {
     const h = await harness();

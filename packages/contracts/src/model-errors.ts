@@ -1,5 +1,8 @@
 import type { TokenUsage } from "./session";
 
+export const MODEL_NO_VISIBLE_RESPONSE =
+  "The model finished without returning a visible reply. Send a message in this conversation to continue, or switch models and try again.";
+
 export class ModelLimitError extends Error {
   readonly protocol = "yomni.model-error.v1";
   static [Symbol.hasInstance](value: unknown): boolean {
@@ -49,10 +52,10 @@ export const MODEL_CONNECTION_ERRORS = [
   "MODEL_CONNECTION_AUTH",
   "MODEL_CONNECTION_BALANCE",
   "MODEL_CONNECTION_MODEL",
+  "MODEL_CONNECTION_RETIRED",
   "MODEL_CONNECTION_RATE_LIMIT",
   "MODEL_CONNECTION_REQUEST",
   "MODEL_CONNECTION_UNAVAILABLE",
-  "MODEL_CONNECTION_RETIRED",
   "SSH_CLI_WORKSPACE_UNAVAILABLE",
   "SSH_CLI_UNSUPPORTED",
   "SSH_CODEX_NOT_FOUND",
@@ -63,13 +66,13 @@ export const MODEL_CONNECTION_ERRORS = [
 
 export type ModelConnectionError = (typeof MODEL_CONNECTION_ERRORS)[number];
 
-export function modelConnectionError(status?: number): ModelConnectionError {
-  if (status === 401 || status === 403) return "MODEL_CONNECTION_AUTH";
-  if (status === 402) return "MODEL_CONNECTION_BALANCE";
 export function reportedModelConnectionError(message?: string): ModelConnectionError | undefined {
   return MODEL_CONNECTION_ERRORS.find((code) => message === code || message?.endsWith(`: ${code}`));
 }
 
+export function modelConnectionError(status?: number): ModelConnectionError {
+  if (status === 401 || status === 403) return "MODEL_CONNECTION_AUTH";
+  if (status === 402) return "MODEL_CONNECTION_BALANCE";
   if (status === 404) return "MODEL_CONNECTION_MODEL";
   if (status === 429) return "MODEL_CONNECTION_RATE_LIMIT";
   if (status !== undefined && status >= 400 && status < 500 && status !== 408)

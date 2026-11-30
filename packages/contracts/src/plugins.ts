@@ -287,6 +287,12 @@ export interface ToolContribution {
   ): Promise<{
     input: unknown;
     preview: unknown;
+    /** Stable pre-effect proposal fingerprint for an approval that may survive restart. */
+    restartSafeApproval?: string;
+    /** A content digest that requires an explicit approval for this version. */
+    approvalVersion?: string;
+    /** Revocation of a prepared version while the user is deciding. */
+    approvalSignal?: AbortSignal;
     /** Trusted execution budget; kernel bounds this to 30 minutes plus cleanup. */
     executionTimeoutMs?: number;
     dispose?(): void;

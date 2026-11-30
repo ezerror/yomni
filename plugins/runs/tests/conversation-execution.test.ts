@@ -159,7 +159,10 @@ describe("conversation execution policy snapshots", () => {
     expect(binding?.members[0]?.icon).toBe("code");
     member.prompt = "changed";
     expect(binding?.members[0]?.prompt).toBe("read");
-    expect(resolveExecution.mock.calls[0]?.[4]).toBe(true);
+    expect(resolveExecution.mock.calls.map((call) => call[4])).toEqual([
+      "primary",
+      "member",
+    ]);
     expect(
       await prepareConversationExecution(
         input,

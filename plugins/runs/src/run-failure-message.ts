@@ -1,3 +1,11 @@
+import { MODEL_NO_VISIBLE_RESPONSE } from "@yomni/contracts";
+
+export class NoVisibleModelResponseError extends Error {
+  constructor() {
+    super(MODEL_NO_VISIBLE_RESPONSE);
+  }
+}
+
 /** Expected lifetime limits need recovery guidance, not internal error codes. */
 export function runFailureMessage(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);

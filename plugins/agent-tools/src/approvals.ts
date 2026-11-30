@@ -16,6 +16,8 @@ interface Pending {
   request: ToolApprovalRequest & { scopeKey: string };
   context: ToolContext;
   key: string | undefined;
+  approvalVersion?: string;
+  decide?(allow: boolean): Promise<void>;
   finish(allow: boolean, error?: Error): void;
 }
 /** Approval state and remembered decisions belong to the tool owner, never to the UI. */
@@ -41,7 +43,7 @@ export class ToolApprovals {
           request: {
             id: item.request.id,
             runId: item.context.runId,
-            detail: JSON.stringify(item.request.call.input, null, 2)?.slice(
+            detail: JSON.stringify(item.approvalVersion ? item.request.call.approvalPreview : item.request.call.input, null, 2)?.slice(
               0,
               32000,
             ),
@@ -100,6 +102,7 @@ export class ToolApprovals {
     scopeKey = this.scope(context),
     consumer = this.consumer(),
     registry = this.registry(),
+    approvalVersion?: string,
   ) {
     const tool = registry?.get(call.name);
     if (!tool) return undefined;
@@ -113,21 +116,23 @@ export class ToolApprovals {
       createHash("sha256")
         .update(JSON.stringify(tool.contribution.definition))
         .digest("hex"),
+      ...(approvalVersion ? ["content-version", approvalVersion] : []),
     ]);
   }
   async mode(mode: AgentToolsApprovalSnapshot["mode"]) {
     await this.preferences.setMode(mode);
     for (const item of this.pending.values())
       if (
-        mode === "full" ||
-        (mode === "smart" &&
-          ((!item.external && this.lowRisk(item.request.call, item.registry)) ||
-            (!!item.key && this.preferences.has(item.key))))
+        !item.approvalVersion && !item.decide &&
+        (mode === "full" ||
+          (mode === "smart" &&
+            ((!item.external && this.lowRisk(item.request.call, item.registry)) ||
+              (!!item.key && this.preferences.has(item.key)))))
       )
         item.finish(true);
     this.changed();
   }
-  request(
+  async request(
     call: ToolCall,
     context: ToolContext,
     options: {
@@ -135,18 +140,36 @@ export class ToolApprovals {
       external?: boolean;
       scopeKey?: string;
       consumer?: string;
+      approvalVersion?: string;
+      reopening?: boolean;
+      park?: () => Promise<{
+        id: string;
+        decide(allow: boolean): Promise<void>;
+      } | undefined>;
     } = {},
   ): Promise<boolean> {
     if (context.signal.aborted) return Promise.resolve(false);
-    const key = options.external ? undefined : this.key(call, context);
-    if (
-      this.preferences.mode === "full" ||
-      (this.preferences.mode === "smart" &&
-        ((!options.external && this.lowRisk(call)) ||
-          (!!key && this.preferences.has(key))))
-    )
-      return Promise.resolve(true);
-    const id = randomUUID();
+    const version = options.approvalVersion;
+    if (version !== undefined && !/^[a-f0-9]{64}$/.test(version))
+      throw new Error("The tool did not publish a valid approval version");
+    const key = options.external
+      ? undefined
+      : this.key(call, context, undefined, undefined, undefined, version);
+    const remembered = Boolean(key && this.preferences.has(key));
+    const automatic = version !== undefined
+      ? remembered
+      : this.preferences.mode === "full" ||
+        (this.preferences.mode === "smart" &&
+          ((!options.external && this.lowRisk(call)) || remembered));
+    if (!options.reopening && automatic) return true;
+    const parked = options.park ? await options.park() : undefined;
+    context.signal.throwIfAborted();
+    if (options.reopening && !parked)
+      throw new Error(
+        "The pending action changed. Check the current state before continuing.",
+      );
+    const id = parked?.id ?? randomUUID();
+    if (this.pending.has(id)) throw new Error("Approval is already pending");
     const registry = this.registry();
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -175,7 +198,9 @@ export class ToolApprovals {
         consumer: this.consumer(),
         registry,
         context,
-        key,
+        key: options.reopening ? undefined : key,
+        ...(parked ? { decide: parked.decide } : {}),
+        ...(version === undefined ? {} : { approvalVersion: version }),
         finish,
         request: {
           id,
@@ -187,7 +212,10 @@ export class ToolApprovals {
           sessionId: context.sessionId as SessionId,
           runId: context.runId as RunId,
           scopeKey: options.scopeKey ?? this.scope(context),
-          ...(key
+          ...(version === undefined || options.reopening
+            ? {}
+            : { rememberVersion: true as const }),
+          ...(key && !options.reopening
             ? {
                 rememberScope: context.projectId
                   ? ("project" as const)
@@ -206,12 +234,13 @@ export class ToolApprovals {
     if (!item) throw new Error("Approval request is no longer pending");
     if (remember && !allow)
       throw new Error("Only an allowed decision can be remembered");
+    if (remember && !item.key) throw new Error("This tool cannot be remembered");
+    if (item.decide) await item.decide(allow);
     if (remember) {
-      if (!item.key) throw new Error("This tool cannot be remembered");
       await this.preferences.remember(
         {
           id: randomUUID(),
-          key: item.key,
+          key: item.key!,
           scopeKey: item.request.scopeKey,
           name: item.request.call.name,
           title: item.request.title,
@@ -227,6 +256,7 @@ export class ToolApprovals {
             item.request.scopeKey,
             item.consumer,
             item.registry,
+            item.approvalVersion,
           ) === item.key,
       );
     }

@@ -8,6 +8,7 @@ import {
   AgentToolsClient,
   type RemoteToolExecutor,
 } from "@yomni/plugin-sdk/agent-tools";
+import type { PersistedToolWait } from "@yomni/contracts/run-state";
 
 /** Private per-run tool projections. All execution and provider ownership are validated by the tools owner. */
 export class RunToolExecutors implements AgentToolExecutor {
@@ -45,7 +46,7 @@ export class RunToolExecutors implements AgentToolExecutor {
       .filter((tool) => tool.enabled)
       .map((tool) => tool.definition);
   }
-  async open(context: ToolContext): Promise<void> {
+  async open(context: ToolContext, resumeToolWait?: PersistedToolWait): Promise<void> {
     const key = this.key(context);
     if (this.entries.has(key)) {
       await this.entries.get(key)!.promise;
@@ -55,6 +56,7 @@ export class RunToolExecutors implements AgentToolExecutor {
     const options = {
       lifetime: AbortSignal.any([context.signal, this.lifetime]),
       ...(inherited ? { restrictions: structuredClone(inherited) } : {}),
+      ...(resumeToolWait ? { resumeToolWait } : {}),
     };
     const promise = this.client().openExecutor(context, options);
     const entry = { context, promise };

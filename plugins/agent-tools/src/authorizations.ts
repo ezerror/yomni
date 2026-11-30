@@ -87,6 +87,7 @@ export class ToolAuthorizations {
             "context",
             "input",
             "preparedId",
+            "approvalVersion",
           ].includes(key),
       )
     )

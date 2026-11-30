@@ -12,6 +12,7 @@ import type {
   ToolContribution,
   ToolDefinition,
   SessionId,
+  Project,
 } from "@yomni/contracts";
 import {
   SKILL_CATALOG_CONTRACT,
@@ -31,13 +32,14 @@ import { skillMarket } from "./market";
 
 const text = z.string().min(1).max(500);
 const discovery = z
-  .object({ workspaceResource: z.string().uuid().optional() })
+  .object({ workspaceResource: z.string().uuid().optional(), sshWorkspaceOnly: z.boolean().optional() })
   .strict();
 const discoveryData = (input: unknown) => {
   const value = discovery.parse(input);
-  return value.workspaceResource
-    ? { workspaceResource: value.workspaceResource }
-    : {};
+  return {
+    ...(value.workspaceResource ? { workspaceResource: value.workspaceResource } : {}),
+    ...(value.sshWorkspaceOnly ? { sshWorkspaceOnly: true } : {}),
+  };
 };
 const target = discovery
   .extend({
@@ -156,46 +158,78 @@ export const activate: PluginModule["activate"] = async (host) => {
         }),
       ),
   });
-  async function contextDiscovery(context: {
+  async function activeWorkspace(context: {
     projectId?: string;
     sessionId?: string;
     signal: AbortSignal;
   }) {
-    const query = host.services?.workflowQuery;
-    if (!context.sessionId || !query) return {};
-    const conversation = await conversationWorkflowClient(
-      { query },
-      callScope(context),
-    ).get(context.sessionId as SessionId);
-    if (!conversation || conversation.projectId !== context.projectId)
-      return {};
-    return conversation.workspaceBinding
-      ? { workspaceResource: conversation.workspaceBinding.resourceId }
-      : {};
+    const services = host.services;
+    const scope = callScope(context);
+    let authoritative: string | undefined;
+    try {
+      if (context.sessionId && services?.workflowQuery) {
+        const conversation = await conversationWorkflowClient(
+          { query: services.workflowQuery }, scope,
+        ).get(context.sessionId as SessionId);
+        if (conversation && conversation.projectId !== context.projectId) return undefined;
+        authoritative = conversation?.workspaceBinding?.resourceId;
+      }
+      if (!authoritative && context.projectId && services?.projects) {
+        const project = await services.projects.call("get", { id: context.projectId }, scope) as Project | undefined;
+        if (project?.id === context.projectId && project.source === "ssh") authoritative = project.resourceId;
+      }
+    } catch {
+      context.signal.throwIfAborted();
+      return undefined;
+    }
+    return authoritative;
+  }
+  async function contextDiscovery(context: Parameters<typeof activeWorkspace>[0], requested: ReturnType<typeof discoveryData> = {}) {
+    const currentWorkspace = () => activeWorkspace(context);
+    const authoritative = await currentWorkspace();
+    return authoritative && (!requested.workspaceResource || requested.workspaceResource === authoritative)
+      ? { ...requested, workspaceResource: authoritative, activeWorkspace: currentWorkspace }
+      : requested;
   }
   const tools: ToolContribution[] = (
     manifest.tools as readonly ToolDefinition[]
   ).map((definition) => ({
     definition,
     ...(definition.id === SKILL_EXECUTE_TOOL
-      ? { resultFormat: "text" as const }
+      ? {
+          resultFormat: "text" as const,
+          prepare: async (raw: unknown, context: ToolContext) => {
+            const input = raw as { skill?: string; source?: string; uri?: string };
+            const scope = callScope(context);
+            const { skill, ...lifetime } = await owner.prepareLoad(input, await contextDiscovery(context), scope);
+            return {
+              input: { skill: skill.id, approvedVersion: skill.contentVersion },
+              preview: skill.remoteSource ? {
+                kind: "content-version",
+                name: skill.name, description: skill.description,
+                source: skill.remoteSource.name, uri: skill.remoteSource.uri,
+              } : undefined,
+              ...(skill.contentVersion ? { approvalVersion: skill.contentVersion } : {}),
+              ...lifetime,
+            };
+          },
+        }
       : {}),
     execute: async (raw, context: ToolContext) => {
-      const input = raw as { skill: string; path?: string; offset?: number },
+      const input = raw as { skill: string; path?: string; offset?: number; approvedVersion?: string },
         discovered = await contextDiscovery(context),
         scope = callScope(context);
       return definition.id === SKILL_EXECUTE_TOOL
         ? owner.execute(input.skill, discovered, scope, {
             runId: context.runId,
-          })
-        : owner.resource(
+          }, input.approvedVersion)
+        : owner.runResource(
             input.skill,
             input.path!,
             input.offset ?? 0,
-            undefined,
             discovered,
             scope,
-            { runId: context.runId },
+            context.runId,
           );
     },
   }));
@@ -228,15 +262,21 @@ export const activate: PluginModule["activate"] = async (host) => {
             20000,
           ),
           list: method(["yomni.skills.read"], async (input, context) =>
-            owner.list(discoveryData(input), callScope(context)),
+            owner.list(await contextDiscovery(context, discoveryData(input)), callScope(context)),
           ),
+          previewInstructions: method(["yomni.skills.read"], async (input, context) => {
+            const { id, revision } = z.object({
+              id: z.string().min(1).max(500), revision: z.string().regex(/^[a-f0-9]{64}$/),
+            }).strict().parse(input);
+            return owner.read(id, revision, await contextDiscovery(context), callScope(context));
+          }),
           refresh: method(
             ["yomni.skills.read"],
             async (input, context) => {
               const { marketMetadata, ...options } = discovery
                 .extend({ marketMetadata: z.boolean().optional() })
                 .parse(input);
-              const discovered = discoveryData(options);
+              const discovered = await contextDiscovery(context, discoveryData(options));
               if (marketMetadata) {
                 assertServiceCallPermissions(context, [
                   "yomni.network.fetch",
@@ -262,9 +302,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             return owner.read(
               value.id,
               value.revision,
-              value.workspaceResource
-                ? { workspaceResource: value.workspaceResource }
-                : {},
+              await contextDiscovery(context, discoveryData({ workspaceResource: value.workspaceResource, sshWorkspaceOnly: value.sshWorkspaceOnly })),
               callScope(context),
               value.execution,
             );
@@ -274,9 +312,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             return owner.resources(
               value.id,
               value.revision,
-              value.workspaceResource
-                ? { workspaceResource: value.workspaceResource }
-                : {},
+              await contextDiscovery(context, discoveryData({ workspaceResource: value.workspaceResource, sshWorkspaceOnly: value.sshWorkspaceOnly })),
               callScope(context),
               value.execution,
             );
@@ -294,9 +330,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               value.path,
               value.offset,
               value.revision,
-              value.workspaceResource
-                ? { workspaceResource: value.workspaceResource }
-                : {},
+              await contextDiscovery(context, discoveryData({ workspaceResource: value.workspaceResource, sshWorkspaceOnly: value.sshWorkspaceOnly })),
               callScope(context),
               value.execution,
             );

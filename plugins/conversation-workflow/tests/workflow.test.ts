@@ -21,6 +21,7 @@ import {
   RUN_STATE_WRITE,
   RUN_JOURNAL_QUERY,
   RUN_JOURNAL_WRITE,
+  RUN_TOOL_WAIT,
 } from "@yomni/contracts/run-state";
 import {
   conversationWorkflowClient,
@@ -32,8 +33,10 @@ import {
 } from "@yomni/plugin-sdk/conversation-records";
 import {
   runStateClient,
+  RunToolWaitClient,
   type RunStateClient,
 } from "@yomni/plugin-sdk/run-state";
+import { SessionEventJournal } from "@yomni/plugin-sdk/session-event-journal";
 import { activate as recordsActivate } from "../../conversations/src/index";
 import recordsManifest from "../../conversations/yomni-manifest.json";
 import { activate as runsActivate } from "../../run-state/src/index";
@@ -66,7 +69,8 @@ async function harness(
   runtimes.push(runtime);
   let workflow!: ConversationWorkflowClient,
     records!: ConversationRecordsClient,
-    runs!: RunStateClient;
+    runs!: RunStateClient,
+    waits!: RunToolWaitClient;
   for (const source of [
     {
       id: "yomni.conversations",
@@ -101,6 +105,7 @@ async function harness(
         "yomni.conversations.write",
         "yomni.run-state.read",
         "yomni.run-state.write",
+        "yomni.run-state.tool-wait",
       ],
       declarations: {},
       consumes: {
@@ -112,6 +117,7 @@ async function harness(
         recordsWrite: { ...CONVERSATION_RECORDS_WRITE, autoBind: true },
         runQuery: { ...RUN_STATE_QUERY, autoBind: true },
         runWrite: { ...RUN_STATE_WRITE, autoBind: true },
+        wait: { ...RUN_TOOL_WAIT, autoBind: true },
         journalQuery: { ...RUN_JOURNAL_QUERY, autoBind: true },
         journalWrite: { ...RUN_JOURNAL_WRITE, autoBind: true },
       },
@@ -119,6 +125,7 @@ async function harness(
     load: async () => ({
       activate: async (host) => {
         const handles = host.services!;
+        waits = new RunToolWaitClient(handles.wait!);
         workflow = conversationWorkflowClient({
           query: handles.query!,
           write: handles.write!,
@@ -159,7 +166,7 @@ async function harness(
       { id: "example.workflow-consumer", state: "active", error: undefined },
     ]),
   );
-  return { root, runtime, workflow, records, runs };
+  return { root, runtime, workflow, records, runs, waits };
 }
 const message = (
   id: string,
@@ -180,6 +187,47 @@ afterEach(async () => {
   );
   for (const root of roots.splice(0))
     await rm(root, { recursive: true, force: true });
+});
+
+it("preserves an armed tool wait but interrupts an approval once its execution outcome may be unknown", async () => {
+  const root = await directory();
+  const initial = await harness(root);
+  const draft = await initial.workflow.create(undefined);
+  const execution = {
+    ...run(),
+    startMessageId: "start",
+    recoverableInvocation: {
+      selection: { profileId: "managed", model: "fixture", reasoningEffort: "none" as const },
+      workspacePath: "D:/workspace",
+    },
+  };
+  const call = { id: "create", name: "filesystem_create", input: { path: "fixture.txt" } };
+  await initial.workflow.beginRun(draft.id, undefined, message("start"), execution);
+  await initial.workflow.saveToolExecution(draft.id, execution.runId, {
+    type: "prepared", assistant: { ...message("round", "assistant", ""), toolCalls: [call] },
+  });
+  await initial.workflow.saveToolExecution(draft.id, execution.runId, { type: "dispatched", callId: call.id });
+  const wait = {
+    kind: "approval" as const, sessionId: draft.id, runId: execution.runId,
+    callId: call.id, tool: call.name, toolOwner: "example.filesystem",
+    fingerprint: "a".repeat(64), workspacePath: "D:/workspace",
+  };
+  await expect(initial.waits.park(wait, { sessionId: draft.id })).resolves.toMatchObject(wait);
+  await initial.runtime.close();
+
+  const reopened = await harness(root);
+  expect((await reopened.workflow.get(draft.id))?.run?.status).toBe("running");
+  expect((await reopened.workflow.get(draft.id))?.messages.map((entry) => entry.id)).toEqual(["start"]);
+  await expect(reopened.waits.decide(wait, { type: "allow" }, { sessionId: draft.id })).resolves.toBe(true);
+  await reopened.runtime.close();
+
+  const interrupted = await harness(root);
+  expect((await interrupted.workflow.get(draft.id))?.run?.status).toBe("interrupted");
+  expect((await interrupted.runs.get(draft.id))?.data.toolWait).toBeUndefined();
+  await interrupted.workflow.recoverToolExecution(draft.id, undefined);
+  const recovered = (await interrupted.workflow.get(draft.id))?.messages.at(-1);
+  expect(recovered).toMatchObject({ role: "tool", toolCallId: call.id });
+  expect(JSON.parse(recovered!.content)).toMatchObject({ error: { code: "EXECUTION_UNKNOWN" } });
 });
 
 it("constructs its real workflow owner during activation and persists standalone content only at the first durable message", async () => {
@@ -212,6 +260,35 @@ it("constructs its real workflow owner during activation and persists standalone
   expect(branch.messages[0]?.id).not.toBe("first");
   stop();
 });
+
+it("keeps history but does not copy the old queue model into a regenerated turn", async () => {
+  const { workflow } = await harness();
+  const source = await workflow.create(undefined);
+  const queued = {
+    ...message("old-input"),
+    queueTiming: "after-turn" as const,
+    queueSelection: {
+      profileId: "old-profile",
+      model: "old-model",
+      reasoningEffort: "none" as const,
+    },
+  };
+  await workflow.appendMessage(source.id, message("first"));
+  await workflow.appendMessage(source.id, queued);
+  const regenerated = await workflow.fork(
+    source.id,
+    undefined,
+    queued.id,
+    "Regenerated input",
+  );
+  expect(regenerated.messages).toHaveLength(1);
+  expect(regenerated.pendingInputs).toHaveLength(1);
+  expect(regenerated.pendingInputs?.[0]).toMatchObject({ content: "Regenerated input" });
+  expect(regenerated.pendingInputs?.[0]?.queueSelection).toBeUndefined();
+  expect(regenerated.pendingInputs?.[0]?.queueTiming).toBeUndefined();
+  expect((await workflow.get(source.id))?.messages.at(-1)).toMatchObject(queued);
+});
+
 
 it("starts a project-free run, owns queue closure in run-state and commits terminal messages through the coordinator", async () => {
   const client = await harness();
@@ -437,6 +514,101 @@ it("archives a persisted streaming draft as interrupted on the next real owner a
   );
 });
 
+it.each(["running", "interrupted"] as const)("restores a %s model draft from committed deltas beyond the last saved step", async (status) => {
+  const client = await harness();
+  const draft = await client.workflow.create(undefined);
+  const executing = { ...run(), startMessageId: "input" };
+  await client.workflow.beginRun(draft.id, undefined, message("input"), executing);
+  const journal = new SessionEventJournal(client.runs.journal);
+  const delta = (type: "model.text.delta" | "model.thinking.delta", text: string, runId = executing.runId) =>
+    journal.append({
+      sessionId: draft.id,
+      runId,
+      type,
+      source: "model",
+      payload: { sessionId: draft.id, runId, type, delta: text },
+    });
+  await delta("model.text.delta", "Do not recover another run's output", run().runId);
+  await delta("model.text.delta", "Saved step");
+  const saved = message("step", "assistant", "Saved step");
+  await client.workflow.appendToolTurn(draft.id, [saved]);
+  await journal.append({
+    sessionId: draft.id,
+    runId: executing.runId,
+    type: "run.step.saved",
+    source: "kernel",
+    payload: {
+      sessionId: draft.id,
+      runId: executing.runId,
+      type: "run.step.saved",
+      messages: [saved],
+    },
+  });
+  await delta("model.text.delta", "Partial");
+  await client.workflow.updateRunDraft(draft.id, executing.runId, { content: "Partial" });
+  await delta("model.thinking.delta", "Reasoning in the journal");
+  await delta("model.text.delta", " reply");
+  if (status === "interrupted")
+    await client.workflow.updateRun(draft.id, executing.runId, { status, updatedAt: new Date().toISOString() });
+  await client.runtime.close();
+
+  const reopened = await harness(client.root);
+  expect(await reopened.workflow.get(draft.id)).toMatchObject({
+    run: { status: "interrupted", content: "Partial reply" },
+    messages: [
+      { id: "input" },
+      { id: "step" },
+      {
+        id: `interrupted-${executing.runId}`,
+        sourceRunId: executing.runId,
+        role: "assistant",
+        outcome: "failed",
+        content: "Partial reply",
+        thinking: "Reasoning in the journal",
+      },
+    ],
+  });
+  await reopened.runtime.close();
+  const reloaded = await harness(client.root);
+  expect((await reloaded.workflow.get(draft.id))?.messages).toHaveLength(3);
+});
+
+it("does not duplicate history committed before a missing saved-step event", async () => {
+  const client = await harness();
+  const draft = await client.workflow.create(undefined);
+  const executing = { ...run(), startMessageId: "input" };
+  await client.workflow.beginRun(draft.id, undefined, message("input"), executing);
+  await new SessionEventJournal(client.runs.journal).append({
+    sessionId: draft.id,
+    runId: executing.runId,
+    type: "model.text.delta",
+    source: "model",
+    payload: {
+      type: "model.text.delta",
+      sessionId: draft.id,
+      runId: executing.runId,
+      delta: "Prepare a tool",
+    },
+  });
+  const saved = {
+    ...message("prepared-tool", "assistant", "Prepare a tool"),
+    toolCalls: [{ id: "call", name: "read", input: {} }],
+  };
+  const result = {
+    ...message("tool-result", "tool", "Result"),
+    toolCallId: "call",
+  };
+  await client.workflow.appendToolTurn(draft.id, [saved, result]);
+  await client.runtime.close();
+
+  const reopened = await harness(client.root);
+  const restored = await reopened.workflow.get(draft.id);
+  expect(restored?.run?.status).toBe("interrupted");
+  expect(restored?.messages.map((item) => item.id)).toEqual([
+    "input", "prepared-tool", "tool-result",
+  ]);
+});
+
 it("uses the history guard in the actual finish path and preserves later user preferences", async () => {
   const client = await harness();
   const draft = await client.workflow.create(undefined);
@@ -494,6 +666,92 @@ it("uses the history guard in the actual finish path and preserves later user pr
   ).rejects.toThrow();
   expect((await client.records.get({ id: second.id }))?.messages).toEqual([]);
   expect((await client.runs.get(second.id))?.data.run?.status).toBe("running");
+});
+
+it("finishes a stopped run with each completed delegation report and its interrupted tool checkpoint", async () => {
+  const client = await harness();
+  const draft = await client.workflow.create(undefined);
+  const executing = run();
+  const report = (childId: string): ChatMessage => ({
+    ...message(`delegate-report:${childId}:child-run`),
+    delegationReport: {
+      name: "Worker",
+      status: "completed",
+      report: "Completed worker result",
+      sessionId: childId as typeof draft.id,
+      runId: "child-run" as RunId,
+      parentRunId: executing.runId,
+    },
+  });
+  const delivered = report("delivered-child");
+  const pending = report("pending-child");
+  await client.workflow.beginRun(
+    draft.id,
+    undefined,
+    message("input"),
+    executing,
+  );
+  await client.workflow.appendToolTurn(draft.id, [delivered]);
+  await client.workflow.saveToolExecution(draft.id, executing.runId, {
+    type: "prepared",
+    assistant: {
+      ...message("tool-round", "assistant", ""),
+      toolCalls: [{ id: "pending-call", name: "some-tool", input: {} }],
+    },
+  });
+  await client.workflow.saveToolExecution(draft.id, executing.runId, {
+    type: "dispatched",
+    callId: "pending-call",
+  });
+  const last = message("cancelled-assistant", "assistant", "Partial answer");
+  await expect(
+    client.workflow.finishRun(
+      draft.id,
+      undefined,
+      executing.runId,
+      "completed",
+      last,
+      undefined,
+      undefined,
+      [pending],
+    ),
+  ).rejects.toThrow("Invalid delegation report for stopped run");
+  const stop = () =>
+    client.workflow.finishRun(
+      draft.id,
+      undefined,
+      executing.runId,
+      "cancelled",
+      last,
+      undefined,
+      undefined,
+      [delivered, pending, pending],
+    );
+  await stop();
+  await stop(); // An uncertain acknowledgement must not replay the report.
+  await client.runtime.close();
+
+  const reopened = await harness(client.root);
+  const state = (await reopened.workflow.get(draft.id))!;
+  expect(state.run).toMatchObject({
+    status: "cancelled",
+    content: "Partial answer",
+  });
+  expect(state.toolExecution).toBeUndefined();
+  expect(state.messages.map((item) => item.id)).toEqual([
+    "input",
+    delivered.id,
+    "tool-round",
+    expect.any(String),
+    pending.id,
+    last.id,
+  ]);
+  expect(state.messages[3]).toMatchObject({
+    role: "tool",
+    toolCallId: "pending-call",
+    content: expect.stringContaining("EXECUTION_UNKNOWN"),
+  });
+  expect(state.messages[4]?.delegationReport).toEqual(pending.delegationReport);
 });
 
 it("retains attachment refs and gives an actionable result when the optional content provider is absent", async () => {
@@ -704,6 +962,60 @@ it("keeps a failed first message from becoming an empty durable workflow record"
   const record = await reopened.records.get({ id: draft.id });
   expect(record).toMatchObject({ cursor: 1, messages: [{ id: "retry" }] });
 });
+
+it("retains the original user link after edit, resend and reopening the conversation", async () => {
+  const first = await harness();
+  const draft = await first.workflow.create(undefined);
+  const original = run();
+  await first.workflow.beginRun(draft.id, undefined, message("original-user"), original);
+  await first.workflow.finishRun(draft.id, undefined, original.runId, "completed", message("old-reply", "assistant"));
+  const preview = await first.workflow.previewMessageDeletion(draft.id, undefined, "original-user");
+  await first.workflow.deleteMessageTurn(draft.id, undefined, "original-user", preview.revision, {
+    content: "edited content",
+    attachmentIds: [],
+  });
+  await first.runtime.close();
+
+  const second = await harness(first.root);
+  const edited = { ...message("edited-user"), content: "edited content" };
+  const retry = run();
+  await second.workflow.beginRun(draft.id, undefined, edited, retry);
+  await second.workflow.finishRun(draft.id, undefined, retry.runId, "completed", message("new-reply", "assistant"));
+  await second.runtime.close();
+
+  const third = await harness(first.root);
+  const saved = await third.workflow.get(draft.id);
+  expect(saved?.messages.map(({ id }) => id)).toEqual(["edited-user", "new-reply"]);
+  expect(saved?.messages[0]?.previousLinkIds).toEqual(["original-user"]);
+  expect(saved).not.toHaveProperty("pendingMessageLinkReplacement");
+});
+
+it.each(["reasoning", "answer", "tool", "wrong-run"] as const)(
+  "retracts only its cancelled input while preserving %s",
+  async (condition) => {
+    const client = await harness();
+    const draft = await client.workflow.create(undefined);
+    const active = run();
+    await client.workflow.beginRun(draft.id, undefined, message("cancelled-input"), active);
+    await client.workflow.finishRun(draft.id, undefined, active.runId, "cancelled", {
+      ...message("end", "assistant"),
+      content: condition === "answer" ? "visible answer" : "",
+      ...(condition === "tool" ? { toolCalls: [{ id: "tool", name: "read", input: {} }] } : { thinking: "reasoning only" }),
+    });
+    const result = await client.workflow.retractCancelledInput(
+      draft.id, undefined,
+      condition === "wrong-run" ? randomUUID() as RunId : active.runId,
+      "cancelled-input",
+    );
+    expect(result).toBe(condition === "reasoning");
+    const after = await client.workflow.get(draft.id);
+    expect(after?.messages.map(({ id }) => id)).toEqual(
+      condition === "reasoning" ? [] : ["cancelled-input", "end"],
+    );
+    if (result)
+      await expect(client.workflow.retractCancelledInput(draft.id, undefined, active.runId, "cancelled-input")).resolves.toBe(false);
+  },
+);
 
 it("keeps partial and steer reads open, then seals the actual run without losing its queued next turn", async () => {
   const client = await harness();

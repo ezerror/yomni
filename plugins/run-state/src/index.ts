@@ -11,13 +11,22 @@ import {
   RUN_STATE_WRITE,
   RUN_JOURNAL_QUERY,
   RUN_JOURNAL_WRITE,
+  RUN_TOOL_WAIT,
   type RunJournalEvent,
   type RunSessionCommit,
   type PrepareRunCommit,
   type RunSessionData,
+  type ToolWaitDecision,
+  type ToolWaitIntent,
 } from "@yomni/contracts/run-state";
 import manifest from "../yomni-manifest.json";
-import { RunStateStore, acknowledgeSchema } from "./store";
+import {
+  RunStateStore,
+  acknowledgeSchema,
+  toolWaitDecision,
+  toolWaitIdentity,
+  toolWaitIntent,
+} from "./store";
 
 const target = z.object({ sessionId: z.string().uuid() }).strict();
 const claim = target
@@ -78,10 +87,47 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
+      [`${OWNER}.tool-wait`]: {
+        ...RUN_TOOL_WAIT,
+        methods: {
+          park: method(`${OWNER}.tool-wait`, async (input, scope) => {
+            const intent = toolWaitIntent.parse(input) as ToolWaitIntent;
+            if (scope.sessionId !== intent.sessionId)
+              throw new Error("Tool wait requires its original session scope");
+            return store.parkToolWait(
+              intent,
+              scope.caller,
+              scope.projectId,
+              scope.signal,
+            );
+          }),
+          decide: method(`${OWNER}.tool-wait`, async (input, scope) => {
+            const { decision, ...identity } = toolWaitIdentity
+              .extend({
+                decision: toolWaitDecision,
+                fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+              })
+              .strict()
+              .parse(input);
+            if (scope.sessionId !== identity.sessionId)
+              throw new Error("Tool wait requires its original session scope");
+            return store.decideToolWait(
+              identity,
+              scope.caller,
+              scope.projectId,
+              decision as ToolWaitDecision,
+              scope.signal,
+            );
+          }),
+        },
+      },
       [`${OWNER}.query`]: {
         ...RUN_STATE_QUERY,
         methods: {
-          get: read(async (input) => store.get(target.parse(input).sessionId)),
+          get: {
+            ...read(async (input) => store.get(target.parse(input).sessionId)),
+            completion: true,
+          },
           list: read(async (input) => {
             empty.parse(input);
             return store.list();

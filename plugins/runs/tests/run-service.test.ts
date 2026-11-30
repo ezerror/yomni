@@ -14,6 +14,7 @@ import type {
   SessionId,
 } from "@yomni/contracts";
 import {
+  MODEL_NO_VISIBLE_RESPONSE,
   ModelStreamInterruptedError,
   type ModelAdapter,
 } from "@yomni/contracts";
@@ -383,6 +384,7 @@ describe("RunService", () => {
   it("reserves a session before resolving a profile and releases a failed start", async () => {
     const { service, models, events } = await harness({
       async *stream() {
+        yield { type: "text-delta", text: "Done" };
         yield { type: "completed" };
       },
     });
@@ -517,6 +519,81 @@ describe("RunService", () => {
       type: "run.failed",
       message: "provider unavailable",
     });
+  });
+
+  it.each([
+    { thinking: "analysis", text: "" },
+    { thinking: "analysis", text: " \n\t" },
+    { thinking: "", text: "" },
+  ])("does not report an empty completed model response as success: %j", async ({ thinking, text }) => {
+    let requests = 0;
+    const usage = { inputTokens: 17, outputTokens: 8, reasoningTokens: 6 };
+    const { service, events, messages } = await harness({
+      async *stream() {
+        requests++;
+        if (thinking) yield { type: "thinking-delta", text: thinking };
+        if (text) yield { type: "text-delta", text };
+        yield { type: "completed", usage };
+      },
+    });
+    await service.start(input);
+    await waitFor(() => events.some((event) => event.type === "run.failed"));
+    expect(requests).toBe(1);
+    expect(events.some((event) => event.type === "run.completed")).toBe(false);
+    expect(events.at(-1)).toMatchObject({
+      type: "run.failed",
+      message: MODEL_NO_VISIBLE_RESPONSE,
+    });
+    expect((await messages()).at(-1)).toMatchObject({
+      role: "assistant",
+      outcome: "failed",
+      content: text,
+      thinking,
+      metrics: { usageSource: "provider", usage },
+    });
+  });
+
+  it.each([true, false])("finishes a tool-only turn successfully only if its tool succeeded: %s", async (succeeds) => {
+    const registry = new ToolRegistry();
+    const execute = vi.fn(async () => {
+      if (!succeeds) throw new Error("tool unavailable");
+      return { result: "operation finished" };
+    });
+    registry.register("test.owner", {
+      definition: {
+        id: "finish_work",
+        title: "Finish work",
+        description: "Finish work for this turn",
+        inputSchema: { type: "object" },
+        requiredPermissions: [],
+      },
+      execute,
+    });
+    let requests = 0;
+    const { service, events, messages } = await harness(
+      {
+        async *stream() {
+          if (requests++ === 0)
+            yield { type: "tool-call", id: "step", name: "finish_work", input: {} };
+          else
+            yield { type: "thinking-delta", text: "working" };
+          yield { type: "completed" };
+        },
+      },
+      undefined,
+      undefined,
+      undefined,
+      new ToolExecutor(registry, async () => true, new Set()),
+    );
+    await service.start(input);
+    const status = succeeds ? "completed" : "failed";
+    await waitFor(() => events.some((event) => event.type === `run.${status}`));
+    expect(requests).toBe(2);
+    expect(execute).toHaveBeenCalledOnce();
+    expect(await messages()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ role: "tool", toolCallId: "step" }),
+    ]));
+    expect((await messages()).at(-1)).toMatchObject({ outcome: status });
   });
 
   it("projects a terminal failure when disk writes remain unavailable", async () => {

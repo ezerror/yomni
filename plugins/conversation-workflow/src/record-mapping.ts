@@ -42,6 +42,7 @@ export function recordFields(
     delegationSource: value.delegationSource,
     delegateExecution: value.delegateExecution,
     branchedFrom: value.branchedFrom,
+    pendingMessageLinkReplacement: value.pendingMessageLinkReplacement,
   });
   return {
     title: value.title,
@@ -82,6 +83,7 @@ export function composeConversation(
     "delegationSource",
     "delegateExecution",
     "branchedFrom",
+    "pendingMessageLinkReplacement",
   ]);
   const savedBinding = preferences.executorSelection?.binding;
   const executionBinding =

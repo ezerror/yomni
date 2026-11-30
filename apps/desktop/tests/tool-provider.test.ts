@@ -23,6 +23,7 @@ import { inferToolProviderMetadata } from "../../../packages/plugin-build/src/to
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
+import { agentToolsRuntime } from "../../../tools/test-fixtures/agent-tools-runtime";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -312,6 +313,66 @@ describe("standard tool provider adapter", () => {
     ).rejects.toThrow(/authoriz/);
     expect(providerTools[0]!.execute).not.toHaveBeenCalled();
     expect(providerTools[1]!.execute).not.toHaveBeenCalled();
+  });
+  it("records admitted tool-run provenance only for session background tasks", async () => {
+    const tool = definition("start_fixture_task", ["yomni.fs.write"]);
+    const source = "example.background-provider";
+    const f = await agentToolsRuntime({
+      consumerPermissions: ["yomni.fs.write"],
+      sources: [{
+        manifest: {
+          apiVersion: 1, id: source, name: "Background fixture", main: "test.js",
+          version: "1", declarations: {}, permissions: tool.requiredPermissions,
+          tools: [tool], provides: { [source + ".tools"]: TOOL_PROVIDER_CONTRACT },
+          consumes: { toolAuthorizations: {
+            ...TOOL_AUTHORIZATIONS_CONTRACT, optional: true, autoBind: true, bindingMode: "dynamic",
+          } },
+        },
+        load: async () => ({
+          activate: async (host) => toolProviderContributions(host, {
+            tools: [{
+              definition: tool,
+              execute: async (_, context) => {
+                for (const scope of ["session", "project"] as const) {
+                  host.tasks!.start({ context, title: scope, scope, run: async () => {} });
+                }
+                return "started";
+              },
+            }],
+          }),
+        }),
+      }],
+    });
+    cleanups.push(() => f.close());
+    const context = { ...value, signal: new AbortController().signal };
+    const executor = await f.client.openExecutor(context);
+    try {
+      expect(await executor.execute({
+        id: "call", name: tool.id, input: { path: "not written" },
+      }, context)).toContain("started");
+      expect(f.runtime.tasks.list().map(({ title, binding }) => [title, binding.runId]))
+        .toEqual([["session", value.runId], ["project", undefined]]);
+    } finally {
+      await executor.close();
+    }
+  });
+  it("keeps a versioned preparation unavailable to an older tool manager", async () => {
+    const version = "1".repeat(64);
+    const execute = vi.fn(async () => "version approved");
+    const f = fixture({
+      definition: definition(),
+      prepare: async (input) => ({ input, approvalVersion: version, preview: {} }),
+      execute,
+    });
+    const prepared = await f.prepare() as { id: string };
+    const request = { tool: "read", context: value, preparedId: prepared.id };
+    await expect(f.call("execute", request)).rejects.toThrow("version-aware approval");
+    await expect(f.call("execute", { ...request, approvalVersion: "2".repeat(64) }))
+      .rejects.toThrow("version-aware approval");
+    expect(execute).not.toHaveBeenCalled();
+    await expect(f.call("execute", { ...request, approvalVersion: version }))
+      .resolves.toBe("version approved");
+    expect(execute).toHaveBeenCalledOnce();
   });
   it("retains opaque preparations after the short RPC ends, executes private prepared input once, and releases exactly once", async () => {
     const dispose = vi.fn();

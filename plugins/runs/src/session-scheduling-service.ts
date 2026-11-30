@@ -10,6 +10,7 @@ import type { ConversationService } from "./conversation-service";
 import type { RunRegistry } from "./run-registry";
 import type { RunLiveState } from "./run-live-state";
 import { redactHistory } from "./history-redaction";
+import { reportedModelConnectionError } from "@yomni/contracts";
 
 /** Read-only scheduling view of a conversation and its live run scope. */
 export class SessionSchedulingService {
@@ -50,6 +51,10 @@ export class SessionSchedulingService {
     // Without an explicit ID, expose only the conversation's authoritative current run.
     runId ??= conversation.run?.runId;
     if (runId !== conversation.run?.runId) return { busy, outcome: "unknown" };
+    const modelIssue = conversation.run?.status === "failed"
+      ? reportedModelConnectionError(conversation.run.error)
+      : undefined;
+    const failure = modelIssue ? { modelIssue } : {};
     const active = runId ? this.runs.get(runId as RunId) : undefined;
     if (active) {
       if (
@@ -69,7 +74,7 @@ export class SessionSchedulingService {
         status === "failed" ||
         status === "interrupted"
       )
-        return { busy, outcome: status, runId: runId! };
+        return { busy, outcome: status, runId: runId!, ...failure };
       return {
         busy,
         outcome: "running",
@@ -82,6 +87,7 @@ export class SessionSchedulingService {
       return {
         busy,
         runId,
+        ...failure,
         outcome:
           status === "completed" ||
           status === "cancelled" ||

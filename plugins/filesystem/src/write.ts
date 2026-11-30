@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { replaceText } from "./edit-text";
 import { copyText, type CopyInput } from "./copy-text";
 import { FILE_LIMIT, hash, snapshot } from "./file-snapshot";
@@ -280,6 +281,23 @@ export class WorkspaceWriter {
       status: "preview",
       previewId,
       ...result,
+      ...(kind === "create" &&
+      context.workspacePath &&
+      !isRemotePath(root) &&
+      !isRemotePath(target)
+        ? {
+            restartSafeApproval: hash(
+              JSON.stringify([
+                root,
+                target,
+                signature,
+                result.beforeHash,
+                result.afterHash,
+                encoding,
+              ]),
+            ),
+          }
+        : {}),
       expiresInSeconds: 600,
       message: "No files changed. Review the actual output before approval.",
     };

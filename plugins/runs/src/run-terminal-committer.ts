@@ -6,6 +6,7 @@ import type {
 } from "./domain";
 import type { RunCheckpointService } from "./run-checkpoint-service";
 import type { RunEventPublisher } from "./run-event-publisher";
+import { reportedModelConnectionError } from "@yomni/contracts";
 
 interface TerminalIdentity {
   readonly sessionId: SessionId;
@@ -69,14 +70,19 @@ export class RunTerminalCommitter {
       readonly status: "cancelled" | "failed";
       readonly message?: ChatMessage;
       readonly error?: string;
+      readonly loadDelegationReports?: () => Promise<readonly ChatMessage[]>;
     },
   ): Promise<void> {
+    const modelIssue = reportedModelConnectionError(input.error);
     await this.checkpoints.persistTerminal(input.sessionId, {
       ...(input.projectId ? { projectId: input.projectId } : {}),
       runId: input.runId,
       status: input.status,
       ...(input.message ? { message: input.message } : {}),
       ...(input.error ? { error: input.error } : {}),
+      ...(input.loadDelegationReports
+        ? { loadDelegationReports: input.loadDelegationReports }
+        : {}),
     });
     try {
       await this.events.publishCommitted(
@@ -91,6 +97,7 @@ export class RunTerminalCommitter {
               sessionId: input.sessionId,
               runId: input.runId,
               message: input.error ?? "Run failed",
+              ...(modelIssue ? { modelIssue } : {}),
             },
       );
     } finally {

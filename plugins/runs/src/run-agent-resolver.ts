@@ -17,6 +17,7 @@ import {
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "./host-error";
 import { executionModeInstructions } from "./execution-mode";
+import type { PersistedToolWait } from "@yomni/contracts/run-state";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 export type ModelAdapterFactory = (
@@ -37,8 +38,8 @@ export class RunAgentResolver {
     private readonly executor?: ToolExecutor,
   ) {}
 
-  async prepareTools(context: import("./domain").ToolContext): Promise<void> {
-    await this.executor?.open(context);
+  async prepareTools(context: import("./domain").ToolContext, wait?: PersistedToolWait): Promise<void> {
+    await this.executor?.open(context, wait);
   }
   async closeTools(context: import("./domain").ToolContext): Promise<void> {
     await this.executor?.closeRun(context);

@@ -187,7 +187,7 @@ export class RunLiveState {
       case "run.failed":
         next = {
           ...next,
-          status: "failed",
+          status: event.interrupted ? "interrupted" : "failed",
           awaitingInput: [],
           awaitingChildren: false,
           error: event.message,
@@ -201,7 +201,7 @@ export class RunLiveState {
     }
     this.states.set(event.sessionId, next);
     const terminal = [...this.states.values()].filter((item) =>
-      ["completed", "failed", "cancelled"].includes(item.status),
+      ["completed", "failed", "cancelled", "interrupted"].includes(item.status),
     );
     for (const item of terminal.slice(0, Math.max(0, terminal.length - 64)))
       this.states.delete(item.sessionId);

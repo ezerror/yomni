@@ -32,7 +32,8 @@
     "yomni.executors.read",
     "yomni.agent-tools.read",
     "yomni.agent-tools.manage",
-    "yomni.app-workspaces.write"
+    "yomni.app-workspaces.write",
+    "yomni.plugins.presentation.read"
   ],
   "contributions": ["permissions", "services"],
   "consumes": {
@@ -184,6 +185,14 @@
       "contract": "yomni.agent-support.lifecycle",
       "apiVersion": 1,
       "autoBind": true
+    },
+    "taskCatalog": {
+      "contract": "yomni.platform.tasks.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
     },
     "worktrees": {
       "contract": "yomni.worktrees.resources",
@@ -1600,6 +1609,14 @@
           }
         },
         {
+          "id": "yomni.runs.conversations.status",
+          "title": "Read a submitted run status",
+          "description": "Read the outcome of a run submitted by this caller without its conversation content",
+          "effect": "read",
+          "scope": "conversation",
+          "target": { "kind": "service-method", "contract": "yomni.conversations.runs", "operation": "status" }
+        },
+        {
           "id": "yomni.runs.conversations.stop",
           "title": "Stop a submitted run",
           "description": "Cancel the exact run submitted by this caller",
@@ -1608,14 +1625,6 @@
               "title": "停止已提交运行",
               "description": "取消本调用方所提交的指定运行"
             }
-        {
-          "id": "yomni.runs.conversations.status",
-          "title": "Read a submitted run status",
-          "description": "Read the outcome of a run submitted by this caller without its conversation content",
-          "effect": "read",
-          "scope": "conversation",
-          "target": { "kind": "service-method", "contract": "yomni.conversations.runs", "operation": "status" }
-        },
           },
           "group": {
             "id": "yomni.runs",

@@ -15,8 +15,10 @@ import {
   RUN_STATE_OWNER,
   RUN_STATE_QUERY,
   RUN_STATE_WRITE,
+  RUN_TOOL_WAIT,
   type PrepareRunCommit,
   type RunSessionData,
+  type ToolWaitIntent,
 } from "@yomni/contracts/run-state";
 import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 import {
@@ -28,6 +30,7 @@ import {
   commitRunResult,
   runStateClient,
   runCommitCoordinator,
+  RunToolWaitClient,
   settleRunCommit,
   type RunStateClient,
 } from "@yomni/plugin-sdk/run-state";
@@ -43,6 +46,7 @@ const consumer = "example.run-coordinator";
 interface Clients {
   records: ConversationRecordsClient;
   runs: RunStateClient;
+  waits: RunToolWaitClient;
 }
 async function directory() {
   const root = await mkdtemp(join(tmpdir(), "yomni-run-protocol-"));
@@ -91,6 +95,7 @@ async function harness(
         `${CONVERSATION_RECORDS_OWNER}.write`,
         `${RUN_STATE_OWNER}.read`,
         `${RUN_STATE_OWNER}.write`,
+        `${RUN_STATE_OWNER}.tool-wait`,
       ],
       declarations: {},
       consumes: {
@@ -98,6 +103,7 @@ async function harness(
         recordsWrite: { ...CONVERSATION_RECORDS_WRITE, autoBind: true },
         runQuery: { ...RUN_STATE_QUERY, autoBind: true },
         runWrite: { ...RUN_STATE_WRITE, autoBind: true },
+        wait: { ...RUN_TOOL_WAIT, autoBind: true },
         journalQuery: { ...RUN_JOURNAL_QUERY, autoBind: true },
         journalWrite: { ...RUN_JOURNAL_WRITE, autoBind: true },
       },
@@ -106,6 +112,7 @@ async function harness(
       activate: async (host) => {
         const handles = host.services!;
         clients = {
+          waits: new RunToolWaitClient(handles.wait!),
           records: conversationRecordsClient({
             query: handles.recordsQuery!,
             write: handles.recordsWrite!,
@@ -146,6 +153,111 @@ function data(
     pendingObservations: [],
   };
 }
+
+it("persists a sole pre-effect wait across restart and grants only one scoped decision", async () => {
+  const root = await directory();
+  const initial = await harness(root);
+  const sessionId = randomUUID();
+  const run = data().run!;
+  const projectId = "project";
+  const scope = { sessionId, projectId };
+  const intent: ToolWaitIntent = {
+    sessionId,
+    runId: run.runId,
+    callId: "create",
+    kind: "approval",
+    tool: "filesystem_create",
+    toolOwner: "example.filesystem",
+    fingerprint: "a".repeat(64),
+    workspacePath: "D:/workspace",
+  };
+  const assistant = {
+    id: "tool-round",
+    role: "assistant" as const,
+    content: "",
+    createdAt: new Date().toISOString(),
+    toolCalls: [
+      { id: intent.callId, name: intent.tool, input: { path: "test.txt" } },
+    ],
+  };
+  const input: RunSessionData = {
+    ...data(run.runId),
+    run: {
+      ...run,
+      phase: "tool",
+      recoverableInvocation: {
+        projectId,
+        workspacePath: intent.workspacePath!,
+        selection: {
+          profileId: "profile",
+          model: "model",
+          reasoningEffort: "none",
+        },
+      },
+    },
+    toolExecution: {
+      version: 1,
+      runId: run.runId,
+      assistant: {
+        ...assistant,
+        toolCalls: [
+          ...assistant.toolCalls,
+          { id: "other", name: "read", input: {} },
+        ],
+      },
+      dispatched: [intent.callId, "other"],
+      results: [],
+    },
+  };
+  const concurrent = await initial.runs.commit({
+    sessionId,
+    expectedRevision: 0,
+    data: input,
+  });
+  await expect(initial.waits.park(intent, scope)).resolves.toBeNull();
+  await initial.runs.commit({
+    sessionId,
+    expectedRevision: concurrent.revision,
+    data: {
+      ...input,
+      toolExecution: {
+        ...input.toolExecution!,
+        assistant,
+        dispatched: [intent.callId],
+      },
+    },
+  });
+  await expect(
+    initial.waits.park(intent, { ...scope, projectId: "wrong" }),
+  ).resolves.toBeNull();
+  await expect(initial.waits.park(intent, scope)).resolves.toMatchObject({
+    source: consumer,
+  });
+  await initial.runtime.close();
+
+  const reopened = await harness(root);
+  await expect(
+    reopened.waits.park({ ...intent, fingerprint: "b".repeat(64) }, scope),
+  ).rejects.toThrow("no longer matches");
+  await expect(
+    reopened.waits.decide(
+      intent,
+      { type: "allow" },
+      { ...scope, projectId: "wrong" },
+    ),
+  ).resolves.toBe(false);
+  const decisions = await Promise.all([
+    reopened.waits.decide(intent, { type: "allow" }, scope),
+    reopened.waits.decide(intent, { type: "deny" }, scope),
+  ]);
+  expect(decisions).toEqual([true, false]);
+  expect((await reopened.runs.get(sessionId))?.data.toolWait?.decision).toEqual(
+    { type: "allow" },
+  );
+  await expect(reopened.waits.park(intent, scope)).rejects.toThrow(
+    "no longer matches",
+  );
+});
 function result(
   sessionId: string,
   recordRevision: number,

@@ -516,7 +516,7 @@ export class ToolProviderDirectory {
     context.signal.throwIfAborted();
   }
   private proxy(source: Source, definition: ToolDefinition): ToolContribution {
-    const prepared = new Map<string, string>();
+    const prepared = new Map<string, ToolProviderPreparation>();
     const key = (context: ToolContext) =>
       JSON.stringify([context.sessionId, context.runId, context.toolCallId]);
     const request = (context: ToolContext) => ({
@@ -529,12 +529,14 @@ export class ToolProviderDirectory {
       context: ToolContext,
       input?: unknown,
       preparedId?: string,
+      approvalVersion?: string,
     ) => {
       const operation = {
         ...request(context),
         phase,
         ...(input === undefined ? {} : { input }),
         ...(preparedId === undefined ? {} : { preparedId }),
+        ...(approvalVersion === undefined ? {} : { approvalVersion }),
       };
       const authorization = this.authorizations.issue(operation, {
         owner: source.provider.owner,
@@ -602,7 +604,7 @@ export class ToolProviderDirectory {
           lifetime,
         })) as ToolProviderPreparation;
         const release = async () => {
-          if (prepared.get(key(context)) === value.id)
+          if (prepared.get(key(context))?.id === value.id)
             prepared.delete(key(context));
           await source.handle.call(
             "releasePrepared",
@@ -617,10 +619,15 @@ export class ToolProviderDirectory {
           await release();
           throw error;
         }
-        prepared.set(key(context), value.id);
+        prepared.set(key(context), value);
         return {
           input: value.input,
           preview: value.preview,
+          ...(value.restartSafeApproval === undefined
+            ? {}
+            : { restartSafeApproval: value.restartSafeApproval }),
+          ...(value.approvalVersion === undefined ? {} : { approvalVersion: value.approvalVersion }),
+          ...(value.approvalSignal instanceof AbortSignal ? { approvalSignal: value.approvalSignal } : {}),
           ...(value.executionTimeoutMs === undefined
             ? {}
             : { executionTimeoutMs: value.executionTimeoutMs }),
@@ -630,10 +637,10 @@ export class ToolProviderDirectory {
         };
       },
       execute: async (input, context) => {
-        const id = prepared.get(key(context));
-        if (!id) throw new Error("Prepare this tool again before executing it");
+        const preparation = prepared.get(key(context));
+        if (!preparation) throw new Error("Prepare this tool again before executing it");
         await this.current(source, context); // Revalidate after approval, before invoking provider code.
-        const payload = authorized("execute", context, input, id);
+        const payload = authorized("execute", context, input, preparation.id, preparation.approvalVersion);
         const stream = source.handle.stream(
           "execute",
           payload,

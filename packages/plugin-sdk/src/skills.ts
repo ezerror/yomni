@@ -37,6 +37,10 @@ export class SkillsClient implements SkillsOperations {
     });
   refresh: SkillsOperations["refresh"] = (discovery = {}) =>
     this.call("catalog", "refresh", discovery);
+  previewInstructions(id: string, revision: string, signal?: AbortSignal) {
+    return this.withScope({ ...this.scope, ...(signal ? { signal } : {}) })
+      .call<string>("catalog", "previewInstructions", { id, revision });
+  }
   read: SkillsOperations["read"] = (id, revision, discovery = {}, execution) =>
     this.call("instructions", "read", {
       id,

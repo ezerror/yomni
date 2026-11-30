@@ -10,6 +10,7 @@ export function publicModelOption(
     profileId: profile.id,
     name: profile.name,
     models: [...models],
+    ...(profile.modelLifecycle ? { modelLifecycle: profile.modelLifecycle } : {}),
     efforts: Object.fromEntries(
       models.map((model) => [model, [...modelEfforts(profile, model)]]),
     ),

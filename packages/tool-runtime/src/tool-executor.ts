@@ -23,6 +23,8 @@ import {
 export type ToolApproval = (
   call: ToolCall,
   context: ToolContext,
+  approvalVersion?: string,
+  restartSafeApproval?: string,
 ) => Promise<boolean>;
 
 /** Provider-neutral execution boundary. Never trusts model arguments or tool annotations. */
@@ -509,10 +511,16 @@ export class ToolExecutor implements AgentToolExecutor {
         !interaction &&
         !(await this.approve(
           { ...call, approvalPreview: prepared?.preview },
-          context,
+          prepared?.approvalSignal ? {
+            ...context,
+            signal: AbortSignal.any([context.signal, prepared.approvalSignal]),
+          } : context,
+          prepared?.approvalVersion,
+          prepared?.restartSafeApproval,
         ))
       ) {
         context.signal.throwIfAborted();
+        prepared?.approvalSignal?.throwIfAborted();
         this.decline(call.name, context);
         return finish(
           JSON.stringify({
@@ -525,6 +533,7 @@ export class ToolExecutor implements AgentToolExecutor {
         );
       }
       context.signal.throwIfAborted();
+      prepared?.approvalSignal?.throwIfAborted();
       // Another concurrent approval in this group may have been declined while we waited.
       if (this.wasDeclined(call.name, context))
         return finish(

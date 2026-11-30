@@ -45,7 +45,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
             const action = input as { action: string; value?: string };
             if (!["answer", "cancel"].includes(action.action))
               throw new Error("Invalid question action");
-            questions.respond(
+            await questions.respond(
               request.toolCallId,
               action.value,
               context,
@@ -129,7 +129,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
                   value.value !== null)
               )
                 throw new Error("Bound run response required");
-              questions.relayRespond(
+              await questions.relayRespond(
                 context.projectId,
                 context.sessionId,
                 value.runId,

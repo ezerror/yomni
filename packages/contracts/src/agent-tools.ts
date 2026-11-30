@@ -30,6 +30,8 @@ export const AGENT_TOOLS_APPROVALS_CONTRACT = {
 } as const;
 export interface AgentToolsExecutionOpen {
   readonly context: ToolProviderContext;
+  /** Reopen only this verified pre-effect wait. This never authorizes the action. */
+  readonly resumeToolWait?: import("./run-state").PersistedToolWait;
   /** Opaque preference/approval namespace chosen by the calling workflow. */
   readonly scopeKey?: string;
   readonly allowedToolIds?: readonly string[];

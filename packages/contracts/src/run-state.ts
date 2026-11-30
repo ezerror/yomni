@@ -12,6 +12,7 @@ import type {
   ConversationRecordHistoryBase,
   ConversationRecordReceipt,
 } from "./conversation-records";
+import type { ModelSelection } from "./model-profiles";
 
 export const RUN_STATE_OWNER = "yomni.run-state";
 export const RUN_STATE_QUERY = {
@@ -30,11 +31,75 @@ export const RUN_JOURNAL_WRITE = {
   contract: "yomni.runs.journal.write",
   apiVersion: 1,
 } as const;
+export const RUN_TOOL_WAIT = {
+  contract: "yomni.runs.tool-wait",
+  apiVersion: 1,
+} as const;
+
+/** The plain managed chat invocation needed to continue the same run. */
+export interface RecoverableRunInvocation {
+  readonly selection: ModelSelection;
+  readonly projectId?: string;
+  readonly workspacePath?: string;
+}
+
+export interface ToolWaitIdentity {
+  readonly sessionId: string;
+  readonly runId: string;
+  readonly callId: string;
+}
+
+/** A source asserts that it is still waiting for the user before any tool effect. */
+export interface ToolWaitIntent extends ToolWaitIdentity {
+  readonly kind: "question" | "approval";
+  readonly tool: string;
+  readonly toolOwner: string;
+  readonly fingerprint: string;
+  readonly workspacePath?: string;
+}
+
+/** The original source may advance this record only once, before resuming execution. */
+export interface PersistedToolWait extends ToolWaitIntent {
+  readonly source: string;
+  readonly projectId?: string;
+  readonly decision?: ToolWaitDecision;
+}
+
+export type ToolWaitDecision =
+  | { readonly type: "answer"; readonly answer: unknown }
+  | { readonly type: "allow" | "deny" | "cancel" };
+
+export function matchesToolWait(
+  data: RunSessionData,
+  wait: ToolWaitIntent,
+): boolean {
+  const { run, toolExecution } = data;
+  if (
+    !run?.recoverableInvocation ||
+    run.runId !== wait.runId ||
+    run.status !== "running" ||
+    run.phase !== "tool" ||
+    run.recoverableInvocation.workspacePath !== wait.workspacePath ||
+    toolExecution?.runId !== wait.runId ||
+    !toolExecution.dispatched.includes(wait.callId)
+  )
+    return false;
+  const unsettled = (toolExecution.assistant.toolCalls ?? []).filter(
+    (call) =>
+      !toolExecution.results.some((result) => result.toolCallId === call.id),
+  );
+  return (
+    unsettled.length === 1 &&
+    unsettled[0]?.id === wait.callId &&
+    unsettled[0]?.name === wait.tool
+  );
+}
 
 /** Execution facts, queues and replay checkpoints. Conversation content has a separate owner. */
 export interface RunSessionData {
   readonly run?: RunLifecycle;
   readonly toolExecution?: ToolExecutionCheckpoint;
+  readonly toolWait?: PersistedToolWait;
   readonly pendingInputs: readonly ChatMessage[];
   readonly pendingObservations: readonly PendingRunObservation[];
   readonly contextCheckpoint?: ContextCheckpoint;

@@ -1,4 +1,10 @@
 import { prepareConversationExecution } from "./conversation-execution";
+import {
+  matchesToolWait,
+  type PersistedToolWait,
+  type RunSessionSnapshot,
+} from "@yomni/contracts/run-state";
+import { TOOL_WAIT_RECOVERY_ERROR } from "./parked-tool-turn";
 import type { AgentRuntimeFactory } from "./domain";
 import { randomUUID } from "node:crypto";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -54,6 +60,7 @@ export class RunService {
   private updatingApplication = false;
   private closing = false;
   private readonly shutdown = new AbortController();
+  private acquireWorkspace?: Parameters<RunStartService["setWorkspaceLease"]>[0];
   private readonly runLaunchContexts = new Map<
     RunId,
     <T>(operation: () => T) => T
@@ -136,7 +143,150 @@ export class RunService {
       signal: AbortSignal,
     ) => Promise<import("./domain").WorkspaceLease>,
   ): void {
+    this.acquireWorkspace = acquire;
     this.starter.setWorkspaceLease(acquire);
+  }
+
+  preserveToolWaits(
+    read: (id: SessionId) => Promise<RunSessionSnapshot | null>,
+    canRecover: () => boolean,
+  ): void {
+    this.starter.canRecoverToolWait = canRecover;
+    this.execution.preserveWaitOnShutdown = async (id, signal) => {
+      if (
+        !this.shutdown.signal.aborted ||
+        signal.reason !== this.shutdown.signal.reason
+      )
+        return false;
+      const state = await read(id);
+      const wait = state?.data.toolWait;
+      return Boolean(
+        state && wait && wait.decision?.type !== "allow" &&
+        matchesToolWait(state.data, wait),
+      );
+    };
+  }
+
+  async reopenToolWait(
+    state: RunSessionSnapshot,
+    lookup: () => Promise<RunSessionSnapshot | null>,
+    available: (wait: PersistedToolWait) => boolean,
+  ): Promise<void> {
+    const { run, toolExecution, toolWait: wait } = state.data;
+    if (
+      !run?.recoverableInvocation || !wait || !toolExecution ||
+      !matchesToolWait(state.data, wait)
+    )
+      return;
+    const sessionId = state.sessionId as SessionId;
+    if (this.registry.hasActiveSession(sessionId)) return;
+    const token = this.registry.reserve(
+      sessionId,
+      "restoring a pending tool decision",
+    );
+    if (!token) return;
+    let releaseWorkspace: (() => void) | undefined;
+    const controller = new AbortController();
+    const closed = () => controller.abort(this.shutdown.signal.reason);
+    try {
+      const current = await this.conversations.get(sessionId);
+      const { selection, projectId, workspacePath } = run.recoverableInvocation;
+      if (
+        !current || current.run?.runId !== run.runId ||
+        current.run.status !== "running" || current.projectId !== projectId
+      )
+        return;
+      if (
+        (await this.workspacePath(projectId, sessionId)) !== workspacePath ||
+        wait.decision?.type === "allow" || (!wait.decision && !available(wait))
+      )
+        throw new Error(TOOL_WAIT_RECOVERY_ERROR);
+      const start = current.messages.find(
+        (message) => message.id === run.startMessageId,
+      );
+      if (!start || current.toolExecution?.assistant.id !== toolExecution.assistant.id)
+        throw new Error(TOOL_WAIT_RECOVERY_ERROR);
+      const input: StartRunInput = {
+        sessionId,
+        selection,
+        content: start.content,
+        ...(projectId ? { projectId } : {}),
+      };
+      const { profile } = await this.runInputs.prepare(input);
+      if (profile.connection?.kind === "agent" || selection.harness)
+        throw new Error(TOOL_WAIT_RECOVERY_ERROR);
+      this.shutdown.signal.throwIfAborted();
+      this.shutdown.signal.addEventListener("abort", closed, { once: true });
+      let workspace: import("./domain").WorkspaceLease | undefined;
+      const revoked = () => controller.abort(workspace?.signal.reason);
+      releaseWorkspace = () => {
+        this.shutdown.signal.removeEventListener("abort", closed);
+        workspace?.signal.removeEventListener("abort", revoked);
+        workspace?.release();
+      };
+      workspace = await this.acquireWorkspace?.(input, controller.signal);
+      workspace?.assertActive();
+      if (workspace && workspace.path !== workspacePath)
+        throw new Error(TOOL_WAIT_RECOVERY_ERROR);
+      workspace?.signal.addEventListener("abort", revoked, { once: true });
+      if (workspace?.signal.aborted) revoked();
+      controller.signal.throwIfAborted();
+      const latest = await lookup();
+      const currentWait = latest?.data.toolWait;
+      if (
+        !latest || !currentWait ||
+        currentWait.fingerprint !== wait.fingerprint ||
+        currentWait.source !== wait.source ||
+        currentWait.toolOwner !== wait.toolOwner ||
+        currentWait.decision?.type !== wait.decision?.type ||
+        !matchesToolWait(latest.data, currentWait)
+      )
+        throw new Error(TOOL_WAIT_RECOVERY_ERROR);
+      this.registry.activate(run.runId, {
+        selection,
+        profileId: selection.profileId,
+        model: selection.model,
+        external: false,
+        sessionId,
+        projectId,
+        controller,
+        acceptingInput: true,
+      });
+      this.live.begin({
+        ...run,
+        sessionId,
+        ...(projectId ? { projectId } : {}),
+        toolCalls: toolExecution.assistant.toolCalls!.map((call) => ({
+          ...call,
+          executionOrigin: "yomni-plugin",
+        })),
+        toolResults: toolExecution.results,
+        awaitingInput: wait.decision ? [] : [wait.callId],
+      });
+      this.events.notify({ type: "run.started", sessionId, runId: run.runId });
+      const close = releaseWorkspace;
+      const execution = this.launchOwned(() =>
+        this.execution.execute(
+          input, run.runId, current.messages, profile, controller, workspacePath,
+          { state: latest, lookup, tools: this.executor },
+        ),
+      )
+        .catch((error: unknown) => console.warn("Pending tool recovery stopped", error))
+        .finally(close);
+      this.registry.trackExecution(run.runId, execution);
+      releaseWorkspace = undefined;
+    } catch {
+      if (!this.shutdown.signal.aborted) {
+        await this.conversations.updateRun(sessionId, run.runId, {
+          status: "interrupted",
+          updatedAt: new Date().toISOString(),
+          error: TOOL_WAIT_RECOVERY_ERROR,
+        });
+      }
+    } finally {
+      this.registry.release(sessionId, token);
+      releaseWorkspace?.();
+    }
   }
   isSessionBusy(sessionId: string): boolean {
     return (
@@ -1356,7 +1506,9 @@ export class RunService {
     this.closing = true;
     this.events.quiesce();
     this.shutdown.abort();
-    this.cancelAll();
+    for (const pending of this.pendingPreparations.values())
+      pending.controller.abort(this.shutdown.signal.reason);
+    this.registry.cancelAll(this.shutdown.signal.reason);
   }
   async close(): Promise<void> {
     this.quiesce();
