@@ -21,6 +21,7 @@ import type { Recurrence } from "./recurrence";
 import manifest from "../yomni-manifest.json";
 import { ScheduledMessages, SCHEDULED_MESSAGES_SERVICE } from "./scheduled-messages";
 import type { PluginPermissionDefinition } from "@yomni/contracts";
+import { SCHEDULER_OVERVIEW, schedulerOverviewService } from "./automations-overview";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
@@ -104,7 +105,10 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     });
     return {
       permissions: manifest.declarations.provides.permissions as PluginPermissionDefinition[],
-      services: { [SCHEDULED_MESSAGES_SERVICE]: messages.service() },
+      services: {
+        [SCHEDULED_MESSAGES_SERVICE]: messages.service(),
+        [SCHEDULER_OVERVIEW]: schedulerOverviewService(host, store),
+      },
       renderers: schedulerUi(
         store,
         recover,

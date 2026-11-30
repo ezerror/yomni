@@ -6,10 +6,22 @@ import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 import manifest from "../yomni-manifest.json";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { declaredTool } from "@yomni/plugin-sdk/agent";
-import type { PluginUiRenderer, ToolContext } from "@yomni/contracts";
-import { canViewWorkflowCanvas, WorkflowService } from "./service";
+import type {
+  PluginPermissionDefinition,
+  PluginUiRenderer,
+  ToolContext,
+} from "@yomni/contracts";
+import {
+  canViewWorkflowCanvas,
+  WorkflowService,
+  WORKFLOW_WORKBENCH_ID,
+} from "./service";
 import { WORKFLOW_MODE_GUIDANCE } from "./mode-guidance";
 import { StreamingWorkflowPreview } from "./stream-preview";
+import {
+  WORKFLOW_AUTOMATION_OVERVIEW,
+  workflowAutomationOverviewService,
+} from "./automation-overview";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
@@ -109,7 +121,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         },
       },
       {
-        id: "yomni.workflow.workbench",
+        id: WORKFLOW_WORKBENCH_ID,
         hostRenderer: "workbench",
         requiredPermissions: [...permissions, "yomni.runs.schedule"],
         workbench: {
@@ -192,6 +204,13 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     }).activate(host);
     return {
       ...registered,
+      permissions: manifest.declarations.provides
+        .permissions as readonly PluginPermissionDefinition[],
+      services: {
+        ...registered?.services,
+        [WORKFLOW_AUTOMATION_OVERVIEW]:
+          workflowAutomationOverviewService(current),
+      },
       tools: [
         {
           definition: tool("workflow_generate"),

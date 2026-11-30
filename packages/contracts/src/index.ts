@@ -53,6 +53,7 @@ export * from "./prompt-document";
 export * from "./connections";
 export * from "./composer";
 export * from "./plugin-scheduling";
+export type { AutomationOverviewEntry } from "./automation-overview";
 export * from "./plugin-conversation-runs";
 export * from "./plugin-delegation";
 export * from "./conversation-executors";

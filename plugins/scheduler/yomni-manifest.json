@@ -4,6 +4,7 @@
   "icon": "clock",
   "permissions": [
     "yomni.scheduler.messages.schedule",
+    "yomni.scheduler.automations.read",
     "yomni.runs.schedule",
     "yomni.runs.observe",
     "yomni.runs.read",
@@ -157,6 +158,12 @@
     "provides": {
       "permissions": [
         {
+          "id": "yomni.scheduler.automations.read",
+          "title": "Read scheduled message summaries",
+          "description": "Read the target, latest outcome and next send time of scheduled messages in the current project",
+          "scope": "project"
+        },
+        {
           "id": "yomni.scheduler.messages.schedule",
           "title": "Schedule confirmed chat messages",
           "description": "Save a text message after confirmation for a later single send in the current chat or project",
@@ -164,6 +171,24 @@
         }
       ],
       "access": [
+        {
+          "id": "yomni.scheduler.automations.list",
+          "title": "List scheduled message summaries",
+          "description": "Read scheduled messages for the current project without their full message text",
+          "locales": {
+            "zh": {
+              "title": "查看预约消息摘要",
+              "description": "查看当前项目的预约目标、最近结果和发送时间"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.scheduler.automations.overview",
+            "operation": "list"
+          }
+        },
         {
           "id": "yomni.scheduler.messages.create",
           "title": "Schedule a chat message",
@@ -518,6 +543,10 @@
     }
   },
   "provides": {
+    "yomni.scheduler.automations.overview": {
+      "contract": "yomni.scheduler.automations.overview",
+      "apiVersion": 1
+    },
     "yomni.scheduler.messages": { "contract": "yomni.scheduled-chat-messages", "apiVersion": 1 },
     "yomni.scheduler.tools": {
       "contract": "yomni.tools.provider",
@@ -535,6 +564,7 @@
   },
   "optionalPermissions": [
     "yomni.scheduler.messages.schedule",
+    "yomni.scheduler.automations.read",
     "yomni.runs.read",
     "yomni.runs.execute",
     "yomni.conversation-workflow.read",

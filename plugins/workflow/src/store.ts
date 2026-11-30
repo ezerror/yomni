@@ -132,6 +132,13 @@ export class WorkflowStore {
       ),
     );
   }
+  workflowTitles(projectId: string): ReadonlyMap<string, string> {
+    return new Map(
+      this.data.workflows
+        .filter((workflow) => workflow.projectId === projectId)
+        .map(({ id, title }) => [id, title]),
+    );
+  }
   mode(projectId: string | undefined, sessionId: string): boolean {
     return this.data.modes[JSON.stringify([projectId, sessionId])] === true;
   }

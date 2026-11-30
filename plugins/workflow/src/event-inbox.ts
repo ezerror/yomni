@@ -30,6 +30,12 @@ export interface WorkflowEventReceipt {
   receivedAt: string;
   flowId?: string | undefined;
 }
+type WorkflowEventSummary = Pick<
+  WorkflowEventTrigger,
+  "id" | "workflowId" | "connectorId" | "name" | "paused" | "status"
+> & {
+  readonly latest?: Pick<WorkflowEventReceipt, "status" | "receivedAt">;
+};
 type State = {
   version: 1;
   triggers: WorkflowEventTrigger[];
@@ -76,6 +82,47 @@ export class WorkflowEventInbox {
         (receipt) =>
           receipt.projectId === projectId && receipt.workflowId === workflowId,
       ),
+    );
+  }
+  summaries(projectId: string): readonly WorkflowEventSummary[] {
+    const triggers = this.state.triggers.filter(
+      (trigger) => trigger.projectId === projectId,
+    );
+    if (!triggers.length) return [];
+    const current = new Set(triggers.map((trigger) => trigger.id));
+    const latest = new Map<
+      string,
+      NonNullable<WorkflowEventSummary["latest"]>
+    >();
+    for (let index = this.state.receipts.length - 1; index >= 0; index--) {
+      const {
+        projectId: owner,
+        triggerId,
+        status,
+        receivedAt,
+      } = this.state.receipts[index]!;
+      if (
+        owner !== projectId ||
+        !current.has(triggerId) ||
+        latest.has(triggerId)
+      )
+        continue;
+      latest.set(triggerId, { status, receivedAt });
+      if (latest.size === current.size) break;
+    }
+    return triggers.map(
+      ({ id, workflowId, connectorId, name, paused, status }) => {
+        const receipt = latest.get(id);
+        return {
+          id,
+          workflowId,
+          connectorId,
+          name,
+          paused,
+          status,
+          ...(receipt ? { latest: receipt } : {}),
+        };
+      },
     );
   }
   configure(

@@ -3,6 +3,7 @@ import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { randomUUID } from "node:crypto";
 import type {
+  AutomationOverviewEntry,
   ModelSelection,
   PluginContext,
   ToolContext,
@@ -31,6 +32,7 @@ type DomainPluginContext = PluginContext &
 
 type Pending = { context: ToolContext; finish(result: unknown): void };
 type Action = { action: string; value?: string };
+export const WORKFLOW_WORKBENCH_ID = "yomni.workflow.workbench";
 const asObject = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("输入内容无效。");
@@ -124,6 +126,61 @@ export class WorkflowService {
           })),
       ),
     };
+  }
+
+  async automationOverview(
+    projectId: string,
+    signal: AbortSignal,
+  ): Promise<readonly AutomationOverviewEntry[]> {
+    signal.throwIfAborted();
+    const triggers = this.events.inbox.summaries(projectId);
+    if (!triggers.length) return [];
+    const sources = await this.events
+      .sources(projectId, signal)
+      .catch(() => []);
+    signal.throwIfAborted();
+    const names = new Map(sources.map(({ id, name }) => [id, name]));
+    const titles = this.store.workflowTitles(projectId);
+    return triggers.flatMap((trigger) => {
+      const title = titles.get(trigger.workflowId);
+      if (title === undefined) return [];
+      const source = names.get(trigger.connectorId);
+      const latest = trigger.latest;
+      const state = trigger.paused
+        ? "paused"
+        : trigger.status === "unavailable" || !names.has(trigger.connectorId)
+          ? "unavailable"
+          : "active";
+      return [
+        {
+          id: trigger.id,
+          title,
+          projectId,
+          trigger: {
+            kind: "mcp-event",
+            event: trigger.name,
+            ...(source ? { source } : {}),
+          },
+          target: { kind: "workflow-run" },
+          ...(latest
+            ? {
+                latest: {
+                  status:
+                    latest.status === "completed" ? "succeeded" : latest.status,
+                  at: latest.receivedAt,
+                },
+              }
+            : {}),
+          next: { kind: state === "active" ? "on-event" : "none" },
+          state,
+          manage: {
+            owner: this.host.pluginId,
+            workbenchId: WORKFLOW_WORKBENCH_ID,
+            resource: trigger.workflowId,
+          },
+        } satisfies AutomationOverviewEntry,
+      ];
+    });
   }
 
   private async eventAction(

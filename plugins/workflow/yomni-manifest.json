@@ -13,6 +13,7 @@
     }
   },
   "permissions": [
+    "yomni.workflow.automations.read",
     "yomni.runs.schedule",
     "yomni.runs.delegate",
     "yomni.storage.read",
@@ -391,7 +392,60 @@
   ],
   "declarations": {
     "provides": {
+      "permissions": [
+        {
+          "id": "yomni.workflow.automations.read",
+          "title": "Read workflow automations",
+          "description": "Read event triggers and recent outcomes in the bound project",
+          "scope": "project"
+        }
+      ],
       "access": [
+        {
+          "id": "yomni.workflow.automations.read",
+          "group": {
+            "id": "yomni.workflows",
+            "title": "Workflows",
+            "locales": { "zh": { "title": "工作流" } }
+          },
+          "title": "Read workflow automations",
+          "description": "Read event triggers and recent outcomes in the bound project",
+          "locales": {
+            "zh": {
+              "title": "读取工作流自动化",
+              "description": "读取绑定项目中的事件触发器及最近执行结果"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.workflow.automations.read"
+          }
+        },
+        {
+          "id": "yomni.workflow.automations.overview.list",
+          "group": {
+            "id": "yomni.workflows",
+            "title": "Workflows",
+            "locales": { "zh": { "title": "工作流" } }
+          },
+          "title": "List workflow automations",
+          "description": "List saved workflow triggers without opening their editor",
+          "locales": {
+            "zh": {
+              "title": "列出工作流自动化",
+              "description": "查看已保存工作流的触发器"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.workflow.automations.overview",
+            "operation": "list"
+          }
+        },
         {
           "id": "yomni.workflow.presentation.read",
           "title": "Read workflow state",
@@ -865,6 +919,10 @@
     }
   },
   "provides": {
+    "yomni.workflow.automations.overview": {
+      "contract": "yomni.workflow.automations.overview",
+      "apiVersion": 1
+    },
     "yomni.workflow.tools": {
       "contract": "yomni.tools.provider",
       "apiVersion": 1,
@@ -881,6 +939,7 @@
     "yomni.executors.read"
   ],
   "contributions": [
+    "permissions",
     "services"
   ]
 }
