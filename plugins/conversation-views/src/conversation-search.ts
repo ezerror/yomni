@@ -1,8 +1,10 @@
 import type {
   ConversationSearchMessageMatch,
   ConversationSearchResult,
+  ConversationUserMessageSearchPage,
   SessionId,
 } from "@yomni/contracts";
+import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import type { ConversationWorkflowClient as ConversationService } from "@yomni/plugin-sdk/conversation-workflow";
 import type { HistorySearchPage as HistoryIndexPage } from "@yomni/contracts/history-search";
 import { CONVERSATION_SEARCH_RESULT_LIMIT as LIMIT } from "../shared/search-limits";
@@ -13,6 +15,55 @@ type ConversationSource = NonNullable<
   Awaited<ReturnType<ConversationService["get"]>>
 >;
 type Message = ConversationSource["messages"][number];
+
+export function searchConversationUserMessages(
+  conversation: Pick<ConversationSource, "messages">,
+  query: string,
+  offset: number,
+): ConversationUserMessageSearchPage {
+  const { messages } = conversation;
+  const start = sideConversationMessageStart(conversation);
+  const term = query.trim().toLocaleLowerCase();
+  const hits: ConversationUserMessageSearchPage["hits"][number][] = [];
+  for (let index = messages.length - 1 - offset; index >= start; index--) {
+    const message = messages[index]!;
+    if (
+      message.role !== "user" ||
+      message.delegationReport ||
+      message.setupActivity
+    )
+      continue;
+    const content = displayMessageContent(message).trim();
+    if (!content) continue;
+    const position = content.toLocaleLowerCase().indexOf(term);
+    if (position < 0) continue;
+    if (hits.length === LIMIT)
+      return { hits, nextOffset: messages.length - 1 - index };
+    hits.push({
+      messageId: message.id,
+      excerpt: excerpt(content, position, term.length),
+      createdAt: message.createdAt,
+    });
+  }
+  return { hits };
+}
+
+/** A side chat can carry a parent-history prefix that its message view hides. */
+function sideConversationMessageStart(conversation: object): number {
+  const side =
+    "sideConversation" in conversation
+      ? conversation.sideConversation
+      : undefined;
+  const inherited =
+    side && typeof side === "object" && "inheritedMessageCount" in side
+      ? side.inheritedMessageCount
+      : undefined;
+  return typeof inherited === "number" &&
+    Number.isSafeInteger(inherited) &&
+    inherited > 0
+    ? inherited
+    : 0;
+}
 
 /** Search current conversation titles and message text; indexed hits are checked against the source. */
 export async function searchConversations(

@@ -32,6 +32,21 @@ export interface ConversationSearchQuery {
   readonly query: string;
   readonly messagesPerConversation?: number;
 }
+/** Uses the caller's bound session and project. An empty query lists recent questions. */
+export interface ConversationUserMessageSearchInput {
+  readonly sessionId: string;
+  readonly query: string;
+  readonly offset?: number;
+}
+export interface ConversationUserMessageSearchPage {
+  readonly hits: readonly {
+    readonly messageId: string;
+    readonly excerpt: string;
+    readonly createdAt: string;
+  }[];
+  /** Continuation offset for the same session and query. */
+  readonly nextOffset?: number;
+}
 export interface ConversationWorkspaceQuery extends ConversationProjectQuery {
   readonly sessionId?: string;
 }

@@ -832,6 +832,29 @@
           }
         },
         {
+          "id": "yomni.app-conversations.catalog.searchUserMessages",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": { "zh": { "title": "会话" } }
+          },
+          "title": "Search questions in this conversation",
+          "description": "Find saved user messages in the bound conversation",
+          "locales": {
+            "zh": {
+              "title": "搜索当前会话的提问",
+              "description": "在绑定的会话中查找已保存的用户消息"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.catalog",
+            "operation": "searchUserMessages"
+          }
+        },
+        {
           "id": "yomni.app-conversations.catalog.workspace",
           "group": {
             "id": "yomni.conversations",

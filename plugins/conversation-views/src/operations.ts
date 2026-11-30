@@ -22,8 +22,12 @@ import manifest from "../yomni-manifest.json";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { HistorySearchClient as SearchClient } from "@yomni/plugin-sdk/history-search";
 import { conversationClient } from "./conversation-clients";
-import { searchConversations } from "./conversation-search";
 import {
+  searchConversations,
+  searchConversationUserMessages,
+} from "./conversation-search";
+import {
+  CONVERSATION_QUESTION_SEARCH_QUERY_LIMIT,
   CONVERSATION_SEARCH_MESSAGE_LIMIT,
   CONVERSATION_SEARCH_PROJECT_LIMIT,
 } from "../shared/search-limits";
@@ -31,6 +35,18 @@ import { HostError } from "./host-error";
 const id = z.string().uuid();
 const project = z.string().min(1).max(80);
 const sessionInput = z.object({ id, projectId: project.optional() }).strict();
+const userMessageSearchInput = z
+  .object({
+    sessionId: id,
+    query: z.string().trim().max(CONVERSATION_QUESTION_SEARCH_QUERY_LIMIT),
+    offset: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(Number.MAX_SAFE_INTEGER)
+      .default(0),
+  })
+  .strict();
 const messageInput = z
   .object({
     id,
@@ -92,10 +108,21 @@ export function conversationOperations(
     const session = async (
       value: { id: string; projectId?: string | undefined },
       context: ServiceCallContext,
+      requireBoundScope = false,
     ) => {
-      if (context.sessionId && context.sessionId !== value.id)
+      if (
+        (requireBoundScope || context.sessionId) &&
+        context.sessionId !== value.id
+      )
         throw new Error("Conversation scope mismatch");
-      const found = await conversations.get(value.id as SessionId);
+      const client = requireBoundScope
+        ? conversations.withScope({
+            sessionId: value.id,
+            ...(context.projectId ? { projectId: context.projectId } : {}),
+            signal: context.signal,
+          })
+        : conversations;
+      const found = await client.get(value.id as SessionId);
       if (!found || found.deletedAt)
         throw new HostError(
           "NOT_FOUND",
@@ -104,7 +131,10 @@ export function conversationOperations(
           false,
         );
       context.signal.throwIfAborted();
-      if (context.projectId && context.projectId !== found.projectId)
+      if (
+        (requireBoundScope || context.projectId) &&
+        context.projectId !== found.projectId
+      )
         throw new Error("Project scope mismatch");
       if (found.projectId) await scopedProject(found.projectId, context);
       if (value.projectId && value.projectId !== found.projectId)
@@ -176,6 +206,18 @@ export function conversationOperations(
           value.query,
           { signal, messagesPerConversation: value.messagesPerConversation },
         );
+      }),
+      searchUserMessages: read(async (raw, context) => {
+        const { sessionId, query, offset } = userMessageSearchInput.parse(raw);
+        const signal = AbortSignal.any([context.signal, activation.signal]);
+        signal.throwIfAborted();
+        const conversation = await session(
+          { id: sessionId },
+          { ...context, signal },
+          true,
+        );
+        signal.throwIfAborted();
+        return searchConversationUserMessages(conversation, query, offset);
       }),
       workspace: read(async (raw, context) => {
         const value = z

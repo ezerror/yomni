@@ -68,3 +68,18 @@ it("unwraps session reads and preserves expected project errors", async () => {
   });
   await expect(conversationApi.get("missing" as never)).resolves.toBeNull();
 });
+
+it("routes saved question search through the conversation catalog with an exact project scope", async () => {
+  const respond = vi.fn(() => ({ ok: true as const, value: { hits: [] } }));
+  stubFrontendServiceCall(respond);
+  const sessionId = "11111111-1111-4111-8111-111111111111";
+  await expect(
+    conversationApi.searchUserMessages(sessionId, "independent", "query", 17),
+  ).resolves.toEqual({ hits: [] });
+  expect(respond).toHaveBeenCalledExactlyOnceWith({
+    alias: "conversationCatalog",
+    method: "searchUserMessages",
+    input: { sessionId, query: "query", offset: 17 },
+    scope: { sessionId, projectId: undefined },
+  });
+});

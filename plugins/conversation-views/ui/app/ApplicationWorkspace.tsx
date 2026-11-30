@@ -1895,11 +1895,14 @@ function ProjectApp({
                       runningSessions.has(item.id),
                   )
                 }
-                onOpenConversation={async (id) => {
+                onOpenConversation={async (id, messageId) => {
                   if (
-                    !(await onOpenConversation({
-                      id: id as import("@yomni/contracts").SessionId,
-                    }))
+                    !(await onOpenConversation(
+                      { id: id as import("@yomni/contracts").SessionId },
+                      undefined,
+                      messageId,
+                      messageId ? projectId : undefined,
+                    ))
                   )
                     throw new Error("Couldn't open the conversation source");
                 }}

@@ -57,6 +57,7 @@ import {
   ConversationFindBar,
   type ConversationFindTarget,
 } from "./ConversationFindBar";
+import { ConversationQuestionSearch } from "./ConversationQuestionSearch";
 import { ConversationTerminalOutputContext, ConversationTerminalOutputStore } from "./terminal-find-output";
 import { ToolApprovalScope } from "./ToolApprovalScope";
 import { CapsuleButton } from "@yomni/ui/capsule-toolbar";
@@ -153,6 +154,7 @@ interface Props {
   readonly workbenchBusy?: boolean;
   readonly onOpenConversation: (
     id: import("@yomni/contracts").SessionId,
+    messageId?: string,
   ) => Promise<void>;
   readonly onOpenScheduledTask: (
     source: NonNullable<Conversation["scheduledSource"]>,
@@ -2552,6 +2554,16 @@ export function ChatWorkspace({
                 <Search size={15} />
               </CapsuleButton>
             )}
+            {canFind && conversation?.recordRevision !== undefined && (
+                <ConversationQuestionSearch
+                  key={`${conversation.projectId ?? ""}:${conversation.id}`}
+                  sessionId={conversation.id}
+                  projectId={conversation.projectId}
+                  onOpenMessage={(messageId) =>
+                    onOpenConversation(conversation.id, messageId)
+                  }
+                />
+              )}
             {workbenchView?.conversationView?.sessionMountAction &&
               modelKey &&
               workbenchBinding && (

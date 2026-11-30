@@ -1,6 +1,8 @@
 import type {
   ConversationPatch,
   ConversationSearchResult,
+  ConversationUserMessageSearchInput,
+  ConversationUserMessageSearchPage,
   SessionId,
 } from "@yomni/contracts";
 import { applicationPlatform } from "@yomni/plugin-sdk/application";
@@ -54,6 +56,23 @@ export const conversationApi = {
   list: (projectId?: string) =>
     applicationServices().conversations.list(domainProjectId(projectId)),
   search,
+  async searchUserMessages(
+    sessionId: string,
+    projectId: string | undefined,
+    query: string,
+    offset = 0,
+    signal?: AbortSignal,
+  ): Promise<ConversationUserMessageSearchPage> {
+    const project = domainProjectId(projectId);
+    return (await createFrontendServiceHandle(
+      applicationPlatform().services,
+      "conversationCatalog",
+    ).call(
+      "searchUserMessages",
+      { sessionId, query, offset } satisfies ConversationUserMessageSearchInput,
+      { sessionId, projectId: project, ...(signal ? { signal } : {}) },
+    )) as ConversationUserMessageSearchPage;
+  },
   create: (projectId?: string, options?: { hidden?: boolean }) =>
     applicationServices().conversations.create(
       domainProjectId(projectId),
