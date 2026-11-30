@@ -33,12 +33,20 @@ test("many tabs stay inside the group and reveal the active tab after selection 
   await expect.poll(visible).toBe(true);
   await page.getByRole("button", { name: "Resize", exact: true }).click();
   await expect.poll(visible).toBe(true);
+  const activeTitleWidth = () =>
+    strip.locator('[aria-selected="true"] > span').evaluate((title) => title.clientWidth);
+  await expect.poll(activeTitleWidth).toBeGreaterThanOrEqual(60);
   const bounds = await page.locator("[data-header]").boundingBox();
   const tools = await page.locator("[data-tools]").boundingBox();
   expect(tools!.x + tools!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width + 1);
   await page.getByRole("button", { name: "First", exact: true }).click();
   await expect.poll(visible).toBe(true);
   await expect.poll(() => strip.evaluate(node => node.scrollLeft)).toBe(0);
+  await page.locator("[data-header]").evaluate((header) => {
+    header.style.width = "184px";
+  });
+  await expect.poll(visible).toBe(true);
+  await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toBeVisible();
 });
 
 test("search, close and keyboard selection work across themes in a ShadowRoot", async ({ page }) => {
