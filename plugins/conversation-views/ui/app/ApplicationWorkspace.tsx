@@ -4,7 +4,7 @@ import { useProjectScopeRestore } from "./use-project-scope-restore";
 import { useApplicationContributions } from "@yomni/ui-runtime";
 import { useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
 import type { NotificationNavigation } from "@yomni/contracts/notifications-entry";
-import { Blocks, Plug } from "@yomni/ui/icons";
+import { Blocks, Gauge, Plug } from "@yomni/ui/icons";
 import type {
   ApplicationLayoutRegions,
   ApplicationLaunchInput,
@@ -46,6 +46,7 @@ import {
 } from "./conversation-routing";
 import { ConversationSourceSurface } from "./ConversationSourceSurface";
 import type {
+  AutomationOverviewEntry,
   NativeConversationPresentation,
   WorkspaceModeContext,
   PluginWorkspaceModeProps,
@@ -102,9 +103,20 @@ import { useConversations } from "../features/chat/useConversations";
 import { conversationApi } from "./conversation-api";
 import { useModelProfiles } from "./useModelProfiles";
 import { readSettingsPresentation } from "./settings-presentation";
-import { WorkbenchPages, workbenchPageTarget } from "./workbench-pages";
+import {
+  AUTOMATION_OVERVIEW_PAGE,
+  WorkbenchPages,
+  workbenchPageTarget,
+} from "./workbench-pages";
+import { AutomationOverview } from "./AutomationOverview";
+import { automationOverviewScope } from "./automation-overview-data";
 
 type SettingsSection = string;
+const nativeWorkbenchPages: readonly string[] = [
+  "plugins",
+  "connectors",
+  AUTOMATION_OVERVIEW_PAGE,
+];
 function WorkbenchOutlet({ id, projectId, resource }: {
   id: string;
   projectId: string;
@@ -943,7 +955,14 @@ function ProjectApp({
     setSettings(null);
     setWorkbench("home");
   }, [modeId]);
-  const [workbenchResource, setWorkbenchResource] = useState<string>();
+  const [resourceTarget, setResourceTarget] = useState<{
+    value: string;
+    projectId?: string | undefined;
+  }>();
+  const workbenchResource = resourceTarget?.value;
+  const resourceProjectId = resourceTarget?.projectId;
+  const setWorkbenchResource = (value?: string, projectId?: string) =>
+    setResourceTarget(value === undefined ? undefined : { value, projectId });
   const [workbenchError, setWorkbenchError] = useState("");
   // Navigation lists application contributions. The opened workbench receives
   // the current project/session separately; changing chats must not clear it.
@@ -969,19 +988,35 @@ function ProjectApp({
     setWorkbenches(available);
     setWorkbench((current) =>
       current === "home" ||
-      current === "plugins" ||
-      current === "connectors" ||
+      nativeWorkbenchPages.includes(current) ||
       available.some((item) => item.id === current)
         ? current
         : "home",
     );
   }, [publishedWorkbenches]);
-  const navigationLayout = useNavigationLayout([
-    ...workbenches.map((item) => item.id),
+  const navigationIds = [
+    ...[
+      ...workbenches.map((item) => ({
+        id: item.id,
+        order: item.workbench?.order ?? 0,
+      })),
+      { id: AUTOMATION_OVERVIEW_PAGE, order: -95 },
+    ]
+      .sort((first, second) =>
+        first.order - second.order || first.id.localeCompare(second.id),
+      )
+      .map((item) => item.id),
     "plugins",
     "connectors",
-  ]);
+  ];
+  const navigationLayout = useNavigationLayout(navigationIds);
   const navigationEntry = (id: string) => {
+    if (id === AUTOMATION_OVERVIEW_PAGE)
+      return {
+        id,
+        label: t("automationOverview.title"),
+        icon: <Gauge size={15} selected={workbench === id} />,
+      };
     const item = workbenches.find((value) => value.id === id);
     const Icon = item
       ? workbenchIcon(item)
@@ -998,11 +1033,7 @@ function ProjectApp({
       icon: <Icon size={15} selected={workbench === id} />,
     };
   };
-  const availableNavigation = new Set([
-    ...workbenches.map((item) => item.id),
-    "plugins",
-    "connectors",
-  ]);
+  const availableNavigation = new Set(navigationIds);
   const navigationNodes = (zone: "top" | "bottom"): SidebarNavigationNode[] =>
     navigationLayout.layout[zone].flatMap((node): SidebarNavigationNode[] => {
       if (node.kind === "entry")
@@ -1044,18 +1075,73 @@ function ProjectApp({
       onDissolve={navigationLayout.dissolve}
     />
   );
+  const managementRequest = useRef(0);
+  const overviewScope = automationOverviewScope(projectId, scope);
+  const workbenchScopeKey = JSON.stringify([
+    accountKey,
+    projectId,
+    overviewScope.workspaceId,
+    modeId,
+  ]);
+  const currentWorkbenchScope = useRef({ key: workbenchScopeKey });
+  if (currentWorkbenchScope.current.key !== workbenchScopeKey)
+    currentWorkbenchScope.current = { key: workbenchScopeKey };
   const openWorkbenchNavigation = (id: string) => {
+    managementRequest.current++;
     setWorkbench(id);
-    if (["plugins", "connectors"].includes(id)) setWorkbenchResource(undefined);
+    if (nativeWorkbenchPages.includes(id) || resourceProjectId !== undefined)
+      setWorkbenchResource(undefined);
     setSettings(null);
   };
+  const openWorkbenchResource = useStableEvent(
+    async (
+      sourceProjectId: string | undefined,
+      destination: AutomationOverviewEntry["manage"],
+      overview = false,
+    ) => {
+      if (overview && sourceProjectId !== overviewScope.projectId) return false;
+      const request = ++managementRequest.current;
+      const currentScope = currentWorkbenchScope.current;
+      const available = await scopedPlugins(
+        sourceProjectId,
+        undefined,
+      ).uiSlotDirectory("yomni.app-conversations.workbenches");
+      const descriptor = available.find(
+        ({ id, owner }) =>
+          id === destination.workbenchId && owner === destination.owner,
+      );
+      if (
+        !descriptor ||
+        request !== managementRequest.current ||
+        currentScope !== currentWorkbenchScope.current
+      )
+        return false;
+      setWorkbenches((items) => [
+        ...items.filter((item) => item.id !== descriptor.id),
+        descriptor,
+      ]);
+      setWorkbenchResource(
+        destination.resource,
+        overview ? overviewScope.workspaceId : undefined,
+      );
+      setWorkbench(descriptor.id);
+      setSettings(null);
+      setWorkbenchError("");
+      return true;
+    },
+  );
   const activeWorkbench = workbenches.find((item) => item.id === workbench);
-  const pluginsPage = workbench === "plugins" && !pageSettings;
-  const connectorsPage = workbench === "connectors" && !pageSettings;
-  const builtinWorkbenchPage = pluginsPage || connectorsPage;
+  const builtinWorkbenchPage =
+    nativeWorkbenchPages.includes(workbench) && !pageSettings;
+  const scopedResource =
+    resourceProjectId === undefined ||
+    resourceProjectId === overviewScope.workspaceId;
+  const workspaceResource = scopedResource ? workbenchResource : undefined;
+  const workbenchProjectId =
+    (scopedResource ? resourceProjectId : undefined) ?? projectId;
   const pageTarget = workbenchPageTarget({
     workbench,
-    resource: workbenchResource,
+    resource: workspaceResource,
     descriptor: activeWorkbench,
     sessionId: uiSessionId,
     settings,
@@ -1064,13 +1150,16 @@ function ProjectApp({
   });
   const pageScopeKey = JSON.stringify([
     accountKey,
-    domainProjectId(projectId) ?? null,
+    workbench === AUTOMATION_OVERVIEW_PAGE
+      ? overviewScope.projectId
+      : domainProjectId(workbenchProjectId),
     modeId,
   ]);
   type Route = {
     projectId: string;
     workbench: string;
     resource: string | undefined;
+    resourceProjectId: string | undefined;
     settings: SettingsSection | null;
     sessionId: string | undefined;
   };
@@ -1083,6 +1172,7 @@ function ProjectApp({
     projectId,
     workbench,
     resource: workbenchResource,
+    resourceProjectId,
     settings,
     sessionId: conversations.active?.id,
   };
@@ -1091,7 +1181,8 @@ function ProjectApp({
     const target = crossProjectReplay.current;
     if (!target || target.projectId !== projectId) return;
     if (
-      !["home", "plugins", "connectors"].includes(target.workbench) &&
+      target.workbench !== "home" &&
+      !nativeWorkbenchPages.includes(target.workbench) &&
       !workbenches.some((item) => item.id === target.workbench)
     )
       return;
@@ -1109,7 +1200,7 @@ function ProjectApp({
         window.dispatchEvent(new Event("yomni.conversation-created-draft"));
       }
       setWorkbench(target.workbench);
-      setWorkbenchResource(target.resource);
+      setWorkbenchResource(target.resource, target.resourceProjectId);
       setSettings(target.settings);
     })().catch((cause) => {
       delete history.current.replay;
@@ -1154,7 +1245,7 @@ function ProjectApp({
           )
             throw new Error("Conversation source unavailable");
           setWorkbench(target.workbench);
-          setWorkbenchResource(target.resource);
+          setWorkbenchResource(target.resource, target.resourceProjectId);
           setSettings(target.settings);
           return;
         }
@@ -1167,7 +1258,7 @@ function ProjectApp({
         conversations.newDraft();
         window.dispatchEvent(new Event("yomni.conversation-created-draft"));
         setWorkbench(target.workbench);
-        setWorkbenchResource(target.resource);
+        setWorkbenchResource(target.resource, target.resourceProjectId);
         setSettings(target.settings);
       })().catch((cause) => {
         delete state.replay;
@@ -1731,8 +1822,7 @@ function ProjectApp({
           workbenches={workbenches}
           onWorkbench={(id) => {
             setWorkbenchResource(undefined);
-            setWorkbench(id);
-            setSettings(null);
+            openWorkbenchNavigation(id);
           }}
           commands={[
             {
@@ -1774,6 +1864,21 @@ function ProjectApp({
               keywords: ["connectors", "mcp", "连接器"],
               kind: "navigation",
               run: () => openWorkbenchNavigation("connectors"),
+            },
+            {
+              id: "builtin.automation-overview",
+              title: t("automationOverview.title"),
+              category: t("navigation.conversations"),
+              keywords: [
+                "automation",
+                "schedule",
+                "workflow",
+                "自动化",
+                "定时任务",
+                "工作流",
+              ],
+              kind: "navigation",
+              run: () => openWorkbenchNavigation(AUTOMATION_OVERVIEW_PAGE),
             },
             {
               id: "builtin.home",
@@ -1836,14 +1941,40 @@ function ProjectApp({
                 projectId={projectId}
                 sessionId={uiSessionId}
               />
+            ) : pageTarget.kind === AUTOMATION_OVERVIEW_PAGE ? (
+              <AutomationOverview
+                key={pageScopeKey}
+                projectId={overviewScope.projectId}
+                projectSelector={projectSelector("inline")}
+                conversationTitles={new Map(
+                  conversations.items
+                    .filter(
+                      (item) =>
+                        item.projectId === overviewScope.projectId &&
+                        !item.deletedAt,
+                    )
+                    .map((item) => [item.id, item.title]),
+                )}
+                onOpenConversation={(id) =>
+                  onOpenConversation(
+                    { id: id as import("@yomni/contracts").SessionId },
+                    undefined,
+                    undefined,
+                    overviewScope.workspaceId,
+                  )
+                }
+                onManage={(entry) =>
+                  openWorkbenchResource(entry.projectId, entry.manage, true)
+                }
+              />
             ) : pageTarget.kind === "settings" ? (
               renderSettings()
             ) : pageTarget.kind === "workbench" && activeWorkbench ? (
               <WorkbenchOutlet
-                key={`${projectId}:${activeWorkbench.id}`}
+                key={`${workbenchProjectId}:${activeWorkbench.id}`}
                 id={activeWorkbench.id}
-                projectId={projectId}
-                resource={workbenchResource}
+                projectId={workbenchProjectId}
+                resource={workspaceResource}
               />
             ) : null
           }
@@ -1907,27 +2038,19 @@ function ProjectApp({
                     throw new Error("Couldn't open the conversation source");
                 }}
                 onOpenScheduledTask={(source) => {
-                  void (async () => {
-                    const available = await scopedPlugins(
-                      source.projectId,
-                      undefined,
-                    ).uiSlotDirectory("yomni.app-conversations.workbenches");
-                    const descriptor = available.find(
-                      (item) =>
-                        item.id === source.workbenchId &&
-                        item.owner === source.owner,
-                    );
-                    if (!descriptor)
-                      throw new Error(t("conversation.scheduledUnavailable"));
-                    setWorkbenches((items) => [
-                      ...items.filter((item) => item.id !== descriptor.id),
-                      descriptor,
-                    ]);
-                    setWorkbenchResource(source.taskId);
-                    setWorkbench(descriptor.id);
-                    setSettings(null);
-                    setWorkbenchError("");
-                  })().catch((cause) => setWorkbenchError(String(cause)));
+                  void openWorkbenchResource(source.projectId, {
+                    owner: source.owner,
+                    workbenchId: source.workbenchId,
+                    resource: source.taskId,
+                  }).then(
+                    (opened) => {
+                      if (!opened)
+                        setWorkbenchError(
+                          t("conversation.scheduledUnavailable"),
+                        );
+                    },
+                    () => setWorkbenchError(t("conversation.scheduledUnavailable")),
+                  );
                 }}
                 onRefresh={conversations.refresh}
                 onBranch={(id, sourceSelection, content, resumeEdited) =>
@@ -2104,6 +2227,16 @@ function ProjectApp({
               items={workbenches}
               order={sidebarWorkbenchIds}
               entries={[
+                {
+                  id: AUTOMATION_OVERVIEW_PAGE,
+                  title: t("automationOverview.title"),
+                  icon: (
+                    <Gauge
+                      size={18}
+                      selected={workbench === AUTOMATION_OVERVIEW_PAGE}
+                    />
+                  ),
+                },
                 ...(!sidebarVisible
                   ? [
                       {

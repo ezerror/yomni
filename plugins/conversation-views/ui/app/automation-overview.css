@@ -1,0 +1,21 @@
+.automation-overview .automation-overview-target {
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
+}
+.automation-overview .yomni-dialog-notice {
+  margin-block-end: 8px;
+}
+.automation-overview-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

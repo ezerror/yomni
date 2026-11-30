@@ -19,7 +19,11 @@ vi.mock("react", async (original) => ({
   useCallback: (callback: unknown) => callback,
 }));
 vi.mock("@yomni/ui-runtime", () => ({ PageTransition: "page-transition" }));
-import { WorkbenchPages, workbenchPageTarget } from "../ui/app/workbench-pages";
+import {
+  AUTOMATION_OVERVIEW_PAGE,
+  WorkbenchPages,
+  workbenchPageTarget,
+} from "../ui/app/workbench-pages";
 
 const base = {
   workbench: "home",
@@ -120,6 +124,28 @@ it("routes all primary pages through stable keys while modal settings preserve t
       } as PluginUiDescriptor,
     }).kind,
   ).toBe("home");
+});
+
+it("opens the automation overview as a native page independent of the selected chat", () => {
+  const overview = { ...base, workbench: AUTOMATION_OVERVIEW_PAGE };
+  const target = workbenchPageTarget(overview);
+  expect(target).toEqual({
+    kind: AUTOMATION_OVERVIEW_PAGE,
+    key: AUTOMATION_OVERVIEW_PAGE,
+  });
+  expect(
+    workbenchPageTarget({ ...overview, sessionId: "different-chat" }),
+  ).toEqual(target);
+  expect(workbenchPageTarget({ ...overview, settings: "general" }).kind).toBe(
+    "settings",
+  );
+  expect(
+    workbenchPageTarget({
+      ...overview,
+      settings: "general",
+      settingsPresentation: "modal",
+    }),
+  ).toEqual(target);
 });
 
 it("keeps the one native chat visible until the requested primary page commits", () => {

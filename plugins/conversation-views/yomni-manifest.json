@@ -27,6 +27,8 @@
     "yomni.composer.write",
     "yomni.runs.execute",
     "yomni.scheduler.messages.schedule",
+    "yomni.scheduler.automations.read",
+    "yomni.workflow.automations.read",
     "yomni.runs.manage",
     "yomni.skills.read",
     "yomni.skills.manage",
@@ -64,6 +66,8 @@
   ],
   "optionalPermissions": [
     "yomni.scheduler.messages.schedule",
+    "yomni.scheduler.automations.read",
+    "yomni.workflow.automations.read",
     "yomni.runs.read",
     "yomni.runs.interact",
     "yomni.app-projects.read",
@@ -119,6 +123,22 @@
   "consumes": {
     "scheduledMessages": {
       "contract": "yomni.scheduled-chat-messages", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic"
+    },
+    "schedulerAutomations": {
+      "contract": "yomni.scheduler.automations.overview",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "workflowAutomations": {
+      "contract": "yomni.workflow.automations.overview",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     },
     "conversationCatalog": {
       "contract": "yomni.conversations.catalog",

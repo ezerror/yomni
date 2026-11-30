@@ -2,6 +2,8 @@ import { useCallback, useState, type ReactNode } from "react";
 import type { PluginUiDescriptor } from "@yomni/contracts";
 import { PageTransition } from "@yomni/ui-runtime";
 
+export const AUTOMATION_OVERVIEW_PAGE = "automation-overview";
+
 interface WorkbenchPageRoute {
   workbench: string;
   resource?: string;
@@ -13,7 +15,13 @@ interface WorkbenchPageRoute {
 }
 
 export function workbenchPageTarget(route: WorkbenchPageRoute): {
-  kind: "home" | "plugins" | "connectors" | "settings" | "workbench";
+  kind:
+    | "home"
+    | "plugins"
+    | "connectors"
+    | "settings"
+    | "workbench"
+    | typeof AUTOMATION_OVERVIEW_PAGE;
   key: string;
 } {
   if (route.settings !== null && route.settingsPresentation === "page")
@@ -39,6 +47,8 @@ export function workbenchPageTarget(route: WorkbenchPageRoute): {
       kind: "connectors",
       key: JSON.stringify(["connectors", route.sessionId ?? null]),
     };
+  if (route.workbench === AUTOMATION_OVERVIEW_PAGE)
+    return { kind: AUTOMATION_OVERVIEW_PAGE, key: AUTOMATION_OVERVIEW_PAGE };
   if (
     route.descriptor &&
     route.descriptor.conversationView?.placement !== "workbench"
