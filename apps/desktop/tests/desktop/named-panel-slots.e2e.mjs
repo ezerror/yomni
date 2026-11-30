@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { localAuthFixture } from "./local-auth-fixture.mjs";
+import { resizeNativeWorkbench } from "./native-window.mjs";
 import {
   nativeContributionCall,
   prepareAccount,
@@ -19,18 +20,29 @@ const artifacts = join(
 );
 const data = join(artifacts, "profile");
 const project = join(artifacts, "project");
+const codexHome = join(artifacts, "codex-home");
 await mkdir(data, { recursive: true });
 await mkdir(project);
+await mkdir(codexHome);
+await writeFile(
+  join(codexHome, "config.toml"),
+  'cli_auth_credentials_store = "ephemeral"\n',
+);
 const plugins = await prepareBundledPlugins();
 const auth = await localAuthFixture();
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
 config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
 const configPath = join(artifacts, "config.yml");
 await writeFile(configPath, stringify(config));
+let pageLoads = 0;
 const server = createServer((req, res) => {
-  res.writeHead(200, { "Content-Type": "text/html" });
+  if (req.url === "/panels") pageLoads++;
+  res.writeHead(200, {
+    "Content-Type": "text/html",
+    "Cache-Control": "no-store",
+  });
   res.end(
-    "<title>Named panel check</title><h1>Loaded in the browser panel</h1>",
+    '<title>Named panel check</title><h1>Loaded in the browser panel</h1><label>Unsubmitted draft <input id="draft"></label>',
   );
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -47,12 +59,19 @@ try {
     YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
     ELECTRON_RENDERER_URL: "",
   };
-  for (const key of [
+  const excluded = new Set([
     "ELECTRON_RUN_AS_NODE",
     "YOMNI_CONFIG",
     "YOMNI_DEV_BRIDGE_DIR",
-  ])
-    delete env[key];
+    "CODEX_HOME",
+    "CODEX_SQLITE_HOME",
+    "CODEX_API_KEY",
+    "CODEX_ACCESS_TOKEN",
+    "OPENAI_API_KEY",
+  ]);
+  for (const key of Object.keys(env))
+    if (excluded.has(key.toUpperCase())) delete env[key];
+  env.CODEX_HOME = codexHome;
   app = await electron.launch({
     args: [join(host, "tests/desktop/bootstrap.mjs")],
     cwd: host,
@@ -125,6 +144,7 @@ try {
     .getByText("Panel fixture conversation", { exact: true })
     .last()
     .click();
+  await resizeNativeWorkbench(app, page, 1400, 850);
   async function showRegion(region, toggleName, itemName) {
     const toggle = page.getByRole("button", { name: toggleName });
     if ((await toggle.getAttribute("aria-pressed")) !== "true")
@@ -211,8 +231,100 @@ try {
   report.checks.push(
     "Native browser loaded a local page and the terminal wrote its command output.",
   );
+
+  const browserGuest = (expression) =>
+    app.evaluate(
+      ({ webContents }, { url, expression }) => {
+        const contents = webContents
+          .getAllWebContents()
+          .find((item) => item.getURL() === url);
+        if (!contents) throw new Error("The panel fixture guest is missing");
+        return expression
+          ? contents.executeJavaScript(expression)
+          : contents.id;
+      },
+      { url, expression },
+    );
+  const guestId = await browserGuest();
+  await browserGuest('document.querySelector("#draft").value = "Test draft"');
+  const guestSurface = () =>
+    page.evaluate((id) => {
+      for (const view of document.querySelectorAll("webview")) {
+        try {
+          if (view.getWebContentsId() !== id) continue;
+          return {
+            hidden: view.getAttribute("aria-hidden") === "true",
+            inert: view.inert,
+            pointerEvents: view.style.pointerEvents,
+            width: view.getBoundingClientRect().width,
+          };
+        } catch {
+          // Unattached webviews cannot report an ID yet.
+        }
+      }
+    }, guestId);
+  const terminalScreen = await terminal.elementHandle();
+  const rightRegion = page.locator(".panel-region-right");
+  await resizeNativeWorkbench(app, page, 840, 850);
+  await expect(rightRegion).toHaveAttribute("data-hidden", "true");
+  const hiddenGuest = { hidden: true, inert: true, pointerEvents: "none" };
+  await expect.poll(guestSurface).toMatchObject(hiddenGuest);
+  await page
+    .getByRole("button", { name: /^(Toggle sidebar panel|切换侧栏)$/ })
+    .click();
+  await expect
+    .poll(async () => (await guestSurface())?.width ?? 0)
+    .toBeGreaterThan(500);
+  await expect
+    .poll(guestSurface)
+    .toMatchObject({ hidden: false, inert: false });
+  expect(await browserGuest()).toBe(guestId);
+  expect(await browserGuest('document.querySelector("#draft").value')).toBe(
+    "Test draft",
+  );
+  await page.screenshot({
+    path: join(artifacts, "narrow-browser-retained.png"),
+    animations: "disabled",
+  });
+  await page
+    .getByRole("button", { name: /^(Toggle terminal drawer|切换底栏)$/ })
+    .click();
+  await expect.poll(guestSurface).toMatchObject(hiddenGuest);
+  await expect(terminal).toBeVisible();
+  expect(
+    await terminal.evaluate(
+      (element, original) => element === original,
+      terminalScreen,
+    ),
+  ).toBe(true);
+  const resumed = join(project, "terminal-resumed.txt");
+  await input.pressSequentially(
+    `echo TERMINAL_RESUMED > '${resumed.replaceAll("'", "''")}'`,
+    { delay: 7 },
+  );
+  await input.press("Enter");
+  await expect
+    .poll(async () => {
+      const bytes = await readFile(resumed).catch(() => Buffer.alloc(0));
+      return ["utf8", "utf16le"].some((encoding) =>
+        bytes.toString(encoding).includes("TERMINAL_RESUMED"),
+      );
+    })
+    .toBe(true);
+  await resizeNativeWorkbench(app, page, 1400, 850);
+  await expect
+    .poll(guestSurface)
+    .toMatchObject({ hidden: false, inert: false });
+  expect(await browserGuest()).toBe(guestId);
+  expect(pageLoads).toBe(1);
+  report.checks.push(
+    "At 840px the browser and terminal can trade the workspace without reloading the page or remounting xterm; the terminal still accepts commands.",
+  );
   await page.reload();
-  await page.getByText("Panel fixture conversation", { exact: true }).last().click();
+  await page
+    .getByText("Panel fixture conversation", { exact: true })
+    .last()
+    .click();
   for (const pane of [right, bottom]) {
     await expect(pane.getByRole("tab").first()).toBeVisible({ timeout: 30000 });
     const reopen = pane.getByRole("button", {
