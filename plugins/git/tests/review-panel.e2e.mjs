@@ -55,12 +55,12 @@ const harness = await build({
       const Review = await loadTrustedComponent(await (await fetch("/review.js")).text());
       const root = createRoot(document.getElementById("panel").attachShadow({mode:"open"}));
       let sequence = 0;
-      const renderReview = (data, mode = "light", fresh = true) => {
+      const renderReview = (data, mode = "light", fresh = true, slot = "yomni.ui.panel") => {
         const colors=mode === "dark" ? {page:"#18181b",card:"#222225",ink:"#e4e4e7",muted:"#9a9aa2",line:"#343438",soft:"#2a2a30"} : {page:"#ffffff",card:"#f8f9fb",ink:"#242831",muted:"#747b87",line:"#e3e6eb",soft:"#f0f3f7"};
         for(const [key,value] of Object.entries(colors)) document.getElementById("panel").style.setProperty("--yomni-"+key,value);
         if(fresh) sequence++;root.render(
         React.createElement(Boundary, {key: sequence}, React.createElement(Review, {
-          snapshot: {locale:window.reviewLocale ?? "zh-CN", slot:"yomni.ui.panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
+          snapshot: {locale:window.reviewLocale ?? "zh-CN", slot, view:{title:"变更审查",children:[],data}, theme:{mode}},
           active:true,
           api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
           command:{onChanged:()=>()=>{},isAvailable:async()=>window.fileAvailable !== false,execute:async(id,input)=>{
@@ -81,6 +81,7 @@ const harness = await build({
       };
       window.mountReview = (data,mode) => renderReview(data,mode);
       window.updateReview = (data,mode) => renderReview(data,mode,false);
+      window.mountTurnCard = (data,mode) => renderReview(data,mode,true,"message");
       window.mountReady = true;
     `,
   },
@@ -196,6 +197,72 @@ try {
   assert.equal(await publicScroll.evaluate((node) => node.scrollTop), 500);
   assert.equal(await publicScroll.evaluate((node) => node.scrollLeft), 300);
   await publicScroll.evaluate((node) => node.remove());
+  const card = page.locator(".turn-changes");
+  const preview = card.getByRole("button", { name: "预览页面", exact: true });
+  const viewChanges = card.getByRole("button", { name: "查看变更", exact: true });
+  const artifact = "todo/index.html";
+  for (const { width, mode, narrow } of [
+    { width: 480, mode: "light", narrow: false },
+    { width: 320, mode: "dark", narrow: true },
+  ]) {
+    await page.evaluate(({ width, mode, artifact }) => {
+      document.getElementById("panel").style.width = `${width}px`;
+      window.mountTurnCard({
+        runId: "todo-run",
+        reviewScope: "todo-card",
+        artifact,
+        files: [{ path: artifact, added: 137, removed: 0 }],
+        added: 137,
+        removed: 0,
+      }, mode);
+    }, { width, mode, artifact });
+    await expect(preview).toBeVisible();
+    await expect(viewChanges).toBeVisible();
+    const geometry = await card.evaluate((node) => {
+      const rect = (selector) => node.querySelector(selector).getBoundingClientRect();
+      const tile = rect(".turn-changes-icon");
+      const title = rect(".turn-changes-open");
+      const [previewButton, reviewButton] = node.querySelectorAll(".turn-changes-actions > button");
+      const preview = previewButton.getBoundingClientRect();
+      const review = reviewButton.getBoundingClientRect();
+      const icon = rect(".turn-changes-actions svg");
+      const label = previewButton.querySelector("span");
+      const textRange = document.createRange();
+      textRange.selectNodeContents(
+        label ?? [...previewButton.childNodes].find((child) => child.nodeType === Node.TEXT_NODE),
+      );
+      const text = label?.getBoundingClientRect() ?? textRange.getBoundingClientRect();
+      const center = (box) => box.top + box.height / 2;
+      return {
+        sharedAxis: Math.max(Math.abs(center(tile) - center(title)), Math.abs(center(preview) - center(review))),
+        labelOffset: Math.abs(center(icon) - center(text)),
+        iconGap: text.left - icon.right,
+        belowTitle: preview.top >= title.bottom,
+        actionAxis: Math.abs(center(tile) - center(preview)),
+        contained: review.right < node.getBoundingClientRect().right,
+      };
+    });
+    assert.ok(geometry.sharedAxis <= 1);
+    assert.ok(geometry.labelOffset <= 1);
+    assert.ok(geometry.iconGap >= 5);
+    assert.ok(geometry.contained);
+    if (narrow) assert.ok(geometry.belowTitle);
+    else assert.ok(geometry.actionAxis <= 1);
+    await card.screenshot({ path: join(artifacts, `turn-card-${mode}.png`) });
+  }
+  await preview.hover();
+  await expect(card.locator(".turn-changes-counts")).toBeVisible();
+  await preview.press("Enter");
+  await expect.poll(() => page.evaluate(() => window.commandCalls.at(-1))).toEqual({
+    id: "yomni.git.review.open",
+    input: { runId: "todo-run", path: artifact, view: "preview" },
+  });
+  await viewChanges.click();
+  await expect.poll(() => page.evaluate(() => window.commandCalls.at(-1))).toEqual({
+    id: "yomni.git.review.open",
+    input: { runId: "todo-run" },
+  });
+  await page.evaluate(() => document.getElementById("panel").style.removeProperty("width"));
   const diffMode = page.getByRole("button", { name: "对比模式", exact: true });
   const chooseMode = async (mode) => {
     for (

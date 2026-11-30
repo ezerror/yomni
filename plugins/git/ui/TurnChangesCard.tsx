@@ -70,7 +70,7 @@ export function TurnChangesCard({
         runId={summary.runId}
         path={single?.path}
       >
-        <header>
+        <header className="turn-changes-header">
           <span className="turn-changes-icon">
             <ChangeIcon size={16} aria-hidden="true" />
           </span>
@@ -92,32 +92,25 @@ export function TurnChangesCard({
                   )}
             </strong>
 
-            <span className="turn-changes-subtitle">
-              <span className="turn-changes-counts">
-                <span className="added">+{summary.added}</span>
-                <span className="removed">−{summary.removed}</span>
-              </span>
-              <span className="turn-changes-hover">
-                {t("review.summary.view")} →
-              </span>
+            <span className="turn-changes-counts">
+              <span className="added">+{summary.added}</span>
+              <span className="removed">−{summary.removed}</span>
             </span>
           </Button>
           <div className="turn-changes-actions">
             {summary.artifact && (
               <Button
-                variant="ghost"
+                variant="outline"
                 size="small"
-                className="turn-changes-artifact"
                 onClick={() => void open(summary.artifact, "preview")}
               >
-                <Globe size={13} />
-                {t("review.summary.openPage")}
+                <Globe size={14} aria-hidden="true" />
+                <span>{t("review.summary.openPage")}</span>
               </Button>
             )}
             <Button
-              variant="ghost"
+              variant="outline"
               size="small"
-              className="turn-changes-review"
               onClick={() => void open()}
             >
               {t("review.summary.view")}
