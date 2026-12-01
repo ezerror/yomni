@@ -64,6 +64,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.yomni-status-bar-button > svg[data-icon-library="lucide"] {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
 .yomni-status-bar-button[data-status-active="true"] {
   color: var(--yomni-ink, var(--text));
 }
