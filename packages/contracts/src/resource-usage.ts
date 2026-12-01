@@ -29,6 +29,25 @@ export interface ResourceUsageSnapshot {
   readonly sampledAt: number;
   readonly application: ResourceProcessUsage;
   readonly processes: readonly ResourceProcessUsage[];
+  readonly memoryMetric?: "working-set";
+  /** Measured byte counts in chronological order; unknown samples are omitted. */
+  readonly history?: ResourceMemoryHistory;
+}
+
+export interface ResourceMemoryHistory {
+  readonly application: readonly number[];
+  readonly workspaces: readonly ResourceWorkspaceMemoryHistory[];
+}
+
+export interface ResourceWorkspaceMemoryHistory
+  extends Pick<ResourceProcessUsage, "projectId" | "workspacePath"> {
+  readonly memoryBytes: readonly number[];
+}
+
+export function resourceWorkspaceKey(
+  workspace: Pick<ResourceProcessUsage, "projectId" | "workspacePath">,
+): string {
+  return JSON.stringify([workspace.projectId, workspace.workspacePath]);
 }
 
 /** Resource owners expose a process ledger; the native sampler verifies local ancestry. */

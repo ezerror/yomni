@@ -55,6 +55,29 @@
   color: var(--yomni-muted);
 }
 
+.yomni-resource-tabs,
+.yomni-resource-view:not([hidden]) {
+  display: flex;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  flex-direction: column;
+}
+
+.yomni-resource-tab-list {
+  flex: none;
+  margin: 0 var(--resource-inset) 8px;
+}
+
+.yomni-resource-tab-list .yomni-tabs-list {
+  min-inline-size: 100%;
+}
+
+.yomni-resource-view.yomni-tabs-panel {
+  padding: 0;
+  color: inherit;
+  line-height: inherit;
+}
+
 .yomni-resource-memory {
   flex: none;
   margin: 0 var(--resource-inset) 6px;
@@ -199,7 +222,7 @@
   color: var(--yomni-muted);
 }
 
-.yomni-resource-rows [aria-sort="descending"] .yomni-resource-sort {
+.yomni-resource-rows [aria-sort] .yomni-resource-sort {
   color: var(--yomni-ink);
 }
 
@@ -209,11 +232,11 @@
   visibility: hidden;
 }
 
-[aria-sort="descending"] > .yomni-resource-sort > svg {
+[aria-sort] > .yomni-resource-sort > svg {
   visibility: visible;
 }
 
-.yomni-resource-group > :is(th, td) {
+.yomni-resource-rows tbody + tbody > tr:first-child > :is(th, td) {
   border-block-start: 1px solid var(--resource-divider);
 }
 
@@ -226,7 +249,7 @@
   > section
   .yomni-resource-disclosure.yomni-button.yomni-control-button[type] {
   --button-height: 26px;
-  width: 100%;
+  flex: 1;
   justify-content: flex-start;
   padding-inline: 0 4px;
   font-weight: 500;
@@ -246,6 +269,24 @@
   display: flex;
   align-items: center;
   min-inline-size: 0;
+}
+
+.yomni-resource-trend {
+  display: none;
+  flex: 0 0 48px;
+  margin-inline-start: 6px;
+  color: var(--yomni-muted);
+}
+
+.yomni-resource-trend > svg {
+  display: block;
+  width: 48px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .yomni-resource-name {
@@ -330,6 +371,10 @@
   font-size: 11px;
 }
 
+.yomni-resource-rows th:first-child .yomni-resource-sort > svg {
+  position: static;
+}
+
 .yomni-resource-manager
   > section
   .yomni-icon-button.yomni-button.yomni-control-button[type] {
@@ -354,7 +399,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.yomni-resource-storage > strong {
+.yomni-resource-storage strong {
   color: var(--yomni-ink);
   font-weight: 600;
   white-space: nowrap;
@@ -366,6 +411,16 @@
   --button-height: 24px;
   padding-inline: 8px;
   font-size: 11px;
+}
+
+@media (min-width: 900px) {
+  .yomni-popover-morph.yomni-resource-manager {
+    width: 408px;
+  }
+
+  .yomni-resource-trend {
+    display: block;
+  }
 }
 
 @media (max-width: 340px) {
@@ -390,6 +445,11 @@
   .yomni-resource-rows {
     flex: none;
     overflow: visible;
+  }
+
+  .yomni-resource-tabs,
+  .yomni-resource-view:not([hidden]) {
+    flex: none;
   }
 
   .yomni-resource-rows thead {

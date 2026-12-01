@@ -992,20 +992,20 @@
       }
     },
     {
+      "sha256": "bf75572285ba02fe968c8a1d5151abf254687eeca4584f121a6ea102f939f14a",
+      "generation": "7fa83fd3bb25c75fd56f9d1d6f666b4d46c96593b31879878b4ea8634e21bdae",
       "id": "yomni.storage-usage",
       "version": "1.0.0",
-      "directory": "storage-usage",
-      "package": "yomni.storage-usage-1.0.0-win32-x64-149-5d868b8d31aa.yomni.tgz",
+      "package": "yomni.storage-usage-1.0.0-win32-x64-149-7fa83fd3bb25.yomni.tgz",
       "packageName": "@yomni/plugin-storage-usage",
-      "sha256": "13be1528b4ca67ba6f503410d1b57174860a60bf28f73af6e544fcf7001e35ee",
-      "generation": "5d868b8d31aabf603e17672ea112de873aa6003207d34f8c9bc47f7233800fd5",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "storage-usage",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/storage-usage",
-        "commit": "18fd09d2d8c9bd33908ae281cc17ed6d9a6772b8",
+        "commit": "be0a703b15cca853d7590453a527275c2ae4d719",
         "dirty": true
       }
     },

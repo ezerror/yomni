@@ -4,9 +4,12 @@ import {
   PLATFORM_RESOURCE_USAGE_READ,
   RESOURCE_PROCESS_INVENTORY_CONTRACT,
   RESOURCE_PROCESS_INVENTORY_READ,
+  resourceWorkspaceKey,
+  type ResourceMemoryHistory,
   type ResourceProcessEntry,
   type ResourceProcessUsage,
   type ResourceUsageSnapshot,
+  type ResourceWorkspaceMemoryHistory,
 } from "@yomni/contracts/resource-usage";
 import { z } from "zod";
 import {
@@ -17,6 +20,8 @@ import {
 const owner = "yomni.platform.resource-usage";
 const output = `${owner}.measurements`;
 const applicationId = "application";
+const memorySampleLimit = 60;
+const memoryHistoryIdleMs = 10 * 60 * 1000;
 const read = {
   id: PLATFORM_RESOURCE_USAGE_READ,
   title: "Read application resource usage",
@@ -174,17 +179,115 @@ export function attributeResources(
   };
 }
 
+interface MemorySeries {
+  readonly observedAt: number;
+  readonly memoryBytes: readonly number[];
+}
+
+function updateMemorySeries(
+  previous: MemorySeries | undefined,
+  memoryBytes: number | undefined,
+  observedAt: number,
+): MemorySeries | undefined {
+  const recent =
+    previous && observedAt - previous.observedAt < memoryHistoryIdleMs
+      ? previous
+      : undefined;
+  if (memoryBytes === undefined || positiveOrZero(memoryBytes) === undefined)
+    return recent;
+  return {
+    observedAt,
+    memoryBytes: [
+      ...(recent?.memoryBytes.slice(1 - memorySampleLimit) ?? []),
+      memoryBytes,
+    ],
+  };
+}
+
+function memoryHistory() {
+  let lastObservation = -Infinity;
+  let application: MemorySeries | undefined;
+  type WorkspaceSeries = MemorySeries & ResourceWorkspaceMemoryHistory;
+  let workspaces = new Map<string, WorkspaceSeries>();
+  return (
+    sample: ProcessSample | undefined,
+    usage: Pick<ResourceUsageSnapshot, "application" | "processes">,
+  ): ResourceMemoryHistory => {
+    const observedAt = sample?.observedAt;
+    if (
+      observedAt !== undefined &&
+      Number.isFinite(observedAt) &&
+      observedAt > lastObservation
+    ) {
+      lastObservation = observedAt;
+      application = updateMemorySeries(
+        application,
+        usage.application.memoryBytes,
+        observedAt,
+      );
+      const workspaceTotals = new Map<
+        string,
+        { row: ResourceProcessUsage; memoryBytes: number | undefined }
+      >();
+      for (const row of usage.processes) {
+        if (row.remote) continue;
+        const key = resourceWorkspaceKey(row);
+        const previous = workspaceTotals.get(key)?.memoryBytes;
+        const memoryBytes =
+          row.memoryBytes === undefined
+            ? previous
+            : (previous ?? 0) + row.memoryBytes;
+        workspaceTotals.set(key, { row, memoryBytes });
+      }
+      const next = new Map<string, WorkspaceSeries>();
+      for (const [key, { row, memoryBytes }] of workspaceTotals) {
+        const series = updateMemorySeries(
+          workspaces.get(key),
+          memoryBytes,
+          observedAt,
+        );
+        if (series) {
+          next.set(key, {
+            ...(row.projectId === undefined
+              ? {}
+              : { projectId: row.projectId }),
+            ...(row.workspacePath === undefined
+              ? {}
+              : { workspacePath: row.workspacePath }),
+            ...series,
+          });
+        }
+      }
+      workspaces = next;
+    }
+    return {
+      application: application?.memoryBytes ?? [],
+      workspaces: [...workspaces.values()].map(
+        ({ observedAt: _observedAt, ...workspace }) => workspace,
+      ),
+    };
+  };
+}
+
 export function resourceUsageSource(ports: {
   applicationMetrics(): readonly ApplicationMetric[];
   processInventory(): readonly ResourceProcessEntry[];
   sample?(signal: AbortSignal): Promise<ProcessSample>;
 }): PluginSource {
   const sample = ports.sample ?? sampleNativeProcesses;
+  const memoryMetric =
+    sample === sampleNativeProcesses && process.platform === "win32"
+      ? ("working-set" as const)
+      : undefined;
   const readEndpoint = {
     id: `${owner}.snapshot`,
     title: read.title,
     description: read.description,
-    group: { id: owner, title: "Application resources", locales: { zh: { title: "应用资源" } } },
+    group: {
+      id: owner,
+      title: "Application resources",
+      locales: { zh: { title: "应用资源" } },
+    },
     locales: {
       zh: {
         title: "读取应用资源占用",
@@ -235,19 +338,53 @@ export function resourceUsageSource(ports: {
     load: async () => ({
       activate: async (host) => {
         let latest: ProcessSample | undefined;
-        let earlier: ProcessSample | undefined;
-        let pending: Promise<ProcessSample | undefined> | undefined;
+        let pending: Promise<ResourceUsageSnapshot> | undefined;
+        const history = memoryHistory();
+        async function collect(): Promise<ResourceUsageSnapshot> {
+          const { signal } = host;
+          const current = await sample(signal).catch(() => undefined);
+          signal.throwIfAborted();
+          const provider = await host.services?.runtimeProcesses
+            ?.call("list", {}, { signal })
+            .catch(() => undefined);
+          signal.throwIfAborted();
+          const validated = inventory.safeParse(provider);
+          const roots = ports.processInventory();
+          const ids = new Set([
+            applicationId,
+            ...roots.map((entry) => entry.id),
+          ]);
+          const runtimes: ResourceProcessEntry[] = [];
+          for (const item of validated.data ?? []) {
+            if (ids.has(item.id)) continue;
+            ids.add(item.id);
+            runtimes.push(
+              Object.fromEntries(
+                Object.entries(item).filter(([, value]) => value !== undefined),
+              ) as unknown as ResourceProcessEntry,
+            );
+          }
+          const usage = attributeResources(
+            process.pid,
+            ports.applicationMetrics(),
+            [...roots, ...runtimes],
+            current,
+            latest,
+          );
+          if (current && (!latest || current.observedAt > latest.observedAt)) {
+            latest = current;
+          }
+          return {
+            sampledAt: Date.now(),
+            ...usage,
+            ...(memoryMetric === undefined ? {} : { memoryMetric }),
+            history: history(current, usage),
+          };
+        }
         function observe() {
-          return (pending ??= sample(host.signal)
-            .then((result) => {
-              earlier = latest;
-              latest = result;
-              return result;
-            })
-            .catch(() => undefined)
-            .finally(() => {
-              pending = undefined;
-            }));
+          return (pending ??= collect().finally(() => {
+            pending = undefined;
+          }));
         }
         return {
           permissions: [read],
@@ -264,40 +401,9 @@ export function resourceUsageSource(ports: {
                   ): Promise<ResourceUsageSnapshot> {
                     empty.parse(input);
                     signal.throwIfAborted();
-                    const current = await observe();
+                    const snapshot = await observe();
                     signal.throwIfAborted();
-                    const provider = await host.services?.runtimeProcesses
-                      ?.call("list", {}, { signal })
-                      .catch(() => undefined);
-                    signal.throwIfAborted();
-                    const validated = inventory.safeParse(provider);
-                    const roots = ports.processInventory();
-                    const ids = new Set([
-                      applicationId,
-                      ...roots.map((entry) => entry.id),
-                    ]);
-                    const runtimes: ResourceProcessEntry[] = [];
-                    for (const item of validated.data ?? []) {
-                      if (ids.has(item.id)) continue;
-                      ids.add(item.id);
-                      runtimes.push(
-                        Object.fromEntries(
-                          Object.entries(item).filter(
-                            ([, value]) => value !== undefined,
-                          ),
-                        ) as unknown as ResourceProcessEntry,
-                      );
-                    }
-                    return {
-                      sampledAt: Date.now(),
-                      ...attributeResources(
-                        process.pid,
-                        ports.applicationMetrics(),
-                        [...roots, ...runtimes],
-                        current,
-                        earlier,
-                      ),
-                    };
+                    return snapshot;
                   },
                 },
               },

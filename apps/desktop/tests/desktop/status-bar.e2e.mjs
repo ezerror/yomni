@@ -116,10 +116,10 @@ try {
       .click();
     await page.keyboard.press("Escape");
   };
-  const capture = async (filename) => {
+  const capture = async (filename, target = page) => {
     await page.waitForTimeout(400);
     const path = join(artifacts, `${filename}.png`);
-    await page.screenshot({ path, animations: "disabled" });
+    await target.screenshot({ path, animations: "disabled" });
     screenshots.push(path);
   };
   const checkRefresh = async (
@@ -271,25 +271,30 @@ try {
     name: "Resource Manager",
   });
   const resourceTable = resourceManager.getByRole("table");
+  const resourceLayout = () =>
+    resourceTable.evaluate((table) => ({
+      width: table.closest('[role="dialog"]').offsetWidth,
+      overflow:
+        table.parentElement.scrollWidth - table.parentElement.clientWidth,
+    }));
+  const trends = resourceManager.getByRole("img", { name: /Memory trend/i });
   await expect(resourceTable).toBeVisible({ timeout: 20_000 });
-  expect(
-    await resourceManager.evaluate((panel) => panel.offsetWidth),
-  ).toBeLessThanOrEqual(356);
+  const narrowResource = await resourceLayout();
+  expect(narrowResource.width).toBeLessThanOrEqual(356);
+  expect(narrowResource.overflow).toBeLessThanOrEqual(1);
   await expect(resourceTable.getByRole("columnheader")).toHaveCount(3);
-  expect(
-    await resourceTable
-      .locator("..")
-      .evaluate((viewport) => viewport.scrollWidth - viewport.clientWidth),
-  ).toBeLessThanOrEqual(1);
+  await expect(trends).toHaveCount(0);
   const memoryOverview = resourceManager.getByLabel("Measured memory", {
     exact: true,
   });
   await expect(memoryOverview).toContainText("Yomni");
   await expect(memoryOverview).toContainText("Agent");
   await expect(memoryOverview).toContainText("Terminal");
+  const resourceGroups = resourceTable.locator("tbody");
   const application = resourceTable
+    .locator("tbody.yomni-resource-application")
     .getByRole("row")
-    .filter({ hasText: "Application" });
+    .first();
   await expect(application.getByRole("cell").nth(1)).toHaveText(
     /\d+\s*(?:MB|GB)/,
   );
@@ -309,6 +314,10 @@ try {
     .filter({ has: openTerminal });
   await expect(projectGroup).toHaveAttribute("aria-expanded", "true");
   await expect(terminalRow).toBeVisible();
+  await expect(resourceGroups.first()).toContainText("Status bar project");
+  await expect(resourceGroups.last()).toHaveClass(
+    /\byomni-resource-application\b/,
+  );
   const terminalName = (
     await terminalRow.getByRole("rowheader").innerText()
   ).trim();
@@ -317,10 +326,24 @@ try {
   await expect(terminalRow).not.toBeVisible();
   await projectGroup.press("Enter");
   await expect(terminalRow).toBeVisible();
-  await resourceTable.getByRole("button", { name: "CPU", exact: true }).click();
+  const sortName = resourceTable.getByRole("button", {
+    name: "Name",
+    exact: true,
+  });
+  const sortCpu = resourceTable.getByRole("button", {
+    name: "CPU",
+    exact: true,
+  });
+  const cpuHeader = resourceTable.getByRole("columnheader", { name: "CPU" });
+  await sortName.click();
   await expect(
-    resourceTable.getByRole("columnheader", { name: "CPU" }),
-  ).toHaveAttribute("aria-sort", "descending");
+    resourceTable.getByRole("columnheader", { name: "Name" }),
+  ).toHaveAttribute("aria-sort", "ascending");
+  await sortCpu.click();
+  await expect(cpuHeader).toHaveAttribute("aria-sort", "descending");
+  await sortCpu.click();
+  await expect(cpuHeader).toHaveAttribute("aria-sort", "ascending");
+  await sortCpu.click();
   await resourceManager
     .getByRole("button", { name: "Scan", exact: true })
     .click();
@@ -328,11 +351,49 @@ try {
     { timeout: 20_000 },
   );
   await capture("dark-narrow-resource-manager");
+  await resourceManager.getByRole("tab", { name: /Local terminals/ }).click();
+  const localTerminals = resourceManager.getByRole("tabpanel", {
+    name: /Local terminals/,
+  });
+  await expect(
+    localTerminals.getByRole("row").filter({ has: openTerminal }),
+  ).toContainText(terminalName);
+  await capture("dark-narrow-local-terminals", resourceManager);
+  await resourceManager
+    .getByRole("tab", { name: "Resources", exact: true })
+    .click();
+  await expect(terminalRow).toBeVisible();
+
+  await resizeNativeWorkbench(app, page, 1240, 820);
+  await workspaceCall("appearance", "setMode", { mode: "light" });
+  const wideResource = await resourceLayout();
+  expect(wideResource.width).toBeGreaterThanOrEqual(404);
+  expect(wideResource.width).toBeLessThanOrEqual(408);
+  expect(wideResource.overflow).toBeLessThanOrEqual(1);
+  await expect(trends).toHaveCount(2, { timeout: 25_000 });
+  await capture("light-wide-resource-history", resourceManager);
+  const metricColumnEdges = () =>
+    terminalRow
+      .getByRole("cell")
+      .evaluateAll((cells) =>
+        cells.map((cell) => cell.getBoundingClientRect().right),
+      );
+  const edgesBeforeHover = await metricColumnEdges();
+  await terminalRow.hover();
+  expect(await metricColumnEdges()).toEqual(edgesBeforeHover);
+  await workspaceCall("appearance", "setMode", { mode: "dark" });
+  await capture("dark-wide-resource-history", resourceManager);
+  await resizeNativeWorkbench(app, page, 760, 700);
+  await expect(trends).toHaveCount(0);
   await terminalRow.hover();
   await terminalRow
     .getByRole("button", { name: "Open terminal", exact: true })
     .click();
+  await expect(resourceButton).toHaveAttribute("aria-expanded", "false");
   await expect(resourceManager).toHaveCount(0);
+  await expect(
+    page.locator(".yomni-resource-manager:popover-open:not([inert])"),
+  ).toHaveCount(0);
   await resourceButton.click();
   await terminalRow.hover();
   await terminalRow
@@ -475,7 +536,16 @@ try {
   expect(errors).toEqual([]);
   await writeFile(
     join(artifacts, "report.json"),
-    JSON.stringify({ passed: true, screenshots, errors }, null, 2),
+    JSON.stringify(
+      {
+        passed: true,
+        screenshots,
+        errors,
+        resourceLayout: { narrow: narrowResource, wide: wideResource },
+      },
+      null,
+      2,
+    ),
   );
   console.log(artifacts);
 } catch (error) {
