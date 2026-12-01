@@ -70,7 +70,10 @@ it("distinguishes server errors, invalid output and unavailable responses withou
   const outcomes = [
     {
       content: [{ type: "text", text: "ok" }],
-      structuredContent: { value: "ok" },
+      structuredContent: { value: "ok", toolSetup: "ordinary tool data" },
+      toolSetup: { kind: "sign-in", page: "instance:untrusted" },
+      code: "TOOL_SETUP_REQUIRED",
+      serverField: "preserved",
     },
     {
       content: [{ type: "text", text: "partial text" }],
@@ -79,6 +82,7 @@ it("distinguishes server errors, invalid output and unavailable responses withou
     {
       content: [{ type: "text", text: "service rejected the request" }],
       isError: true,
+      code: "PROVIDER_ERROR",
     },
   ];
   let calls = 0;
@@ -138,7 +142,11 @@ it("distinguishes server errors, invalid output and unavailable responses withou
     const [tool] = connection.tools();
     const execute = () =>
       tool!.execute({}, { sessionId: "s", runId: "r", signal });
-    expect(await execute()).toEqual(outcomes[0]);
+    expect(await execute()).toEqual({
+      content: outcomes[0]!.content,
+      structuredContent: outcomes[0]!.structuredContent,
+      serverField: "preserved",
+    });
     expect(await execute()).toMatchObject({
       content: outcomes[1]!.content,
       mcpOutcome: "invalid-output",

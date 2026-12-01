@@ -11,7 +11,7 @@ import type {
 import { readPluginCatalog } from "./catalog";
 
 export function useConnectors(
-  projectId: string,
+  projectId: string | null,
   sessionId: string | undefined,
   level: "global" | "project",
 ) {

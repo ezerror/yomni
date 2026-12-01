@@ -23,6 +23,12 @@ interface Credentials {
   consentId?: string;
 }
 
+export class McpOAuthLoginRequired extends Error {
+  constructor() {
+    super("MCP OAuth login required");
+  }
+}
+
 /** Credentials never enter configuration files or renderer IPC responses. */
 export class McpOAuth {
   private readonly changes = new Set<(id: string) => void>();
@@ -122,7 +128,7 @@ export class McpOAuth {
       clientInformation: () => {
         if (record.client) return record.client;
         if (config.oauth?.clientId) return { client_id: config.oauth.clientId };
-        if (!interactive) throw new Error("MCP OAuth login required");
+        if (!interactive) throw new McpOAuthLoginRequired();
         return undefined;
       },
       saveClientInformation: async (client) => {
@@ -144,7 +150,7 @@ export class McpOAuth {
         await persist();
       },
       redirectToAuthorization: async (url) => {
-        if (!interactive) throw new Error("MCP OAuth login required");
+        if (!interactive) throw new McpOAuthLoginRequired();
         interactive.signal.throwIfAborted();
         await this.openBrowser(url.href);
       },

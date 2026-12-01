@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localizeMetadata, type ConnectorInstance } from "@yomni/contracts";
 import { Button, Input, Select, Switch } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
 import { CatalogCard } from "@yomni/ui/collection";
 
 import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
@@ -29,6 +30,10 @@ import { ConnectorIcon } from "./ConnectorIcon";
 import { ConnectorStatus } from "./ConnectorStatus";
 import { useConnectors } from "./useConnectors";
 import { connectorInstanceLabels } from "./instance-names";
+import {
+  connectorInstanceRoute,
+  findConnectorSignInInstance,
+} from "./connector-instance-route";
 import "./extensions.css";
 import "./connectors.css";
 
@@ -40,9 +45,13 @@ type Selection = {
 export function ConnectorSettingsPage({
   projectId,
   sessionId,
+  initialPage,
+  onClose,
 }: {
   projectId: string;
   sessionId?: string | undefined;
+  initialPage?: string | undefined;
+  onClose?: (() => void) | undefined;
 }) {
   const services = useApplicationServices();
   const { i18n } = useTranslation();
@@ -53,6 +62,7 @@ export function ConnectorSettingsPage({
   const [tab, setTab] = useState("added");
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<Selection>(null);
+  const route = connectorInstanceRoute(initialPage, projectId);
   const {
     scope,
     catalog,
@@ -63,7 +73,55 @@ export function ConnectorSettingsPage({
     error,
     clearError,
     perform,
-  } = useConnectors(projectId, sessionId, level);
+  } = useConnectors(route ? route.projectId : projectId, sessionId, level);
+  if (route) {
+    const target = findConnectorSignInInstance(route.id, instances);
+    const server = target?.source.kind === "custom"
+      ? custom.find((row) => row.id === target.id && row.oauth)
+      : undefined;
+    const definition = catalog.find(
+      (entry) => entry.id === target?.definitionId &&
+        entry.connection.type === "mcp" && entry.connection.config.oauth,
+    );
+    const close = onClose ?? (() => {});
+    return (
+      <div className="connector-settings">
+        <PluginOperationNotice cause={error} locale={i18n.language} onClose={clearError} />
+        {loading ? (
+          <p role="status">{zh ? "正在加载连接器…" : "Loading connection…"}</p>
+        ) : server ? (
+          <McpDetail
+            key={server.id}
+            connectorMode
+            readOnlyConfiguration
+            item={server}
+            scope={scope}
+            busy={busy}
+            perform={perform}
+            onBack={close}
+          />
+        ) : target && definition ? (
+          <ConnectorDetail
+            key={target.id}
+            definition={definition}
+            instance={target}
+            displayName={connectorInstanceLabels(instances, zh).get(target.id)}
+            scope={scope}
+            busy={busy}
+            perform={perform}
+            onBack={close}
+            onCreated={close}
+          />
+        ) : (
+          <DialogNotice tone="error">
+            {zh
+              ? "当前工作区无法使用此连接。请在连接器中启用该连接后重试。"
+              : "This connection is unavailable in the current workspace. Enable it in Connectors, then try again."}
+          </DialogNotice>
+        )}
+      </div>
+    );
+  }
   const instance =
     selection?.type === "instance"
       ? instances.find((row) => row.id === selection.id)

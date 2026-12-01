@@ -4,6 +4,7 @@ import type {
   RunId,
   SessionId,
 } from "@yomni/contracts";
+import type { ToolSetupRequiredResult } from "@yomni/contracts/tool-provider";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +12,57 @@ import { expect, it, vi } from "vitest";
 import { CodexRpc } from "../src/adapters/codex-rpc";
 import { HostToolGateway } from "../src/protocols/host-tool-gateway";
 
-it("authorizes discovery, commits the tool intent before execution, and returns a single scoped result", async () => {
+const setup = {
+  error: "Sign in before running this tool.",
+  code: "TOOL_SETUP_REQUIRED",
+  toolSetup: { kind: "sign-in", page: "instance:connector-1" },
+} satisfies ToolSetupRequiredResult;
+const provenance = {
+  tool: "web_search",
+  owner: "example.search",
+  version: "1.0.0",
+};
+
+const outcomes = [
+  {
+    scenario: "success",
+    toolContent: "Search result",
+    trusted: false,
+    isError: undefined,
+  },
+  {
+    scenario: "requires setup",
+    toolContent: JSON.stringify(setup),
+    trusted: true,
+    isError: true,
+  },
+  {
+    scenario: "setup without provenance",
+    toolContent: JSON.stringify(setup),
+    trusted: false,
+    isError: undefined,
+  },
+  {
+    scenario: "setup with an invalid locator",
+    toolContent: JSON.stringify({
+      ...setup,
+      toolSetup: { ...setup.toolSetup, page: "https://example.invalid" },
+    }),
+    trusted: true,
+    isError: undefined,
+  },
+];
+
+it.each(outcomes)(
+  "authorizes discovery and checkpoints a single scoped result for $scenario",
+  exerciseHostToolGateway,
+);
+
+async function exerciseHostToolGateway({
+  toolContent,
+  trusted,
+  isError,
+}: (typeof outcomes)[number]) {
   const request: ModelRequest = {
     signal: AbortSignal.timeout(5000),
     sessionId: "session" as SessionId,
@@ -22,7 +73,7 @@ it("authorizes discovery, commits the tool intent before execution, and returns 
       { id: "user", role: "user", content: "Search this", createdAt: "" },
     ],
   };
-  const execute = vi.fn(async () => "Search result");
+  const execute = vi.fn(async () => toolContent);
   let enabled = true;
   const gateway = new HostToolGateway(request, {
     definitions: () =>
@@ -39,7 +90,7 @@ it("authorizes discovery, commits the tool intent before execution, and returns 
         : [],
     execute,
     title: (name) => name,
-    completedCall: () => undefined,
+    completedCall: () => (trusted ? { toolProvenance: provenance } : undefined),
   });
   const { url, token } = await gateway.open();
   const send = (
@@ -81,11 +132,16 @@ it("authorizes discovery, commits the tool intent before execution, and returns 
         toolCalls: [{ name: "web_search", executionOrigin: "yomni-plugin" }],
       },
     });
-    expect((await events.next()).value).toMatchObject({ type: "tool-started" });
+    expect((await events.next()).value).toMatchObject({
+      type: "tool-started",
+    });
     expect(execute).not.toHaveBeenCalled();
     expect((await events.next()).value).toMatchObject({
       type: "tool-finished",
-      message: { content: "Search result" },
+      message: {
+        content: toolContent,
+        ...(trusted ? { toolProvenance: provenance } : {}),
+      },
     });
     expect((await events.next()).value).toMatchObject({
       type: "messages",
@@ -94,10 +150,13 @@ it("authorizes discovery, commits the tool intent before execution, and returns 
     });
     finishNative({ done: true, value: undefined });
     expect((await events.next()).done).toBe(true);
-    for (const response of await Promise.all([reply, retry]))
-      expect(await response.json()).toMatchObject({
-        result: { content: [{ text: "Search result" }] },
+    for (const response of await Promise.all([reply, retry])) {
+      const body = await response.json();
+      expect(body).toMatchObject({
+        result: { content: [{ text: toolContent }] },
       });
+      expect(body.result.isError).toBe(isError);
+    }
     expect(execute).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         name: "web_search",
@@ -124,7 +183,7 @@ it("authorizes discovery, commits the tool intent before execution, and returns 
     gateway.close();
     await events.return?.();
   }
-});
+}
 
 const codex = process.env.YOMNI_TEST_CODEX_BINARY;
 it.runIf(codex)(

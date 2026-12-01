@@ -20,6 +20,7 @@ import type {
   ToolContext,
   ToolDefinition,
 } from "@yomni/contracts";
+import { isToolSetupRequiredResult } from "@yomni/contracts/tool-provider";
 import { EventQueue } from "../transport/event-queue";
 
 export const hostToolServerName = "yomni";
@@ -29,6 +30,14 @@ const errorResult = (text: string): CallToolResult => ({
   isError: true,
   content: [{ type: "text", text }],
 });
+
+function requiresSetup(content: string): boolean {
+  try {
+    return isToolSetupRequiredResult(JSON.parse(content));
+  } catch {
+    return false;
+  }
+}
 
 type GatewayEvent =
   | { native: IteratorResult<AgentEvent> }
@@ -284,6 +293,7 @@ export class HostToolGateway {
       messages: [assistant, result],
       preserveDraft: true,
     });
+    failed ||= result.toolProvenance?.tool === name && requiresSetup(content);
     return {
       ...(failed ? { isError: true } : {}),
       content: [

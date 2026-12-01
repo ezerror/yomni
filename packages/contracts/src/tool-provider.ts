@@ -77,6 +77,49 @@ export interface ToolProviderExecuteRequest extends ToolProviderRequest {
 export type ToolProviderExecutionEvent =
   | { readonly type: "progress"; readonly message: string }
   | { readonly type: "result"; readonly value: unknown };
+
+/** A tool provider returns this only after confirming the underlying operation did not start. */
+export interface ToolSetupRequiredResult {
+  /** Plain explanation for callers that have no interactive surface. */
+  readonly error: string;
+  readonly code: "TOOL_SETUP_REQUIRED";
+  readonly toolSetup: {
+    readonly kind: "sign-in";
+    /** A short locator within the executing provider's own settings section. */
+    readonly page: string;
+  };
+}
+
+export function isToolSetupRequiredResult(
+  value: unknown,
+): value is ToolSetupRequiredResult {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("code" in value) ||
+    value.code !== "TOOL_SETUP_REQUIRED" ||
+    !("error" in value) ||
+    typeof value.error !== "string" ||
+    !value.error.trim() ||
+    !("toolSetup" in value)
+  ) {
+    return false;
+  }
+  const setup = value.toolSetup;
+  return Boolean(
+    setup &&
+      typeof setup === "object" &&
+      "kind" in setup &&
+      setup.kind === "sign-in" &&
+      "page" in setup &&
+      typeof setup.page === "string" &&
+      setup.page.length > 0 &&
+      setup.page.length <= 120 &&
+      /^[a-z0-9]/i.test(setup.page) &&
+      !/[^a-z0-9._:-]/i.test(setup.page),
+  );
+}
+
 export interface ToolProviderPreviewRequest extends ToolProviderRequest {
   readonly delta: string;
   readonly reset?: boolean;

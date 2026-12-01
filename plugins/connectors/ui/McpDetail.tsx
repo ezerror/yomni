@@ -18,6 +18,7 @@ export function McpDetail({
   onBack,
   perform,
   connectorMode = false,
+  readOnlyConfiguration = false,
 }: {
   item?: McpServerStatus | undefined;
   scope: ConfigurationScope;
@@ -25,6 +26,7 @@ export function McpDetail({
   onBack(): void;
   perform(action: () => Promise<void>): Promise<void>;
   connectorMode?: boolean;
+  readOnlyConfiguration?: boolean;
 }): React.JSX.Element {
   const services = useApplicationServices();
   const { t, i18n } = useTranslation("core");
@@ -59,12 +61,14 @@ export function McpDetail({
   const [source, setSource] = useState("");
   const [formError, setFormError] = useState("");
   const [removeOpen, setRemoveOpen] = useState(false);
+  const endpointReadOnly =
+    !!item && (readOnlyConfiguration || scope.projectId !== null);
   const [configurationLoaded, setConfigurationLoaded] = useState(
-    !item || scope.projectId !== null,
+    !item || endpointReadOnly,
   );
   useEffect(() => {
     let cancelled = false;
-    if (!item || scope.projectId !== null) {
+    if (!item || endpointReadOnly) {
       setConfigurationLoaded(true);
       return;
     }
@@ -97,8 +101,7 @@ export function McpDetail({
     return () => {
       cancelled = true;
     };
-  }, [item?.id, scope.projectId]);
-  const endpointReadOnly = !!item && scope.projectId !== null;
+  }, [item?.id, endpointReadOnly, scope.projectId]);
   const signature = JSON.stringify([
     name,
     url,
@@ -265,7 +268,7 @@ export function McpDetail({
       {!importOpen && formError && (
         <DialogNotice tone="error">{formError}</DialogNotice>
       )}
-      {connectorMode && endpointReadOnly && (
+      {connectorMode && endpointReadOnly && !readOnlyConfiguration && (
         <DialogNotice>
           {zh
             ? "连接配置由所有工作区共享。切换管理范围到“所有工作区”后可编辑；当前范围可单独调整启用状态。"

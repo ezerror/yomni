@@ -6,10 +6,14 @@ export function ConnectorWorkbench({
   projectId,
   sessionId,
   embedded = false,
+  initialPage,
+  onClose,
 }: {
   projectId: string;
   sessionId?: string | undefined;
   embedded?: boolean;
+  initialPage?: string | undefined;
+  onClose?: (() => void) | undefined;
 }) {
   const { i18n } = useTranslation("core");
   return (
@@ -26,9 +30,11 @@ export function ConnectorWorkbench({
         aria-label={i18n.language.startsWith("zh") ? "连接器" : "Connectors"}
       >
         <ConnectorSettingsPage
-          key={`${projectId}:${sessionId ?? ""}`}
+          key={JSON.stringify([projectId, sessionId, initialPage])}
           projectId={projectId}
           sessionId={sessionId}
+          initialPage={initialPage}
+          onClose={onClose}
         />
       </main>
     </UiProvider>

@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import { once } from "node:events";
 import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import { createRequire } from "node:module";
@@ -28,6 +28,7 @@ import {
 } from "@yomni/contracts/tool-provider";
 import type { PluginContext, ServiceHandle } from "@yomni/contracts/plugin";
 import type { ToolContext } from "@yomni/contracts";
+import { browserPortAllowed } from "../src/browser-port";
 import { activate } from "../src/index";
 import pkg from "../package.json";
 import manifest from "../yomni-manifest.json";
@@ -549,8 +550,13 @@ function running(pid: number) {
     return false;
   }
 }
-async function httpFixture({ sessionful = false } = {}) {
+async function httpFixture({ sessionful = false, legacySse = false } = {}) {
   let base = "";
+  let accessToken = "private-oauth-token";
+  let pingStatus: number | "unsupported" | undefined;
+  let toolStatus: number | undefined;
+  let allowRefresh = true;
+  let events: ServerResponse | undefined;
   let sessionId: string | undefined;
   let sessionCount = 0;
   const authorizations: string[] = [];
@@ -571,10 +577,19 @@ async function httpFixture({ sessionful = false } = {}) {
     if (req.url === "/token") {
       let body = "";
       for await (const chunk of req) body += chunk;
-      grants.push(new URLSearchParams(body));
+      const grant = new URLSearchParams(body);
+      grants.push(grant);
+      if (grant.get("grant_type") === "refresh_token") {
+        if (!allowRefresh)
+          return res
+            .writeHead(400)
+            .end(JSON.stringify({ error: "invalid_grant" }));
+        accessToken = "private-oauth-refreshed";
+        pingStatus = undefined;
+      }
       return res.end(
         JSON.stringify({
-          access_token: "private-oauth-token",
+          access_token: accessToken,
           refresh_token: "private-refresh-token",
           token_type: "Bearer",
           expires_in: 3600,
@@ -583,18 +598,23 @@ async function httpFixture({ sessionful = false } = {}) {
     }
     if (new URL(req.url ?? "/", "http://127.0.0.1").pathname !== "/mcp")
       return res.writeHead(404).end("{}");
+    if (legacySse && req.method === "GET") {
+      events = res;
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      return res.write("event: endpoint\ndata: /mcp\n\n");
+    }
     if (req.method !== "POST") return res.writeHead(405).end();
     authorizations.push(String(req.headers.authorization ?? ""));
     let body = "";
     for await (const chunk of req) body += chunk;
     const input = JSON.parse(body);
     if (input.id === undefined) return res.writeHead(202).end();
+    const received = req.headers["mcp-session-id"] as string | undefined;
+    requests.push({
+      method: input.method,
+      ...(received ? { sessionId: received } : {}),
+    });
     if (sessionful) {
-      const received = req.headers["mcp-session-id"] as string | undefined;
-      requests.push({
-        method: input.method,
-        ...(received ? { sessionId: received } : {}),
-      });
       if (input.method === "initialize") {
         sessionId = `session-${++sessionCount}`;
         res.setHeader("mcp-session-id", sessionId);
@@ -602,21 +622,56 @@ async function httpFixture({ sessionful = false } = {}) {
         return res.writeHead(404).end("{}");
       }
     }
+    const respond = (
+      body: { result: unknown } | { error: { code: number; message: string } },
+    ) => {
+      const message = JSON.stringify({ jsonrpc: "2.0", id: input.id, ...body });
+      if (!legacySse) return res.end(message);
+      events?.write(`event: message\ndata: ${message}\n\n`);
+      return res.writeHead(202).end();
+    };
+    const failure =
+      input.method === "ping"
+        ? pingStatus
+        : input.method === "tools/call"
+          ? toolStatus
+          : undefined;
+    if (failure === "unsupported")
+      return respond({ error: { code: -32601, message: "Method not found" } });
+    if (failure) {
+      if (failure === 401)
+        res.setHeader("www-authenticate", 'Bearer error="invalid_token"');
+      if (failure === 403 && input.method === "tools/call")
+        res.setHeader(
+          "www-authenticate",
+          'Bearer error="insufficient_scope", scope="write"',
+        );
+      return res.writeHead(failure).end("{}");
+    }
     const result =
       input.method === "initialize"
         ? {
-            protocolVersion: "2025-03-26",
+            protocolVersion: legacySse ? "2024-11-05" : "2025-03-26",
             capabilities: { tools: {} },
             serverInfo: { name: "http fixture", version: "1" },
           }
         : input.method === "tools/list"
           ? { tools: [{ name: "read", inputSchema: { type: "object" } }] }
-          : { content: [{ type: "text", text: "HTTP result" }] };
-    return res.end(JSON.stringify({ jsonrpc: "2.0", id: input.id, result }));
+          : input.method === "ping"
+            ? {}
+            : { content: [{ type: "text", text: "HTTP result" }] };
+    return respond({ result });
   });
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  for (;;) {
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const { port } = server.address() as { port: number };
+    if (browserPortAllowed(port)) {
+      base = `http://127.0.0.1:${port}`;
+      break;
+    }
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
   cleanup.push(async () => {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -626,10 +681,38 @@ async function httpFixture({ sessionful = false } = {}) {
     grants,
     authorizations,
     requests,
+    failPing: (status: number, refresh = true) => {
+      pingStatus = status;
+      allowRefresh = refresh;
+    },
+    skipPing: () => {
+      pingStatus = "unsupported";
+    },
+    failTool: (status: number) => {
+      toolStatus = status;
+    },
     expire: () => {
       sessionId = undefined;
     },
   };
+}
+async function signedInToolFixture(transport: "http" | "sse" = "http") {
+  const f = await fixture();
+  const http = await httpFixture({ legacySse: transport === "sse" });
+  f.browser.mockImplementation(async (url: string) => {
+    const params = new URL(url).searchParams;
+    await fetch(
+      `${params.get("redirect_uri")}?state=${params.get("state")}&code=test`,
+    );
+  });
+  const id = await f.client.save({
+    name: "OAuth fixture",
+    transport,
+    url: http.base + "/mcp",
+    oauth: { clientId: "public-client" },
+  });
+  await f.client.login(id, { projectId: "project-a" });
+  return { ...f, id, http };
 }
 describe("connectors owner through ordinary declared services", () => {
   it("owns scoped installation plans without returning secrets and deduplicates confirmed imports", async () => {
@@ -996,4 +1079,79 @@ describe("connectors owner through ordinary declared services", () => {
       (await f.client.list({ projectId: "project-a" }))[0]?.authState,
     ).toBe("signed-out");
   });
+  it("refreshes during read-only preflight and reports signed-out tools without invoking them or a browser", async () => {
+    const { manager, http, id, browser, tools } = await signedInToolFixture();
+    const delivered = () =>
+      http.requests.filter(({ method }) => method === "tools/call");
+    const run = async () => {
+      const pending = await pendingTool(manager);
+      await pending.approve();
+      return pending.result;
+    };
+
+    http.failPing(401);
+    expect(await run()).toContain("HTTP result");
+    expect(http.grants.at(-1)?.get("grant_type")).toBe("refresh_token");
+    expect(http.authorizations).toContain("Bearer private-oauth-refreshed");
+    expect(delivered()).toHaveLength(1);
+
+    for (const status of [403, 503]) {
+      http.failPing(status);
+      const unavailable = JSON.parse(await run());
+      expect(unavailable.error).toContain("Could not verify this connector");
+      expect(unavailable.toolSetup).toBeUndefined();
+      expect(delivered()).toHaveLength(1);
+    }
+
+    http.failPing(401, false);
+    expect(JSON.parse(await run())).toEqual({
+      error: "Sign in to this connector before running this tool.",
+      code: "TOOL_SETUP_REQUIRED",
+      toolSetup: { kind: "sign-in", page: `instance:${id}` },
+    });
+    expect(delivered()).toHaveLength(1);
+    expect(browser).toHaveBeenCalledTimes(1);
+    expect(
+      (await catalog(tools, request("project-b", "session-b"))).definitions,
+    ).toHaveLength(0);
+  });
+
+  it("uses the existing OAuth tool path when a connector explicitly does not support ping", async () => {
+    const { manager, http, browser } = await signedInToolFixture();
+    http.skipPing();
+    const call = await pendingTool(manager);
+    await call.approve();
+    expect(await call.result).toContain("HTTP result");
+    expect(
+      http.requests.filter(({ method }) => method === "tools/call"),
+    ).toHaveLength(1);
+    expect(browser).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { transport: "http", status: 401 },
+    { transport: "http", status: 403 },
+    { transport: "sse", status: 401 },
+  ] as const)(
+    "keeps $transport $status after tool dispatch outcome-unknown without replay or a setup action",
+    async ({ transport, status }) => {
+      const { manager, http, browser } = await signedInToolFixture(transport);
+      http.failTool(status);
+      const pending = await pendingTool(manager);
+      await pending.approve();
+      const result = JSON.parse(await pending.result);
+      expect(result.error).toContain("MCP_RESULT_UNAVAILABLE:");
+      expect(result.toolSetup).toBeUndefined();
+      expect(
+        http.requests.filter(({ method }) => method === "ping"),
+      ).toHaveLength(1);
+      expect(
+        http.requests.filter(({ method }) => method === "tools/call"),
+      ).toHaveLength(1);
+      expect(http.grants.map((grant) => grant.get("grant_type"))).toEqual([
+        "authorization_code",
+      ]);
+      expect(browser).toHaveBeenCalledTimes(1);
+    },
+  );
 });

@@ -19,6 +19,8 @@ import { ToolOutput } from "./ToolOutput";
 import { nativeCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
 import type { ConversationFindMatch } from "./conversation-find-documents";
+import { ToolSetupAction } from "./ToolSetupAction";
+import { toolSetupSettingsTarget } from "./tool-setup";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
 
 export function ToolCard({
@@ -59,6 +61,7 @@ export function ToolCard({
   const output = nativeCommand ? nativeCommand.output : parsedResult(message);
   const metric = toolMetric(output, presentation, zh);
   const failure = state === "failed" ? toolResult(message) : undefined;
+  const setup = failure && toolSetupSettingsTarget(call, message);
   const mcpStatus = failure?.mcpOutcome && t(`mcp.toolStatus.${failure.mcpOutcome}`);
   const status =
     state === "running"
@@ -184,8 +187,16 @@ export function ToolCard({
       input={streamingPreview ? {} : call.input}
       output={state === "failed" && consoleOutput ? consoleOutput : output}
       preserveDetailsOnFailure={!!nativeCommand}
-      error={failure?.approvalDeclined ? (zh ? "已拒绝，工具未执行。" : "Approval declined. The tool was not run.") : undefined}
-      failureDetails={failure?.approvalDeclined && nativeFiles.length > 0 ? (
+      error={setup
+        ? zh
+          ? "请登录工具的服务连接，然后手动重试请求。"
+          : "Sign in to the tool’s service connection, then retry your request."
+        : failure?.approvalDeclined
+          ? zh ? "已拒绝，工具未执行。" : "Approval declined. The tool was not run."
+          : undefined}
+      failureDetails={setup ? (
+        <ToolSetupAction target={setup} />
+      ) : failure?.approvalDeclined && nativeFiles.length > 0 ? (
         <AgentFileChange
           value={{ status: "declined", files: nativeFiles }}
           locale={zh ? "zh" : "en"}

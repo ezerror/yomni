@@ -8,11 +8,19 @@ import {
   getDefaultEnvironment,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
-import type { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
-import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import {
+  UnauthorizedError,
+  type OAuthClientProvider,
+} from "@modelcontextprotocol/sdk/client/auth.js";
+import {
+  CallToolResultSchema,
+  ErrorCode,
+  McpError,
+} from "@modelcontextprotocol/sdk/types.js";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import type { JsonSchemaType } from "@modelcontextprotocol/sdk/validation";
 import { createHash } from "node:crypto";
+import { McpOAuthLoginRequired } from "./mcp-oauth";
 import { MCP_SKILLS_EXTENSION, McpSkills } from "./mcp-skills";
 import type {
   McpServerConfig,
@@ -20,11 +28,44 @@ import type {
   ToolContext,
   ToolDefinition,
 } from "@yomni/contracts";
+import type { ToolSetupRequiredResult } from "@yomni/contracts/tool-provider";
 
 export interface McpToolDescriptor {
   readonly name: string;
   readonly definition: ToolDefinition;
   readonly signature: string;
+}
+
+function isToolPost(init?: RequestInit): boolean {
+  if (init?.method !== "POST" || typeof init.body !== "string") return false;
+  try {
+    return (
+      (JSON.parse(init.body) as { method?: unknown } | null)?.method ===
+      "tools/call"
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function fetchWithoutToolAuthReplay(
+  url: string | URL,
+  init?: RequestInit,
+) {
+  const response = await fetch(url, init);
+  if (
+    (response.status === 401 || response.status === 403) &&
+    isToolPost(init)
+  ) {
+    // The transport would refresh authorization and resend this same request.
+    // Auth may have changed after preflight and the server may have received it.
+    await response.body?.cancel().catch(() => {});
+    throw new StreamableHTTPError(
+      response.status,
+      "MCP tool authentication failed after dispatch",
+    );
+  }
+  return response;
 }
 
 /** A transport owns its client, process, published definitions and in-flight RPCs. */
@@ -41,6 +82,7 @@ export class McpConnection {
     | SSEClientTransport;
   private readonly controller = new AbortController();
   private readonly outputSchemas = new AjvJsonSchemaValidator();
+  private readonly checkToolOAuth: boolean;
   private closing: Promise<void> | undefined;
   private contributions: readonly ToolContribution[] = [];
   private descriptors: readonly McpToolDescriptor[] = [];
@@ -57,6 +99,15 @@ export class McpConnection {
     onClose: () => void,
     authProvider?: OAuthClientProvider,
   ) {
+    this.checkToolOAuth = Boolean(
+      authProvider && config.oauth && config.transport !== "stdio",
+    );
+    const oauthTransport = authProvider
+      ? {
+          authProvider,
+          ...(this.checkToolOAuth ? { fetch: fetchWithoutToolAuthReplay } : {}),
+        }
+      : {};
     this.transport =
       config.transport === "stdio"
         ? new StdioClientTransport({
@@ -68,11 +119,11 @@ export class McpConnection {
           })
         : config.transport === "sse"
           ? new SSEClientTransport(new URL(config.url!), {
-              ...(authProvider ? { authProvider } : {}),
+              ...oauthTransport,
               requestInit: { headers: { ...config.headers } },
             })
           : new StreamableHTTPClientTransport(new URL(config.url!), {
-              ...(authProvider ? { authProvider } : {}),
+              ...oauthTransport,
               requestInit: {
                 redirect: "error",
                 headers: { ...config.headers },
@@ -176,6 +227,19 @@ export class McpConnection {
                 );
               if (tool.execution?.taskSupport === "required")
                 throw new Error("This MCP tool requires task-based execution");
+              if (
+                this.checkToolOAuth &&
+                (await this.toolSignInRequired(context.signal))
+              ) {
+                return {
+                  error: "Sign in to this connector before running this tool.",
+                  code: "TOOL_SETUP_REQUIRED",
+                  toolSetup: {
+                    kind: "sign-in",
+                    page: `instance:${this.config.id}`,
+                  },
+                } satisfies ToolSetupRequiredResult;
+              }
               let result;
               try {
                 result = await this.client.request(
@@ -199,21 +263,24 @@ export class McpConnection {
                   { cause },
                 );
               }
-              if (result.isError)
-                return { ...result, mcpOutcome: "server-error" };
+              // These top-level fields are reserved for locally assessed recovery.
+              const { toolSetup: _toolSetup, ...output } = result;
+              if (output.code === "TOOL_SETUP_REQUIRED") delete output.code;
+              if (output.isError)
+                return { ...output, mcpOutcome: "server-error" };
               if (
                 validateOutput &&
-                (!result.structuredContent ||
-                  !validateOutput(result.structuredContent).valid)
+                (!output.structuredContent ||
+                  !validateOutput(output.structuredContent).valid)
               )
                 return {
-                  content: result.content,
+                  content: output.content,
                   isError: true,
                   mcpOutcome: "invalid-output",
                   error:
                     "The server response did not match the tool output schema. Check the result or the server before retrying.",
                 };
-              return result;
+              return output;
             },
           });
           descriptors.push({
@@ -262,6 +329,29 @@ export class McpConnection {
       signal: AbortSignal.any([signal, this.signal]),
       timeout: this.config.startupTimeoutMs ?? 15000,
     });
+  }
+  private async toolSignInRequired(signal: AbortSignal): Promise<boolean> {
+    try {
+      await this.verify(signal);
+      this.signal.throwIfAborted();
+      signal.throwIfAborted();
+      return false;
+    } catch (cause) {
+      this.signal.throwIfAborted();
+      signal.throwIfAborted();
+      if (cause instanceof McpError && cause.code === ErrorCode.MethodNotFound)
+        return false;
+      if (
+        cause instanceof McpOAuthLoginRequired ||
+        cause instanceof UnauthorizedError ||
+        (cause instanceof StreamableHTTPError && cause.code === 401)
+      )
+        return true;
+      throw new Error(
+        "Could not verify this connector before running the tool.",
+        { cause },
+      );
+    }
   }
   isSessionExpired(error: unknown): boolean {
     const cause = error instanceof Error ? (error.cause ?? error) : error;
