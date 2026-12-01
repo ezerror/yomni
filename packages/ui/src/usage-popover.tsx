@@ -10,7 +10,7 @@ import { BarChart3, RefreshCw } from "./icons.js";
 import { ModelBrandIcon } from "./model-brand-icon.js";
 import { focusPopoverSurface } from "./popover-focus.js";
 import { IconButton } from "./primitives.js";
-import { useUi } from "./provider.js";
+import { cx, useUi } from "./provider.js";
 import { StatusBarButton } from "./status-bar.js";
 import { Tooltip } from "./tooltip.js";
 import { UsageDailySummary, type UsageToday } from "./usage-daily-summary.js";
@@ -164,7 +164,10 @@ export function UsagePopover({
       )}
       <Popover.Portal container={portal}>
         <Popover.Content
-          className="yomni-usage-popover"
+          className={cx(
+            "yomni-usage-popover",
+            inStatusBar && "yomni-status-bar-compact-card",
+          )}
           side="top"
           align="start"
           sideOffset={inStatusBar ? 6 : 8}
@@ -172,7 +175,12 @@ export function UsagePopover({
           aria-label={copy.title}
           onOpenAutoFocus={focusPopoverSurface}
         >
-          <header className="yomni-usage-header">
+          <header
+            className={cx(
+              "yomni-usage-header",
+              inStatusBar && "yomni-status-bar-card-header",
+            )}
+          >
             <strong>{copy.title}</strong>
             <Tooltip content={copy.refresh}>
               <IconButton
@@ -182,10 +190,10 @@ export function UsagePopover({
                   if (!busy) onRefresh();
                 }}
                 size="icon"
-                variant="secondary"
+                variant={inStatusBar ? "ghost" : "secondary"}
               >
                 <RefreshCw
-                  size={15}
+                  size={inStatusBar ? 14 : 15}
                   className={busy ? "yomni-spin" : undefined}
                 />
               </IconButton>
@@ -211,7 +219,10 @@ export function UsagePopover({
                 return (
                   <section key={key} className="yomni-usage-account">
                     <header>
-                      <ModelBrandIcon model={vendor} size={20} />
+                      <ModelBrandIcon
+                        model={vendor}
+                        size={inStatusBar ? 14 : 20}
+                      />
                       <strong>{name}</strong>
                       {status?.plan && (
                         <span className="yomni-usage-plan">

@@ -196,6 +196,8 @@ try {
     modelUsage.getByText("Total tokens", { exact: true }),
   ).toBeVisible();
   await capture("light-model-usage");
+  const usageCard = await modelUsage.boundingBox();
+  expect(usageCard).not.toBeNull();
   await modelUsage.press("Escape");
   await expect(usageEntry).toBeFocused();
   await first.press("Enter");
@@ -282,6 +284,9 @@ try {
     page.getByText("Agent · Inactive", { exact: true }),
   ).toBeVisible();
   await capture("dark-narrow-power-menu");
+  const powerCard = await page.locator(".yomni-work-power-menu").boundingBox();
+  expect(powerCard).not.toBeNull();
+  expect(usageCard.width).toBeCloseTo(powerCard.width, 0);
   await powerChoice("On").press("ArrowDown");
   await expect(powerChoice("Agent")).toBeFocused();
   await powerChoice("Agent").press("ArrowUp");
@@ -497,6 +502,10 @@ try {
   await expect(taskCenter).toBeVisible();
   await expect(taskCenter).toBeFocused();
   await capture("dark-narrow-background-tasks");
+  const tasksCard = await taskCenter.boundingBox();
+  expect(tasksCard).not.toBeNull();
+  expect(tasksCard.width).toBeCloseTo(powerCard.width, 0);
+  expect(tasksCard.height).toBeLessThan(powerCard.height);
   await taskCenter.press("Escape");
   await expect(taskCenter).toHaveCount(0);
   await page.reload();
@@ -595,6 +604,11 @@ try {
         passed: true,
         screenshots,
         errors,
+        statusCardWidths: {
+          power: powerCard.width,
+          usage: usageCard.width,
+          tasks: tasksCard.width,
+        },
         resourceLayout: { narrow: narrowResource, wide: wideResource },
       },
       null,

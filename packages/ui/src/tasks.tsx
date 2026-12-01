@@ -434,16 +434,24 @@ function TaskCenterContent({
       <Popover.Portal container={portal}>
         <Popover.Content
           onOpenAutoFocus={focusPopoverSurface}
-          className="yomni-task-center"
+          className={cx(
+            "yomni-task-center",
+            inStatusBar && "yomni-status-bar-compact-card",
+          )}
           side={inStatusBar ? "top" : "right"}
           align="end"
           sideOffset={inStatusBar ? 6 : 10}
           collisionPadding={12}
           aria-label={copy.title}
         >
-          <header className="yomni-task-center-head">
+          <header
+            className={cx(
+              "yomni-task-center-head",
+              inStatusBar && "yomni-status-bar-card-header",
+            )}
+          >
             <strong>{copy.title}</strong>
-            <span>{summary}</span>
+            {(!inStatusBar || running.length > 0) && <span>{summary}</span>}
             <Tooltip content={copy.filter}>
               <IconButton
                 variant="ghost"
@@ -515,15 +523,17 @@ function TaskCenterContent({
               />
             </div>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p className="yomni-task-center-error" role="alert">
+              {error}
+            </p>
+          )}
           <div className="yomni-task-center-scroll">
             <TaskList tasks={current} {...actions} />
-            {!current.length && (
+            {!current.length && (!inStatusBar || !finished.length) && (
               <div className="yomni-task-empty">
-                <CircleCheck size={22} />
-                <span>
-                  {tasks.length ? copy.noMatches : copy.empty}
-                </span>
+                <CircleCheck size={inStatusBar ? 14 : 22} aria-hidden />
+                <span>{tasks.length ? copy.noMatches : copy.empty}</span>
               </div>
             )}
             {finished.length > 0 && (

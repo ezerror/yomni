@@ -722,7 +722,8 @@
 .yomni-usage-header strong {
   margin-right: auto;
 }
-.yomni-usage-popover > .yomni-usage-header
+.yomni-usage-popover
+  > .yomni-usage-header:not(.yomni-status-bar-card-header)
   .yomni-button.yomni-control-button.yomni-icon-button[type] {
   --button-height: 26px;
   --button-face: light-dark(
@@ -1018,6 +1019,102 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
+
+.yomni-usage-popover.yomni-status-bar-compact-card .yomni-usage-body {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+
+.yomni-usage-popover.yomni-status-bar-compact-card
+  .yomni-status-bar-card-header
+  .yomni-button.yomni-control-button.yomni-icon-button[type] {
+  --button-height: 24px;
+  --button-face: transparent;
+  --button-edge: transparent;
+  --button-hover: var(--yomni-soft);
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  border-radius: 6px;
+}
+
+.yomni-status-bar-compact-card :is(.yomni-usage-quotas, .yomni-usage-today) {
+  gap: 6px;
+  padding: 8px var(--yomni-status-bar-card-gutter);
+  border-radius: 0;
+  background: transparent;
+}
+
+.yomni-status-bar-compact-card .yomni-usage-today {
+  border-block-start: 1px solid var(--yomni-line);
+}
+
+.yomni-status-bar-compact-card .yomni-usage-account {
+  gap: 6px;
+}
+
+.yomni-status-bar-compact-card .yomni-usage-account + .yomni-usage-account {
+  padding-block-start: 6px;
+}
+
+.yomni-status-bar-compact-card .yomni-usage-account > header {
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+
+.yomni-status-bar-compact-card .yomni-usage-account > header strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.yomni-status-bar-compact-card .yomni-usage-account-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.yomni-status-bar-compact-card
+  :is(.yomni-usage-account > header strong, .yomni-usage-today-heading strong) {
+  font-size: 12px;
+}
+
+.yomni-status-bar-compact-card
+  .yomni-usage-account
+  :is(.yomni-account-quota-track, .yomni-account-quota-track > svg) {
+  height: 10px;
+}
+
+.yomni-status-bar-compact-card .yomni-usage-today-content:not([hidden]) {
+  gap: 7px;
+}
+
+.yomni-status-bar-compact-card .yomni-usage-total dd {
+  font-size: 19px;
+}
+
+.yomni-status-bar-compact-card
+  :is(.yomni-usage-balances, .yomni-usage-cost)
+  dd {
+  font-size: 14px;
+}
+
+.yomni-status-bar-compact-card .yomni-usage-balances dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.yomni-status-bar-compact-card .yomni-usage-token-share {
+  height: 5px;
+}
+
+.yomni-status-bar-compact-card .yomni-usage-token-breakdown {
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
 @media (max-height: 700px) {
   .yomni-usage-header {
     padding-top: 6px;

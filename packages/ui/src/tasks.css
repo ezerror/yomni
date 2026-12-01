@@ -236,6 +236,58 @@
   color: var(--yomni-muted);
   font-size: 12px;
 }
+.yomni-task-center.yomni-status-bar-compact-card
+  .yomni-task-center-head
+  strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.yomni-task-center.yomni-status-bar-compact-card
+  .yomni-task-center-head
+  > span {
+  margin-right: 0;
+  line-height: 14px;
+}
+.yomni-task-center.yomni-status-bar-compact-card .yomni-icon-button {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+}
+.yomni-task-center.yomni-status-bar-compact-card .yomni-task-center-scroll {
+  max-height: min(300px, calc(100dvh - 88px));
+}
+.yomni-task-center.yomni-status-bar-compact-card
+  :is(.yomni-task-card, .yomni-task-filters, .yomni-task-history) {
+  padding: 8px var(--yomni-status-bar-card-gutter);
+}
+.yomni-task-center.yomni-status-bar-compact-card .yomni-task-main {
+  gap: 6px;
+}
+.yomni-task-center.yomni-status-bar-compact-card
+  .yomni-task-meta
+  > span:first-child {
+  max-width: 100%;
+}
+.yomni-task-center.yomni-status-bar-compact-card
+  :is(.yomni-task-detail, .yomni-task-error, .yomni-progress) {
+  margin-inline-start: 21px;
+}
+.yomni-task-center.yomni-status-bar-compact-card .yomni-task-center-error {
+  margin: 8px var(--yomni-status-bar-card-gutter);
+  color: var(--yomni-danger);
+  overflow-wrap: anywhere;
+}
+.yomni-task-center.yomni-status-bar-compact-card .yomni-task-empty {
+  min-height: 38px;
+  padding: 7px var(--yomni-status-bar-card-gutter);
+  justify-content: flex-start;
+  flex-direction: row;
+  gap: 6px;
+}
+.yomni-task-center.yomni-status-bar-compact-card .yomni-task-empty svg {
+  flex: none;
+}
 .yomni-task-center-trigger {
   position: relative;
   display: inline-flex;

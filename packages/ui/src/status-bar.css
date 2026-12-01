@@ -74,6 +74,37 @@
   color: var(--yomni-ink, var(--text));
 }
 
+.yomni-status-bar-compact-card[role="dialog"] {
+  --yomni-status-bar-card-gutter: 10px;
+  box-sizing: border-box;
+  inline-size: min(272px, calc(100vw - 24px));
+  min-inline-size: 0;
+  max-block-size: min(360px, var(--radix-popover-content-available-height));
+  border-radius: 8px;
+  corner-shape: superellipse(1.5);
+  background: var(--yomni-page);
+  box-shadow: 0 6px 18px light-dark(#0000001a, #0000005c);
+}
+
+.yomni-status-bar-compact-card > .yomni-status-bar-card-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-block-size: 34px;
+  padding: 4px var(--yomni-status-bar-card-gutter);
+  border-block-end: 1px solid var(--yomni-line);
+}
+
+.yomni-status-bar-compact-card > .yomni-status-bar-card-header > strong {
+  min-inline-size: 0;
+  margin-inline-end: auto;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
 .yomni-status-bar-popover {
   width: min(272px, calc(100vw - 16px));
   max-height: calc(100dvh - 44px);
