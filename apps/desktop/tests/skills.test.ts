@@ -291,6 +291,11 @@ it("uses directory fallback metadata and rejects an oversized explicit import", 
   expect(
     (await client.list()).find((item) => item.name === "fallback"),
   ).toBeTruthy();
-  await writeFile(path, "x".repeat(20_001));
-  await expect(client.resolve({ source: path })).rejects.toThrow("20 KB");
+  const documentLimit = 64 * 1024;
+  await writeFile(path, "x".repeat(documentLimit));
+  await expect(client.resolve({ source: path })).resolves.toMatchObject({
+    kind: "plans",
+  });
+  await writeFile(path, "x".repeat(documentLimit + 1));
+  await expect(client.resolve({ source: path })).rejects.toThrow("64 KB");
 });

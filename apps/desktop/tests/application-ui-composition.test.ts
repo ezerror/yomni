@@ -101,9 +101,14 @@ it("connects the shipped application regions through their public declarations",
       "project",
     );
     expect(sections.diagnostics).toEqual([]);
-    expect(sections.matches.map(item => item.contribution.id).sort()).toEqual([
-      "yomni.connectors.settings", "yomni.models.settings", "yomni.network-proxy.settings",
-      "yomni.notifications.settings", "yomni.plugin-manager.settings", "yomni.storage-usage.settings",
+    expect(sections.matches.map((item) => item.contribution.id).sort()).toEqual([
+      "yomni.connectors.settings",
+      "yomni.models.agent-launch-settings",
+      "yomni.models.settings",
+      "yomni.network-proxy.settings",
+      "yomni.notifications.settings",
+      "yomni.plugin-manager.settings",
+      "yomni.storage-usage.settings",
       "yomni.user-accounts.settings",
     ]);
   } finally {
