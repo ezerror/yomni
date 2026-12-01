@@ -1,16 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ModelAccountStatus } from "@yomni/contracts";
+import type { ModelProviderUsage } from "@yomni/contracts/model-endpoint";
 import {
   observeServiceEvents,
   useApplicationServices,
 } from "@yomni/plugin-sdk/application-clients";
-import { AccountUsage } from "@yomni/ui/account-usage";
+import {
+  AccountUsage,
+  formatProviderBalance,
+  ProviderUsageCard,
+} from "@yomni/ui/account-usage";
 import { ModelBrandIcon, PopoverMorph, StatusBarButton } from "@yomni/ui";
 import { RefreshCw } from "@yomni/ui/icons";
 import { selectQuotaAccount } from "./model-quota-account";
+import "./model-quota-status.css";
 
 const refreshInterval = 5 * 60_000;
+type QuotaSource = "cli" | "account" | "api";
 
 function remainingTime(timestamp: number, now: number, locale: string) {
   const minutes = Math.max(0, Math.ceil((timestamp - now) / 60_000));
@@ -56,11 +63,14 @@ function QuotaForProfile({
   const services = useApplicationServices();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const [source, setSource] = useState<"cli" | "account">();
+  const locale = zh ? "zh" : "en";
+  const [source, setSource] = useState<QuotaSource>();
   const activeTarget = useRef("");
   const [status, setStatus] = useState<ModelAccountStatus>();
+  const [apiUsage, setApiUsage] = useState<ModelProviderUsage>();
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const handledRefresh = useRef(0);
   const [now, setNow] = useState(Date.now);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -68,11 +78,12 @@ function QuotaForProfile({
   useEffect(() => {
     const controller = new AbortController();
     let reading = false;
-    function selectTarget(kind?: "cli" | "account", id?: string) {
+    function selectTarget(kind?: QuotaSource, id?: string) {
       const target = kind ? `${kind}:${id}` : "";
       if (target !== activeTarget.current) {
         activeTarget.current = target;
         setStatus(undefined);
+        setApiUsage(undefined);
         setOpen(false);
       }
       setSource(kind);
@@ -80,7 +91,9 @@ function QuotaForProfile({
     async function read() {
       if (reading) return;
       reading = true;
-      let supported = false;
+      const forceRefresh = handledRefresh.current !== refresh;
+      handledRefresh.current = refresh;
+      let readingSource: QuotaSource | undefined;
       try {
         const profile = profileId
           ? (await services.models.list()).find((item) => item.id === profileId)
@@ -88,7 +101,7 @@ function QuotaForProfile({
         controller.signal.throwIfAborted();
         const connection = profile?.connection;
         if (connection?.kind === "agent" && connection.adapterId === "codex") {
-          supported = true;
+          readingSource = "cli";
           selectTarget("cli", connection.instanceId);
           if (remoteWorkspace) {
             setStatus({
@@ -104,11 +117,32 @@ function QuotaForProfile({
           )?.inspection?.status;
           controller.signal.throwIfAborted();
           const quota =
-            !refresh && saved && Date.now() - saved.observedAt < refreshInterval
+            !forceRefresh &&
+            saved &&
+            Date.now() - saved.observedAt < refreshInterval
               ? saved
               : (await services.connections.inspect(connection.instanceId))
                   .status;
           if (!controller.signal.aborted) setStatus(quota);
+          return;
+        }
+        if (profile && (!connection || connection.kind === "api")) {
+          if (!profile.enabled) {
+            selectTarget();
+            return;
+          }
+          readingSource = "api";
+          selectTarget("api", `${profile.id}:${profile.updatedAt}`);
+          setBusy(true);
+          const usage = await services.models.accountUsage(
+            profile,
+            forceRefresh,
+            { signal: controller.signal },
+          );
+          if (!controller.signal.aborted) {
+            if (usage.state === "unsupported") selectTarget();
+            else setApiUsage(usage);
+          }
           return;
         }
         const providers = await services.accounts.list();
@@ -121,19 +155,30 @@ function QuotaForProfile({
           selectTarget();
           return;
         }
-        supported = true;
+        readingSource = "account";
         selectTarget("account", account.id);
         setBusy(true);
-        const quota = await services.accounts.usage(account.id, refresh > 0);
+        const quota = await services.accounts.usage(account.id, forceRefresh);
         if (!controller.signal.aborted) setStatus(quota);
       } catch {
-        if (supported && !controller.signal.aborted)
-          setStatus((previous) => ({
-            observedAt: 0,
-            windows: [],
-            ...previous,
-            state: "unavailable",
-          }));
+        if (!controller.signal.aborted) {
+          if (readingSource === "api")
+            setApiUsage(
+              (previous) =>
+                previous && {
+                  ...previous,
+                  stale: previous.state === "ready",
+                  error: "network",
+                },
+            );
+          else if (readingSource)
+            setStatus((previous) => ({
+              observedAt: 0,
+              windows: [],
+              ...previous,
+              state: "unavailable",
+            }));
+        }
       } finally {
         reading = false;
         if (!controller.signal.aborted) setBusy(false);
@@ -160,10 +205,13 @@ function QuotaForProfile({
     return () => window.clearInterval(timer);
   }, [source]);
 
-  if (!source) return null;
+  if (!source || (source === "api" && !apiUsage)) return null;
+  const quotaStatus = source === "api" ? apiUsage?.account : status;
   const quota =
-    status?.state === "ready"
-      ? status.windows.reduce<(typeof status.windows)[number] | undefined>(
+    quotaStatus?.state === "ready"
+      ? quotaStatus.windows.reduce<
+          (typeof quotaStatus.windows)[number] | undefined
+        >(
           (tightest, value) =>
             !tightest || value.remainingPercent < tightest.remainingPercent
               ? value
@@ -179,10 +227,30 @@ function QuotaForProfile({
   const reset = quota?.resetsAt
     ? remainingTime(quota.resetsAt, now, i18n.language)
     : "";
-  const title = source === "cli" ? "Codex" : "ChatGPT";
+  const title =
+    source === "api"
+      ? (apiUsage?.providerName ?? "API")
+      : source === "cli"
+        ? "Codex"
+        : "ChatGPT";
   const usedLabel = zh ? "已用" : "Used";
-  const unavailable = zh ? "额度不可用" : "Quota unavailable";
-  const label = `${title} · ${used ? `${usedLabel} ${used}${reset ? ` · ${reset}` : ""}` : unavailable}`;
+  const balance =
+    apiUsage?.state === "ready" ? apiUsage.balances?.[0] : undefined;
+  const summary = balance
+    ? `${zh ? "余额" : "Balance"} ${formatProviderBalance(balance.total, balance.currency, locale)}`
+    : used && `${usedLabel} ${used}${reset ? ` ${reset}` : ""}`;
+  const caption =
+    summary && apiUsage?.stale
+      ? `${zh ? "上次读取" : "Last read"} · ${summary}`
+      : summary;
+  const unavailable = apiUsage?.noPlan
+    ? zh
+      ? "未开通套餐"
+      : "No active plan"
+    : zh
+      ? "额度不可用"
+      : "Quota unavailable";
+  const label = `${title} · ${caption ?? unavailable}`;
   const reload = () => {
     setBusy(true);
     setRefresh((value) => value + 1);
@@ -196,20 +264,20 @@ function QuotaForProfile({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <ModelBrandIcon model="openai" size={13} />
-        {used ? (
-          <>
-            {usedLabel} {used} {reset}
-          </>
-        ) : (
-          <>
-            {title} {busy ? "…" : "—"}
-          </>
-        )}
+        <ModelBrandIcon model={source === "api" ? title : "openai"} size={13} />
+        {caption ?? `${title} ${busy ? "…" : "—"}`}
       </StatusBarButton>
       {!(source === "cli" && remoteWorkspace) && (
         <StatusBarButton
-          label={zh ? "刷新额度" : "Refresh quota"}
+          label={
+            source === "api"
+              ? zh
+                ? "刷新用量"
+                : "Refresh usage"
+              : zh
+                ? "刷新额度"
+                : "Refresh quota"
+          }
           aria-busy={busy || undefined}
           disabled={busy}
           onClick={reload}
@@ -222,9 +290,21 @@ function QuotaForProfile({
         onOpenChange={setOpen}
         anchor={anchor}
         placement="above-start"
-        className="yomni-status-bar-popover"
+        className={
+          source === "api"
+            ? "yomni-status-bar-popover model-quota-api-popover"
+            : "yomni-status-bar-popover"
+        }
       >
-        {source === "cli" && remoteWorkspace ? (
+        {source === "api" ? (
+          <ProviderUsageCard
+            value={apiUsage}
+            busy={busy}
+            compact
+            locale={locale}
+            onRefresh={reload}
+          />
+        ) : source === "cli" && remoteWorkspace ? (
           <p>
             {zh
               ? "暂时无法读取远程 Codex 额度。"
@@ -235,7 +315,7 @@ function QuotaForProfile({
             status={status}
             connected={status?.state !== "signed-out"}
             busy={busy}
-            locale={zh ? "zh" : "en"}
+            locale={locale}
             onRefresh={reload}
           />
         )}

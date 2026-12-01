@@ -1,0 +1,33 @@
+.model-quota-api-popover > .yomni-provider-usage {
+  margin: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+}
+
+.model-quota-api-popover > .yomni-provider-usage[data-kind="balance"] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.model-quota-api-popover
+  > .yomni-provider-usage-compact[data-kind="balance"]
+  > header {
+  display: flex;
+  margin-bottom: 0;
+}
+
+.model-quota-api-popover
+  > .yomni-provider-usage-compact[data-kind="balance"]
+  > header
+  .yomni-button {
+  margin-inline-start: auto;
+}
+
+.model-quota-api-popover
+  > .yomni-provider-usage[data-kind="balance"]
+  .yomni-provider-dashboard {
+  align-self: flex-start;
+  margin-block-start: 4px;
+}
