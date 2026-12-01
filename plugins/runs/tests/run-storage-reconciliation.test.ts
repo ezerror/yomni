@@ -5,10 +5,7 @@ import type {
   SessionEvent,
   SessionId,
 } from "@yomni/contracts";
-import {
-  SessionEventJournal,
-  type SessionEventStore,
-} from "@yomni/agent-host";
+import { SessionEventJournal, type SessionEventStore } from "@yomni/agent-host";
 import { type ModelAdapter } from "@yomni/contracts";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
 import type {
@@ -374,6 +371,95 @@ it("keeps a persisted terminal state when its journal and emit both fail", async
     "Run shutdown could not complete its durable cleanup",
   );
 });
+
+it.each(["refused", "receipt-lost"] as const)(
+  "continues the same session after its completed journal batch was %s",
+  async (fault) => {
+    const { conversations, runs } = await conversationOwner();
+    let blocked = true;
+    let rejected = 0;
+    let modelCalls = 0;
+    const events: RunEvent[] = [];
+    const journal = new SessionEventJournal({
+      ...runs.journal,
+      async appendBatch(batch) {
+        if (!blocked || !batch.some((event) => event.type === "run.completed"))
+          return runs.journal.appendBatch(batch);
+        if (fault === "receipt-lost") await runs.journal.appendBatch(batch);
+        rejected++;
+        throw Object.assign(new Error("disk unavailable"), { code: "ENOSPC" });
+      },
+    });
+    const service = createRunComponent(
+      conversations,
+      modelProfiles(),
+      journal,
+      (event) => events.push(event),
+      () => ({
+        async *stream() {
+          modelCalls++;
+          yield { type: "text-delta", text: `answer ${modelCalls}` };
+          yield { type: "completed" };
+        },
+      }),
+    );
+    const input = {
+      sessionId: firstId,
+      projectId: "project",
+      content: "first question",
+      selection: {
+        profileId: "profile",
+        model: "fixture",
+        reasoningEffort: "none" as const,
+      },
+    };
+    const first = await service.start(input);
+    await waitFor(() => events.some((event) => event.type === "run.completed"));
+    expect(rejected).toBe(1);
+    expect((await conversations.get(firstId))?.run?.status).toBe("completed");
+    const initialHistory = await journal.read(firstId);
+    expect(
+      initialHistory.filter((event) => event.type === "run.completed"),
+    ).toHaveLength(fault === "receipt-lost" ? 1 : 0);
+
+    blocked = false;
+    const second = await service.start({
+      ...input,
+      content: "second question",
+    });
+    await waitFor(() =>
+      events.some(
+        (event) =>
+          event.runId === second.runId && event.type === "run.completed",
+      ),
+    );
+    await service.close();
+    const history = await journal.read(firstId);
+    expect(history.slice(0, initialHistory.length)).toEqual(initialHistory);
+    expect(
+      history
+        .filter((event) =>
+          ["run.started", "run.completed"].includes(event.type),
+        )
+        .map(({ type, runId }) => [type, runId]),
+    ).toEqual([
+      ["run.started", first.runId],
+      ["run.completed", first.runId],
+      ["run.started", second.runId],
+      ["run.completed", second.runId],
+    ]);
+    expect(
+      events.filter((event) => event.type === "run.completed"),
+    ).toHaveLength(2);
+    expect(events.filter((event) => event.type === "run.failed")).toEqual([]);
+    expect(
+      (await conversations.get(firstId))?.messages.map(
+        (message) => message.content,
+      ),
+    ).toEqual(["first question", "answer 1", "second question", "answer 2"]);
+    expect(modelCalls).toBe(2);
+  },
+);
 
 it("reconciles a partially persisted beginRun without executing the model", async () => {
   let failAfterStartingWrite = true;

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import * as executionJson from "../../run-state/src/atomic-json";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm, appendFile } from "node:fs/promises";
+import { mkdtemp, rm, appendFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ChatMessage, RunId, RunLifecycle } from "@yomni/contracts";
@@ -59,6 +59,7 @@ async function directory() {
 async function harness(
   root = "",
   finalize?: (workflow: ConversationWorkflowClient) => Promise<void>,
+  withQueuedAttachment = false,
 ) {
   root ||= await directory();
   const runtime = new PluginRuntime(
@@ -67,6 +68,27 @@ async function harness(
     async (owner) => join(root, owner),
   );
   runtimes.push(runtime);
+  const attachmentOwner = "example.workflow-queued-attachment";
+  const attachmentService = `${attachmentOwner}.catalog`;
+  const attachmentContract = { contract: "yomni.attachments.catalog", apiVersion: 1 };
+  if (withQueuedAttachment)
+    runtime.add({
+      manifest: parsePluginManifest({
+        id: attachmentOwner, name: "Queued attachment fixture", version: "1.0.0",
+        apiVersion: 1, main: "embedded", declarations: {}, contributions: ["services"],
+        provides: { [attachmentService]: attachmentContract },
+      }),
+      load: async () => ({
+        activate: async () => ({
+          services: { [attachmentService]: {
+            ...attachmentContract,
+            methods: { get: { async call(input) {
+              return (input as { id: string }).id === "attachment" ? { id: "attachment" } : null;
+            } } },
+          } },
+        }),
+      }),
+    });
   let workflow!: ConversationWorkflowClient,
     records!: ConversationRecordsClient,
     runs!: RunStateClient,
@@ -152,6 +174,7 @@ async function harness(
       "yomni.run-state",
       "yomni.conversation-workflow",
       "example.workflow-consumer",
+      ...(withQueuedAttachment ? [attachmentOwner] : []),
     ]),
   );
   expect(
@@ -166,6 +189,8 @@ async function harness(
       { id: "example.workflow-consumer", state: "active", error: undefined },
     ]),
   );
+  if (withQueuedAttachment)
+    expect(runtime.list().find(({ manifest }) => manifest.id === attachmentOwner)).toMatchObject({ state: "active" });
   return { root, runtime, workflow, records, runs, waits };
 }
 const message = (
@@ -1074,6 +1099,76 @@ it("keeps partial and steer reads open, then seals the actual run without losing
     pendingInputs: [{ id: "new-run-input" }],
   });
   expect((await client.runs.get(draft.id))?.data.inputClosed).not.toBe(true);
+});
+
+it.each(["reconcile", "reopen", "state-write-fault"] as const)("restores a durably started queued input before execution on %s", async (recovery) => {
+  let client = await harness("", undefined, true);
+  const draft = await client.workflow.create(undefined);
+  const previous = run();
+  await client.workflow.beginRun(draft.id, undefined, message("initial"), previous);
+  const first = message("first-queued");
+  const queued = {
+    ...message("recovered-queued", "user", "original\r\ninput"),
+    attachments: [{ id: "attachment", name: "draft.txt", mimeType: "text/plain", size: 14 }],
+    queueTiming: "steer" as const,
+    queueSelection: { profileId: "profile", model: "fixture", reasoningEffort: "high" as const },
+  } satisfies ChatMessage;
+  const last = message("last-queued");
+  for (const input of [first, queued, last])
+    await client.workflow.queueInput(draft.id, undefined, input);
+  await client.workflow.finishRun(draft.id, undefined, previous.runId, "completed", message("previous-answer", "assistant"));
+  const attempted: RunLifecycle = { ...run(), status: "starting", startMessageId: queued.id };
+  const claim = await client.workflow.claimQueuedInput(draft.id, undefined, queued.id);
+  await client.workflow.beginRun(draft.id, undefined, claim, attempted, queued.id);
+  const committed = await client.runs.get(draft.id);
+  expect(committed?.data.queuedStart).toEqual({ runId: attempted.runId, message: queued, precedingIds: [first.id] });
+  expect(committed?.data.pendingInputs.map(({ id }) => id)).toEqual([first.id, last.id]);
+  expect(await client.workflow.get(draft.id)).not.toHaveProperty("queuedStart");
+
+  if (recovery === "state-write-fault") {
+    const failure = vi.spyOn(executionJson, "writeJson").mockRejectedValueOnce(
+      new Error("Disk write failed while restoring queue after history commit"),
+    );
+    try {
+      await expect(client.workflow.reconcileUnstartedRun(draft.id, undefined, attempted.runId))
+        .rejects.toThrow(/Disk write failed while restoring queue/);
+    } finally {
+      failure.mockRestore();
+    }
+    expect((await client.records.get({ id: draft.id }))?.messages.map(({ id }) => id))
+      .toEqual(["initial", "previous-answer"]);
+    const durable = JSON.parse(await readFile(
+      join(client.root, "yomni.run-state", "state", `${draft.id}.state.json`),
+      "utf8",
+    ));
+    expect(durable.data.queuedStart?.message).toEqual(queued);
+  }
+  if (recovery !== "reconcile") {
+    await client.runtime.close();
+    client = await harness(client.root, undefined, true);
+  } else {
+    await expect(client.workflow.reconcileUnstartedRun(draft.id, undefined, attempted.runId)).resolves.toBe("reconciled");
+    await client.workflow.releaseQueuedInput(draft.id, queued.id);
+  }
+
+  const outcome = await client.workflow.get(draft.id);
+  expect(outcome?.pendingInputs?.map(({ id }) => id)).toEqual([first.id, queued.id, last.id]);
+  expect(outcome?.pendingInputs?.[1]).toMatchObject({ ...queued, queueFailure: { retryOnly: true } });
+  expect(outcome?.run?.status).toBe("failed");
+  expect(outcome?.messages.map(({ id }) => id)).toEqual(["initial", "previous-answer"]);
+  expect(await client.workflow.readPendingInputs(draft.id, true, undefined, "steer")).toMatchObject({ messages: [] });
+  await expect(client.workflow.reconcileUnstartedRun(draft.id, undefined, attempted.runId)).resolves.toBe("terminal");
+
+  await client.workflow.changeQueuedInput(draft.id, undefined, queued.id, { content: "edited retry" });
+  const retry: RunLifecycle = { ...run(), status: "starting", startMessageId: queued.id };
+  const retryInput = await client.workflow.claimQueuedInput(draft.id, undefined, queued.id);
+  await client.workflow.beginRun(draft.id, undefined, retryInput, retry, queued.id);
+  await client.workflow.updateRun(draft.id, retry.runId, { status: "running" });
+  await expect(client.workflow.reconcileUnstartedRun(draft.id, undefined, retry.runId)).resolves.toBe("conflict");
+  const started = await client.workflow.get(draft.id);
+  expect(started?.pendingInputs?.map(({ id }) => id)).toEqual([first.id, last.id]);
+  expect(started?.messages.filter(({ id }) => id === queued.id)).toEqual([{ ...queued, content: "edited retry" }]);
+  expect((await client.runs.get(draft.id))?.data).not.toHaveProperty("queuedStart");
 });
 
 it("supports a query-only SDK client and rejects unavailable operation groups with an actionable result", async () => {

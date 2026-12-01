@@ -118,6 +118,7 @@ export interface ChatMessage {
   readonly queueFailure?: {
     readonly message: string;
     readonly failedAt: string;
+    readonly retryOnly?: true;
   };
   /** Execution-time host provenance; never accepted from model tool arguments. */
   readonly toolProvenance?: {

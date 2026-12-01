@@ -99,6 +99,21 @@ describe("RunQueueContinuation", () => {
     expect(registry.isStarting(sessionId)).toBe(false);
   });
 
+  it("keeps an unstarted recovered message at the queue head until explicit retry", async () => {
+    const recovered: ChatMessage = {
+      ...queued,
+      queueFailure: { message: "No model execution", failedAt: new Date(0).toISOString(), retryOnly: true },
+    };
+    const { continuation, queue, registry, start } = harness([recovered]);
+    queue.next.mockResolvedValueOnce(recovered);
+    await continuation.continue(input);
+    expect(start).not.toHaveBeenCalled();
+    expect(queue.release).toHaveBeenCalledWith(sessionId, recovered.id);
+    expect(registry.isStarting(sessionId)).toBe(false);
+    await expect(continuation.retry(input)).resolves.toEqual({ runId: "new-run" });
+    expect(start).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ content: queued.content }), recovered, expect.any(Symbol));
+  });
+
   it("releases the session reservation when queue claim cleanup fails", async () => {
     const { continuation, registry, queue } = harness();
     queue.release.mockRejectedValueOnce(new Error("queue cleanup unavailable"));

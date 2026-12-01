@@ -85,6 +85,7 @@ export class WorkflowAttachmentLifetime {
         const tool = state.data.toolExecution;
         for (const id of messageAttachmentIds([
           ...state.data.pendingInputs,
+          ...(state.data.queuedStart ? [state.data.queuedStart.message] : []),
           ...(tool ? [tool.assistant, ...tool.results] : []),
         ]))
           references.add(id);

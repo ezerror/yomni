@@ -70,6 +70,7 @@ export class RunQueueContinuation {
         return undefined;
       }
       claimedId = queued.id;
+      if (!required && queued.queueFailure?.retryOnly) return undefined;
       return await this.start(
         {
           ...input,

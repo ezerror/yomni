@@ -404,6 +404,7 @@ export class RunStartService {
         sessionId: input.sessionId,
       });
       this.checkpoints.clearStart(input.sessionId, runId);
+      const pendingInputIds = new Set(conversation.pendingInputs?.map(({ id }) => id));
       return {
         input,
         ...(executionBinding ? { executionBinding } : {}),
@@ -418,9 +419,9 @@ export class RunStartService {
             }
           : {}),
         runId,
-        messages: conversation.messages.map(
-          ({ setupActivity: _presentation, ...message }) => message,
-        ),
+        messages: conversation.messages
+          .filter((message) => !pendingInputIds.has(message.id))
+          .map(({ setupActivity: _presentation, ...message }) => message),
         profile,
         controller,
         releaseWorkspace,

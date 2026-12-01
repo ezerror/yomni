@@ -10,7 +10,7 @@ interface PendingJournal {
   output?: ToolOutputDelta | undefined;
   timer?: ReturnType<typeof setTimeout> | undefined;
   writing?: Promise<void> | undefined;
-  failure?: { cause: unknown } | undefined;
+  retry?: (() => Promise<void>) | undefined;
 }
 
 /** A durable conversation result must not be reinterpreted as a model failure. */
@@ -27,7 +27,7 @@ export class RunEventPublisher {
   private quiescing = false;
   constructor(
     private readonly journal: Pick<SessionEventJournal, "append"> &
-      Partial<Pick<SessionEventJournal, "appendBatch">>,
+      Partial<Pick<SessionEventJournal, "appendBatch" | "createBatchWriter">>,
     private readonly live: Pick<RunLiveState, "apply">,
     private readonly emit: (event: RunEvent) => void,
   ) {}
@@ -42,14 +42,14 @@ export class RunEventPublisher {
       event.type === "tool.input.delta"
     ) {
       if (event.type !== "tool.output.delta") this.notify(event);
-      if (this.quiescing || queue.failure) {
+      if (this.quiescing || queue.retry) {
         this.releaseOutput(queue);
       } else if (!queue.timer && (!queue.writing || queue.output)) {
         queue.timer = setTimeout(() => {
           queue.timer = undefined;
           this.releaseOutput(queue);
           // Live output keeps flowing while an earlier durable batch is writing.
-          if (queue.writing) return;
+          if (queue.writing || queue.retry) return;
           // The next awaited boundary observes the retained failure.
           void this.flush(event.sessionId).catch(() => {});
         }, 25);
@@ -130,29 +130,34 @@ export class RunEventPublisher {
     queue.timer = undefined;
     // New events can arrive while an existing batch settles. Drain through
     // quiescence so the boundary cannot overtake any accepted delta.
-    while (queue.writing || queue.events.length || queue.output) {
+    while (
+      queue.writing ||
+      queue.retry ||
+      queue.events.length ||
+      queue.output
+    ) {
       this.releaseOutput(queue);
-      if (queue.failure) throw queue.failure.cause;
       if (!queue.writing) {
-        const batch = queue.events.splice(0);
-        const writing = this.appendBatch(batch).catch((cause: unknown) => {
-          queue.events = batch.concat(queue.events);
-          queue.failure = { cause };
-          throw cause;
-        });
-        queue.writing = writing;
-        void writing.then(
-          () => {
-            if (queue.writing === writing) queue.writing = undefined;
-          },
-          () => {
-            if (queue.writing === writing) queue.writing = undefined;
-          },
-        );
+        const write =
+          queue.retry ?? this.createBatchWriter(queue.events.splice(0));
+        queue.writing = write()
+          .then(
+            () => {
+              queue.retry = undefined;
+            },
+            (error: unknown) => {
+              // Explicit boundaries can retry this exact write. Deltas never
+              // schedule another background attempt after a write failed.
+              queue.retry = write;
+              throw error;
+            },
+          )
+          .finally(() => {
+            queue.writing = undefined;
+          });
       }
       await queue.writing;
     }
-    if (queue.failure) throw queue.failure.cause;
     if (this.pending.get(sessionId) === queue) {
       if (queue.timer) clearTimeout(queue.timer);
       this.pending.delete(sessionId);
@@ -194,7 +199,7 @@ export class RunEventPublisher {
     this.emitLive(event);
   }
 
-  private async appendBatch(events: readonly RunEvent[]): Promise<void> {
+  private createBatchWriter(events: readonly RunEvent[]): () => Promise<void> {
     const drafts = events.map((event) => ({
       sessionId: event.sessionId,
       runId: event.runId,
@@ -204,7 +209,14 @@ export class RunEventPublisher {
       type: event.type,
       payload: event,
     }));
-    if (this.journal.appendBatch) await this.journal.appendBatch(drafts);
-    else for (const draft of drafts) await this.journal.append(draft);
+    if (this.journal.createBatchWriter)
+      return this.journal.createBatchWriter(drafts);
+    let written = 0;
+    return async () => {
+      if (this.journal.appendBatch) await this.journal.appendBatch(drafts);
+      else
+        for (; written < drafts.length; written++)
+          await this.journal.append(drafts[written]!);
+    };
   }
 }

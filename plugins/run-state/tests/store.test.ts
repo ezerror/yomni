@@ -1,6 +1,6 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { appendFile, mkdtemp, readFile, rm } from "node:fs/promises";
+import { appendFile, mkdtemp, open, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -12,6 +12,11 @@ import type {
 import type { RunSessionData } from "@yomni/contracts/run-state";
 import { SessionEventJournal } from "../../../packages/agent-host/src/session-event-journal";
 import { RunStateStore } from "../src/store";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...fs, open: vi.fn(fs.open) };
+});
 
 const roots: string[] = [];
 const stores: RunStateStore[] = [];
@@ -269,6 +274,91 @@ it("retains native journal hashing and sequence with concurrent producers and id
     JSON.parse(JSON.stringify(committed)),
   );
 });
+
+it.each(["refused", "partial-frame", "sync-receipt"] as const)(
+  "retries a journal batch in place after %s without blocking execution state",
+  async (fault) => {
+    const root = await directory();
+    const store = await openStore(root);
+    const events = journal(store);
+    const id = sessionId();
+    const run = data();
+    await store.commit({ sessionId: id, expectedRevision: 0, data: run });
+    const draft = {
+      sessionId: id,
+      runId: run.run!.runId,
+      source: "model" as const,
+      type: "model.text.delta",
+    };
+    const first = await events.append({ ...draft, payload: "first" });
+    const write = events.createBatchWriter([
+      { ...draft, payload: "sealed" },
+      { ...draft, payload: "tail 记录🐈" },
+    ]);
+    const diskFull = Object.assign(new Error("disk unavailable"), {
+      code: "ENOSPC",
+    });
+    const fs =
+      await vi.importActual<typeof import("node:fs/promises")>(
+        "node:fs/promises",
+      );
+    let originalFrames: readonly SessionEvent[] = [];
+    vi.mocked(open).mockImplementationOnce(async (...args) => {
+      const file = await fs.open(...args);
+      if (fault === "sync-receipt")
+        vi.spyOn(file, "sync").mockRejectedValueOnce(diskFull);
+      const writeFile = file.writeFile.bind(file);
+      vi.spyOn(file, "writeFile").mockImplementationOnce(
+        async (body, options) => {
+          originalFrames = String(body)
+            .trimEnd()
+            .split("\n")
+            .map((line) => JSON.parse(line) as SessionEvent);
+          if (fault === "sync-receipt") return writeFile(body, options);
+          if (fault === "partial-frame") {
+            const bytes = Buffer.from(String(body));
+            const end = bytes.indexOf(Buffer.from("🐈")) + 2;
+            await writeFile(bytes.subarray(0, end), options);
+          }
+          throw diskFull;
+        },
+      );
+      return file;
+    });
+
+    await expect(write()).rejects.toMatchObject({ code: "ENOSPC" });
+    await expect(store.get(id)).resolves.toMatchObject({ data: run });
+    await expect(store.list()).resolves.toHaveLength(1);
+    await expect(store.flush()).rejects.toThrow(
+      "Run event storage requires recovery",
+    );
+    const recovered = vi.fn();
+    vi.mocked(open).mockImplementationOnce(async (...args) => {
+      const file = await fs.open(...args);
+      const sync = file.sync.bind(file);
+      vi.spyOn(file, "sync").mockImplementationOnce(async () => {
+        recovered(args[1]);
+        await sync();
+      });
+      return file;
+    });
+    await write();
+    expect(recovered).toHaveBeenCalledExactlyOnceWith("r+");
+    const later = await events.append({ ...draft, payload: "later" });
+    await store.close();
+
+    const reopened = await openStore(root);
+    const history = await journal(reopened).read(id);
+    expect(history.map((item) => item.payload)).toEqual([
+      first.payload,
+      "sealed",
+      "tail 记录🐈",
+      later.payload,
+    ]);
+    expect(history.map((item) => item.seq)).toEqual([1, 2, 3, 4]);
+    expect(history.slice(1, 3)).toEqual(originalFrames);
+  },
+);
 
 it("truncates only an unsealed journal tail at a UTF-8 frame boundary and rejects sealed corruption", async () => {
   const root = await directory();

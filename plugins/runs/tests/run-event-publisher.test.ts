@@ -9,13 +9,14 @@ const event = {
   delta: "hello",
 } satisfies RunEvent;
 
-const toolOutput = (delta: string, toolCallId = "shell") => ({
-  type: "tool.output.delta",
-  sessionId: event.sessionId,
-  runId: event.runId,
-  toolCallId,
-  delta,
-} satisfies RunEvent);
+const toolOutput = (delta: string, toolCallId = "shell") =>
+  ({
+    type: "tool.output.delta",
+    sessionId: event.sessionId,
+    runId: event.runId,
+    toolCallId,
+    delta,
+  }) satisfies RunEvent;
 
 function harness() {
   const order: string[] = [];
@@ -97,6 +98,61 @@ describe("RunEventPublisher", () => {
     ).rejects.toThrow("Run event journal could not be saved");
     expect(order).toEqual(["handoff", "project", "closed"]);
     expect(live.apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a failed batch only at a flush boundary and shares the retry across concurrent flushes", async () => {
+    vi.useFakeTimers();
+    try {
+      const { publisher, journal, live } = harness();
+      const completed: RunEvent = {
+        type: "run.completed",
+        sessionId: event.sessionId,
+        runId: event.runId,
+        message: {
+          id: "reply",
+          role: "assistant",
+          content: "done",
+          createdAt: "1970-01-01T00:00:00.000Z",
+        },
+      };
+      const diskFull = new Error("disk unavailable");
+      journal.append.mockRejectedValueOnce(diskFull);
+      await expect(publisher.publishCommitted(completed)).rejects.toThrow(
+        "Run event journal could not be saved",
+      );
+      await publisher.publish(event);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(journal.append).toHaveBeenCalledTimes(1);
+
+      journal.append.mockRejectedValueOnce(diskFull);
+      const refused = await Promise.allSettled([
+        publisher.flush(event.sessionId),
+        publisher.flush(),
+      ]);
+      expect(refused.map((result) => result.status)).toEqual([
+        "rejected",
+        "rejected",
+      ]);
+      expect(journal.append).toHaveBeenCalledTimes(2);
+
+      await Promise.all([publisher.flush(event.sessionId), publisher.flush()]);
+      expect(
+        journal.append.mock.calls.map(
+          ([draft]) => (draft as { type: string }).type,
+        ),
+      ).toEqual([
+        "run.completed",
+        "run.completed",
+        "run.completed",
+        "model.text.delta",
+      ]);
+      expect(live.apply.mock.calls.map(([value]) => value.type)).toEqual([
+        "run.completed",
+        "model.text.delta",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("delivers live parameters and text before a slow journal, then drains every event in order at the next boundary", async () => {
@@ -224,7 +280,10 @@ describe("RunEventPublisher", () => {
     const { publisher, journal, live } = harness();
     let settle!: () => void;
     journal.append.mockImplementationOnce(
-      () => new Promise<void>((resolve) => { settle = resolve; }),
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
     );
     try {
       await publisher.publish(toolOutput("early"));
@@ -251,7 +310,10 @@ describe("RunEventPublisher", () => {
     const { publisher, journal, live } = harness();
     let settle!: () => void;
     journal.append.mockImplementationOnce(
-      () => new Promise<void>((resolve) => { settle = resolve; }),
+      () =>
+        new Promise<void>((resolve) => {
+          settle = resolve;
+        }),
     );
     try {
       await publisher.publish(toolOutput("first"));
@@ -275,7 +337,7 @@ describe("RunEventPublisher", () => {
     vi.useFakeTimers();
     try {
       const { publisher, journal, emit } = harness();
-      journal.append.mockRejectedValueOnce(new Error("disk unavailable"));
+      journal.append.mockRejectedValue(new Error("disk unavailable"));
       await publisher.publish(event);
       await vi.advanceTimersByTimeAsync(25);
       expect(emit).toHaveBeenCalledTimes(1);
@@ -289,7 +351,7 @@ describe("RunEventPublisher", () => {
       await expect(publisher.flush()).rejects.toThrow(
         "Run event journals remain pending",
       );
-      expect(journal.append).toHaveBeenCalledTimes(1);
+      expect(journal.append).toHaveBeenCalledTimes(3);
       expect(emit).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();

@@ -7,6 +7,7 @@ import type {
   ConversationWorkflowOperations,
 } from "@yomni/contracts/conversation-workflow";
 import { retractableCancelledInput } from "@yomni/contracts/conversation-workflow";
+import type { ConversationRecordSnapshot } from "@yomni/contracts/conversation-records";
 import type { ConversationRecordsClient } from "@yomni/plugin-sdk/conversation-records";
 import {
   runCommitCoordinator,
@@ -27,8 +28,8 @@ import {
   WorkflowAttachmentLifetime,
   messageAttachmentIds,
 } from "./attachment-lifetime";
-import { matchesToolWait, type RunSessionData } from "@yomni/contracts/run-state";
-import type { WorkflowCleanupStore } from "./cleanup-store";
+import { matchesToolWait, type RunQueuedStart, type RunSessionData } from "@yomni/contracts/run-state";
+import type { HistoryDeletionIntent, WorkflowCleanupStore } from "./cleanup-store";
 import { createHash, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { editedMessageContent } from "@yomni/plugin-sdk/conversation-content";
@@ -44,6 +45,7 @@ import {
   restoreInterruptedDraft,
 } from "./interrupted-output";
 import { HostError } from "./workflow-error";
+import { restoreQueuedStart } from "./queued-start";
 
 import { SessionDraftStore } from "./session-draft-store";
 
@@ -73,13 +75,15 @@ export interface ConversationWorkflowPorts {
   readonly cleanupOwners?: () => readonly string[];
 }
 
-export class ConversationWorkflow implements ConversationWorkflowOperations {
 function messageLinkFingerprint(content: string, attachments: readonly string[]) {
   return createHash("sha256")
     .update(JSON.stringify([content.trim(), [...attachments].sort()]))
     .digest("hex");
 }
 
+const unstartedRunError = "任务启动状态未完整保存；模型尚未执行。";
+
+export class ConversationWorkflow implements ConversationWorkflowOperations {
   private readonly cleanupListeners = new Set<
     (
       change: import("@yomni/contracts/conversation-workflow").ConversationCleanupChange,
@@ -186,6 +190,7 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
             ? {
                 ...item,
                 queueFailure: {
+                  ...item.queueFailure,
                   message: error.slice(0, 2000),
                   failedAt: new Date().toISOString(),
                 },
@@ -481,9 +486,14 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
     );
   }
   /** Writes execution facts only; no record projection is implicitly persisted. */
-  private async writeRun(value: Conversation): Promise<void> {
+  private async writeRun(value: Conversation, initialQueuedStart?: RunQueuedStart): Promise<void> {
     const before = await this.ports.runs.get(value.id);
-    const data = runData(value);
+    const base = runData(value);
+    const queuedStart = initialQueuedStart ?? before?.data.queuedStart;
+    const data = queuedStart && base.run?.status === "starting" &&
+      base.run.runId === queuedStart.runId && base.run.startMessageId === queuedStart.message.id
+      ? { ...base, queuedStart }
+      : base;
     await this.attachments.change(
       value.id,
       runAttachmentIds(before?.data),
@@ -497,16 +507,19 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
     );
     this.changed(value);
   }
-  private async commitRunStart(value: Conversation): Promise<void> {
+  private async commitRunStart(value: Conversation, queuedStart?: RunQueuedStart): Promise<void> {
     await this.writeRecord(value);
     const record = await this.ports.records.get({ id: value.id });
     if (!record)
       throw new Error("Conversation was deleted before execution started");
-    await this.writeRun({
-      ...value,
-      inputClosed: false,
-      inputHistory: await recordHistoryBase(record.messages),
-    });
+    await this.writeRun(
+      {
+        ...value,
+        inputClosed: false,
+        inputHistory: await recordHistoryBase(record.messages),
+      },
+      queuedStart,
+    );
   }
   private async commitRunOutput(value: Conversation): Promise<void> {
     const record = await this.ports.records.get({ id: value.id });
@@ -635,6 +648,8 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
         .filter((message) => !retained.has(message.id))
         .map((message) => message.id),
       appended: desired.filter((message) => !previous.has(message.id)),
+      messageLinkReplacement: value.pendingMessageLinkReplacement ?? null,
+      ...(retainedDraftAttachments?.length ? { retainedDraftAttachments } : {}),
       ...(state?.data.run ? { runId: state.data.run.runId } : {}),
     });
     await this.recoverHistory(value.id);
@@ -649,8 +664,10 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
     if (!record || record.deletedAt) {
       await this.ports.cleanup.completeHistory(id);
       return;
-      messageLinkReplacement: value.pendingMessageLinkReplacement ?? null,
-      ...(retainedDraftAttachments?.length ? { retainedDraftAttachments } : {}),
+    }
+    if (intent.restoreQueuedStart) {
+      await this.recoverQueuedStartHistory(intent, record);
+      return;
     }
     if (!(await this.ports.records.operation(id, intent.operationId))) {
       if (
@@ -675,6 +692,14 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
             (item) => typeof item === "string" && !removed.has(item),
           )
         : [];
+      const references = record.preferences.references;
+      const referenceWorkflow = references?.workflow;
+      const {
+        pendingMessageLinkReplacement: _replacement,
+        ...otherReferences
+      } = referenceWorkflow && typeof referenceWorkflow === "object" && !Array.isArray(referenceWorkflow)
+        ? referenceWorkflow as Record<string, import("@yomni/contracts/conversation-records").ConversationRecordJson>
+        : {};
       const messages = [
         ...record.messages.filter((message) => !removed.has(message.id)),
         ...intent.appended,
@@ -692,14 +717,6 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
             expectedRevision: record.revision,
             operationId: intent.operationId,
             messages,
-      const references = record.preferences.references;
-      const referenceWorkflow = references?.workflow;
-      const {
-        pendingMessageLinkReplacement: _replacement,
-        ...otherReferences
-      } = referenceWorkflow && typeof referenceWorkflow === "object" && !Array.isArray(referenceWorkflow)
-        ? referenceWorkflow as Record<string, import("@yomni/contracts/conversation-records").ConversationRecordJson>
-        : {};
             patch: {
               preferences: {
                 ...record.preferences,
@@ -707,6 +724,17 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
                   ...presentation,
                   workflow: { ...workflow, bookmarkedMessageIds: bookmarks },
                 },
+                ...(intent.messageLinkReplacement === undefined ? {} : {
+                  references: {
+                    ...references,
+                    workflow: {
+                      ...otherReferences,
+                      ...(intent.messageLinkReplacement
+                        ? { pendingMessageLinkReplacement: intent.messageLinkReplacement }
+                        : {}),
+                    },
+                  },
+                }),
               },
             },
             events: [
@@ -721,17 +749,6 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
     const state = await this.ports.runs.get(id);
     if (state && state.data.run?.runId === intent.runId) {
       if (
-                ...(intent.messageLinkReplacement === undefined ? {} : {
-                  references: {
-                    ...references,
-                    workflow: {
-                      ...otherReferences,
-                      ...(intent.messageLinkReplacement
-                        ? { pendingMessageLinkReplacement: intent.messageLinkReplacement }
-                        : {}),
-                    },
-                  },
-                }),
         state.data.run &&
         !["completed", "cancelled", "failed", "interrupted"].includes(
           state.data.run.status,
@@ -790,6 +807,7 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
     projectId: string | undefined,
     messageId: string,
     revision: string,
+    replacement?: { readonly content: string; readonly attachmentIds: readonly string[] },
   ): Promise<void> {
     return this.serialize(id, async () => {
       const stored = await this.get(id);
@@ -804,7 +822,6 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
         (stored.run &&
           !["completed", "cancelled", "failed", "interrupted"].includes(
             stored.run.status,
-    replacement?: { readonly content: string; readonly attachmentIds: readonly string[] },
           )) ||
         (stored.toolExecution && !stored.run) ||
         (await this.ports.runs.queue.view(id)).claimedIds.length > 0
@@ -825,34 +842,20 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
       const current = deletionHistory(stored);
       const plan = planMessageDeletion(current, messageId);
       const removed = new Set(plan.messageIds);
-      const {
-        contextCheckpoint: _checkpoint,
-        run: _run,
-        ...retained
-      } = current;
-      await this.rewriteHistory({
-        ...retained,
-        messages: current.messages.filter(
-          (message) => !removed.has(message.id),
-        ),
-        bookmarkedMessageIds: (current.bookmarkedMessageIds ?? []).filter(
-          (id) => !removed.has(id),
-        ),
-        pendingObservations: [],
       const replacedMessage = replacement
         ? current.messages.filter((message) => message.role === "user" && !message.delegationReport).at(-1)
         : undefined;
       if (replacement && (replacedMessage?.id !== messageId || typeof replacement.content !== "string" ||
         !Array.isArray(replacement.attachmentIds) || replacement.attachmentIds.some((id) => typeof id !== "string")))
         throw new Error("Choose the latest saved user message to edit");
-        pendingAttachmentCleanup: [
-          ...new Set([
-            ...(current.pendingAttachmentCleanup ?? []),
+      const {
+        contextCheckpoint: _checkpoint,
+        run: _run,
         pendingMessageLinkReplacement: _replacement,
-            ...plan.attachmentIds,
-          ]),
-        ],
-        updatedAt: new Date().toISOString(),
+        ...retained
+      } = current;
+      await this.rewriteHistory({
+        ...retained,
         ...(replacement && replacedMessage
           ? {
               pendingMessageLinkReplacement: {
@@ -861,24 +864,24 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
               },
             }
           : {}),
+        messages: current.messages.filter(
+          (message) => !removed.has(message.id),
+        ),
+        bookmarkedMessageIds: (current.bookmarkedMessageIds ?? []).filter(
+          (id) => !removed.has(id),
+        ),
+        pendingObservations: [],
+        pendingAttachmentCleanup: [
+          ...new Set([
+            ...(current.pendingAttachmentCleanup ?? []),
+            ...plan.attachmentIds,
+          ]),
+        ],
+        updatedAt: new Date().toISOString(),
       });
     });
   }
 
-  setBookmark(
-    id: SessionId,
-    projectId: string | undefined,
-    messageId: string,
-    bookmarked: boolean,
-  ): Promise<void> {
-    return this.serialize(id, async () => {
-      const current = await this.get(id);
-      if (!current || current.projectId !== projectId)
-        throw new Error("Conversation unavailable");
-      if (!current.messages.some((message) => message.id === messageId))
-        throw new Error("Message unavailable");
-      const ids = new Set(current.bookmarkedMessageIds ?? []);
-      if (bookmarked) ids.add(messageId);
   retractCancelledInput(
     id: SessionId,
     projectId: string | undefined,
@@ -903,6 +906,20 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
     });
   }
 
+  setBookmark(
+    id: SessionId,
+    projectId: string | undefined,
+    messageId: string,
+    bookmarked: boolean,
+  ): Promise<void> {
+    return this.serialize(id, async () => {
+      const current = await this.get(id);
+      if (!current || current.projectId !== projectId)
+        throw new Error("Conversation unavailable");
+      if (!current.messages.some((message) => message.id === messageId))
+        throw new Error("Message unavailable");
+      const ids = new Set(current.bookmarkedMessageIds ?? []);
+      if (bookmarked) ids.add(messageId);
       else ids.delete(messageId);
       await this.writeRecord({
         ...current,
@@ -1287,6 +1304,14 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
           };
         }
         const currentRun = current.run;
+        if (currentRun?.status === "starting") {
+          const queuedStart = await this.recoverableQueuedStart(current);
+          if (queuedStart) {
+            if (interruptedSetup) await this.writeRecord(current);
+            await this.failUnstartedRun(current, currentRun, queuedStart);
+            return;
+          }
+        }
         const wasActive = currentRun && active.has(currentRun.status);
         if (wasActive && currentRun?.recoverableInvocation && current.toolExecution) {
           const state = await this.ports.runs.get(current.id);
@@ -1405,8 +1430,37 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
         updatedAt: message.createdAt,
         messages: [],
       };
+      const { pendingMessageLinkReplacement, ...record } = current;
+      const original = pendingMessageLinkReplacement && !queuedMessageId &&
+        message.role === "user" && !message.delegationReport &&
+        pendingMessageLinkReplacement.fingerprint === messageLinkFingerprint(
+          message.content,
+          message.attachments?.map((attachment) => attachment.id) ?? [],
+        );
+      const savedMessage = original
+        ? { ...message, previousLinkIds: pendingMessageLinkReplacement.ids }
+        : message;
+      const pendingInputs = current.pendingInputs ?? [];
+      const queuedIndex = queuedMessageId && queuedMessageId === message.id
+        ? pendingInputs.findIndex((item) => item.id === queuedMessageId)
+        : -1;
+      const queuedStart: RunQueuedStart | undefined = queuedIndex >= 0
+        ? {
+            runId: run.runId,
+            message: pendingInputs[queuedIndex]!,
+            precedingIds: pendingInputs.slice(0, queuedIndex).map(({ id }) => id),
+          }
+        : undefined;
+      const { queueFailure: _queueFailure, ...messageWithoutQueueFailure } = savedMessage;
+      const committedMessage = queuedStart ? messageWithoutQueueFailure : savedMessage;
+      const history = archiveInterruptedOutput(current);
+      const messages = history.some((item) => item.id === message.id)
+        ? queuedStart
+          ? history.map((item) => item.id === message.id ? committedMessage : item)
+          : history
+        : [...history, committedMessage];
       const value: Conversation = {
-        ...current,
+        ...record,
         ...(executionBinding
           ? {
               executionBinding:
@@ -1442,16 +1496,12 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
                 current.title,
         run: { ...run, startMessageId: run.startMessageId ?? message.id },
         updatedAt: message.createdAt,
-        messages: current.messages.some((item) => item.id === message.id)
-          ? archiveInterruptedOutput(current)
-          : [...archiveInterruptedOutput(current), savedMessage],
+        messages,
         pendingInputs: queuedMessageId
-          ? (current.pendingInputs ?? []).filter(
-              (item) => item.id !== queuedMessageId,
-            )
-          : (current.pendingInputs ?? []),
+          ? pendingInputs.filter((item) => item.id !== queuedMessageId)
+          : pendingInputs,
       };
-      await this.commitRunStart(value);
+      await this.commitRunStart(value, queuedStart);
       if (!persisted) this.emitCreated(value);
       this.queueClaims.delete(id);
       this.drafts.remove(id);
@@ -1470,7 +1520,7 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
       if (!current.run || current.run.runId !== runId)
         throw new Error("Run lifecycle checkpoint is unavailable");
       await this.writeRun({
-        ...record,
+        ...current,
         run: { ...current.run, ...patch },
       });
     });
@@ -1486,16 +1536,6 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
       if (!stored) return "absent";
       if (stored.deletedAt) return "deleted";
       if (stored.projectId !== projectId) throw new Error("对话不属于该项目");
-      const { pendingMessageLinkReplacement, ...record } = current;
-      const original = pendingMessageLinkReplacement && !queuedMessageId &&
-        message.role === "user" && !message.delegationReport &&
-        pendingMessageLinkReplacement.fingerprint === messageLinkFingerprint(
-          message.content,
-          message.attachments?.map((attachment) => attachment.id) ?? [],
-        );
-      const savedMessage = original
-        ? { ...message, previousLinkIds: pendingMessageLinkReplacement.ids }
-        : message;
       if (stored.run?.runId !== runId) return "conflict";
       if (
         ["completed", "cancelled", "failed", "interrupted"].includes(
@@ -1504,18 +1544,86 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
       )
         return "terminal";
       if (stored.run.status !== "starting") return "conflict";
-      const now = new Date().toISOString();
-      await this.writeRun({
-        ...stored,
-        run: {
-          ...stored.run,
-          status: "failed",
-          updatedAt: now,
-          error: "任务启动状态未完整保存；模型尚未执行。",
-        },
-        updatedAt: now,
-      });
+      await this.failUnstartedRun(stored, stored.run, await this.recoverableQueuedStart(stored));
       return "reconciled";
+    });
+  }
+
+  private async recoverableQueuedStart(value: Conversation): Promise<RunQueuedStart | undefined> {
+    const queuedStart = (await this.ports.runs.get(value.id))?.data.queuedStart;
+    if (queuedStart && value.run?.status === "starting" &&
+        value.run.runId === queuedStart.runId && value.run.startMessageId === queuedStart.message.id)
+      return queuedStart;
+    return undefined;
+  }
+
+  private async failUnstartedRun(value: Conversation, run: RunLifecycle, queuedStart?: RunQueuedStart): Promise<void> {
+    if (queuedStart) {
+      const existing = (await this.ports.cleanup.historyDeletions()).find(
+        (item) => item.sessionId === value.id,
+      );
+      if (existing) {
+        if (!existing.restoreQueuedStart)
+          throw new Error("History deletion is pending before restoring an unsent queued input");
+        await this.recoverHistory(value.id);
+        return;
+      }
+      const record = await this.ports.records.get({ id: value.id });
+      if (record?.messages.some((message) => message.id === queuedStart.message.id)) {
+        await this.ports.cleanup.prepareHistory({
+          sessionId: value.id,
+          operationId: randomUUID(),
+          base: await recordHistoryBase(record.messages),
+          removedIds: [queuedStart.message.id],
+          appended: [],
+          runId: run.runId,
+          restoreQueuedStart: true,
+        });
+        await this.recoverHistory(value.id);
+        return;
+      }
+    }
+    await this.writeFailedUnstartedRun(value, run, queuedStart);
+  }
+
+  private async recoverQueuedStartHistory(
+    intent: HistoryDeletionIntent,
+    record: ConversationRecordSnapshot,
+  ): Promise<void> {
+    const current = await this.persisted(intent.sessionId);
+    const queuedStart = current && await this.recoverableQueuedStart(current);
+    if (current?.run && current.run.runId === intent.runId &&
+        queuedStart && queuedStart.message.id === intent.removedIds[0]) {
+      if (!(await this.ports.records.operation(intent.sessionId, intent.operationId))) {
+        const messages = record.messages.filter((message) => message.id !== queuedStart.message.id);
+        if (!(await matchesRecordHistory(intent.base, record.messages)))
+          throw new Error("History changed while restoring an unsent queued input");
+        await this.attachments.change(
+          intent.sessionId,
+          record.attachmentRefs,
+          messages.flatMap((message) => message.attachmentRefs ?? []),
+          () => this.ports.records.commit({
+            id: intent.sessionId,
+            expectedRevision: record.revision,
+            operationId: intent.operationId,
+            messages,
+          }),
+        );
+      }
+      await this.writeFailedUnstartedRun(current, current.run, queuedStart);
+    }
+    await this.ports.cleanup.completeHistory(intent.sessionId);
+  }
+
+  private async writeFailedUnstartedRun(value: Conversation, run: RunLifecycle, queuedStart?: RunQueuedStart): Promise<void> {
+    const now = new Date().toISOString();
+    await this.writeRun({
+      ...value,
+      ...(queuedStart ? {
+        pendingInputs: restoreQueuedStart(value.pendingInputs ?? [], queuedStart, unstartedRunError, now),
+      } : {}),
+      run: { ...run, status: "failed", updatedAt: now, error: unstartedRunError },
+      updatedAt: now,
     });
   }
 
@@ -1537,6 +1645,7 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
     message?: ChatMessage,
     error?: string,
     observation?: import("@yomni/contracts").PendingRunObservation,
+    delegationReports: readonly ChatMessage[] = [],
   ): Promise<void> {
     return this.serialize(id, async () => {
       await this.recoverPrepared(id);
@@ -1561,6 +1670,24 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
       const current = stored.toolExecution
         ? recoverToolExecution(stored)
         : stored;
+      const messageIds = new Set(current.messages.map((item) => item.id));
+      const additionalReports: ChatMessage[] = [];
+      for (const item of delegationReports) {
+        const report = item.delegationReport;
+        if (
+          status !== "cancelled" ||
+          item.role !== "user" ||
+          report?.status !== "completed" ||
+          report.parentRunId !== runId ||
+          !report.runId ||
+          item.id !== `delegate-report:${report.sessionId}:${report.runId}` ||
+          item.id === message?.id
+        )
+          throw new Error("Invalid delegation report for stopped run");
+        if (messageIds.has(item.id)) continue;
+        messageIds.add(item.id);
+        additionalReports.push(item);
+      }
       const now = new Date().toISOString();
       if (
         observation &&
@@ -1621,7 +1748,6 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
       sessionId: SessionId;
       projectId?: string;
     })[] = [];
-    delegationReports: readonly ChatMessage[] = [],
     for (const summary of await this.listAll()) {
       if (summary.deletedAt) continue;
       const conversation = await this.persisted(summary.id);
@@ -1646,24 +1772,6 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
     return this.serialize(id, async () => {
       const current = await this.persisted(id);
       if (
-      const messageIds = new Set(current.messages.map((item) => item.id));
-      const additionalReports: ChatMessage[] = [];
-      for (const item of delegationReports) {
-        const report = item.delegationReport;
-        if (
-          status !== "cancelled" ||
-          item.role !== "user" ||
-          report?.status !== "completed" ||
-          report.parentRunId !== runId ||
-          !report.runId ||
-          item.id !== `delegate-report:${report.sessionId}:${report.runId}` ||
-          item.id === message?.id
-        )
-          throw new Error("Invalid delegation report for stopped run");
-        if (messageIds.has(item.id)) continue;
-        messageIds.add(item.id);
-        additionalReports.push(item);
-      }
         !current ||
         current.projectId !== projectId ||
         !current.pendingObservations?.some((item) => item.runId === runId)
@@ -2316,6 +2424,7 @@ function runAttachmentIds(data: RunSessionData | undefined): string[] {
   if (!data) return [];
   return messageAttachmentIds([
     ...data.pendingInputs,
+    ...(data.queuedStart ? [data.queuedStart.message] : []),
     ...(data.toolExecution
       ? [data.toolExecution.assistant, ...data.toolExecution.results]
       : []),

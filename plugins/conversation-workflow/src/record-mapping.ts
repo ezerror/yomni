@@ -71,6 +71,7 @@ export function composeConversation(
   record: ConversationRecordSnapshot,
   state: RunSessionSnapshot | null,
 ): ConversationWorkflowSnapshot {
+  const { queuedStart: _queuedStart, ...execution } = state?.data ?? {};
   const preferences = record.preferences;
   const presentation = selected(preferences.presentation?.workflow, [
     "hidden",
@@ -112,7 +113,7 @@ export function composeConversation(
         ...message,
       }),
     ),
-    ...(state?.data ?? {}),
+    ...execution,
     recordRevision: record.revision,
     runRevision: state?.revision ?? 0,
   } as ConversationWorkflowSnapshot;

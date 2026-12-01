@@ -2,6 +2,7 @@ import type {
   ChatMessage,
   ContextCheckpoint,
   PendingRunObservation,
+  RunId,
   RunLifecycle,
   SessionEvent,
   ToolExecutionCheckpoint,
@@ -101,12 +102,20 @@ export interface RunSessionData {
   readonly toolExecution?: ToolExecutionCheckpoint;
   readonly toolWait?: PersistedToolWait;
   readonly pendingInputs: readonly ChatMessage[];
+  /** Retained only while the corresponding queued input has not begun execution. */
+  readonly queuedStart?: RunQueuedStart;
   readonly pendingObservations: readonly PendingRunObservation[];
   readonly contextCheckpoint?: ContextCheckpoint;
   readonly goal?: ConversationSummary["goal"];
   /** Bound at run start; original model input must survive until an uncommitted result is saved. */
   readonly inputHistory?: ConversationRecordHistoryBase;
   readonly inputClosed?: boolean;
+}
+
+export interface RunQueuedStart {
+  readonly runId: RunId;
+  readonly message: ChatMessage;
+  readonly precedingIds: readonly string[];
 }
 /** Retried run output adds its own messages/events; user metadata and composer state stay owned by their writers. */
 export type RunRecordAppend = Pick<

@@ -194,6 +194,14 @@ export const dataSchema = z
       .strict()
       .optional(),
     pendingInputs: z.array(message),
+    queuedStart: z
+      .object({
+        runId,
+        message,
+        precedingIds: z.array(z.string().min(1)),
+      })
+      .strict()
+      .optional(),
     pendingObservations: z.array(
       z
         .object({
@@ -354,6 +362,7 @@ export class RunStateStore {
     Map<string, { owner: string; claimId: string }>
   >();
   private readonly failures = new Map<string, unknown>();
+  private readonly journalFailures = new Map<string, unknown>();
   private initialized = false;
   private closed = false;
   private closing: Promise<void> | undefined;
@@ -402,7 +411,7 @@ export class RunStateStore {
   }
   async list(): Promise<readonly RunSessionSnapshot[]> {
     this.assertOpen();
-    await this.flush();
+    await this.flushState();
     return structuredClone([...this.states.values()]);
   }
   get(sessionId: string): Promise<RunSessionSnapshot | null> {
@@ -890,7 +899,8 @@ export class RunStateStore {
         const inputs = previous.data.pendingInputs
           .filter(
             (input) =>
-              options.mode !== "steer" || input.queueTiming === "steer",
+              options.mode !== "steer" ||
+              (input.queueTiming === "steer" && !input.queueFailure?.retryOnly),
           )
           .slice(0, options.limit);
         let claimId: string | undefined;
@@ -1111,16 +1121,19 @@ export class RunStateStore {
         // for this contiguous batch rather than one open/sync per live chunk.
         const file = await open(this.eventPath(sessionId), "a");
         try {
-          await file.writeFile(
-            appended.map((value) => `${JSON.stringify(value)}\n`).join(""),
-            "utf8",
-          );
-          await file.sync();
+          try {
+            await file.writeFile(
+              appended.map((value) => `${JSON.stringify(value)}\n`).join(""),
+              "utf8",
+            );
+            await file.sync();
+          } finally {
+            await file.close();
+          }
         } catch (error) {
-          this.failures.set(sessionId, error);
+          this.journals.delete(sessionId);
+          this.journalFailures.set(sessionId, error);
           throw error;
-        } finally {
-          await file.close();
         }
         this.journals.set(sessionId, [...events, ...appended]);
       },
@@ -1140,6 +1153,7 @@ export class RunStateStore {
         this.deleted.add(sessionId);
         this.states.delete(sessionId);
         this.journals.delete(sessionId);
+        this.journalFailures.delete(sessionId);
         this.claims.delete(sessionId);
         this.emit({ sessionId, revision, kind: "deleted" });
         await this.eraseFiles(sessionId);
@@ -1149,6 +1163,14 @@ export class RunStateStore {
   }
 
   async flush(): Promise<void> {
+    await this.flushState();
+    if (this.journalFailures.size)
+      throw new AggregateError(
+        [...this.journalFailures.values()],
+        "Run event storage requires recovery",
+      );
+  }
+  private async flushState(): Promise<void> {
     await Promise.all(this.queues.values());
     if (this.failures.size)
       throw new AggregateError(
@@ -1261,19 +1283,17 @@ export class RunStateStore {
     if (this.deleted.has(sessionId)) return [];
     const cached = this.journals.get(sessionId);
     if (cached) return cached;
+    const path = this.eventPath(sessionId);
     let content: string;
     try {
-      content = await readFile(this.eventPath(sessionId), "utf8");
+      content = await readFile(path, "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       content = "";
     }
     if (content && !content.endsWith("\n")) {
       content = content.slice(0, content.lastIndexOf("\n") + 1);
-      await truncate(
-        this.eventPath(sessionId),
-        Buffer.byteLength(content, "utf8"),
-      );
+      await truncate(path, Buffer.byteLength(content, "utf8"));
     }
     const events = content
       .split("\n")
@@ -1287,6 +1307,17 @@ export class RunStateStore {
         );
       this.assertEvent(event, events[index - 1]);
     });
+    if (this.journalFailures.has(sessionId)) {
+      // Complete frames may have been written before sync or close rejected.
+      // Make the verified prefix durable before a retry treats it as saved.
+      const file = await open(path, "r+");
+      try {
+        await file.sync();
+      } finally {
+        await file.close();
+      }
+      this.journalFailures.delete(sessionId);
+    }
     this.journals.set(sessionId, events);
     return events;
   }

@@ -21,6 +21,10 @@ type EventWithoutHash<TPayload = unknown> = Omit<
   "hash"
 >;
 
+interface StagedBatch<TPayload> {
+  events?: readonly SessionEvent<TPayload>[];
+}
+
 export class SessionEventJournal {
   readonly #store: SessionEventStore;
   readonly #now: () => Date;
@@ -44,6 +48,23 @@ export class SessionEventJournal {
   appendBatch<TPayload>(
     drafts: readonly NewSessionEvent<TPayload>[],
   ): Promise<readonly SessionEvent<TPayload>[]> {
+    return this.#appendBatch(drafts);
+  }
+
+  /** Retrying this writer retains the original sequence, time and hash. */
+  createBatchWriter<TPayload>(
+    drafts: readonly NewSessionEvent<TPayload>[],
+  ): () => Promise<void> {
+    const staged: StagedBatch<TPayload> = {};
+    return async () => {
+      await this.#appendBatch(drafts, staged);
+    };
+  }
+
+  #appendBatch<TPayload>(
+    drafts: readonly NewSessionEvent<TPayload>[],
+    staged?: StagedBatch<TPayload>,
+  ): Promise<readonly SessionEvent<TPayload>[]> {
     if (!drafts.length) return Promise.resolve([]);
     const sessionId = drafts[0]!.sessionId;
     if (drafts.some((draft) => draft.sessionId !== sessionId))
@@ -51,34 +72,41 @@ export class SessionEventJournal {
         new Error("Session event batch must belong to one session"),
       );
     return this.#serialize(sessionId, async () => {
-      if (!this.#tails.has(sessionId)) {
-        const existing = await this.#store.list(sessionId);
-        this.assertValid(existing);
-        this.#tails.set(sessionId, existing.at(-1) ?? null);
-      }
-      let previous = this.#tails.get(sessionId);
-      const events = drafts.map((draft) => {
-        const eventWithoutHash: EventWithoutHash<TPayload> = {
-          version: 1,
-          seq: (previous?.seq ?? 0) + 1,
-          time: this.#now().toISOString(),
-          sessionId: draft.sessionId,
-          runId: draft.runId,
-          source: draft.source,
-          type: draft.type,
-          payload: draft.payload,
-          previousHash: previous?.hash ?? null,
-        };
-        const event: SessionEvent<TPayload> = {
-          ...eventWithoutHash,
-          hash: hashEvent(eventWithoutHash),
-        };
-        previous = event;
-        return event;
-      });
+      const retry = staged?.events;
+      const existing =
+        retry || !this.#tails.has(sessionId)
+          ? await this.read(sessionId)
+          : undefined;
+      const knownTail = existing ? existing.at(-1) : this.#tails.get(sessionId);
+      let previous = knownTail;
+      const events =
+        retry ??
+        drafts.map((draft) => {
+          const eventWithoutHash: EventWithoutHash<TPayload> = {
+            version: 1,
+            seq: (previous?.seq ?? 0) + 1,
+            time: this.#now().toISOString(),
+            sessionId: draft.sessionId,
+            runId: draft.runId,
+            source: draft.source,
+            type: draft.type,
+            payload: draft.payload,
+            previousHash: previous?.hash ?? null,
+          };
+          const event: SessionEvent<TPayload> = {
+            ...eventWithoutHash,
+            hash: hashEvent(eventWithoutHash),
+          };
+          previous = event;
+          return event;
+        });
+      if (staged) staged.events = events;
       try {
-        if (this.#store.appendBatch) await this.#store.appendBatch(events);
-        else for (const event of events) await this.#store.append(event);
+        const pending = retry ? unwrittenEvents(retry, existing!) : events;
+        if (pending.length) {
+          if (this.#store.appendBatch) await this.#store.appendBatch(pending);
+          else for (const event of pending) await this.#store.append(event);
+        }
       } catch (error) {
         // A legacy store may have accepted a prefix. Reload before minting the
         // next sequence so a failed batch cannot create a broken hash chain.
@@ -86,7 +114,11 @@ export class SessionEventJournal {
         throw error;
       }
       this.#tails.delete(sessionId);
-      this.#tails.set(sessionId, events.at(-1)!);
+      const last = events.at(-1)!;
+      this.#tails.set(
+        sessionId,
+        knownTail && knownTail.seq > last.seq ? knownTail : last,
+      );
       if (this.#tails.size > 64) {
         const oldest = this.#tails.keys().next().value;
         if (oldest) this.#tails.delete(oldest);
@@ -137,6 +169,24 @@ export class SessionEventJournal {
     });
     return result;
   }
+}
+
+function unwrittenEvents<TPayload>(
+  events: readonly SessionEvent<TPayload>[],
+  existing: readonly SessionEvent[],
+): readonly SessionEvent<TPayload>[] {
+  const first = events[0]!;
+  if ((existing[first.seq - 2]?.hash ?? null) !== first.previousHash)
+    throw new Error(
+      "Session event batch no longer follows its committed history",
+    );
+  const written = Math.min(events.length, existing.length - first.seq + 1);
+  for (let index = 0; index < written; index++) {
+    const event = events[index]!;
+    if (existing[event.seq - 1]?.hash !== event.hash)
+      throw new Error(`Session event conflicts at sequence ${event.seq}`);
+  }
+  return events.slice(written);
 }
 
 export function hashEvent(event: EventWithoutHash): string {
