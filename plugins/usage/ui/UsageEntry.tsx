@@ -28,11 +28,11 @@ const unavailable = (): ModelAccountStatus => ({
 
 export default function UsageEntry({
   api,
-  onSettings,
+  onOpenSettings,
 }: {
   api: Pick<PluginFrontendApi, "command"> &
     Pick<PluginSlotComponentApi, "services"> & { signal: AbortSignal };
-  onSettings(section: string): void;
+  onOpenSettings(section: string): void;
 }) {
   const { i18n } = useTranslation("core");
   const { accounts: accountService } = useApplicationServices();
@@ -125,6 +125,7 @@ export default function UsageEntry({
   return (
     <UsagePopover
       locale={i18n.language.startsWith("zh") ? "zh" : "en"}
+      placement="status-bar"
       open={open}
       onOpenChange={changeOpen}
       accounts={accounts.value}
@@ -139,7 +140,7 @@ export default function UsageEntry({
       onRefresh={() => load(true)}
       onDetails={() => {
         changeOpen(false);
-        onSettings("plugin:yomni.usage");
+        onOpenSettings("plugin:yomni.usage");
       }}
     />
   );

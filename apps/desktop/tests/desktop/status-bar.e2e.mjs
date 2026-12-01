@@ -52,13 +52,38 @@ try {
   page = await workbenchPage(app);
   page.setDefaultTimeout(20_000);
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
+  await page.evaluate(() => {
+    localStorage.setItem("yomni.locale", "en");
+    localStorage.setItem(
+      "yomni.slot-layout.status-bar.end.v1",
+      JSON.stringify([
+        { id: "yomni.plugin-manager.tasks-status", placement: "hidden" },
+      ]),
+    );
+  });
   await page.reload();
   const bar = page.getByRole("contentinfo", { name: "Status bar" });
   const remote = bar.getByRole("button", {
     name: /Remote connections.*0 hosts/,
   });
   await expect(remote).toBeVisible({ timeout: 45_000 });
+  const tasksEntry = bar.getByRole("button", {
+    name: "Background tasks",
+    exact: true,
+  });
+  const usageEntry = bar.getByRole("button", {
+    name: "Model usage",
+    exact: true,
+  });
+  const sidebarFooter = page.locator(".yomni-chat-sidebar-footer");
+  await expect(tasksEntry).toBeVisible();
+  await expect(usageEntry).toBeVisible();
+  await expect(sidebarFooter).toBeVisible();
+  await expect(
+    sidebarFooter.getByRole("button", {
+      name: /Background tasks|Model usage/i,
+    }),
+  ).toHaveCount(0);
   const workspaceCall = (alias, method, input) =>
     nativeContributionCall(
       page,
@@ -162,6 +187,17 @@ try {
   await expect(remote).toBeVisible();
   await expect(moreStatusItems).toHaveCount(0);
   await capture("light-status-bar");
+  await usageEntry.press("Enter");
+  const modelUsage = page.getByRole("dialog", {
+    name: "Model usage",
+    exact: true,
+  });
+  await expect(
+    modelUsage.getByText("Total tokens", { exact: true }),
+  ).toBeVisible();
+  await capture("light-model-usage");
+  await modelUsage.press("Escape");
+  await expect(usageEntry).toBeFocused();
   await first.press("Enter");
   await expect(page.locator(".yomni-status-bar-popover")).toBeVisible();
   await expect(page.locator(".yomni-status-bar-popover")).toContainText(
@@ -417,11 +453,8 @@ try {
   await page.keyboard.press("Escape");
   await expect(resourceManager).toHaveCount(0);
 
-  const tasksEntry = bar.getByRole("button", {
-    name: "Background tasks",
-    exact: true,
-  });
-  await expect(tasksEntry).toHaveCount(0);
+  await expect(tasksEntry).toBeVisible();
+  await expect(usageEntry).toBeVisible();
   const editStatusBar = page.getByRole("menuitem", {
     name: "Edit status bar",
     exact: true,
@@ -452,7 +485,7 @@ try {
     });
   await expect(
     taskPlacement.getByRole("button", { name: "Hide" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  ).toHaveAttribute("aria-pressed", "false");
   await taskPlacement.getByRole("button", { name: "Pin" }).click();
   await statusEditor.getByRole("button", { name: "Done", exact: true }).click();
   await expect(tasksEntry).toBeVisible();
@@ -496,6 +529,9 @@ try {
     restartedBar.getByRole("button", { name: "Background tasks", exact: true }),
   ).toBeVisible({ timeout: 30_000 });
   await expect(
+    restartedBar.getByRole("button", { name: "Model usage", exact: true }),
+  ).toBeVisible();
+  await expect(
     restartedBar.getByRole("button", {
       name: "Keep computer awake · Off · Inactive",
       exact: true,
@@ -533,6 +569,24 @@ try {
     page.getByRole("menuitem", { name: "关闭", exact: true }),
   ).toHaveAttribute("aria-current", "true");
   await capture("zh-light-power-menu");
+  await page.keyboard.press("Escape");
+  await localizedBar
+    .getByRole("button", { name: "模型用量", exact: true })
+    .click();
+  const localizedUsage = page.getByRole("dialog", {
+    name: "模型用量",
+    exact: true,
+  });
+  await expect(
+    localizedUsage.getByText("Token 总量", { exact: true }),
+  ).toBeVisible();
+  await capture("zh-light-model-usage");
+  await localizedUsage
+    .getByRole("button", { name: "打开用量统计", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "用量统计", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
   expect(errors).toEqual([]);
   await writeFile(
     join(artifacts, "report.json"),

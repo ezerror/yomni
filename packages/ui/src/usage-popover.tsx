@@ -11,6 +11,7 @@ import { ModelBrandIcon } from "./model-brand-icon.js";
 import { focusPopoverSurface } from "./popover-focus.js";
 import { IconButton } from "./primitives.js";
 import { useUi } from "./provider.js";
+import { StatusBarButton } from "./status-bar.js";
 import { Tooltip } from "./tooltip.js";
 import { UsageDailySummary, type UsageToday } from "./usage-daily-summary.js";
 
@@ -76,6 +77,7 @@ function apiUsageNotice(
 
 export function UsagePopover({
   locale = "en",
+  placement = "sidebar",
   open,
   onOpenChange,
   accounts,
@@ -91,6 +93,7 @@ export function UsagePopover({
   onDetails,
 }: {
   locale?: "en" | "zh";
+  placement?: "sidebar" | "status-bar";
   open: boolean;
   onOpenChange(open: boolean): void;
   accounts?: readonly UsageQuotaAccount[] | undefined;
@@ -114,6 +117,7 @@ export function UsagePopover({
   }, [open]);
 
   const copy = messages[locale];
+  const inStatusBar = placement === "status-bar";
   const quotaLoading = accountsLoading || apiUsageLoading;
   const busy = quotaLoading || todayLoading;
   const rows = [
@@ -138,24 +142,32 @@ export function UsagePopover({
         onOpenChange(next);
       }}
     >
-      <Tooltip content={copy.title} side="right">
+      {inStatusBar ? (
         <Popover.Trigger asChild>
-          <IconButton
-            aria-label={copy.title}
-            variant="ghost"
-            size="icon"
-            className="yomni-usage-trigger"
-          >
-            <BarChart3 size={18} aria-hidden="true" />
-          </IconButton>
+          <StatusBarButton label={copy.title}>
+            <BarChart3 size={13} aria-hidden="true" />
+          </StatusBarButton>
         </Popover.Trigger>
-      </Tooltip>
+      ) : (
+        <Tooltip content={copy.title} side="right">
+          <Popover.Trigger asChild>
+            <IconButton
+              aria-label={copy.title}
+              variant="ghost"
+              size="icon"
+              className="yomni-usage-trigger"
+            >
+              <BarChart3 size={18} aria-hidden="true" />
+            </IconButton>
+          </Popover.Trigger>
+        </Tooltip>
+      )}
       <Popover.Portal container={portal}>
         <Popover.Content
           className="yomni-usage-popover"
           side="top"
           align="start"
-          sideOffset={8}
+          sideOffset={inStatusBar ? 6 : 8}
           collisionPadding={{ top: 36, right: 10, bottom: 10, left: 10 }}
           aria-label={copy.title}
           onOpenAutoFocus={focusPopoverSurface}

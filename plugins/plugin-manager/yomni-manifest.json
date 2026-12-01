@@ -563,23 +563,6 @@
           "commands": []
         },
         {
-          "id": "yomni.plugin-manager.tasks-entry",
-          "target": {
-            "kind": "yomni.app-shell.sidebar-footer-view",
-            "version": 1
-          },
-          "content": {
-            "component": {
-              "module": "tasks-entry",
-              "export": "default"
-            },
-            "props": {},
-            "order": 20,
-            "grow": 0
-          },
-          "commands": []
-        },
-        {
           "id": "yomni.plugin-manager.public-interactions",
           "target": {
             "kind": "yomni.app-shell.public-interactions-view",
@@ -595,7 +578,7 @@
           "commands": []
         },
         {
-          "id": "yomni.plugin-manager.tasks-status",
+          "id": "yomni.plugin-manager.tasks-entry",
           "target": {
             "slot": "yomni.app-shell.status-bar.end",
             "version": 1
@@ -605,7 +588,6 @@
             "locales": {
               "zh-CN": { "title": "后台任务" }
             },
-            "defaultPlacement": "hidden",
             "order": 50,
             "component": {
               "module": "tasks-entry",

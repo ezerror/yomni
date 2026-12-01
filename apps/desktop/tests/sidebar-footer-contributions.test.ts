@@ -39,17 +39,47 @@ it("composes built-in and independent footer entries through one slot and revoke
     footer as readonly PluginSlotDefinition[],
     [],
   );
-  const contributors = ["user-accounts", "plugin-manager", "updates", "usage"];
-  for (const name of contributors) {
+  const contributors = [
+    { name: "user-accounts" },
+    { name: "updates" },
+    { name: "usage", statusSide: "start" },
+    { name: "plugin-manager", statusSide: "end" },
+  ];
+  const statusPrefix = "yomni.app-shell.status-bar.";
+  for (const { name, statusSide } of contributors) {
     const manifest = JSON.parse(
       await readFile(`../../plugins/${name}/yomni-manifest.json`, "utf8"),
     );
     const entries = manifest.declarations.consumes.slots.filter(
       (s: PluginSlotContribution) =>
-        "kind" in s.target && s.target.kind === footer[0]!.kind.id,
+        ("kind" in s.target && s.target.kind === footer[0]!.kind.id) ||
+        ("slot" in s.target && s.target.slot.startsWith(statusPrefix)),
     );
     expect(entries, name).toHaveLength(1);
+    if (statusSide) {
+      expect(entries[0].target).toEqual({
+        slot: statusPrefix + statusSide,
+        version: 1,
+      });
+      expect(entries[0].content.defaultPlacement).not.toBe("hidden");
+    } else {
+      expect(entries[0].target).toEqual({
+        kind: footer[0]!.kind.id,
+        version: 1,
+      });
+    }
     registry.register(`yomni.${name}`, [], [], entries);
+  }
+  for (const { name, statusSide } of contributors) {
+    if (!statusSide) continue;
+    const status = registry.resolve(
+      "yomni.app-shell",
+      statusPrefix + statusSide,
+      {},
+      "",
+    );
+    expect(status.matches.map((item) => item.owner)).toEqual([`yomni.${name}`]);
+    expect(status.diagnostics).toEqual([]);
   }
   const independent: PluginSlotContribution = {
     id: "example.intro.controls",
@@ -69,12 +99,15 @@ it("composes built-in and independent footer entries through one slot and revoke
       "",
     );
   expect(resolve().mode).toBe("ui");
-  expect(resolve().matches).toHaveLength(contributors.length + 1);
+  const sidebarCount = contributors.filter(
+    ({ statusSide }) => !statusSide,
+  ).length;
+  expect(resolve().matches).toHaveLength(sidebarCount + 1);
   disabled.add("example.intro");
-  expect(resolve().matches).toHaveLength(contributors.length);
+  expect(resolve().matches).toHaveLength(sidebarCount);
   disabled.delete("example.intro");
-  expect(resolve().matches).toHaveLength(contributors.length + 1);
+  expect(resolve().matches).toHaveLength(sidebarCount + 1);
   remove();
-  expect(resolve().matches).toHaveLength(contributors.length);
+  expect(resolve().matches).toHaveLength(sidebarCount);
   expect(resolve().diagnostics).toEqual([]);
 });

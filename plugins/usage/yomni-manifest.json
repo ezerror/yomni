@@ -187,17 +187,22 @@
         {
           "id": "yomni.usage.sidebar-entry",
           "target": {
-            "kind": "yomni.app-shell.sidebar-footer-view",
+            "slot": "yomni.app-shell.status-bar.start",
             "version": 1
           },
           "content": {
+            "title": "Model usage",
+            "locales": {
+              "zh-CN": {
+                "title": "模型用量"
+              }
+            },
             "component": {
               "module": "usage-entry",
               "export": "default"
             },
             "props": {},
-            "order": 25,
-            "grow": 0
+            "order": 25
           },
           "commands": ["yomni.usage.snapshot"]
         }
