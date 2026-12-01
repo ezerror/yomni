@@ -4,8 +4,8 @@ import { createRequire } from "node:module";
 import { materializePackage } from "./materialize-package.mjs";
 import {
   packageApi,
-  inventoryRuntime,
   bundledSkillCatalog,
+  unpackBundledSnapshot,
 } from "../../../../tools/bundled-plugins.mjs";
 
 const require = createRequire(import.meta.url);
@@ -58,21 +58,18 @@ export async function stageBundledPlugins(
   cache,
   skillsDirectory = resolve(packageRoot, "../skills"),
 ) {
-  const lock = JSON.parse(
-    await readFile(join(packageRoot, "lock.json"), "utf8"),
-  );
+  const { readBundledPluginLock } = await packageApi();
+  const lock = await readBundledPluginLock(packageRoot);
   const selected = selectBundledPlugins(
     lock,
     config,
     (await bundledSkillCatalog(skillsDirectory)).map((skill) => skill.id),
   );
-  const { unpackBundledPlugins } = await packageApi();
-  const prepared = await unpackBundledPlugins(
+  const prepared = await unpackBundledSnapshot(
     packageRoot,
     cache,
     hostVersion,
-    selected.plugins.map((item) => item.id),
-    inventoryRuntime(selected),
+    selected,
   );
   await mkdir(destination, { recursive: true });
   for (const item of selected.plugins)

@@ -42,6 +42,7 @@
     "url": "https://github.com/ezerror/yomni.git"
   },
   "devDependencies": {
-    "patch-package": "8.0.1"
+    "patch-package": "8.0.1",
+    "proper-lockfile": "4.1.2"
   }
 }

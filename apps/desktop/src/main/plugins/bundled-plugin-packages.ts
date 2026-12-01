@@ -52,9 +52,10 @@ const lockSchema = z
     ),
   })
   .strict();
-export async function readBundledPluginLock(root: string) {
-  const file = join(root, "lock.json");
-  const lock = lockSchema.parse(JSON.parse(await readFile(file, "utf8")));
+type BundledPluginLock = z.infer<typeof lockSchema>;
+
+export function parseBundledPluginLock(value: unknown): BundledPluginLock {
+  const lock = lockSchema.parse(value);
   for (const key of ["id", "directory", "package"] as const)
     if (
       new Set(lock.plugins.map((x) => x[key].toLowerCase())).size !==
@@ -62,6 +63,12 @@ export async function readBundledPluginLock(root: string) {
     )
       throw new Error(`Duplicate bundled plugin ${key}`);
   return lock;
+}
+
+export async function readBundledPluginLock(root: string) {
+  return parseBundledPluginLock(
+    JSON.parse(await readFile(join(root, "lock.json"), "utf8")),
+  );
 }
 /** Same offline receipt/tree verification at startup and during product assembly.
  * Only build tools pass a target runtime explicitly; desktop startup uses its actual runtime.
@@ -73,11 +80,21 @@ export async function unpackBundledPlugins(
   hostVersion: string,
   ids?: readonly string[],
   runtime: PluginInstallationRuntime = currentInstallationRuntime(),
+  lock?: BundledPluginLock,
 ) {
   const key = resolve(cacheInput);
   const operation = (cacheOperations.get(key) ?? Promise.resolve())
     .catch(() => {})
-    .then(() => unpack(packageRoot, cacheInput, hostVersion, ids, runtime));
+    .then(async () =>
+      unpack(
+        packageRoot,
+        cacheInput,
+        hostVersion,
+        ids,
+        runtime,
+        lock ?? (await readBundledPluginLock(packageRoot)),
+      ),
+    );
   cacheOperations.set(key, operation);
   try {
     return await operation;
@@ -91,8 +108,8 @@ async function unpack(
   hostVersion: string,
   ids: readonly string[] | undefined,
   runtime: PluginInstallationRuntime,
+  lock: BundledPluginLock,
 ) {
-  const lock = await readBundledPluginLock(packageRoot);
   const selected = ids
     ? lock.plugins.filter((x) => ids.includes(x.id))
     : lock.plugins;
