@@ -1,7 +1,10 @@
 import { it, expect } from "vitest";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdtemp, rm, writeFile, readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import {
   productFixture,
   installerFixture,
@@ -12,6 +15,7 @@ import {
   verifyBundledProduct,
 } from "../tools/distribution/bundled-product.mjs";
 import { inspectInstaller } from "../tools/distribution/installer-inventory.mjs";
+import { productBrand } from "../../../tools/product-brand.mjs";
 
 async function withFixture(run) {
   const root = await mkdtemp(join(tmpdir(), "yomni-bundled-product-"));
@@ -38,7 +42,10 @@ it("derives and verifies a product subset from the same lock without source or d
       JSON.parse(await readFile(join(staged, "lock.json"), "utf8")),
     ).toEqual(f.lock);
     expect((await readdir(staged)).sort()).toEqual(
-      ["lock.json", ...selected.plugins.map((plugin) => plugin.directory)].sort(),
+      [
+        "lock.json",
+        ...selected.plugins.map((plugin) => plugin.directory),
+      ].sort(),
     );
     const actual = await verifyBundledProduct(f.product, selected);
     expect(actual.bundledPlugins).toEqual([
@@ -80,6 +87,77 @@ it("refuses corrupt source packages before producing a product lock", () =>
       ),
     ).rejects.toThrow();
     await expect(readFile(join(f.root, "staged/lock.json"))).rejects.toThrow();
+  }));
+
+it("writes live installer logs and preserves them when the builder fails", () =>
+  withFixture(async (f) => {
+    await writeFile(join(f.product, productBrand.executable), "");
+    await writeFile(join(f.product, "resources/yomni.ico"), "");
+    const builder = join(f.root, "builder.cjs");
+    const finish = join(f.root, "finish-builder");
+    await writeFile(
+      builder,
+      `
+const { existsSync } = require("node:fs");
+console.log("compressing product");
+console.error("builder diagnostic");
+const wait = setInterval(() => {
+  if (!existsSync(process.env.YOMNI_TEST_FINISH_BUILDER)) return;
+  clearInterval(wait);
+  console.error("compression failed");
+  process.exitCode = 37;
+}, 20);
+`,
+    );
+    const script = fileURLToPath(
+      new URL("../tools/distribution/package-installer.mjs", import.meta.url),
+    );
+    const child = spawn(process.execPath, [script, f.product], {
+      cwd: f.root,
+      env: {
+        ...Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([key]) => key.toLowerCase() !== "npm_execpath",
+          ),
+        ),
+        npm_execpath: builder,
+        YOMNI_TEST_FINISH_BUILDER: finish,
+      },
+      windowsHide: true,
+    });
+    const done = once(child, "close");
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    let logPath;
+    try {
+      await expect
+        .poll(
+          async () => {
+            logPath = /^Installer build log: (.*)$/m.exec(stdout)?.[1];
+            return logPath ? readFile(logPath, "utf8") : "";
+          },
+          { timeout: 3000 },
+        )
+        .toContain("builder diagnostic");
+      expect(await readFile(logPath, "utf8")).toContain("compressing product");
+      expect(child.exitCode).toBeNull();
+    } finally {
+      await writeFile(finish, "");
+      await done;
+    }
+    expect(child.exitCode).not.toBe(0);
+    expect(stderr).toContain("Installer build failed (exit code 37)");
+    expect(stderr).toContain(logPath);
+    expect(await readFile(logPath, "utf8")).toContain("compression failed");
+    await expect(
+      readFile(join(dirname(logPath), "integrity.json")),
+    ).rejects.toMatchObject({ code: "ENOENT" });
   }));
 
 it.runIf(process.platform === "win32")(
