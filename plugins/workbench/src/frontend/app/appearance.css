@@ -258,3 +258,18 @@
   flex: 1;
   height: auto;
 }
+
+.application-frame
+  > .application-layout:has(+ .yomni-status-bar)
+  > .yomni-chat-app {
+  padding-block-end: 0;
+}
+
+.application-frame
+  > .application-layout:has(+ .yomni-status-bar)
+  > .yomni-chat-app
+  > .yomni-chat-app-main {
+  border-block-end: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
