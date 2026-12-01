@@ -71,6 +71,7 @@
 }
 .desktop-settings-ui .settings-content-ui {
   padding: 0;
+  scrollbar-gutter: stable both-edges;
 }
 .desktop-settings-ui.yomni-settings-codex .settings-content {
   width: 100%;

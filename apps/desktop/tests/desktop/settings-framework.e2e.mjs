@@ -69,8 +69,29 @@ async function capture(name) {
           ...(node.shadowRoot ? all(node.shadowRoot) : []),
         ]);
       const nodes = all(el);
+      const column = nodes.find(
+        (node) => node.matches(".yomni-settings-page") && visible(node),
+      );
+      const columnStyle = column && getComputedStyle(column);
+      const header = nodes.find(
+        (node) => node.matches(".plugin-settings-header") && visible(node),
+      );
       return {
         viewport: [innerWidth, innerHeight],
+        column: columnStyle && {
+          width: Number.parseFloat(columnStyle.width),
+          leftInset: Number.parseFloat(columnStyle.paddingInlineStart),
+          rightInset: Number.parseFloat(columnStyle.paddingInlineEnd),
+        },
+        pluginHeaderAlignment: header &&
+          column && {
+            left:
+              header.getBoundingClientRect().left -
+              column.getBoundingClientRect().left,
+            right:
+              header.getBoundingClientRect().right -
+              column.getBoundingClientRect().right,
+          },
         headings: nodes
           .filter((node) => node.tagName === "H1" && visible(node))
           .map((node) => ({
@@ -91,6 +112,20 @@ async function capture(name) {
       };
     });
   expect(measurements.overflow, name).toEqual([]);
+  expect(measurements.column, name).toMatchObject({
+    leftInset: 20,
+    rightInset: 20,
+  });
+  if (measurements.pluginHeaderAlignment) {
+    expect(
+      Math.abs(measurements.pluginHeaderAlignment.left),
+      name,
+    ).toBeLessThanOrEqual(1);
+    expect(
+      Math.abs(measurements.pluginHeaderAlignment.right),
+      name,
+    ).toBeLessThanOrEqual(1);
+  }
   expect(
     measurements.headings.every((h) => h.font === "22px"),
     name,
@@ -177,13 +212,17 @@ try {
     });
   await resizeNativeWorkbench(app, page, 1320, 900);
   await open("page");
-  for (const label of ["常规", "网络", "模型", "连接器"]) {
+  for (const label of ["常规", "外观", "网络", "模型", "连接器", "插件"]) {
     await select(label);
     await capture(`page-light-${label}`);
   }
   const origins = report.screenshots.map((s) => s.headings[0]?.x);
   expect(Math.max(...origins) - Math.min(...origins)).toBeLessThanOrEqual(1);
-  check("Four sample pages share their heading baseline and size");
+  for (const { column } of report.screenshots)
+    expect(column.width - column.leftInset - column.rightInset).toBe(768);
+  check(
+    "Six settings pages share a heading baseline, 768px column and 20px insets",
+  );
   await select("模型");
   await expect(page.locator(".yomni-settings-split-back")).toBeHidden();
 
@@ -236,20 +275,24 @@ try {
   );
 
   await select("模型");
-  await page
-    .locator('.model-connection-detail [role="switch"]')
-    .first()
-    .click();
-  await expect(page.locator(".model-connection-save")).toBeVisible();
+  const modelToggle = page.getByRole("switch", {
+    name: "deepseek-chat",
+    exact: true,
+  });
+  await expect(modelToggle).toBeChecked();
+  await modelToggle.click();
+  await expect(
+    page
+      .locator(".model-connection-detail")
+      .getByRole("button", { name: "保存服务", exact: true }),
+  ).toBeVisible();
   await select("常规");
   await expect(
     page.getByRole("dialog", { name: "放弃未保存的修改？" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "放弃修改", exact: true }).click();
   await select("模型");
-  await expect(
-    page.locator('.model-connection-detail [role="switch"]').first(),
-  ).toBeChecked();
+  await expect(modelToggle).toBeChecked();
   check(
     "Model drafts use the same page navigation guard and discard restores their state",
   );
@@ -322,7 +365,7 @@ try {
 
   await call("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 920, 760);
-  for (const label of ["常规", "网络", "模型", "连接器"]) {
+  for (const label of ["常规", "外观", "网络", "模型", "连接器", "插件"]) {
     await select(label);
     await capture(`modal-dark-narrow-${label}`);
   }

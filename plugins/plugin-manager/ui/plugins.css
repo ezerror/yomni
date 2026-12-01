@@ -1096,15 +1096,6 @@
   font-size: 13px;
 }
 
-/* Plugin pages use the same SettingsPage geometry as the UI library samples. */
-.plugin-settings-view > .plugin-market.yomni-settings-page,
-.plugin-settings-view > .extension-manager.yomni-settings-page {
-  width: 100%;
-  max-width: 1160px;
-  margin: 0 auto;
-  padding: 29px 32px 42px;
-}
-
 /* Collection geometry is shared by catalog and management pages. */
 .plugin-market .market-catalog-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
@@ -1204,12 +1195,6 @@
 .market-install-error {
   overflow-wrap: anywhere;
   color: var(--danger, #e16b75);
-}
-@media (max-width: 760px) {
-  .plugin-settings-view > .plugin-market.yomni-settings-page,
-  .plugin-settings-view > .extension-manager.yomni-settings-page {
-    padding: 22px 18px;
-  }
 }
 .extension-detail > .extension-icon {
   display: flex;
@@ -1401,12 +1386,6 @@
   font-size: 11px;
 }
 
-/* Host geometry; extension identities and cards are shared in packages/ui. */
-.plugin-settings-view > .extension-manager.yomni-settings-page,
-.plugin-settings-view > .plugin-market.yomni-settings-page {
-  max-width: 1080px;
-  padding: 24px 28px 36px;
-}
 .plugin-settings-view .extension-collection-toolbar {
   gap: 12px;
   flex-wrap: wrap;
@@ -1436,13 +1415,6 @@
   > summary {
   cursor: pointer;
 }
-@media (max-width: 640px) {
-  .plugin-settings-view > .extension-manager.yomni-settings-page,
-  .plugin-settings-view > .plugin-market.yomni-settings-page {
-    padding: 18px 14px 28px;
-  }
-}
-
 .plugin-settings-view
   .extension-manager:has(.yomni-extension-detail)
   > .yomni-settings-heading {
@@ -1466,14 +1438,12 @@
   font-size: 12px;
 }
 /* Collection navigation and content use the public settings geometry. */
-.plugin-settings-view {
-  --plugin-content-inset: var(--yomni-settings-page-inset, 24px);
-}
 .plugin-settings-header {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--yomni-settings-wide-width);
-  padding: 24px var(--plugin-content-inset) 0;
+  max-width: var(--yomni-settings-page-width);
+  margin-inline: auto;
+  padding: 24px var(--yomni-settings-page-inset) 0;
 }
 .plugin-settings-header > .yomni-settings-heading {
   margin-bottom: 16px;
@@ -1487,10 +1457,7 @@
   gap: 6px;
 }
 .yomni-scope.plugin-settings-view.yomni-settings-codex > .yomni-settings-page {
-  box-sizing: border-box;
-  max-width: var(--yomni-settings-wide-width);
-  margin-inline: 0;
-  padding: 0 var(--plugin-content-inset) 40px;
+  padding-block-start: 0;
 }
 .plugin-settings-view
   > .yomni-settings-page
@@ -1595,9 +1562,6 @@
   max-width: 112px;
 }
 @media (max-width: 640px) {
-  .plugin-settings-view {
-    --plugin-content-inset: 14px;
-  }
   .plugin-settings-view .plugin-workbench-navigation {
     gap: 12px;
   }

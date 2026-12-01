@@ -1,8 +1,11 @@
 /* Shared compact settings hierarchy for host and isolated plugin surfaces. */
 .yomni-scope.yomni-settings-codex {
-  --yomni-settings-content-width: 800px;
-  --yomni-settings-wide-width: 1280px;
-  --yomni-settings-page-inset: 24px;
+  --yomni-settings-content-width: 768px;
+  --yomni-settings-page-inset: 20px;
+  --yomni-settings-page-width: calc(
+    var(--yomni-settings-content-width) + 2 * var(--yomni-settings-page-inset)
+  );
+  --yomni-settings-wide-width: var(--yomni-settings-page-width);
   --yomni-settings-control-short: 96px;
   --yomni-settings-control-long: 360px;
   --yomni-settings-control-width: 192px;
@@ -65,12 +68,10 @@
 .yomni-scope.yomni-settings-codex .yomni-settings-page {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--yomni-settings-content-width);
+  max-width: var(--yomni-settings-page-width);
   margin-inline: auto;
-  padding: 24px var(--yomni-settings-page-inset) 40px;
-}
-.yomni-scope.yomni-settings-codex .yomni-settings-page-wide {
-  max-width: var(--yomni-settings-wide-width);
+  padding-block: 24px 40px;
+  padding-inline: var(--yomni-settings-page-inset);
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-heading {
   flex-wrap: wrap;
@@ -305,11 +306,6 @@
   .yomni-animated-sidebar-provider[data-sidebar-state="collapsed"]
   .yomni-animated-sidebar {
   width: 64px !important;
-}
-@media (max-width: 760px) {
-  .yomni-scope.yomni-settings-codex .yomni-settings-page {
-    padding-inline: 16px;
-  }
 }
 @media (max-width: 620px) {
   .yomni-scope.yomni-settings-codex .yomni-animated-sidebar {
@@ -861,10 +857,15 @@
   }
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-extension-items {
+  box-sizing: border-box;
   display: grid;
   gap: 8px;
   min-width: 0;
+  width: 100%;
+  max-width: var(--yomni-settings-page-width);
+  margin-inline: auto;
   margin-top: 8px;
+  padding-inline: var(--yomni-settings-page-inset);
 }
 
 .yomni-scope.yomni-settings-codex .yomni-settings-extension-items > * {
@@ -1094,11 +1095,6 @@
   padding: 10px 16px;
   border-bottom: 1px solid var(--yomni-line);
 }
-.yomni-scope.yomni-settings-codex
-  .yomni-settings-page.yomni-settings-page-collection {
-  max-width: var(--yomni-settings-wide-width);
-  padding: 24px var(--yomni-settings-page-inset) 40px;
-}
 .yomni-scope.yomni-settings-codex .yomni-settings-heading,
 .yomni-scope.yomni-settings-codex
   .yomni-settings-page-collection
@@ -1200,9 +1196,6 @@
   .yomni-settings-compact-navigation > .yomni-select-trigger {
     width: 100%;
   }
-  .yomni-settings-workspace-content {
-    --yomni-settings-page-inset: 16px;
-  }
 }
 
 .yomni-settings-row-label {
@@ -1231,17 +1224,11 @@
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-record-editor {
   width: 100%;
-  max-width: var(--yomni-settings-wide-width);
+  max-width: var(--yomni-settings-content-width);
   margin-inline: 0;
 }
 @container settings-panel (max-width: 420px) {
   .yomni-scope.yomni-settings-codex .yomni-form-item-inline {
     flex-wrap: wrap;
-  }
-}
-/* Isolated settings documents share the compact workspace's narrow inset. */
-@media (max-width: 700px) {
-  .yomni-scope.yomni-settings-codex {
-    --yomni-settings-page-inset: 16px;
   }
 }

@@ -3,8 +3,8 @@ export const settingsTokens = `
 --settings-font-ui:13px;
 --settings-font-small:12px;
 --settings-font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
---settings-page-width:1024px;
---settings-page-padding:32px;
+--settings-page-padding:var(--yomni-settings-page-inset,20px);
+--settings-page-width:var(--yomni-settings-page-width,calc(768px + 2 * var(--settings-page-padding)));
 --settings-title-size:22px;
 --settings-title-gap:6px;
 --settings-description-gap:20px;
@@ -39,5 +39,4 @@ export const hostSettingsStyle = `
 .settings-workspace .primary-button,.settings-workspace .extension-primary{background:var(--settings-primary);color:white;border:1px solid var(--settings-primary);min-height:var(--settings-control-height);border-radius:var(--settings-control-radius);padding:8px 13px;font-size:var(--settings-font-ui);line-height:1.5}
 .settings-workspace .preference-row select,.settings-workspace .api-editor input:not([type=checkbox]):not([type=radio]),.settings-workspace .api-editor select,.settings-workspace .plugin-config input:not([type=checkbox]),.settings-workspace .plugin-config select{min-height:var(--settings-control-height);border:1px solid var(--settings-border);border-radius:var(--settings-control-radius);padding:8px 11px;background:var(--settings-surface);color:var(--settings-text);font-size:var(--settings-font-ui)}
 .settings-workspace .extension-toggle[aria-checked=true],.settings-workspace .api-toggle[aria-checked=true] .toggle-track{background:var(--settings-primary)}
-@media(max-width:650px){.settings-workspace{--settings-page-padding:20px}}
 `;

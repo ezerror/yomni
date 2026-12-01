@@ -2,7 +2,7 @@
   min-width: 0;
   font-size: 12px;
 }
-.yomni-scope .yomni-settings-page.yomni-settings-page-collection {
+.yomni-scope .yomni-settings-page:where(.yomni-settings-page-collection) {
   max-width: 1040px;
   padding: 16px 20px 32px;
 }

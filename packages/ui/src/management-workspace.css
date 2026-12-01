@@ -1,6 +1,6 @@
 .yomni-management-workspace {
-  --yomni-management-width: var(--yomni-settings-content-width, 896px);
-  --yomni-management-inset: 24px;
+  --yomni-management-width: var(--yomni-settings-page-width, 896px);
+  --yomni-management-inset: var(--yomni-settings-page-inset, 24px);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -9,7 +9,7 @@
 }
 .yomni-management-collection {
   --yomni-management-width: var(--yomni-settings-wide-width, 1120px);
-  --yomni-management-inset: 32px;
+  --yomni-management-inset: var(--yomni-settings-page-inset, 32px);
 }
 .yomni-management-full {
   --yomni-management-width: none;
@@ -137,7 +137,7 @@
   width: 100%;
   max-width: var(
     --yomni-management-width,
-    var(--yomni-settings-content-width, 896px)
+    var(--yomni-settings-page-width, 896px)
   );
   min-height: 56px;
   display: flex;
@@ -364,7 +364,7 @@
 }
 @media (max-width: 640px) {
   .yomni-management-workspace {
-    --yomni-management-inset: 14px;
+    --yomni-management-inset: var(--yomni-settings-page-inset, 14px);
   }
   .yomni-management-header-content {
     gap: 12px;

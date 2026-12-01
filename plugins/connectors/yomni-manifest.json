@@ -1259,7 +1259,8 @@
               "export": "default"
             },
             "props": {
-              "sectionId": "connectors"
+              "sectionId": "connectors",
+              "embedded": true
             }
           },
           "commands": []
