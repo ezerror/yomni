@@ -13,6 +13,7 @@ import {
   useState,
   type ComponentType,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { Check, ChevronRight, MoreHorizontal } from "./icons.js";
 import { useIsPresent } from "motion/react";
@@ -505,6 +506,7 @@ export function MenuItems({
 export function Menu({
   children,
   triggerContent,
+  triggerRef,
   header,
   items,
   label = "More actions",
@@ -518,6 +520,8 @@ export function Menu({
 }: {
   children?: ReactNode;
   triggerContent?: ReactNode;
+    /** Expose the persistent trigger for focus restoration after a menu action. */
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   header?: ReactNode | ((close: () => void) => ReactNode);
   items: readonly MenuItem[];
   label?: string;
@@ -530,7 +534,8 @@ export function Menu({
   contextOnly?: boolean;
   disabled?: boolean;
 }) {
-  const trigger = useRef<HTMLButtonElement>(null);
+  const internalTrigger = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef ?? internalTrigger;
   const contextTrigger = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
   const [keyboardTrigger, setKeyboardTrigger] = useState(false);

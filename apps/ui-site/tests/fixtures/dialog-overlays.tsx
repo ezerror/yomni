@@ -1,4 +1,4 @@
-import React, { StrictMode, useState } from "react";
+import React, { StrictMode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import i18n from "i18next";
 import { I18nextProvider } from "react-i18next";
@@ -14,6 +14,7 @@ import {
 } from "@yomni/ui/primitives";
 import { Combobox, MultiSelect } from "@yomni/ui";
 import { Menu } from "@yomni/ui/menu";
+import { PopoverMorph } from "@yomni/ui/popover-morph";
 import styles from "@yomni/ui/styles.css?inline";
 import { ServiceProfileFields } from "../../../../plugins/models/ui/ServiceProfileFields";
 import modelStyles from "../../../../plugins/models/ui/models.css?inline";
@@ -36,6 +37,51 @@ const options = Array.from({ length: 80 }, (_, index) => ({
   label: `Option ${index}`,
 }));
 const params = new URLSearchParams(location.search);
+const projectPopoverAnchor = { x: 520, y: 140 };
+
+function ProjectPopover({ external }: { external?: HTMLElement }) {
+  const [open, setOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [branch, setBranch] = useState("item-0");
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Open project actions</Button>
+      <PopoverMorph
+        open={open}
+        onOpenChange={setOpen}
+        anchor={projectPopoverAnchor}
+        interactionBoundary={external}
+        className="fixture-project-popover"
+      >
+        <div style={{ width: 260, height: 180, padding: 12 }}>
+          <Menu
+            label="Worktree actions"
+            triggerRef={menuTrigger}
+            items={[
+              { label: "Create worktree", onSelect: () => setDialogOpen(true) },
+            ]}
+          />
+        </div>
+        <Dialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          title="Create worktree"
+          returnFocusRef={menuTrigger}
+        >
+          <Select
+            label="Base branch"
+            value={branch}
+            options={options.slice(0, 3)}
+            onValueChange={setBranch}
+          />
+        </Dialog>
+      </PopoverMorph>
+    </>
+  );
+}
+
 function App({ external }: { external?: HTMLElement }) {
   const [theme, setTheme] = useState<"light" | "dark">(
     params.get("theme") === "dark" ? "dark" : "light",
@@ -155,6 +201,9 @@ function App({ external }: { external?: HTMLElement }) {
         portalContainer={external}
         className="yomni-settings-codex overlay-fixture"
       >
+        {params.has("project-popover") && (
+          <ProjectPopover {...(external ? { external } : {})} />
+        )}
         <Button onClick={() => setOuter(true)}>Open settings</Button>
         <Button onClick={() => setInner(true)}>Open direct</Button>
         <Button

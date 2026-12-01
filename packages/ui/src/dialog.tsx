@@ -1,7 +1,7 @@
 "use client";
-import { OverlayHostContext } from "./overlay-context.js";
-import { useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { OverlayHostContext, PopoverModalContext } from "./overlay-context.js";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode, RefObject } from "react";
 import { Info, X } from "./icons.js";
 import { Dialog as RDialog } from "radix-ui";
 import { Tooltip } from "./tooltip.js";
@@ -11,6 +11,8 @@ export interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  /** Control to focus on close when the original invoker is transient. */
+  returnFocusRef?: RefObject<HTMLElement | null>;
   title: string;
   description?: string;
   children: ReactNode;
@@ -30,10 +32,26 @@ function deepActiveElement(ownerDocument: Document | undefined) {
   return view && active instanceof view.HTMLElement ? active : null;
 }
 
+const nativeOverlayStyle = {
+  width: "auto",
+  height: "auto",
+  margin: 0,
+  padding: 0,
+  border: 0,
+  overflow: "visible",
+  color: "inherit",
+};
+
+function showNativeOverlay(overlay: HTMLDivElement | null) {
+  if (overlay?.showPopover && !overlay.matches(":popover-open"))
+    overlay.showPopover();
+}
+
 export function Dialog({
   open,
   onOpenChange,
   onEscapeKeyDown,
+  returnFocusRef,
   title,
   description,
   children,
@@ -45,10 +63,15 @@ export function Dialog({
   presentation = "modal",
 }: DialogProps) {
   const { portal, locale } = useUi();
+  const registerPopoverModal = useContext(PopoverModalContext);
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const wasOpen = useRef(false);
   const modalOpen = open && presentation === "modal";
+  useLayoutEffect(
+    () => (modalOpen ? registerPopoverModal?.() : undefined),
+    [modalOpen, registerPopoverModal],
+  );
   // Capture before child autoFocus can replace the invoking control during commit.
   if (modalOpen && !wasOpen.current)
     returnFocus.current = deepActiveElement(
@@ -92,7 +115,12 @@ export function Dialog({
     <RDialog.Root open={open} onOpenChange={onOpenChange}>
       <RDialog.Portal container={portal ?? undefined}>
         {/* Keep card and popup wheel events within Radix's scroll-lock boundary, including ShadowRoots. */}
-        <RDialog.Overlay className="yomni-dialog-overlay">
+        <RDialog.Overlay
+          className="yomni-dialog-overlay"
+          popover={registerPopoverModal ? "manual" : undefined}
+          ref={registerPopoverModal ? showNativeOverlay : undefined}
+          style={registerPopoverModal ? nativeOverlayStyle : undefined}
+        >
           <RDialog.Content
             ref={setLayer}
             className="yomni-dialog-layer"
@@ -123,7 +151,10 @@ export function Dialog({
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              const target = returnFocus.current;
+              const preferred = returnFocusRef?.current;
+              const target = preferred?.isConnected
+                ? preferred
+                : returnFocus.current;
               returnFocus.current = null;
               if (target?.isConnected) target.focus({ preventScroll: true });
             }}

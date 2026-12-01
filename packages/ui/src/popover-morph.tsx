@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
+import { PopoverModalContext } from "./overlay-context.js";
 
 export interface PopoverMorphProps {
   open: boolean;
@@ -44,6 +45,13 @@ export function PopoverMorph({
 }: PopoverMorphProps) {
   const { portal } = useUi();
   const panel = useRef<HTMLDivElement>(null);
+  const openModals = useRef(0);
+  const registerModal = useCallback(() => {
+    openModals.current += 1;
+    return () => {
+      openModals.current -= 1;
+    };
+  }, []);
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
@@ -133,6 +141,7 @@ export function PopoverMorph({
   useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => {
+      if (openModals.current) return;
       const path = event.composedPath();
       if (
         !ownsInteraction?.(event) &&
@@ -148,6 +157,7 @@ export function PopoverMorph({
     };
     const escape = (event: KeyboardEvent) => {
       if (
+        openModals.current ||
         event.defaultPrevented ||
         ownsInteraction?.(event) ||
         interactionBoundary?.querySelector(
@@ -250,7 +260,9 @@ export function PopoverMorph({
           }
           transition={{ duration: duration(0.22), ease: [0.2, 0.8, 0.2, 1] }}
         >
-          {children}
+          <PopoverModalContext.Provider value={element ? registerModal : null}>
+            {children}
+          </PopoverModalContext.Provider>
         </motion.div>
       )}
     </AnimatePresence>,

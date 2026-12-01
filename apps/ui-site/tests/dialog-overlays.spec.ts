@@ -209,3 +209,77 @@ test("a direct service dialog keeps the last entry reachable after viewport resi
   await list.getByRole("option").last().click();
   await expect(page.locator("[data-picked]")).not.toHaveText("none");
 });
+
+for (const [variant, query] of [
+  ["external ShadowRoot", "&shadow=1&external=1"],
+  ["without an interaction boundary", ""],
+]) {
+  test(`a worktree dialog stays above the project popover and restores menu focus (${variant})`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 820, height: 540 });
+    await page.goto(
+      `/tests/fixtures/dialog-overlays.html?project-popover=1${query}`,
+    );
+    await page.getByRole("button", { name: "Open project actions" }).click();
+    const panel = page.locator(".fixture-project-popover:popover-open");
+    await expect(panel).toHaveAttribute("popover", "manual");
+    const originalPanel = await panel.elementHandle();
+    const trigger = panel.getByRole("button", { name: "Worktree actions" });
+    const action = page.getByRole("menuitem", { name: "Create worktree" });
+    const dialog = page.getByRole("dialog", { name: "Create worktree" });
+    const close = dialog.getByRole("button", { name: "Close", exact: true });
+    async function openFromMenu() {
+      await trigger.press("Enter");
+      await expect(action).toBeFocused();
+      await action.press("Enter");
+      await expect(dialog).toBeFocused();
+    }
+
+    await openFromMenu();
+    await expect(panel).toHaveAttribute("popover", "manual");
+    const panelBounds = (await panel.boundingBox())!;
+    const closeBounds = (await close.boundingBox())!;
+    const closeCenterX = closeBounds.x + closeBounds.width / 2;
+    const closeCenterY = closeBounds.y + closeBounds.height / 2;
+    expect(closeCenterX).toBeGreaterThan(panelBounds.x);
+    expect(closeCenterX).toBeLessThan(panelBounds.x + panelBounds.width);
+    expect(closeCenterY).toBeGreaterThan(panelBounds.y);
+    expect(closeCenterY).toBeLessThan(panelBounds.y + panelBounds.height);
+    expect(
+      await hit(close),
+      "The dialog close button must receive the click",
+    ).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("worktree-dialog.png") });
+    await close.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    await expect(page.locator(".yomni-menu-popover:popover-open")).toHaveCount(
+      0,
+    );
+    await openFromMenu();
+    const branch = dialog.getByRole("combobox", { name: "Base branch" });
+    const list = page.getByRole("listbox");
+    await branch.click();
+    await expect(list).toBeVisible();
+    await expect(panel).toHaveAttribute("popover", "manual");
+    await page.keyboard.press("Escape");
+    await expect(list).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(branch).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    await expect(panel).toHaveAttribute("popover", "manual");
+    expect(
+      await panel.evaluate(
+        (node, original) => node === original,
+        originalPanel,
+      ),
+    ).toBe(true);
+
+    await page.getByRole("textbox", { name: "Background field" }).click();
+    await expect(panel).toHaveCount(0);
+  });
+}
