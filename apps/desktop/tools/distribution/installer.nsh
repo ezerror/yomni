@@ -10,6 +10,6 @@
 
 !macro customUnInstall
   ReadRegStr $0 SHCTX "Software\Classes\yomni\shell\open\command" ""
-  StrCmp $0 '$\"$appExe$\" -- $\"%1$\"' 0 +2
+  StrCmp $0 '$\"$INSTDIR\${APP_EXECUTABLE_FILENAME}$\" -- $\"%1$\"' 0 +2
     DeleteRegKey SHCTX "Software\Classes\yomni"
 !macroend
