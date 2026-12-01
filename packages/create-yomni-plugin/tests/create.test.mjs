@@ -11,7 +11,7 @@ test("creates an independent package and never overwrites an existing target", a
     encoding: "utf8",
   });
   assert.match(help, /npm create yomni-plugin@latest/);
-  assert.doesNotMatch(help, /npm create yomni-plugin/);
+  assert.doesNotMatch(help, /npm create pal-plugin/);
   const root = await mkdtemp(join(tmpdir(), "yomni-create-"));
   try {
     const target = join(root, "my-plugin");
