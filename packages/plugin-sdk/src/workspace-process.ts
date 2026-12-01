@@ -1,7 +1,30 @@
 import * as local from "node:child_process";
+import { existsSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import { promisify } from "node:util";
 import { isRemotePath, remotePath, workspaceUri } from "./workspace-path";
 import { remoteTransport } from "./workspace-transport";
+
+/** Local JavaScript process runner that supports an interactive terminal. */
+export function consoleNodeExecutable():
+  | {
+      readonly executable: string;
+      readonly env?: Readonly<Record<string, string | null>>;
+    }
+  | undefined {
+  if (!process.versions.electron) return { executable: process.execPath };
+  if (process.platform !== "win32")
+    return {
+      executable: process.execPath,
+      env: { ELECTRON_RUN_AS_NODE: "1" },
+    };
+  // Windows ConPTY needs a console-subsystem executable. The desktop binds
+  // its packaged or prepared development binary before plugins activate.
+  const executable = process.env.YOMNI_CONSOLE_NODE;
+  if (executable && isAbsolute(executable) && existsSync(executable))
+    return { executable, env: { ELECTRON_RUN_AS_NODE: null } };
+  return undefined;
+}
 
 export const spawn: typeof local.spawn = ((
   executable: string,

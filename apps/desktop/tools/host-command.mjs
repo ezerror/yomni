@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { statSync } from "node:fs";
+import { prepareWindowsConsoleNode } from "./distribution/console-node.mjs";
 const require = createRequire(import.meta.url);
 const [command, ...args] = process.argv.slice(2);
 const prepareOnly = args.includes("--prepare-only");
@@ -40,6 +41,8 @@ function run(script, args = []) {
 }
 if (process.env.YOMNI_PLUGINS_DIR)
   run("tools/plugin-build/build.mjs");
+if (process.platform === "win32" && command !== "package")
+  await prepareWindowsConsoleNode();
 if (command !== "dev")
   run(require.resolve("typescript/bin/tsc"), [
     "--noEmit",

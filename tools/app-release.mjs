@@ -2,7 +2,17 @@ import { inspectInstaller } from "../apps/desktop/tools/distribution/installer-i
 import { selectBundledPlugins } from "../apps/desktop/tools/distribution/bundled-product.mjs";
 import { bundledSkillCatalog } from "./bundled-plugins.mjs";
 import { createHash } from "node:crypto";
-import { readFile, mkdir, mkdtemp, cp, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import {
+  readFile,
+  mkdir,
+  mkdtemp,
+  copyFile,
+  rename,
+  rm,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
 import { createRequire } from "node:module";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
@@ -115,22 +125,51 @@ export async function createReleaseMetadata({
 
 /** Write the current Yomni installer and release feed. */
 export async function writeReleaseAssets(output, installer, metadata) {
+  const {
+    filename,
+    bytes: expectedBytes,
+    sha256: expectedHash,
+  } = metadata.assets[0];
+  const feedName = "app-release-yomni.json";
+  const feed = Buffer.from(JSON.stringify(metadata, null, 2));
   await mkdir(output, { recursive: true });
-  const names = [metadata.assets[0].filename, "app-release-yomni.json"];
-  await cp(installer, join(output, names[0]));
-  await writeFile(join(output, names[1]), JSON.stringify(metadata, null, 2));
-  return Promise.all(
-    names.map(async (name) => {
-      const file = join(output, name),
-        bytes = await readFile(file);
-      return {
-        file,
-        name,
-        bytes: bytes.length,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
-      };
-    }),
-  );
+  const staging = await mkdtemp(join(output, ".release-assets-"));
+  const stagedInstaller = join(staging, "installer.exe");
+  const stagedFeed = join(staging, "feed.json");
+  try {
+    await copyFile(installer, stagedInstaller);
+    const hash = createHash("sha256");
+    let bytes = 0;
+    for await (const chunk of createReadStream(stagedInstaller)) {
+      bytes += chunk.length;
+      hash.update(chunk);
+    }
+    const sha256 = hash.digest("hex");
+    if (bytes !== expectedBytes || sha256 !== expectedHash)
+      throw new Error(
+        "Installer copy does not match the verified release metadata",
+      );
+
+    await writeFile(stagedFeed, feed);
+    const file = join(output, filename);
+    const feedFile = join(output, feedName);
+    await rename(stagedInstaller, file);
+    await rename(stagedFeed, feedFile);
+    return [
+      { file, name: filename, bytes, sha256 },
+      {
+        file: feedFile,
+        name: feedName,
+        bytes: feed.length,
+        sha256: createHash("sha256").update(feed).digest("hex"),
+      },
+    ];
+  } finally {
+    await Promise.all(
+      [stagedInstaller, stagedFeed].map((file) => rm(file, { force: true })),
+    );
+    await rmdir(staging);
+  }
 }
 async function run(directory, args, env = process.env) {
   const npm = process.env.npm_execpath;

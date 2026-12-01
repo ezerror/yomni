@@ -1,6 +1,7 @@
 import { buildWindowsUpdateHelper } from "./build-update-helper.mjs";
 import { pruneRuntime } from "./prune-runtime.mjs";
 import { createPackageOutput } from "./package-output.mjs";
+import { prepareWindowsConsoleNode } from "./console-node.mjs";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { packager } from "@electron/packager";
@@ -47,6 +48,7 @@ const appDir = join(staging, "app");
 const resources = join(staging, "resources");
 await mkdir(appDir, { recursive: true });
 await mkdir(join(resources, "plugins"), { recursive: true });
+const consoleNode = await prepareWindowsConsoleNode();
 await buildWindowsUpdateHelper(join(resources, "update-helper"));
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const electronVersion = JSON.parse(
@@ -244,6 +246,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     arch: process.arch,
     electronVersion,
     runtime: JSON.parse(checked.stdout.trim()),
+    consoleNode: consoleNode.metadata,
     modules: Object.fromEntries(
       ["better-sqlite3", "node-pty", "pnpm"].map((name) => [
         name,
@@ -283,6 +286,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
       join(resources, "plugin-build"),
       join(resources, "host-runtime.json"),
       join(resources, "update-helper"),
+      consoleNode.directory,
     ],
   });
   for (const product of paths) {

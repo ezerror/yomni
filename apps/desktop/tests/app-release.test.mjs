@@ -3,7 +3,15 @@ import {
   installerFixture,
 } from "./fixtures/bundled-product.mjs";
 import { expect, it } from "vitest";
-import { mkdir, mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import {
+  mkdir,
+  mkdtemp,
+  writeFile,
+  readFile,
+  readdir,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -15,6 +23,53 @@ import {
   releaseDraft,
   writeReleaseAssets,
 } from "../../../tools/app-release.mjs";
+
+it("rejects a replaced installer and preserves any previously verified assets", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-release-copy-"));
+  try {
+    const filename = "Yomni-Setup-0.1.0-x64.exe";
+    const installer = join(root, filename);
+    const output = join(root, "output");
+    const releaseFeed = join(output, "app-release-yomni.json");
+    const shipped = join(output, filename);
+    const verified = Buffer.from("verified");
+    const replacement = Buffer.from("modified");
+    expect(replacement.length).toBe(verified.length);
+    const metadata = {
+      assets: [
+        {
+          filename,
+          bytes: verified.length,
+          sha256: createHash("sha256").update(verified).digest("hex"),
+        },
+      ],
+    };
+    await writeFile(installer, replacement);
+    await expect(
+      writeReleaseAssets(output, installer, metadata),
+    ).rejects.toThrow(
+      "Installer copy does not match the verified release metadata",
+    );
+    expect(await readdir(output)).toEqual([]);
+
+    await writeFile(installer, verified);
+    await writeReleaseAssets(output, installer, metadata);
+    const originalFeed = await readFile(releaseFeed);
+    await writeFile(installer, "");
+    await expect(
+      writeReleaseAssets(output, installer, metadata),
+    ).rejects.toThrow(
+      "Installer copy does not match the verified release metadata",
+    );
+    expect(await readFile(shipped)).toEqual(verified);
+    expect(await readFile(releaseFeed)).toEqual(originalFeed);
+    expect((await readdir(output)).sort()).toEqual(
+      [filename, "app-release-yomni.json"].sort(),
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 it.runIf(process.platform === "win32" && process.arch === "x64")(
   "rejects oversized release notes before trying to read an installer",

@@ -5,8 +5,14 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { readInstallerPayload } from "./installer-integrity.mjs";
 import { verifyBundledProduct } from "./bundled-product.mjs";
+import {
+  CONSOLE_NODE_DIRECTORY,
+  CONSOLE_NODE_EXECUTABLE_LIMIT,
+  CONSOLE_NODE_MEMBERS,
+} from "./console-node.mjs";
 
 const exec = promisify(execFile);
+const consoleNodePath = `resources/${CONSOLE_NODE_DIRECTORY}/node.exe`;
 
 function validateResourcePath(path) {
   if (
@@ -93,6 +99,9 @@ export async function inspectInstaller(bytes, expected) {
       "resources/app/package.json",
       "resources/config/default.yml",
       "resources/host-runtime.json",
+      ...CONSOLE_NODE_MEMBERS.map(
+        (name) => `resources/${CONSOLE_NODE_DIRECTORY}/${name}`,
+      ).filter((path) => entries.has(path)),
     ];
     const paths = [...metadata, lockPath];
     for (const entry of listing) {
@@ -155,10 +164,12 @@ export async function inspectInstaller(bytes, expected) {
     }
     if (pendingFiles.size)
       throw new Error("Installer selection is missing required contents");
-    if (
-      [...sizes.values()].reduce((sum, size) => sum + size, 0) >
-      1024 * 1024 * 1024
-    )
+    const inventoryBytes = [...sizes.values()].reduce(
+      (sum, size) => sum + size,
+      0,
+    );
+    const consoleNodeBytes = sizes.get(consoleNodePath) ?? 0;
+    if (inventoryBytes - consoleNodeBytes > 1024 * 1024 * 1024)
       throw new Error("Installer plugin inventory exceeds extraction budget");
     // The included subtrees contain only the verified files and genuine directories.
     // Passing one tar pattern per file is quadratic for the Windows libarchive matcher.
@@ -180,11 +191,11 @@ export async function inspectInstaller(bytes, expected) {
     for (const path of paths) {
       const target = join(product, path);
       const stat = await lstat(target);
-      if (
-        !stat.isFile() ||
-        stat.isSymbolicLink() ||
-        stat.size > 64 * 1024 * 1024
-      )
+      const maximum =
+        path === consoleNodePath
+          ? CONSOLE_NODE_EXECUTABLE_LIMIT
+          : 64 * 1024 * 1024;
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > maximum)
         throw new Error(`Invalid installer file: ${path}`);
       for (
         let parent = dirname(target);

@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, writeFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { materializePackage } from "./materialize-package.mjs";
+import { verifyPackagedConsoleNode } from "./console-node.mjs";
 import {
   packageApi,
   bundledSkillCatalog,
@@ -130,6 +131,7 @@ export async function verifyBundledProduct(product, expected) {
   const runtime = JSON.parse(
     await readFile(join(resources, "host-runtime.json"), "utf8"),
   );
+  await verifyPackagedConsoleNode(resources, runtime);
   const capabilities = runtime.capabilities;
   if (
     !capabilities ||

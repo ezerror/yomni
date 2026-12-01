@@ -7,6 +7,7 @@ import {
 import { nativeStorageManagement } from "./platform/storage-management";
 import { WindowDelivery } from "./platform/window-delivery";
 import branding from "../../config/branding.json";
+import consoleNode from "../../console-node.json";
 import { ModelConversationClient } from "@yomni/plugin-sdk/model-profiles";
 import { ComposerInputsClient } from "@yomni/plugin-sdk/composer";
 import { configurationLifecycleSource } from "./platform/configuration-lifecycle-source";
@@ -289,6 +290,17 @@ function showMainWindow(): BrowserWindow {
 
 app.whenReady().then(async () => {
   if (!primaryInstance) return;
+  if (process.platform === "win32")
+    process.env.YOMNI_CONSOLE_NODE = app.isPackaged
+      ? join(process.resourcesPath, "console-node", "node.exe")
+      : resolve(
+          __dirname,
+          "../../artifacts/console-node",
+          consoleNode.version,
+          process.arch,
+          "console-node",
+          "node.exe",
+        );
   const startupStages: { stage: string; ms: number }[] = [];
   const startupMark = (stage: string) => {
     if (process.env.YOMNI_STARTUP_PROFILE === "1")
