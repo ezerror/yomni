@@ -1,17 +1,28 @@
-import { examplePath } from "../tools/workspace-paths.mjs";
+import { examplePath, pluginPath } from "../tools/workspace-paths.mjs";
+import { buildSourcePlugin } from "../tools/plugin-build/source-build.mjs";
 import { it, expect } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
+import { declaredUiSlot } from "./fixtures/declared-ui-slot";
 
 import { agentToolsRuntime } from "../../../tools/test-fixtures/agent-tools-runtime";
 
-it("the no-build hello example imports through the standard loader and shares tool/UI state", async () => {
+it("the hello example builds and loads through the standard pipeline and shares tool/UI state", async () => {
+  const example = examplePath("plugins/hello");
+  await buildSourcePlugin(example);
   const storage = await mkdtemp(join(tmpdir(), "yomni-hello-"));
   const owner = await agentToolsRuntime({
     root: storage,
-    sources: [await localPluginSource(examplePath("plugins/hello"))],
+    sources: [
+      declaredUiSlot(pluginPath("composer"), "yomni.composer.before-input"),
+      declaredUiSlot(
+        pluginPath("app-conversations"),
+        "yomni.app-conversations.panels",
+      ),
+      await localPluginSource(example),
+    ],
   });
   const runtime = owner.runtime;
   const context = {

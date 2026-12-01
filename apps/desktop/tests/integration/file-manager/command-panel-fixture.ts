@@ -15,6 +15,8 @@ import { registerBrowserNavigation } from "../../../src/main/plugins/navigation/
 import { ProcessCommandService } from "../../../src/main/processes/process-command-service";
 import { nativeWorkspaceSource } from "../../../src/main/platform/native-workspace-source";
 import { builtSource } from "../../../../../tools/test-fixtures/run-owner";
+import { pluginPath } from "../../../tools/workspace-paths.mjs";
+import { declaredUiSlot } from "../../fixtures/declared-ui-slot";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -43,11 +45,17 @@ export async function panel(
   registerBrowserNavigation(runtime);
   new ProcessCommandService(runtime, () => lifetime.signal).register();
   runtime.add(nativeWorkspaceSource());
+  const panelOwner = declaredUiSlot(
+    pluginPath("app-conversations"),
+    "yomni.app-conversations.panels",
+  );
+  runtime.add(panelOwner);
   const source = await builtSource("file-manager");
   runtime.add(source);
   runtime.add(await builtSource("terminal"));
   const enabled = new Set([
     source.manifest.id,
+    panelOwner.manifest.id,
     "yomni.native-workspace",
     "yomni.terminal",
   ]);

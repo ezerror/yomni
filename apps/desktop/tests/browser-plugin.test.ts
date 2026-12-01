@@ -51,8 +51,16 @@ it("browser packages independently with its own frontend assets and no host impo
       },
       manifest,
     );
-    const contribution = provider.contributions;
-    const ui = contribution!.ui![0]!;
+    const renderer = provider.contributions?.renderers?.find(
+      (item) => item.id === "yomni.browser.preview",
+    );
+    if (!renderer) throw new Error("Browser preview renderer is missing");
+    expect(manifest.declarations?.consumes?.slots).toContainEqual(
+      expect.objectContaining({
+        id: renderer.id,
+        target: { slot: "yomni.app-conversations.panels", version: 1 },
+      }),
+    );
     const definitions = (
       await provider.catalog({
         sessionId: "s",
@@ -67,7 +75,7 @@ it("browser packages independently with its own frontend assets and no host impo
     expect(
       (await source.readFrontend!("settings", "settings.js")).body.length,
     ).toBeGreaterThan(1000);
-    expect(ui.nativeCapabilities).toEqual(["web-preview"]);
+    expect(renderer.nativeCapabilities).toEqual(["web-preview"]);
     const context = {
       sessionId: "s",
       projectId: "p",
@@ -75,9 +83,9 @@ it("browser packages independently with its own frontend assets and no host impo
       signal: new AbortController().signal,
     };
     expect(
-      await ui.render(
+      await renderer.render(
         {
-          id: ui.id,
+          id: renderer.id,
           sessionId: "s",
           locale: "zh-CN",
           resource: "https://example.com/a",
@@ -89,8 +97,13 @@ it("browser packages independently with its own frontend assets and no host impo
       data: { url: "https://example.com/a" },
     });
     await expect(
-      ui.render(
-        { id: ui.id, sessionId: "s", locale: "en", resource: "file:///secret" },
+      renderer.render(
+        {
+          id: renderer.id,
+          sessionId: "s",
+          locale: "en",
+          resource: "file:///secret",
+        },
         context,
       ),
     ).rejects.toThrow();

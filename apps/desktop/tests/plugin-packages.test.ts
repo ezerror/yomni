@@ -70,11 +70,18 @@ it("keeps plugin sources outside the host and uses the published workspace build
   for (const name of directories) {
     const root = join(pluginsRoot, name);
     const manifest = parsePluginManifest(readPluginManifest(root));
-    // Identity, entry and build script: the same three files any plugin needs.
-    expect(manifest.main).toBe("./dist/index.cjs");
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     expect(pkg.yomni.id).toBe(manifest.id);
     expect(pkg.name).toMatch(/^@yomni\/plugin-/);
+    const runtime = manifest.bundle
+      ? "bundle"
+      : manifest.lightweight
+        ? "frontend"
+        : "node";
+    expect(pkg.yomni.runtime, name).toBe(runtime);
+    expect(manifest.main, name).toBe(
+      runtime === "node" ? "./dist/index.cjs" : "",
+    );
     if (pkg.scripts.build === "node tools/build.mjs") {
       expect(
         await readFile(join(root, "tools/build.mjs"), "utf8"),
@@ -118,6 +125,7 @@ it("keeps published static tool metadata in the manifest while allowing runtime 
   for (const name of await pluginDirectories()) {
     const root = join(pluginsRoot, name);
     const manifest = parsePluginManifest(readPluginManifest(root));
+    if (!manifest.main) continue;
     const staticIds = new Set((manifest.tools ?? []).map((tool) => tool.id));
     for (const relative of await filesUnder(join(root, "src"))) {
       if (!/\.tsx?$/.test(relative)) continue;

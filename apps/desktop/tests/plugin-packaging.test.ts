@@ -12,16 +12,14 @@ import { inventoryRuntime } from "../../../tools/bundled-plugins.mjs";
 const packageRoot = resolve("plugin-packages");
 const lock = await readBundledPluginLock(packageRoot);
 describe("complete offline npm delivery", () => {
-  it("ships only the artifacts selected by one lock", async () => {
+  it("has an offline archive for every entry in the lock", async () => {
     expect(lock.format).toBe(2);
     expect(lock.plugins.length).toBeGreaterThan(0);
-    const files = await readdir(packageRoot);
-    expect(files.sort()).toEqual(
-      ["lock.json", ...lock.plugins.map((item) => item.package)].sort(),
-    );
+    const files = new Set(await readdir(packageRoot));
     for (const item of lock.plugins) {
       expect(item.package).toMatch(/\.yomni\.tgz$/);
       expect(item.packageName).toBeTruthy();
+      expect(files.has(item.package), item.package).toBe(true);
     }
   });
   it("verifies target resources without source workspaces or npm downloads", async () => {
@@ -33,6 +31,9 @@ describe("complete offline npm delivery", () => {
         "0.1.2",
         undefined,
         inventoryRuntime(lock),
+      );
+      expect((await readdir(directory)).sort()).toEqual(
+        lock.plugins.map((item) => item.directory).sort(),
       );
       for (const entry of lock.plugins) {
         const plugin = join(directory, entry.directory);

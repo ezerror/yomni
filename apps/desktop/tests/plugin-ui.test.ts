@@ -3,6 +3,7 @@ import { it, expect } from "vitest";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 import { ResourceLifetime } from "@yomni/plugin-host";
 import { pluginPath } from "../tools/workspace-paths.mjs";
+import { declaredUiSlot } from "./fixtures/declared-ui-slot";
 import {
   agentToolsRuntime,
   packagedOwnerSource,
@@ -84,15 +85,16 @@ it("unmounts with the original admitted context after its request ends and ignor
   await registry.unmount(request, { ...context, workspacePath: "/different" });
   await registry.unmount(request, context);
   expect(seen).toEqual(["/original"]);
-  await registry.request(request, context);
+  await registry.request(request, { ...context, workspacePath: "/second" });
   detach();
+  expect(seen).toEqual(["/original", "/second"]);
   registry.register(
     "example.panel",
     contribution,
     new AbortController().signal,
   );
   await registry.unmount(request, context);
-  expect(seen).toEqual(["/original"]);
+  expect(seen).toEqual(["/original", "/second"]);
 });
 it("waits for a cancelled renderer's actual work before releasing its owner resources", async () => {
   const lifetime = new ResourceLifetime();
@@ -493,7 +495,10 @@ it("TODO UI and tool share storage; contributions revoke with owner enable state
   // the prepared locked integration catalog. This fixture never builds either.
   const todo = packagedOwnerSource(pluginPath("todo"));
   const f = await agentToolsRuntime({
-    sources: [todo],
+    sources: [
+      declaredUiSlot(pluginPath("composer"), "yomni.composer.before-input"),
+      todo,
+    ],
     toolsSource: packagedOwnerSource(pluginPath("agent-tools")),
   });
   const runtime = f.runtime;
@@ -518,7 +523,10 @@ it("TODO UI and tool share storage; contributions revoke with owner enable state
   try {
     expect(runtime.ui.list("p")).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ id: "yomni.todo.panel", owner: "yomni.todo" }),
+        expect.objectContaining({
+          id: "yomni.todo.panel",
+          owner: "yomni.todo",
+        }),
       ]),
     );
     const request = {
