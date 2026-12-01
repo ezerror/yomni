@@ -20,6 +20,13 @@ async function fixture(t: test.TestContext) {
   return { root, repo, git, manager: new WorktreeManager(join(root, "state"), join(root, "profile", "worktrees")) };
 }
 
+async function registryPath(root: string) {
+  const state = join(root, "state");
+  const directories = await readdir(state);
+  assert.equal(directories.length, 1);
+  return join(state, directories[0]!, "worktrees.json");
+}
+
 test("first conversation can create an orphan worktree before the repository's first commit", async t => {
   const root = await mkdtemp(join(tmpdir(), "yomni-worktrees-unborn-"));
   t.after(async () => { await rm(root, { recursive: true, force: true }); });
@@ -59,6 +66,106 @@ test("full creation shares objects, persists metadata, isolates changes and pres
   assert.equal(await git.revparse(["HEAD"]), before);
   assert.equal((await git.status()).isClean(), true);
 });
+
+test("progress survives a branch change and restart but stays off a worktree recreated at the same path, HEAD and branch", async (t) => {
+  const { repo, git, manager, root } = await fixture(t);
+  const project = "progress-project";
+  const progress = {
+    status: "in-review",
+    note: "Review the original instance",
+  } as const;
+  const item = await manager.create(repo, {
+    name: "Tracked worktree",
+    ref: "HEAD",
+    branch: "checkpoint",
+    mode: "full",
+  });
+  await manager.updateProgress(repo, project, item.id, progress);
+  await manager.checkout(repo, item.id, "alternative", false);
+
+  const restarted = new WorktreeManager(
+    join(root, "state"),
+    join(root, "profile", "worktrees"),
+  );
+  const list = async () => (await restarted.list(repo, undefined, project)).entries;
+  const original = (await list()).find((entry) => entry.id === item.id);
+  assert.ok(original);
+  assert.equal(original.branch, "alternative");
+  assert.deepEqual(original.progress, progress);
+  const adminPath = await simpleGit(item.path).revparse(["--absolute-git-dir"]);
+  const registry = await registryPath(root);
+  const originalRegistry = await readFile(registry, "utf8");
+
+  await git.raw(["worktree", "remove", "--", item.path]);
+  await git.raw(["worktree", "add", "--", item.path, "alternative"]);
+  const replacement = (await list()).find(
+    (entry) => resolve(entry.path) === resolve(item.path),
+  );
+  assert.ok(replacement);
+  assert.equal(replacement.head, original.head);
+  assert.equal(replacement.branch, original.branch);
+  assert.equal(await simpleGit(item.path).revparse(["--absolute-git-dir"]), adminPath);
+  assert.equal(replacement.progress, undefined);
+  await assert.rejects(
+    restarted.updateProgress(repo, project, item.id, {
+      status: "completed",
+      note: "Stale write",
+    }),
+    /identity|progress/i,
+  );
+  assert.equal(await readFile(registry, "utf8"), originalRegistry);
+  assert.equal((await git.status()).isClean(), true);
+});
+
+test("identity-less legacy progress stays in storage without attaching to its recorded path", async (t) => {
+  const { repo, manager, root } = await fixture(t);
+  const item = await manager.create(repo, {
+    name: "Legacy worktree",
+    ref: "HEAD",
+    mode: "full",
+  });
+  const project = "legacy-project";
+  await manager.updateProgress(repo, project, item.id, {
+    status: "in-progress",
+    note: "Keep the legacy note",
+  });
+  const registry = await registryPath(root);
+  const stored = JSON.parse(await readFile(registry, "utf8")) as {
+    progressInstances?: Record<string, string>;
+  };
+  const markerPath = await simpleGit(item.path).revparse([
+    "--path-format=absolute",
+    "--git-path",
+    "yomni-progress-instance",
+  ]);
+  const marker = await readFile(markerPath, "utf8");
+  assert.equal(stored.progressInstances?.[item.id], marker.trim());
+  // Keep the admin marker to ensure a legacy record cannot adopt it from the path.
+  delete stored.progressInstances;
+  const legacyRegistry = JSON.stringify(stored, null, 2);
+  await writeFile(registry, legacyRegistry);
+
+  const restarted = new WorktreeManager(
+    join(root, "state"),
+    join(root, "profile", "worktrees"),
+  );
+  const legacy = (await restarted.list(repo, undefined, project)).entries.find(
+    (value) => resolve(value.path) === resolve(item.path),
+  );
+  assert.ok(legacy);
+  assert.equal(legacy.progress, undefined);
+  await assert.rejects(
+    restarted.updateProgress(repo, project, item.id, {
+      status: "completed",
+      note: "Unverified legacy write",
+    }),
+    /identity|progress/i,
+  );
+  assert.equal(await readFile(registry, "utf8"), legacyRegistry);
+  assert.equal(await readFile(markerPath, "utf8"), marker);
+  assert.equal(await readFile(join(item.path, "app", "main.txt"), "utf8"), "base\n");
+});
+
 test("deferred creation writes no files; later checkout is complete", async t => {
   const { repo, manager } = await fixture(t);
   const item = await manager.create(repo, { name: "later", ref: "HEAD", mode: "deferred" });

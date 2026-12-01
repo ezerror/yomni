@@ -8,6 +8,7 @@ import writeFileAtomic from "write-file-atomic";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { checkedWorktreeRoot, WorktreeRootUnavailable } from "./project-worktree-root";
 import type { WorktreeProgress } from "../shared/worktree-progress";
+import { matchesProgressInstance, registerProgressInstance } from "./progress-instance";
 
 export type Mode = "full" | "deferred" | "sparse";
 export interface CreateInput { name: string; ref: string; branch?: string; mode: Mode; directories?: string[]; workers?: number }
@@ -23,6 +24,7 @@ interface Registry {
   version: 1;
   items: Managed[];
   progress?: Record<string, Record<string, WorktreeProgress>>;
+  progressInstances?: Record<string, string>;
 }
 export class WorktreeError extends Error {}
 const keyOf = (text: string) => createHash("sha256").update(process.platform === "win32" ? text.toLowerCase() : text).digest("hex").slice(0, 24);
@@ -136,11 +138,16 @@ export class WorktreeManager {
   async list(workspace: string, signal?: AbortSignal, projectId?: string): Promise<{ entries: ViewEntry[]; branches: string[]; remoteBranches: string[] }> {
     const repo = await this.repository(workspace, signal);
     const [entries, registry, refs] = await Promise.all([this.entries(repo, signal), this.read(repo), this.git(repo.root, ["for-each-ref", "--format=%(refname:short)%09%(refname)", "refs/heads/", "refs/remotes/"], signal)]);
-    return { entries: entries.map((entry, index) => {
+    const views = await Promise.all(entries.map(async (entry, index): Promise<ViewEntry> => {
       const saved = registry.items.find(item => same(item.path, entry.path));
       const milestones = saved && registry.progress?.[saved.id];
       const progress = projectId && index !== 0 && saved?.state === "ready" &&
-        !entry.locked && !entry.prunable
+        !entry.locked && !entry.prunable &&
+        (await matchesProgressInstance(
+          repo.common,
+          entry.path,
+          registry.progressInstances?.[saved.id],
+        ))
         ? milestones && Object.hasOwn(milestones, projectId)
           ? milestones[projectId]
           : { status: "todo" as const, note: "" }
@@ -155,13 +162,19 @@ export class WorktreeManager {
         ...(saved ? { mode: saved.mode, ...(saved.timing ? { timing: saved.timing } : {}) } : {}),
         ...(progress ? { progress } : {}),
       };
-    }), branches: refs.trim().split("\n").filter(Boolean).map(value => value.split("\t")[0]!), remoteBranches: refs.trim().split("\n").filter(value => value.includes("\trefs/remotes/")).map(value => value.split("\t")[0]!) };
+    }));
+    signal?.throwIfAborted();
+    return { entries: views, branches: refs.trim().split("\n").filter(Boolean).map(value => value.split("\t")[0]!), remoteBranches: refs.trim().split("\n").filter(value => value.includes("\trefs/remotes/")).map(value => value.split("\t")[0]!) };
   }
   updateProgress(workspace: string, projectId: string, id: string, progress: WorktreeProgress, signal?: AbortSignal) {
     return this.locked(workspace, signal, async (repo, registry) => {
       const item = await this.managed(repo, registry, id, signal);
       if (item.state !== "ready")
         throw new WorktreeError("Choose an available managed worktree.");
+      if (!(await matchesProgressInstance(repo.common, item.path, registry.progressInstances?.[id])))
+        throw new WorktreeError(
+          "Worktree progress identity could not be verified. Refresh the worktree list before updating progress.",
+        );
       signal?.throwIfAborted();
       registry.progress ??= {};
       registry.progress[item.id] = { ...registry.progress[item.id], [projectId]: progress };
@@ -210,6 +223,14 @@ export class WorktreeManager {
         const registered = performance.now();
         await this.git(repo.root, args, signal, item.workers);
         const registerMs = performance.now() - registered;
+        const progressInstance = await registerProgressInstance(repo.common, target).catch((error: unknown) => {
+          console.warn("Could not register worktree progress identity", error);
+          return undefined;
+        });
+        if (progressInstance) {
+          registry.progressInstances ??= {};
+          registry.progressInstances[id] = progressInstance;
+        }
         item.state = "pending";
         await this.save(repo, registry);
         let checkoutMs = 0;
@@ -294,6 +315,7 @@ export class WorktreeManager {
       await this.git(repo.root, ["worktree", "remove", ...(emptyUninitialized ? ["--force"] : []), "--", item.path], signal);
       registry.items = registry.items.filter(saved => saved.id !== id);
       if (registry.progress) delete registry.progress[id];
+      if (registry.progressInstances) delete registry.progressInstances[id];
       await this.save(repo, registry);
       return { removed: true, branchRetained: true };
     });
