@@ -1,4 +1,4 @@
-export const applicationKinds = [
+const viewKinds = [
   {
     "id": "yomni.app-shell.workspace-view",
     "version": 1,
@@ -594,7 +594,24 @@ export const applicationKinds = [
     }
   }
 ] as const;
+const statusBarKind = {
+  ...viewKinds[0],
+  id: "yomni.app-shell.status-bar-item",
+  contentSchema: {
+    ...viewKinds[0].contentSchema,
+    properties: {
+      ...viewKinds[0].contentSchema.properties,
+      locales: { type: "object" },
+    },
+  },
+} as const;
+export const applicationKinds = [...viewKinds, statusBarKind] as const;
 export const applicationSlots = [
+  ...["start", "end"].map((side) => ({
+    id: `yomni.app-shell.status-bar.${side}`,
+    version: 1,
+    kind: { id: statusBarKind.id, version: 1 },
+  }) as const),
   {
     "id": "yomni.app-shell.workspace",
     "version": 1,

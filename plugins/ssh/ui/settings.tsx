@@ -14,6 +14,7 @@ import { ConnectionDialog } from "./ConnectionDialog";
 import { useRemoteText } from "./text";
 import "./remote.css";
 export { ConnectionDialog };
+export { SshStatusItem } from "./status-bar";
 export default function RemoteSettings() {
   const services = useApplicationServices(),
     text = useRemoteText(),

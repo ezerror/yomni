@@ -60,6 +60,25 @@ it("holds one request only while the chosen mode and active work allow it", () =
   expect(blocker.stop).toHaveBeenCalledTimes(4);
 });
 
+it("publishes selected mode and the system blocker state independently", () => {
+  const power = new WorkPower({ start: () => 0, stop: () => {} });
+  const notify = vi.fn();
+  const unsubscribe = power.subscribe(notify);
+  expect(power.status()).toEqual({ mode: "whenPluggedIn", active: false });
+  power.setMode("always");
+  power.setWorking(true);
+  power.setWorking(true);
+  power.setWorking(false);
+  unsubscribe();
+  power.setMode("never");
+  expect(notify.mock.calls).toEqual([
+    [{ mode: "always", active: false }],
+    [{ mode: "always", active: true }],
+    [{ mode: "always", active: false }],
+  ]);
+  expect(power.status()).toEqual({ mode: "never", active: false });
+});
+
 it("excludes orphaned history and pure waits, while counting actual parallel tools or runs", () => {
   const run = snapshot();
   const { eventSequence: _eventSequence, ...orphan } = run;

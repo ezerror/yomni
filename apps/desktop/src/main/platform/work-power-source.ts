@@ -180,7 +180,23 @@ export function workPowerSource(power: WorkPower): PluginSource {
         return {
           permissions,
           services: {
-            [SERVICE]: { ...PLATFORM_WORK_POWER_CONTRACT, methods: { get, set } },
+            [SERVICE]: {
+              ...PLATFORM_WORK_POWER_CONTRACT,
+              methods: {
+                get,
+                set,
+                status: {
+                  requiredPermissions: [READ],
+                  call: async () => power.status(),
+                },
+              },
+              events: {
+                changed: {
+                  requiredPermissions: [READ],
+                  subscribe: (emit) => power.subscribe(emit),
+                },
+              },
+            },
           },
         };
       },

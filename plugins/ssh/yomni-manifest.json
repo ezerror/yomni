@@ -578,6 +578,26 @@
     "consumes": {
       "slots": [
         {
+          "id": "yomni.ssh.status-bar",
+          "target": {
+            "slot": "yomni.app-shell.status-bar.end",
+            "version": 1
+          },
+          "content": {
+            "title": "Remote connections",
+            "locales": {
+              "zh-CN": { "title": "远程连接" }
+            },
+            "order": 40,
+            "component": {
+              "module": "settings",
+              "export": "SshStatusItem"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
           "id": "yomni.ssh.editor",
           "target": {
             "kind": "yomni.ssh.connection-editor-view",

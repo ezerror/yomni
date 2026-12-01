@@ -31,6 +31,7 @@
 @import "./management-workspace.css";
 @import "./library-browser.css";
 @import "./chat.css";
+@import "./status-bar.css";
 @import "./workspace-shell.css";
 @import "./agent-results.css";
 @import "./execution.css";

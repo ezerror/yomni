@@ -630,6 +630,62 @@
             },
             "required": ["component", "props"]
           }
+        },
+        {
+          "id": "yomni.app-shell.status-bar-item",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "locales": {
+                "type": "object"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
         }
       ],
       "slots": [
@@ -638,6 +694,22 @@
           "version": 1,
           "kind": {
             "id": "yomni.app-shell.workspace-mode",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.status-bar.start",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.status-bar-item",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.status-bar.end",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.status-bar-item",
             "version": 1
           }
         },

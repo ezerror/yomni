@@ -3,7 +3,11 @@ import type { ApplicationLayoutRegions } from "@yomni/contracts/application-ui";
 import { ChatApp } from "@yomni/ui/chat";
 import { Sidebar } from "./frontend/app/Sidebar";
 
-export type ApplicationLayoutProps = ApplicationLayoutRegions<ReactNode>;
+export type ApplicationLayoutProps = ApplicationLayoutRegions<ReactNode> & {
+  renderStatusBar: (
+    scope: NonNullable<ApplicationLayoutRegions["statusBar"]>,
+  ) => ReactNode;
+};
 
 /** Window geometry and regions only; each contribution owns the content it supplies. */
 export function Layout({
@@ -14,28 +18,33 @@ export function Layout({
   right,
   bottom,
   overlay,
+  statusBar,
+  renderStatusBar,
   sidebarWidth,
   className,
   navigationMerged,
   navigationDocked,
 }: ApplicationLayoutProps) {
   return (
-    <div
-      className={`application-layout${navigationMerged ? " navigation-merged" : ""}${navigationDocked ? " navigation-docked" : ""}`}
-    >
-      {navigation}
-      <ChatApp
-        variant="workspace"
-        sidebar={<Sidebar>{sidebar}</Sidebar>}
-        {...(sidebarWidth === undefined ? {} : { sidebarWidth })}
-        sidePanel={right}
-        className={className}
+    <div className="application-frame">
+      <div
+        className={`application-layout${navigationMerged ? " navigation-merged" : ""}${navigationDocked ? " navigation-docked" : ""}`}
       >
-        {header}
-        {main}
-        {bottom}
-        {overlay}
-      </ChatApp>
+        {navigation}
+        <ChatApp
+          variant="workspace"
+          sidebar={<Sidebar>{sidebar}</Sidebar>}
+          {...(sidebarWidth === undefined ? {} : { sidebarWidth })}
+          sidePanel={right}
+          className={className}
+        >
+          {header}
+          {main}
+          {bottom}
+          {overlay}
+        </ChatApp>
+      </div>
+      {statusBar && renderStatusBar(statusBar)}
     </div>
   );
 }

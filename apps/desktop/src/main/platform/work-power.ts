@@ -1,4 +1,7 @@
-import type { WorkPowerMode } from "@yomni/contracts/platform-window";
+import type {
+  WorkPowerMode,
+  WorkPowerStatus,
+} from "@yomni/contracts/platform-window";
 import type { ConversationWorkflowRun } from "@yomni/contracts/conversation-workflow";
 import type { ToolApprovalRequest } from "@yomni/contracts/mcp";
 
@@ -11,6 +14,16 @@ interface PowerBlocker {
 
 /** A single main-process request represents the application's current work. */
 export class WorkPower {
+  private readonly listeners = new Set<(status: WorkPowerStatus) => void>();
+
+  status(): WorkPowerStatus {
+    return { mode: this.mode, active: this.blockerId !== undefined };
+  }
+
+  subscribe(listener: (status: WorkPowerStatus) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
   private blockerId: number | undefined;
   private working = false;
   private mode: WorkPowerMode = "whenPluggedIn";
@@ -20,8 +33,9 @@ export class WorkPower {
   constructor(private readonly blocker: PowerBlocker) {}
 
   setMode(mode: WorkPowerMode): void {
+    const changed = this.mode !== mode;
     this.mode = mode;
-    this.update();
+    this.update(changed);
   }
 
   setSupply(supply: WorkPowerSupply): void {
@@ -39,7 +53,8 @@ export class WorkPower {
     this.update();
   }
 
-  private update(): void {
+  private update(modeChanged = false): void {
+    const wasActive = this.blockerId !== undefined;
     const needed =
       !this.closed &&
       this.working &&
@@ -59,6 +74,9 @@ export class WorkPower {
         console.warn("Unable to release agent work power request", error);
       }
     }
+    const status = this.status();
+    if (modeChanged || status.active !== wasActive)
+      for (const listener of this.listeners) listener(status);
   }
 }
 

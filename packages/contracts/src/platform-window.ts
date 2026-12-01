@@ -15,6 +15,10 @@ export const PLATFORM_WORK_POWER_CONTRACT = {
 
 export const WORK_POWER_MODES = ["whenPluggedIn", "always", "never"] as const;
 export type WorkPowerMode = (typeof WORK_POWER_MODES)[number];
+export interface WorkPowerStatus {
+  readonly mode: WorkPowerMode;
+  readonly active: boolean;
+}
 
 export interface PlatformWindowDelivery {
   readonly id: string;

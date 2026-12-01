@@ -147,6 +147,26 @@
     "consumes": {
       "slots": [
         {
+          "id": "yomni.settings.work-power-status",
+          "target": {
+            "slot": "yomni.app-shell.status-bar.end",
+            "version": 1
+          },
+          "content": {
+            "title": "Prevent sleep",
+            "locales": {
+              "zh-CN": { "title": "防休眠" }
+            },
+            "order": 10,
+            "component": {
+              "module": "settings",
+              "export": "WorkPowerStatusItem"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
           "id": "yomni.settings.page",
           "target": {
             "kind": "yomni.app-shell.settings-view",

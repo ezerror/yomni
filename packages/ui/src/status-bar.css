@@ -1,0 +1,70 @@
+.yomni-status-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 8px;
+  flex: 0 0 26px;
+  box-sizing: border-box;
+  padding-inline: 8px;
+  min-width: 0;
+  border-block-start: 1px solid var(--yomni-line, var(--border));
+  background: var(--yomni-page, var(--surface));
+  color: var(--yomni-muted, var(--text-secondary));
+  user-select: none;
+}
+
+.yomni-status-bar-items {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: clip;
+  white-space: nowrap;
+}
+
+.yomni-status-bar-items:last-child .yomni-overflow-action-row {
+  justify-content: flex-end;
+}
+
+.yomni-status-bar-items:first-child .yomni-overflow-action-row {
+  flex: 0 1 auto;
+}
+
+.yomni-status-bar-items .yomni-overflow-action-row > .yomni-overflow-action {
+  display: flex;
+  align-items: center;
+}
+
+.yomni-status-bar-items .yomni-overflow-action-more {
+  min-height: 0;
+  height: 23px;
+}
+
+.yomni-button.yomni-status-bar-button {
+  flex: none;
+  gap: 4px;
+  height: 23px;
+  min-height: 0;
+  min-width: 24px;
+  padding: 0 5px;
+  color: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.yomni-status-bar-button[data-status-active="true"] {
+  color: var(--yomni-ink, var(--text));
+}
+
+.yomni-status-bar-popover {
+  width: min(272px, calc(100vw - 16px));
+  max-height: calc(100dvh - 44px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 8px;
+}
+
+.yomni-status-bar-popover > .yomni-account-usage {
+  margin: 0;
+}

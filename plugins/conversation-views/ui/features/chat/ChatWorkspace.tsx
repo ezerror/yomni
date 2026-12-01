@@ -188,6 +188,7 @@ interface Props {
   readonly streams: Record<string, StreamState>;
   readonly selection: ModelSelection;
   readonly onSelection: (value: ModelSelection) => void;
+  readonly onStatusModelChange?: (profileId: string, remoteWorkspace: boolean | undefined) => void;
   readonly draftGeneration: number;
   readonly selectionGeneration?: number;
   readonly onSend: (
@@ -231,6 +232,7 @@ export function ChatWorkspace({
   streams,
   selection: selectedModel,
   onSelection,
+  onStatusModelChange,
   draftGeneration,
   selectionGeneration = 0,
   onSend,
@@ -544,6 +546,11 @@ export function ChatWorkspace({
   const selectedProfile = profiles.find(
     (profile) => profile.id === selection.profileId,
   );
+  const statusProfileId = selection.profileId;
+  const statusRemoteWorkspace = (visibleWorkspace?.path ?? conversation?.workspaceBinding?.path)?.startsWith("ssh://");
+  useLayoutEffect(() => {
+    onStatusModelChange?.(statusProfileId, statusRemoteWorkspace);
+  }, [onStatusModelChange, statusProfileId, statusRemoteWorkspace]);
   const advancedModeAvailable =
     !activeComposerDraft &&
     !roleExecution &&

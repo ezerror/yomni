@@ -8,6 +8,10 @@
   "category": "development",
   "icon": "terminal",
   "hostRenderers": {
+    "status-bar": {
+      "root": "dist/ui",
+      "entry": "status-bar.js"
+    },
     "terminal": {
       "root": "dist/ui",
       "entry": "terminal.js"
@@ -1523,6 +1527,26 @@
     },
     "consumes": {
       "slots": [
+        {
+          "id": "yomni.terminal.status-bar",
+          "target": {
+            "slot": "yomni.app-shell.status-bar.end",
+            "version": 1
+          },
+          "content": {
+            "title": "Terminal",
+            "locales": {
+              "zh-CN": { "title": "终端" }
+            },
+            "order": 20,
+            "component": {
+              "module": "status-bar",
+              "export": "TerminalStatusItem"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
         {
           "id": "yomni.terminal.approval",
           "target": {

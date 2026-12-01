@@ -70,6 +70,13 @@ export interface ApplicationLayoutRegions<Node = unknown> {
   readonly right?: Node;
   readonly bottom?: Node;
   readonly overlay?: Node;
+  readonly statusBar?: {
+    readonly projectId?: string | undefined;
+    readonly sessionId?: string | undefined;
+    readonly profileId?: string | undefined;
+    readonly remoteWorkspace?: boolean | undefined;
+    readonly onOpenSettings: (section: string) => void;
+  };
   readonly sidebarWidth?: number;
   readonly className?: string;
   readonly navigationMerged?: boolean;

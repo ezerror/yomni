@@ -246,3 +246,15 @@
 .desktop-appearance .yomni-chat-topbar {
   font-weight: var(--font-ui-weight, 430);
 }
+.application-frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.application-frame > .application-layout {
+  flex: 1;
+  height: auto;
+}

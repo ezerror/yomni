@@ -25,6 +25,7 @@ export * from "./capsule-toolbar.js";
 export * from "./agent-result-link.js";
 export * from "./agent-data-result.js";
 export * from "./popover-morph.js";
+export * from "./status-bar.js";
 export * from "./menu.js";
 export * from "./command-menu.js";
 export * from "./scroll-area.js";

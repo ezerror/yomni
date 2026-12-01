@@ -73,7 +73,7 @@ import {
   type RunStreamStore,
 } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
-import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { PanelProvider } from "@yomni/ui-runtime";
 import { useStableEvent } from "../features/chat/useStableEvent";
@@ -889,6 +889,24 @@ function ProjectApp({
   const streamStore = useRunStreamStore(conversations.refresh);
   const runningSessions = useRunningSessions(streamStore);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
+  const statusScope = JSON.stringify([projectId, uiSessionId, conversations.draftGeneration]);
+  const [statusSelection, setStatusSelection] = useState<{
+    scope: string;
+    profileId: string;
+    remoteWorkspace: boolean | undefined;
+  }>();
+  const updateStatusSelection = useCallback(
+    (profileId: string, remoteWorkspace: boolean | undefined) => {
+      setStatusSelection((previous) =>
+        previous?.scope === statusScope &&
+        previous.profileId === profileId &&
+        previous.remoteWorkspace === remoteWorkspace
+          ? previous
+          : { scope: statusScope, profileId, remoteWorkspace },
+      );
+    },
+    [statusScope],
+  );
   const [settingsPage, setSettingsPage] = useState("");
   const { t, i18n } = useTranslation("core");
   const newProject = projectItems.find((item) => item.id === projectId);
@@ -2101,6 +2119,7 @@ function ProjectApp({
                 profiles={api.enabledProfiles}
                 selection={selection}
                 onSelection={setSelection}
+                onStatusModelChange={updateStatusSelection}
                 onSend={(
                   content,
                   model,
@@ -2205,6 +2224,20 @@ function ProjectApp({
     content?: import("@yomni/contracts").WorkspaceModeLayout<React.ReactNode>,
   ) =>
     renderLayout({
+      statusBar: {
+        projectId: domainProjectId(projectId),
+        sessionId: uiSessionId || undefined,
+        profileId:
+          statusSelection?.scope === statusScope
+            ? statusSelection.profileId
+            : uiSessionId
+              ? undefined
+              : selection.profileId,
+        remoteWorkspace:
+          (statusSelection?.scope === statusScope ? statusSelection.remoteWorkspace : undefined) ??
+          (conversations.active?.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://"),
+        onOpenSettings: setSettings,
+      },
       navigationMerged: sidebarVisible,
       navigationDocked: true,
       sidebarWidth: sidebarDragWidth ?? visibleSidebarWidth,

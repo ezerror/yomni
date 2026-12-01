@@ -795,6 +795,26 @@
     "consumes": {
       "slots": [
         {
+          "id": "yomni.models.quota-status",
+          "target": {
+            "slot": "yomni.app-shell.status-bar.start",
+            "version": 1
+          },
+          "content": {
+            "title": "Subscription quota",
+            "locales": {
+              "zh-CN": { "title": "订阅额度" }
+            },
+            "order": 10,
+            "component": {
+              "module": "settings",
+              "export": "ModelQuotaStatus"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
           "id": "yomni.models.settings",
           "target": {
             "slot": "yomni.settings.sections",
