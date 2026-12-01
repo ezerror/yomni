@@ -248,6 +248,7 @@ export interface ConversationWorkflowOperations {
     message?: ChatMessage,
     error?: string,
     observation?: import("@yomni/contracts").PendingRunObservation,
+    delegationReports?: readonly ChatMessage[],
   ): Promise<void>;
   pendingObservationIntents(): Promise<
     (import("@yomni/contracts").PendingRunObservation & {
@@ -257,7 +258,6 @@ export interface ConversationWorkflowOperations {
   >;
   acknowledgeObservation(
     id: SessionId,
-    delegationReports?: readonly ChatMessage[],
     projectId: string | undefined,
     runId: RunId,
   ): Promise<void>;
