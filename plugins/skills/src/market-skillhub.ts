@@ -6,6 +6,33 @@ import { z } from "zod";
 
 const pageSize = 50;
 const coordinate = /^[A-Za-z0-9_.-]{1,200}$/;
+const downloadEndpoint = "https://api.skillhub.cn/api/v1/download";
+
+/** Identify downloads by their catalog coordinates, independent of query order. */
+export function skillHubDownloadSource(source: string | undefined) {
+  if (!source) return undefined;
+  let url: URL;
+  try {
+    url = new URL(source);
+  } catch {
+    return undefined;
+  }
+  if (`${url.origin}${url.pathname}` !== downloadEndpoint) return undefined;
+  const slugs = url.searchParams.getAll("slug");
+  const namespaces = url.searchParams.getAll("namespace");
+  const slug = slugs[0];
+  const namespace = namespaces[0];
+  if (
+    slugs.length !== 1 ||
+    !slug ||
+    !coordinate.test(slug) ||
+    namespaces.length > 1 ||
+    (namespace && !coordinate.test(namespace))
+  )
+    return undefined;
+  return { slug, key: namespace ? `${namespace}/${slug}` : slug };
+}
+
 const responseSchema = z.object({
   code: z.literal(0),
   data: z.object({
@@ -66,7 +93,7 @@ export async function skillhubMarket(
     const id = `skillhub:${path}`;
     if (seen.has(id)) return [];
     seen.add(id);
-    const download = new URL("https://api.skillhub.cn/api/v1/download");
+    const download = new URL(downloadEndpoint);
     download.searchParams.set("slug", slug);
     if (namespace) download.searchParams.set("namespace", namespace);
     return [

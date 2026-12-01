@@ -18,7 +18,7 @@ import {
   relative,
   resolve,
 } from "@yomni/plugin-sdk/workspace-path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { PluginContext, ServiceCallScope } from "@yomni/contracts/plugin";
 import type { PreferenceScope } from "@yomni/contracts/preference-scope";
 import type {
@@ -30,6 +30,7 @@ import type {
   SkillInstallTarget,
 } from "@yomni/contracts/skills";
 import { decodeSkillDocument, localSkill, missing } from "./local-skill";
+import { skillHubDownloadSource } from "./market-skillhub";
 import { preferenceScopeKey } from "@yomni/contracts/preference-scope";
 import {
   childPath,
@@ -47,6 +48,7 @@ interface Plan {
   readonly created: number;
   readonly caller: string;
   readonly ownerSignal: AbortSignal;
+  readonly skillHubSourceKey?: string;
 }
 /** Owns staged bytes and catalog registration; never asks the host to synthesize a plugin. */
 export class SkillInstaller {
@@ -111,6 +113,7 @@ export class SkillInstaller {
     }
     try {
       let packageRoot: string;
+      let skillHubArchive: ReturnType<typeof skillHubDownloadSource>;
       let unsupported: string[] = [];
       if (/^https?:\/\//i.test(source)) {
         const url = new URL(source),
@@ -164,6 +167,7 @@ export class SkillInstaller {
             packageRoot = join(stage, "unpacked");
             await mkdir(packageRoot);
             await extractZip(zip, packageRoot, signal);
+            skillHubArchive = skillHubDownloadSource(source);
           } else if (/\.md$/i.test(url.pathname)) {
             packageRoot = join(stage, "markdown");
             await mkdir(packageRoot);
@@ -265,18 +269,23 @@ export class SkillInstaller {
           try {
             const contents = { files: [] as string[], skillMarkdown: "" };
             const hash = await copyPackage(
-                root,
-                directory,
-                signal,
-                (path, bytes) => {
-                  contents.files.push(path);
-                  if (path === "SKILL.md")
-                    contents.skillMarkdown = decodeSkillDocument(bytes);
-                },
-              ),
-              invocationId = (
-                relative(packageRoot, root) || basename(root)
-              ).replace(/\\/g, "/");
+              root,
+              directory,
+              signal,
+              (path, bytes) => {
+                contents.files.push(path);
+                if (path === "SKILL.md")
+                  contents.skillMarkdown = decodeSkillDocument(bytes);
+              },
+            );
+            const relativeRoot = relative(packageRoot, root);
+            const archive = relativeRoot ? undefined : skillHubArchive;
+            const suffix =
+              archive &&
+              createHash("sha256").update(archive.key).digest("hex").slice(0, 20);
+            const invocationId = archive
+              ? `skillhub-${archive.slug.slice(0, 80)}-${suffix}`
+              : (relativeRoot || basename(root)).replace(/\\/g, "/");
             const skill = await localSkill(
               join(directory, "SKILL.md"),
               invocationId,
@@ -287,6 +296,7 @@ export class SkillInstaller {
               caller,
               ownerSignal,
               created: Date.now(),
+              ...(archive ? { skillHubSourceKey: archive.key } : {}),
               view: {
                 id,
                 name: skill.metadata.name,
@@ -353,6 +363,10 @@ export class SkillInstaller {
         ...(scope.projectId ? { projectId: scope.projectId } : {}),
         ...(scope.sessionId ? { sessionId: scope.sessionId } : {}),
       };
+      const sameSource = (source: string | undefined) =>
+        source === plan.view.source ||
+        (plan.skillHubSourceKey !== undefined &&
+          skillHubDownloadSource(source)?.key === plan.skillHubSourceKey);
       const install = async (
         root: string,
         operationSignal = signal,
@@ -362,7 +376,17 @@ export class SkillInstaller {
         ownerSignal.throwIfAborted();
         await mkdir(root, { recursive: true });
         root = await realpath(root);
-        const directory = childPath(root, plan.view.invocationId),
+        // Keep the installed path and its path-derived ID for a legacy copy of this source.
+        const legacy =
+          plan.skillHubSourceKey !== undefined &&
+          this.owner.preferences.snapshot().installed.some(
+            (item) =>
+              item.invocationId === "unpacked" &&
+              item.file === join(root, "unpacked", "SKILL.md") &&
+              sameSource(item.source),
+          );
+        const invocationId = legacy ? "unpacked" : plan.view.invocationId;
+        const directory = childPath(root, invocationId),
           parent = dirname(directory);
         await mkdir(parent, { recursive: true });
         // Resolve the destination parent before mutation: a pre-existing link must stay inside this root.
@@ -409,6 +433,7 @@ export class SkillInstaller {
               join(verified, ".yomni-install.json"),
               JSON.stringify({
                 ...plan.view,
+                invocationId,
                 ...(target.iconUrl ? { iconUrl: target.iconUrl } : {}),
                 installedAt: new Date().toISOString(),
               }),
@@ -425,24 +450,21 @@ export class SkillInstaller {
         try {
           const skill = await localSkill(
             join(directory, "SKILL.md"),
-            plan.view.invocationId,
+            invocationId,
           );
           const enabledScope = target.workspaceResource ? preferenceScope : {};
           signal.throwIfAborted();
           ownerSignal.throwIfAborted();
           await this.owner.preferences.update((draft) => {
-            const iconUrl =
-              target.iconUrl ??
-              draft.installed.find(
-                (item) =>
-                  item.id === skill.metadata.id &&
-                  item.source === plan.view.source,
-              )?.iconUrl;
+            const previous = draft.installed.find(
+              (item) => item.id === skill.metadata.id && sameSource(item.source),
+            );
+            const iconUrl = target.iconUrl ?? previous?.iconUrl;
             const record = {
               id: skill.metadata.id,
               file: skill.file,
               invocationId: skill.metadata.invocationId,
-              source: plan.view.source,
+              source: previous?.source ?? plan.view.source,
               ...(iconUrl ? { iconUrl } : {}),
               scope: enabledScope,
               ...(target.workspaceResource

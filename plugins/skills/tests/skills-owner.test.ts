@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { crc32 } from "node:zlib";
 import {
   PluginRuntime,
   parsePluginManifest,
@@ -512,6 +513,224 @@ it("installs reviewed immutable bytes atomically and persists its own registrati
   expect((await reopened.client.list())[0]?.installSource).toBe(source);
   expect((await reopened.client.list())[0]?.iconUrl).toBe(iconUrl);
   expect(await reopened.client.read(result.skillId)).toContain("REVIEWED");
+});
+
+const skillHubPermissions = [
+  "yomni.skills.read",
+  "yomni.skills.manage",
+  "yomni.storage.read",
+  "yomni.storage.write",
+  "yomni.fs.read",
+  "yomni.fs.write",
+  "yomni.network.fetch",
+];
+
+function rootSkillZip(markdown: string) {
+  const name = Buffer.from("SKILL.md");
+  const contents = Buffer.from(markdown);
+  const checksum = crc32(contents);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt32LE(checksum, 14);
+  local.writeUInt32LE(contents.length, 18);
+  local.writeUInt32LE(contents.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt32LE(checksum, 16);
+  central.writeUInt32LE(contents.length, 20);
+  central.writeUInt32LE(contents.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + name.length, 12);
+  end.writeUInt32LE(local.length + name.length + contents.length, 16);
+  return new Uint8Array(
+    Buffer.concat([local, name, contents, central, name, end]),
+  );
+}
+
+function mockSkillHubDownloads(markdownBySource: ReadonlyMap<string, string>) {
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    const markdown = markdownBySource.get(String(url));
+    if (markdown === undefined)
+      throw new Error(`Unexpected fixture download: ${url}`);
+    return new Response(rootSkillZip(markdown));
+  });
+}
+
+it("installs independent root-level SkillHub ZIPs and reuses the same source after restart", async () => {
+  const h = await fixture({ permissions: skillHubPermissions });
+  const source = "https://api.skillhub.cn/api/v1/download?slug=review";
+  const firstSource = source + "&namespace=team-a";
+  const secondSource = source + "&namespace=team-b";
+  const markdown = (body: string) =>
+    `---\nname: review\ndescription: Review changes\n---\n${body}\n`;
+  const reviewed = markdown("REVIEWED FIRST PACKAGE");
+  const downloads = new Map([
+    [firstSource, reviewed],
+    [secondSource, markdown("INDEPENDENT SECOND PACKAGE")],
+  ]);
+  const fetch = mockSkillHubDownloads(downloads);
+  const firstPlan = (await h.client.resolve({ source: firstSource }))
+    .plans![0]!;
+  expect((await h.client.preview(firstPlan.id, true)).contents).toEqual({
+    files: ["SKILL.md"],
+    skillMarkdown: reviewed,
+  });
+  expect(await h.client.list()).toEqual([]);
+  downloads.set(firstSource, markdown("REPLACED AFTER PREVIEW"));
+  const first = await h.client.install(firstPlan.id, {
+    activation: "disabled",
+  });
+  expect(first).toMatchObject({ status: "installed", hash: firstPlan.hash });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const secondPlan = (await h.client.resolve({ source: secondSource }))
+    .plans![0]!;
+  const second = await h.client.install(secondPlan.id, {
+    activation: "disabled",
+  });
+  expect(second).toMatchObject({ status: "installed", hash: secondPlan.hash });
+  expect(second.skillId).not.toBe(first.skillId);
+  const installed = await h.client.list();
+  expect(installed).toHaveLength(2);
+  expect(installed).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: first.skillId,
+        installSource: firstSource,
+        enabled: false,
+      }),
+      expect.objectContaining({
+        id: second.skillId,
+        installSource: secondSource,
+        enabled: false,
+      }),
+    ]),
+  );
+  expect(installed[0]!.invocationId).not.toBe(installed[1]!.invocationId);
+  await h.runtime.close();
+
+  const reopened = await fixture({
+    root: h.root,
+    permissions: skillHubPermissions,
+  });
+  expect(await reopened.client.list()).toHaveLength(2);
+  downloads.set(firstSource, reviewed);
+  const repeat = (await reopened.client.resolve({ source: firstSource }))
+    .plans![0]!;
+  expect(
+    await reopened.client.install(repeat.id, { activation: "disabled" }),
+  ).toEqual({ ...first, status: "already_installed" });
+  expect(await reopened.client.list()).toHaveLength(2);
+  await reopened.client.setEnabled([first.skillId, second.skillId], true);
+  expect(await reopened.client.read(first.skillId)).toBe(
+    "REVIEWED FIRST PACKAGE\n",
+  );
+  expect(await reopened.client.read(second.skillId)).toBe(
+    "INDEPENDENT SECOND PACKAGE\n",
+  );
+});
+
+it("reuses an existing SkillHub unpacked installation and keeps a different root ZIP separate", async () => {
+  const h = await fixture({ permissions: skillHubPermissions });
+  const source =
+    "https://api.skillhub.cn/api/v1/download?slug=legacy&namespace=team-a";
+  const reorderedSource =
+    "https://api.skillhub.cn/api/v1/download?namespace=team-a&slug=legacy";
+  const other =
+    "https://api.skillhub.cn/api/v1/download?slug=independent&namespace=team-b";
+  const local = await skill(
+    join(h.root, "package"),
+    "unpacked",
+    "LEGACY INSTRUCTIONS",
+  );
+  const legacyMarkdown = await readFile(join(local, "SKILL.md"), "utf8");
+  const legacyPlan = (await h.client.resolve({ source: local })).plans![0]!;
+  const legacy = await h.client.install(legacyPlan.id, {
+    activation: "enable",
+    iconUrl: "https://images.example.test/legacy.png",
+  });
+  expect(legacyPlan.invocationId).toBe("unpacked");
+  await h.runtime.close();
+  const catalog = join(h.root, "yomni.skills", "catalog.json");
+  const state = JSON.parse(await readFile(catalog, "utf8"));
+  state.installed[0].source = source;
+  await writeFile(catalog, JSON.stringify(state));
+
+  const reopened = await fixture({
+    root: h.root,
+    permissions: skillHubPermissions,
+  });
+  expect(await reopened.client.list()).toEqual([
+    expect.objectContaining({
+      id: legacy.skillId,
+      invocationId: "unpacked",
+      installSource: source,
+      enabled: true,
+    }),
+  ]);
+  mockSkillHubDownloads(
+    new Map([
+      [reorderedSource, legacyMarkdown],
+      [
+        other,
+        "---\nname: independent\ndescription: Independent package\n---\nSECOND INSTRUCTIONS\n",
+      ],
+    ]),
+  );
+  const repeat = (await reopened.client.resolve({ source: reorderedSource }))
+    .plans![0]!;
+  expect(await reopened.client.install(repeat.id)).toEqual({
+    ...legacy,
+    status: "already_installed",
+  });
+  const otherPlan = (await reopened.client.resolve({ source: other }))
+    .plans![0]!;
+  const independent = await reopened.client.install(otherPlan.id, {
+    activation: "disabled",
+  });
+  expect(independent).toMatchObject({ status: "installed" });
+  expect(independent.skillId).not.toBe(legacy.skillId);
+  expect(await reopened.client.read(legacy.skillId)).toBe(
+    "LEGACY INSTRUCTIONS\n",
+  );
+  expect(
+    await readFile(
+      join(h.root, "yomni.skills", "skills", "unpacked", "SKILL.md"),
+      "utf8",
+    ),
+  ).toBe(legacyMarkdown);
+  await reopened.runtime.close();
+
+  const restarted = await fixture({
+    root: h.root,
+    permissions: skillHubPermissions,
+  });
+  expect(await restarted.client.list()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: legacy.skillId,
+        invocationId: "unpacked",
+        installSource: source,
+        enabled: true,
+        iconUrl: "https://images.example.test/legacy.png",
+      }),
+      expect.objectContaining({
+        id: independent.skillId,
+        installSource: other,
+        enabled: false,
+      }),
+    ]),
+  );
+  expect(await restarted.client.read(legacy.skillId)).toBe(
+    "LEGACY INSTRUCTIONS\n",
+  );
 });
 
 it("requires a fresh preview after an install plan expires", async () => {
