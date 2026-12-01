@@ -7,7 +7,8 @@ import {
 } from "react";
 import type { AccountSession } from "@yomni/contracts/user-accounts";
 import { useApplicationServices as useWorkbenchServices } from "@yomni/plugin-sdk/application-clients";
-import { useAccountError } from "./account-ui";
+import { useAccountError, useAccountText } from "./account-ui";
+import { setSkipSignIn, useSkipSignIn } from "./local-workspace";
 import { LoginCard } from "./LoginCard";
 import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
@@ -29,12 +30,17 @@ export function AccountGate({
 }) {
   const { userAccounts } = useWorkbenchServices();
   const accountError = useAccountError();
+  const text = useAccountText();
+  const skipSignIn = useSkipSignIn();
   const { t } = useTranslation("core");
   const [session, setSession] = useState<AccountSession>();
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
   const accountKey = session?.user?.id ?? "";
   const accountReady = session !== undefined;
+  useEffect(() => {
+    if (accountKey && skipSignIn) setSkipSignIn(false);
+  }, [accountKey, skipSignIn]);
   useEffect(() => {
     if (accountReady) onAccountChange?.(accountKey);
   }, [accountKey, accountReady, onAccountChange]);
@@ -55,8 +61,8 @@ export function AccountGate({
       }
     })();
     void userAccounts
-      .session(scope)
-      .then(update)
+      .snapshot(scope)
+      .then((snapshot) => update(snapshot.session))
       .catch((cause) => {
         if (!controller.signal.aborted) setError(accountError(cause));
       });
@@ -65,7 +71,7 @@ export function AccountGate({
       void changes.return?.();
     };
   }, [userAccounts, attempt]);
-  if (!session && error)
+  if (!session && error && !skipSignIn)
     return (
       <>
         <main className="application-plugin-workspace">
@@ -79,6 +85,9 @@ export function AccountGate({
             >
               {t("account.retry")}
             </Button>
+            <Button variant="quiet" onClick={() => setSkipSignIn(true)}>
+              {text("skipSignIn")}
+            </Button>
           </DialogNotice>
           <ApplicationContribution
             slot="yomni.user-accounts.plugin-manager"
@@ -88,12 +97,13 @@ export function AccountGate({
         </main>
       </>
     );
-  if (!session) return null;
-  if (!session.user)
+  if (!skipSignIn && !session) return null;
+  if (!skipSignIn && !session?.user)
     return (
       <LoginCard
         session={session}
         loadError={error}
+        onSkip={() => setSkipSignIn(true)}
         onAuthenticated={setSession}
       />
     );

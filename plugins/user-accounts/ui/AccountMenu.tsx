@@ -17,6 +17,7 @@ import {
   Settings,
   Palette,
   LogOut,
+  UserRound,
   PawPrint,
   Languages,
   Sun,
@@ -32,7 +33,8 @@ import {
 } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import { UserAvatar } from "./UserAvatar";
-import { accountError } from "./account-ui";
+import { accountError, useAccountText } from "./account-ui";
+import { setSkipSignIn, useSkipSignIn } from "./local-workspace";
 import {
   readThemePreferences,
   saveThemePreferences,
@@ -59,6 +61,8 @@ export function AccountMenu({
 }) {
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
+  const text = useAccountText();
+  const skipSignIn = useSkipSignIn();
   const { i18n } = useTranslation("core");
   const label = (zh: string, en: string) =>
     i18n.language.startsWith("zh") ? zh : en;
@@ -320,10 +324,11 @@ export function AccountMenu({
       children: appearanceItems,
     },
     {
-      label: label("退出登录", "Sign out"),
-      icon: LogOut,
+      label: text(skipSignIn ? "signIn" : "signOut"),
+      icon: skipSignIn ? UserRound : LogOut,
       separatorBefore: true,
       onSelect: () => {
+        if (skipSignIn) return setSkipSignIn(false);
         void services.userAccounts
           .logout()
           .catch((error) => setError(accountError(error, i18n.language)));

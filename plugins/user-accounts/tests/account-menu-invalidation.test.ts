@@ -34,6 +34,7 @@ vi.mock("react", async (original) => ({
   useState(value: unknown) {
     return [typeof value === "function" ? value() : value, state.updates];
   },
+  useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
 }));
 vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => ({ window: { setZoom: state.zoom } }),
@@ -64,6 +65,7 @@ vi.mock("@yomni/ui/icons", () =>
       "Settings",
       "Palette",
       "LogOut",
+      "UserRound",
       "PawPrint",
       "Languages",
       "Sun",
@@ -75,7 +77,10 @@ vi.mock("@yomni/ui/icons", () =>
   ),
 );
 vi.mock("../ui/UserAvatar", () => ({ UserAvatar: () => null }));
-vi.mock("../ui/account-ui", () => ({ accountError: String }));
+vi.mock("../ui/account-ui", () => ({
+  accountError: String,
+  useAccountText: () => String,
+}));
 vi.mock("@yomni/ui-runtime/preference-storage", () => ({
   preferenceKey: (key: string) => key,
 }));

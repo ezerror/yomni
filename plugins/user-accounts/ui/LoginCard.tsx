@@ -23,10 +23,12 @@ import githubLogo from "./assets/github.svg";
 export function LoginCard({
   session,
   loadError,
+  onSkip,
   onAuthenticated,
 }: {
   session: AccountSession | undefined;
   loadError: string;
+  onSkip: () => void;
   onAuthenticated: (session: AccountSession) => void;
 }) {
   const { userAccounts } = useApplicationServices();
@@ -414,11 +416,23 @@ export function LoginCard({
                     </>
                   )}
                 </div>
-                {mode === "login" && (
+              </>
+            )}
+            {mode === "login" && (
+              <div className="account-login-links">
+                <Button
+                  type="button"
+                  variant="quiet"
+                  size="small"
+                  disabled={waiting}
+                  onClick={onSkip}
+                >
+                  {text("skipSignIn")}
+                </Button>
+                {session?.configured && (
                   <Button
                     variant="quiet"
                     size="small"
-                    className="account-login-refresh"
                     disabled={waiting}
                     onClick={() =>
                       void run(async (signal) =>
@@ -429,7 +443,7 @@ export function LoginCard({
                     {text("refresh")}
                   </Button>
                 )}
-              </>
+              </div>
             )}
           </div>
         </div>

@@ -16,6 +16,7 @@ import {
 import type { UserAccount } from "@yomni/contracts/user-accounts";
 import { AccountField, useAccountError, useAccountText } from "./account-ui";
 import { UserAvatar } from "./UserAvatar";
+import { setSkipSignIn, useSkipSignIn } from "./local-workspace";
 import "./accounts.css";
 
 function AccountPreferenceField({
@@ -33,6 +34,7 @@ export function AccountSettings() {
   const platform = useApplicationPlatform();
   const { userAccounts } = useApplicationServices();
   const text = useAccountText();
+  const skipSignIn = useSkipSignIn();
   const accountError = useAccountError();
   const [current, setCurrent] = useState<UserAccount | null>(null);
   const [name, setName] = useState("");
@@ -84,6 +86,16 @@ export function AccountSettings() {
       setConfirmation("");
     }
   };
+  if (skipSignIn)
+    return (
+      <SettingsSurface>
+        <SettingsPage title={text("account")} className="account-settings">
+          <Button variant="outline" onClick={() => setSkipSignIn(false)}>
+            {text("signIn")}
+          </Button>
+        </SettingsPage>
+      </SettingsSurface>
+    );
   return (
     <SettingsSurface>
       <SettingsPage title={text("account")} className="account-settings">

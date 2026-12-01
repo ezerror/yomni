@@ -1103,17 +1103,17 @@
       "id": "yomni.user-accounts",
       "version": "1.0.0",
       "directory": "user-accounts",
-      "package": "yomni.user-accounts-1.0.0-win32-x64-149-d7a521f9dfd1.yomni.tgz",
+      "package": "yomni.user-accounts-1.0.0-win32-x64-149-ffb90421cde8.yomni.tgz",
       "packageName": "@yomni/plugin-user-accounts",
-      "sha256": "82159e3687b23ffa085c4e3f48f7a24fd4a079f4759c7ae5a9c1f7a20f8ff3dc",
-      "generation": "d7a521f9dfd154233aa617f9eb289a4ad1bb141a5a807769e80449074e96382b",
+      "sha256": "3ab17e4c49670b317942211d11a74daf83a2be6832cc6e4ad77cd5b97a88e6a5",
+      "generation": "ffb90421cde8a2c1c35a7e9a9f7c1e645fac849349bc1f84773364941f147439",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/user-accounts",
-        "commit": "73cf831214644c3f4f5bef97eaf0f599ac57a9bd",
+        "commit": "a753806c093bdbcdd3a74f608ffbb609a6605f22",
         "dirty": true
       }
     },

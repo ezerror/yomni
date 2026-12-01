@@ -1,5 +1,6 @@
 {
   "signIn": "Sign in",
+  "skipSignIn": "Skip sign-in",
   "createAccount": "Create account",
   "verifyEmail": "Verify email",
   "resetPassword": "Reset password",

@@ -226,10 +226,82 @@ const readSession = () =>
 const openSettings = async () => {
   await page.locator(".account-menu button[aria-haspopup]").first().click();
   await page.getByRole("menuitem", { name: /^(Settings|设置)/ }).click();
-  await page
-    .getByRole("button", { name: /^(Account|个人账户)$/, exact: true })
-    .click();
+  const account = /^(Account|个人账户)$/;
+  const compact = page
+    .locator(".yomni-settings-compact-navigation")
+    .getByRole("combobox");
+  await expect(
+    compact
+      .or(page.getByRole("button", { name: account }))
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
+  if (await compact.isVisible()) {
+    await compact.click();
+    await page.getByRole("option", { name: account }).click();
+  } else await page.getByRole("button", { name: account }).click();
   await expect(page.locator(".account-settings")).toBeVisible();
+};
+const guestWorkspace = async () => {
+  const project = join(artifacts, "Guest project");
+  await mkdir(project);
+  const requestsBefore = report.requests.length;
+  await page.getByRole("button", { name: "Skip sign-in" }).press("Enter");
+  const menu = () =>
+    page.getByRole("button", { name: "Account menu", exact: true }).first();
+  await expect(menu()).toBeVisible({ timeout: 45000 });
+  expect((await readSession()).user).toBeNull();
+  await application.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [path],
+    });
+  }, project);
+  await page
+    .locator('.project-picker button[aria-haspopup="dialog"]')
+    .first()
+    .click();
+  const dialog = page.locator(".project-create-dialog");
+  await dialog
+    .getByRole("button", { name: "Add local folder", exact: true })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Add project", exact: true })
+    .click();
+  const projectRow = () =>
+    page.locator(".project-row").filter({ hasText: "Guest project" });
+  await expect(projectRow()).toBeVisible();
+  await capture("guest-project");
+  await application.close();
+  await launch();
+  await expect(projectRow()).toBeVisible({ timeout: 45000 });
+  expect((await readSession()).user).toBeNull();
+  expect(
+    report.requests
+      .slice(requestsBefore)
+      .every(({ path }) => path.endsWith("/settings")),
+  ).toBe(true);
+  await menu().click();
+  const signIn = page.getByRole("menuitem", { name: "Sign in", exact: true });
+  await expect(signIn).toBeVisible();
+  await capture("guest-account-menu");
+  await signIn.click();
+  await expect(
+    page.getByRole("button", { name: "Skip sign-in" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Skip sign-in" }).click();
+  await openSettings();
+  await expect(page.locator(".account-settings input")).toHaveCount(0);
+  await page
+    .locator(".account-settings")
+    .getByRole("button", { name: "Sign in" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  report.checks.push(
+    "Guest opens a local project, restarts without credentials and returns to sign-in from the account menu",
+  );
 };
 try {
   await launch();
@@ -307,6 +379,7 @@ try {
       page.getByRole("button", { name: "Continue with GitHub" }),
     ).toBeVisible();
     await capture("sign-in-light-en");
+    await guestWorkspace();
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
     await fillEmailPassword("wrong-password");

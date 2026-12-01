@@ -1,5 +1,6 @@
 {
   "signIn": "登录",
+  "skipSignIn": "跳过登录",
   "createAccount": "创建账户",
   "verifyEmail": "验证邮箱",
   "resetPassword": "重置密码",

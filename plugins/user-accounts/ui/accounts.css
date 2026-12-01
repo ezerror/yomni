@@ -271,32 +271,21 @@ html.account-window,
   flex-wrap: wrap;
   margin-top: 8px;
 }
-.account-login-links .yomni-button,
-.account-login-card .account-login-refresh {
+.account-login-links .yomni-button {
   min-height: 28px;
   padding: 3px 0;
   font-size: 11px;
 }
 .account-login-links .yomni-button,
 .account-login-links .yomni-button:hover:not(:disabled),
-.account-login-links .yomni-button:active:not(:disabled),
-.account-login-card .account-login-refresh,
-.account-login-card .account-login-refresh:hover:not(:disabled),
-.account-login-card .account-login-refresh:active:not(:disabled) {
+.account-login-links .yomni-button:active:not(:disabled) {
   border-color: transparent;
   background: transparent;
   box-shadow: none;
 }
-.account-login-links .yomni-button:hover:not(:disabled),
-.account-login-card .account-login-refresh:hover:not(:disabled) {
+.account-login-links .yomni-button:hover:not(:disabled) {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.account-login-card .account-login-refresh {
-  width: fit-content;
-  margin-top: 16px;
-  padding-top: 0;
-  color: var(--text-secondary);
 }
 .account-login-illustration {
   position: absolute;
