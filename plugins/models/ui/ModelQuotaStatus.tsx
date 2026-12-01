@@ -1,10 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ModelAccountStatus } from "@yomni/contracts";
-import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import {
+  observeServiceEvents,
+  useApplicationServices,
+} from "@yomni/plugin-sdk/application-clients";
 import { AccountUsage } from "@yomni/ui/account-usage";
 import { ModelBrandIcon, PopoverMorph, StatusBarButton } from "@yomni/ui";
 import { RefreshCw } from "@yomni/ui/icons";
+import { selectQuotaAccount } from "./model-quota-account";
 
 const refreshInterval = 5 * 60_000;
 
@@ -33,26 +37,27 @@ export function ModelQuotaStatus({
   profileId?: string;
   remoteWorkspace?: boolean;
 }) {
-  return profileId ? (
+  return (
     <QuotaForProfile
-      key={`${profileId}:${!!remoteWorkspace}`}
+      key={JSON.stringify([profileId, !!remoteWorkspace])}
       profileId={profileId}
       remoteWorkspace={!!remoteWorkspace}
     />
-  ) : null;
+  );
 }
 
 function QuotaForProfile({
   profileId,
   remoteWorkspace,
 }: {
-  profileId: string;
+  profileId: string | undefined;
   remoteWorkspace: boolean;
 }) {
   const services = useApplicationServices();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const [source, setSource] = useState<"cli" | "account">();
+  const activeTarget = useRef("");
   const [status, setStatus] = useState<ModelAccountStatus>();
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -63,19 +68,28 @@ function QuotaForProfile({
   useEffect(() => {
     const controller = new AbortController();
     let reading = false;
+    function selectTarget(kind?: "cli" | "account", id?: string) {
+      const target = kind ? `${kind}:${id}` : "";
+      if (target !== activeTarget.current) {
+        activeTarget.current = target;
+        setStatus(undefined);
+        setOpen(false);
+      }
+      setSource(kind);
+    }
     async function read() {
       if (reading) return;
       reading = true;
       let supported = false;
       try {
-        const profile = (await services.models.list()).find(
-          (item) => item.id === profileId,
-        );
+        const profile = profileId
+          ? (await services.models.list()).find((item) => item.id === profileId)
+          : undefined;
         controller.signal.throwIfAborted();
         const connection = profile?.connection;
         if (connection?.kind === "agent" && connection.adapterId === "codex") {
           supported = true;
-          setSource("cli");
+          selectTarget("cli", connection.instanceId);
           if (remoteWorkspace) {
             setStatus({
               state: "unsupported",
@@ -95,29 +109,23 @@ function QuotaForProfile({
               : (await services.connections.inspect(connection.instanceId))
                   .status;
           if (!controller.signal.aborted) setStatus(quota);
-        } else if (connection?.kind === "account") {
-          const account = (await services.accounts.list())
-            .filter(
-              (item) => item.id === "openai-codex" || item.id === "openai",
-            )
-            .flatMap((item) => item.accounts)
-            .find((item) => item.id === connection.accountId);
-          controller.signal.throwIfAborted();
-          if (!account) {
-            setSource(undefined);
-            return;
-          }
-          supported = true;
-          setSource("account");
-          setBusy(true);
-          const quota = await services.accounts.usage(
-            connection.accountId,
-            refresh > 0,
-          );
-          if (!controller.signal.aborted) setStatus(quota);
-        } else {
-          setSource(undefined);
+          return;
         }
+        const providers = await services.accounts.list();
+        controller.signal.throwIfAborted();
+        const account = selectQuotaAccount(
+          providers,
+          connection?.kind === "account" ? connection.accountId : undefined,
+        );
+        if (!account) {
+          selectTarget();
+          return;
+        }
+        supported = true;
+        selectTarget("account", account.id);
+        setBusy(true);
+        const quota = await services.accounts.usage(account.id, refresh > 0);
+        if (!controller.signal.aborted) setStatus(quota);
       } catch {
         if (supported && !controller.signal.aborted)
           setStatus((previous) => ({
@@ -132,11 +140,16 @@ function QuotaForProfile({
       }
     }
     void read();
+    const stopObservingAccounts = observeServiceEvents(
+      (signal) => services.accounts.subscribe({ signal }),
+      () => void read(),
+    );
     const timer = window.setInterval(() => {
       if (!document.hidden) void read();
     }, refreshInterval);
     return () => {
       controller.abort();
+      stopObservingAccounts();
       window.clearInterval(timer);
     };
   }, [profileId, refresh, remoteWorkspace, services]);
