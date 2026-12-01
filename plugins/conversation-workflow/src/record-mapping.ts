@@ -42,6 +42,7 @@ export function recordFields(
     delegationSource: value.delegationSource,
     delegateExecution: value.delegateExecution,
     branchedFrom: value.branchedFrom,
+    sideConversation: value.sideConversation,
     pendingMessageLinkReplacement: value.pendingMessageLinkReplacement,
   });
   return {
@@ -53,14 +54,16 @@ export function recordFields(
       ...previous.preferences,
       presentation: {
         ...previous.preferences.presentation,
+        ...(value.sideConversation?.persistence === "temporary" ? { searchable: false } : {}),
         workflow: presentation,
       },
       references: { ...previous.preferences.references, workflow: references },
-      ...(value.executionBinding
+      ...(value.executionBinding || value.launchApproval
         ? {
             executorSelection: {
               ...previous.preferences.executorSelection,
-              binding: json(value.executionBinding),
+              ...(value.executionBinding ? { binding: json(value.executionBinding) } : {}),
+              ...(value.launchApproval ? { launchApproval: json(value.launchApproval) } : {}),
             },
           }
         : {}),
@@ -84,9 +87,25 @@ export function composeConversation(
     "delegationSource",
     "delegateExecution",
     "branchedFrom",
+    "sideConversation",
     "pendingMessageLinkReplacement",
   ]);
   const savedBinding = preferences.executorSelection?.binding;
+  const launch = selected(preferences.executorSelection?.launchApproval, [
+    "adapterId", "profileId", "mode",
+  ]);
+  const launchApproval =
+    typeof launch.adapterId === "string" &&
+    launch.adapterId &&
+    (launch.mode === "ask" || launch.mode === "smart" || launch.mode === "full")
+      ? {
+          adapterId: launch.adapterId,
+          mode: launch.mode,
+          ...(typeof launch.profileId === "string" && launch.profileId
+            ? { profileId: launch.profileId }
+            : {}),
+        }
+      : undefined;
   const executionBinding =
     savedBinding &&
     typeof savedBinding === "object" &&
@@ -99,6 +118,7 @@ export function composeConversation(
     ...(presentation ?? {}),
     ...(references ?? {}),
     ...(executionBinding ? { executionBinding } : {}),
+    ...(launchApproval ? { launchApproval } : {}),
     id: record.id as SessionId,
     ...(record.projectId ? { projectId: record.projectId } : {}),
     title: record.title,
@@ -117,6 +137,15 @@ export function composeConversation(
     recordRevision: record.revision,
     runRevision: state?.revision ?? 0,
   } as ConversationWorkflowSnapshot;
+}
+
+export function recordSideConversation(
+  record: Pick<ConversationRecordSnapshot, "preferences">,
+): ConversationWorkflowSnapshot["sideConversation"] {
+  const value = selected(record.preferences.references?.workflow, [
+    "sideConversation",
+  ])?.sideConversation;
+  return value == null ? undefined : decode<NonNullable<ConversationWorkflowSnapshot["sideConversation"]>>(value);
 }
 function selected(
   value: ConversationRecordJson | undefined,

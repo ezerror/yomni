@@ -42,6 +42,11 @@
       "contract": "yomni.models.cli-catalog",
       "apiVersion": 1
     },
+    "yomni.model-cli.terminal-launch": {
+      "contract": "yomni.models.cli-terminal-launch",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
     "yomni.model-cli.resource-processes": {
       "contract": "yomni.resources.process-inventory",
       "apiVersion": 1,
@@ -98,6 +103,14 @@
     },
     "workerTransport": {
       "contract": "yomni.models.worker-transport",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "terminalProvider": {
+      "contract": "yomni.models.managed-terminal-provider",
       "apiVersion": 1,
       "transport": "reference",
       "autoBind": true,
@@ -317,6 +330,141 @@
           "target": {
             "kind": "permission",
             "id": "yomni.model-cli.write"
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.launch-catalog",
+          "title": "Read the agent launch catalog",
+          "description": "Read installed agents, supported launch modes and launch preferences.",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-catalog",
+            "operation": "launchCatalog"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取智能体启动目录",
+              "description": "读取已安装的智能体、支持的启动方式和启动偏好。"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.resolve-launch",
+          "title": "Prepare a launch for an agent",
+          "description": "Resolve an agent's chat configuration or obtain a one-time terminal launch ticket.",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-catalog",
+            "operation": "resolveLaunch"
+          },
+          "locales": {
+            "zh": {
+              "title": "准备智能体启动",
+              "description": "解析智能体的聊天配置或取得一次性终端启动凭据。"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.resolve-terminal-launch",
+          "title": "Resolve a terminal agent command",
+          "description": "Redeem a one-time launch ticket for the terminal agent's executable and arguments.",
+          "scope": "global",
+          "effect": "execute",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-catalog",
+            "operation": "resolveTerminalLaunch"
+          },
+          "locales": {
+            "zh": {
+              "title": "解析终端智能体命令",
+              "description": "通过一次性启动凭据取得终端智能体的可执行文件和参数。"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.redeem-terminal-launch",
+          "title": "Redeem a managed terminal launch ticket",
+          "description": "Prepare a managed terminal session using the selected model connection and a one-time launch ticket.",
+          "scope": "global",
+          "effect": "execute",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-terminal-launch",
+            "operation": "redeem"
+          },
+          "locales": {
+            "zh": {
+              "title": "使用托管终端启动凭据",
+              "description": "使用所选模型连接和一次性启动凭据准备托管终端会话。"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.save-launch-preferences",
+          "title": "Manage agent launch preferences",
+          "description": "Set agent launch modes, CLI commands and new agent approval defaults.",
+          "scope": "global",
+          "effect": "write",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-operations",
+            "operation": "saveLaunchPreferences"
+          },
+          "locales": {
+            "zh": {
+              "title": "管理智能体启动偏好",
+              "description": "设置智能体启动方式、终端命令和新智能体审批默认值。"
+            }
           },
           "group": {
             "id": "yomni.models",

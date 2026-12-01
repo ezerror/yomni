@@ -2,7 +2,9 @@ import type {
   ModelProfile,
   ReasoningEffort,
   CliReasoningOption,
+  ModelSelection,
 } from "./model-profiles";
+import type { ApprovalMode } from "./mcp";
 export type { CliReasoningOption } from "./model-profiles";
 export interface AgentConnectionInput {
   id?: string | undefined;
@@ -50,6 +52,116 @@ export interface ConnectionsApi {
   logout(id: string): Promise<void>;
   cancelLogin(id: string): Promise<void>;
   remove(id: string): Promise<void>;
+  launchCatalog(input?: AgentLaunchCatalogInput): Promise<AgentLaunchCatalog>;
+  saveLaunchPreferences(
+    input: AgentLaunchPreferences,
+  ): Promise<AgentLaunchCatalog>;
+  resolveLaunch(input: ResolveAgentLaunchInput): Promise<AgentLaunchResolution>;
+}
+export type AgentLaunchSurface = "chat" | "terminal";
+export type AgentLaunchApprovalMode = "own" | ApprovalMode;
+export interface AgentLaunchOverride {
+  readonly surface?: AgentLaunchSurface | undefined;
+  readonly enabled?: boolean | undefined;
+  readonly executable?: string | undefined;
+  readonly args?: readonly string[] | undefined;
+  readonly approvalMode?: AgentLaunchApprovalMode | undefined;
+  readonly windowsSandbox?: "unelevated" | undefined;
+}
+export interface CustomCliLaunchAgent {
+  readonly id: string;
+  readonly name: string;
+  readonly executable: string;
+  readonly args: readonly string[];
+}
+export interface AgentLaunchPreferences {
+  readonly revision?: number | undefined;
+  readonly defaultSurface: AgentLaunchSurface;
+  readonly defaultAgentId: string | null;
+  readonly approvalMode: AgentLaunchApprovalMode;
+  readonly overrides: Readonly<Record<string, AgentLaunchOverride>>;
+  readonly customAgents: readonly CustomCliLaunchAgent[];
+}
+export interface AgentLaunchCatalogInput {
+  readonly refresh?: boolean | undefined;
+}
+export interface AgentLaunchCatalogItem {
+  readonly id: string;
+  readonly name: string;
+  readonly executable: string;
+  readonly defaultExecutable: string;
+  readonly args: readonly string[];
+  /** Arguments generated for the native terminal launch, before any executable shim. */
+  readonly terminalLaunchArgs?: readonly string[] | undefined;
+  readonly windowsSandboxConfigurable?: boolean | undefined;
+  readonly installed: boolean;
+  readonly enabled: boolean;
+  readonly surfaces: readonly AgentLaunchSurface[];
+  readonly surface: AgentLaunchSurface;
+  readonly approvalModes: readonly AgentLaunchApprovalMode[];
+  readonly approvalModesBySurface: Readonly<
+    Partial<Record<AgentLaunchSurface, readonly AgentLaunchApprovalMode[]>>
+  >;
+  readonly approvalMode: AgentLaunchApprovalMode;
+  readonly chatReady: boolean;
+  /** Runtime ID for using existing model connections in chat. */
+  readonly chatHarnessId?: string | undefined;
+  readonly terminalReady: boolean;
+  /** Whether this agent can open Terminal with its own CLI defaults. */
+  readonly terminalDefaultReady?: boolean | undefined;
+  /** Native connections whose selected model can be applied in this terminal. */
+  readonly terminalModelAdapterId?: string | undefined;
+  /** A model selected for this harness can power a managed native terminal. */
+  readonly terminalHarnessId?: string | undefined;
+  readonly adapterId?: string | undefined;
+  readonly installUrl?: string | undefined;
+  readonly custom?: boolean | undefined;
+}
+export interface AgentLaunchCatalog {
+  readonly preferences: AgentLaunchPreferences;
+  readonly agents: readonly AgentLaunchCatalogItem[];
+  readonly effectiveDefaultAgentId: string | null;
+}
+export interface ResolveAgentLaunchInput {
+  readonly agentId: string;
+  readonly surface?: AgentLaunchSurface | undefined;
+  /** Applied only to an explicit terminal launch using a supported model connection. */
+  readonly selection?: ModelSelection | undefined;
+}
+export type AgentLaunchResolution = {
+  readonly agentId: string;
+  readonly name: string;
+  readonly approvalMode?: ApprovalMode | undefined;
+  readonly adapterId?: string | undefined;
+} & (
+  | {
+      readonly surface: "chat";
+      readonly selection?: ModelSelection | undefined;
+      /** Present when this agent represents one connection, rather than an adapter. */
+      readonly chatProfileId?: string | undefined;
+    }
+  | { readonly surface: "terminal"; readonly ticket: string }
+);
+/** Redeemed by an authorized terminal owner. The environment contains launch overrides only. */
+export interface TerminalAgentLaunch {
+  readonly name: string;
+  readonly executable: string;
+  readonly args: readonly string[];
+  readonly env?: Readonly<Record<string, string | null>> | undefined;
+}
+/** Backend-only launch data, valid for the owning terminal's lifetime. */
+export interface ManagedTerminalAgentLaunch extends TerminalAgentLaunch {
+  readonly signal: AbortSignal;
+  release(): Promise<void>;
+}
+export const MANAGED_TERMINAL_PROVIDER_CONTRACT = {
+  contract: "yomni.models.managed-terminal-provider",
+  apiVersion: 1,
+  transport: "reference",
+} as const;
+export interface ManagedTerminalProviderRequest {
+  readonly selection: ModelSelection;
+  readonly lifetime: AbortSignal;
 }
 export interface CliDiscoveryInput {
   adapterId?: string | undefined;

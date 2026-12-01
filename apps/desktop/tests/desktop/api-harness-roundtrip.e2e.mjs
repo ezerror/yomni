@@ -25,11 +25,13 @@ assert.ok(
   "Native tool acceptance needs the subscription fixture",
 );
 const hostTools = nativeTools || process.argv.includes("--host-tools");
+const roleMenu = process.argv.includes("--role-menu");
+assert.ok(!roleMenu || (!subscription && !hostTools));
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const artifacts = join(
   host,
   "artifacts/desktop",
-  `${subscription ? "subscription" : "api"}-harness-roundtrip${nativeTools ? "-native-tools" : hostTools ? "-host-tools" : ""}-${Date.now()}`,
+  `${subscription ? "subscription" : "api"}-harness-roundtrip${roleMenu ? "-role-menu" : nativeTools ? "-native-tools" : hostTools ? "-host-tools" : ""}-${Date.now()}`,
 );
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
@@ -56,6 +58,8 @@ const sequence = [
   "Pi",
 ];
 const replies = sequence.map(() => "reply-" + randomUUID());
+const roleMenuPrompt = "Send from a draft with a previously selected role.";
+const roleMenuReply = "The isolated native harness answered.";
 const searchQueries = sequence
   .slice(0, 4)
   .map((engine) => `MDN Array map JavaScript ${engine}`);
@@ -303,9 +307,10 @@ const server = createServer(async (req, res) => {
         : [{ name: tool.name ?? tool.function?.name }],
     );
     const isTurn = turn >= 0 && history.includes(`YOMNI-ROUND-${turn + 1}`);
+    const isRoleMenuTurn = roleMenu && history.includes(roleMenuPrompt);
     const row = {
       turn: turn + 1,
-      primary: isTurn,
+      primary: isTurn || isRoleMenuTurn,
       roles: messages.map((m) => m.role ?? m.type),
       tools: wireTools.map(({ name, namespace }) =>
         namespace ? `${namespace}/${name}` : name,
@@ -458,7 +463,8 @@ const server = createServer(async (req, res) => {
           },
         },
       ];
-    } else delta.content = isTurn ? replies[turn] : "Local acceptance";
+    } else if (isTurn) delta.content = replies[turn];
+    else delta.content = isRoleMenuTurn ? roleMenuReply : "Local acceptance";
     if (subscription) {
       assert.equal(body.store, false);
       if (isTurn && turn === 2) assert.equal(body.service_tier, "priority");
@@ -508,6 +514,7 @@ const server = createServer(async (req, res) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
 config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
+if (roleMenu) config.profiles.default.plugins["yomni.memory"].enabled = false;
 const configPath = join(artifacts, "config.yml");
 await writeFile(configPath, stringify(config));
 const bootstrap = subscription
@@ -584,6 +591,102 @@ if (subscription) {
   `,
   );
 }
+async function checkRoleMenu(call) {
+  const roleButton = page
+    .locator(".composer-project-bar:visible")
+    .getByRole("button", {
+      name: /Choose an assistant or team|选择智能体或团队/,
+    });
+  const role = /^(Code Reviewer|代码审查员)$/;
+  const editor = page.locator(".composer textarea").last();
+  const trigger = page.locator(".composer .yomni-model-trigger").last();
+  const card = page.locator(".yomni-model-selector-card");
+  const menu = page.locator(".yomni-picker-harnesses");
+  async function chooseRuntime(engine) {
+    await trigger.click();
+    await card.getByRole("button", { name: /^(Runtime|运行引擎)$/ }).click();
+    await menu.getByRole("menuitemradio").filter({ hasText: engine }).click();
+    await expect(menu).toBeHidden();
+    await page.keyboard.press("Escape");
+    if (await card.isVisible()) await page.keyboard.press("Escape");
+    await expect(card).toBeHidden();
+  }
+  async function capture(name) {
+    await page.screenshot({
+      path: join(artifacts, name),
+      animations: "disabled",
+    });
+    report.screenshots.push(name);
+  }
+
+  await expect(roleButton).toHaveText("Yomni");
+  await roleButton.click();
+  await page.getByRole("menuitem", { name: role }).click();
+  await expect(roleButton).toHaveText(role);
+  await editor.fill(roleMenuPrompt);
+  await capture("role-selected.png");
+
+  for (const [unsupported, supported] of [
+    ["Claude Code", "Pi"],
+    ["Codex", "Yomni"],
+  ]) {
+    await chooseRuntime(unsupported);
+    await expect(roleButton).toHaveCount(0);
+    await expect(editor).toHaveValue(roleMenuPrompt);
+    await capture(
+      `role-hidden-${unsupported.toLowerCase().replaceAll(" ", "-")}.png`,
+    );
+    await chooseRuntime(supported);
+    await expect(roleButton).toHaveText(role);
+    await expect(editor).toHaveValue(roleMenuPrompt);
+  }
+  await capture("role-restored.png");
+
+  await call("appearance", "setMode", { mode: "dark" });
+  await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(
+    "data-theme",
+    "dark",
+  );
+  await resizeNativeWorkbench(app, page, 860, 760);
+  await chooseRuntime("Codex");
+  await expect(roleButton).toHaveCount(0);
+  await capture("role-hidden-codex-dark-narrow.png");
+  await editor.press("Enter");
+  await expect(
+    page.getByText(roleMenuReply, { exact: true }).last(),
+  ).toBeVisible({
+    timeout: 60000,
+  });
+  const journals = (
+    await readdir(join(profile, "data/plugins/storage/yomni.run-state/state"))
+  ).filter((file) => file.endsWith(".events.jsonl"));
+  assert.equal(journals.length, 1);
+  const sessionId = journals[0].replace(/\.events\.jsonl$/, "");
+  const conversation = await call("workflowQuery", "get", {
+    args: [sessionId],
+  });
+  assert.ok(
+    conversation.messages.some(({ content }) => content === roleMenuPrompt),
+  );
+  assert.equal(conversation.executionBinding, undefined);
+  assert.ok(
+    report.requests.some(
+      ({ primary, tools }) =>
+        primary &&
+        tools.some((tool) => /^(exec_command|shell_command)$/.test(tool)),
+    ),
+    "The Codex CLI forwarded the turn to the isolated API",
+  );
+  assert.deepEqual(report.errors, []);
+  report.sessionId = sessionId;
+  report.roleMenu = {
+    hiddenFor: ["Claude Code", "Codex"],
+    restoredFor: ["Pi", "Yomni"],
+    sentAsOrdinary: "Codex",
+  };
+  await capture("ordinary-codex-completed.png");
+}
+
 try {
   const plugins =
     process.env.YOMNI_E2E_PLUGINS ?? (await prepareBundledPlugins());
@@ -655,6 +758,32 @@ try {
     selection: { profileId: api.id, model, reasoningEffort: "none" },
   });
   await page.reload();
+  if (roleMenu) await checkRoleMenu(call);
+  else await checkRoundtrip(call, launch);
+} catch (error) {
+  report.failure = String(error);
+  if (page && !page.isClosed()) {
+    await writeFile(
+      join(artifacts, "failure-text.txt"),
+      await page.locator("body").innerText(),
+    );
+    await page
+      .screenshot({ path: join(artifacts, "failure.png") })
+      .catch(() => {});
+  }
+  throw error;
+} finally {
+  finishFirstTurn.resolve();
+  await app?.close();
+  await writeFile(
+    join(artifacts, "report.json"),
+    JSON.stringify(report, null, 2),
+  );
+  server.closeAllConnections();
+  await new Promise((done) => server.close(done));
+}
+
+async function checkRoundtrip(call, launch) {
   if (hostTools)
     await call("toolsManagement", "setLoadingMode", {
       tools: ["web_search"],
@@ -877,25 +1006,4 @@ try {
     path: join(artifacts, "completed.png"),
     animations: "disabled",
   });
-} catch (error) {
-  report.failure = String(error);
-  if (page && !page.isClosed()) {
-    await writeFile(
-      join(artifacts, "failure-text.txt"),
-      await page.locator("body").innerText(),
-    );
-    await page
-      .screenshot({ path: join(artifacts, "failure.png") })
-      .catch(() => {});
-  }
-  throw error;
-} finally {
-  finishFirstTurn.resolve();
-  await app?.close();
-  await writeFile(
-    join(artifacts, "report.json"),
-    JSON.stringify(report, null, 2),
-  );
-  server.closeAllConnections();
-  await new Promise((done) => server.close(done));
 }

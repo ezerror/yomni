@@ -49,9 +49,10 @@ export default function TerminalPanel({
   const [retry, setRetry] = useState(0);
   const themeRef = useRef(snapshot.theme);
   themeRef.current = snapshot.theme;
-  const startupError = (
-    snapshot?.view.data as { startupError?: string } | undefined
-  )?.startupError;
+  const startup = snapshot?.view.data as
+    | { startupError?: string; newLaunchRequired?: boolean }
+    | undefined;
+  const startupError = startup?.startupError;
   const values =
     (snapshot?.view.data as { config?: Record<string, unknown> } | undefined)
       ?.config ?? {};
@@ -221,7 +222,7 @@ export default function TerminalPanel({
       .catch((e) => {
         if (!stopped) {
           buffered.length = 0;
-          setError(`[Terminal] failed to start: ${operationErrorDetail(e)}`);
+          setError(startupError ?? `[Terminal] failed to start: ${operationErrorDetail(e)}`);
         }
       });
     const input = terminal.onData((data) => {
@@ -305,7 +306,7 @@ export default function TerminalPanel({
         {xtermCss + css.replace(/html,\s*body,\s*#root,/g, ":host,")}
       </style>
       <div ref={element} className="terminal-host" />
-      {error && (
+      {error && !startup?.newLaunchRequired && (
         <button
           className="terminal-retry"
           onClick={() => setRetry((value) => value + 1)}

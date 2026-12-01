@@ -23,6 +23,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  Textarea,
   UiProvider,
 } from "@yomni/ui";
 import { ReasoningEffortControl, type ReasoningEffort } from "@yomni/ui/agent";
@@ -149,6 +150,14 @@ function Preview() {
             onValueChange={setSelected}
             options={options}
           />
+          {params.has("descriptions") && (
+            <section aria-label="Accessible field descriptions">
+              <div id="name-context">Shown in the workspace</div>
+              <Input label="Short name" error="Required" hint="Use a short name" aria-describedby="name-context" />
+              <Textarea label="Notes" hint="Visible to project members" />
+              <Select label="Empty choice" options={options} />
+            </section>
+          )}
           <section aria-label="Selection" style={{ display: "flex", gap: 16 }}>
             <Switch
               label="Enabled"

@@ -1,8 +1,23 @@
 "use client";
-import { Children, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Children, createContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ChevronDown, Search, X } from "./icons.js";
-import { Input } from "./primitives.js";
+import { Input, isImeComposing } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
+
+export const PanelTabStripContext = createContext(false);
+
+function moveTabFocus(event: KeyboardEvent<HTMLDivElement>) {
+  const { currentTarget, target, key } = event;
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+  const tabs = Array.from(currentTarget.querySelectorAll<HTMLButtonElement>('button[role="tab"]:not(:disabled)'));
+  const index = tabs.indexOf(target as HTMLButtonElement);
+  if (index < 0) return;
+  const next = key === "Home" ? 0 : key === "End" ? tabs.length - 1
+    : (index + (key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+  event.preventDefault();
+  tabs[next]?.focus();
+}
 
 /** The list can be hosted in a native popup when a dock contains native views. */
 export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trailingAction }: {
@@ -15,9 +30,35 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
   const viewport = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const trailing = useRef<HTMLDivElement>(null);
+  const keyboardClose = useRef<HTMLButtonElement>(null);
   const [hasOverflow, setHasOverflow] = useState(false);
   const count = Children.count(children);
   const preferredWidth = Math.max(0, count * 204 - 4);
+  function rememberKeyboardClose(event: MouseEvent<HTMLDivElement>) {
+    const button = (event.target as Element).closest<HTMLButtonElement>("[data-panel-tab-close]");
+    const scope = event.currentTarget.getRootNode() as Document | ShadowRoot;
+    if (event.detail === 0 && button && scope.activeElement === button)
+      keyboardClose.current = button;
+  }
+
+  useLayoutEffect(() => {
+    const node = viewport.current;
+    const closed = keyboardClose.current;
+    if (!node || !closed || closed.isConnected) return;
+    keyboardClose.current = null;
+
+    const scope = node.getRootNode() as Document | ShadowRoot;
+    const document = node.ownerDocument;
+    const focused = scope.activeElement ?? document.activeElement;
+    // Closing can finish asynchronously, after the user has focused another control.
+    if (focused && focused !== document.body && (!("host" in scope) || focused !== scope.host)) return;
+
+    const next = node.querySelector<HTMLButtonElement>('button[role="tab"][aria-selected="true"]:not(:disabled)')
+      ?? node.querySelector<HTMLButtonElement>('button[role="tab"]:not(:disabled)')
+      ?? trailing.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    next?.focus();
+  });
+
   useLayoutEffect(() => {
     const strip = root.current;
     const node = viewport.current;
@@ -58,7 +99,9 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
   }, [activeId, children, hasOverflow, trailingAction]);
   return <div ref={root} className="yomni-panel-tab-strip" data-compressed={hasOverflow || undefined}>
     {hasOverflow && <Tooltip content={listLabel}><button type="button" className="yomni-panel-dock-action" aria-label={listLabel} aria-haspopup="dialog" onClick={event => onOpenList(event.currentTarget)}><ChevronDown size={15} /></button></Tooltip>}
-    <div ref={viewport} style={{ flexBasis: preferredWidth }} className="yomni-panel-tab-viewport" role="tablist" aria-label={listLabel}>{children}</div>
+    <div ref={viewport} style={{ flexBasis: preferredWidth }} className="yomni-panel-tab-viewport" role="tablist" aria-label={listLabel} onKeyDown={moveTabFocus} onClickCapture={rememberKeyboardClose}>
+      <PanelTabStripContext.Provider value>{children}</PanelTabStripContext.Provider>
+    </div>
     {trailingAction && <div ref={trailing} className="yomni-panel-tab-trailing">{trailingAction}</div>}
   </div>;
 }
@@ -86,13 +129,18 @@ export function PanelTabList({ items, activeId, searchLabel, emptyLabel, closeLa
     else if (row.bottom > area.bottom) rows.scrollTop += row.bottom - area.bottom;
   }, [activeId, query, items.length]);
   return <div className="yomni-panel-tab-list" role="dialog" aria-label={searchLabel} ref={ref} onKeyDown={event => {
+    if (isImeComposing(event.nativeEvent)) return;
     if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();
     const buttons = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>("[data-tab-choice]") ?? []);
     const current = buttons.indexOf(event.target as HTMLButtonElement);
     buttons[current < 0 ? (event.key === "ArrowDown" ? 0 : buttons.length - 1) : (current + (event.key === "ArrowDown" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
   }}>
-    <Input label={searchLabel} hideLabel placeholder={searchLabel} leftIcon={<Search size={15} />} value={query} onChange={setQuery} autoFocus onKeyDown={event => { if (event.key === "Enter" && visible[0]) onSelect(visible[0].id); }} />
+    <Input label={searchLabel} hideLabel placeholder={searchLabel} leftIcon={<Search size={15} />} value={query} onChange={setQuery} autoFocus onKeyDown={event => {
+      if (event.key !== "Enter" || isImeComposing(event.nativeEvent) || !visible[0]) return;
+      event.preventDefault();
+      onSelect(visible[0].id);
+    }} />
     <div className="yomni-panel-tab-list-rows">
       {visible.map(item => <div key={item.id} className="yomni-panel-tab-list-row" data-active={item.id === activeId || undefined}>
         <Tooltip content={item.label}><button type="button" data-tab-choice aria-current={item.id === activeId ? "true" : undefined} onClick={() => onSelect(item.id)}>{item.icon}<span>{item.label}</span></button></Tooltip>

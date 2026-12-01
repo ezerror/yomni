@@ -1,5 +1,10 @@
 import { StdioRpc } from "../transport/stdio-rpc";
 import type { ApiCliRoute } from "../api-harness";
+import { codexApiProviderConfig, codexModelTokenEnv } from "./codex-api-provider";
+import {
+  inheritedCodexAccountKeys,
+  inheritedCodexSessionKeys,
+} from "./codex-launch-environment";
 import {
   hostToolServerName,
   hostToolTokenEnv,
@@ -15,48 +20,17 @@ export class CodexRpc extends StdioRpc {
     route?: ApiCliRoute,
     hostTools?: HostToolEndpoint,
   ) {
-    const env: NodeJS.ProcessEnv = {
-      ...process.env,
-      ...(home ? { CODEX_HOME: home } : {}),
-    };
-    if (process.platform === "win32") {
-      // Registered Core belongs to the installed desktop process. A standalone
-      // app-server launched by Yomni must use its own configured Windows sandbox.
-      for (const key of Object.keys(env)) {
-        if (key.toUpperCase() === "CODEX_WINDOWS_REGISTERED_CORE") delete env[key];
-      }
-    }
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    for (const key of inheritedCodexSessionKeys(env)) delete env[key];
     if (home) {
-      delete env.OPENAI_API_KEY;
-      delete env.CODEX_API_KEY;
-      delete env.CODEX_ACCESS_TOKEN;
+      for (const key of inheritedCodexAccountKeys(env)) delete env[key];
+      env.CODEX_HOME = home;
     }
     const args = ["app-server", "--listen", "stdio://"];
     if (route) {
-      env.YOMNI_MODEL_TOKEN = route.apiKey;
-      // The compatibility gateway already owns the upstream request. Avoid nested retry loops.
-      const retries = route.compatibility || route.subscription
-        ? ",request_max_retries=0,stream_max_retries=0"
-        : "";
-      const webSearch = route.nativeTools?.webSearch === true;
-      const imageGeneration = route.nativeTools?.imageGeneration === true;
-      // Codex uses this local capability marker for provider-routed image requests.
-      const nativeSearch = webSearch ? ",supports_standalone_web_search=true" : "";
-      const imageActor = imageGeneration
-        ? ',http_headers={"x-openai-actor-authorization"="local-image-transport"}'
-        : "";
-      // The provider ID stays stable across turns while each HTTP lease gets a fresh URL.
-      args.push(
-        "-c",
-        'model_provider="yomni_api"',
-        "-c",
-        `model_providers.yomni_api={name="Yomni API",base_url=${JSON.stringify(route.baseUrl)},env_key="YOMNI_MODEL_TOKEN",wire_api="responses",requires_openai_auth=false,supports_websockets=false${retries}${nativeSearch}${imageActor}}`,
-        "-c",
-        `web_search="${webSearch ? "cached" : "disabled"}"`,
-        "-c",
-        `features.image_generation=${imageGeneration}`,
-      );
-      if (webSearch) args.push("-c", "features.standalone_web_search=true");
+      env[codexModelTokenEnv] = route.apiKey;
+      for (const [key, value] of Object.entries(codexApiProviderConfig(route)))
+        args.push("-c", `${key}=${value}`);
     }
     if (hostTools) {
       env[hostToolTokenEnv] = hostTools.token;

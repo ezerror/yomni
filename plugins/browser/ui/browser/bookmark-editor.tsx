@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Button, Dialog, Input, Menu } from "@yomni/ui";
+import { Button, Dialog, Input, Menu, isImeComposing } from "@yomni/ui";
 import { ChevronDown, Folder, Globe } from "@yomni/ui/icons";
 import type { Bookmark } from "./types";
 import type { messages } from "./messages";
@@ -267,7 +267,7 @@ export function BookmarkEditor({
                 value={newFolder}
                 onChange={setNewFolder}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") {
+                  if (event.key === "Enter" && !isImeComposing(event.nativeEvent)) {
                     event.preventDefault();
                     addFolder();
                   }

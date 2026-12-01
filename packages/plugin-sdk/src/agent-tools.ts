@@ -46,7 +46,11 @@ export class AgentToolsClient {
   requestApproval(
     call: ToolCall,
     context: ToolContext,
-    options: { readonly title?: string; readonly scopeKey?: string } = {},
+    options: {
+      readonly title?: string;
+      readonly scopeKey?: string;
+      readonly profileId?: string;
+    } = {},
   ): Promise<boolean> {
     const { signal, reportProgress: _progress, ...data } = context;
     return this.handle("approvals").call(
@@ -60,8 +64,11 @@ export class AgentToolsClient {
       },
     ) as Promise<boolean>;
   }
-  approvalMode(): Promise<AgentToolsApprovalSnapshot["mode"]> {
-    return this.handle("approvals").call("mode", {}, this.scope) as Promise<
+  approvalMode(run?: {
+    readonly runId: string;
+    readonly profileId: string;
+  }): Promise<AgentToolsApprovalSnapshot["mode"]> {
+    return this.handle("approvals").call("mode", run ?? {}, this.scope) as Promise<
       AgentToolsApprovalSnapshot["mode"]
     >;
   }

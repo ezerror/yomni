@@ -78,6 +78,48 @@
   border: 1px solid var(--border);
   z-index: 50;
 }
+.account-menu-status .account-menu {
+  width: auto;
+  height: 24px;
+}
+.account-menu-status .yomni-menu-trigger {
+  display: flex;
+  justify-content: flex-start;
+  gap: 5px;
+  width: auto;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 5px;
+  color: inherit;
+  font-size: 11px;
+}
+.account-menu-status .yomni-menu-trigger[aria-expanded="true"] {
+  background: var(--yomni-soft);
+}
+.account-menu-status .user-avatar {
+  width: 18px;
+  height: 18px;
+  flex-basis: 18px;
+}
+.account-menu-status .user-avatar svg {
+  width: 14px;
+  height: 14px;
+}
+.account-menu-status .account-menu-name {
+  max-inline-size: min(116px, 16vw);
+}
+.account-menu-status-error {
+  box-sizing: border-box;
+  width: min(240px, calc(100vw - 16px));
+  min-width: 0;
+  padding: 10px;
+  color: var(--yomni-danger);
+}
+.account-menu-status-error p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 html.account-window,
 .account-window body {
   min-width: 0;

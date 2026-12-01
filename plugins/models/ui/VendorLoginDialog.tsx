@@ -4,7 +4,7 @@ import { observeVendorLogin } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, ExternalLink, LoaderCircle } from "@yomni/ui/icons";
-import { Button, Input, Select } from "@yomni/ui/primitives";
+import { Button, Input, Select, isImeComposing } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import type {
   VendorAccountProvider,
@@ -180,7 +180,7 @@ export function VendorLoginDialog({
                 value={answer}
                 onChange={setAnswer}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") {
+                  if (event.key === "Enter" && !isImeComposing(event.nativeEvent)) {
                     event.preventDefault();
                     void submit();
                   }

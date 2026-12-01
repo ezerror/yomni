@@ -1,9 +1,14 @@
 import { expect, test, vi } from "vitest";
-import type { Conversation, ModelSelection } from "@yomni/contracts";
+import type {
+  Conversation,
+  ModelProfile,
+  ModelSelection,
+} from "@yomni/contracts";
 import {
   conversationModel,
   conversationModelLocked,
   saveConversationModel,
+  supportsConversationExecutor,
 } from "../ui/features/chat/conversation-model";
 
 test("existing conversations retain independent choices without changing new conversation defaults", () => {
@@ -85,4 +90,43 @@ test("conversation model policies allow changes while fixed role tasks retain th
       delegateExecution: {} as NonNullable<Conversation["delegateExecution"]>,
     }),
   ).toBe(true);
+});
+
+test("draft roles follow the selected engine's tool ownership", () => {
+  const profile: ModelProfile = {
+    id: "fixture",
+    name: "Fixture",
+    protocol: "openai-responses",
+    baseUrl: "",
+    defaultModel: "example",
+    models: ["example"],
+    hasApiKey: false,
+    enabled: true,
+    updatedAt: "",
+    harnesses: [
+      {
+        id: "worker",
+        name: "Worker",
+        provider: "external",
+        protocol: "openai-responses",
+      },
+      { id: "managed", name: "Managed", provider: "host" },
+    ],
+  };
+  const selection: ModelSelection = {
+    profileId: profile.id,
+    model: profile.defaultModel,
+    reasoningEffort: "default",
+  };
+  const agentProfile: ModelProfile = {
+    ...profile,
+    harnesses: [],
+    connection: { kind: "agent", adapterId: "other-cli", instanceId: "local" },
+  };
+
+  expect(supportsConversationExecutor(profile, selection)).toBe(false);
+  expect(
+    supportsConversationExecutor(profile, { ...selection, harness: "managed" }),
+  ).toBe(true);
+  expect(supportsConversationExecutor(agentProfile, selection)).toBe(false);
 });

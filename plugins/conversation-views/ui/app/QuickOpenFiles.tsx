@@ -17,14 +17,16 @@ import {
 type Match = { path: string; tabKey?: string };
 const fileSearchCommand = "yomni.file-manager.search";
 
-export function QuickOpenFiles({
+export function useQuickOpenFileSearch({
   projectId,
   sessionId,
-  onClose,
+  query,
+  enabled = true,
 }: {
   projectId: string;
   sessionId: string;
-  onClose: () => void;
+  query: string;
+  enabled?: boolean;
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
@@ -37,7 +39,6 @@ export function QuickOpenFiles({
   )?.id;
   const domainProject = resolveProjectId(projectId);
   const [root, setRoot] = useState<string>();
-  const [query, setQuery] = useState("");
   const [result, setResult] = useState<{ key: string; paths: string[] }>();
   const [failed, setFailed] = useState(false);
   const { needle, directory, exact, outside, location } = quickOpenFileQuery(
@@ -48,6 +49,7 @@ export function QuickOpenFiles({
   const normalized = needle.replace(/\\/g, "/").toLocaleLowerCase();
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     void actions
       .resolveWorkspace(projectId, sessionId)
@@ -63,7 +65,7 @@ export function QuickOpenFiles({
     return () => {
       active = false;
     };
-  }, [actions, projectId, sessionId]);
+  }, [actions, projectId, sessionId, enabled]);
 
   const matches = new Map<string, Match>();
   const filePanels = new Set(
@@ -90,7 +92,7 @@ export function QuickOpenFiles({
   }
   const openExact = Boolean(exact && matches.has(exact));
   useEffect(() => {
-    if (!root || !searchPanel || !needle || needle.length > 200 || openExact)
+    if (!enabled || !root || !searchPanel || !needle || needle.length > 200 || openExact)
       return;
     let active = true;
     setFailed(false);
@@ -126,6 +128,7 @@ export function QuickOpenFiles({
     };
   }, [
     root,
+    enabled,
     searchPanel,
     needle,
     directory,
@@ -186,6 +189,27 @@ export function QuickOpenFiles({
               : zh
                 ? "输入文件名或路径"
                 : "Type a file name or path";
+  return { items, matches, location, emptyLabel, panelId: searchPanel, root };
+}
+
+export function QuickOpenFiles({
+  projectId,
+  sessionId,
+  onClose,
+}: {
+  projectId: string;
+  sessionId: string;
+  onClose: () => void;
+}) {
+  const { i18n } = useTranslation();
+  const zh = i18n.language.startsWith("zh");
+  const panels = usePanels();
+  const [query, setQuery] = useState("");
+  const { items, matches, location, emptyLabel } = useQuickOpenFileSearch({
+    projectId,
+    sessionId,
+    query,
+  });
   return (
     <CommandMenuDialog
       open

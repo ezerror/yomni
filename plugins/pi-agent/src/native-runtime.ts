@@ -1,8 +1,4 @@
-import {
-  createServer,
-  type IncomingMessage,
-  type ServerResponse,
-} from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   mkdir,
@@ -22,15 +18,18 @@ import type {
   ToolCall,
   TokenUsage,
 } from "@yomni/contracts";
-import { serializePromptDocument, ModelLimitError } from "@yomni/contracts";
+import { serializePromptDocument } from "@yomni/contracts";
 import { RuntimeChannel } from "./channel";
 import { NativePiProcess, type RpcRecord } from "./native-process";
+import { fromNative, toNative, historyKey } from "./native-messages";
 import {
-  emptyUsage,
-  fromNative,
-  toNative,
-  historyKey,
-} from "./native-messages";
+  piModelMessages,
+  piModelTools,
+  readBridgeBody,
+  replyToBridge as reply,
+  writePiModelStream,
+  type PiModelInput,
+} from "./model-bridge";
 import type { PiPackageStore } from "./package-store";
 
 export interface NativePiOptions {
@@ -40,24 +39,6 @@ export interface NativePiOptions {
   approve(call: ToolCall, request: ModelRequest): Promise<boolean>;
   interaction(event: RpcRecord, request: ModelRequest): Promise<unknown>;
 }
-async function body(request: IncomingMessage): Promise<any> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > 16 * 1024 * 1024)
-      throw new Error("Pi input is too large. Reduce the input and retry.");
-    chunks.push(chunk);
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-}
-function reply(response: ServerResponse, value: unknown, status = 200) {
-  if (!response.destroyed && !response.writableEnded)
-    response
-      .writeHead(status, { "content-type": "application/json" })
-      .end(JSON.stringify(value));
-}
-
 /** Full Pi Coding Agent owns sessions, resource loading, scheduling, compaction and retries. */
 export class NativePiRuntime implements AgentRuntime {
   constructor(
@@ -202,7 +183,7 @@ export class NativePiRuntime implements AgentRuntime {
           }
         : converted;
     };
-    const model = async (input: any, response: ServerResponse) => {
+    const model = async (input: PiModelInput, response: ServerResponse) => {
       await pause();
       const compacting = input.purpose === "compaction";
       if (!compacting) {
@@ -216,24 +197,7 @@ export class NativePiRuntime implements AgentRuntime {
       const callAbort = new AbortController();
       response.once("close", () => callAbort.abort());
       const callSignal = AbortSignal.any([signal, callAbort.signal]);
-      const source = Array.isArray(input.messages) ? input.messages : [];
-      const messages: ChatMessage[] = [
-        ...(input.systemPrompt
-          ? [
-              {
-                id: randomUUID(),
-                role: "system" as const,
-                content: String(input.systemPrompt),
-                createdAt: new Date().toISOString(),
-              },
-            ]
-          : []),
-        ...source
-          .filter((item: any) =>
-            ["user", "assistant", "toolResult"].includes(item.role),
-          )
-          .map(retain),
-      ];
+      const messages = piModelMessages(input, retain);
       if (!compacting && deps.collectContext) {
         const snippets = await deps.collectContext({
           ...scope,
@@ -253,62 +217,24 @@ export class NativePiRuntime implements AgentRuntime {
             createdAt: new Date().toISOString(),
           });
       }
-      const toolDefinitions = (
-        Array.isArray(input.tools) ? input.tools : []
-      ).map((tool: any) => ({
-        id: tool.name,
-        title: tool.name,
-        description: tool.description ?? "",
-        inputSchema: tool.parameters ?? {},
-        requiredPermissions: [],
-      }));
-      const partial: any = {
-        role: "assistant",
-        content: [],
-        api: "yomni",
-        provider: "yomni",
-        model: "selected",
-        usage: emptyUsage(),
-        stopReason: "pending",
-        timestamp: Date.now(),
-        yomniId: randomUUID(),
-      };
-      const open = new Map<string, number>();
-      let completed = false;
-      let actualUsage: TokenUsage | undefined;
-      response.writeHead(200, { "content-type": "application/x-ndjson" });
-      const emit = (event: unknown) => {
-        if (!response.destroyed) response.write(JSON.stringify(event) + "\n");
-      };
-      const block = (kind: "text" | "thinking"): number => {
-        let index = open.get(kind);
-        if (index === undefined) {
-          index = Number(partial.content.length);
-          open.set(kind, index);
-          partial.content.push(
-            kind === "text"
-              ? { type: kind, text: "" }
-              : { type: kind, thinking: "" },
-          );
-          emit({ type: `${kind}_start`, contentIndex: index, partial });
-        }
-        return index!;
-      };
-      try {
-        if (!compacting)
-          await send({
-            type: "context-usage",
-            phase: "start",
-            inputTokens: Math.ceil(JSON.stringify(messages).length / 3),
-            inputBudget: deps.context?.inputBudget ?? 48000,
-          });
-        emit({ type: "start", partial });
-        for await (const event of deps.model.stream({
+      const tools = piModelTools(input);
+      if (!compacting)
+        await send({
+          type: "context-usage",
+          phase: "start",
+          inputTokens: Math.ceil(JSON.stringify(messages).length / 3),
+          inputBudget: deps.context?.inputBudget ?? 48000,
+        });
+      await writePiModelStream(
+        response,
+        deps.model,
+        {
           ...request,
           signal: callSignal,
           messages,
-          tools: toolDefinitions,
+          tools,
           ...(compacting &&
+          input.maxOutputTokens !== undefined &&
           Number.isSafeInteger(input.maxOutputTokens) &&
           input.maxOutputTokens > 0
             ? {
@@ -318,124 +244,47 @@ export class NativePiRuntime implements AgentRuntime {
                 ),
               }
             : {}),
-        })) {
-          callSignal.throwIfAborted();
-          if (event.type === "text-delta" || event.type === "thinking-delta") {
-            const kind = event.type === "text-delta" ? "text" : "thinking";
-            const index = block(kind);
-            partial.content[index][kind] += event.text;
-            emit({
-              type: `${kind}_delta`,
-              contentIndex: index,
-              delta: event.text,
-              partial,
-            });
-            if (!compacting) await send(event);
-          } else if (event.type === "tool-call") {
-            const index = partial.content.length;
-            const visible = toolDefinitions.some(
-              (tool: any) => tool.id === event.name,
-            );
+        },
+        {
+          projectTool(event) {
+            const visible = tools.some((tool) => tool.id === event.name);
             const canRoute =
-              toolDefinitions.some(
-                (tool: any) => tool.id === "yomni_tool_call",
-              ) &&
+              tools.some((tool) => tool.id === "yomni_tool_call") &&
               deps.executor
                 ?.catalog?.(request)
-                .some((tool) => tool.id === event.name);
-            // Model transports restore real names. Keep those in host history, while Pi
-            // executes a non-resident host tool through the registered routing tool.
-            partial.yomniCalls ??= [];
-            partial.yomniCalls.push({
-              id: event.id,
-              name: event.name,
-              input: event.input,
-            });
-            const tool = {
-              type: "toolCall",
-              id: event.id,
-              name: !visible && canRoute ? "yomni_tool_call" : event.name,
-              arguments:
-                !visible && canRoute
-                  ? { tool: event.name, input: event.input }
-                  : event.input,
-            };
-            partial.content.push(tool);
-            emit({ type: "toolcall_start", contentIndex: index, partial });
-            emit({
-              type: "toolcall_end",
-              contentIndex: index,
-              toolCall: tool,
-              partial,
-            });
-          } else if (event.type === "model-blocks")
-            partial.yomniBlocks = event.blocks;
-          else if (event.type === "message-phase") {
-            partial.yomniPhase = event.phase;
-            if (!compacting) await send(event);
-          } else if (event.type === "tool-input-delta") {
-            if (!compacting) await send(event);
-          } else if (event.type === "completed") {
-            completed = true;
-            actualUsage = event.usage;
-            if (event.reasoning) partial.yomniReasoning = event.reasoning;
-          }
-        }
-        if (!completed)
-          throw new Error(
-            "The model response was interrupted. Retry to continue.",
-          );
-        consume(actualUsage);
-        partial.yomniUsageKnown = !!actualUsage;
-        // Native compaction needs a conservative estimate when the provider omits usage.
-        const cacheRead = actualUsage?.cacheReadTokens ?? 0,
-          cacheWrite = actualUsage?.cacheWriteTokens ?? 0;
-        partial.usage = {
-          ...emptyUsage(),
-          input: actualUsage
-            ? Math.max(0, actualUsage.inputTokens - cacheRead - cacheWrite)
-            : Math.ceil(JSON.stringify(messages).length / 3),
-          output:
-            actualUsage?.outputTokens ??
-            Math.ceil(JSON.stringify(partial.content).length / 3),
-          cacheRead,
-          cacheWrite,
-        };
-        partial.usage.totalTokens =
-          partial.usage.input + partial.usage.output + cacheRead + cacheWrite;
-        if (!actualUsage) consumed += partial.usage.totalTokens;
-        for (const [kind, index] of open)
-          emit({
-            type: `${kind}_end`,
-            contentIndex: index,
-            content: partial.content[index][kind],
-            partial,
-          });
-        partial.stopReason = partial.content.some(
-          (item: any) => item.type === "toolCall",
-        )
-          ? "toolUse"
-          : "stop";
-        if (!compacting && partial.stopReason === "toolUse") {
-          const assistant = fromNative(partial);
-          prepared.add(assistant.id);
-          history.push(assistant);
-          // Do not release Pi to native tool preflight until Runs has persisted this intent.
-          await send({ type: "tool-round-prepared", assistant });
-        }
-        emit({ type: "done", reason: partial.stopReason, message: partial });
-      } catch (error) {
-        partial.stopReason = callSignal.aborted ? "aborted" : "error";
-        partial.errorMessage =
-          error instanceof ModelLimitError && error.kind === "context"
-            ? "context_length_exceeded: " + error.message
-            : error instanceof Error
-              ? error.message
-              : "The model request failed. Retry to continue.";
-        emit({ type: "error", reason: partial.stopReason, error: partial });
-      } finally {
-        response.end();
-      }
+                ?.some((tool) => tool.id === event.name);
+            return !visible && canRoute
+              ? {
+                  name: "yomni_tool_call",
+                  input: { tool: event.name, input: event.input },
+                }
+              : event;
+          },
+          async onEvent(event) {
+            if (
+              !compacting &&
+              [
+                "text-delta",
+                "thinking-delta",
+                "message-phase",
+                "tool-input-delta",
+              ].includes(event.type)
+            )
+              await send(event);
+          },
+          onUsage(actualUsage, totalTokens) {
+            consume(actualUsage);
+            if (!actualUsage) consumed += totalTokens;
+          },
+          async onToolRound(assistant) {
+            if (compacting) return;
+            prepared.add(assistant.id);
+            history.push(assistant);
+            // Persist the intent before Pi continues to its native tool preflight.
+            await send({ type: "tool-round-prepared", assistant });
+          },
+        },
+      );
     };
     const server = createServer((incoming, response) => {
       void (async () => {
@@ -444,7 +293,11 @@ export class NativePiRuntime implements AgentRuntime {
           incoming.headers.authorization !== `Bearer ${token}`
         )
           return reply(response, { error: "Unavailable" }, 401);
-        const input = await body(incoming);
+        const input = (await readBridgeBody(incoming)) as PiModelInput & {
+          id?: string;
+          name?: string;
+          input?: unknown;
+        };
         await pause();
         if (incoming.url === "/model") return model(input, response);
         if (incoming.url === "/tool") {

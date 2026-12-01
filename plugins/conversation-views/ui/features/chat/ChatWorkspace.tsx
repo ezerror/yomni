@@ -11,7 +11,10 @@ import { conversationWorkspace } from "../../app/conversation-workspace";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "../../app/project-scope";
 import { recordWorkbenchTiming } from "../../app/timing";
-import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
+import {
+  launchedAgentApprovalMode,
+  type ConversationWorkflowSnapshot as Conversation,
+} from "@yomni/contracts/conversation-workflow";
 import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
@@ -23,6 +26,7 @@ import {
   conversationModel,
   conversationModelLocked,
   saveConversationModel,
+  supportsConversationExecutor,
 } from "./conversation-model";
 import {
   ComposerEnvironment,
@@ -104,6 +108,7 @@ import {
   ToolTimeline,
 } from "./deferred-chat-content";
 import { MessageBookmarkList } from "./MessageBookmarkList";
+import { SideConversationMenu, SideChatSelection, useSideChatLauncher } from "./SideConversationActions";
 import {
   Folder,
   MessagesSquare,
@@ -119,7 +124,9 @@ import {
 } from "@yomni/ui/icons";
 import { GoalElapsed } from "./GoalElapsed";
 import { usePanels } from "@yomni/ui-runtime";
-import { PanelLayoutControls } from "@yomni/ui-runtime";
+import { MainPanelContent, PanelLayoutControls } from "@yomni/ui-runtime";
+import { PanelDockAction } from "@yomni/ui/panel-dock";
+import { PanelRightClose } from "@yomni/ui/icons";
 import { PluginOverlaySlot } from "@yomni/ui-runtime";
 import { PluginHeaderSlot } from "@yomni/ui-runtime";
 import { usePluginUi, useUiSlotDirectory, useMountedUiSlot } from "@yomni/ui-runtime";
@@ -140,6 +147,7 @@ import {
 } from "@yomni/plugin-sdk/composer-ui";
 
 interface Props {
+  readonly sidePanel?: { readonly active: boolean };
   readonly presentation?:
     | NativeConversationPresentation<React.ReactNode>
     | undefined;
@@ -170,6 +178,10 @@ interface Props {
   ) => Promise<import("@yomni/contracts").SessionId | undefined>;
   readonly onRefresh: () => Promise<void>;
   readonly onNewConversation: () => void;
+  readonly renderConversationTabs?: (
+    submissionPending: boolean,
+    selection: ModelSelection,
+  ) => React.ReactNode;
   readonly projectId: string;
   readonly onPrepareEnvironmentSession?:
     | (() => Promise<string | undefined>)
@@ -211,6 +223,7 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  sidePanel,
   accountKey = "",
   composerEdge,
   presentation = {},
@@ -224,6 +237,7 @@ export function ChatWorkspace({
   onBranch,
   onRefresh,
   onNewConversation,
+  renderConversationTabs,
   projectId,
   onPrepareEnvironmentSession,
   projectSelector,
@@ -270,6 +284,8 @@ export function ChatWorkspace({
     );
   }, [conversation?.id]);
   const panels = usePanels();
+  const activeMainPanel =
+    !sidePanel && renderConversationTabs ? panels.activeMainPanel : "";
   const { tools, revisions, open: openPluginUi } = usePluginUi();
   const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
   const headerItems = useUiSlotDirectory("yomni.app-conversations.header");
@@ -338,6 +354,10 @@ export function ChatWorkspace({
     (conversation ? sessionModel : workbenchModel) ??
     presentation.defaultSelection ??
     selectedModel;
+  const sideParent = !sidePanel && !conversationPending && conversation?.recordRevision !== undefined && !conversation.archived && !conversation.sideConversation
+    ? conversation
+    : null;
+  const sideChat = useSideChatLauncher(sideParent, nextModel);
   useLayoutEffect(() => {
     if (!executionDraftKey || readComposerDraft(executionDraftKey).execution)
       return;
@@ -546,6 +566,9 @@ export function ChatWorkspace({
   const selectedProfile = profiles.find(
     (profile) => profile.id === selection.profileId,
   );
+  const launchApprovalMode = activeComposerDraft
+    ? undefined
+    : launchedAgentApprovalMode(conversation?.launchApproval, selectedProfile);
   const statusProfileId = selection.profileId;
   const statusRemoteWorkspace = (visibleWorkspace?.path ?? conversation?.workspaceBinding?.path)?.startsWith("ssh://");
   useLayoutEffect(() => {
@@ -637,7 +660,7 @@ export function ChatWorkspace({
     );
   const [taskTranscript, setTaskTranscript] = useState(false);
   useEffect(() => setTaskTranscript(false), [conversation?.id]);
-  const stageDescriptor = stageItems.find((item) => item.stage);
+  const stageDescriptor = sidePanel ? undefined : stageItems.find((item) => item.stage);
   const [stageMode, setStageMode] = useState(
     () => localStorage.getItem("yomni.conversation-stage") === "on",
   );
@@ -756,6 +779,7 @@ export function ChatWorkspace({
     activeComposerDraft ? undefined : conversation?.id,
     nodeDraftScope,
     draftGeneration,
+    conversation?.sideConversation?.persistence === "temporary",
   );
   const followupDraftState = useRef({
     input,
@@ -1169,7 +1193,7 @@ export function ChatWorkspace({
   retractionContext.current = { projectId, draftScope, draftGeneration, sessionId: conversation?.id };
   const scheduleDraft = useRef({ input, attachments, references, skill });
   scheduleDraft.current = { input, attachments, references, skill };
-  const canScheduleMessage = !workbenchView && !activeComposerDraft &&
+  const canScheduleMessage = !workbenchView && !activeComposerDraft && !sidePanel &&
     !conversationPending && !conversation?.scheduledSource && !conversation?.delegateExecution &&
     !conversation?.delegationSource && conversation?.sideConversation?.persistence !== "temporary";
   const scheduleMessage = useStableEvent(async (request: { id: string; at: string }) => {
@@ -1296,16 +1320,17 @@ export function ChatWorkspace({
     localStorage.setItem("yomni.conversation-stage", next ? "on" : "off");
   };
   const visibleMessages = useMemo(() => {
-    const saved = conversation?.messages ?? [];
-    const ids = new Set(saved.map((m) => m.id));
+    const history = conversation?.messages ?? [];
+    const saved = history.slice(conversation?.sideConversation?.inheritedMessageCount ?? 0);
+    const ids = new Set(history.map((m) => m.id));
     return [
       ...saved,
       ...(stream.savedMessages ?? []).filter((m) => !ids.has(m.id)),
     ];
-  }, [conversation?.messages, stream.savedMessages]);
+  }, [conversation?.messages, conversation?.sideConversation?.inheritedMessageCount, stream.savedMessages]);
   const inputHistory = useMemo(
     () =>
-      (activeComposerDraft ? [] : (conversation?.messages ?? []))
+      (activeComposerDraft ? [] : (conversation?.messages ?? []).slice(conversation?.sideConversation?.inheritedMessageCount ?? 0))
         .filter(
           (message) =>
             message.role === "user" &&
@@ -1314,7 +1339,7 @@ export function ChatWorkspace({
         )
         .map((message) => displayMessageContent(message))
         .reverse(),
-    [activeComposerDraft, conversation?.messages],
+    [activeComposerDraft, conversation?.messages, conversation?.sideConversation?.inheritedMessageCount],
   );
   const optimisticMessages = useMemo(() => {
     if (
@@ -1687,6 +1712,21 @@ export function ChatWorkspace({
   ): Promise<void> {
     if (conversationPending) {
       if (throwOnFailure) throw new Error(t("conversation.refreshFailed"));
+      return;
+    }
+    const sideCommand = override === undefined && sideParent
+      ? /^\/side(?:\s+([\s\S]*))?$/i.exec(input.trim())
+      : null;
+    if (sideCommand) {
+      const question = sideCommand[1]?.trim() ?? "";
+      try {
+        if (await sideChat.open({ question, attachmentIds: question ? attachments.map((file) => file.id) : [] })) {
+          setInput("");
+          if (question) setAttachments([]);
+        }
+      } catch {
+        setError(t("sideChat.openFailed"));
+      }
       return;
     }
     const timingTraceId = crypto.randomUUID();
@@ -2138,7 +2178,7 @@ export function ChatWorkspace({
   );
   const deletion = useMemo(
     () =>
-      conversation && !conversation.delegationSource && !taskSource
+      conversation && !sidePanel && !conversation.delegationSource && !taskSource
         ? {
             sessionId: conversation.id,
             projectId,
@@ -2149,6 +2189,7 @@ export function ChatWorkspace({
     [
       conversation?.id,
       conversation?.delegationSource,
+      sidePanel,
       taskSource,
       projectId,
       onRefresh,
@@ -2246,8 +2287,10 @@ export function ChatWorkspace({
     !presentation.executor &&
     !workbenchView &&
     !activeComposerDraft &&
-    !conversation?.executionBinding;
+    !conversation?.executionBinding &&
+    supportsConversationExecutor(selectedProfile, selection);
   const centered =
+    !sidePanel &&
     !activeConversationView &&
     showWelcome &&
     !stageActive &&
@@ -2471,7 +2514,9 @@ export function ChatWorkspace({
             setMaterialImporting(false);
           });
       }}
-      className={`workspace${presentation.className ? ` ${presentation.className}` : ""}${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${canvasOnly ? " canvas-only-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen && !canvasOnly ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
+      data-side-conversation={sidePanel ? conversation?.id : undefined}
+      data-main-panel-active={!!activeMainPanel || undefined}
+      className={`workspace${sidePanel ? " side-conversation-workspace" : ""}${presentation.className ? ` ${presentation.className}` : ""}${activeConversationView ? " native-conversation-view" : ""}${workbenchView ? " native-workbench" : ""}${canvasOnly ? " canvas-only-workbench" : ""}${workbenchView?.conversationView?.nativeComposer ? " native-composer-workbench" : ""}${workbenchView && detailOpen && !canvasOnly ? " native-detail-open" : ""}${nativeEmpty ? " native-conversation-empty" : ""}${centered ? " new-conversation" : ""}${immersive ? " immersive-stage" : ""}${stageModal && immersive ? " stage-modal-open" : ""}`}
       style={
         {
           "--native-detail-width": `${detailLayout.width}px`,
@@ -2491,8 +2536,9 @@ export function ChatWorkspace({
     >
       <PluginOverlaySlot />
       {centered && <ConversationBackgroundMenu />}
-      <ChatTopbar
-        className="topbar"
+      {!sidePanel && <ChatTopbar
+        className={renderConversationTabs ? "topbar conversation-tab-topbar" : "topbar"}
+        titleContent={renderConversationTabs?.(pending, selection)}
         titleIcon={
           presentation.icon && !workbenchView ? (
             presentation.icon
@@ -2514,7 +2560,7 @@ export function ChatWorkspace({
               conversation?.title ??
               t("conversation.new"))
         }
-        titleAccessory={
+        titleAccessory={activeMainPanel ? null :
           <>
             {sourceBadge}
             {conversation?.delegationSource && (
@@ -2547,9 +2593,22 @@ export function ChatWorkspace({
             )}
           </>
         }
-        actions={
+        actions={activeMainPanel ? (
+          <>
+            <Tooltip content={t("conversation.tabs.returnPanel")}>
+              <PanelDockAction
+                aria-label={t("conversation.tabs.returnPanel")}
+                onClick={() => panels.returnMainPanel(activeMainPanel)}
+              >
+                <PanelRightClose size={16} />
+              </PanelDockAction>
+            </Tooltip>
+            {!panels.layout.visible.right && <PanelLayoutControls />}
+          </>
+        ) :
           <>
             {!workbenchView && presentation.headerActions}
+            {sideParent && <SideConversationMenu key={sideParent.id} parent={sideParent} launcher={sideChat} />}
             {conversationViewSwitch}
             {canFind && (
               <CapsuleButton
@@ -2742,7 +2801,8 @@ export function ChatWorkspace({
             {!panels.layout.visible.right && <PanelLayoutControls />}
           </>
         }
-      />
+      />}
+      {activeMainPanel && <MainPanelContent labelledBy={`main-tool-tab-${activeMainPanel}`} />}
       {findOpen && (
         <ConversationFindBar
           messages={visibleMessages}
@@ -2951,7 +3011,7 @@ export function ChatWorkspace({
                       }}
                     />
                   )}
-                {!centered && showWelcome && (
+                {!sidePanel && !centered && showWelcome && (
                   <ConversationWelcome
                     className="empty-state"
                     icon={presentation.welcomeIcon}
@@ -2968,12 +3028,7 @@ export function ChatWorkspace({
                     projectId={projectId}
                     sessionId={conversation?.id}
                     draftGeneration={draftGeneration}
-                    executorEnabled={
-                      !presentation.executor &&
-                      !workbenchView &&
-                      !activeComposerDraft &&
-                      !conversation?.executionBinding
-                    }
+                    executorEnabled={executorEnabled}
                     projectSelector={projectSelector}
                     actions={presentation.welcomeActions}
                     contributionsEnabled={
@@ -2982,6 +3037,13 @@ export function ChatWorkspace({
                     disabled={conversationPending || pending || running}
                   />
                 )}
+                {sidePanel && showWelcome && (
+                  <div className="side-conversation-empty">{t("sideChat.empty")}</div>
+                )}
+                {conversation?.sideConversation?.selectedText && (
+                  <blockquote className="side-conversation-selection">{conversation.sideConversation.selectedText}</blockquote>
+                )}
+                {sideParent && <SideChatSelection viewport={messagesRef} open={sideChat.open} />}
                 <MessageFollowUp.Provider
                   value={
                     workbenchView ||
@@ -3012,7 +3074,7 @@ export function ChatWorkspace({
                     deletion={deletion}
                     bookmarks={bookmarks}
                     onQuote={
-                      conversation?.delegationSource ||
+                      sidePanel || conversation?.delegationSource ||
                       taskSource ||
                       (workbenchView && (running || workbenchBusy))
                         ? undefined
@@ -3623,10 +3685,10 @@ export function ChatWorkspace({
                   : undefined
               }
               accountKey={accountKey}
-              showPluginSurfaces={!activeComposerDraft}
+              showPluginSurfaces={!sidePanel && !activeComposerDraft}
               showMetrics={presentation.showMetrics ?? true}
               autoFocus={
-                !conversation ||
+                sidePanel ? sidePanel.active : !conversation ||
                 (sourceTarget?.sessionId !== conversation.id &&
                   attentionTarget?.sessionId !== conversation.id)
               }
@@ -3675,6 +3737,7 @@ export function ChatWorkspace({
               }
               onInput={setInput}
               selection={selection}
+              launchApprovalMode={launchApprovalMode}
               onSelection={changeSelection}
               selectionLocked={
                 !activeComposerDraft && (conversationPending || conversationModelLocked(conversation))
@@ -3694,6 +3757,7 @@ export function ChatWorkspace({
               onSettings={onOpenSettings}
               onSend={() => void send()}
               {...(canScheduleMessage ? { onScheduleMessage: scheduleMessage } : {})}
+              {...(sideParent ? { onSideChat: (question: string, attachmentIds: readonly string[]) => sideChat.open({ question, attachmentIds }) } : {})}
               onCommandMessage={async (id) => {
                 if (id !== conversation?.id)
                   await onOpenConversation(
@@ -3703,7 +3767,7 @@ export function ChatWorkspace({
               }}
               executionMode={executionMode}
               onExecutionMode={setExecutionMode}
-              advancedModeAvailable={advancedModeAvailable}
+              advancedModeAvailable={!sidePanel && advancedModeAvailable}
               onSteer={() => void send(undefined, "steer")}
               onEscape={() => {
                 const current = sentDraft.current;

@@ -24,12 +24,16 @@ export function DockTreeView({
         id={node.id}
         region={region}
         expanded={expandedPane === node.id}
-        onExpand={() =>
+        onExpand={() => {
+          if (region === "right" && panels.rightNarrowExpanded) {
+            panels.toggleRegion("right");
+            return;
+          }
           panels.geometry({
             expandedPane: expandedPane === node.id ? null : node.id,
             expandedRegion: null,
-          })
-        }
+          });
+        }}
         compactHeader={region === "bottom" || !topRow}
       />
     );

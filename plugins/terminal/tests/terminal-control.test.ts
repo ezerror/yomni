@@ -1,5 +1,5 @@
 import { processHost } from "./helpers/process-host.mjs";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 const spawned: FakePty[] = [];
 class FakePty {
@@ -153,3 +153,62 @@ it("rejects cross-conversation access and ambiguous send input", async () => {
   ).rejects.toThrow("exactly one");
   controller.abort();
 });
+
+it.each(["exit", "close", "revoke", "startup failure"] as const)(
+  "releases a managed model lease exactly once on %s",
+  async (outcome) => {
+    const scope = new AbortController();
+    const lease = new AbortController();
+    const pty = new FakePty();
+    const control = new TerminalControl({
+      ...processHost(
+        () => scope.signal,
+        () => {
+          if (outcome === "startup failure") throw new Error("PTY startup failed");
+          return pty;
+        },
+      ),
+      pluginId: "yomni.terminal",
+      signal: scope.signal,
+      panels: { open: async () => {}, close: async () => {} },
+    } as never);
+    const context = {
+      sessionId: "managed",
+      runId: "run",
+      projectId: "project",
+      workspacePath: process.cwd(),
+      signal: scope.signal,
+    };
+    const release = vi.fn(async () => lease.abort());
+    const opening = control.open({}, context, false, undefined, {
+      name: "Managed agent",
+      executable: process.execPath,
+      args: [],
+      signal: lease.signal,
+      release,
+    });
+    if (outcome === "startup failure") {
+      await expect(opening).rejects.toThrow("PTY startup failed");
+    } else {
+      const tab = await opening;
+      expect(release).not.toHaveBeenCalled();
+      if (outcome === "exit") {
+        pty.exit?.({ exitCode: 2 });
+        expect(control.list(context).terminals).toMatchObject([
+          { tabId: tab.tabId, alive: false, exitCode: 2 },
+        ]);
+        await control.close({ tabId: tab.tabId }, context);
+      } else if (outcome === "close") {
+        await control.close({ tabId: tab.tabId }, context);
+      } else {
+        const kill = vi.spyOn(pty, "kill");
+        lease.abort();
+        expect(kill).toHaveBeenCalledOnce();
+        expect(control.list(context).terminals).toHaveLength(0);
+      }
+    }
+    scope.abort();
+    await Promise.resolve();
+    expect(release).toHaveBeenCalledOnce();
+  },
+);

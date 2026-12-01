@@ -1,7 +1,7 @@
 import { BrowserImportDialog } from "./browser-import-dialog";
 import { browserData } from "./data-command";
 import { useEffect, useState } from "react";
-import { Button, DialogNotice, Input, UiProvider } from "@yomni/ui";
+import { Button, DialogNotice, Input, UiProvider, isImeComposing } from "@yomni/ui";
 import {
   Form,
   FormItem,
@@ -191,7 +191,7 @@ export function BrowserSettings() {
                     s.setValues((current) => ({ ...current, startPage: value }))
                   }
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") event.currentTarget.blur();
+                    if (event.key === "Enter" && !isImeComposing(event.nativeEvent)) event.currentTarget.blur();
                   }}
                 />
               </FormItem>

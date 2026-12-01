@@ -5,6 +5,9 @@
     "yomni.agent-tools.execute",
     "yomni.fs.read",
     "yomni.fs.write",
+    "yomni.models.generate",
+    "yomni.models.read",
+    "yomni.models.use",
     "yomni.process.spawn",
     "yomni.storage.read",
     "yomni.storage.write",
@@ -27,6 +30,11 @@
     "yomni.pi-agent.harness": {
       "contract": "yomni.agent.harness",
       "apiVersion": 1
+    },
+    "yomni.pi-agent.terminal-launch": {
+      "contract": "yomni.models.managed-terminal-provider",
+      "apiVersion": 1,
+      "transport": "reference"
     }
   },
   "declarations": {
@@ -74,6 +82,33 @@
             "zh-CN": {
               "title": "读取 Pi 引擎",
               "description": "读取 Pi 引擎信息。"
+            }
+          },
+          "group": {
+            "id": "yomni.pi-agent",
+            "title": "Pi Harness",
+            "locales": {
+              "zh-CN": {
+                "title": "Pi 引擎"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.pi-agent.terminal.prepare",
+          "title": "Open Pi in a terminal",
+          "description": "Start Pi with the selected model connection in an interactive terminal.",
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.managed-terminal-provider",
+            "operation": "prepare"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "在终端中打开 Pi",
+              "description": "使用所选模型连接，在交互式终端中启动 Pi。"
             }
           },
           "group": {
@@ -198,6 +233,26 @@
     "approvals": {
       "contract": "yomni.agent-tools.approvals",
       "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelProfiles": {
+      "contract": "yomni.models.profiles",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true
+    },
+    "modelSelection": {
+      "contract": "yomni.models.selection",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true
+    },
+    "modelInference": {
+      "contract": "yomni.models.inference",
+      "apiVersion": 1,
+      "transport": "clone",
       "autoBind": true,
       "optional": true,
       "bindingMode": "dynamic"

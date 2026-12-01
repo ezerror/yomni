@@ -1,6 +1,7 @@
 "use client";
-export * from "./panel-tab-strip.js";
-import { forwardRef, useLayoutEffect, useRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
+export { PanelTabStrip, PanelTabList, type PanelTabListItem } from "./panel-tab-strip.js";
+import { forwardRef, useContext, useLayoutEffect, useRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
+import { PanelTabStripContext } from "./panel-tab-strip.js";
 import { Tooltip } from "./tooltip.js";
 import { X } from "./icons.js";
 import { cx } from "./provider.js";
@@ -41,7 +42,8 @@ export function PanelDockHeader({ className, ...props }: HTMLAttributes<HTMLDivE
 export function PanelDockToolbar({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div {...props} className={cx("yomni-panel-dock-toolbar", className)} />;
 }
-export function PanelDockTab({ active, icon, children, title, closeLabel = "Close tab", onSelect, onClose, className }: {
+export function PanelDockTab({ id, active, icon, children, title, closeLabel = "Close tab", onSelect, onClose, className }: {
+  id?: string;
   active?: boolean;
   icon?: ReactNode;
   children: ReactNode;
@@ -51,9 +53,11 @@ export function PanelDockTab({ active, icon, children, title, closeLabel = "Clos
   onClose?: () => void;
   className?: string;
 }) {
+  const grouped = useContext(PanelTabStripContext);
+  const tabIndex = grouped && active === false ? -1 : undefined;
   return <div className={cx("yomni-panel-dock-tab", active && "is-active", className)}>
-    <Tooltip content={title}><button type="button" role="tab" aria-selected={active} onClick={onSelect}>{icon}<span>{children}</span></button></Tooltip>
-    {onClose && <button type="button" className="yomni-panel-dock-tab-close" aria-label={closeLabel} onClick={onClose}><X size={13} /></button>}
+    <Tooltip content={title}><button id={id} type="button" role="tab" aria-selected={active} tabIndex={tabIndex} onClick={onSelect}>{icon}<span>{children}</span></button></Tooltip>
+    {onClose && <button type="button" data-panel-tab-close="" className="yomni-panel-dock-tab-close" aria-label={closeLabel} tabIndex={tabIndex} onClick={onClose}><X size={13} /></button>}
   </div>;
 }
 export function PanelDockContent({ active = true, className, ...props }: HTMLAttributes<HTMLDivElement> & { active?: boolean }) {

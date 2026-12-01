@@ -1,8 +1,13 @@
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
 import { NativeConversationList } from "../features/conversations/NativeConversationList";
+import { supportsConversationExecutor } from "../features/chat/conversation-model";
 import { useProjectScopeRestore } from "./use-project-scope-restore";
 import { useApplicationContributions } from "@yomni/ui-runtime";
 import { useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
+import {
+  ConversationTabs,
+  type ConversationTab,
+} from "../features/chat/ConversationTabs";
 import type { NotificationNavigation } from "@yomni/contracts/notifications-entry";
 import { Blocks, Gauge, Plug } from "@yomni/ui/icons";
 import type {
@@ -17,6 +22,8 @@ import { useMountedUiSlot, useUiSlotDirectory } from "@yomni/ui-runtime";
 import type { PluginUiActions } from "@yomni/ui-runtime";
 import { runApi } from "./run-api";
 import { ChildConversationPanel } from "../features/chat/ChildConversationPanel";
+import { SideConversationPanel, useSideConversationClose } from "../features/chat/SideConversationPanel";
+import { sideConversationPanelId } from "../features/chat/SideConversationActions";
 import { ApplicationContribution } from "@yomni/ui-runtime";
 import {
   ApplicationPlatformProvider,
@@ -73,9 +80,9 @@ import {
   type RunStreamStore,
 } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
-import { lazy, Suspense, useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
-import { PanelProvider } from "@yomni/ui-runtime";
+import { PanelProvider, usePanels } from "@yomni/ui-runtime";
 import { useStableEvent } from "../features/chat/useStableEvent";
 import {
   SIDEBAR_COLLAPSE_WIDTH,
@@ -236,6 +243,20 @@ interface ApplicationNavigation {
   readonly resolving?: boolean | undefined;
 }
 
+function newConversationTab(projectId: string): ConversationTab {
+  return { id: `new:${projectId}`, projectId };
+}
+
+function ConversationReadTracking({
+  sessionId,
+}: {
+  sessionId: string | undefined;
+}) {
+  const { activeMainPanel } = usePanels();
+  useConversationReadTracking(activeMainPanel ? undefined : sessionId);
+  return null;
+}
+
 export function ApplicationWorkspace({
   renderLayout,
   modes,
@@ -245,6 +266,7 @@ export function ApplicationWorkspace({
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
   const [projectsReady, setProjectsReady] = useState(false);
+  const independentProjectId = useRef("independent");
   const [projectState, setProjectState] = useState<ProjectUiState>({
     snapshot: { activeId: "independent", items: [] },
     busy: false,
@@ -256,6 +278,9 @@ export function ApplicationWorkspace({
       busy: boolean;
       error: string;
     }) => {
+      // Keep the original local draft namespace when a profile starts without a project.
+      if (!projectsReady && value.snapshot?.activeId === "")
+        independentProjectId.current = "";
       setProjectsReady(value.snapshot !== null);
       if (value.snapshot)
         setProjectState({ ...value, snapshot: value.snapshot });
@@ -280,7 +305,9 @@ export function ApplicationWorkspace({
       ...projectState.snapshot,
       activeId:
         modeProject ??
-        (independentWorkspace ? "independent" : projectState.snapshot.activeId),
+        (independentWorkspace
+          ? independentProjectId.current
+          : projectState.snapshot.activeId),
     },
   };
   const account = accountKey;
@@ -672,6 +699,7 @@ export function ApplicationWorkspace({
           void changeMode(id);
         }}
         projectId={projects.snapshot.activeId}
+        independentProjectId={independentProjectId.current}
         projectBusy={!projectsReady || projects.busy}
         routingBusy={routingBusy || !!routingFailure}
         onCancelNavigation={() => {
@@ -771,6 +799,7 @@ function ProjectApp({
   onScopeChange,
   onOpenConversation,
   projectId,
+  independentProjectId,
   projectBusy,
   picker,
   projectSelector,
@@ -804,6 +833,7 @@ function ProjectApp({
   onCancelNavigation: () => void;
   onNavigationApplied: (id: number, success: boolean) => void;
   projectId: string;
+  independentProjectId: string;
   projectBusy: boolean;
   picker: (
     renderConversations: (
@@ -822,6 +852,7 @@ function ProjectApp({
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
   const drafts = useComposerDrafts(accountKey);
+  const sideConversationClose = useSideConversationClose(accountKey);
   const listProjects = useMemo(
     () => [...projectItems.map((item) => item.id), "independent"],
     [projectItems],
@@ -916,19 +947,26 @@ function ProjectApp({
     matchText?: string | undefined;
     key: number;
   }>();
-  async function newDraft(targetProject = "independent"): Promise<void> {
+  async function newDraft(
+    targetProject = "independent",
+    preserveInput = false,
+  ): Promise<boolean> {
     onCancelNavigation();
-    if (projectBusy) return;
-    if (contextRestoring) return;
+    if (projectBusy || contextRestoring) return false;
     if (liveContext?.value?.newConversation) {
       await liveContext.value.newConversation();
-      return;
+      return true;
     }
+    const draftProject = domainProjectId(targetProject) ?? independentProjectId;
     if (navigation) completedNavigation.current = navigation.key;
-    if (projectId !== targetProject && !(await onScopeChange(targetProject)))
-      return;
-    conversations.newDraft(targetProject);
+    if (projectId !== draftProject && !(await onScopeChange(targetProject)))
+      return false;
+    const draftOpen = conversationTabs.some(
+      ({ id }) => id === newConversationTab(draftProject).id,
+    );
+    conversations.newDraft(draftProject, preserveInput || (!customMode && draftOpen));
     window.dispatchEvent(new Event("yomni.conversation-created-draft"));
+    return true;
   }
   useEffect(() => {
     conversations.setArchived(false);
@@ -969,6 +1007,133 @@ function ProjectApp({
   >(readSettingsPresentation);
   const pageSettings = settings !== null && settingsPresentation === "page";
   const [workbench, setWorkbench] = useState("home");
+  const showConversationTabs =
+    workbench === "home" && !pageSettings && !customMode;
+  const [conversationTabs, setConversationTabs] = useState<ConversationTab[]>([]);
+  const [tabTransition, setTabTransition] = useState(false);
+  const tabTransitionLock = useRef(false);
+  const tabsPending =
+    routingBusy ||
+    projectBusy ||
+    conversationNavigationPending ||
+    conversations.restoring ||
+    contextRestoring;
+  const activeConversation = conversations.active;
+  const activeTabId = activeConversation?.id ?? newConversationTab(projectId).id;
+  const activeTabTitle =
+    activeConversation?.recordRevision === undefined &&
+    activeConversation?.messages.length === 0
+      ? undefined
+      : activeConversation?.title;
+  const activeTabProject = activeConversation?.projectId;
+  const activeTabSession = activeConversation?.id;
+  const adoptedTab = conversations.adoptedDraftSessionId;
+  useLayoutEffect(() => setConversationTabs([]), [accountKey]);
+  useLayoutEffect(() => {
+    if (!showConversationTabs || tabsPending || tabTransition) return;
+    if (activeTabSession && activeTabProject !== domainProjectId(projectId)) return;
+    const tab: ConversationTab = activeTabSession
+      ? {
+          id: activeTabSession,
+          sessionId: activeTabSession,
+          projectId,
+          title: activeTabTitle,
+        }
+      : newConversationTab(projectId);
+    setConversationTabs((current) => {
+      const index = current.findIndex(({ id }) => id === tab.id);
+      if (index >= 0)
+        return current[index]?.title === tab.title
+          ? current
+          : current.map((item, position) => (position === index ? tab : item));
+      const draftId = newConversationTab(projectId).id;
+      if (
+        tab.sessionId &&
+        adoptedTab === tab.sessionId &&
+        current.some(({ id }) => id === draftId)
+      )
+        return current.map((item) => (item.id === draftId ? tab : item));
+      return [...current, tab];
+    });
+  }, [
+    accountKey,
+    showConversationTabs,
+    tabsPending,
+    tabTransition,
+    activeTabSession,
+    activeTabProject,
+    projectId,
+    activeTabTitle,
+    adoptedTab,
+  ]);
+  useEffect(
+    () =>
+      services.conversations.onChanged(({ sessionId, deleted }) => {
+        if (deleted)
+          setConversationTabs((current) =>
+            current.filter(({ id }) => id !== sessionId),
+          );
+      }),
+    [services],
+  );
+  const tabsWithTitles = useMemo(() => {
+    const titles = new Map(
+      conversations.items.map((item) => [item.id, item.title]),
+    );
+    return conversationTabs.map((tab) =>
+      tab.sessionId && tab.id !== activeTabId && titles.has(tab.sessionId)
+        ? { ...tab, title: titles.get(tab.sessionId) }
+        : tab,
+    );
+  }, [conversationTabs, conversations.items, activeTabId]);
+  async function activateConversationTab(tab: ConversationTab): Promise<boolean> {
+    setSourceTarget(undefined);
+    setAttentionTarget(undefined);
+    if (tab.sessionId) {
+      if (tab.projectId === projectId) return conversations.select(tab.sessionId);
+      return onOpenConversation({ id: tab.sessionId });
+    }
+    return newDraft(tab.projectId, true);
+  }
+  const changeConversationTabs = useStableEvent(
+    async (
+      action: "new" | "select" | "close",
+      tab?: ConversationTab,
+      executor?: import("@yomni/contracts").ConversationExecutorRef,
+      model?: import("@yomni/contracts").ModelSelection,
+      launchAgentId?: string,
+    ) => {
+      if (tabsPending || tabTransitionLock.current) return;
+      tabTransitionLock.current = true;
+      setTabTransition(true);
+      try {
+        if (action === "new") {
+          setSourceTarget(undefined);
+          setAttentionTarget(undefined);
+          await conversations.openTabDraft(executor, model, launchAgentId);
+        } else if (tab && action === "select" && tab.id !== activeTabId) {
+          await activateConversationTab(tab);
+        } else if (tab && action === "close") {
+          if (tab.id === activeTabId) {
+            const index = conversationTabs.findIndex(({ id }) => id === tab.id);
+            const next =
+              conversationTabs[index + 1] ?? conversationTabs[index - 1];
+            if (
+              !(await activateConversationTab(next ?? newConversationTab(projectId)))
+            )
+              return;
+          }
+          setConversationTabs((current) => current.filter(({ id }) => id !== tab.id));
+        }
+      } catch (error) {
+        console.warn("Conversation tab navigation failed", error);
+        setWorkbenchError(t(launchAgentId ? "conversation.tabs.agentLaunchFailed" : "conversation.refreshFailed"));
+      } finally {
+        tabTransitionLock.current = false;
+        setTabTransition(false);
+      }
+    },
+  );
   useEffect(() => {
     setSettings(null);
     setWorkbench("home");
@@ -1350,11 +1515,6 @@ function ProjectApp({
       console.warn("Taskbar unread sync failed", error);
     });
   }, [unreadCount]);
-  useConversationReadTracking(
-    !settings && !activeWorkbench && !builtinWorkbenchPage
-      ? conversations.active?.id
-      : undefined,
-  );
 
   useEffect(() => {
     if (
@@ -2015,6 +2175,51 @@ function ProjectApp({
                   contextRestoring ||
                   !!presentation.pending
                 }
+                renderConversationTabs={
+                  showConversationTabs && !presentation.contextKey
+                    ? (submissionPending, composerSelection) => (
+                        <ConversationTabs
+                          activeId={activeTabId}
+                          tabs={tabsWithTitles}
+                          projectIds={listProjects}
+                          profiles={api.enabledProfiles}
+                          preferredModel={composerSelection}
+                          onModelSettings={() => setSettings("models")}
+                          onAgentSettings={() => setSettings("agent-launch")}
+                          onAgentLaunchError={() => setWorkbenchError(t("conversation.tabs.agentLaunchFailed"))}
+                          localAgentLaunch={
+                            !(conversations.active?.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://")
+                          }
+                          disabled={
+                            tabsPending || tabTransition || submissionPending
+                          }
+                          onNew={(executor, model, launchAgentId) =>
+                            void changeConversationTabs("new", undefined, executor, model, launchAgentId)
+                          }
+                          onHistory={(item) => void onOpenConversation(item, undefined, item.matchedMessageId)}
+                          onSelect={(tab) => void changeConversationTabs("select", tab)}
+                          onClose={(tab) => void changeConversationTabs("close", tab)}
+                          onReorder={(id, target, edge) => {
+                            if (id === target) return;
+                            setConversationTabs((current) => {
+                              const moved = current.find((tab) => tab.id === id);
+                              const remaining = current.filter((tab) => tab.id !== id);
+                              const index = remaining.findIndex(
+                                (tab) => tab.id === target,
+                              );
+                              if (!moved || index < 0) return current;
+                              remaining.splice(
+                                index + (edge === "after" ? 1 : 0),
+                                0,
+                                moved,
+                              );
+                              return remaining;
+                            });
+                          }}
+                        />
+                      )
+                    : undefined
+                }
                 presentation={{
                   ...presentation,
                   showSourceBadge: presentation.showSourceBadge ?? true,
@@ -2134,14 +2339,20 @@ function ProjectApp({
                   conversations.send(
                     content,
                     model,
-                    attachments,
-                    contextMode,
-                    contextInput,
-                    binding,
-                    executionMode,
-                    hidden,
-                    workspace,
-                    presentation.executor,
+                     attachments,
+                     contextMode,
+                     contextInput,
+                     binding,
+                     executionMode,
+                     hidden,
+                     workspace,
+                     presentation.executor,
+                     supportsConversationExecutor(
+                       api.enabledProfiles.find(
+                         ({ id }) => id === model.profileId,
+                       ),
+                       model,
+                     ),
                   )
                 }
                 onOpenSettings={() => setSettings("models")}
@@ -2576,11 +2787,37 @@ function ProjectApp({
         />
         <PanelProvider
           accountKey={accountKey}
+          mainPanelsEnabled={showConversationTabs}
+          mainPanelResetKey={JSON.stringify([
+            navigation?.key,
+            conversations.selectionGeneration,
+            conversations.draftGeneration,
+          ])}
+          navigateToPanelOrigin={({ projectId, sessionId }) =>
+            sessionId
+              ? onOpenConversation({
+                  id: sessionId as import("@yomni/contracts").SessionId,
+                })
+              : newDraft(projectId, true)
+          }
           adoptedDraftSessionId={conversations.adoptedDraftSessionId}
           ensureSession={conversations.ensureSession}
           shellWidth={shellWidth}
           sidebarVisible={sidebarVisible}
+          beforeCloseLocal={sideConversationClose.beforeClose}
+          renderLocal={(tab, active) => tab.id === sideConversationPanelId && tab.resource ? (
+            <SideConversationPanel tab={tab} active={active} accountKey={accountKey}
+              profiles={api.enabledProfiles} selection={selection} onOpenSettings={() => setSettings("models")} />
+          ) : null}
         >
+          <ConversationReadTracking
+            sessionId={
+              !settings && !activeWorkbench && !builtinWorkbenchPage
+                ? conversations.active?.id
+                : undefined
+            }
+          />
+          {sideConversationClose.dialog}
           {navigation &&
             navigation.target.type !== "settings" &&
             conversations.active?.id === navigation.target.sessionId &&

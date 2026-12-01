@@ -9,6 +9,7 @@ import {
   useLayoutEffect,
   useState,
   useRef,
+  type RefObject,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { usePanels, type PanelTab } from "./PanelProvider";
@@ -20,6 +21,7 @@ import { PluginFrontend } from "../plugin-ui/PluginFrontend";
 import { OperationErrorCard } from "../errors/OperationErrorCard";
 import { usePluginUi, useMountedUiSlot } from "../plugin-ui/PluginUiProvider";
 import { Button } from "@yomni/ui";
+import { movePanelHost } from "./panel-placement";
 
 function StagePanelTarget({ id }: { id: string }) {
   const { setStageTarget } = usePanels();
@@ -74,6 +76,7 @@ function PluginPanelContent({
     sessionId,
     followsWorkspace,
     !!descriptor && permitted && active && !tab.frontend && !descriptor.hostRenderer,
+    tab.projectId,
   );
   if (!descriptor)
     return (
@@ -139,10 +142,12 @@ export function PersistentTabContent({
   tab,
   layoutRevision,
   workspaceKey,
+  parking,
 }: {
   tab: PanelTab;
   layoutRevision: unknown;
   workspaceKey: string;
+  parking: RefObject<HTMLDivElement | null>;
 }) {
   const { i18n } = useTranslation();
   const { actions } = usePluginUi();
@@ -153,7 +158,9 @@ export function PersistentTabContent({
     panels.layout.expandedRegion ?? null,
   );
   const expandedPane = visibleExpandedPane(panels.layout);
-  const visible =
+  const instance = tab.instance ?? tab.key;
+  const inMain = !!panels.activeMainPanel && panels.activeMainPanel === instance;
+  const visible = inMain || (
     panels.workspaceKey === workspaceKey &&
     Object.entries(panels.layout.activeTabs).some(
       ([pane, key]) =>
@@ -167,7 +174,7 @@ export function PersistentTabContent({
             panels.layout.visible[region] &&
             paneIds(panels.layout.regions[region]).includes(pane),
         ),
-    );
+    ));
   const [loaded, setLoaded] = useState(visible);
   useEffect(() => {
     if (visible) setLoaded(true);
@@ -175,25 +182,17 @@ export function PersistentTabContent({
   const [host] = useState(() => {
     const element = document.createElement("div");
     element.className = "panel-mounted-content";
+    element.dataset.panelHost = instance;
     return element;
   });
   useLayoutEffect(() => {
-    const target =
-      panels.workspaceKey === workspaceKey
-        ? [
-            ...document.querySelectorAll<HTMLElement>("[data-panel-target]"),
-          ].find((element) => element.dataset.panelTarget === tab.key)
-        : undefined;
-    if (target && host.parentElement !== target) {
-      if (host.isConnected && "moveBefore" in target)
-        (
-          target as HTMLElement & {
-            moveBefore(node: Node, child: Node | null): void;
-          }
-        ).moveBefore(host, null);
-      else target.appendChild(host);
-    } else if (!target) host.remove();
-  }, [host, tab.key, layoutRevision, panels.workspaceKey, workspaceKey]);
+    const targetName = inMain ? "data-main-panel-target" : "data-panel-target";
+    const target = inMain || panels.workspaceKey === workspaceKey
+      ? document.querySelector<HTMLElement>(`[${targetName}="${CSS.escape(instance)}"]`)
+      : null;
+    const destination = target ?? parking.current;
+    if (destination) movePanelHost(host, destination);
+  }, [host, instance, inMain, layoutRevision, panels.workspaceKey, workspaceKey, parking]);
   useEffect(() => () => host.remove(), [host]);
   if (!loaded && !visible) return null;
   return createPortal(
@@ -204,7 +203,7 @@ export function PersistentTabContent({
           : "Panel unavailable. Your conversation is unaffected."
       }
     >
-      {tab.childSessionId ? (
+      {tab.local ? panels.renderLocal(tab, visible) : tab.childSessionId ? (
         <Suspense fallback={null}>
           {actions.renderChildConversation?.(tab.childSessionId)}
         </Suspense>

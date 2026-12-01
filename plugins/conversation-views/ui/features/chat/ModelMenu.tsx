@@ -30,6 +30,9 @@ interface Props {
   readonly nextTurn?: boolean;
   readonly onChange: (value: ModelSelection) => void;
   readonly onSettings: () => void;
+  readonly inline?: boolean;
+  readonly inlineName?: string;
+  readonly onPendingChange?: ((pending: boolean) => void) | undefined;
 }
 
 export function ModelMenu({
@@ -41,6 +44,9 @@ export function ModelMenu({
   nextTurn = false,
   onChange,
   onSettings,
+  inline = false,
+  inlineName,
+  onPendingChange,
 }: Props): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const services = useApplicationServices();
@@ -72,6 +78,36 @@ export function ModelMenu({
   ]);
   const nativeModel =
     nativeCache[modelKey(selection.profileId, selection.model)];
+  useEffect(() => {
+    if (!inline || !isCli || nativeModel || !selection.model) return;
+    const key = modelKey(selection.profileId, selection.model);
+    let current = true;
+    void services.connections
+      .modelOptions(selection.profileId, selection.model, {
+        ...(project ? { projectId: project } : {}),
+      })
+      .then((info) => {
+        if (current) {
+          setNativeCache((values) => ({ ...values, [key]: info }));
+          setOptionError("");
+        }
+      })
+      .catch(() => {
+        if (current) setOptionError(t("conversation.tabs.modelOptionsError"));
+      });
+    return () => {
+      current = false;
+    };
+  }, [
+    inline,
+    isCli,
+    nativeModel,
+    project,
+    selection.profileId,
+    selection.model,
+    services,
+    t,
+  ]);
   const currentCapabilities = modelPickerCapabilities(
     profile,
     selection.model,
@@ -92,7 +128,7 @@ export function ModelMenu({
     : isCli
       ? nativeOptions.length
         ? [
-            { value: "", label: t("connections.followCli") },
+            ...(inline ? [] : [{ value: "", label: t("connections.followCli") }]),
             ...nativeOptions.map((option) => ({
               value: option.id,
               label:
@@ -157,6 +193,9 @@ export function ModelMenu({
     );
   return (
     <ModelSelector
+      inline={inline}
+      showRuntime={!inline}
+      onPendingChange={onPendingChange}
       models={models}
       value={`${selection.profileId}/${selection.model}`}
       harnessOptions={
@@ -223,6 +262,13 @@ export function ModelMenu({
         dialog: t("model.configure"),
         model: t("model.model"),
         reasoning: t("model.reasoning"),
+        ...(inlineName
+          ? {
+              search: t("conversation.tabs.searchAgentModels", {
+                name: inlineName,
+              }),
+            }
+          : {}),
       }}
       status={
         optionError ? (
@@ -252,9 +298,10 @@ export function ModelMenu({
               [modelKey(next.profile.id, next.model)]: info,
             }));
           }
-          const nextHarness = modelHarnesses(next.profile, next.model).find(
-            (item) => item.id === selection.harness,
-          )?.id;
+          const nextRoutes = modelHarnesses(next.profile, next.model);
+          const nextHarness =
+            nextRoutes.find((item) => item.id === selection.harness)?.id ??
+            (inline && next.profile.connection?.kind !== "agent" ? nextRoutes[0]?.id : undefined);
           onChange({
             ...(nextHarness ? { harness: nextHarness } : {}),
             profileId: next.profile.id,

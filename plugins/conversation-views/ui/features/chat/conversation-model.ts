@@ -1,6 +1,18 @@
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
-import type { ModelSelection } from "@yomni/contracts";
+import type { ModelProfile, ModelSelection } from "@yomni/contracts";
+import { modelHarnesses } from "@yomni/model-catalog";
 import { readWorkbenchModel, writeWorkbenchModel } from "./workbench-model";
+
+export function supportsConversationExecutor(
+  profile: ModelProfile | undefined,
+  selection: ModelSelection,
+): boolean {
+  if (profile?.connection?.kind === "agent") return false;
+  const harness = selection.harness
+    ? profile?.harnesses?.find((item) => item.id === selection.harness)
+    : modelHarnesses(profile, selection.model)[0];
+  return !harness?.protocol;
+}
 
 export const conversationModelKey = (
   projectId: string | undefined,

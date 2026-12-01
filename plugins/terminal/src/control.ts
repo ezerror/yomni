@@ -6,6 +6,10 @@ import { access } from "@yomni/plugin-sdk/workspace-fs";
 import { constants } from "node:fs";
 import { basename } from "@yomni/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
+import type {
+  ManagedTerminalAgentLaunch,
+  TerminalAgentLaunch,
+} from "@yomni/contracts";
 import { createHostPty, type HostPty } from "./host-pty";
 import type { PluginContext } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
@@ -58,6 +62,8 @@ export interface OpenTerminalInput {
   cols?: number;
   rows?: number;
 }
+
+export type TerminalProgram = TerminalAgentLaunch | ManagedTerminalAgentLaunch;
 
 function stripAnsi(value: string): string {
   return value
@@ -128,11 +134,58 @@ export class TerminalControl {
       await access(shell, constants.X_OK);
     return { shell, config };
   }
+  private async shellProgram(
+    input: OpenTerminalInput,
+    context: ToolContext,
+    cwd: string,
+  ): Promise<TerminalProgram> {
+    const { shell, config } = await this.shell(input, context);
+    const name = basename(shell);
+    const lowerName = name.toLowerCase();
+    const isWsl = lowerName === "wsl.exe" || lowerName === "wsl";
+    const args = isWsl
+      ? [
+          ...(config.wslDistribution
+            ? ["--distribution", config.wslDistribution]
+            : []),
+          "--cd",
+          cwd,
+        ]
+      : process.platform === "win32"
+        ? lowerName.includes("bash")
+          ? ["--login"]
+          : []
+        : ["-l"];
+    return { name, executable: shell, args };
+  }
   async open(
     input: OpenTerminalInput,
     context: ToolContext,
     show = true,
     panelResource?: string,
+    program?: TerminalProgram,
+  ) {
+    const managed = program && "release" in program ? program : undefined;
+    let released: Promise<void> | undefined;
+    const release = () =>
+      (released ??= Promise.resolve()
+        .then(() => managed?.release())
+        .catch((error) => console.warn("Terminal model lease cleanup failed", error)));
+    try {
+      return await this.startTerminal(input, context, show, panelResource, program, managed, release);
+    } catch (error) {
+      await release();
+      throw error;
+    }
+  }
+  private async startTerminal(
+    input: OpenTerminalInput,
+    context: ToolContext,
+    show: boolean,
+    panelResource: string | undefined,
+    program: TerminalProgram | undefined,
+    managed: ManagedTerminalAgentLaunch | undefined,
+    release: () => Promise<void>,
   ) {
     context.signal.throwIfAborted();
     this.host.signal.throwIfAborted();
@@ -157,34 +210,22 @@ export class TerminalControl {
     if (scoped.length >= 8)
       throw new Error("At most 8 terminal tabs may be open");
     const cwd = await workingDirectory(context.workspacePath, input.cwd || ".");
-    const { shell, config } = await this.shell(input, context);
+    const launch = program ?? (await this.shellProgram(input, context, cwd));
     const cols = Math.max(2, Math.min(500, Math.floor(input.cols ?? 100)));
     const rows = Math.max(1, Math.min(300, Math.floor(input.rows ?? 30)));
-    const name = basename(shell).toLowerCase();
-    const isWsl = name === "wsl.exe" || name === "wsl";
-    const args = isWsl
-      ? [
-          ...(config.wslDistribution
-            ? ["--distribution", config.wslDistribution]
-            : []),
-          "--cd",
-          cwd,
-        ]
-      : process.platform === "win32"
-        ? name.includes("bash")
-          ? ["--login"]
-          : []
-        : ["-l"];
     check();
+    managed?.signal.throwIfAborted();
     const processHandle = await createHostPty(this.host, context, {
-      executable: shell,
-      args,
+      executable: launch.executable,
+      args: [...launch.args],
+      ...(launch.env ? { env: launch.env } : {}),
       cwd,
       cols,
       rows,
     });
     try {
       check();
+      managed?.signal.throwIfAborted();
       if (
         [...this.sessions.values()].filter(
           (item) =>
@@ -207,8 +248,8 @@ export class TerminalControl {
       ...(panelResource ? { panelResource } : {}),
       projectId: context.projectId,
       process: processHandle,
-      title: basename(shell),
-      shell,
+      title: launch.name,
+      shell: launch.executable,
       cwd,
       cols,
       rows,
@@ -222,8 +263,16 @@ export class TerminalControl {
       listeners: new Set(),
     };
     const stop = () => this.kill(item);
+    const finishModel = () => {
+      managed?.signal.removeEventListener("abort", stop);
+      if (managed) void release();
+    };
     resourceSignal.addEventListener("abort", stop, { once: true });
-    item.cleanup = () => resourceSignal.removeEventListener("abort", stop);
+    managed?.signal.addEventListener("abort", stop, { once: true });
+    item.cleanup = () => {
+      resourceSignal.removeEventListener("abort", stop);
+      finishModel();
+    };
     this.sessions.set(item.id, item);
     this.focused.set(this.scope(context), item.id);
     const outputSubscription = processHandle.onData((data) => {
@@ -247,11 +296,12 @@ export class TerminalControl {
       item.invalidationTimer.unref();
     });
     const exitSubscription = processHandle.onExit(({ exitCode }) => {
-      if (this.sessions.get(item.id) !== item) return;
+      if (this.sessions.get(item.id) !== item || !item.alive) return;
       if (item.invalidationTimer) clearTimeout(item.invalidationTimer);
       item.invalidationTimer = undefined;
       item.alive = false;
       item.exitCode = exitCode;
+      finishModel();
       item.revision++;
       item.updatedAt = Date.now();
       for (const listener of item.listeners)

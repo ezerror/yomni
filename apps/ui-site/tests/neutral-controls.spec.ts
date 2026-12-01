@@ -1,5 +1,43 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+test("form descriptions survive validation and the empty select uses the active locale", async ({ page }) => {
+  await page.goto("/tests/fixtures/neutral-controls.html?shadow=1&descriptions=1");
+  await expect(page.getByRole("textbox", { name: "Short name" })).toHaveAccessibleDescription(
+    "Shown in the workspace Use a short name Required",
+  );
+  await expect(page.getByRole("textbox", { name: "Notes" })).toHaveAccessibleDescription("Visible to project members");
+  await expect(page.getByRole("combobox", { name: "Empty choice" })).toHaveText("Select");
+});
+
+for (const theme of ["light", "dark"]) {
+  test(`${theme}: color channels report independent keyboard values`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 360, height: 720 });
+    await page.goto(`/tests/fixtures/neutral-controls.html?theme=${theme}&shadow=1`);
+    const trigger = page.getByRole("button", { name: "Color", exact: true });
+    await trigger.press("Enter");
+    const saturation = page.getByRole("slider", { name: "Color Saturation" });
+    const brightness = page.getByRole("slider", { name: "Color Brightness" });
+    const hue = page.getByRole("slider", { name: "Color Hue" });
+    await expect(hue).toBeVisible();
+    await brightness.press("Home");
+    await expect(brightness).toHaveValue("0");
+    await expect(trigger).toHaveText("#000000");
+    await saturation.press("End");
+    await expect(saturation).toHaveValue("100");
+    await brightness.press("ArrowRight");
+    await expect(brightness).toHaveValue("1");
+    await expect(saturation).toHaveValue("100");
+    await expect(trigger).not.toHaveText("#000000");
+    const picker = page.locator(".yomni-color-picker-content");
+    const box = await picker.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+    await picker.screenshot({ path: info.outputPath(`color-channels-${theme}.png`), animations: "disabled" });
+    await brightness.press("Escape");
+    await expect(trigger).toBeFocused();
+  });
+}
+
 const paint = (node: Locator) =>
   node.evaluate((element) => {
     const style = getComputedStyle(element);

@@ -7,6 +7,7 @@ import {
   MODEL_CLI_CATALOG_CONTRACT,
   MODEL_CLI_OPERATIONS_CONTRACT,
   MODEL_CLI_RUNTIME_CONTRACT,
+  MODEL_CLI_TERMINAL_LAUNCH_CONTRACT,
   MODEL_CONNECTION_TASKS_CONTRACT,
 } from "@yomni/contracts/model-cli";
 import manifest from "../yomni-manifest.json";
@@ -32,6 +33,15 @@ export const activate: PluginModule["activate"] = async (host) => {
       .permissions as PluginPermissionDefinition[],
     services: {
       ...apiHarnessServices(host, owner),
+      [`${host.pluginId}.terminal-launch`]: {
+        ...MODEL_CLI_TERMINAL_LAUNCH_CONTRACT,
+        methods: {
+          redeem: {
+            requiredPermissions: ["yomni.model-cli.read", "yomni.process.spawn"],
+            call: (input, context) => owner.terminalLaunch(input, context),
+          },
+        },
+      },
       [`${host.pluginId}.resource-processes`]: {
         ...RESOURCE_PROCESS_INVENTORY_CONTRACT,
         methods: {
@@ -50,11 +60,13 @@ export const activate: PluginModule["activate"] = async (host) => {
           },
         },
         methods: Object.fromEntries(
-          ["adapters", "discover", "list", "profiles", "modelOptions", "checkVersion"].map(
+          ["adapters", "discover", "list", "profiles", "modelOptions", "checkVersion", "launchCatalog", "resolveLaunch", "resolveTerminalLaunch"].map(
             (method) => [
               method,
               {
-                requiredPermissions: ["yomni.model-cli.read"],
+                requiredPermissions: method === "resolveTerminalLaunch"
+                  ? ["yomni.model-cli.read", "yomni.process.spawn"]
+                  : ["yomni.model-cli.read"],
                 call: (
                   input: unknown,
                   context: import("@yomni/contracts/plugin").ServiceCallContext,
@@ -67,7 +79,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.operations`]: {
         ...MODEL_CLI_OPERATIONS_CONTRACT,
         methods: Object.fromEntries(
-          ["save", "inspect", "login", "logout", "cancelLogin", "remove", "redeemResetCredit", "upgrade"].map(
+          ["save", "inspect", "login", "logout", "cancelLogin", "remove", "redeemResetCredit", "upgrade", "saveLaunchPreferences"].map(
             (method) => [
               method,
               {

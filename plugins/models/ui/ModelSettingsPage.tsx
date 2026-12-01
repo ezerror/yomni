@@ -11,7 +11,7 @@ import type {
   VendorAccountProvider,
 } from "@yomni/contracts";
 import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
-import { Input } from "@yomni/ui/primitives";
+import { Input, isImeComposing } from "@yomni/ui/primitives";
 import { ModelButton as Button } from "@yomni/ui/model-controls";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import {
@@ -116,6 +116,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
   const [choice, setChoice] = useState<ProviderChoice>();
   const [editingApi, setEditingApi] = useState<ModelProfile>();
   const [renaming, setRenaming] = useState<EditableConnectionRow>();
+  const connectionActionsRef = useRef<HTMLButtonElement>(null);
   const [newName, setNewName] = useState("");
   const [editingCli, setEditingCli] = useState<AgentConnection>();
   const [removing, setRemoving] = useState<EditableConnectionRow>();
@@ -456,6 +457,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                       </span>
                       <Menu
                         label={zh ? "连接操作" : "Connection actions"}
+                        triggerRef={connectionActionsRef}
                         size="compact"
                         popupAlign="end"
                         disabled={busy || editorBusy}
@@ -625,6 +627,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
           open
           size="compact"
           title={zh ? "重命名连接" : "Rename connection"}
+          returnFocusRef={connectionActionsRef}
           onOpenChange={(open) => {
             if (!open && !busy) setRenaming(undefined);
           }}
@@ -643,8 +646,9 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                 disabled={
                   busy || !newName.trim() || newName.trim() === renaming.name
                 }
-                onClick={() =>
-                  void perform(async () => {
+                onClick={async () => {
+                  let saved = false;
+                  await perform(async () => {
                     if (renaming.kind === "api")
                       await services.models.rename(
                         renaming.profile.id,
@@ -660,9 +664,10 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                         ...renaming.connection,
                         name: newName.trim(),
                       });
-                    setRenaming(undefined);
-                  })
-                }
+                    saved = true;
+                  });
+                  if (saved) setRenaming(undefined);
+                }}
               >
                 {zh ? "保存" : "Save"}
               </Button>
@@ -677,7 +682,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
             autoFocus
             onChange={setNewName}
             onKeyDown={(event) => {
-              if (event.key === "Enter") {
+              if (event.key === "Enter" && !isImeComposing(event.nativeEvent)) {
                 event.preventDefault();
                 const dialog = event.currentTarget.closest('[role="dialog"]');
                 dialog
@@ -1109,7 +1114,7 @@ function ManagedDetails({
                   event.stopPropagation();
                   setManualId(undefined);
                 }
-                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                if (event.key === "Enter" && !isImeComposing(event.nativeEvent)) {
                   event.preventDefault();
                   addManualModel();
                 }

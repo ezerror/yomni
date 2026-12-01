@@ -178,6 +178,13 @@ export interface ToolCall {
   readonly input: unknown;
 }
 
+export interface SideConversationSource {
+  readonly parentSessionId: SessionId;
+  readonly persistence: "attached" | "temporary";
+  readonly inheritedMessageCount: number;
+  readonly selectedText?: string;
+}
+
 export interface ConversationSummary {
   /** Host-owned workspace resource selected for this conversation. */
   readonly workspaceBinding?: {
@@ -196,6 +203,7 @@ export interface ConversationSummary {
     readonly completedAt?: string;
   };
   readonly delegationSource?: import("./plugin-delegation").DelegationSource;
+  readonly sideConversation?: SideConversationSource;
   readonly run?: RunLifecycle;
   readonly projectId: string;
   readonly pinned?: boolean;
@@ -238,6 +246,12 @@ export interface ConversationPatch {
 }
 
 export interface Conversation extends ConversationSummary {
+  /** Action approval mode bound to the native adapter used to open this chat. */
+  readonly launchApproval?: {
+    readonly adapterId: string;
+    readonly profileId?: string;
+    readonly mode: import("./mcp").ApprovalMode;
+  };
   readonly executionBinding?: import("./conversation-executors").ConversationExecutionBinding;
   readonly delegateExecution?: import("./plugin-delegation").DelegateExecution;
   /** Host-bound provenance, not part of the model's context. */
@@ -293,6 +307,12 @@ export type RunLifecycleStatus =
 
 /** Durable host projection of a run. It is status, not a replayable execution stack. */
 export interface RunLifecycle {
+  readonly recoverableInvocation?: import("./run-state").RecoverableRunInvocation;
+  /** Resolved only when the run's native connection matches the opening agent. */
+  readonly launchApproval?: {
+    readonly profileId: string;
+    readonly mode: import("./mcp").ApprovalMode;
+  };
   /** Model selected at native startup; absent on legacy runs. */
   readonly model?: string;
   /** Exact initiating user message, used to scope selected-input audit to this run. */
@@ -301,7 +321,6 @@ export interface RunLifecycle {
   readonly endMessageId?: string;
   /** Storage generation; rejects draft files from an earlier committed boundary. */
   readonly checkpointRevision?: string;
-  readonly recoverableInvocation?: import("./run-state").RecoverableRunInvocation;
   readonly version: 1;
   readonly runId: RunId;
   readonly status: RunLifecycleStatus;

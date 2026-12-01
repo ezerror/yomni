@@ -85,6 +85,36 @@ function harness(
 }
 
 describe("RunStartService", () => {
+  it.each([
+    { adapterId: "codex", boundAdapter: "codex", boundProfile: undefined, allowed: true },
+    { adapterId: "claude-code", boundAdapter: "codex", boundProfile: undefined, allowed: false },
+    { adapterId: null, boundAdapter: "codex", boundProfile: undefined, allowed: false },
+    { adapterId: "custom-acp", boundAdapter: "custom-acp", boundProfile: "profile", allowed: true },
+    { adapterId: "custom-acp", boundAdapter: "custom-acp", boundProfile: "alternate-profile", allowed: false },
+  ])(
+    "binds the launch policy to the prepared model only for its matching native adapter (%s)",
+    async ({ adapterId, boundAdapter, boundProfile, allowed }) => {
+      const { service, conversations, inputs } = harness();
+      conversations.get.mockResolvedValue({
+        projectId: input.projectId,
+        launchApproval: { adapterId: boundAdapter, profileId: boundProfile, mode: "full" },
+      } as never);
+      inputs.prepare.mockResolvedValue({
+        profile: {
+          id: input.selection.profileId,
+          enabled: true,
+          ...(adapterId ? { connection: { kind: "agent", adapterId } } : {}),
+        },
+        attachments: [],
+      } as never);
+      await service.prepare(input);
+      const run = conversations.beginRun.mock.calls[0]?.[3];
+      expect(run.launchApproval).toEqual(
+        allowed ? { profileId: "profile", mode: "full" } : undefined,
+      );
+    },
+  );
+
   it("rejects an unavailable workspace before persisting a run", async () => {
     const { service, conversations, checkpoints } = harness();
     service.setWorkspaceLease(async () => {

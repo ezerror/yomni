@@ -637,11 +637,9 @@ nav {
 }
 .file-toolbar {
   order: -1;
-  flex: 0 0 48px;
-  height: 48px;
-  min-height: 48px;
-  max-height: 48px;
-  padding: 6px 8px;
+  flex: 0 0 38px;
+  min-height: 38px;
+  padding: 3px 8px;
   gap: 8px;
   align-items: center;
 }
@@ -716,7 +714,7 @@ nav {
   display: flex;
   flex: none;
   align-items: center;
-  border-radius: 6px;
+  border-radius: 9px;
   corner-shape: superellipse(1.5);
   max-width: min(220px, 100%);
 }
@@ -748,8 +746,16 @@ nav {
   flex-shrink: 0;
 }
 .file-tab .tab-close {
-  padding: 5px;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  margin-inline-end: 3px;
   opacity: 0;
+}
+.file-tab .tab-close svg {
+  width: 14px;
+  height: 14px;
 }
 .file-tab:hover .tab-close,
 .file-tab:focus-within .tab-close,
@@ -811,6 +817,9 @@ nav {
   min-width: 0;
   overflow: hidden;
 }
+.file-single-title {
+  display: none;
+}
 .file-navigation .file-tabs {
   border: 0;
   height: 32px;
@@ -823,12 +832,25 @@ nav {
   align-items: center;
   flex: none;
   gap: 6px;
+  margin-inline-start: auto;
   height: 32px;
   padding: 0;
   min-height: 32px;
   border: 0;
   background: transparent;
   box-shadow: none;
+}
+.file-toolbar .file-actions .file-action-capsule {
+  min-height: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.file-toolbar .file-action-capsule button:focus-visible,
+.file-toolbar .tab-close:focus-visible {
+  outline: none;
+  background: var(--surface2);
 }
 .file-actions button:not(:where(.yomni-capsule-group *)):hover:not(:disabled),
 .file-actions button:not(:where(.yomni-capsule-group *))[aria-expanded="true"] {
@@ -848,8 +870,8 @@ nav {
   cursor: default;
 }
 .file-actions button:not(:where(.yomni-capsule-group *)):focus-visible {
-  outline: 2px solid var(--yomni-accent);
-  outline-offset: 1px;
+  outline: none;
+  background: var(--surface2);
 }
 .file-actions > .file-preview-toggle {
   width: auto;
@@ -959,6 +981,18 @@ nav {
   display: block;
   padding: 8px;
 }
+@container file-manager (max-width: 620px) {
+  .file-actions > .file-preview-toggle {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .file-preview-toggle > span {
+    display: none;
+  }
+}
 @container file-manager (max-width: 440px) {
   .file-toolbar {
     flex-wrap: wrap;
@@ -969,8 +1003,33 @@ nav {
   .file-navigation {
     flex-basis: 100%;
   }
-  .file-actions {
-    margin-left: auto;
+}
+@container file-manager (max-width: 230px) {
+  .file-toolbar:has(.file-single-title) {
+    row-gap: 2px;
+  }
+  .file-single-title {
+    display: flex;
+    flex: 0 1 100%;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding-inline-start: 3px;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .file-single-title > svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+  .file-single-title > span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .file-single-title .yomni-capsule-button {
+    margin-inline-start: auto;
   }
 }
 .file-media-preview {

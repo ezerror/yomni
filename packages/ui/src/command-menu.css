@@ -18,4 +18,10 @@
 .yomni-command-menu-item[data-subgroup-row] .yomni-command-menu-copy[data-has-excerpt]{grid-template-columns:max-content minmax(0,1fr);align-items:baseline;gap:8px}
 .yomni-command-menu-item[data-subgroup-row] .yomni-command-menu-title-row>span{color:var(--yomni-muted);font-size:11px}
 @media(max-width:560px){.yomni-command-menu-title-row{display:block}.yomni-command-menu-title-row small{display:block}.yomni-command-menu-item{min-height:44px}.yomni-command-menu-footer-action{max-width:45%}}
+.yomni-command-menu-split{display:flex;align-items:stretch;border-radius:8px}
+.yomni-command-menu-split>.yomni-command-menu-item{flex:1;min-width:0}
+.yomni-command-menu-split:has(>.yomni-command-menu-item[aria-selected=true],>.yomni-command-menu-secondary[aria-expanded=true]){background:var(--yomni-soft)}
+.yomni-command-menu-split>.yomni-command-menu-item[aria-selected=true]{background:transparent}
+.yomni-command-menu-secondary{display:grid;place-items:center;flex:0 0 30px;padding:0;border:0;border-radius:0;background:transparent;color:var(--yomni-muted);cursor:pointer}
+.yomni-command-menu-secondary:is(:hover,:focus-visible,[aria-expanded=true]){color:var(--yomni-ink)}
 @media(prefers-reduced-motion:reduce){.yomni-command-menu-dialog,.yomni-command-menu-overlay{animation:none!important;transition:none!important}}

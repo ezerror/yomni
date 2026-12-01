@@ -175,6 +175,7 @@ function uploadName(file: File, index: number): string {
 import type { ChatComposerProps as Props } from "@yomni/plugin-sdk/composer-ui";
 export function ChatComposer({
   toolbarContext,
+  launchApprovalMode,
   modeSettings,
   showMetrics = true,
   skill,
@@ -207,6 +208,7 @@ export function ChatComposer({
   pending,
   onSend,
   onScheduleMessage,
+  onSideChat,
   onCommandMessage,
   executionMode,
   onExecutionMode,
@@ -316,6 +318,13 @@ export function ChatComposer({
       title: t("conversation.commandStatus"),
       aliases: ["status"],
     },
+    ...(onSideChat && /^\/[^\s/]*$/.test(input)
+      ? [{
+          id: "host.side",
+          title: t("sideChat.new"),
+          aliases: ["side"],
+        }]
+      : []),
     { id: "host.attach", title: t("attachments.add"), aliases: ["attach"] },
     ...(running
       ? [{ id: "host.stop", title: t("conversation.stop"), aliases: ["stop"] }]
@@ -393,6 +402,21 @@ export function ChatComposer({
       return;
     commands.dismiss();
     commands.remember(id);
+    if (id === "host.side" && onSideChat) {
+      const question = /^\/side(?:\s+([\s\S]*))?$/i.exec(input.trim())?.[1]?.trim() ?? "";
+      setCommandBusy(true);
+      try {
+        if (await onSideChat(question, question ? (attachments ?? []).map((file) => file.id) : [])) {
+          onInput("");
+          if (question) onAttachments?.([]);
+        }
+      } catch {
+        onAttachmentError?.(t("sideChat.openFailed"));
+      } finally {
+        setCommandBusy(false);
+      }
+      return;
+    }
     if (id.startsWith("skill:")) {
       const selected = commands.skills.find((item) => item.id === id.slice(6));
       if (!selected) return;
@@ -910,6 +934,11 @@ export function ChatComposer({
             onKeyDown={(event) => {
               if (event.nativeEvent.isComposing || uploading || commandBusy)
                 return;
+              if (onSideChat && event.key === "Enter" && !event.shiftKey && /^\/side(?:\s|$)/i.test(input.trim())) {
+                event.preventDefault();
+                void executeCommand("host.side");
+                return;
+              }
               if (mentionOpen && event.key === "Escape") {
                 event.preventDefault();
                 setMentionDismissed(input);
@@ -984,6 +1013,11 @@ export function ChatComposer({
                   return;
                 }
               }
+              if (event.key === "Escape" && onEscape?.()) {
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+              }
               if (
                 event.altKey &&
                 (event.key === "ArrowUp" || event.key === "ArrowDown")
@@ -1011,11 +1045,6 @@ export function ChatComposer({
                 !event.altKey &&
                 !event.ctrlKey &&
                 !event.metaKey
-              if (event.key === "Escape" && onEscape?.()) {
-                event.preventDefault();
-                event.stopPropagation();
-                return;
-              }
               ) {
                 event.preventDefault();
                 if (!voice && !pluginModes.busy) onSend();
@@ -1240,6 +1269,11 @@ export function ChatComposer({
                   return;
                 }
               }
+              if (event.key === "Escape" && onEscape?.()) {
+                event.preventDefault();
+                event.stopPropagation();
+                return;
+              }
               if (
                 event.altKey &&
                 (event.key === "ArrowUp" || event.key === "ArrowDown")
@@ -1267,11 +1301,6 @@ export function ChatComposer({
                 !event.altKey &&
                 !event.ctrlKey &&
                 !event.metaKey &&
-              if (event.key === "Escape" && onEscape?.()) {
-                event.preventDefault();
-                event.stopPropagation();
-                return;
-              }
                 !event.nativeEvent.isComposing
               ) {
                 event.preventDefault();
@@ -1521,7 +1550,7 @@ export function ChatComposer({
           {toolbarContext}
           <ApplicationContribution
             slot="yomni.composer.approval-menu"
-            context={{}}
+            ownerProps={launchApprovalMode ? { launchApprovalMode } : undefined}
           />
           {executionMode !== "default" && (
             <ComposerModeIndicator
@@ -1611,6 +1640,16 @@ export function ChatComposer({
                 );
               }}
             />
+            {onScheduleMessage && executionMode === "default" && (
+              <ScheduleMessageAction
+                schedule={onScheduleMessage}
+                disabled={pending || uploading || commandBusy || !!voice}
+                restriction={attachments.length || references.length || skill || input.includes(skillMarker)
+                  ? t("conversation.scheduleMessage.textOnly")
+                  : !input.trim() || !modelAvailable(profiles, selection)
+                    ? t("conversation.scheduleMessage.missingInput") : ""}
+              />
+            )}
             <PromptInputSubmit
               className="send-button"
               type="button"
@@ -1638,16 +1677,6 @@ export function ChatComposer({
                         : executionMode === "goal"
                           ? "conversation.createGoal"
                           : "conversation.send",
-            {onScheduleMessage && executionMode === "default" && (
-              <ScheduleMessageAction
-                schedule={onScheduleMessage}
-                disabled={pending || uploading || commandBusy || !!voice}
-                restriction={attachments.length || references.length || skill || input.includes(skillMarker)
-                  ? t("conversation.scheduleMessage.textOnly")
-                  : !input.trim() || !modelAvailable(profiles, selection)
-                    ? t("conversation.scheduleMessage.missingInput") : ""}
-              />
-            )}
                     )
               }
               disabled={

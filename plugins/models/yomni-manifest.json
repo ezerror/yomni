@@ -858,6 +858,31 @@
             }
           },
           "commands": []
+        },
+        {
+          "id": "yomni.models.agent-launch-settings",
+          "target": {
+            "slot": "yomni.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Agent launch",
+            "icon": "terminal",
+            "order": 35,
+            "locales": {
+              "zh-CN": {
+                "title": "智能体启动"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "AgentLaunchSettings"
+            },
+            "props": {
+              "sectionId": "agent-launch"
+            }
+          },
+          "commands": []
         }
       ]
     }

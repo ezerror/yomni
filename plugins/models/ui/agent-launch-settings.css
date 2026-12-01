@@ -1,0 +1,496 @@
+.agent-launch-settings {
+  container-type: inline-size;
+}
+
+.yomni-scope.yomni-settings-codex.agent-launch-settings
+  .yomni-settings-heading {
+  padding-block-end: 18px;
+  border-block-end: 1px solid var(--yomni-settings-divider);
+}
+
+.yomni-scope.yomni-settings-codex.agent-launch-settings
+  .yomni-settings-panel-heading
+  h2 {
+  color: var(--yomni-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.yomni-scope.yomni-settings-codex.agent-launch-settings
+  .yomni-settings-panel-body {
+  border-radius: 12px;
+}
+
+.agent-launch-screen-reader {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.agent-launch-surfaces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 14px 0 9px;
+  border: 0;
+}
+
+.agent-launch-surface {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-inline-size: 0;
+  gap: 12px;
+  padding: 10px 10px 12px;
+  border: 1px solid var(--yomni-settings-divider);
+  border-radius: 11px;
+  cursor: pointer;
+}
+
+.agent-launch-surface:has(input:checked) {
+  border-color: var(--yomni-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--yomni-ink),
+    0 3px 10px color-mix(in srgb, var(--yomni-ink) 8%, transparent);
+}
+
+.agent-launch-surface:has(input:enabled):is(:hover, :focus-within) {
+  background: color-mix(in srgb, var(--yomni-ink) 4%, var(--yomni-card));
+}
+
+.agent-launch-surface:has(input:disabled) {
+  cursor: default;
+}
+
+.agent-launch-surface-title {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  padding-inline: 3px;
+  color: var(--yomni-ink);
+  font-size: 14px;
+  line-height: 19px;
+}
+
+.agent-launch-surface-mark {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.agent-launch-surface-mark input {
+  appearance: none;
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--yomni-ink) 34%, var(--yomni-card));
+  border-radius: 50%;
+  background: var(--yomni-card);
+  cursor: inherit;
+}
+
+.agent-launch-surface-mark input:checked {
+  border-color: var(--yomni-ink);
+  background: var(--yomni-ink);
+}
+
+.agent-launch-surface-mark input:focus-visible {
+  outline: none;
+}
+
+.agent-launch-surface-mark svg {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  color: var(--yomni-page);
+}
+
+.agent-launch-surface-mark input:checked + svg {
+  display: block;
+}
+
+.agent-launch-surface-labels {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.agent-launch-surface-labels > span {
+  color: var(--yomni-muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.agent-launch-mode-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-block-end: 9px;
+}
+
+.agent-launch-installed:focus {
+  outline: none;
+}
+
+.agent-launch-preview {
+  display: grid;
+  min-inline-size: 0;
+  padding: 11px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--yomni-ink) 4%, var(--yomni-card));
+  color: var(--yomni-ink);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.agent-launch-preview-window {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-inline-size: 0;
+  min-block-size: 232px;
+  border: 1px solid var(--yomni-settings-divider);
+  border-radius: 8px;
+  background: var(--yomni-card);
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--yomni-ink) 6%, transparent);
+}
+
+.agent-launch-preview-tabs {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-inline-size: 0;
+  border-block-end: 1px solid var(--yomni-settings-divider);
+  color: var(--yomni-muted);
+}
+
+.agent-launch-preview-tabs > span {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  min-block-size: 29px;
+  padding-inline: 9px;
+  border-block-end: 2px solid var(--yomni-ink);
+  border-inline-end: 1px solid var(--yomni-settings-divider);
+  color: var(--yomni-ink);
+  font-weight: 500;
+}
+
+.agent-launch-preview-chat-body,
+.agent-launch-preview-terminal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-inline-size: 0;
+  padding: 12px 10px 7px;
+}
+
+.agent-launch-preview-prompt {
+  align-self: flex-end;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--yomni-ink) 8%, var(--yomni-page));
+}
+
+.agent-launch-preview-read {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--yomni-muted);
+}
+
+.agent-launch-preview-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-block-start: 3px;
+}
+
+.agent-launch-preview-flow > span {
+  padding: 4px 6px;
+  border: 1px solid
+    color-mix(in srgb, var(--yomni-accent) 35%, var(--yomni-settings-divider));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--yomni-accent) 8%, var(--yomni-card));
+}
+
+.agent-launch-preview-flow > svg {
+  flex: none;
+  color: var(--yomni-muted);
+}
+
+.agent-launch-preview-composer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-block-size: 29px;
+  margin: 0 8px 8px;
+  padding-inline: 7px;
+  border: 1px solid var(--yomni-settings-divider);
+  border-radius: 7px;
+  color: var(--yomni-muted);
+}
+
+.agent-launch-preview-composer > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  border-radius: 50%;
+  background: var(--yomni-soft);
+}
+
+.agent-launch-preview-terminal-body {
+  gap: 3px;
+}
+
+.agent-launch-preview-terminal
+  :is(
+    .agent-launch-preview-terminal-body code,
+    .agent-launch-preview-terminal-input
+  ) {
+  font: 11px/16px var(--yomni-code-font, ui-monospace, monospace);
+  overflow-wrap: anywhere;
+}
+
+.agent-launch-preview-terminal-prompt {
+  margin-block-start: 8px;
+}
+
+.agent-launch-preview-terminal-read {
+  font-weight: 600;
+}
+
+.agent-launch-preview-terminal-read::before {
+  display: inline-block;
+  inline-size: 5px;
+  block-size: 5px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  background: var(--yomni-success, var(--yomni-ink));
+  content: "";
+  vertical-align: 2px;
+}
+
+.agent-launch-preview-output {
+  padding-inline-start: 10px;
+  color: var(--yomni-muted);
+}
+
+.agent-launch-preview-terminal-input {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-block-size: 24px;
+  margin: 0 9px 8px;
+  border-block: 1px solid var(--yomni-settings-divider);
+}
+
+.agent-launch-preview-terminal-input > span {
+  inline-size: 6px;
+  block-size: 10px;
+  background: var(--yomni-ink);
+}
+
+.yomni-scope.agent-launch-settings .agent-launch-defaults .yomni-form-item {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.yomni-scope.agent-launch-settings
+  .agent-launch-defaults
+  .yomni-form-item-copy {
+  flex: 0 1 auto;
+}
+
+.yomni-scope.agent-launch-settings
+  .agent-launch-defaults
+  .yomni-form-item-control {
+  width: 192px;
+  min-inline-size: 0;
+}
+
+.agent-launch-full-access-icon {
+  color: var(--yomni-warning, var(--yomni-muted));
+}
+
+.agent-launch-directory .yomni-settings-panel-heading {
+  gap: 9px;
+}
+
+.agent-launch-directory .yomni-settings-panel-actions {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-launch-directory .yomni-settings-panel-actions > button {
+  margin-inline-start: auto;
+}
+
+.agent-launch-count {
+  padding: 1px 6px;
+  border: 1px solid var(--yomni-settings-divider);
+  border-radius: 100px;
+  background: var(--yomni-soft);
+  color: var(--yomni-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.agent-launch-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-launch-list-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  min-block-size: 56px;
+  padding-block: 8px;
+}
+
+.agent-launch-list-row + .agent-launch-list-row {
+  border-block-start: 1px solid var(--yomni-settings-divider);
+}
+
+.agent-launch-list-identity {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: 8px;
+}
+
+.agent-launch-list-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 30px;
+  block-size: 30px;
+  border: 1px solid var(--yomni-settings-divider);
+  border-radius: 7px;
+}
+
+.agent-launch-list-label {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.agent-launch-list-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.agent-launch-list-title strong {
+  font-weight: 600;
+}
+
+.agent-launch-list-label code {
+  overflow: hidden;
+  color: var(--yomni-muted);
+  font: 11px/17px var(--yomni-code-font, ui-monospace, monospace);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-launch-surface-label,
+.agent-launch-default {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--yomni-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.agent-launch-default {
+  gap: 3px;
+  padding-inline: 6px;
+  border: 1px solid var(--yomni-settings-divider);
+  border-radius: 100px;
+  line-height: 15px;
+}
+
+.agent-launch-available .agent-launch-list-title strong {
+  color: color-mix(in srgb, var(--yomni-ink) 82%, var(--yomni-muted));
+  font-weight: 500;
+}
+
+.agent-launch-list-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.agent-launch-list-actions [data-agent-launch-mode] {
+  flex: none;
+}
+
+.agent-launch-row-menu .yomni-menu-trigger {
+  min-inline-size: 26px;
+  inline-size: 26px;
+  block-size: 26px;
+  min-block-size: 26px;
+}
+
+.agent-launch-editor-reset {
+  justify-self: start;
+}
+
+.agent-launch-editor-help {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 4px;
+}
+
+.agent-launch-editor-help p {
+  margin: 0;
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+
+.agent-launch-remove {
+  margin-inline-end: auto;
+}
+
+@container (max-width: 460px) {
+  .agent-launch-surfaces {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .agent-launch-list-row {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .agent-launch-list-identity {
+    flex: 1 1 160px;
+  }
+
+  .agent-launch-list-actions {
+    margin-inline-start: auto;
+  }
+}

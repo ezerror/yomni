@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Hand,
+  Lock,
   ShieldAlert,
   ShieldCheck,
 } from "@yomni/ui/icons";
@@ -14,7 +15,7 @@ import { useApprovalMode } from "./useApprovalMode";
 import { FullAccessConfirmation } from "./FullAccessConfirmation";
 import "./approval-mode.css";
 
-export function ApprovalModeMenu() {
+export function ApprovalModeMenu({ launchApprovalMode }: { launchApprovalMode?: ApprovalMode }) {
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const closeOutside = (event: Event) => {
@@ -30,7 +31,7 @@ export function ApprovalModeMenu() {
   }, []);
   const { i18n } = useTranslation();
   const {
-    mode,
+    mode: globalMode,
     ready,
     busy,
     error,
@@ -71,9 +72,30 @@ export function ApprovalModeMenu() {
       icon: ShieldAlert,
     },
   ];
-  if (!ready) return error ? <small role="alert">{error}</small> : null;
+  if (!launchApprovalMode && !ready) return error ? <small role="alert">{error}</small> : null;
+  const mode = launchApprovalMode ?? globalMode;
   const active = options.find((item) => item.value === mode)!;
   const ActiveIcon = active.icon;
+  if (launchApprovalMode) {
+    const description = zh
+      ? "此对话沿用启动智能体时的权限设置"
+      : "This conversation uses the agent’s permissions at launch.";
+    return (
+      <Tooltip content={description}>
+        <button
+          type="button"
+          aria-disabled="true"
+          aria-label={active.title}
+          className="approval-mode-readonly"
+          data-mode={mode}
+        >
+          <ActiveIcon size={14} />
+          <span>{active.title}</span>
+          <Lock size={12} aria-hidden="true" />
+        </button>
+      </Tooltip>
+    );
+  }
   return (
     <>
       <details

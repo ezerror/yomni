@@ -20,7 +20,7 @@ import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@yomni/contracts"
 import { fileActionErrorText } from "./state/action-error";
 import { TabActionsMenu } from "./TabActionsMenu";
 import { FileActionsMenu } from "./FileActionsMenu";
-import { Menu, Tooltip } from "@yomni/ui";
+import { Menu, Tooltip, type MenuItem } from "@yomni/ui";
 import {
   useCallback,
   useEffect,
@@ -1183,6 +1183,88 @@ export default function App({
   }, [tree]);
   const title =
     file?.path.split("/").at(-1) || (zh ? "选择一个文件" : "Select a file");
+  const tabCount = tabs.state.tabs.length;
+  // A resource-backed host tab already names the single file and can close it.
+  const usesHostTitle =
+    !!api.workspace &&
+    !!file &&
+    tabCount === 1 &&
+    file.path === data?.resourceFile?.path;
+  const showFileTabs = !usesHostTitle && multiple && tabCount > 0;
+  const showBreadcrumbs = !usesHostTitle && !multiple;
+  const compactFileActions = compact && !!file;
+  const viewItems: MenuItem[] = [
+    {
+      label: zh ? "多标签页" : "Multiple tabs",
+      icon: TabsIcon,
+      checked: multiple,
+      onSelect: () => void toggleMultiple(!multiple),
+    },
+    {
+      label: zh ? "合并单子目录" : "Flatten empty directories",
+      icon: TreeStructureIcon,
+      checked: flatten,
+      onSelect: () => setFlatten(!flatten),
+    },
+    {
+      label: zh ? "显示 Git 状态" : "Show Git status",
+      icon: GitBranchIcon,
+      checked: showGit,
+      onSelect: () => {
+        setShowGit(!showGit);
+        if (!showGit) void run("git-status", {});
+      },
+    },
+    ...(usesHostTitle && file
+      ? [
+          {
+            label: zh ? "关闭文件" : "Close file",
+            icon: X,
+            separatorBefore: true,
+            onSelect: () => void closeFile(file.path),
+          },
+        ]
+      : []),
+  ];
+  const canTogglePreview =
+    !!file && !file.readOnly && !selectedTab?.conflict && isMarkdown(file.path);
+  const previewLabel = preview
+    ? zh
+      ? "查看源代码"
+      : "View source"
+    : zh
+      ? "预览文件"
+      : "Preview file";
+  const openControl = file && (
+    <FileOpenControl
+      key={file.path}
+      api={api}
+      file={file}
+      active={active}
+      busy={busy}
+      zh={zh}
+      canOpen={data?.canOpenExternally !== false}
+      application={defaultApp}
+      openers={data?.openers ?? []}
+      onAction={openAction}
+      overflowItems={
+        compactFileActions
+          ? [
+              ...(canTogglePreview
+                ? [
+                    {
+                      label: previewLabel,
+                      icon: Code2,
+                      onSelect: () => setPreview(!preview),
+                    },
+                  ]
+                : []),
+              ...viewItems,
+            ]
+          : undefined
+      }
+    />
+  );
   const tabLabels = useMemo(
     () => filePathLabels(tabs.state.tabs.map((tab) => tab.file.path)),
     [tabs.state.tabs],
@@ -1206,7 +1288,7 @@ export default function App({
     const observer = new ResizeObserver(revealSelected);
     observer.observe(strip);
     return () => observer.disconnect();
-  }, [active, multiple, file?.path]);
+  }, [active, showFileTabs, file?.path]);
   if (workspaceRequired) {
     return (
       <main className="shell" data-theme={snapshot.theme?.mode ?? "light"}>
@@ -1247,8 +1329,28 @@ export default function App({
       }}
     >
       <nav className="file-toolbar">
-        <div className="file-navigation">
-          {multiple && tabs.state.tabs.length > 0 && (
+        {usesHostTitle && file && (
+          <div className="file-single-title">
+            <FileTypeIcon path={file.path} />
+            <Tooltip content={file.path}>
+              <span>{title}</span>
+            </Tooltip>
+            {selectedTab && isDirty(selectedTab) && (
+              <span aria-label={zh ? "未保存" : "Modified"}>•</span>
+            )}
+            <CapsuleButton
+              title={`${zh ? "关闭" : "Close"} ${file.path}`}
+              onClick={() => void closeFile(file.path)}
+            >
+              <X />
+            </CapsuleButton>
+          </div>
+        )}
+        <div
+          className="file-navigation"
+          hidden={!showFileTabs && !showBreadcrumbs}
+        >
+          {showFileTabs && (
             <div
               ref={tabStrip}
               className="file-tabs"
@@ -1264,7 +1366,11 @@ export default function App({
                     key={path}
                     onContextMenu={(event) => {
                       event.preventDefault();
-                      setTabMenu({ path, x: event.clientX, y: event.clientY });
+                      setTabMenu({
+                        path,
+                        x: event.clientX,
+                        y: event.clientY,
+                      });
                     }}
                   >
                     <Tooltip content={path}>
@@ -1285,23 +1391,25 @@ export default function App({
                           </span>
                         )}
                         {isDirty(tab) && (
-                          <span aria-label={zh ? "未保存" : "Modified"}>•</span>
+                          <span aria-label={zh ? "未保存" : "Modified"}>
+                            •
+                          </span>
                         )}
                       </button>
                     </Tooltip>
-                    <button
+                    <CapsuleButton
                       className="tab-close"
-                      aria-label={`${zh ? "关闭" : "Close"} ${path}`}
+                      title={`${zh ? "关闭" : "Close"} ${path}`}
                       onClick={() => void closeFile(path)}
                     >
                       <X />
-                    </button>
+                    </CapsuleButton>
                   </div>
                 );
               })}
             </div>
           )}
-          {!multiple && (
+          {showBreadcrumbs && (
             <FileBreadcrumbs
               api={api}
               active={active}
@@ -1316,33 +1424,6 @@ export default function App({
         </div>
         <div className="file-actions">
           <CapsuleGroup className="file-action-capsule">
-            <Menu
-              label={zh ? "显示选项" : "View options"}
-              triggerContent={<More />}
-              items={[
-                {
-                  label: zh ? "多标签页" : "Multiple tabs",
-                  icon: TabsIcon,
-                  checked: multiple,
-                  onSelect: () => void toggleMultiple(!multiple),
-                },
-                {
-                  label: zh ? "合并单子目录" : "Flatten empty directories",
-                  icon: TreeStructureIcon,
-                  checked: flatten,
-                  onSelect: () => setFlatten(!flatten),
-                },
-                {
-                  label: zh ? "显示 Git 状态" : "Show Git status",
-                  icon: GitBranchIcon,
-                  checked: showGit,
-                  onSelect: () => {
-                    setShowGit(!showGit);
-                    if (!showGit) void run("git-status", {});
-                  },
-                },
-              ]}
-            />
             {!file?.external && (
               <Tooltip content={zh ? "查找文件" : "Find file"}>
                 <CapsuleButton
@@ -1379,52 +1460,38 @@ export default function App({
                 </CapsuleButton>
               </Tooltip>
             )}
+            {compactFileActions ? (
+              openControl
+            ) : (
+              <Menu
+                label={zh ? "显示选项" : "View options"}
+                triggerContent={<More />}
+                popupAlign="end"
+                size="compact"
+                items={viewItems}
+              />
+            )}
           </CapsuleGroup>
-          {file &&
-            !file.readOnly &&
-            !selectedTab?.conflict &&
-            isMarkdown(file.path) && (
-              <Tooltip
-                content={
-                  preview
-                    ? zh
-                      ? "查看源代码"
-                      : "View source"
-                    : zh
-                      ? "预览文件"
-                      : "Preview file"
-                }
+          {!compactFileActions && canTogglePreview && (
+            <Tooltip content={previewLabel}>
+              <button
+                className="file-preview-toggle"
+                aria-label={previewLabel}
+                onClick={() => setPreview(!preview)}
               >
-                <button
-                  className="file-preview-toggle"
-                  onClick={() => setPreview(!preview)}
-                >
-                  <Code2 />
+                <Code2 />
+                <span>
                   {preview
-                    ? zh
-                      ? "查看源代码"
-                      : "View source"
+                    ? previewLabel
                     : zh
                       ? "预览"
                       : "Preview"}
-                </button>
-              </Tooltip>
-            )}
-
-          {file && (
-            <FileOpenControl
-              key={file.path}
-              api={api}
-              file={file}
-              active={active}
-              busy={busy}
-              zh={zh}
-              canOpen={data?.canOpenExternally !== false}
-              application={defaultApp}
-              openers={data?.openers ?? []}
-              onAction={openAction}
-            />
+                </span>
+              </button>
+            </Tooltip>
           )}
+
+          {!compactFileActions && openControl}
         </div>
       </nav>
       <div className="file-workbench">

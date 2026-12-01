@@ -185,12 +185,14 @@ export function ChatSidebar({
 }
 export interface ChatTopbarProps extends HTMLAttributes<HTMLElement> {
   title: string;
+  titleContent?: ReactNode;
   titleIcon?: ReactNode;
   titleAccessory?: ReactNode;
   actions?: ReactNode;
 }
 export function ChatTopbar({
   title,
+  titleContent,
   titleIcon,
   titleAccessory,
   actions,
@@ -215,8 +217,12 @@ export function ChatTopbar({
         </button>
       )}
       <div className="yomni-chat-topbar-title">
-        {titleIcon}
-        <strong>{title}</strong>
+        {titleContent ?? (
+          <>
+            {titleIcon}
+            <strong>{title}</strong>
+          </>
+        )}
         {titleAccessory}
       </div>
       {actions && <div className="yomni-chat-topbar-actions">{actions}</div>}

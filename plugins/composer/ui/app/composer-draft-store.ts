@@ -315,7 +315,9 @@ function moveNewComposerDraft(
       value.input ||
       value.attachments.length ||
       value.references?.length ||
-      value.skill
+      value.skill ||
+      value.execution ||
+      value.executor
     )
       localStorage.setItem(target, JSON.stringify(value));
     localStorage.removeItem(source);

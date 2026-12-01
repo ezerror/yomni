@@ -2,7 +2,8 @@
   position: relative;
   flex: none;
 }
-.approval-mode-menu > summary {
+.approval-mode-menu > summary,
+.approval-mode-readonly {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -16,6 +17,14 @@
   font-size: 12px;
   line-height: 20px;
   white-space: nowrap;
+}
+.approval-mode-readonly {
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+.approval-mode-readonly > svg {
+  flex: none;
 }
 .approval-mode-menu > summary::-webkit-details-marker {
   display: none;

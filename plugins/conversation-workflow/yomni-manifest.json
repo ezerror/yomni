@@ -10,9 +10,11 @@
     "yomni.run-state.write",
     "yomni.fs.read",
     "yomni.fs.write",
+    "yomni.model-cli.read",
     "yomni.conversation-workflow.cleanup"
   ],
   "contributions": ["permissions", "services"],
+  "optionalPermissions": ["yomni.model-cli.read"],
   "consumes": {
     "recordsQuery": {
       "contract": "yomni.conversations.records.query",
@@ -46,6 +48,13 @@
     },
     "attachments": {
       "contract": "yomni.attachments.content",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelCliCatalog": {
+      "contract": "yomni.models.cli-catalog",
       "apiVersion": 1,
       "autoBind": true,
       "optional": true,

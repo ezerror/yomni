@@ -16,6 +16,7 @@ import { recordRunStartTiming } from "./run-start-timing";
 import { RunHookDeniedError } from "./run-hook-denied-error";
 import { HostError } from "./host-error";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import { launchedAgentApprovalMode } from "@yomni/contracts/conversation-workflow";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
@@ -207,6 +208,7 @@ export class RunStartService {
       );
     const { profile, attachments } = await this.inputs.prepare(input);
     stage("prepare.inputs");
+    const approvalMode = launchedAgentApprovalMode(current?.launchApproval, profile);
     if (
       input.workspaceGuard === "allow" &&
       profile.connection?.kind !== "agent"
@@ -347,6 +349,9 @@ export class RunStartService {
           runId,
           startMessageId: message.id,
           model: input.selection.model,
+          ...(approvalMode
+            ? { launchApproval: { profileId: profile.id, mode: approvalMode } }
+            : {}),
           ...(recoverableLocalRun
             ? {
                 recoverableInvocation: {

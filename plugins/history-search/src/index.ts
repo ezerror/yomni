@@ -50,7 +50,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
       { id },
       scope,
     )) as ConversationRecordSnapshot | null;
-    if (!record || record.deletedAt) {
+    if (!record || record.deletedAt || record.preferences.presentation?.searchable === false) {
       await index.remove(id);
       revisions.delete(id);
     } else if (revisions.get(id) !== record.revision) {
@@ -64,7 +64,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
       {},
       scope,
     )) as readonly ConversationRecordSummary[];
-    await index.prune(current.map((item) => item.id));
+    await index.prune(current.filter((item) => item.preferences.presentation?.searchable !== false).map((item) => item.id));
     const ids = new Set(current.map((item) => item.id));
     for (const id of revisions.keys()) if (!ids.has(id)) revisions.delete(id);
     for (const record of current)

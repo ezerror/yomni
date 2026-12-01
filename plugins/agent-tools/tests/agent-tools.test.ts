@@ -34,6 +34,7 @@ import {
 import { bindPluginModule } from "../../../packages/plugin-sdk/src/yomni-binding";
 import { yomni } from "../../../packages/plugin-sdk/src/yomni";
 import { AgentToolsClient } from "../../../packages/plugin-sdk/src/agent-tools";
+import { CONVERSATION_WORKFLOW_QUERY } from "@yomni/contracts/conversation-workflow";
 import pkg from "../package.json";
 import declaration from "../yomni-manifest.json";
 import { activate } from "../src/index";
@@ -2099,6 +2100,84 @@ describe("Agent tools owner through standard services", () => {
         ),
     ).toBe(true);
     expect(await f.client().approvalMode()).toBe("full");
+  });
+  it("uses the bound conversation mode for native and built-in action approvals", async () => {
+    const service = "test.approval-workflow.query";
+    const f = await fixture(undefined, {
+      hookSources: [
+        {
+          manifest: {
+            ...bare("test.approval-workflow"),
+            provides: { [service]: CONVERSATION_WORKFLOW_QUERY },
+            contributions: ["services"],
+          },
+          load: async () => ({
+            activate: async () => ({
+              services: {
+                [service]: {
+                  ...CONVERSATION_WORKFLOW_QUERY,
+                  methods: {
+                    get: {
+                      call: (input, context) => {
+                        expect(input).toEqual({ args: [context.sessionId] });
+                        return {
+                          projectId: context.projectId,
+                          ...(context.sessionId === "session"
+                            ? {
+                                run: {
+                                  runId: "run",
+                                  status: "running",
+                                  launchApproval: { profileId: "managed-profile", mode: "ask" },
+                                },
+                              }
+                            : {}),
+                        };
+                      },
+                    },
+                  },
+                },
+              },
+            }),
+          }),
+        },
+      ],
+    });
+    const tools = f.client();
+    const context = f.context();
+    const scoped = tools.withScope({
+      projectId: context.projectId!,
+      sessionId: context.sessionId,
+    });
+    const run = { runId: context.runId, profileId: "managed-profile" };
+    await tools.setApprovalMode("full");
+    await expect(scoped.approvalMode(run)).resolves.toBe("ask");
+    await expect(scoped.approvalMode({ ...run, profileId: "other-profile" })).resolves.toBe("full");
+    await expect(scoped.approvalMode({ ...run, runId: "old-run" })).resolves.toBe("full");
+    const external = tools.requestApproval(
+      { id: "external", name: "native.write", input: {} },
+      context,
+      { profileId: run.profileId },
+    );
+    await vi.waitFor(async () =>
+      expect((await scoped.approvals()).pending).toHaveLength(1),
+    );
+    await tools.resolveApproval((await scoped.approvals()).pending[0]!.id, false);
+    await expect(external).resolves.toBe(false);
+
+    const executor = await tools.openExecutor(context);
+    const builtIn = executor.execute(
+      { id: "read", name: "read", input: { path: "file" } },
+      context,
+    );
+    await vi.waitFor(async () =>
+      expect((await scoped.approvals()).pending).toHaveLength(1),
+    );
+    await tools.resolveApproval((await scoped.approvals()).pending[0]!.id, true);
+    await expect(builtIn).resolves.toBe('{"path":"file"}');
+    await executor.close();
+    await expect(
+      tools.withScope({ projectId: context.projectId!, sessionId: "other" }).approvalMode(run),
+    ).resolves.toBe("full");
   });
   it("withdraws conflicting tool names without choosing a provider by discovery order", async () => {
     const f = await fixture();

@@ -94,9 +94,19 @@ try {
       method,
       input,
     );
+  const terminalStatus = bar.locator(
+    '[data-action-id="yomni.terminal.status-bar"]',
+  );
+  await expect(terminalStatus).toHaveCount(0);
+  await remote.press("Enter");
+  const remoteHosts = page.getByRole("dialog", { name: "Remote hosts" });
   await expect(
-    bar.getByRole("button", { name: "Open a project to use Terminal" }),
-  ).toBeDisabled();
+    remoteHosts.getByRole("button", { name: "Manage remote hosts" }),
+  ).toBeVisible();
+  await expect(remoteHosts).toBeFocused();
+  await remoteHosts.press("Escape");
+  await expect(remoteHosts).toBeHidden();
+  await expect(remote).toBeFocused();
   const project = join(artifacts, "project");
   await mkdir(project);
   await writeFile(join(project, "sample.txt"), "1234567890");
@@ -234,9 +244,7 @@ try {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await workspaceCall("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 760, 700);
-  await expect(
-    bar.getByRole("button", { name: "Terminal", exact: true }),
-  ).toBeVisible();
+  await expect(terminalStatus).toHaveCount(0);
   await expect(remote).toBeVisible();
   await expect
     .poll(() =>
@@ -258,7 +266,11 @@ try {
   await capture("dark-narrow");
   await page.keyboard.press("Escape");
   await expect(page.locator(".yomni-status-bar-popover")).toHaveCount(0);
-  await bar.getByRole("button", { name: "Terminal", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: /^(Toggle bottom panel|Toggle terminal drawer)$/,
+    })
+    .click();
   await expect(
     page.locator(".panel-region-bottom").getByRole("tab", { name: "Terminal" }),
   ).toBeVisible();

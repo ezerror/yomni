@@ -3,6 +3,7 @@ import { Menu, Tooltip, type MenuItem } from "@yomni/ui";
 import type { PluginFrontendApi } from "@yomni/contracts";
 import {
   ChevronDown as CaretDownIcon,
+  Ellipsis as MoreIcon,
   File as FileIcon,
   Terminal as TerminalIcon,
 } from "@yomni/ui/icons";
@@ -10,7 +11,11 @@ import type { DefaultApp } from "./state/use-default-application";
 import type { FileData } from "./state/file-tabs";
 
 export type OpenAction =
-  "default" | "application" | "terminal" | "folder" | "save-as";
+  | "default"
+  | "application"
+  | "terminal"
+  | "folder"
+  | "save-as";
 export function FileOpenControl({
   api,
   file,
@@ -21,6 +26,7 @@ export function FileOpenControl({
   application,
   openers,
   onAction,
+  overflowItems,
 }: {
   api: Pick<PluginFrontendApi, "command">;
   file: FileData;
@@ -31,6 +37,7 @@ export function FileOpenControl({
   application?: DefaultApp;
   openers: { id: string; label: string }[];
   onAction(action: OpenAction, opener?: string): void;
+  overflowItems?: readonly MenuItem[] | undefined;
 }) {
   const [terminal, setTerminal] = useState(false);
   useEffect(() => {
@@ -93,6 +100,24 @@ export function FileOpenControl({
       onSelect: () => onAction("save-as"),
     },
   ];
+  if (overflowItems) {
+    return (
+      <Menu
+        label={zh ? "更多文件操作" : "More file actions"}
+        triggerContent={<MoreIcon />}
+        popupAlign="end"
+        size="compact"
+        items={[
+          ...overflowItems,
+          ...items.map((item, index) =>
+            index === 0 && overflowItems.length
+              ? { ...item, separatorBefore: true }
+              : item,
+          ),
+        ]}
+      />
+    );
+  }
   return (
     <div className="file-open-control">
       <Tooltip content={zh ? `在 ${appName} 中打开` : `Open in ${appName}`}>

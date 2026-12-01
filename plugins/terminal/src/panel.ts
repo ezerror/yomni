@@ -6,9 +6,11 @@ import {
   operationErrorDetail,
   type PluginCommandDeclaration,
 } from "@yomni/contracts";
+import type { ModelCliTerminalLaunchRequest } from "@yomni/contracts/model-cli";
 import type { PluginRegistration, PluginUiRequest } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
-import type { TerminalControl } from "./control";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import type { TerminalControl, TerminalProgram } from "./control";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
@@ -88,6 +90,7 @@ export function registerTerminalPanel(
     {
       tabs: Map<string, string>;
       pending: Map<string, Promise<string>>;
+      transfers: Map<string, () => void>;
     }
   >();
   const stateFor = (context: ToolContext) => {
@@ -97,7 +100,7 @@ export function registerTerminalPanel(
     yomni.context.signal.throwIfAborted();
     let state = scopes.get(signal);
     if (!state) {
-      state = { tabs: new Map(), pending: new Map() };
+      state = { tabs: new Map(), pending: new Map(), transfers: new Map() };
       scopes.set(signal, state);
       const current = state;
       signal.addEventListener(
@@ -111,11 +114,18 @@ export function registerTerminalPanel(
     }
     return { ...state, signal };
   };
-  const resourceTab = (request: PluginUiRequest) => {
+  const resourceInput = (request: PluginUiRequest) => {
     try {
-      return String(JSON.parse(request.resource || "{}").tabId || "");
+      const value = JSON.parse(request.resource || "{}");
+      return {
+        tabId: typeof value?.tabId === "string" ? value.tabId : "",
+        ticket:
+          typeof value?.agentLaunchTicket === "string"
+            ? value.agentLaunchTicket
+            : undefined,
+      };
     } catch {
-      return "";
+      return { tabId: "" };
     }
   };
   const key = (request: PluginUiRequest, context: ToolContext) =>
@@ -126,12 +136,12 @@ export function registerTerminalPanel(
       request.resource ?? "",
     ]);
   const ensureTab = async (request: PluginUiRequest, context: ToolContext) => {
-    const explicit = resourceTab(request);
+    const { tabId: explicit, ticket } = resourceInput(request);
     if (explicit) {
       control.read({ tabId: explicit }, context);
       return explicit;
     }
-    const { tabs, pending, signal } = stateFor(context);
+    const { tabs, pending, transfers, signal } = stateFor(context);
     const scope = key(request, context);
     const existing = tabs.get(scope);
     if (
@@ -141,13 +151,71 @@ export function registerTerminalPanel(
       return existing;
     const started = pending.get(scope);
     if (started) return started;
-    const opening = control
-      .open({}, context, false, request.resource)
-      .then((tab) => {
+    const opening = (async () => {
+      const launch = ticket ? new AbortController() : undefined;
+      let program: TerminalProgram | undefined;
+      try {
+        if (ticket && launch) {
+          if (isRemotePath(context.workspacePath))
+            throw new Error("Local agent launch unavailable");
+          const services = yomni.context.services;
+          const serviceScope = {
+            projectId: context.projectId,
+            sessionId: context.sessionId,
+            signal: context.signal,
+          };
+          const agentLaunch = services?.agentLaunch;
+          if (agentLaunch) {
+            const input: ModelCliTerminalLaunchRequest = {
+              ticket,
+              lifetime: AbortSignal.any([signal, launch.signal]),
+            };
+            program = (await agentLaunch.call("redeem", input, serviceScope)) as TerminalProgram;
+          } else if (services?.connections) {
+            program = (await services.connections.call(
+              "resolveTerminalLaunch", { ticket }, serviceScope,
+            )) as TerminalProgram;
+          } else {
+            throw new Error("Local agent launch unavailable");
+          }
+          if ("release" in program) {
+            const managed = program;
+            program = {
+              ...managed,
+              release: () => {
+                launch.abort();
+                return managed.release();
+              },
+            };
+          }
+        }
+        const tab = await control.open({}, context, false, request.resource, program);
+        if (ticket) {
+          const port = control.port(tab.tabId, { ...context, signal });
+          const abort = () => {
+            transfers.delete(scope);
+            if (tabs.get(scope) === tab.tabId) tabs.delete(scope);
+            launch?.abort();
+            port.close?.();
+          };
+          context.signal.addEventListener("abort", abort, { once: true });
+          if (context.signal.aborted) {
+            abort();
+            context.signal.throwIfAborted();
+          }
+          transfers.set(scope, () => {
+            transfers.delete(scope);
+            context.signal.removeEventListener("abort", abort);
+          });
+        }
         signal.throwIfAborted();
         tabs.set(scope, tab.tabId);
         return tab.tabId;
-      });
+      } catch (error) {
+        launch?.abort();
+        throw error;
+      }
+    })();
     pending.set(scope, opening);
     try {
       return await opening;
@@ -182,11 +250,12 @@ export function registerTerminalPanel(
       },
     },
     bindTerminal(request, context) {
-      const { tabs } = stateFor(context);
+      const { tabs, transfers } = stateFor(context);
       const resource = key(request, context);
-      const tabId = resourceTab(request) || tabs.get(resource);
+      const tabId = resourceInput(request).tabId || tabs.get(resource);
       if (!tabId) throw new Error("Terminal tab unavailable");
       const port = control.port(tabId, context);
+      transfers.get(resource)?.();
       return {
         ...port,
         close() {
@@ -197,18 +266,18 @@ export function registerTerminalPanel(
     },
     async render(request, context) {
       const title = request.locale.startsWith("zh") ? "终端" : "Terminal";
+      const agentLaunch = !!resourceInput(request).ticket;
       const binding = {
         projectId: context.projectId,
         sessionId: context.sessionId,
         root: context.workspacePath,
       };
       try {
-        const tabId = await ensureTab(request, context);
         const config = (await yomni.context.config?.read())?.values ?? {};
-        // Configuration may await I/O while this instance is closed or revoked.
+        const tabId = await ensureTab(request, context);
         const terminal = control.read({ tabId }, context);
         return {
-          title,
+          title: agentLaunch ? terminal.title : title,
           data: {
             tabId,
             binding,
@@ -223,7 +292,12 @@ export function registerTerminalPanel(
           title,
           data: {
             binding,
-            startupError: operationErrorDetail(error),
+            ...(agentLaunch ? { newLaunchRequired: true } : {}),
+            startupError: agentLaunch
+              ? request.locale.startsWith("zh")
+                ? "无法启动智能体。请检查启动命令，再从标签栏重新打开。"
+                : "Could not start the agent. Check the launch command and open a new tab."
+              : operationErrorDetail(error),
             cwd: context.workspacePath,
             config: {},
           },

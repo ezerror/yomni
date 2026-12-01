@@ -1,6 +1,7 @@
 import type { PanelTab } from "./PanelProvider";
 import { panelFileTarget } from "./panel-file-target";
 import {
+  closeTabs,
   initialDockLayout,
   type DockLayout,
   type DockNode,
@@ -51,9 +52,9 @@ export async function saveWorkspace(
     key,
     {
       version: 1,
-      layout: value.layout,
+      layout: closeTabs(value.layout, value.tabs.filter((tab) => tab.transient).map((tab) => tab.key)),
       tabs: value.tabs
-        .filter((tab) => !tab.stageId && tab.id !== "host.injected")
+        .filter((tab) => !tab.stageId && !tab.transient && tab.id !== "host.injected")
         .map(
           ({ nativeSurfaceId: _surface, instance: _instance, ...tab }) => tab,
         ),

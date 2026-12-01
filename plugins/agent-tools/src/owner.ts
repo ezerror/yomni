@@ -1,4 +1,4 @@
-import { toolView } from "./tool-view";
+import { toolConversationWorkflow, toolView } from "./tool-view";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { preferenceScopeKey } from "@yomni/contracts/preference-scope";
 import { createHash, randomUUID } from "node:crypto";
@@ -6,6 +6,8 @@ import { dirname, join, resolve } from "node:path";
 import { rm } from "node:fs/promises";
 import type {
   AgentToolExecutor,
+  ApprovalMode,
+  SessionId,
   ToolCall,
   ToolContext,
   ToolDefinition,
@@ -61,6 +63,7 @@ interface Execution {
   readonly allowed: ReadonlySet<string> | undefined;
   readonly controller: AbortController;
   readonly detach: () => void;
+  readonly fixedApprovalMode?: ApprovalMode;
   readonly resumeToolWait?: PersistedToolWait;
   snapshot?: AgentToolsExecutionSnapshot;
 }
@@ -342,6 +345,7 @@ export class AgentToolsOwner {
         const registered = registry.get(call.name);
         const source = directory.signal(registered?.contribution);
         const recovery = this.current.getStore()?.resumeToolWait;
+        const fixedMode = this.current.getStore()?.fixedApprovalMode;
         const reopening = recovery?.callId === call.id;
         const bound = source
           ? { ...context, signal: AbortSignal.any([context.signal, source]) }
@@ -357,6 +361,7 @@ export class AgentToolsOwner {
           bound,
           {
             ...(approvalVersion === undefined ? {} : { approvalVersion }),
+            ...(fixedMode ? { fixedMode } : {}),
             ...(reopening ? { reopening } : {}),
             ...(park ? { park } : {}),
           },
@@ -753,6 +758,7 @@ export class AgentToolsOwner {
           : scopeKey(value.scopeKey),
       scope = await this.scope(caller, data, namespace, context.ownerSignal!);
     await scope.directory.discover(context.signal);
+    const fixedApprovalMode = await this.runApprovalMode(context, data.runId);
     authority(context);
     const controller = new AbortController(),
       signal = AbortSignal.any([
@@ -778,6 +784,7 @@ export class AgentToolsOwner {
       allowed: value.allowedToolIds ? new Set(value.allowedToolIds) : undefined,
       controller,
       detach: () => signal.removeEventListener("abort", cancel),
+      ...(fixedApprovalMode ? { fixedApprovalMode } : {}),
       ...(resume ? { resumeToolWait: structuredClone(resume) } : {}),
     };
     this.executions.set(id, execution);
@@ -849,6 +856,30 @@ export class AgentToolsOwner {
       current,
     ));
   }
+  async runApprovalMode(
+    context: ServiceCallContext,
+    runId: string,
+    profileId?: string,
+  ): Promise<ApprovalMode | undefined> {
+    if (!context.sessionId) return;
+    const projectId = context.projectId || undefined;
+    const workflow = await toolConversationWorkflow(this.host, {
+      ...(projectId ? { projectId } : {}),
+      sessionId: context.sessionId,
+      signal: context.signal,
+    });
+    const conversation = await workflow?.get(context.sessionId as SessionId);
+    const run = conversation?.run;
+    if (
+      conversation?.projectId === projectId &&
+      run?.runId === runId &&
+      (run.status === "starting" || run.status === "running" || run.status === "pause-requested") &&
+      run.launchApproval &&
+      (!profileId || run.launchApproval.profileId === profileId)
+    )
+      return run.launchApproval.mode;
+  }
+
   async requestApproval(input: unknown, context: ServiceCallContext) {
     const value = record(input),
       caller = authority(context),
@@ -862,6 +893,9 @@ export class AgentToolsOwner {
     text(call.name, "the action name");
     if (value.title !== undefined && typeof value.title !== "string")
       throw new Error("Provide an action title");
+    const fixedMode = typeof value.profileId === "string" && value.profileId
+      ? await this.runApprovalMode(context, data.runId, value.profileId)
+      : undefined;
     // External actions do not load tool providers; their pending request is the entire operation lifetime.
     return this.approvals.request(
       call,
@@ -875,6 +909,7 @@ export class AgentToolsOwner {
       },
       {
         external: true,
+        ...(fixedMode ? { fixedMode } : {}),
         ...(typeof value.title === "string" ? { title: value.title } : {}),
         scopeKey: scopeKey(value.scopeKey),
         consumer: caller.pluginId,

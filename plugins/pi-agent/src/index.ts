@@ -1,10 +1,12 @@
 import {
   AGENT_RUNTIME_CONTRACT,
   AGENT_HARNESS_CONTRACT,
+  MANAGED_TERMINAL_PROVIDER_CONTRACT,
   type AgentRunInvocation,
   type PluginModule,
 } from "@yomni/contracts";
 import { PiOwner } from "./owner";
+import { preparePiTerminal } from "./terminal-launch";
 import manifest from "../yomni-manifest.json";
 
 export const activate: PluginModule["activate"] = async (host) => {
@@ -52,6 +54,20 @@ export const activate: PluginModule["activate"] = async (host) => {
               const bound = { ...request, signal };
               yield* owner.runtime(dependencies, context, bound).run(bound);
             },
+          },
+        },
+      },
+      "yomni.pi-agent.terminal-launch": {
+        ...MANAGED_TERMINAL_PROVIDER_CONTRACT,
+        methods: {
+          prepare: {
+            requiredPermissions: [
+              "yomni.models.use",
+              "yomni.models.generate",
+              "yomni.process.spawn",
+            ],
+            call: (input, context) =>
+              preparePiTerminal(host, owner.assets, input, context),
           },
         },
       },

@@ -70,6 +70,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   const [rightDragExpanded, setRightDragExpanded] = useState(false);
   const upperRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
+  const parking = useRef<HTMLDivElement>(null);
   const stopDrag = useRef<(() => void) | null>(null);
   useEffect(() => () => stopDrag.current?.(), []);
   const { canSplitRightRegion, setCanSplitRightRegion } = panels;
@@ -97,7 +98,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
     rightVisible &&
     (rightDragWidth !== null ? rightDragExpanded : expanded === "right");
   const rightResizable =
-    rightVisible && canSplitRightRegion;
+    rightVisible && !panels.rightNarrowExpanded && canSplitRightRegion;
   const resizeRegion = (
     region: DockRegion,
     event: ReactPointerEvent<HTMLDivElement>,
@@ -300,6 +301,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
           </>
         )}
       </div>
+      <div ref={parking} className="panel-portal-host" data-panel-parking />
       {panels.retained
         .filter(
           ({ workspaceKey, tab }) =>
@@ -310,6 +312,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
             key={`${workspaceKey}:${tab.key}:${tab.instance ?? ""}`}
             workspaceKey={workspaceKey}
             tab={tab}
+            parking={parking}
             layoutRevision={panels.layout}
           />
         ))}

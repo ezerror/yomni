@@ -7,6 +7,7 @@ import {
 export default async function (pi) {
   const config = JSON.parse(process.env.YOMNI_PI_BRIDGE);
   delete process.env.YOMNI_PI_BRIDGE;
+  const modelId = config.modelId ?? "selected";
   const headers = {
     authorization: `Bearer ${config.token}`,
     "content-type": "application/json",
@@ -49,12 +50,12 @@ export default async function (pi) {
     api: "yomni",
     models: [
       {
-        id: "selected",
-        name: "Selected Yomni model",
-        reasoning: true,
-        input: ["text", "image"],
+        id: modelId,
+        name: config.modelName ?? "Selected Yomni model",
+        reasoning: !config.nativeTerminal,
+        input: config.supportsImages === false ? ["text"] : ["text", "image"],
         contextWindow: config.inputBudget,
-        maxTokens: Math.min(8192, config.inputBudget),
+        maxTokens: Math.min(config.maxOutputTokens ?? 8192, config.inputBudget),
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
       },
     ],
@@ -66,7 +67,7 @@ export default async function (pi) {
           content: [],
           api: "yomni",
           provider: "yomni",
-          model: "selected",
+          model: modelId,
           usage: zeroUsage(),
           stopReason: "pending",
           timestamp: Date.now(),
@@ -168,6 +169,8 @@ export default async function (pi) {
         };
       },
     });
+  // Interactive Pi owns its native tools and UI. The chat harness uses Yomni's approvals.
+  if (config.nativeTerminal) return;
   pi.on("tool_call", async (event) => {
     if (exported.has(event.toolName)) return;
     if (!config.externalToolsAllowed)

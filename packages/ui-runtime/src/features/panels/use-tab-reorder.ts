@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+} from "react";
 
 const tabType = "application/x-yomni-panel-tab";
 type Target = { key: string; edge: "before" | "after" };
@@ -34,6 +40,21 @@ export function useTabReorder(
     dragging,
     target,
     end,
+    onKeyDown(event: KeyboardEvent<HTMLElement>, key: string) {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+      if (
+        !(event.target instanceof HTMLElement) ||
+        event.target.getAttribute("role") !== "tab"
+      )
+        return;
+      const direction =
+        event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+      if (!direction) return;
+      event.preventDefault();
+      const adjacent = keys[keys.indexOf(key) + direction];
+      if (adjacent) reorder(key, adjacent, direction < 0 ? "before" : "after");
+    },
     start(event: DragEvent<HTMLElement>, key: string) {
       source.current = { key, workspace };
       event.dataTransfer.effectAllowed = "move";

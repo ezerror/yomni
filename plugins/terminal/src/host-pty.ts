@@ -22,6 +22,7 @@ export async function createHostPty(
   input: {
     executable: string;
     args: string[];
+    env?: Readonly<Record<string, string | null>>;
     cwd: string;
     cols: number;
     rows: number;

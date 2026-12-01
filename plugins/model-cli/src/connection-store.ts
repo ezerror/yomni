@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type {
   AgentConnection,
   AgentConnectionInput,
+  AgentLaunchPreferences,
   ConnectionInspection,
 } from "@yomni/contracts";
 import { readJson, writeJson } from "./atomic-json";
@@ -80,6 +81,18 @@ export class ConnectionStore {
   }
   saveMetadata(id: string, value: ConnectionInspection) {
     return writeJson(join(this.root, "metadata", `${id}.json`), value);
+  }
+  agentLaunchPreferences(fallback: AgentLaunchPreferences) {
+    return readJson(join(this.root, "agent-launch.json"), fallback);
+  }
+  saveAgentLaunchPreferences(fallback: AgentLaunchPreferences, input: AgentLaunchPreferences) {
+    return this.mutate(async () => {
+      const latest = await this.agentLaunchPreferences(fallback);
+      const revision = latest.revision ?? 0;
+      if ((input.revision ?? 0) !== revision)
+        throw new Error("Agent Launch settings have changed. Refresh and retry.");
+      await writeJson(join(this.root, "agent-launch.json"), { ...input, revision: revision + 1 });
+    });
   }
   private bindingPath(id: string, sessionId: string, workspace?: string) {
     const key = createHash("sha256")

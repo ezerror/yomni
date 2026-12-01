@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus } from "@yomni/ui/icons";
+import { isImeComposing } from "@yomni/ui/primitives";
 import { useTranslation } from "react-i18next";
 import type { AgentModel } from "@yomni/contracts";
 import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
@@ -59,6 +60,7 @@ export function ConnectionModels({
             maxLength={200}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
+              if (isImeComposing(e.nativeEvent)) return;
               if (e.key === "Escape") {
                 e.preventDefault();
                 e.stopPropagation();

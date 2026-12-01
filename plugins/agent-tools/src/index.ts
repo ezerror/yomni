@@ -100,7 +100,14 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
           mode: method(
             "yomni.agent-tools.execute",
-            () => owner.preferences.mode,
+            async (input, context) => {
+              const value = input as { runId?: unknown; profileId?: unknown } | undefined;
+              const mode = typeof value?.runId === "string" &&
+                typeof value.profileId === "string" && value.profileId
+                ? await owner.runApprovalMode(context, value.runId, value.profileId)
+                : undefined;
+              return mode ?? owner.preferences.mode;
+            },
           ),
         },
       },

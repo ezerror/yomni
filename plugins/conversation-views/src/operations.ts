@@ -253,13 +253,17 @@ export function conversationOperations(
           .object({
             projectId: project.optional(),
             hidden: z.boolean().optional(),
+            launchAgentId: z.string().trim().min(1).max(200).optional(),
           })
           .strict()
           .parse(raw);
         const selectedProject = await scopedProject(value.projectId, context);
         const created = await conversations.create(
           selectedProject,
-          value.hidden ? { hidden: true } : undefined,
+          {
+            ...(value.hidden ? { hidden: true } : {}),
+            ...(value.launchAgentId ? { launchAgentId: value.launchAgentId } : {}),
+          },
         );
         if (!selectedProject) {
           const resource = await workspaces.allocate(

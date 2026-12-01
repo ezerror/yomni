@@ -11,9 +11,10 @@ const result = await build({
     resolveDir: site,
     loader: "tsx",
     contents: `
-      import React, {useState} from 'react';
+      import React, {useRef, useState} from 'react';
       import {createRoot} from 'react-dom/client';
       import {Dialog} from '../../packages/ui/src/dialog';
+      import {Menu} from '../../packages/ui/src/menu';
       import {UiProvider} from '../../packages/ui/src/provider';
       import {Select} from '../../packages/ui/src/primitives';
 
@@ -21,11 +22,13 @@ const result = await build({
         const [open, setOpen] = useState('');
         const [child, setChild] = useState(false);
         const [removed, setRemoved] = useState(false);
+        const actions = useRef(null);
         return <UiProvider>
           <button onClick={() => setOpen('standard')}>Open standard</button>
           <button onClick={() => setOpen('form')}>Open form</button>
           <button onClick={() => setOpen('conditional')}>Open conditional</button>
           <button onClick={() => setOpen('nested')}>Open nested</button>
+          <Menu label="Item actions" triggerRef={actions} items={[{label:'Rename item',onSelect:()=>setOpen('rename')}]}/>
           {!removed && <button onClick={() => {setOpen('removed');setRemoved(true)}}>Open removed</button>}
           <Dialog open={open === 'standard'} onOpenChange={() => setOpen('')} title="Standard dialog" description="Choose an action" footer={<button onClick={() => setOpen('')}>Cancel</button>}>
             <p>Dialog content</p>
@@ -35,6 +38,7 @@ const result = await build({
             <input aria-label="Name" autoFocus />
           </Dialog>
           {open === 'conditional' && <Dialog open onOpenChange={() => setOpen('')} title="Conditional dialog"><p>Conditional content</p></Dialog>}
+          {open === 'rename' && <Dialog open onOpenChange={() => setOpen('')} returnFocusRef={actions} title="Rename item"><input aria-label="Item name" autoFocus /></Dialog>}
           {open === 'removed' && <Dialog open onOpenChange={() => setOpen('')} title="Removed trigger"><p>Removed trigger content</p></Dialog>}
           <Dialog open={open === 'nested'} onOpenChange={() => setOpen('')} title="Parent dialog">
             <button onClick={() => setChild(true)}>Open child</button>
@@ -111,6 +115,23 @@ test("dialog preserves an explicitly focused input", async ({ page }) => {
   await expect(
     page.getByRole("button", { name: "Open form", exact: true }),
   ).toBeFocused();
+});
+
+test("closing a menu-opened dialog returns focus to the menu trigger", async ({
+  page,
+}) => {
+  const trigger = page.getByRole("button", { name: "Item actions", exact: true });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const item = page.getByRole("menuitem", { name: "Rename item", exact: true });
+  await expect(item).toBeFocused();
+  await page.keyboard.press("Enter");
+  const field = page.getByRole("textbox", { name: "Item name", exact: true });
+  await expect(field).toBeFocused();
+  await expect(item).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(trigger).toBeFocused();
 });
 
 for (const query of ["", "?shadow=1"]) {

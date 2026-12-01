@@ -22,14 +22,16 @@ export function usePluginView(
   sessionOverride?: string,
   projectScopeOverride = false,
   enabled = true,
+  projectOverride?: string,
 ) {
   const {
-    projectId,
+    projectId: currentProjectId,
     resolveProjectId,
     sessionId: currentSessionId,
     revisions,
     descriptors,
   } = usePluginUi();
+  const projectId = projectOverride ?? currentProjectId;
   const sessionId = sessionOverride ?? currentSessionId;
   const owner = descriptors.find((item) => item.id === id)?.owner ?? "";
   const projectComposer =

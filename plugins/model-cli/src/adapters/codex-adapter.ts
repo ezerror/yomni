@@ -14,6 +14,7 @@ import type { ConnectionAdapter, RuntimePorts } from "../adapter";
 import type { ApiCliRoute } from "../api-harness";
 import { CodexResetCredits } from "./codex-reset-credits";
 import { npmCliMaintenance } from "../npm-cli-maintenance";
+import { codexAccountHome } from "./codex-launch-environment";
 
 interface CodexModelListItem {
   model: string;
@@ -126,10 +127,7 @@ export class CodexAdapter implements ConnectionAdapter {
   ) {
     if (isRemotePath(cwd)) return this.transport(connection, undefined, cwd);
     if (route) return this.transport(connection, route.home, cwd, route, hostTools);
-    const home =
-      connection.authentication === "isolated-cli"
-        ? join(this.root, "cli-homes", connection.id)
-        : undefined;
+    const home = codexAccountHome(this.root, connection);
     if (home) await mkdir(home, { recursive: true });
     if (hostTools)
       return this.transport(connection, home, undefined, undefined, hostTools);

@@ -9,6 +9,7 @@ import type {
   SessionId,
 } from "./session";
 import type { RunSnapshot } from "./models";
+import type { ModelProfile } from "./model-profiles";
 import type { ConversationRecordHistoryBase } from "./conversation-records";
 
 export const CONVERSATION_WORKFLOW_OWNER = "yomni.conversation-workflow";
@@ -66,6 +67,19 @@ export type ConversationWorkflowSnapshot = Omit<
     readonly fingerprint: string;
   };
 };
+
+export function launchedAgentApprovalMode(
+  binding: ConversationWorkflowSnapshot["launchApproval"],
+  profile: ModelProfile | undefined,
+) {
+  if (
+    binding &&
+    profile?.connection?.kind === "agent" &&
+    profile.connection.adapterId === binding.adapterId &&
+    (!binding.profileId || profile.id === binding.profileId)
+  )
+    return binding.mode;
+}
 
 /** Eligible only after a cancelled run confirms its exact initiating message. */
 export function retractableCancelledInput(
@@ -180,6 +194,15 @@ export interface ConversationWorkflowOperations {
     throughMessageId: string,
     editContent?: string,
   ): Promise<ConversationWorkflowSnapshot>;
+  openSideConversation(
+    parentId: SessionId,
+    projectId: string | undefined,
+    input?: { readonly selectedText?: string; readonly temporary?: boolean },
+  ): Promise<ConversationWorkflowSnapshot>;
+  listSideConversations(
+    parentId: SessionId,
+    projectId: string | undefined,
+  ): Promise<readonly ConversationWorkflowSummary[]>;
   list(
     projectId: string | undefined,
   ): Promise<readonly ConversationWorkflowSummary[]>;
@@ -296,7 +319,7 @@ export interface ConversationWorkflowOperations {
   acknowledgePluginCleanup(id: SessionId, owner: string): Promise<void>;
   create(
     projectId: string | undefined,
-    options?: { hidden?: boolean },
+    options?: { hidden?: boolean; launchAgentId?: string },
   ): Promise<ConversationWorkflowSnapshot>;
   createDelegate(
     projectId: string | undefined,
@@ -349,6 +372,7 @@ export const CONVERSATION_WORKFLOW_QUERY_METHODS = [
   "catalog",
   "previewMessageDeletion",
   "list",
+  "listSideConversations",
   "get",
   "workspaceSession",
   "scheduledWorkspace",
@@ -360,8 +384,10 @@ export const CONVERSATION_WORKFLOW_QUERY_METHODS = [
 ] as const;
 export const CONVERSATION_WORKFLOW_WRITE_METHODS = [
   "deleteMessageTurn",
+  "retractCancelledInput",
   "setBookmark",
   "fork",
+  "openSideConversation",
   "setWorkspaceBinding",
   "stageSetup",
   "updateSetupActivity",
@@ -370,7 +396,6 @@ export const CONVERSATION_WORKFLOW_WRITE_METHODS = [
   "setScheduledRoleExecution",
   "delete",
   "acknowledgePluginCleanup",
-  "retractCancelledInput",
   "create",
   "createDelegate",
   "discardDrafts",

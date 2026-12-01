@@ -18,8 +18,10 @@ export interface PopoverMorphProps {
   anchor: HTMLElement | { x: number; y: number } | null;
   children: ReactNode;
   className?: string;
-  /** Align the popup's start edge with the trigger instead of opening beside it. */
-  align?: "start" | "end";
+  /** Auto tries the trigger's start edge before its end edge. */
+  align?: "start" | "end" | "auto";
+  /** Keep the popup inside this horizontal area when it fits. */
+  horizontalBoundary?: HTMLElement | undefined;
   /** Position relative to the trigger using the measured popup size. */
   placement?: "above-start" | "above-center" | "above-end" | "right-end";
   /** Recalculate after an anchor moves without changing size. */
@@ -38,6 +40,7 @@ export function PopoverMorph({
   children,
   className,
   align = "end",
+  horizontalBoundary,
   placement,
   repositionKey,
   interactionBoundary,
@@ -89,19 +92,29 @@ export function PopoverMorph({
         return;
       }
       const bounds = anchor.getBoundingClientRect();
+      const boundary = horizontalBoundary?.getBoundingClientRect();
+      const fits = boundary && boundary.width >= popup.offsetWidth + 16;
+      const leftEdge = fits ? Math.max(8, boundary.left + 8) : 8;
+      const rightEdge = fits
+        ? Math.min(window.innerWidth - 8, boundary.right - 8)
+        : window.innerWidth - 8;
       const rightSide = placement === "right-end";
       const preferredLeft = rightSide
         ? bounds.right + 6 + popup.offsetWidth <= window.innerWidth - 8
           ? bounds.right + 6
           : bounds.left - popup.offsetWidth - 6
-        : placement === "above-end" || (!placement && align === "end")
+        : placement === "above-end" ||
+            (!placement &&
+              (align === "end" ||
+                (align === "auto" &&
+                  bounds.left + popup.offsetWidth > rightEdge)))
           ? bounds.right - popup.offsetWidth
           : placement === "above-center"
             ? bounds.left + bounds.width / 2 - popup.offsetWidth / 2
             : bounds.left;
       const left = Math.max(
-        8,
-        Math.min(preferredLeft, window.innerWidth - popup.offsetWidth - 8),
+        leftEdge,
+        Math.min(preferredLeft, rightEdge - popup.offsetWidth),
       );
       const preferred = rightSide
         ? bounds.bottom - popup.offsetHeight
@@ -129,6 +142,7 @@ export function PopoverMorph({
     const observer = new ResizeObserver(position);
     observer.observe(popup);
     if (anchor instanceof HTMLElement) observer.observe(anchor);
+    if (horizontalBoundary) observer.observe(horizontalBoundary);
     window.addEventListener("resize", position);
     window.addEventListener("scroll", position, true);
     return () => {
@@ -136,7 +150,15 @@ export function PopoverMorph({
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position, true);
     };
-  }, [open, anchor, placement, align, repositionKey, element]);
+  }, [
+    open,
+    anchor,
+    placement,
+    align,
+    horizontalBoundary,
+    repositionKey,
+    element,
+  ]);
   const { reduced, duration, offset, intensity } = useUiMotion();
   useEffect(() => {
     if (!open) return;
@@ -178,8 +200,13 @@ export function PopoverMorph({
   const bounds =
     anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null;
   const pointer = anchor && !(anchor instanceof HTMLElement) ? anchor : null;
-  const x =
-    (align === "start" ? bounds?.left : bounds?.right) ?? pointer?.x ?? 0;
+  const startsAtAnchor =
+    align !== "end" &&
+    (align === "start" ||
+      !bounds ||
+      !measured ||
+      measured.left >= bounds.left - 1);
+  const x = (startsAtAnchor ? bounds?.left : bounds?.right) ?? pointer?.x ?? 0;
   const y = bounds ? bounds.bottom + 6 : (pointer?.y ?? 0);
   const left = measured
     ? (measured?.left ?? bounds?.left ?? 8)
@@ -208,7 +235,7 @@ export function PopoverMorph({
         ? placement === "above-end"
           ? "inset(92% 0 0 92% round 12px)"
           : "inset(92% 92% 0 0 round 12px)"
-        : align === "start"
+        : startsAtAnchor
           ? "inset(0 92% 92% 0 round 12px)"
           : "inset(0 0 92% 92% round 12px)";
   return createPortal(
@@ -230,7 +257,7 @@ export function PopoverMorph({
                   ? placement === "above-end"
                     ? "bottom right"
                     : "bottom left"
-                  : align === "start"
+                  : startsAtAnchor
                     ? "top left"
                     : "top right",
           }}

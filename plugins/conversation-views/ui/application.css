@@ -114,6 +114,42 @@
 .workspace.native-conversation-view {
   grid-template-columns: minmax(0, 1fr) minmax(340px, 44%);
 }
+.workspace.side-conversation-workspace {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr) auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.side-conversation-workspace .conversation-scroller,
+.side-conversation-workspace .standard-conversation {
+  min-width: 0;
+}
+.side-conversation-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 12px;
+  color: var(--yomni-muted);
+  font-size: var(--font-ui, 13px);
+}
+.side-conversation-selection {
+  max-height: 120px;
+  overflow: auto;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--yomni-border);
+  color: var(--yomni-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.side-chat-selection-action {
+  position: fixed;
+  z-index: 100;
+  border-radius: 6px;
+  background: var(--yomni-surface);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 16%);
+}
 .native-conversation-view > .topbar {
   grid-column: 1 / -1;
   grid-row: 1;

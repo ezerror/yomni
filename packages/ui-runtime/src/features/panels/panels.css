@@ -270,6 +270,13 @@
 .panel-portal-host {
   display: none;
 }
+[data-panel-drop="true"] {
+  background-color: var(--yomni-soft);
+}
+.panel-main-content {
+  min-width: 0;
+  min-height: 0;
+}
 .panel-pane .yomni-panel-dock-header {
   min-width: 0;
 }

@@ -6,7 +6,14 @@ import {
   type SetStateAction,
 } from "react";
 import type { PanelTab } from "./PanelProvider";
-import { initialDockLayout, type DockLayout } from "./dock-layout";
+import {
+  closeTabs,
+  focusPane,
+  initialDockLayout,
+  paneForTab,
+  selectTab,
+  type DockLayout,
+} from "./dock-layout";
 import {
   loadWorkspace,
   saveWorkspace,
@@ -151,6 +158,32 @@ export function useWorkspacePanels(
     [current, changed],
   );
   return {
+    origin(scope: string) {
+      const state = byId.get(scope);
+      if (!state) return;
+      const [, projectId, sessionId] = JSON.parse(state.scope) as [
+        string,
+        string,
+        string,
+      ];
+      return { projectId, sessionId };
+    },
+    close(scope: string, keys: ReadonlySet<string>) {
+      const state = byId.get(scope);
+      if (!state || !state.tabs.some((tab) => keys.has(tab.key))) return;
+      state.tabs = state.tabs.filter((tab) => !keys.has(tab.key));
+      state.layout = closeTabs(state.layout, [...keys]);
+      changed(state);
+    },
+    restoreDockTab(scope: string, key: string) {
+      const state = byId.get(scope);
+      if (!state) return false;
+      const pane = paneForTab(state.layout, key);
+      if (!pane) return false;
+      state.layout = focusPane(selectTab(state.layout, key), pane);
+      changed(state);
+      return true;
+    },
     instance(scope: string, tabKey: string) {
       return byId.get(scope)?.tabs.find((tab) => tab.key === tabKey)?.instance;
     },

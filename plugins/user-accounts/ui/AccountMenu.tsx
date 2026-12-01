@@ -9,9 +9,10 @@ import {
 } from "@yomni/plugin-sdk/application-clients";
 import { observeAccountSession } from "@yomni/plugin-sdk/application-clients";
 import { readPluginCatalog } from "./catalog";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { createLatestRefresh } from "@yomni/ui-runtime/latest-refresh";
 import { Menu, type MenuItem } from "@yomni/ui/menu";
+import { PopoverMorph } from "@yomni/ui/popover-morph";
 import { type Appearance } from "@yomni/ui/appearance";
 import {
   Settings,
@@ -53,11 +54,13 @@ export function AccountMenu({
   sessionId = "",
   onSettings,
   expanded = false,
+  statusTrigger,
 }: {
   projectId?: string;
   sessionId?: string;
   onSettings: (section: SettingsSection) => void;
   expanded?: boolean;
+  statusTrigger?: RefObject<HTMLButtonElement | null>;
 }) {
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
@@ -337,7 +340,7 @@ export function AccountMenu({
   ];
   return (
     <div
-      className={`account-menu-entry${expanded ? " account-menu-expanded" : ""}`}
+      className={`account-menu-entry${statusTrigger ? " account-menu-status" : expanded ? " account-menu-expanded" : ""}`}
     >
       <Menu
         className="account-menu"
@@ -345,18 +348,32 @@ export function AccountMenu({
           if (open) setMenuRevision((current) => current + 1);
         }}
         label={label("账户菜单", "Account menu")}
-        popupPlacement={expanded ? "above-start" : "right-end"}
+        popupPlacement={statusTrigger || expanded ? "above-start" : "right-end"}
+        size={statusTrigger ? "compact" : "default"}
+        {...(statusTrigger ? { triggerRef: statusTrigger } : {})}
         triggerContent={
           <>
             <UserAvatar user={user} />
-            {expanded && (
-              <span className="account-menu-name">{user?.displayName}</span>
+            {(statusTrigger || expanded) && user?.displayName && (
+              <span className="account-menu-name">{user.displayName}</span>
             )}
           </>
         }
         items={items}
       />
-      {error && (
+      {statusTrigger ? (
+        <PopoverMorph
+          open={Boolean(error)}
+          onOpenChange={(open) => {
+            if (!open) setError("");
+          }}
+          anchor={statusTrigger.current}
+          placement="above-start"
+          className="account-menu-status-error"
+        >
+          <p role="alert">{error}</p>
+        </PopoverMorph>
+      ) : error ? (
         <p
           role="alert"
           className="account-menu-error"
@@ -364,8 +381,28 @@ export function AccountMenu({
         >
           {error}
         </p>
-      )}
+      ) : null}
     </div>
+  );
+}
+
+export function StatusBarAccountMenu({
+  projectId = "",
+  sessionId = "",
+  onOpenSettings,
+}: {
+  projectId?: string;
+  sessionId?: string;
+  onOpenSettings: (section: SettingsSection) => void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <AccountMenu
+      projectId={projectId}
+      sessionId={sessionId}
+      onSettings={onOpenSettings}
+      statusTrigger={trigger}
+    />
   );
 }
 

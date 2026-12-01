@@ -25,6 +25,7 @@ import { isDeepStrictEqual } from "node:util";
 import { prepareRemoteCli } from "./transport/remote-cli";
 import { currentCliProcessScope } from "./transport/process-scope";
 import { CliMaintenance } from "./cli-maintenance";
+import { resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
 
 export class ConnectionService {
   approvalMode: () => import("@yomni/contracts").ApprovalMode = () => "ask";
@@ -74,6 +75,26 @@ export class ConnectionService {
   }
   adapters() {
     return [...this.registry.values()].map((a) => a.descriptor);
+  }
+  findAgentExecutable(command: string): string | undefined {
+    return findCli("", command, this.discoveryEnv).executable;
+  }
+  resolveAgentExecutable(executable: string) {
+    const launch = resolveLaunch(executable, this.discoveryEnv);
+    if (!launch.args.length) return { executable: launch.executable, args: launch.args };
+    if (process.platform === "win32" && process.versions.electron) {
+      // Electron's Windows executable has no console stdio in Node mode.
+      const node = launch.executable === process.execPath
+        ? resolveLaunchCandidates("node.exe", this.discoveryEnv)[0]
+        : launch.executable;
+      if (!node) throw new Error("Node.js is required to run this command in a Windows terminal");
+      return { executable: node, args: launch.args };
+    }
+    return {
+      executable: launch.executable,
+      args: launch.args,
+      env: { ELECTRON_RUN_AS_NODE: "1" },
+    };
   }
   private adapter(id: string) {
     const adapter = this.registry.get(id);

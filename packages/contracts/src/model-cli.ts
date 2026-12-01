@@ -3,6 +3,14 @@ import type { ModelSelection } from "./model-profiles";
 export type {
   AgentConnection,
   AgentConnectionInput,
+  AgentLaunchApprovalMode,
+  AgentLaunchCatalog,
+  AgentLaunchCatalogInput,
+  AgentLaunchCatalogItem,
+  AgentLaunchOverride,
+  AgentLaunchPreferences,
+  AgentLaunchResolution,
+  AgentLaunchSurface,
   AgentModel,
   CliDiscoveryInput,
   CliInstallation,
@@ -10,11 +18,24 @@ export type {
   CliVersionStatus,
   ConnectionAdapterDescriptor,
   ConnectionInspection,
+  CustomCliLaunchAgent,
+  ManagedTerminalAgentLaunch,
+  ResolveAgentLaunchInput,
+  TerminalAgentLaunch,
 } from "./connections";
 export const MODEL_CLI_CATALOG_CONTRACT = {
   contract: "yomni.models.cli-catalog",
   apiVersion: 1,
 } as const;
+export const MODEL_CLI_TERMINAL_LAUNCH_CONTRACT = {
+  contract: "yomni.models.cli-terminal-launch",
+  apiVersion: 1,
+  transport: "reference",
+} as const;
+export interface ModelCliTerminalLaunchRequest {
+  readonly ticket: string;
+  readonly lifetime: AbortSignal;
+}
 export const MODEL_CLI_OPERATIONS_CONTRACT = {
   contract: "yomni.models.cli-operations",
   apiVersion: 1,

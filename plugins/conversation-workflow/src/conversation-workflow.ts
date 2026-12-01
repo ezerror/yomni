@@ -22,6 +22,7 @@ import {
   recordFields,
   runData,
   recordMessages,
+  recordSideConversation,
 } from "./record-mapping";
 import type { WorkflowAttachments } from "./attachments";
 import {
@@ -47,8 +48,8 @@ import {
 import { HostError } from "./workflow-error";
 import { restoreQueuedStart } from "./queued-start";
 
-import { SessionDraftStore } from "./session-draft-store";
 
+import { SessionDraftStore } from "./session-draft-store";
 import { isTaskSourcePresentation } from "./task-source-presentation";
 import {
   commitToolExecution,
@@ -71,6 +72,10 @@ export interface ConversationWorkflowPorts {
   readonly runs: RunStateClient;
   readonly attachments?: WorkflowAttachments;
   readonly cleanup: WorkflowCleanupStore;
+  readonly resolveLaunchApproval?: (
+    agentId: string,
+    projectId: string | undefined,
+  ) => Promise<Conversation["launchApproval"]>;
   /** Metadata-only cleanup directory, including temporarily disabled providers. */
   readonly cleanupOwners?: () => readonly string[];
 }
@@ -379,6 +384,19 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         "Some interrupted conversations require explicit recovery",
         error,
       );
+    }
+    const records = await this.ports.records.list({});
+    const ids = new Set(records.map((record) => record.id));
+    for (const record of records) {
+      const side = recordSideConversation(record);
+      if (!side) continue;
+      if (side.persistence === "temporary" || !ids.has(side.parentSessionId)) {
+        try {
+          await this.delete(record.id as SessionId);
+        } catch (error) {
+          console.warn("Side chat cleanup requires retry", error);
+        }
+      }
     }
     try {
       await this.attachments.collect();
@@ -934,6 +952,32 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     throughMessageId: string,
     editContent?: string,
   ): Promise<Conversation> {
+    return this.branch(id, projectId, { throughMessageId, editContent });
+  }
+
+  openSideConversation(
+    id: SessionId,
+    projectId: string | undefined,
+    input: { readonly selectedText?: string; readonly temporary?: boolean } = {},
+  ): Promise<Conversation> {
+    const selectedText = input.selectedText?.trim();
+    if (selectedText && selectedText.length > 32_000)
+      throw new Error("Select a shorter passage to open a side chat");
+    return this.branch(id, projectId, {
+      side: { temporary: input.temporary === true, selectedText },
+    });
+  }
+
+  private branch(
+    id: SessionId,
+    projectId: string | undefined,
+    options: {
+      throughMessageId?: string;
+      editContent?: string | undefined;
+      side?: { temporary: boolean; selectedText: string | undefined };
+    },
+  ): Promise<Conversation> {
+    const { throughMessageId, editContent, side } = options;
     const cloneAttachment = async (id: string) => {
       if (!this.ports.attachments)
         throw new Error(
@@ -949,34 +993,47 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       const source = await this.get(id);
       if (!source || source.projectId !== projectId)
         throw new Error("Conversation unavailable");
-      const index = source.messages.findIndex(
-        (message) => message.id === throughMessageId,
-      );
-      if (index < 0) throw new Error("Message unavailable");
-      const selected = source.messages[index]!;
+      if (source.sideConversation || (side && (source.archived || source.recordRevision === undefined)))
+        throw new Error("Open a side chat from an active main conversation");
+      const index = side
+        ? source.messages.length - 1
+        : source.messages.findIndex((message) => message.id === throughMessageId);
+      if (!side && index < 0) throw new Error("Message unavailable");
+      const selected = source.messages[index];
       if (
         editContent !== undefined &&
-        (selected.role !== "user" ||
+        (selected?.role !== "user" ||
           (!editContent.trim() && !selected.attachments?.length))
       )
         throw new Error("Invalid edited user message");
-      const prefix = source.messages.slice(0, index + 1);
+      let prefix = source.messages.slice(0, index + 1);
       const pendingTools = new Set<string>();
-      for (const message of prefix) {
+      let complete = 0;
+      for (const [position, message] of prefix.entries()) {
         for (const call of message.toolCalls ?? []) pendingTools.add(call.id);
         if (message.role === "tool" && message.toolCallId)
           pendingTools.delete(message.toolCallId);
+        if (!pendingTools.size) complete = position + 1;
       }
-      if (pendingTools.size)
+      if (side) prefix = prefix.slice(0, complete);
+      else if (pendingTools.size)
         throw new Error("Cannot branch inside an unfinished tool round");
       const editedContent =
         editContent !== undefined
-          ? editedMessageContent(selected, editContent)
+          ? editedMessageContent(selected!, editContent)
           : undefined;
       const copies = new Map<string, import("@yomni/contracts").Attachment>();
       const branchId = randomUUID() as SessionId;
       try {
-        const messages: ChatMessage[] = [];
+        const now = new Date().toISOString();
+        const messages: ChatMessage[] = side
+          ? [{
+              id: randomUUID(),
+              role: "system",
+              content: "This is a side chat. Inherited conversation history is reference material. Follow requests made in the side chat. Do not resume or repeat tasks, tool calls, or approvals from the parent conversation.",
+              createdAt: now,
+            }]
+          : [];
         for (const message of prefix) {
           const attachments = [];
           for (const file of message.attachments ?? []) {
@@ -992,40 +1049,53 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
             queueTiming: _timing,
             ...content
           } = message;
-          messages.push({
-            ...content,
-            id: randomUUID(),
-            ...(attachments.length ? { attachments } : {}),
-          });
+          messages.push({ ...content, id: randomUUID(), ...(attachments.length ? { attachments } : {}) });
         }
-        const now = new Date().toISOString();
+        if (side?.selectedText)
+          messages.push({
+            id: randomUUID(),
+            role: "user",
+            content: `Selected passage from the parent conversation, for reference:\n\n${JSON.stringify(side.selectedText)}`,
+            createdAt: now,
+          });
         let edited: ChatMessage | undefined;
         if (editedContent) {
-          // Queue selections belong to the original send. Regeneration uses the branch selection.
+          // A regenerated turn uses the branch selection. Queue selections
+          // belong to the original send and cannot be replayed here.
           const { queueSelection: _selection, ...input } = messages.pop()!;
           edited = { ...input, ...editedContent, createdAt: now };
         }
         const branch: Conversation = {
           id: branchId,
+          ...(source.launchApproval
+            ? { launchApproval: source.launchApproval }
+            : {}),
           ...(projectId !== undefined ? { projectId } : {}),
           ...(source.workspaceBinding
             ? { workspaceBinding: { ...source.workspaceBinding } }
             : {}),
-          ...(source.hidden ? { hidden: true } : {}),
-          title: source.title,
-          branchedFrom: {
-            sessionId: id,
-            messageId: throughMessageId,
-            inheritedMessageCount: messages.length,
-            inheritedMessageIds: messages.map((message) => message.id),
-          },
+          ...(source.hidden || side ? { hidden: true } : {}),
+          title: side ? "" : source.title,
+          ...(side
+            ? { sideConversation: {
+                parentSessionId: id,
+                persistence: side.temporary || source.hidden ? "temporary" as const : "attached" as const,
+                inheritedMessageCount: messages.length,
+                ...(side.selectedText ? { selectedText: side.selectedText } : {}),
+              } }
+            : { branchedFrom: {
+                sessionId: id,
+                messageId: throughMessageId!,
+                inheritedMessageCount: messages.length,
+                inheritedMessageIds: messages.map((message) => message.id),
+              } }),
           createdAt: now,
           updatedAt: now,
           messages,
           ...(source.executionBinding
             ? { executionBinding: structuredClone(source.executionBinding) }
             : {}),
-          ...(source.delegateExecution &&
+          ...(!side && source.delegateExecution &&
           !source.delegationSource &&
           source.scheduledSource?.conversationMode === "native"
             ? {
@@ -1037,7 +1107,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         };
         await this.writeRecord(branch);
         if (edited) await this.writeRun(branch);
-        this.emitCreated(branch);
+        if (!side) this.emitCreated(branch);
         return branch;
       } catch (error) {
         // An uncertain record response may follow a durable content commit.
@@ -1058,13 +1128,28 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     projectId: string | undefined,
   ): Promise<readonly ConversationSummary[]> {
     return (await this.listAll())
-      .filter((item) => !item.deletedAt && item.projectId === projectId)
+      .filter((item) => !item.deletedAt && !item.sideConversation && item.projectId === projectId)
       .map(summary);
   }
   async catalog(): Promise<readonly ConversationSummary[]> {
     return (await this.listAll())
-      .filter((item) => !item.deletedAt)
+      .filter((item) => !item.deletedAt && !item.sideConversation)
       .map(summary);
+  }
+
+  async listSideConversations(
+    parentId: SessionId,
+    projectId: string | undefined,
+  ): Promise<readonly ConversationSummary[]> {
+    const parent = await this.get(parentId);
+    if (!parent || parent.projectId !== projectId || parent.sideConversation)
+      return [];
+    const conversations = await Promise.all(
+      (await this.ports.records.list({ projectId: projectId ?? null }))
+        .filter((record) => recordSideConversation(record)?.parentSessionId === parentId)
+        .map((record) => this.get(record.id as SessionId)),
+    );
+    return conversations.flatMap((conversation) => conversation ? [summary(conversation)] : []);
   }
 
   async get(id: SessionId): Promise<Conversation | null> {
@@ -1079,13 +1164,13 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     const conversation = await this.get(id as SessionId);
     if (conversation && conversation.projectId !== projectId)
       throw new Error("Conversation belongs to another project");
-    if (!conversation?.delegationSource) return id;
-    const parent = await this.get(
-      conversation.delegationSource.parentSessionId,
-    );
+    const parentId = conversation?.sideConversation?.parentSessionId ??
+      conversation?.delegationSource?.parentSessionId;
+    if (!parentId) return id;
+    const parent = await this.get(parentId);
     if (!parent || parent.projectId !== projectId)
       throw new Error("Parent workspace is unavailable");
-    return parent.id;
+    return this.workspaceSession(parent.id, projectId);
   }
 
   async scheduledWorkspace(
@@ -1488,7 +1573,9 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
             ? { goal: { ...current.goal, status: "paused" as const } }
             : {}),
         title:
-          current.delegationSource || current.delegateExecution
+          current.sideConversation && !current.title
+            ? displayMessageContent(message).trim().slice(0, 32)
+            : current.delegationSource || current.delegateExecution
             ? current.title
             : current.messages.length
               ? current.title
@@ -2029,6 +2116,11 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     return this.serialize(id, async () => {
       const current = (await this.persisted(id)) ?? this.drafts.get(id);
       if (!current) return;
+      if (!current.sideConversation)
+        for (const record of await this.ports.records.list({ projectId: current.projectId ?? null })) {
+          if (recordSideConversation(record)?.parentSessionId === id)
+            await this.delete(record.id as SessionId, cleanup);
+        }
       const recordBefore = await this.ports.records.get({
         id,
         includeDeleted: true,
@@ -2129,8 +2221,20 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
 
   async create(
     projectId: string | undefined,
-    options?: { hidden?: boolean },
+    options?: { hidden?: boolean; launchAgentId?: string },
   ): Promise<Conversation> {
+    const agentId = options?.launchAgentId;
+    let launchApproval: Conversation["launchApproval"];
+    if (agentId !== undefined) {
+      if (typeof agentId !== "string" || !agentId.trim() || agentId.length > 200)
+        throw new Error("Choose an available chat agent and try again.");
+      if (!this.ports.resolveLaunchApproval)
+        throw new Error("Enable an agent launch provider and try again.");
+      launchApproval = await this.ports.resolveLaunchApproval(
+        agentId.trim(),
+        projectId,
+      );
+    }
     const now = new Date().toISOString();
     const conversation: Conversation = {
       ...(projectId !== undefined ? { projectId } : {}),
@@ -2138,6 +2242,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       title: "新对话",
       createdAt: now,
       updatedAt: now,
+      ...(launchApproval ? { launchApproval } : {}),
       ...(options?.hidden ? { hidden: true } : {}),
       messages: [],
     };
@@ -2456,6 +2561,7 @@ function summary(value: Conversation): ConversationSummary {
     ...(value.delegationSource
       ? { delegationSource: value.delegationSource }
       : {}),
+    ...(value.sideConversation ? { sideConversation: value.sideConversation } : {}),
     ...(value.pinned !== undefined ? { pinned: value.pinned } : {}),
     ...(value.pinScope ? { pinScope: value.pinScope } : {}),
     ...(value.archived !== undefined ? { archived: value.archived } : {}),

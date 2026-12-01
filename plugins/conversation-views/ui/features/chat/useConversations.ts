@@ -69,7 +69,13 @@ export function useConversations(
   const draftScope = modeKey ? `mode:${modeKey}` : projectId;
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
-  const [restoring, setRestoring] = useState(false);
+  const [restoring, setRestoring] = useState(() => {
+    try {
+      return !!localStorage.getItem(selectionKey);
+    } catch {
+      return false;
+    }
+  });
   const restoration = useRef<Promise<void> | undefined>(undefined);
   const [draftGeneration, setDraftGeneration] = useState(0);
   const [selectionGeneration, setSelectionGeneration] = useState(0);
@@ -288,12 +294,12 @@ export function useConversations(
     restoration.current = undefined;
     setRestoring(false);
     adoptedDraft.current = undefined;
+    const targetSelectionKey = modeKey
+      ? selectionKey
+      : `yomni:last-conversation:${JSON.stringify([account, targetProjectId])}`;
+    scopeSelections.current.set(targetSelectionKey, null);
     try {
-      localStorage.removeItem(
-        modeKey
-          ? selectionKey
-          : `yomni:last-conversation:${JSON.stringify([account, targetProjectId])}`,
-      );
+      localStorage.removeItem(targetSelectionKey);
     } catch {}
     if (!preserveInput)
       resetNewComposerDraft(modeKey ? draftScope : targetProjectId);
@@ -340,15 +346,15 @@ export function useConversations(
     id: SessionId,
     signal?: AbortSignal,
     adoptDraft = false,
-  ): Promise<void> {
-    if (signal?.aborted) return;
+  ): Promise<boolean> {
+    if (signal?.aborted) return false;
     const retrying = failedSelectionId.current === id;
     setSelectionError("");
     failedSelectionId.current = undefined;
     if (!retrying && activeRef.current?.id === id) {
       setRestoring(false);
       setSelectionGeneration((value) => value + 1);
-      return;
+      return true;
     }
     const version = ++selectionVersion.current;
     refreshVersion.current += 1;
@@ -365,7 +371,7 @@ export function useConversations(
         version !== selectionVersion.current ||
         scopeRef.current !== selectionKey
       )
-        return;
+        return false;
       if (!conversation) {
         cache.current.delete(id);
         throw new Error("Conversation unavailable");
@@ -390,16 +396,18 @@ export function useConversations(
       );
       setError("");
       setSelectionGeneration((value) => value + 1);
+      return true;
     } catch (cause) {
       if (
         signal?.aborted ||
         version !== selectionVersion.current ||
         scopeRef.current !== selectionKey
       )
-        return;
+        return false;
       console.warn("Conversation selection failed", cause);
       failedSelectionId.current = id;
       setSelectionError(t("conversation.refreshFailed"));
+      return false;
     } finally {
       if (
         version === selectionVersion.current &&
@@ -408,7 +416,10 @@ export function useConversations(
         setRestoring(false);
     }
   }
-  async function createDraft(hidden = false): Promise<Conversation> {
+  async function createDraft(
+    hidden = false,
+    launchAgentId?: string,
+  ): Promise<Conversation> {
     if (mode?.createConversation) {
       const id = await mode.createConversation();
       const conversation = await conversationApi.get(id as SessionId);
@@ -417,8 +428,38 @@ export function useConversations(
     }
     return conversationApi.create(
       projectId,
-      hidden ? { hidden: true } : undefined,
+      hidden || launchAgentId
+        ? { ...(hidden ? { hidden: true } : {}), ...(launchAgentId ? { launchAgentId } : {}) }
+        : undefined,
     );
+  }
+  async function openTabDraft(
+    executor?: ConversationExecutorRef,
+    model?: ModelSelection,
+    launchAgentId?: string,
+  ): Promise<void> {
+    const version = selectionVersion.current;
+    const draft = await createDraft(false, launchAgentId);
+    if (
+      version !== selectionVersion.current ||
+      scopeRef.current !== selectionKey
+    )
+      return;
+    selectionVersion.current += 1;
+    refreshVersion.current += 1;
+    restoration.current = undefined;
+    adoptedDraft.current = undefined;
+    failedSelectionId.current = undefined;
+    if (model) saveConversationModel(draft, model);
+    if (executor) drafts.updateComposerDraft(composerDraftKey(draftScope, draft.id), { executor });
+    remember(draft);
+    activeRef.current = draft;
+    setActive(draft);
+    setRestoring(false);
+    setError("");
+    setSelectionError("");
+    setArchived(false);
+    setDraftGeneration((value) => value + 1);
   }
   function preparedEnvironmentDraft(version: number) {
     const prepared = environmentDraft.current;
@@ -465,6 +506,7 @@ export function useConversations(
       guard?: "ask" | "allow" | undefined;
     },
     executorDefault?: ConversationExecutorRef,
+    allowDraftExecutor = true,
   ): Promise<{ sessionId: string; runId: string }> {
     const restoringVersion = selectionVersion.current;
     if (!activeRef.current && restoration.current) await restoration.current;
@@ -499,6 +541,7 @@ export function useConversations(
     )
       throw new Error(t("conversation.refreshFailed"));
     // create() allocates an unsaved draft. RunService persists the first user message.
+    const startsFromNewDraft = !activeRef.current;
     const newSession =
       !activeRef.current ||
       (!activeRef.current.messages.length &&
@@ -506,7 +549,8 @@ export function useConversations(
     const executor =
       executorDefault ??
       mode?.executor ??
-      (!activeRef.current?.executionBinding &&
+      (allowDraftExecutor &&
+      !activeRef.current?.executionBinding &&
       newSession &&
       !hidden &&
       !draftBinding
@@ -597,7 +641,8 @@ export function useConversations(
       scopeRef.current === selectionKey &&
       projectRef.current === projectId
     ) {
-      if (newSession) moveNewComposerDraft(draftScope, target.id);
+      if (startsFromNewDraft)
+        moveNewComposerDraft(draftScope, target.id);
       if (!activeRef.current) adoptedDraft.current = target.id;
       activeRef.current = target;
       setActive(target);
@@ -626,7 +671,7 @@ export function useConversations(
     )
       return;
     if (activeRef.current) return;
-    if (modeKey) moveNewComposerDraft(draftScope, draft.id);
+    moveNewComposerDraft(draftScope, draft.id);
     adoptedDraft.current = draft.id;
     remember(draft);
     activeRef.current = draft;
@@ -677,7 +722,7 @@ export function useConversations(
     update,
     remove,
     active,
-    restoring,
+    restoring: restoring || activeScope.current !== selectionKey,
     adoptedDraftSessionId:
       active?.id === adoptedDraft.current ? active?.id : undefined,
     draftGeneration,
@@ -689,6 +734,7 @@ export function useConversations(
         : refresh().catch(reportError),
     refresh,
     newDraft,
+    openTabDraft,
     select,
     send,
   };

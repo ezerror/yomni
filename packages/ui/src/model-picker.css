@@ -11,6 +11,68 @@
     color-mix(in srgb, var(--yomni-shadow-color, #000) 14%, transparent);
 }
 
+.yomni-model-selector-card.yomni-model-picker.yomni-model-picker-inline {
+  width: 100%;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition: none;
+}
+
+.yomni-picker-inline-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--yomni-line);
+}
+
+.yomni-picker-inline-efforts {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.yomni-picker-inline-options .yomni-button,
+.yomni-picker-inline-efforts label {
+  min-height: 26px;
+  padding-inline: 6px;
+  font-size: 12px;
+}
+
+.yomni-picker-inline-efforts label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.yomni-picker-inline-efforts label:has(input:disabled) {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.yomni-picker-inline-options .yomni-button[aria-pressed="true"],
+.yomni-picker-inline-efforts label:has(:is(input:checked, input:focus-visible)),
+.yomni-picker-inline-efforts label:not(:has(input:disabled)):hover {
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
+}
+
+.yomni-picker-inline-options .yomni-picker-inline-fast {
+  flex: none;
+  gap: 5px;
+  margin-inline-start: auto;
+}
+
 .yomni-model-picker .yomni-model-picker-search {
   flex: none;
   gap: 6px;

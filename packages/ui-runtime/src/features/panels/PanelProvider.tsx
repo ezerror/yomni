@@ -13,6 +13,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useCallback,
@@ -28,6 +29,7 @@ import {
 import { keysToClose } from "./panel-tab-operations";
 import { panelFileKey, panelFileTarget } from "./panel-file-target";
 import { responsiveDockLayout } from "./dock-region-resize";
+import { parkPanelHost } from "./panel-placement";
 import {
   closeTabs,
   focusPane,
@@ -56,6 +58,9 @@ export interface PanelTab {
   nativeSurfaceId?: string;
   scope?: "project" | "conversation";
   childSessionId?: string;
+  local?: boolean;
+  transient?: boolean;
+  expandWhenNarrow?: boolean;
   stageId?: string;
   key: string;
   id: string;
@@ -64,12 +69,25 @@ export interface PanelTab {
   sessionId: string;
   frontend: boolean;
 }
+interface MainPanelTab {
+  readonly id: string;
+  readonly workspaceKey: string;
+  readonly tab: PanelTab;
+}
+type PanelDestination = DockRegion | "main";
 const Context = createContext({
   stageTargets: new Map<string, HTMLElement>(),
   setStageTarget: (_id: string, _element: HTMLElement | null) => {},
   tabs: [] as PanelTab[],
   workspaceKey: "",
   retained: [] as { workspaceKey: string; tab: PanelTab }[],
+  mainPanels: [] as readonly MainPanelTab[],
+  activeMainPanel: "",
+  selectMainPanel: (_id: string) => {},
+  closeMainPanel: (_id: string) => {},
+  detachPanel: (_instance: string) => {},
+  returnMainPanel: (_id: string) => {},
+  canDetachPanel: (_tab: PanelTab): boolean => false,
   panelState: (_workspace: string, _key: string): PanelWorkspaceApi => ({
     updateMetadata() {},
     saveState() {},
@@ -86,10 +104,13 @@ const Context = createContext({
   canSplitRightRegion: true,
   setCanSplitRightRegion: (_canSplit: boolean) => {},
   rightAutoHidden: false,
+  rightNarrowExpanded: false,
   toggle: () => {},
   showLauncher: () => {},
   select: (_key: string) => {},
   close: (_key: string) => {},
+  openLocal: (_tab: Pick<PanelTab, "id" | "key" | "title" | "sessionId" | "resource" | "transient" | "expandWhenNarrow">): boolean => false,
+  renderLocal: (_tab: PanelTab, _visible: boolean): React.ReactNode => null,
   closeSide: (_key: string, _side: "left" | "right") => {},
   moveToRegion: (_key: string, _region: DockRegion) => {},
   reorder: (_key: string, _target: string, _edge: "before" | "after") => {},
@@ -106,6 +127,7 @@ const Context = createContext({
     _region?: DockRegion,
   ) => {},
   openWeb: (_url: string, _title: string): boolean => false,
+  openMain: (_id: string, _title: string, _resource?: string, _workspacePath?: string, _options?: { transient?: boolean }) => {},
   openFile: (
     _path: string,
     _title: string,
@@ -125,6 +147,11 @@ export function PanelProvider({
   sidebarVisible = true,
   accountKey = "",
   adoptedDraftSessionId,
+  renderLocal,
+  beforeCloseLocal,
+  mainPanelsEnabled = false,
+  mainPanelResetKey,
+  navigateToPanelOrigin,
 }: {
   ensureSession: () => Promise<void>;
   children: React.ReactNode;
@@ -132,6 +159,14 @@ export function PanelProvider({
   sidebarVisible?: boolean;
   accountKey?: string;
   adoptedDraftSessionId?: string | undefined;
+  renderLocal?: (tab: PanelTab, visible: boolean) => React.ReactNode;
+  beforeCloseLocal?: (tab: PanelTab) => Promise<boolean>;
+  mainPanelsEnabled?: boolean;
+  mainPanelResetKey?: string;
+  navigateToPanelOrigin?: (origin: {
+    projectId: string;
+    sessionId: string;
+  }) => Promise<boolean>;
 }): React.JSX.Element {
   const platform = useApplicationPlatform();
   const { descriptors, sessionId, projectId, actions } = usePluginUi();
@@ -156,7 +191,9 @@ export function PanelProvider({
         title: string;
         resource?: string;
         sessionId?: string;
-        region?: DockRegion;
+        region?: PanelDestination;
+        workspacePath?: string;
+        transient?: boolean;
       }
     | undefined
   >(undefined);
@@ -168,6 +205,30 @@ export function PanelProvider({
     adoptedDraftSessionId,
   );
   const { tabs, setTabs, layout: preferredLayout, setLayout } = workspace;
+  const [detached, setDetached] = useState<readonly string[]>([]);
+  const [requestedMainPanel, setMainPanel] = useState("");
+  const mainPanels = detached.flatMap((id) => {
+    const entry = workspace.retained.find(({ tab }) => tab.instance === id);
+    return entry ? [{ id, ...entry }] : [];
+  });
+  const activeMainPanel =
+    mainPanelsEnabled && mainPanels.some(({ id }) => id === requestedMainPanel)
+      ? requestedMainPanel
+      : "";
+  useLayoutEffect(() => {
+    setMainPanel("");
+  }, [accountKey, workspace.workspaceKey, mainPanelResetKey]);
+  useLayoutEffect(() => setDetached([]), [accountKey]);
+  const dockLayout = useMemo(
+    () =>
+      closeTabs(
+        preferredLayout,
+        tabs.flatMap((tab) =>
+          tab.instance && detached.includes(tab.instance) ? [tab.key] : [],
+        ),
+      ),
+    [preferredLayout, tabs, detached],
+  );
   const [canSplitRightRegion, setCanSplitRightRegion] = useState(true);
   const panelState = (scope: string, key: string): PanelWorkspaceApi => {
     const instance = workspace.instance(scope, key);
@@ -208,15 +269,26 @@ export function PanelProvider({
       },
     };
   };
+  const rightConstrained = shellWidth <= SIDEBAR_COLLAPSE_WIDTH ||
+    (sidebarVisible && shellWidth <= RIGHT_PANEL_COLLAPSE_WIDTH);
   const { visible: rightVisible, reveal: revealRight } =
     useResponsivePanelVisibility(
-      preferredLayout.visible.right,
-      shellWidth <= SIDEBAR_COLLAPSE_WIDTH ||
-        (sidebarVisible && shellWidth <= RIGHT_PANEL_COLLAPSE_WIDTH),
+      dockLayout.visible.right,
+      rightConstrained,
     );
+  const narrowPane = dockLayout.focusedPane;
+  const rightNarrowExpanded = rightConstrained && rightVisible &&
+    regionForPane(dockLayout, narrowPane) === "right" &&
+    tabs.some((tab) => tab.expandWhenNarrow && tab.key === dockLayout.activeTabs[narrowPane]);
   const layout = useMemo(
-    () => responsiveDockLayout(preferredLayout, { canSplit: canSplitRightRegion, rightVisible }),
-    [preferredLayout, canSplitRightRegion, rightVisible],
+    () =>
+      responsiveDockLayout(
+        rightNarrowExpanded
+          ? { ...dockLayout, expandedPane: narrowPane, expandedRegion: null }
+          : dockLayout,
+        { canSplit: canSplitRightRegion, rightVisible },
+      ),
+    [dockLayout, canSplitRightRegion, rightVisible, rightNarrowExpanded, narrowPane],
   );
   const toggleRight = useStableEvent(() => {
     revealRight();
@@ -331,14 +403,102 @@ export function PanelProvider({
     [],
   );
   const available = tabs;
-  const closeKeys = useStableEvent((keys: Set<string>) => {
+  const closingLocal = useRef(new Set<string>());
+  const closeKeys = useStableEvent((keys: Set<string>, owner = workspace.workspaceKey) => {
     if (keys.size === 0) return;
-    for (const tab of tabs) {
+    const owned = workspace.retained.flatMap(({ workspaceKey, tab }) =>
+      workspaceKey === owner && keys.has(tab.key) ? [tab] : [],
+    );
+    const close = (closed: ReadonlySet<string>) => {
+      const instances = new Set(
+        owned.flatMap((tab) =>
+          tab.instance && closed.has(tab.key) ? [tab.instance] : [],
+        ),
+      );
+      workspace.close(owner, closed);
+      setDetached((current) => current.filter((id) => !instances.has(id)));
+      setMainPanel((current) => (instances.has(current) ? "" : current));
+    };
+    const guarded = owned.filter((tab) => tab.local && beforeCloseLocal);
+    for (const tab of guarded) keys.delete(tab.key);
+    for (const tab of owned) {
       if (keys.has(tab.key) && tab.nativeSurfaceId)
         void platform.surfaces.close(tab.nativeSurfaceId).catch(() => {});
     }
-    setTabs((current) => current.filter((item) => !keys.has(item.key)));
-    setLayout((current) => closeTabs(current, [...keys]));
+    if (keys.size) close(keys);
+    void (async () => {
+      for (const tab of guarded) {
+        if (closingLocal.current.has(tab.key)) continue;
+        closingLocal.current.add(tab.key);
+        try {
+          if (await beforeCloseLocal!(tab)) close(new Set([tab.key]));
+        } catch (error) {
+          setLaunchError(String(error));
+        } finally {
+          closingLocal.current.delete(tab.key);
+        }
+      }
+    })();
+  });
+  const canDetachPanel = (tab: PanelTab) => {
+    const pane = paneForTab(layout, tab.key);
+    return (
+      mainPanelsEnabled &&
+      !!tab.instance &&
+      !!pane &&
+      regionForPane(layout, pane) === "right" &&
+      !tab.stageId &&
+      descriptors.some(
+        (item) => item.id === tab.id &&
+          uiDescriptorSlotId(item) === "yomni.app-conversations.panels",
+      )
+    );
+  };
+  const detachPanel = useStableEvent((instance: string) => {
+    const tab = tabs.find((item) => item.instance === instance);
+    if (!tab || !canDetachPanel(tab)) return;
+    parkPanelHost(instance);
+    setDetached((current) =>
+      current.includes(instance) ? current : [...current, instance],
+    );
+    setMainPanel(instance);
+  });
+  const returning = useRef(new Set<string>());
+  const returnMainPanel = useStableEvent(async (id: string) => {
+    const entry = mainPanels.find((item) => item.id === id);
+    if (!entry || !mainPanelsEnabled || returning.current.has(id)) return;
+    returning.current.add(id);
+    try {
+      const origin = workspace.origin(entry.workspaceKey);
+      if (
+        entry.workspaceKey !== workspace.workspaceKey &&
+        (!origin || !(await navigateToPanelOrigin?.(origin)))
+      )
+        return;
+      if (!workspace.restoreDockTab(entry.workspaceKey, entry.tab.key)) return;
+      parkPanelHost(id);
+      revealRight();
+      setDetached((current) => current.filter((item) => item !== id));
+      setMainPanel((current) => (current === id ? "" : current));
+    } catch (error) {
+      console.warn("Panel could not return to its workspace", error);
+      setLaunchError(
+        i18n.language.startsWith("zh")
+          ? "无法打开原对话，面板仍在主标签栏。"
+          : "Could not open the original conversation. The panel is still in the main tabs.",
+      );
+    } finally {
+      returning.current.delete(id);
+    }
+  });
+  const openLocal = useStableEvent((tab: Pick<PanelTab, "id" | "key" | "title" | "sessionId" | "resource" | "transient" | "expandWhenNarrow">) => {
+    if (!sessionId || tab.sessionId !== sessionId || !renderLocal) return false;
+    setTabs((current) => current.some((item) => item.key === tab.key)
+      ? current
+      : [...current, { ...tab, projectId, frontend: false, local: true }]);
+    revealRight();
+    setLayout((current) => moveTabToRegion(openTab(current, tab.key), tab.key, "right"));
+    return true;
   });
   const open = useStableEvent(
     (
@@ -346,8 +506,9 @@ export function PanelProvider({
       title: string,
       resource?: string,
       nativeSurfaceId?: string,
-      region?: DockRegion,
+      region?: PanelDestination,
       workspacePath?: string,
+      transient?: boolean,
     ) => {
       const descriptor = descriptors.find(
         (item) =>
@@ -355,6 +516,7 @@ export function PanelProvider({
           uiDescriptorSlotId(item) === "yomni.app-conversations.panels",
       );
       if (!descriptor) return;
+      if (region === "main" && (!mainPanelsEnabled || descriptor.stageId)) return;
       if (
         descriptor.stageId &&
         !descriptors.some(
@@ -372,6 +534,8 @@ export function PanelProvider({
           title,
           ...(resource ? { resource } : {}),
           ...(region ? { region } : {}),
+          ...(workspacePath ? { workspacePath } : {}),
+          ...(transient ? { transient } : {}),
         };
         void ensureSession().catch((e) => {
           pending.current = undefined;
@@ -394,6 +558,13 @@ export function PanelProvider({
         : fileKey
           ? JSON.stringify([id, "file", sessionId, fileKey])
           : JSON.stringify([id, resource ?? ""]);
+      const main = mainPanelsEnabled
+        ? mainPanels.find((entry) =>
+            entry.workspaceKey === workspace.workspaceKey && entry.tab.key === key,
+          )
+        : undefined;
+      const instance =
+        tabs.find((tab) => tab.key === key)?.instance ?? crypto.randomUUID();
       setTabs((current) =>
         current.some((tab) => tab.key === key)
           ? current.map((tab) =>
@@ -414,12 +585,14 @@ export function PanelProvider({
           : [
               ...current,
               {
+                instance,
                 key,
                 id,
                 title,
                 sessionId,
                 projectId,
                 frontend: Boolean(descriptor.frontend),
+                ...(transient ? { transient } : {}),
                 ...(nativeSurfaceId ? { nativeSurfaceId } : {}),
                 ...(descriptor.scope
                   ? {
@@ -434,6 +607,27 @@ export function PanelProvider({
               },
             ],
       );
+      if (region === "main") {
+        // Record the panel's home without opening the right dock.
+        setLayout((current) =>
+          paneForTab(current, key)
+            ? current
+            : {
+                ...moveTabToRegion(openTab(current, key), key, "right"),
+                visible: current.visible,
+              },
+        );
+        parkPanelHost(instance);
+        setDetached((current) =>
+          current.includes(instance) ? current : [...current, instance],
+        );
+        setMainPanel(instance);
+        return;
+      }
+      if (main) {
+        setMainPanel(main.id);
+        return;
+      }
       if (region === "right") revealRight();
       else if (!region) revealTab(key);
       setLayout((current) =>
@@ -478,7 +672,7 @@ export function PanelProvider({
     ) {
       const next = pending.current;
       pending.current = undefined;
-      open(next.id, next.title, next.resource, undefined, next.region);
+      open(next.id, next.title, next.resource, undefined, next.region, next.workspacePath, next.transient);
     }
   }, [sessionId, descriptors]);
   useEffect(
@@ -550,6 +744,20 @@ export function PanelProvider({
       tabs: available,
       workspaceKey: workspace.workspaceKey,
       retained: workspace.retained,
+      mainPanels,
+      activeMainPanel,
+      selectMainPanel: (id) => {
+        if (requestedMainPanel && id !== requestedMainPanel)
+          parkPanelHost(requestedMainPanel);
+        setMainPanel(id);
+      },
+      closeMainPanel: (id) => {
+        const entry = mainPanels.find((item) => item.id === id);
+        if (entry) closeKeys(new Set([entry.tab.key]), entry.workspaceKey);
+      },
+      canDetachPanel,
+      detachPanel,
+      returnMainPanel,
       panelState,
       geometry: (value) => setLayout((current) => ({ ...current, ...value })),
       layout,
@@ -557,6 +765,7 @@ export function PanelProvider({
       canSplitRightRegion,
       setCanSplitRightRegion,
       rightAutoHidden: preferredLayout.visible.right && !layout.visible.right,
+      rightNarrowExpanded,
       toggle: toggleRight,
       toggleRegion: (region) => {
         if (region === "right") {
@@ -586,6 +795,11 @@ export function PanelProvider({
         setLayout((current) => selectTab(current, key));
       },
       open,
+      openMain: (id, title, resource, workspacePath, options) => {
+        open(id, title, resource, undefined, "main", workspacePath, options?.transient);
+      },
+      openLocal,
+      renderLocal: renderLocal ?? (() => null),
       close: (key) => closeKeys(new Set([key])),
       closeSide: (key, side) => {
         const pane = paneForTab(layout, key);
@@ -638,16 +852,25 @@ export function PanelProvider({
     }),
     [
       workspace,
+      mainPanels,
+      activeMainPanel,
+      requestedMainPanel,
+      canDetachPanel,
+      detachPanel,
+      returnMainPanel,
       stageTargets,
       setStageTarget,
       available,
       layout,
       canSplitRightRegion,
       toggleRight,
+      rightNarrowExpanded,
       preferredLayout.visible.right,
       revealRight,
       revealTab,
       open,
+      openLocal,
+      renderLocal,
       closeKeys,
       descriptors,
       sessionId,

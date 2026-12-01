@@ -4,6 +4,10 @@ import type { StartRunInput } from "@yomni/contracts";
 import type {
   AgentConnection,
   AgentConnectionInput,
+  AgentLaunchCatalog,
+  AgentLaunchCatalogInput,
+  AgentLaunchPreferences,
+  AgentLaunchResolution,
   AgentModel,
   CliDiscoveryInput,
   CliInstallation,
@@ -13,6 +17,7 @@ import type {
   ConnectionInspection,
   ModelCliEvent,
   ModelCliRunInput,
+  ResolveAgentLaunchInput,
 } from "@yomni/contracts/model-cli";
 export * from "@yomni/contracts/model-cli";
 
@@ -100,6 +105,18 @@ export class ModelCliClient {
     },
     private readonly scope?: ServiceCallScope,
   ) {}
+  withScope(scope: ServiceCallScope): ModelCliClient {
+    return new ModelCliClient(this.handles, { ...this.scope, ...scope });
+  }
+  launchCatalog(input: AgentLaunchCatalogInput = {}): Promise<AgentLaunchCatalog> {
+    return this.handles.catalog.call("launchCatalog", input, this.scope) as Promise<AgentLaunchCatalog>;
+  }
+  saveLaunchPreferences(input: AgentLaunchPreferences): Promise<AgentLaunchCatalog> {
+    return this.handles.operations.call("saveLaunchPreferences", input, this.scope) as Promise<AgentLaunchCatalog>;
+  }
+  resolveLaunch(input: ResolveAgentLaunchInput): Promise<AgentLaunchResolution> {
+    return this.handles.catalog.call("resolveLaunch", input, this.scope) as Promise<AgentLaunchResolution>;
+  }
   adapters(): Promise<readonly ConnectionAdapterDescriptor[]> {
     return this.handles.catalog.call("adapters", {}, this.scope) as Promise<
       readonly ConnectionAdapterDescriptor[]
@@ -109,6 +126,9 @@ export class ModelCliClient {
     return this.handles.catalog.call("discover", input, this.scope) as Promise<
       readonly CliInstallation[]
     >;
+  }
+  discoveryChanges(scope?: ServiceCallScope): AsyncIterableIterator<unknown> {
+    return this.handles.catalog.subscribe("discoveryChanged", { ...this.scope, ...scope });
   }
   list(): Promise<readonly AgentConnection[]> {
     return this.handles.catalog.call("list", {}, this.scope) as Promise<

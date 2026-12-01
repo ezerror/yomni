@@ -93,12 +93,6 @@ export function AnnotationEditor({
     selection.viewport?.width,
     selection.viewport?.height,
   ]);
-  useLayoutEffect(() => {
-    const field = input.current;
-    if (!field) return;
-    field.style.height = "24px";
-    field.style.height = `${Math.min(160, field.scrollHeight)}px`;
-  }, [comment]);
   const dismiss = () => {
     if (busy) return;
     if (comment.trim() && !armed) {

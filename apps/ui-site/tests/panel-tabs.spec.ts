@@ -1,5 +1,54 @@
 import { test, expect } from "@playwright/test";
 
+test("keyboard closing restores focus to the successor or the new-tab button", async ({ page }) => {
+  await page.goto("/tests/fixtures/panel-tabs.html");
+  const selectedClose = () => page.locator("[data-panel-tab-id]")
+    .filter({ has: page.getByRole("tab", { selected: true }) })
+    .getByRole("button", { name: "Close tab", exact: true });
+  await selectedClose().press("Enter");
+  const successor = page.getByRole("tab", { name: "Document 38 with a long title" });
+  await expect(successor).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Document 37 with a long title" })).toBeFocused();
+
+  await page.getByRole("button", { name: "One tab", exact: true }).click();
+  await selectedClose().press("Space");
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New tab", exact: true })).toBeFocused();
+});
+
+test("dock tabs have one keyboard entry and activate after focus moves", async ({ page }) => {
+  await page.goto("/tests/fixtures/panel-tabs.html");
+  const tabs = page.getByRole("tab");
+  const selected = tabs.last();
+  await expect(page.locator('[role="tab"]:not([tabindex="-1"])')).toHaveCount(1);
+  await selected.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.first()).toBeFocused();
+  await expect(selected).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("End");
+  await expect(selected).toBeFocused();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tabpanel", { name: "Document 0 with a long title" })).toBeVisible();
+});
+
+test("confirming an IME candidate does not select the first tab result", async ({ page }) => {
+  await page.goto("/tests/fixtures/panel-tabs.html");
+  await page.getByRole("button", { name: "Search tabs", exact: true }).click();
+  const search = page.getByRole("textbox", { name: "Search tabs" });
+  await search.fill("Document 17 with");
+  for (const isComposing of [true, false]) {
+    await search.dispatchEvent("keydown", { key: "Enter", isComposing, keyCode: 229 });
+    await expect(search).toBeFocused();
+    await expect(page.getByRole("tab", { name: "Document 39 with a long title" })).toHaveAttribute("aria-selected", "true");
+  }
+  await search.press("Enter");
+  await expect(search).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Document 17 with a long title" })).toHaveAttribute("aria-selected", "true");
+});
+
 test("list appears only when compressed and the add action follows tabs until space runs out", async ({ page }) => {
   await page.goto("/tests/fixtures/panel-tabs.html");
   await expect(page.getByRole("button", { name: "Search tabs", exact: true })).toBeVisible();

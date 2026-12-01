@@ -249,6 +249,7 @@ export function useComposerDrafts(accountKey = ""): ComposerDraftController {
 export interface ChatComposerProps {
   /** Workspace controls rendered before the composer's approval control. */
   readonly toolbarContext?: import("react").ReactNode;
+  readonly launchApprovalMode?: import("@yomni/contracts").ApprovalMode | undefined;
   /** Native conversation settings can bind an unsent draft and track writes before send. */
   readonly modeSettings?: {
     readonly projectId: string;
@@ -296,6 +297,7 @@ export interface ChatComposerProps {
   readonly pending: boolean;
   readonly onSend: () => void;
   readonly onScheduleMessage?: (input: { id: string; at: string }) => Promise<void>;
+  readonly onSideChat?: (question: string, attachmentIds: readonly string[]) => Promise<boolean>;
   readonly onCommandMessage?: (sessionId: string) => void | Promise<void>;
   readonly executionMode: NonNullable<
     import("@yomni/contracts").StartRunInput["executionMode"]

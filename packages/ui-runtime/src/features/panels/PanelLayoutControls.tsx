@@ -4,9 +4,12 @@ import { PanelBottom, PanelRight } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import { usePanels } from "./PanelProvider";
 import { regionForPane, visibleExpandedPane } from "./dock-layout";
+import { mainPanelDrag } from "./panel-placement";
+import { usePanelDrop } from "./use-panel-drop";
 
 export function PanelLayoutControls() {
   const panels = usePanels();
+  const returnDrop = usePanelDrop(mainPanelDrag, true, panels.returnMainPanel);
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
   const expandedPane = visibleExpandedPane(panels.layout);
@@ -33,6 +36,7 @@ export function PanelLayoutControls() {
       <Tooltip content={right} side="left">
         <PanelDockAction
           aria-label={right}
+          {...returnDrop}
           aria-pressed={panels.layout.visible.right}
           onClick={() => {
             panels.geometry({ expandedPane: null, expandedRegion: null });

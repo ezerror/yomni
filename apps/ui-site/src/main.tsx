@@ -83,6 +83,7 @@ function App() {
   const [accent, setAccent] = useState(() => { try { const value = localStorage.getItem("packages/ui-accent"); return value && /^#[0-9a-f]{6}$/i.test(value) ? value : "#ef6624"; } catch { return "#ef6624"; } });
   useEffect(() => { try { localStorage.setItem("packages/ui-mode", theme); localStorage.setItem("packages/ui-accent", accent); } catch {} }, [theme, accent]);
   const [locale, setLocale] = useState<Locale>("zh-CN");
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
   const [customize, setCustomize] = useState(false);
   const [sampleCode, setSampleCode] = useState(false);
   const [modelEditorCode, setModelEditorCode] = useState(false);

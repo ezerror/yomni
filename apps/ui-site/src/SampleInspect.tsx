@@ -1,6 +1,6 @@
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, RotateCcw } from "@yomni/ui/icons";
-import type { Locale } from "@yomni/ui";
+import { isImeComposing, type Locale } from "@yomni/ui";
 import CodeView from "./CodeView";
 
 // Site-only React DevTools bridge. Sample components need no inspection hooks.
@@ -96,7 +96,7 @@ function Property({ component, name, value, change }: { component: string; name:
   if (hasRuntimeValue(value)) return <div className="site-inspect-row site-inspect-row-structured"><code>{name}</code><pre>{valueText(value)}</pre></div>;
   const structured = value !== null && typeof value === "object";
   const commit = () => { try { change(structured ? JSON.parse(draft) : typeof value === "number" ? Number(draft) : draft); setError(false); } catch { setError(true); } };
-  return <label className="site-inspect-row"><code>{name}</code>{structured ? <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={commit} /> : <input type={typeof value === "number" ? "number" : "text"} value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={commit} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />}{error && <small>Invalid JSON</small>}</label>;
+  return <label className="site-inspect-row"><code>{name}</code>{structured ? <textarea value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={commit} /> : <input type={typeof value === "number" ? "number" : "text"} value={draft} onChange={(event) => setDraft(event.target.value)} onBlur={commit} onKeyDown={(event) => { if (event.key === "Enter" && !isImeComposing(event.nativeEvent)) event.currentTarget.blur(); }} />}{error && <small>Invalid JSON</small>}</label>;
 }
 function Highlight({ overlay }: { overlay: Overlay }) {
   return <div className={overlay.selected ? "site-inspect-highlight site-inspect-highlight-selected" : "site-inspect-highlight"} style={{ left: overlay.left, top: overlay.top, width: overlay.width, height: overlay.height }}><div className={overlay.top < 90 ? "site-inspect-tooltip site-inspect-tooltip-below" : "site-inspect-tooltip"}><strong>{overlay.name}</strong><span>{Math.round(overlay.width)} × {Math.round(overlay.height)} px</span><small>padding {overlay.padding} · font {overlay.font}</small></div></div>;

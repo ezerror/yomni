@@ -29,18 +29,30 @@ import { ConnectionService } from "./connection-service";
 import { ConnectionStore } from "./connection-store";
 import { CliProcessScope } from "./transport/process-scope";
 import { cliResetInput, cliUpgradeInput, connectionInput, discoveryInput, identifier, runInput } from "./schemas";
-import type { ApiHarnessId } from "./api-harness";
+import { apiHarnessProtocols, apiHarnessRuntimeId, type ApiHarnessId } from "./api-harness";
 import type { ModelWorkerTransportLease } from "@yomni/contracts/model-background-transport";
 import { HostToolGateway } from "./protocols/host-tool-gateway";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import type { ResourceProcessEntry } from "@yomni/contracts/resource-usage";
+import {
+  CliAgentLaunchService,
+  launchCatalogInput,
+  managedTerminalLaunchInput,
+  resolveAgentLaunchInput,
+  terminalLaunchTicketInput,
+} from "./agent-launch";
+import {
+  prepareManagedTerminal,
+  terminalProviderAvailable,
+} from "./managed-terminal";
 
 interface Operation {
   readonly context: ServiceCallContext;
   readonly scope: ServiceCallScope;
   readonly mode: ApprovalMode;
+  readonly profileId?: string;
   readonly revoke?: (reason: unknown) => void;
 }
 /** Constructs and owns the complete native connection/protocol/process graph in its activation. */
@@ -51,6 +63,7 @@ export class ModelCliOwner {
   private readonly logins = new Map<string, CliProcessScope>();
   private readonly operation = new AsyncLocalStorage<Operation>();
   private readonly store: ConnectionStore;
+  private readonly launcher: CliAgentLaunchService;
   private readonly connections: ConnectionService;
   private publication: Promise<unknown> = Promise.resolve();
   private discovery: Promise<void> | undefined;
@@ -69,6 +82,14 @@ export class ModelCliOwner {
         );
       await shell.call("openExternal", { url }, this.current().scope);
     });
+    this.launcher = new CliAgentLaunchService(
+      this.connections,
+      (adapterId) =>
+        Object.hasOwn(apiHarnessProtocols, adapterId)
+          ? apiHarnessRuntimeId(host.pluginId, adapterId as ApiHarnessId)
+          : undefined,
+      (binding) => terminalProviderAvailable(host, binding),
+    );
     this.connections.approvalMode = () => this.current().mode;
     this.connections.approve = async (input, context, call) => {
       const approvals = host.services?.approvals;
@@ -85,13 +106,14 @@ export class ModelCliOwner {
           ? { workspacePath: context.workspacePath }
           : {}),
       };
+      const operation = this.current();
       return new AgentToolsClient(
         { approvals },
-        this.current().scope,
+        operation.scope,
       ).requestApproval(
         { ...(call ?? { id: randomUUID(), name: "cli.action" }), input },
         actionContext,
-        { title: "CLI action" },
+        { title: "CLI action", ...(operation.profileId ? { profileId: operation.profileId } : {}) },
       );
     };
     this.connections.image = async (id) => {
@@ -346,15 +368,52 @@ export class ModelCliOwner {
     for (const value of this.active.get(id) ?? [])
       value.abort(new Error("The CLI connection is disabled or removed"));
   }
+  terminalLaunch(raw: unknown, context: ServiceCallContext) {
+    this.requireProcess(context);
+    const input = managedTerminalLaunchInput.parse(raw);
+    return this.launcher.redeem(
+      input.ticket,
+      context.projectId,
+      async (target, selection) => {
+        assertServiceCallPermissions(context, [
+          "yomni.models.use",
+          "yomni.models.generate",
+        ]);
+        if (!context.ownerSignal)
+          throw new Error("Managed model launches require a terminal plugin");
+        const lifetime = AbortSignal.any([
+          input.lifetime,
+          this.host.signal,
+          context.ownerSignal,
+          ...(context.authorizationSignal ? [context.authorizationSignal] : []),
+        ]);
+        lifetime.throwIfAborted();
+        return prepareManagedTerminal(
+          this.host, this.connections, target, selection, context, lifetime,
+        );
+      },
+    );
+  }
   catalog(
     method: string,
     raw: unknown,
     context: ServiceCallContext,
   ): Promise<unknown> {
-    if (["discover", "modelOptions", "checkVersion"].includes(method))
+    if (["discover", "modelOptions", "checkVersion", "resolveTerminalLaunch"].includes(method))
       this.requireProcess(context);
     return this.invoke(context, async () => {
       if (method === "adapters") return this.connections.adapters();
+      if (method === "launchCatalog") {
+        if (launchCatalogInput.parse(raw).refresh) await this.refreshDiscovery();
+        return this.launcher.catalog();
+      }
+      if (method === "resolveLaunch")
+        return this.launcher.resolve(resolveAgentLaunchInput.parse(raw), {
+          projectId: context.projectId,
+          authorizeTerminal: () => this.requireProcess(context),
+        });
+      if (method === "resolveTerminalLaunch")
+        return this.launcher.redeem(terminalLaunchTicketInput.parse(raw).ticket, context.projectId);
       if (method === "discover") {
         const input = discoveryInput.parse(raw);
         await this.refreshDiscovery();
@@ -459,6 +518,7 @@ export class ModelCliOwner {
         this.connections.upgrade(id, expected, this.current().context.signal), id);
     }
     return this.invoke(context, async () => {
+      if (method === "saveLaunchPreferences") return this.launcher.save(raw);
       if (method === "save") {
         const input = connectionInput.parse(raw) as AgentConnectionInput;
         const result = await this.connections.save(input);
@@ -591,12 +651,13 @@ export class ModelCliOwner {
         ? await new AgentToolsClient(
             { approvals: this.host.services.approvals },
             scope,
-          ).approvalMode()
+          ).approvalMode({ runId: input.request.runId, profileId: input.profileId })
         : "ask";
       const operation: Operation = {
         context: { ...context, signal },
         scope,
         mode,
+        profileId: input.profileId,
         revoke: (reason) => controller.abort(reason),
       };
       const within = <T>(callback: () => T) =>

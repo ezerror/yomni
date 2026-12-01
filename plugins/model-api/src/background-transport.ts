@@ -183,11 +183,13 @@ export class ApiBackgroundTransport {
     const input = workerRequest.parse(raw);
     if (!context.ownerSignal)
       throw new Error("Worker leases require a calling plugin activation");
+    const profileLifetime = new AbortController();
     const lifetime = AbortSignal.any([
       this.host.signal,
       context.ownerSignal,
       ...(context.authorizationSignal ? [context.authorizationSignal] : []),
       ...(input.lifetime ? [input.lifetime] : []),
+      profileLifetime.signal,
     ]);
     const establishing = AbortSignal.any([lifetime, context.signal]);
     establishing.throwIfAborted();
@@ -197,7 +199,51 @@ export class ApiBackgroundTransport {
       false,
       establishing,
     );
-    return this.openEndpoint(profile, input, lifetime, context.signal);
+    const lease = await this.openEndpoint(
+      profile,
+      input,
+      lifetime,
+      context.signal,
+    );
+    const profiles = this.host.services?.profiles;
+    if (profiles) {
+      const watch = async () => {
+        const events = profiles.subscribe("changed", { signal: lease.signal });
+        const nextChange = () =>
+          events.next().catch((error: unknown) => {
+            profileLifetime.abort(error);
+            return { done: true };
+          });
+        try {
+          // Start observing before checking again so a change during setup is not missed.
+          let next = nextChange();
+          for (;;) {
+            const latest = await this.profile(
+              input.profileId,
+              input.model,
+              false,
+              lease.signal,
+            );
+            if (
+              latest.updatedAt !== profile.updatedAt ||
+              latest.apiKey !== profile.apiKey
+            )
+              throw new Error("The selected model connection changed");
+            if ((await next).done) break;
+            next = nextChange();
+          }
+        } catch (error) {
+          profileLifetime.abort(error);
+        } finally {
+          await events.return?.();
+        }
+      };
+      void watch().then(
+        () => profileLifetime.abort(),
+        (error: unknown) => profileLifetime.abort(error),
+      );
+    }
+    return lease;
   }
   /** Internal provider operation shared by runtime leases and the settings probe. */
   async openEndpoint(

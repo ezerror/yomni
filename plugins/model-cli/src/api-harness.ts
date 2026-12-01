@@ -22,6 +22,8 @@ export const apiHarnessProtocols = {
   codex: "openai-responses",
 } as const;
 export type ApiHarnessId = keyof typeof apiHarnessProtocols;
+export const apiHarnessRuntimeId = (provider: string, adapter: ApiHarnessId) =>
+  `${provider}.${adapter}-runtime`;
 export const directReasoningEfforts = {
   claude: ["default", "none", "low", "medium", "high", "xhigh", "max"],
   codex: ["default", "none", "minimal", "low", "medium", "high", "xhigh"],
@@ -44,7 +46,7 @@ export type ApiCliRoute = Pick<
 export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
   const services: Record<string, PluginService> = {};
   for (const adapter of ["claude", "codex"] as const) {
-    const id = `${host.pluginId}.${adapter}-runtime`;
+    const id = apiHarnessRuntimeId(host.pluginId, adapter);
     services[`${host.pluginId}.${adapter}-harness`] = {
       ...AGENT_HARNESS_CONTRACT,
       methods: {
@@ -150,11 +152,12 @@ export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
   return services;
 }
 
-async function leaseApiModel(
+export async function leaseApiModel(
   host: PluginContext,
   selection: ResolvedModelSelection["selection"],
   adapter: ApiHarnessId,
   context: ServiceCallContext,
+  lifetime = context.signal,
 ) {
   const scope = {
     signal: context.signal,
@@ -219,7 +222,7 @@ async function leaseApiModel(
       ...(subscription && selection.fastMode !== undefined
         ? { fastMode: selection.fastMode }
         : {}),
-      lifetime: context.signal,
+      lifetime,
       protocol: apiHarnessProtocols[adapter],
     },
     scope,

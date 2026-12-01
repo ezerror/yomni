@@ -143,6 +143,10 @@ const run = z
     phase: z.enum(["model", "tool"]),
     startedAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
+    launchApproval: z.object({
+      profileId: z.string().min(1),
+      mode: z.enum(["ask", "smart", "full"]),
+    }).strict().optional(),
     recoverableInvocation: z
       .object({
         selection,

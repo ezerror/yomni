@@ -195,6 +195,17 @@ it("persists the approval mode and keeps unknown or writing actions pending in s
   );
 });
 
+it("keeps fixed session approvals independent of changes to the global mode", async () => {
+  const f = await fixture();
+  const fixed = f.approvals.request(f.call, f.context, { fixedMode: "ask" });
+  await f.approvals.mode("full");
+  expect(f.approvals.snapshot().mode).toBe("full");
+  expect(f.approvals.snapshot().pending).toHaveLength(1);
+  expect(await f.approvals.request(f.call, { ...f.context, sessionId: "regular" })).toBe(true);
+  await f.decide(false);
+  expect(await fixed).toBe(false);
+});
+
 it("persists remembered approvals for one project and revokes them through the owner", async () => {
   const f = await fixture();
   await f.approvals.mode("smart");

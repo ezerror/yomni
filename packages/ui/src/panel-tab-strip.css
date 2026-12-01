@@ -9,6 +9,7 @@
   max-inline-size: min(200px, 100%);
 }
 .yomni-panel-tab-viewport .yomni-panel-dock-tab{min-width:0;width:100%;max-width:100%}
+.yomni-panel-tab-viewport .yomni-panel-dock-tab:has(> [role="tab"]:focus-visible){background:var(--yomni-soft)}
 .yomni-panel-tab-viewport .yomni-panel-dock-tab>button:first-child{min-width:0;overflow:hidden}
 .yomni-panel-tab-viewport .yomni-panel-dock-tab>button:first-child>svg,.yomni-panel-tab-viewport .yomni-panel-dock-tab>button:first-child>img{flex-shrink:0}
 .yomni-panel-tab-viewport .yomni-panel-dock-tab>button:first-child>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

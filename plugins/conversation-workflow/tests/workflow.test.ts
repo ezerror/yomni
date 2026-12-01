@@ -37,6 +37,7 @@ import {
   type RunStateClient,
 } from "@yomni/plugin-sdk/run-state";
 import { SessionEventJournal } from "@yomni/plugin-sdk/session-event-journal";
+import { MODEL_CLI_CATALOG_CONTRACT } from "@yomni/contracts/model-cli";
 import { activate as recordsActivate } from "../../conversations/src/index";
 import recordsManifest from "../../conversations/yomni-manifest.json";
 import { activate as runsActivate } from "../../run-state/src/index";
@@ -60,6 +61,7 @@ async function harness(
   root = "",
   finalize?: (workflow: ConversationWorkflowClient) => Promise<void>,
   withQueuedAttachment = false,
+  resolveLaunch?: (agentId: string) => unknown,
 ) {
   root ||= await directory();
   const runtime = new PluginRuntime(
@@ -68,6 +70,45 @@ async function harness(
     async (owner) => join(root, owner),
   );
   runtimes.push(runtime);
+  const launchOwner = "example.agent-launch";
+  if (resolveLaunch) {
+    const service = `${launchOwner}.catalog`;
+    const permission = {
+      id: "yomni.model-cli.read",
+      title: "Read launch settings",
+      description: "Read settings from the test launch provider",
+      scope: "global" as const,
+    };
+    runtime.add({
+      manifest: parsePluginManifest({
+        id: launchOwner,
+        name: "Test launch provider",
+        version: "1.0.0",
+        apiVersion: 1,
+        main: "embedded",
+        permissions: [permission.id],
+        contributions: ["permissions", "services"],
+        declarations: { provides: { permissions: [permission] } },
+        provides: { [service]: MODEL_CLI_CATALOG_CONTRACT },
+      }),
+      load: async () => ({
+        activate: async () => ({
+          permissions: [permission],
+          services: {
+            [service]: {
+              ...MODEL_CLI_CATALOG_CONTRACT,
+              methods: {
+                resolveLaunch: {
+                  requiredPermissions: [permission.id],
+                  call: (input) => resolveLaunch((input as { agentId: string }).agentId),
+                },
+              },
+            },
+          },
+        }),
+      }),
+    });
+  }
   const attachmentOwner = "example.workflow-queued-attachment";
   const attachmentService = `${attachmentOwner}.catalog`;
   const attachmentContract = { contract: "yomni.attachments.catalog", apiVersion: 1 };
@@ -175,6 +216,7 @@ async function harness(
       "yomni.conversation-workflow",
       "example.workflow-consumer",
       ...(withQueuedAttachment ? [attachmentOwner] : []),
+      ...(resolveLaunch ? [launchOwner] : []),
     ]),
   );
   expect(
@@ -198,6 +240,26 @@ const message = (
   role: ChatMessage["role"] = "user",
   content = id,
 ): ChatMessage => ({ id, role, content, createdAt: new Date().toISOString() });
+
+it("captures the agent's chat approval mode and preserves it after reopening", async () => {
+  const resolveLaunch = vi.fn((agentId: string) => ({
+    agentId,
+    surface: "chat",
+    adapterId: "codex",
+    approvalMode: "ask",
+  }));
+  const first = await harness("", undefined, false, resolveLaunch);
+  const draft = await first.workflow.create(undefined, { launchAgentId: "agent" });
+  expect(draft.launchApproval).toEqual({ adapterId: "codex", mode: "ask" });
+  expect(await first.records.get({ id: draft.id })).toBeNull();
+  await first.workflow.appendMessage(draft.id, message("first"));
+  expect(resolveLaunch).toHaveBeenCalledExactlyOnceWith("agent");
+  await first.runtime.close();
+
+  const restarted = await harness(first.root);
+  expect((await restarted.workflow.get(draft.id))?.launchApproval).toEqual({ adapterId: "codex", mode: "ask" });
+  expect((await restarted.workflow.create(undefined)).launchApproval).toBeUndefined();
+});
 const run = (): RunLifecycle => ({
   version: 1,
   runId: randomUUID() as RunId,
@@ -314,6 +376,39 @@ it("keeps history but does not copy the old queue model into a regenerated turn"
   expect((await workflow.get(source.id))?.messages.at(-1)).toMatchObject(queued);
 });
 
+it("keeps side chat turns separate, restores attached chats and discards temporary chats on activation", async () => {
+  const root = await directory();
+  const { workflow, runtime } = await harness(root);
+  const parent = await workflow.create(undefined);
+  await workflow.appendMessage(parent.id, { ...message("parent"), content: "Main task" });
+  const parentRun = run();
+  await workflow.beginRun(parent.id, undefined, message("running-parent"), parentRun);
+
+  const attached = await workflow.openSideConversation(parent.id, undefined, { selectedText: "Main task" });
+  const temporary = await workflow.openSideConversation(parent.id, undefined, { temporary: true });
+  expect(attached.sideConversation).toMatchObject({ parentSessionId: parent.id, persistence: "attached", selectedText: "Main task" });
+  expect(attached.messages).toEqual(expect.arrayContaining([expect.objectContaining({ content: "Main task" })]));
+  expect(attached.messages.some((item) => item.id === "parent")).toBe(false);
+  expect(await workflow.workspaceSession(attached.id, undefined)).toBe(parent.id);
+  expect(await workflow.workspaceSession(attached.id, "other").catch(() => "mismatch")).toBe("mismatch");
+  expect((await workflow.catalog()).map((item) => item.id)).toEqual([parent.id]);
+  expect(await workflow.listSideConversations(parent.id, "other")).toEqual([]);
+  await expect(workflow.openSideConversation(attached.id, undefined)).rejects.toThrow();
+
+  const sideRun = run();
+  await workflow.beginRun(attached.id, undefined, { ...message("side"), content: "Why this approach?" }, sideRun);
+  expect((await workflow.get(parent.id))?.run?.runId).toBe(parentRun.runId);
+  expect((await workflow.get(parent.id))?.messages.some((item) => item.id === "side")).toBe(false);
+  expect((await workflow.get(attached.id))?.run?.runId).toBe(sideRun.runId);
+  expect((await workflow.get(attached.id))?.title).toBe("Why this approach?");
+
+  await runtime.close();
+  const restored = (await harness(root)).workflow;
+  expect(await restored.get(temporary.id)).toBeNull();
+  expect((await restored.listSideConversations(parent.id, undefined)).map((item) => item.id)).toEqual([attached.id]);
+  await restored.delete(parent.id);
+  expect(await restored.get(attached.id)).toBeNull();
+});
 
 it("starts a project-free run, owns queue closure in run-state and commits terminal messages through the coordinator", async () => {
   const client = await harness();

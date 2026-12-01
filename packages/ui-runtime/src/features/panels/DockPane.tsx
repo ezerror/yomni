@@ -3,7 +3,7 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 import { useTabReorder } from "./use-tab-reorder";
 import { showPanelMenu, showPanelTabList } from "./panel-menu";
 import { localizeMetadata } from "@yomni/contracts";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, Maximize2, Minimize2, Plus } from "@yomni/ui/icons";
 import {
@@ -28,6 +28,8 @@ import {
   type DockRegion,
 } from "./dock-layout";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+import { dockPanelDrag, mainPanelDrag } from "./panel-placement";
+import { usePanelDrop } from "./use-panel-drop";
 
 export function Pane({
   id,
@@ -52,7 +54,10 @@ export function Pane({
     const tab = panels.tabs.find((item) => item.key === key);
     return tab ? [tab] : [];
   });
-  const active = panels.layout.activeTabs[id] ?? "";
+  const selected = panels.layout.activeTabs[id] ?? "";
+  const active = tabs.some((tab) => tab.key === selected) ? selected : tabs[0]?.key ?? "";
+  const tabIdPrefix = useId();
+  const tabId = (key: string) => `${tabIdPrefix}-${encodeURIComponent(key)}`;
   const fillsCompactWorkspace =
     region === "right" &&
     panels.layout.regions.right?.kind === "pane" &&
@@ -66,6 +71,7 @@ export function Pane({
     );
   const showLayoutControls = controlsPane === id;
   const drag = useTabReorder(panels.workspaceKey, keys, panels.reorder);
+  const returnDrop = usePanelDrop(mainPanelDrag, region === "right", panels.returnMainPanel);
   const [newOpen, setNewOpen] = useState(false);
   const tabListOwner = useMemo(
     () => crypto.randomUUID(),
@@ -106,7 +112,7 @@ export function Pane({
           : `${region} panel group`
       }
     >
-      <PanelDockHeader>
+      <PanelDockHeader {...returnDrop}>
         <PanelTabStrip
           trailingAction={
             <div className="panel-new">
@@ -231,9 +237,14 @@ export function Pane({
                   ? drag.target.edge
                   : undefined
               }
-              onDragStart={(event) => drag.start(event, tab.key)}
+              onDragStart={(event) => {
+                drag.start(event, tab.key);
+                if (tab.instance && panels.canDetachPanel(tab))
+                  event.dataTransfer.setData(dockPanelDrag, tab.instance);
+              }}
               onDragOver={(event) => drag.over(event, tab.key)}
               onDrop={(event) => drag.drop(event, tab.key)}
+              onKeyDown={(event) => drag.onKeyDown(event, tab.key)}
               onDragEnd={drag.end}
               onContextMenu={(event) => {
                 event.preventDefault();
@@ -242,6 +253,12 @@ export function Pane({
                     x: event.clientX,
                     y: event.clientY,
                     items: [
+                      ...(panels.canDetachPanel(tab)
+                        ? [{
+                            id: "detach",
+                            label: zh ? "移到主标签栏" : "Move to main tabs",
+                          }]
+                        : []),
                       {
                         id: "move",
                         label: zh
@@ -275,7 +292,8 @@ export function Pane({
                   },
                   platform,
                 ).then((action) => {
-                  if (action === "close") panels.close(tab.key);
+                  if (action === "detach" && tab.instance) panels.detachPanel(tab.instance);
+                  else if (action === "close") panels.close(tab.key);
                   else if (action === "left" || action === "right")
                     panels.closeSide(tab.key, action);
                   else if (action === "move")
@@ -286,6 +304,7 @@ export function Pane({
               }}
             >
               <PanelDockTab
+                id={tabId(tab.key)}
                 active={tab.key === active}
                 title={
                   tab.contentTitle ||
@@ -402,9 +421,10 @@ export function Pane({
       {tabs.map((tab) => (
         <PanelDockContent
           key={tab.key}
+          aria-labelledby={tabId(tab.key)}
           className="panel-content"
           active={tab.key === active}
-          data-panel-target={tab.key}
+          data-panel-target={tab.instance ?? tab.key}
         />
       ))}
     </PanelDockSurface>

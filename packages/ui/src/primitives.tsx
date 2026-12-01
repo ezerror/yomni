@@ -28,6 +28,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 export type IconButtonProps = ButtonProps & { "aria-label": string };
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ className, ...props }, ref) { return <Button {...props} ref={ref} className={cx("yomni-icon-button", className)} />; });
 
+export function isImeComposing(event: Pick<KeyboardEvent, "isComposing" | "keyCode">): boolean {
+  return event.isComposing || event.keyCode === 229;
+}
+
 export interface InputSuggestion {
   value: string | number;
   label?: string;
@@ -41,13 +45,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ l
   const auto = useId(), id = given ?? auto;
   if (suggestions !== undefined) return <SuggestedInput label={label} onChange={onChange} hint={hint} unit={unit} unitWidth={unitWidth} hideLabel={hideLabel} error={error} success={success} leftIcon={leftIcon} rightIcon={rightIcon} reserveErrorLine={reserveErrorLine} suggestions={suggestions} onSuggestionSelect={onSuggestionSelect} onSuggestionsOpenChange={onSuggestionsOpenChange} onSuggestionQueryChange={onSuggestionQueryChange} filterSuggestions={filterSuggestions} inlineCompletion={inlineCompletion} className={className} id={id} inputRef={ref} {...props} />;
   const errorText = typeof error === "string" ? error : undefined;
+  const describedBy = cx(props["aria-describedby"], hint && `${id}-hint`, errorText && `${id}-error`) || undefined;
   const input = <div className={cx("yomni-input-shell", error && "yomni-input-error", success && !error && "yomni-input-success", unit && "yomni-input-unit-wrap", unit && unitWidth === "full" && "yomni-input-unit-full")}>
     {leftIcon && <span className="yomni-input-icon" aria-hidden="true">{leftIcon}</span>}
-    <input {...props} id={id} ref={ref} list={props.list} className="yomni-input yomni-control-input" onChange={(event) => onChange?.(event.currentTarget.value)} aria-invalid={Boolean(error) || undefined} aria-describedby={errorText ? `${id}-error` : props["aria-describedby"]} />
+    <input {...props} id={id} ref={ref} list={props.list} className="yomni-input yomni-control-input" onChange={(event) => onChange?.(event.currentTarget.value)} aria-invalid={Boolean(error) || undefined} aria-describedby={describedBy} />
     {success && !error ? <Check size={15} className="yomni-input-status" aria-hidden="true" /> : rightIcon ? <span className="yomni-input-right">{rightIcon}</span> : null}
     {unit && <span className="yomni-input-unit" aria-hidden="true">{unit}</span>}
   </div>;
-  return <div className={cx("yomni-field", className)}><label className={hideLabel ? "yomni-visually-hidden" : undefined} htmlFor={id}>{label}</label>{input}{hint && !errorText && <small>{hint}</small>}{errorText ? <small id={`${id}-error`} role="alert" className="yomni-field-error">{errorText}</small> : reserveErrorLine && <small className="yomni-field-reserved" aria-hidden="true">&nbsp;</small>}</div>;
+  return <div className={cx("yomni-field", className)}><label className={hideLabel ? "yomni-visually-hidden" : undefined} htmlFor={id}>{label}</label>{input}{hint && <small id={`${id}-hint`} className={errorText ? "yomni-visually-hidden" : undefined}>{hint}</small>}{errorText ? <small id={`${id}-error`} role="alert" className="yomni-field-error">{errorText}</small> : reserveErrorLine && <small className="yomni-field-reserved" aria-hidden="true">&nbsp;</small>}</div>;
 });
 function SuggestionText({ text, query }: { text: string; query: string }) {
   const index = query ? text.toLocaleLowerCase().indexOf(query.toLocaleLowerCase()) : -1;
@@ -103,7 +108,7 @@ function SuggestedInput({ suggestions = [], onChange, inputRef, onFocus, onBlur,
           setQuery(""); setActive(-1); show(true); onSuggestionQueryChange?.(""); onFocus?.(event);
         }} onBlur={(event) => { show(false); onBlur?.(event); }} onKeyDown={(event) => {
           onKeyDown?.(event);
-          if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+          if (event.defaultPrevented || isImeComposing(event.nativeEvent)) return;
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault(); show(true);
             setActive((current) => (!open || current < 0) ? (event.key === "ArrowUp" ? Math.max(0, visible.length - 1) : 0) : (current + (event.key === "ArrowDown" ? 1 : -1) + visible.length) % (visible.length || 1));
@@ -137,16 +142,17 @@ function SuggestedInput({ suggestions = [], onChange, inputRef, onFocus, onBlur,
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> { label: string; hint?: string; hideLabel?: boolean; }
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ label, hint, hideLabel, className, id: given, ...props }, ref) {
   const auto = useId(), id = given ?? auto;
-  return <div className={cx("yomni-field", className)}><label className={hideLabel ? "yomni-visually-hidden" : undefined} htmlFor={id}>{label}</label><textarea {...props} id={id} ref={ref} className="yomni-input yomni-textarea" />{hint && <small>{hint}</small>}</div>;
+  const describedBy = cx(props["aria-describedby"], hint && `${id}-hint`) || undefined;
+  return <div className={cx("yomni-field", className)}><label className={hideLabel ? "yomni-visually-hidden" : undefined} htmlFor={id}>{label}</label><textarea {...props} id={id} ref={ref} className="yomni-input yomni-textarea" aria-describedby={describedBy} />{hint && <small id={`${id}-hint`}>{hint}</small>}</div>;
 });
 
 export interface SelectOption { value: string; label: string; description?: string; icon?: ReactNode; disabled?: boolean; }
 export interface SelectProps { label?: string; value?: string; defaultValue?: string; onValueChange?: (value: string) => void; options?: readonly SelectOption[]; children?: ReactNode; placeholder?: string; disabled?: boolean; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; width?: "full" | "compact"; className?: string; }
-export function Select({ label, value, defaultValue, onValueChange, options, children, placeholder = "请选择", disabled, open, defaultOpen, onOpenChange, width = "full", className }: SelectProps) {
-  const { portal } = useUi();
+export function Select({ label, value, defaultValue, onValueChange, options, children, placeholder, disabled, open, defaultOpen, onOpenChange, width = "full", className }: SelectProps) {
+  const { portal, locale } = useUi();
   return <RSelect.Root value={value} defaultValue={defaultValue} onValueChange={onValueChange} disabled={disabled} open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
     {children ?? <>
-    <RSelect.Trigger className={cx("yomni-select-trigger", "yomni-control-select", width === "compact" && "yomni-select-trigger-compact", className)} aria-label={label}><RSelect.Value placeholder={placeholder} /><RSelect.Icon><ChevronDown size={15} aria-hidden /></RSelect.Icon></RSelect.Trigger>
+    <RSelect.Trigger className={cx("yomni-select-trigger", "yomni-control-select", width === "compact" && "yomni-select-trigger-compact", className)} aria-label={label}><RSelect.Value placeholder={placeholder ?? (locale === "en" ? "Select" : "请选择")} /><RSelect.Icon><ChevronDown size={15} aria-hidden /></RSelect.Icon></RSelect.Trigger>
     <RSelect.Portal container={portal ?? undefined}><RSelect.Content className="yomni-select-content" position="popper" sideOffset={5} collisionPadding={8}>
       <RSelect.Viewport>{options?.map((option) => <RSelect.Item key={option.value} value={option.value} disabled={option.disabled} className="yomni-select-item"><RSelect.ItemText><span className="yomni-select-item-label">{option.icon && <span className="yomni-select-item-icon" aria-hidden>{option.icon}</span>}<span className="yomni-select-item-text">{option.label}</span></span></RSelect.ItemText>{option.description && <small>{option.description}</small>}<RSelect.ItemIndicator><Check size={14} aria-hidden /></RSelect.ItemIndicator></RSelect.Item>)}</RSelect.Viewport>
     </RSelect.Content></RSelect.Portal>

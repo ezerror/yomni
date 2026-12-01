@@ -1,6 +1,10 @@
 import { useTranslation } from "react-i18next";
 const en = {
   title: "Remote connections",
+  hosts: "Remote hosts",
+  manageHosts: "Manage remote hosts",
+  loading: "Loading remote hosts…",
+  loadFailed: "Could not load remote hosts.",
   create: "New connection",
   edit: "Edit connection",
   cancel: "Cancel",
@@ -18,6 +22,10 @@ const en = {
 };
 const zh: typeof en = {
   title: "远程连接",
+  hosts: "远程主机",
+  manageHosts: "管理远程主机",
+  loading: "正在读取远程主机…",
+  loadFailed: "无法读取远程主机。",
   create: "新建连接",
   edit: "编辑连接",
   cancel: "取消",

@@ -1,0 +1,104 @@
+.yomni-popover-morph.ssh-hosts-popover {
+  min-inline-size: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ssh-hosts-popover > .ssh-hosts-card[role="dialog"] {
+  max-block-size: min(360px, calc(100dvh - 44px));
+}
+
+.ssh-hosts-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--yomni-line);
+  color: var(--yomni-ink);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.ssh-hosts-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.ssh-hosts-list {
+  margin: 0;
+  padding: 3px 0;
+  list-style: none;
+}
+
+.ssh-hosts-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 42px;
+  padding: 3px var(--yomni-status-bar-card-gutter);
+}
+
+.ssh-host-dot {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--yomni-muted);
+}
+
+.ssh-host-dot[data-status="connected"] {
+  background: var(--yomni-success, var(--yomni-ink));
+}
+
+.ssh-host-dot[data-status="error"] {
+  background: var(--yomni-danger, var(--yomni-muted));
+}
+
+.ssh-host-info {
+  min-inline-size: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.ssh-host-info > strong,
+.ssh-host-info > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ssh-host-info > strong {
+  font-weight: 500;
+}
+
+.ssh-host-info > span,
+.ssh-hosts-message,
+.ssh-hosts-notice {
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
+
+.ssh-hosts-message {
+  margin: 0;
+  padding: 8px var(--yomni-status-bar-card-gutter);
+}
+
+.ssh-hosts-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px var(--yomni-status-bar-card-gutter);
+}
+
+.ssh-hosts-footer {
+  flex: none;
+  border-block-start: 1px solid var(--yomni-line);
+  padding: 4px;
+}
+
+.ssh-hosts-footer .yomni-button {
+  justify-content: space-between;
+  inline-size: 100%;
+}

@@ -1,5 +1,13 @@
 import { test, expect } from '@playwright/test';
 
+test('switching the preview language updates the document language', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'EN', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.getByRole('tab', { name: '中文', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+});
+
 test('workspace chat inherits automatic and custom conversation dimensions', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 });
   await page.goto('/tests/fixtures/sidebar-conversation-preview.html');

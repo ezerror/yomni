@@ -15,6 +15,30 @@ import {
   useComposerDrafts,
 } from "@yomni/plugin-sdk/composer-ui";
 import { useExecutorCatalog } from "./use-executor-catalog";
+import type { ConversationExecutorItem } from "@yomni/contracts";
+
+export function sortConversationExecutors<T extends ConversationExecutorItem>(
+  items: readonly T[],
+): T[] {
+  const order = { default: 0, agent: 1, team: 2 };
+  return [...items].sort((a, b) => order[a.kind] - order[b.kind]);
+}
+
+export function ConversationExecutorIcon({
+  item,
+}: {
+  item: ConversationExecutorItem;
+}) {
+  const Icon = {
+    bot: Bot,
+    users: Users,
+    code: Code2,
+    compass: Compass,
+    book: BookOpen,
+    sparkles: Sparkles,
+  }[item.icon ?? (item.kind === "team" ? "users" : "bot")];
+  return <Icon size={15} />;
+}
 
 /** The same draft-scoped executor selection can sit beside the workspace controls. */
 export function ConversationExecutorPicker({
@@ -49,25 +73,12 @@ export function ConversationExecutorPicker({
   useEffect(() => subscribeComposerDraft(key, redraw), [key, drafts]);
   const identity = (value: { source: string; id: string }) =>
     JSON.stringify([value.source, value.id]);
-  const options = [...(catalog?.items ?? [])]
-    .sort(
-      (a, b) =>
-        ({ default: 0, agent: 1, team: 2 })[a.kind] -
-        { default: 0, agent: 1, team: 2 }[b.kind],
-    )
-    .map((item) => {
-      const Icon = {
-        bot: Bot,
-        users: Users,
-        code: Code2,
-        compass: Compass,
-        book: BookOpen,
-        sparkles: Sparkles,
-      }[item.icon ?? (item.kind === "team" ? "users" : "bot")];
+  const options = sortConversationExecutors(catalog?.items ?? []).map(
+    (item) => {
       return {
         value: identity(item.reference),
         label: item.name,
-        icon: <Icon size={15} />,
+        icon: <ConversationExecutorIcon item={item} />,
         group:
           item.kind === "default"
             ? undefined
@@ -79,7 +90,8 @@ export function ConversationExecutorPicker({
                 ? "智能体"
                 : "Assistants",
       };
-    });
+    },
+  );
   const value = selected
     ? identity(selected)
     : catalog?.items.find((item) => item.kind === "default") &&

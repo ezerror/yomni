@@ -73,7 +73,10 @@ export const conversationApi = {
       { sessionId, projectId: project, ...(signal ? { signal } : {}) },
     )) as ConversationUserMessageSearchPage;
   },
-  create: (projectId?: string, options?: { hidden?: boolean }) =>
+  create: (
+    projectId?: string,
+    options?: { hidden?: boolean; launchAgentId?: string },
+  ) =>
     applicationServices().conversations.create(
       domainProjectId(projectId),
       options,

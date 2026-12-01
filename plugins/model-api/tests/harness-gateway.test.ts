@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { EventEmitter, on } from "node:events";
 import { afterEach, describe, expect, it } from "vitest";
 import type {
   PluginContext,
@@ -219,10 +220,15 @@ async function fixture(
     modelConfigurations,
   };
   const signal = new AbortController().signal;
+  const profileEvents = new EventEmitter();
   const host = {
     pluginId: "api-owner",
     signal,
     services: {
+      profiles: {
+        subscribe: (_name: string, scope: { signal: AbortSignal }) =>
+          on(profileEvents, "changed", { signal: scope.signal }),
+      },
       selection: {
         call: async () => ({
           profile,
@@ -252,6 +258,10 @@ async function fixture(
   cleanups.push(() => gateway.close());
   return {
     requests,
+    changeProfile: (patch: Partial<typeof profile>) => {
+      Object.assign(profile, patch);
+      profileEvents.emit("changed");
+    },
     profile,
     baseUrl,
     probe: (route: {
@@ -523,6 +533,18 @@ describe("provider-owned native harness endpoints", () => {
     expect(response.status).toBe(400);
     expect(await response.text()).toContain("web_search");
     expect(f.requests).toHaveLength(0);
+  });
+  it("revokes a native lease when the selected model connection is disabled", async () => {
+    const fixtureConnection = await fixture("openai-chat");
+    const lease = await fixtureConnection.lease("openai-responses");
+    const revoked = new Promise<void>((resolve) => {
+      lease.signal.addEventListener("abort", () => resolve(), { once: true });
+    });
+    fixtureConnection.changeProfile({ enabled: false, updatedAt: "disabled" });
+    await revoked;
+    await lease.release();
+    await expect(fetch(lease.baseUrl + "/responses")).rejects.toThrow();
+    expect(fixtureConnection.requests).toHaveLength(0);
   });
   it.each([
     [400, "MODEL_CONNECTION_REQUEST"],

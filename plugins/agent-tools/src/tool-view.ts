@@ -1,6 +1,7 @@
 import type {
   PluginContext,
   ServiceCallContext,
+  ServiceCallScope,
   SessionId,
   ToolCall,
 } from "@yomni/contracts";
@@ -10,6 +11,7 @@ import type {
   AgentToolsApprovalSnapshot,
   AgentToolsPresentation,
 } from "@yomni/contracts/agent-tools";
+import { CONVERSATION_WORKFLOW_QUERY } from "@yomni/contracts/conversation-workflow";
 import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 
 function toolViewNotFound(message: string) {
@@ -18,6 +20,30 @@ function toolViewNotFound(message: string) {
     source: "tool-presentation",
     retryable: false,
   });
+}
+
+export async function toolConversationWorkflow(
+  host: PluginContext,
+  scope: ServiceCallScope,
+) {
+  let query = host.services?.workflowQuery;
+  if (!query && host.selectService) {
+    const providers = (host.catalog?.list() ?? []).flatMap((row) =>
+      row.enabled && (row.available || row.demandable)
+        ? Object.entries(row.manifest.provides ?? {})
+            .filter(
+              ([, offer]) =>
+                offer.contract === CONVERSATION_WORKFLOW_QUERY.contract &&
+                offer.apiVersion === CONVERSATION_WORKFLOW_QUERY.apiVersion &&
+                (offer.transport ?? "clone") === "clone",
+            )
+            .map(([service]) => ({ provider: row.manifest.id, service }))
+        : [],
+    );
+    if (providers.length === 1)
+      query = await host.selectService("workflowQuery", providers[0]!, scope);
+  }
+  return query ? conversationWorkflowClient({ query }, scope) : undefined;
 }
 
 /** Composes the current data owner with this owner's live tool and approval records. */
@@ -43,30 +69,12 @@ export async function toolView(
     ...(context.projectId ? { projectId: context.projectId } : {}),
     signal: context.signal,
   };
-  let query = host.services?.workflowQuery;
-  if (!query) {
-    const providers = host.catalog!.list().flatMap((row) =>
-      row.enabled && (row.available || row.demandable)
-        ? Object.entries(row.manifest.provides ?? {})
-            .filter(
-              ([, offer]) =>
-                offer.contract === "yomni.conversations.workflow.query" &&
-                offer.apiVersion === 1 &&
-                (offer.transport ?? "clone") === "clone",
-            )
-            .map(([service]) => ({ provider: row.manifest.id, service }))
-        : [],
-    );
-    if (providers.length === 1)
-      query = await host.selectService!("workflowQuery", providers[0]!, scope);
-  }
-  if (!query)
+  const workflow = await toolConversationWorkflow(host, scope);
+  if (!workflow)
     throw new Error(
       "Enable conversation records before opening this tool presentation",
     );
-  const conversation = await conversationWorkflowClient({ query })
-    .withScope(scope)
-    .get(input.sessionId as SessionId);
+  const conversation = await workflow.get(input.sessionId as SessionId);
   if (!conversation || conversation.deletedAt)
     throw new Error("Conversation unavailable");
   if (context.projectId && context.projectId !== conversation.projectId)

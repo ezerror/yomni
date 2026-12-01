@@ -530,17 +530,20 @@
         {
           "id": "yomni.user-accounts.account-menu",
           "target": {
-            "kind": "yomni.app-shell.sidebar-footer-view",
+            "slot": "yomni.app-shell.status-bar.start",
             "version": 1
           },
           "content": {
+            "title": "Account menu",
+            "locales": {
+              "zh-CN": { "title": "账户菜单" }
+            },
             "component": {
               "module": "account-menu",
-              "export": "default"
+              "export": "StatusBarAccountMenu"
             },
             "props": {},
-            "order": 10,
-            "grow": 1
+            "order": 0
           },
           "commands": []
         }

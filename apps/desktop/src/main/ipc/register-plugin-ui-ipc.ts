@@ -520,13 +520,22 @@ export function registerPluginUiIpc(
         signal: AbortSignal.any([context.signal, AbortSignal.timeout(5000)]),
       });
       context.signal.throwIfAborted();
-      if (lease)
-        terminal = lease.bind(
-          plugins.bindTerminal(bound, {
-            ...context,
-            signal: AbortSignal.any([lifetime.signal, ownerSignal]),
-          }),
-        );
+      if (lease) {
+        const data = view.data as
+          | { startupError?: unknown; newLaunchRequired?: unknown }
+          | undefined;
+        if (data?.newLaunchRequired === true && typeof data.startupError === "string") {
+          // A terminal can present a restart instruction without a live PTY.
+          lease.close();
+        } else {
+          terminal = lease.bind(
+            plugins.bindTerminal(bound, {
+              ...context,
+              signal: AbortSignal.any([lifetime.signal, ownerSignal]),
+            }),
+          );
+        }
+      }
     } catch (error) {
       lease?.close();
       controller.abort();

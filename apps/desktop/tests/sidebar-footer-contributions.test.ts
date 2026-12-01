@@ -7,7 +7,7 @@ import type {
 } from "@yomni/contracts";
 import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
 
-it("composes built-in and independent footer entries through one slot and revokes disabled contributors", async () => {
+it("composes built-in status entries and revokes independent sidebar footer contributors", async () => {
   const disabled = new Set<string>();
   const registry = new SlotRegistry((owner) => !disabled.has(owner));
   const application = JSON.parse(
@@ -40,12 +40,20 @@ it("composes built-in and independent footer entries through one slot and revoke
     [],
   );
   const contributors = [
-    { name: "user-accounts" },
+    { name: "user-accounts", statusSide: "start" },
     { name: "updates", statusSide: "end" },
     { name: "usage", statusSide: "start" },
     { name: "plugin-manager", statusSide: "end" },
   ];
   const statusPrefix = "yomni.app-shell.status-bar.";
+  const terminal = JSON.parse(
+    await readFile("../../plugins/terminal/yomni-manifest.json", "utf8"),
+  );
+  expect(terminal.declarations.consumes.slots).not.toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: "yomni.terminal.status-bar" }),
+    ]),
+  );
   for (const { name, statusSide } of contributors) {
     const manifest = JSON.parse(
       await readFile(`../../plugins/${name}/yomni-manifest.json`, "utf8"),
@@ -56,18 +64,11 @@ it("composes built-in and independent footer entries through one slot and revoke
         ("slot" in s.target && s.target.slot.startsWith(statusPrefix)),
     );
     expect(entries, name).toHaveLength(1);
-    if (statusSide) {
-      expect(entries[0].target).toEqual({
-        slot: statusPrefix + statusSide,
-        version: 1,
-      });
-      expect(entries[0].content.defaultPlacement).not.toBe("hidden");
-    } else {
-      expect(entries[0].target).toEqual({
-        kind: footer[0]!.kind.id,
-        version: 1,
-      });
-    }
+    expect(entries[0].target).toEqual({
+      slot: statusPrefix + statusSide,
+      version: 1,
+    });
+    expect(entries[0].content.defaultPlacement).not.toBe("hidden");
     registry.register(`yomni.${name}`, [], [], entries);
   }
   for (const statusSide of ["start", "end"]) {
@@ -103,15 +104,12 @@ it("composes built-in and independent footer entries through one slot and revoke
       "",
     );
   expect(resolve().mode).toBe("ui");
-  const sidebarCount = contributors.filter(
-    ({ statusSide }) => !statusSide,
-  ).length;
-  expect(resolve().matches).toHaveLength(sidebarCount + 1);
+  expect(resolve().matches).toHaveLength(1);
   disabled.add("example.intro");
-  expect(resolve().matches).toHaveLength(sidebarCount);
+  expect(resolve().matches).toHaveLength(0);
   disabled.delete("example.intro");
-  expect(resolve().matches).toHaveLength(sidebarCount + 1);
+  expect(resolve().matches).toHaveLength(1);
   remove();
-  expect(resolve().matches).toHaveLength(sidebarCount);
+  expect(resolve().matches).toHaveLength(0);
   expect(resolve().diagnostics).toEqual([]);
 });

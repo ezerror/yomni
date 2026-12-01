@@ -1,0 +1,583 @@
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { z } from "zod";
+import type { ApprovalMode, ModelSelection } from "@yomni/contracts";
+import type {
+  AgentConnection,
+  AgentLaunchApprovalMode,
+  AgentLaunchCatalog,
+  AgentLaunchCatalogItem,
+  AgentLaunchPreferences,
+  AgentLaunchResolution,
+  AgentLaunchSurface,
+  ConnectionAdapterDescriptor,
+  ManagedTerminalAgentLaunch,
+  ResolveAgentLaunchInput,
+  TerminalAgentLaunch,
+} from "@yomni/contracts/model-cli";
+import type { ServiceBinding } from "@yomni/contracts/plugin";
+import {
+  nativeAgentInstallUrls,
+  terminalAgentPresets,
+  terminalApprovalFlags,
+} from "./agent-launch-presets";
+import type { ConnectionService } from "./connection-service";
+import {
+  codexAccountHome,
+  inheritedCodexAccountKeys,
+  inheritedCodexSessionKeys,
+} from "./adapters/codex-launch-environment";
+import {
+  applyCodexTerminalModel,
+  codexTerminalModelOptions,
+} from "./codex-terminal-model";
+import { runInput } from "./schemas";
+import type { ManagedTerminalTarget } from "./managed-terminal";
+
+const agentId = z
+  .string()
+  .min(1)
+  .max(125)
+  .regex(/^[a-z0-9][a-z0-9:_-]*$/i);
+const surface = z.enum(["chat", "terminal"]);
+const approvalMode = z.enum(["own", "ask", "smart", "full"]);
+const executable = z
+  .string()
+  .trim()
+  .min(1)
+  .max(4096)
+  .refine((value) => !/[\0\r\n]/.test(value));
+const args = z
+  .array(
+    z
+      .string()
+      .max(4096)
+      .refine((value) => !value.includes("\0")),
+  )
+  .max(32);
+
+export const launchCatalogInput = z
+  .object({ refresh: z.boolean().optional() })
+  .strict();
+export const resolveAgentLaunchInput = z
+  .object({
+    agentId,
+    surface: surface.optional(),
+    selection: runInput.shape.selection
+      .extend({
+        model: z.string().min(1).max(200),
+        cliReasoning: z.string().min(1).max(80).optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export const terminalLaunchTicketInput = z
+  .object({ ticket: z.string().uuid() })
+  .strict();
+export const managedTerminalLaunchInput = terminalLaunchTicketInput.extend({
+  lifetime: z.instanceof(AbortSignal),
+});
+const launchPreferencesInput = z
+  .object({
+    revision: z.number().int().nonnegative().optional(),
+    defaultSurface: surface,
+    defaultAgentId: agentId.nullable(),
+    approvalMode,
+    overrides: z
+      .record(
+        agentId,
+        z
+          .object({
+            surface: surface.optional(),
+            enabled: z.boolean().optional(),
+            executable: executable.optional(),
+            args: args.optional(),
+            approvalMode: approvalMode.optional(),
+            windowsSandbox: z.literal("unelevated").optional(),
+          })
+          .strict(),
+      )
+      .refine((value) => Object.keys(value).length <= 500),
+    customAgents: z
+      .array(
+        z
+          .object({
+            id: agentId.regex(/^custom:[0-9a-f-]+$/i),
+            name: z.string().trim().min(1).max(80),
+            executable,
+            args,
+          })
+          .strict(),
+      )
+      .max(100),
+  })
+  .strict()
+  .refine(
+    ({ customAgents }) =>
+      new Set(customAgents.map(({ id }) => id)).size === customAgents.length,
+  );
+
+export const defaultLaunchPreferences: AgentLaunchPreferences = {
+  revision: 0,
+  defaultSurface: "chat",
+  defaultAgentId: null,
+  approvalMode: "own",
+  overrides: {},
+  customAgents: [],
+};
+
+interface AgentDefinition {
+  id: string;
+  name: string;
+  executable: string;
+  chatHarnessId?: string | undefined;
+  terminalProvider?: ServiceBinding | undefined;
+  args?: readonly string[] | undefined;
+  adapter?: ConnectionAdapterDescriptor | undefined;
+  connections?: readonly AgentConnection[] | undefined;
+  chatOnly?: boolean | undefined;
+  installUrl?: string | undefined;
+  custom?: boolean | undefined;
+}
+
+interface LaunchItem {
+  catalog: AgentLaunchCatalogItem;
+  terminalExecutable?: string | undefined;
+  terminalProvider?: ServiceBinding | undefined;
+  selection?: ModelSelection | undefined;
+  terminalFlags: Partial<Record<ApprovalMode, readonly string[]>>;
+  configuredApprovalMode: AgentLaunchApprovalMode;
+  chatApprovals: boolean;
+}
+
+interface LaunchTicket {
+  agentId: string;
+  projectId: string | undefined;
+  expires: number;
+  selection?: ModelSelection | undefined;
+}
+
+const ticketLifetimeMs = 30_000;
+const chatApprovalModes: readonly ApprovalMode[] = ["ask", "smart", "full"];
+
+export class CliAgentLaunchService {
+  private readonly tickets = new Map<string, LaunchTicket>();
+
+  constructor(
+    private readonly connections: ConnectionService,
+    private readonly chatHarnessId?: (adapterId: string) => string | undefined,
+    private readonly providerAvailable?: (binding: ServiceBinding) => boolean,
+  ) {}
+
+  async catalog(): Promise<AgentLaunchCatalog> {
+    const { preferences, items } = await this.snapshot();
+    const agents = items.map((item) => item.catalog);
+    const launchable = agents.filter(
+      (agent) =>
+        agent.enabled &&
+        (agent.surface === "chat" ? agent.chatReady : agent.terminalReady),
+    );
+    return {
+      preferences,
+      agents,
+      effectiveDefaultAgentId:
+        launchable.find(({ id }) => id === preferences.defaultAgentId)?.id ??
+        launchable[0]?.id ??
+        null,
+    };
+  }
+
+  async save(raw: unknown): Promise<AgentLaunchCatalog> {
+    const input = launchPreferencesInput.parse(raw);
+    const definitions = await this.definitions(input);
+    const validIds = new Set(definitions.map(({ id }) => id));
+    const overrides = Object.fromEntries(
+      Object.entries(input.overrides).filter(
+        ([id, override]) =>
+          validIds.has(id) &&
+          Object.values(override).some((value) => value !== undefined),
+      ),
+    );
+    const id = input.defaultAgentId;
+    await this.connections.store.saveAgentLaunchPreferences(
+      defaultLaunchPreferences,
+      {
+        ...input,
+        overrides,
+        defaultAgentId:
+          id && validIds.has(id) && overrides[id]?.enabled !== false
+            ? id
+            : null,
+      },
+    );
+    return this.catalog();
+  }
+
+  async resolve(
+    input: ResolveAgentLaunchInput,
+    scope: {
+      projectId: string | undefined;
+      authorizeTerminal(): void;
+    },
+  ): Promise<AgentLaunchResolution> {
+    const item = await this.item(input.agentId);
+    const agent = item.catalog;
+    const surface = input.surface ?? agent.surface;
+    if (input.selection && input.surface !== "terminal")
+      throw new Error("Select Terminal to use a native terminal model");
+    if (!agent.surfaces.includes(surface))
+      throw new Error("This agent does not support that launch mode");
+    const mode = effectiveApproval(surface, item);
+    const base = {
+      agentId: agent.id,
+      name: agent.name,
+      ...(agent.adapterId ? { adapterId: agent.adapterId } : {}),
+      ...(mode !== "own" ? { approvalMode: mode } : {}),
+    };
+    if (surface === "chat")
+      return {
+        ...base,
+        surface,
+        ...(item.selection ? { selection: item.selection } : {}),
+        ...(agent.custom && item.selection
+          ? { chatProfileId: item.selection.profileId }
+          : {}),
+      };
+    scope.authorizeTerminal();
+    if (input.selection?.harness) {
+      this.validateManagedSelection(item, input.selection);
+    } else if (input.selection) {
+      await this.terminalModel(item, input.selection);
+    } else if (!item.terminalExecutable) {
+      throw new Error(
+        agent.terminalHarnessId
+          ? "Choose a model to open this agent in Terminal"
+          : "Install the agent CLI or configure its executable path",
+      );
+    }
+    const now = Date.now();
+    for (const [ticket, value] of this.tickets)
+      if (value.expires <= now) this.tickets.delete(ticket);
+    if (this.tickets.size >= 256)
+      throw new Error("Too many agent launches are pending");
+    const ticket = randomUUID();
+    this.tickets.set(ticket, {
+      agentId: agent.id,
+      projectId: scope.projectId,
+      expires: now + ticketLifetimeMs,
+      ...(input.selection ? { selection: input.selection } : {}),
+    });
+    return { ...base, surface, ticket };
+  }
+
+  async redeem(
+    ticket: string,
+    projectId?: string,
+    prepareManaged?: (
+      target: ManagedTerminalTarget,
+      selection: ModelSelection,
+    ) => Promise<ManagedTerminalAgentLaunch>,
+  ): Promise<TerminalAgentLaunch | ManagedTerminalAgentLaunch> {
+    const launch = this.tickets.get(ticket);
+    if (
+      !launch ||
+      launch.projectId !== projectId ||
+      launch.expires <= Date.now()
+    )
+      throw new Error("Agent launch has expired. Open the agent again.");
+    this.tickets.delete(ticket);
+    const item = await this.item(launch.agentId);
+    const { catalog } = item;
+    const defaults = catalog.terminalLaunchArgs ?? catalog.args;
+    if (launch.selection?.harness) {
+      this.validateManagedSelection(item, launch.selection);
+      if (!prepareManaged)
+        throw new Error("This model requires a managed terminal");
+      return prepareManaged(
+        {
+          name: catalog.name,
+          executable: item.terminalExecutable,
+          args: defaults,
+          provider: item.terminalProvider,
+        },
+        launch.selection,
+      );
+    }
+    const selected = launch.selection
+      ? await this.terminalModel(item, launch.selection)
+      : undefined;
+    const executable = selected?.executable ?? item.terminalExecutable;
+    if (!executable)
+      throw new Error("Install the agent CLI or configure its executable path");
+    const native = this.connections.resolveAgentExecutable(executable);
+    const env: Record<string, string | null> = { ...native.env };
+    if (catalog.adapterId === "codex")
+      for (const key of inheritedCodexSessionKeys()) env[key] = null;
+    if (selected?.home) {
+      await mkdir(selected.home, { recursive: true });
+      for (const key of inheritedCodexAccountKeys()) env[key] = null;
+      env.CODEX_HOME = selected.home;
+    }
+    return {
+      name: catalog.name,
+      executable: native.executable,
+      args: [
+        ...native.args,
+        ...(selected
+          ? applyCodexTerminalModel(defaults, selected.options)
+          : defaults),
+      ],
+      ...(Object.keys(env).length ? { env } : {}),
+    };
+  }
+
+  private validateManagedSelection(item: LaunchItem, selection: ModelSelection) {
+    if (!item.catalog.terminalHarnessId ||
+        item.catalog.terminalHarnessId !== selection.harness)
+      throw new Error("Choose a model supported by this agent in Terminal");
+  }
+
+  private async terminalModel(item: LaunchItem, selection: ModelSelection) {
+    const adapter = item.catalog.terminalModelAdapterId;
+    if (adapter !== "codex" || selection.harness)
+      throw new Error(
+        "Choose a native Codex connection to use this model in Terminal",
+      );
+    const connection = (await this.connections.store.list()).find(
+      ({ id }) => id === selection.profileId,
+    );
+    if (!connection?.enabled || connection.adapterId !== adapter)
+      throw new Error(
+        "Choose an enabled native Codex connection to use this model in Terminal",
+      );
+    const executable = this.connections.findAgentExecutable(
+      connection.executable,
+    );
+    if (!executable)
+      throw new Error(
+        "The selected Codex connection's executable is unavailable",
+      );
+    return {
+      executable,
+      home: codexAccountHome(this.connections.store.root, connection),
+      options: codexTerminalModelOptions(connection, selection),
+    };
+  }
+
+  private async item(id: string): Promise<LaunchItem> {
+    const { items } = await this.snapshot();
+    const item = items.find(
+      ({ catalog }) => catalog.id === id && catalog.enabled,
+    );
+    if (!item)
+      throw new Error("Agent is unavailable. Check Agent Launch settings.");
+    return item;
+  }
+
+  private async snapshot() {
+    const preferences = await this.connections.store.agentLaunchPreferences(
+      defaultLaunchPreferences,
+    );
+    const definitions = await this.definitions(preferences);
+    const items = definitions.map((definition) =>
+      this.entry(definition, preferences),
+    );
+    return { preferences, items };
+  }
+
+  private async definitions(
+    preferences: Pick<AgentLaunchPreferences, "customAgents">,
+  ): Promise<AgentDefinition[]> {
+    const adapters = this.connections.adapters();
+    const connections = await this.connections.store.list();
+    const presets = adapters
+      .filter((adapter) => adapter.executable)
+      .map((adapter) => ({
+        id: adapter.id,
+        name: adapter.name,
+        executable: adapter.id === "vibe" ? "vibe" : adapter.executable,
+        installUrl: nativeAgentInstallUrls[adapter.id],
+        adapter,
+        connections: connections.filter(
+          ({ adapterId }) => adapterId === adapter.id,
+        ),
+      }));
+    const customAdapter = adapters.find(({ id }) => id === "custom-acp");
+    const customChat = customAdapter
+      ? connections
+          .filter(({ adapterId }) => adapterId === customAdapter.id)
+          .map((connection) => ({
+            id: `connection:${connection.id}`,
+            name: connection.name,
+            executable: connection.executable,
+            adapter: customAdapter,
+            connections: [connection],
+            chatOnly: true,
+            custom: true,
+          }))
+      : [];
+    return [
+      ...presets,
+      ...terminalAgentPresets.filter(
+        ({ id }) => !presets.some((agent) => agent.id === id),
+      ),
+      ...customChat,
+      ...preferences.customAgents.map((entry) => ({ ...entry, custom: true })),
+    ];
+  }
+
+  private entry(
+    definition: AgentDefinition,
+    preferences: AgentLaunchPreferences,
+  ): LaunchItem {
+    const override = preferences.overrides[definition.id];
+    const configuredTerminal =
+      definition.id === "vibe"
+        ? undefined
+        : definition.connections?.find(
+            (entry) =>
+              entry.enabled &&
+              this.connections.findAgentExecutable(entry.executable),
+          )?.executable;
+    const detectedExecutable = this.connections.findAgentExecutable(
+      definition.executable,
+    );
+    const defaultExecutable =
+      detectedExecutable || !configuredTerminal
+        ? definition.executable
+        : configuredTerminal;
+    const command = definition.chatOnly
+      ? definition.executable
+      : (override?.executable ?? defaultExecutable);
+    const terminalExecutable = definition.chatOnly
+      ? undefined
+      : command === definition.executable
+        ? detectedExecutable
+        : this.connections.findAgentExecutable(command);
+    const adapter = definition.adapter;
+    const chatHarnessId =
+      definition.chatHarnessId ?? (adapter && this.chatHarnessId?.(adapter.id));
+    const terminalProvider = definition.terminalProvider;
+    const terminalHarnessId =
+      ((terminalProvider && this.providerAvailable?.(terminalProvider)) ||
+        (adapter?.id === "codex" && terminalExecutable))
+        ? chatHarnessId
+        : undefined;
+    const terminalDefaultReady = Boolean(terminalExecutable);
+    const terminalReady = terminalDefaultReady || Boolean(terminalHarnessId);
+    const connection = definition.connections?.find(
+      (entry) =>
+        entry.enabled &&
+        entry.models[0] &&
+        this.connections.findAgentExecutable(entry.executable),
+    );
+    const chatReady = !!connection;
+    const installed =
+      terminalReady ||
+      !!detectedExecutable ||
+      !!(
+        adapter &&
+        this.connections.findAgentExecutable(adapter.executable || command)
+      ) ||
+      chatReady;
+    const surfaces: AgentLaunchSurface[] = [];
+    if (adapter) surfaces.push("chat");
+    if (!definition.chatOnly) surfaces.push("terminal");
+    const preferred = override?.surface ?? preferences.defaultSurface;
+    const surface =
+      surfaces.includes(preferred) &&
+      (preferred !== "terminal" || terminalReady || !chatReady)
+        ? preferred
+        : surfaces.includes("chat")
+          ? "chat"
+          : "terminal";
+    const terminalFlags = terminalApprovalFlags[definition.id] ?? {};
+    const chatApprovals = adapter?.capabilities.approvals === true;
+    const approvalModesBySurface = {
+      chat: ["own", ...(chatApprovals ? chatApprovalModes : [])],
+      terminal: ["own", ...(Object.keys(terminalFlags) as ApprovalMode[])],
+    } satisfies Record<AgentLaunchSurface, readonly AgentLaunchApprovalMode[]>;
+    const configuredApprovalMode =
+      override?.approvalMode ?? preferences.approvalMode;
+    const approval = { configuredApprovalMode, chatApprovals, terminalFlags };
+    const args = override?.args ?? definition.args ?? [];
+    const terminalMode = effectiveApproval("terminal", approval);
+    const terminalLaunchArgs = [
+      ...(terminalMode === "own" ? [] : (terminalFlags[terminalMode] ?? [])),
+      ...args,
+    ];
+    const windowsSandboxConfigurable =
+      process.platform === "win32" && definition.id === "codex";
+    if (
+      windowsSandboxConfigurable &&
+      override?.windowsSandbox === "unelevated"
+    ) {
+      const endOfOptions = terminalLaunchArgs.indexOf("--");
+      terminalLaunchArgs.splice(
+        endOfOptions >= 0 ? endOfOptions : terminalLaunchArgs.length,
+        0,
+        "-c",
+        'windows.sandbox="unelevated"',
+      );
+    }
+    return {
+      catalog: {
+        id: definition.id,
+        name: definition.name,
+        executable: command,
+        defaultExecutable,
+        args,
+        ...(!definition.chatOnly ? { terminalLaunchArgs } : {}),
+        ...(windowsSandboxConfigurable ? { windowsSandboxConfigurable } : {}),
+        installed,
+        enabled: override?.enabled !== false,
+        surfaces,
+        surface,
+        approvalMode: effectiveApproval(surface, approval),
+        approvalModes: approvalModesBySurface[surface],
+        approvalModesBySurface,
+        chatReady,
+        ...(chatHarnessId ? { chatHarnessId } : {}),
+        terminalReady,
+        ...(terminalHarnessId ? { terminalHarnessId, terminalDefaultReady } : {}),
+        ...(terminalDefaultReady && adapter?.id === "codex"
+          ? { terminalModelAdapterId: adapter.id }
+          : {}),
+        ...(adapter ? { adapterId: adapter.id } : {}),
+        ...(definition.installUrl ? { installUrl: definition.installUrl } : {}),
+        ...(definition.custom ? { custom: true } : {}),
+      },
+      terminalExecutable,
+      terminalProvider,
+      ...approval,
+      ...(connection
+        ? {
+            selection: {
+              profileId: connection.id,
+              model: connection.models[0]!,
+              reasoningEffort: "default",
+            },
+          }
+        : {}),
+    };
+  }
+}
+
+function effectiveApproval(
+  surface: AgentLaunchSurface,
+  {
+    configuredApprovalMode,
+    chatApprovals,
+    terminalFlags,
+  }: Pick<
+    LaunchItem,
+    "configuredApprovalMode" | "chatApprovals" | "terminalFlags"
+  >,
+): AgentLaunchApprovalMode {
+  const mode = configuredApprovalMode;
+  if (mode === "own") return mode;
+  return (surface === "chat" ? chatApprovals : Boolean(terminalFlags[mode]))
+    ? mode
+    : "own";
+}

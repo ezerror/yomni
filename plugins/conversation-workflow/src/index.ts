@@ -2,7 +2,7 @@ import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { join } from "node:path";
 import { z } from "zod";
-import type { Attachment } from "@yomni/contracts";
+import type { Attachment, AgentLaunchResolution } from "@yomni/contracts";
 import type {
   PluginModule,
   PluginPermissionDefinition,
@@ -70,6 +70,25 @@ export const activate: PluginModule["activate"] = async (host) => {
       journalWrite: scoped(handles.journalWrite!),
     }),
     cleanup,
+    resolveLaunchApproval: async (agentId, projectId) => {
+      const handle = host.services?.modelCliCatalog;
+      if (!handle)
+        throw new Error("Enable an agent launch provider and try again.");
+      const result = (await scoped(handle).call(
+        "resolveLaunch",
+        { agentId, surface: "chat" },
+        projectId ? { projectId } : undefined,
+      )) as AgentLaunchResolution;
+      if (result?.surface !== "chat" || result.agentId !== agentId)
+        throw new Error("Choose an available chat agent and try again.");
+      const mode = result.approvalMode;
+      if (result.adapterId && (mode === "ask" || mode === "smart" || mode === "full"))
+        return {
+          adapterId: result.adapterId,
+          mode,
+          ...(result.chatProfileId ? { profileId: result.chatProfileId } : {}),
+        };
+    },
     cleanupOwners: () =>
       (host.catalog?.list() ?? [])
         .filter((entry) =>

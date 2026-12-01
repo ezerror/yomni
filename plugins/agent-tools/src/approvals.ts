@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type {
+  ApprovalMode,
   ToolApprovalRequest,
   ToolCall,
   ToolContext,
@@ -17,6 +18,7 @@ interface Pending {
   context: ToolContext;
   key: string | undefined;
   approvalVersion?: string;
+  fixedMode?: ApprovalMode;
   decide?(allow: boolean): Promise<void>;
   finish(allow: boolean, error?: Error): void;
 }
@@ -123,7 +125,7 @@ export class ToolApprovals {
     await this.preferences.setMode(mode);
     for (const item of this.pending.values())
       if (
-        !item.approvalVersion && !item.decide &&
+        !item.fixedMode && !item.approvalVersion && !item.decide &&
         (mode === "full" ||
           (mode === "smart" &&
             ((!item.external && this.lowRisk(item.request.call, item.registry)) ||
@@ -141,6 +143,7 @@ export class ToolApprovals {
       scopeKey?: string;
       consumer?: string;
       approvalVersion?: string;
+      fixedMode?: ApprovalMode;
       reopening?: boolean;
       park?: () => Promise<{
         id: string;
@@ -156,10 +159,11 @@ export class ToolApprovals {
       ? undefined
       : this.key(call, context, undefined, undefined, undefined, version);
     const remembered = Boolean(key && this.preferences.has(key));
+    const mode = options.fixedMode ?? this.preferences.mode;
     const automatic = version !== undefined
       ? remembered
-      : this.preferences.mode === "full" ||
-        (this.preferences.mode === "smart" &&
+      : mode === "full" ||
+        (mode === "smart" &&
           ((!options.external && this.lowRisk(call)) || remembered));
     if (!options.reopening && automatic) return true;
     const parked = options.park ? await options.park() : undefined;
@@ -201,6 +205,7 @@ export class ToolApprovals {
         key: options.reopening ? undefined : key,
         ...(parked ? { decide: parked.decide } : {}),
         ...(version === undefined ? {} : { approvalVersion: version }),
+        ...(options.fixedMode ? { fixedMode: options.fixedMode } : {}),
         finish,
         request: {
           id,
