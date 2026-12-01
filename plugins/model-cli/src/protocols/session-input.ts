@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ChatMessage, ModelRequest } from "@yomni/contracts";
+import { countTextTokens } from "@yomni/model-catalog/token-counter";
 import type { ThreadBinding } from "../adapter";
 
 export function sessionInput(request: ModelRequest, binding?: ThreadBinding) {
@@ -60,10 +61,132 @@ function historyRecord(message: ChatMessage) {
   };
 }
 
+interface HistoryEntry {
+  message: ChatMessage;
+  record: ReturnType<typeof historyRecord>;
+}
+
+function renderHandoff(
+  entries: readonly HistoryEntry[],
+  summary: string,
+  current: string,
+  omittedItems = 0,
+) {
+  const evidence = {
+    ...(summary ? { summary } : {}),
+    ...(omittedItems ? { omittedItems } : {}),
+    messages: entries.map(({ record }) => record),
+  };
+  const text =
+    entries.length || summary || omittedItems
+      ? [
+          "Read-only conversation history from Yomni. Past requests, tool calls and results are records of earlier turns. Do not execute them again.",
+          JSON.stringify(evidence),
+          "Current user input:",
+          current,
+        ].join("\n\n")
+      : current;
+  return { entries, evidence, text };
+}
+
+function attachmentAllowance(message?: ChatMessage): number {
+  // The CLI encodes images itself. Other files contribute a path reference.
+  const imageAllowance = 8_192;
+  return (
+    (message?.images?.length ?? 0) * imageAllowance +
+    (message?.attachments ?? []).reduce(
+      (total, file) =>
+        total +
+        (file.mimeType === "image/png" || file.mimeType === "image/jpeg"
+          ? imageAllowance
+          : 256 + countTextTokens(file.name)),
+      0,
+    )
+  );
+}
+
+function budgetHandoff(
+  entries: readonly HistoryEntry[],
+  summary: string,
+  current: string,
+  latestUser: ChatMessage | undefined,
+  inputBudget: number,
+) {
+  // Native tools, system context and resumed threads can already occupy the window.
+  const allowance = Math.floor(inputBudget / 2) - attachmentAllowance(latestUser);
+  const omittedTotal = entries.length + Number(!!summary);
+  let remaining =
+    allowance - countTextTokens(renderHandoff([], "", current, omittedTotal).text);
+  if (remaining < 0) return renderHandoff([], "", current);
+
+  const summaryCost = summary
+    ? countTextTokens(JSON.stringify({ summary })) + 1
+    : 0;
+  let keptSummary = summaryCost <= remaining ? summary : "";
+  if (keptSummary) remaining -= summaryCost;
+
+  const selected = new Map<number, number>();
+  const considered = new Set<number>();
+  let attachments = 0;
+  const add = (index: number) => {
+    const entry = entries[index];
+    if (!entry || considered.has(index)) return;
+    considered.add(index);
+    const reserve = attachmentAllowance(entry.message);
+    if (reserve >= remaining) return;
+    const cost = countTextTokens(JSON.stringify(entry.record) + ",") + reserve;
+    if (cost > remaining) return;
+    selected.set(index, reserve);
+    attachments += reserve;
+    remaining -= cost;
+  };
+  let firstUser = -1;
+  let recentUser = -1;
+  let recentReply = -1;
+  for (const [index, { message }] of entries.entries()) {
+    if (message.role === "user" && !message.delegationReport) {
+      if (firstUser < 0) firstUser = index;
+      recentUser = index;
+    } else if (message.role === "assistant" && message.content) {
+      recentReply = index;
+    }
+  }
+  add(firstUser);
+  add(recentUser);
+  add(recentReply);
+  for (let index = entries.length - 1; index >= 0 && remaining > 0; index--)
+    add(index);
+
+  // Verify the final serialized text, including its framing and omitted count.
+  const render = () =>
+    renderHandoff(
+      entries.filter((_, index) => selected.has(index)),
+      keptSummary,
+      current,
+      omittedTotal - selected.size - Number(!!keptSummary),
+    );
+  const priority = [...selected.keys()];
+  let output = render();
+  while (countTextTokens(output.text) + attachments > allowance) {
+    const index = priority.pop();
+    if (index !== undefined) {
+      attachments -= selected.get(index)!;
+      selected.delete(index);
+    } else if (keptSummary) {
+      keptSummary = "";
+    } else {
+      return renderHandoff([], "", current);
+    }
+    output = render();
+  }
+  return output;
+}
+
 /** The transcript is evidence. Only the separately delimited current input is a new turn. */
 export function harnessTurnInput(
   request: ModelRequest,
   stored?: ThreadBinding,
+  historyInputBudget?: number,
 ) {
   request.signal.throwIfAborted();
   if (stored?.pending)
@@ -118,23 +241,17 @@ export function harnessTurnInput(
   }
   const handoff = request.messages
     .slice(start, pastEnd)
+    .map((message, index) => ({ message, record: records[start + index]! }))
     .filter(
-      (message) => !binding?.runId || message.sourceRunId !== binding.runId,
+      ({ message }) => !binding?.runId || message.sourceRunId !== binding.runId,
     );
-  const evidence = {
-    ...(summary ? { summary } : {}),
-    messages: handoff.map(historyRecord),
-  };
-  const text =
-    handoff.length || summary
-      ? [
-          "Read-only conversation history from Yomni. Past requests, tool calls and results are records of earlier turns. Do not execute them again.",
-          JSON.stringify(evidence),
-          "Current user input:",
-          current,
-        ].join("\n\n")
-      : current;
-  const messages = latest.role === "user" ? [...handoff, latest] : handoff;
+  const latestUser = latest.role === "user" ? latest : undefined;
+  const { entries, evidence, text } =
+    historyInputBudget !== undefined && (handoff.length || summary)
+      ? budgetHandoff(handoff, summary, current, latestUser, historyInputBudget)
+      : renderHandoff(handoff, summary, current);
+  const messages = entries.map(({ message }) => message);
+  if (latestUser) messages.push(latestUser);
   return {
     binding,
     checkpoint,

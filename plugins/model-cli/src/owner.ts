@@ -519,13 +519,15 @@ export class ModelCliOwner {
       throw new Error("CLI request does not match its calling scope");
     const { adapterId } = await this.store.get(profileId);
     const executor = dependencies.executor;
+    const supportsHandoff = adapterId === "codex" || adapterId === "claude";
     yield* this.runSelected(
       { ...connection, profileId, request },
       { ...context, signal: AbortSignal.any([context.signal, request.signal]) },
       undefined,
-      executor && (adapterId === "codex" || adapterId === "claude")
+      executor && supportsHandoff
         ? { executor, maxResultTokens: dependencies.context?.maxToolResultTokens }
         : undefined,
+      supportsHandoff ? (dependencies.context?.inputBudget ?? 48_000) : undefined,
     );
   }
   harnessFastModels(adapter: ApiHarnessId, executable: string) {
@@ -544,6 +546,7 @@ export class ModelCliOwner {
       history?: import("./protocols/handoff-files").HandoffFiles;
     },
     tools?: { executor: AgentToolExecutor; maxResultTokens: number | undefined },
+    historyInputBudget?: number,
   ): AsyncIterable<ModelCliEvent> {
     if (
       input.profileId !== input.selection.profileId ||
@@ -626,7 +629,9 @@ export class ModelCliOwner {
               api.subscription,
               endpoint,
             )
-          : this.connections.runtime(input.profileId, start, endpoint),
+          : this.connections.runtime(
+              input.profileId, start, endpoint, historyInputBudget,
+            ),
       );
       iterator = runtime.run(request)[Symbol.asyncIterator]();
       const nextEvent = () => within(() => iterator!.next());

@@ -63,6 +63,7 @@ export class ClaudeRuntime implements AgentRuntime {
     const input = harnessTurnInput(
       request,
       await this.ports.load(request.sessionId),
+      this.ports.historyInputBudget,
     );
     try {
       yield* this.runTurn(request, input);
@@ -70,7 +71,10 @@ export class ClaudeRuntime implements AgentRuntime {
       if (!input.binding || !(error instanceof MissingClaudeSession))
         throw error;
       request.signal.throwIfAborted();
-      yield* this.runTurn(request, harnessTurnInput(request));
+      yield* this.runTurn(
+        request,
+        harnessTurnInput(request, undefined, this.ports.historyInputBudget),
+      );
     }
   }
 

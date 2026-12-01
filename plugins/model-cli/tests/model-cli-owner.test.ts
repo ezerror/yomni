@@ -819,6 +819,61 @@ describe("native CLI owner", () => {
     expect(events.at(-1)).toMatchObject({ type: "completed" });
     expect(execute).toHaveBeenCalledOnce();
   });
+  it("applies the selected model's input budget on the native runtime service without a tool executor", async () => {
+    const f = await fixture();
+    const connection = await f.save();
+    const createdAt = new Date().toISOString();
+    const { selection, request } = await f.open(
+      connection.id,
+      undefined,
+      undefined,
+      "Continue with the saved decisions.",
+      [
+        {
+          id: "original-task",
+          role: "user",
+          content: "Track the decisions.",
+          createdAt,
+        },
+        {
+          id: "old-tool-dump",
+          role: "tool",
+          content: " event field".repeat(6_000),
+          createdAt,
+        },
+      ],
+    );
+    const { provider } = await f.models.resolveSelection(selection);
+    const scope = {
+      signal: request.signal,
+      sessionId: request.sessionId,
+      projectId: request.projectId!,
+    };
+    const handle = await f.consumer.selectService!(
+      "agentRuntime",
+      { provider: provider.owner, service: provider.agentRuntime!.id },
+      scope,
+    );
+    const invocation = {
+      request,
+      dependencies: {
+        nativeConnection: { selection },
+        nativeProcessAllowed: true,
+        externalToolsAllowed: true,
+        model: {
+          stream() { throw new Error("Native CLI owns inference"); },
+        },
+        context: { inputBudget: 16_000 },
+      },
+    } satisfies AgentRunInvocation;
+    const events = await drain(handle.stream("run", invocation, scope));
+    const turn = (await f.logs()).find((row) => row.method === "turn/start");
+    const text = turn?.params.input[0].text;
+    expect(text).toContain("Track the decisions.");
+    expect(text).not.toContain("old-tool-dump");
+    expect(text).toMatch(/Continue with the saved decisions\.$/);
+    expect(events.at(-1)).toMatchObject({ type: "completed" });
+  });
   it("cancels a live subprocess when its connection is disabled and rejects the old stream after re-enable", async () => {
     const f = await fixture();
     const connection = await f.save("stall");

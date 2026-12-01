@@ -45,11 +45,14 @@ class FixtureRpc implements AgentRpc {
     "complete";
   writerConflicts = 0;
   turnPage: unknown;
+  missingThread = false;
   emit(event: RpcMessage) {
     for (const listener of this.listeners) listener(event);
   }
   async request<T = any>(method: string, params: any): Promise<T> {
     this.calls.push({ method, params });
+    if (method === "thread/resume" && this.missingThread)
+      throw new Error("thread not found");
     if (
       (method === "thread/resume" || method === "turn/start") &&
       this.writerConflicts-- > 0
@@ -399,6 +402,7 @@ it.each([
   const saves: ThreadBinding[] = [];
   const runtime = new CodexRuntime(
     {
+      historyInputBudget: 32_768,
       connect: async () => rpc,
       load: async () => ({
         threadId: "thread-1",
@@ -521,6 +525,7 @@ describe("Codex external runtime", () => {
     const second = new FixtureRpc();
     const resumed = new CodexRuntime(
       {
+        historyInputBudget: 32_768,
         connect: async () => second,
         load: async () => binding,
         save: async (_, next) => {
@@ -542,6 +547,80 @@ describe("Codex external runtime", () => {
       second.calls.find((c) => c.method === "turn/start")?.params.input[0].text,
     ).toBe("next");
   });
+  it.each([
+    { route: "new", methods: ["thread/start", "turn/start"] },
+    { route: "resume", methods: ["thread/resume", "turn/start"] },
+    {
+      route: "missing",
+      methods: ["thread/resume", "thread/start", "turn/start"],
+    },
+  ])(
+    "budgets history from Claude on the $route Codex thread path",
+    async ({ route, methods }) => {
+      const rpc = new FixtureRpc();
+      rpc.missingThread = route === "missing";
+      const anchor = { ...request.messages[0]!, content: "Earlier Codex task" };
+      const current = "Continue in Codex.\nKeep the current request intact.";
+      const image = { mimeType: "image/png", data: "aW1hZ2U=" } as const;
+      const input: ModelRequest = {
+        ...request,
+        messages: [
+          anchor,
+          { ...anchor, id: "foreign-task", content: "Task requested in Claude" },
+          {
+            id: "large-result",
+            role: "tool",
+            content:
+              "Oversized Claude log\n" +
+              '诊断记录 with quoted "text"\n'.repeat(28_000),
+            createdAt: "now",
+          },
+          {
+            id: "foreign-reply",
+            role: "assistant",
+            content: "Claude identified the remaining issue",
+            createdAt: "now",
+          },
+          {
+            id: "recent-result",
+            role: "tool",
+            content: "Focused check found one failing assertion",
+            createdAt: "now",
+          },
+          { ...anchor, id: "current", content: current, images: [image] },
+        ],
+      };
+      const binding = {
+        threadId: "thread-1",
+        ...harnessTurnInput({ ...request, messages: [anchor] }).checkpoint,
+      };
+      const runtime = new CodexRuntime(
+        {
+          historyInputBudget: 32_768,
+          connect: async () => rpc,
+          load: async () => (route === "new" ? undefined : binding),
+          save: async () => {},
+          approve: async () => false,
+        },
+        selection,
+      );
+
+      await collect(runtime, input);
+
+      expect(rpc.calls.map(({ method }) => method)).toEqual(methods);
+      const [prompt, attachment] = rpc.calls.at(-1)?.params.input;
+      expect(prompt.text).toContain("Task requested in Claude");
+      expect(prompt.text).toContain("Claude identified the remaining issue");
+      expect(prompt.text).toContain("Focused check found one failing assertion");
+      expect(prompt.text.includes(anchor.content)).toBe(route !== "resume");
+      expect(prompt.text.includes("Oversized Claude log")).toBe(false);
+      expect(prompt.text.endsWith(current)).toBe(true);
+      expect(attachment).toEqual({
+        type: "image",
+        url: `data:${image.mimeType};base64,${image.data}`,
+      });
+    },
+  );
   it("matches a native approval to its tool row and preserves its refusal", async () => {
     const rpc = new FixtureRpc();
     rpc.mode = "approval";
@@ -551,7 +630,7 @@ describe("Codex external runtime", () => {
       selection,
     );
     const events = runtime.run(request);
-    expect(await events.next()).toMatchObject({
+    expect(await events[Symbol.asyncIterator]().next()).toMatchObject({
       value: { type: "external-tool", id: "shell", name: "commandExecution", status: "running" },
     });
     expect(approve).not.toHaveBeenCalled();

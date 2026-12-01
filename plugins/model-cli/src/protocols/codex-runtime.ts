@@ -81,11 +81,12 @@ export class CodexRuntime implements AgentRuntime {
     try {
       request.signal.throwIfAborted();
       const stored = await this.ports.load(request.sessionId);
+      const historyInputBudget = this.ports.historyInputBudget;
       const recovered = stored?.pending
-        ? await recoverCodexInterruption(rpc, request, stored)
+        ? await recoverCodexInterruption(rpc, request, stored, historyInputBudget)
         : undefined;
       if (recovered) await this.ports.save(request.sessionId, recovered.binding);
-      let input = recovered ?? harnessTurnInput(request, stored);
+      let input = recovered ?? harnessTurnInput(request, stored, historyInputBudget);
       let { binding } = input;
       const approvalMode =
         request.workspaceGuard === "allow"
@@ -133,7 +134,7 @@ export class CodexRuntime implements AgentRuntime {
           )
             throw error;
           request.signal.throwIfAborted();
-          input = harnessTurnInput(request);
+          input = harnessTurnInput(request, undefined, historyInputBudget);
           binding = undefined;
         }
       }

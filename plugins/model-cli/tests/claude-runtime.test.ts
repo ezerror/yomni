@@ -1,11 +1,12 @@
 import { EventEmitter } from "node:events";
 import { PassThrough, Writable } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { ModelRequest } from "@yomni/contracts";
 import { ClaudeRuntime } from "../src/protocols/claude-runtime";
 import { ClaudeChannel } from "../src/protocols/claude-channel";
 import type { ThreadBinding } from "../src/adapter";
+import { harnessTurnInput } from "../src/protocols/session-input";
 function fixture(
   permission = false,
   process = false,
@@ -253,6 +254,128 @@ it("streams without duplicate text, passes native effort and resumes the CLI ses
   expect(binding?.pending).toBeUndefined();
   expect(f.kills()).toBe(2);
 });
+it.each([
+  { route: "new with short history", resume: false, long: false },
+  { route: "resumed with long history", resume: true, long: true },
+])(
+  "hands off history from Codex to a $route Claude thread",
+  async ({ resume, long }) => {
+    const f = fixture();
+    const anchor = {
+      ...input.messages[0]!,
+      content: "Already known by Claude",
+    };
+    const current = "Continue in Claude.\nUse the current file.";
+    const attachment = {
+      id: "current-file",
+      name: "current.txt",
+      mimeType: "text/plain",
+      size: 20,
+    };
+    const file = vi.fn(async () => ({
+      ...attachment,
+      path: "D:/session/current.txt",
+    }));
+    const toolResult =
+      "Codex build log" +
+      (long ? "\n多语言构建日志".repeat(40_000) : ": success");
+    const runtime = new ClaudeRuntime(
+      "fixture",
+      {
+        historyInputBudget: 32_768,
+        load: async () =>
+          resume
+            ? {
+                threadId: "claude-session",
+                ...harnessTurnInput({ ...input, messages: [anchor] })
+                  .checkpoint,
+              }
+            : undefined,
+        save: async () => {},
+        approve: async () => false,
+        file,
+      },
+      { profileId: "p", model: "sonnet", reasoningEffort: "none" },
+      f.spawn,
+    );
+    for await (const _ of runtime.run({
+      ...input,
+      messages: [
+        anchor,
+        { ...anchor, id: "foreign-task", content: "Task requested in Codex" },
+        {
+          id: "foreign-tool",
+          role: "tool",
+          content: toolResult,
+          createdAt: "",
+        },
+        {
+          id: "foreign-reply",
+          role: "assistant",
+          content: "Codex reported the next step",
+          createdAt: "",
+        },
+        {
+          ...anchor,
+          id: "current",
+          content: current,
+          attachments: [attachment],
+        },
+      ],
+    })) {
+      /* consume */
+    }
+
+    const prompt = f.invocations.find(({ message }) => message.type === "user");
+    expect(prompt?.args.some((arg) => arg.startsWith("--session-id="))).toBe(
+      !resume,
+    );
+    expect(prompt?.args.includes("--resume=claude-session")).toBe(resume);
+    const text: string = prompt?.message.message.content;
+    expect(text).toContain("Task requested in Codex");
+    expect(text).toContain("Codex reported the next step");
+    expect(text.includes(anchor.content)).toBe(!resume);
+    expect(text.includes("Codex build log")).toBe(!long);
+    expect(text).toContain(current);
+    expect(text).toContain('"current.txt": D:/session/current.txt');
+    expect(file).toHaveBeenCalledWith(attachment.id);
+  },
+);
+
+it("preserves an unconfirmed Claude binding before sending a budgeted handoff", async () => {
+  const f = fixture();
+  const save = vi.fn(async () => {});
+  const runtime = new ClaudeRuntime(
+    "fixture",
+    {
+      historyInputBudget: 32_768,
+      load: async () => ({
+        threadId: "claude-session",
+        ...harnessTurnInput(input).checkpoint,
+        pending: true,
+      }),
+      save,
+      approve: async () => false,
+    },
+    { profileId: "p", model: "sonnet", reasoningEffort: "none" },
+    f.spawn,
+  );
+  await expect(
+    runtime
+      .run({
+        ...input,
+        messages: [
+          ...input.messages,
+          { ...input.messages[0]!, id: "next", content: "Continue" },
+        ],
+      })
+      [Symbol.asyncIterator]()
+      .next(),
+  ).rejects.toThrow(/unconfirmed/);
+  expect(f.invocations).toEqual([]);
+  expect(save).not.toHaveBeenCalled();
+});
+
 it("projects Claude thinking and live tool execution without duplicate thinking", async () => {
   const f = fixture(false, true);
   const runtime = new ClaudeRuntime(

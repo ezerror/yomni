@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ChatMessage, ModelRequest } from "@yomni/contracts";
+import { countTextTokens } from "@yomni/model-catalog/token-counter";
 import { harnessTurnInput } from "../src/protocols/session-input";
 import { HandoffFiles } from "../src/protocols/handoff-files";
 
@@ -89,6 +90,36 @@ describe("native harness handoff", () => {
     );
     expect(compiled.binding).toBeUndefined();
     expect(compiled.text).toBe("scope");
+  });
+  it("bounds encoded evidence without changing the persisted prefix or transcript", () => {
+    const oversized: ChatMessage = {
+      ...user("oversized"),
+      role: "tool",
+      content: '结果 "a"\n'.repeat(1_000),
+    };
+    const next = request([first.messages[0]!, oversized, ...later.slice(2)]);
+    const full = harnessTurnInput(next);
+    const bounded = harnessTurnInput(next, undefined, 480);
+    expect(countTextTokens(bounded.text)).toBeLessThanOrEqual(240);
+    expect(bounded.evidence).toMatchObject({ omittedItems: 1 });
+    expect(bounded.evidence.messages.map(({ id }) => id)).toEqual([
+      "start",
+      "inspect the file",
+      "calls",
+      "r2",
+      "r1",
+      "external",
+    ]);
+    expect(bounded.checkpoint).toEqual(full.checkpoint);
+    expect(bounded.transcript).toEqual(full.transcript);
+    const longCurrent = { ...user("current question"), content: "正文\n".repeat(500) };
+    const withoutRoom = harnessTurnInput(
+      request([...next.messages.slice(0, -1), longCurrent]),
+      undefined,
+      480,
+    );
+    expect(withoutRoom.text).toBe(longCurrent.content);
+    expect(withoutRoom.messages).toEqual([longCurrent]);
   });
   it("never resends the same current input or starts another turn from an uncertain receipt", () => {
     expect(() => harnessTurnInput(first, stored)).toThrow(

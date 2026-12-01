@@ -24,6 +24,7 @@ export interface ThreadBinding {
   pending?: boolean;
 }
 export interface RuntimePorts {
+  historyInputBudget?: number;
   apiRoute?: import("./api-harness").ApiCliRoute;
   hostTools?: import("./protocols/host-tool-gateway").HostToolEndpoint;
   inspectImage?(bytes: Buffer): Promise<boolean>;

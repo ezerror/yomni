@@ -230,6 +230,7 @@ export class ConnectionService {
     id: string,
     input: StartRunInput,
     hostTools?: RuntimePorts["hostTools"],
+    historyInputBudget?: number,
   ): Promise<AgentRuntime> {
     const connection = await this.store.get(id);
     if (
@@ -242,9 +243,14 @@ export class ConnectionService {
         id,
         await this.remoteConnection(connection, input.workspacePath),
         input,
+        undefined,
+        undefined,
+        historyInputBudget,
       );
     }
-    return this.boundRuntime(id, connection, input, undefined, hostTools);
+    return this.boundRuntime(
+      id, connection, input, undefined, hostTools, historyInputBudget,
+    );
   }
   private async remoteConnection(connection: AgentConnection, workspace: string) {
     if (connection.adapterId !== "codex" && connection.adapterId !== "claude")
@@ -341,6 +347,7 @@ export class ConnectionService {
     input: StartRunInput,
     apiRoute?: ApiCliRoute,
     hostTools?: RuntimePorts["hostTools"],
+    historyInputBudget?: number,
   ): AgentRuntime {
     const workspace = input.workspacePath;
     const remoteWorkspace = isRemotePath(workspace) ? workspace : undefined;
@@ -348,6 +355,7 @@ export class ConnectionService {
       connection,
       input,
       {
+        ...(historyInputBudget === undefined ? {} : { historyInputBudget }),
         ...(apiRoute ? { apiRoute } : {}),
         ...(hostTools ? { hostTools } : {}),
         ...(this.image ? { image: this.image } : {}),

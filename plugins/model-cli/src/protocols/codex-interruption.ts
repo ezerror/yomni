@@ -19,10 +19,11 @@ export async function recoverCodexInterruption(
   rpc: AgentRpc,
   request: ModelRequest,
   stored: ThreadBinding,
+  historyInputBudget?: number,
 ) {
   if (!stored.historyHash) return;
   const { pending: _pending, pendingTurnId, ...previous } = stored;
-  const input = harnessTurnInput(request, previous);
+  const input = harnessTurnInput(request, previous, historyInputBudget);
   if (input.binding !== previous) return;
 
   const page = await rpc
