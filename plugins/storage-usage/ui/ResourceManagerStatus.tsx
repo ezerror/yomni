@@ -22,10 +22,10 @@ import {
   Bot,
   ChevronRight,
   Cpu,
-  Database,
   Gauge,
   Layers,
   RefreshCw,
+  Settings,
   SquareTerminal,
   X,
 } from "@yomni/ui/icons";
@@ -60,8 +60,8 @@ const translations = {
   Cancel: "取消",
   "Storage settings": "存储设置",
   "Workspace storage": "工作区存储",
-  "Measure storage": "统计存储",
-  "Refresh storage": "刷新存储用量",
+  Scan: "扫描",
+  Rescan: "重扫",
   "Measuring storage…": "正在统计存储…",
   "Storage measurement unavailable": "存储用量暂不可用",
   "Could not open the resource. Select its project and try again.":
@@ -298,56 +298,61 @@ export function ResourceManagerStatus({
           sessionId: row.terminalPanelSessionId,
         })
       : undefined;
+    const canOpen = panel || (row.sessionId && onOpenConversation);
     return (
       <tr key={row.id} className="yomni-resource-process">
         <th scope="row">
-          <div className="yomni-resource-name">
-            <Icon size={13} aria-hidden />
-            <span>{title}</span>
-            {row.remote && <small>{text("Remote")}</small>}
+          <div className="yomni-resource-entry">
+            <div className="yomni-resource-name">
+              <Icon size={13} aria-hidden />
+              <span>{title}</span>
+              {row.remote && <small>{text("Remote")}</small>}
+            </div>
+            {canOpen && (
+              <div className="yomni-resource-actions">
+                <IconButton
+                  variant="ghost"
+                  size="icon"
+                  title={text(panel ? "Open terminal" : "Open conversation")}
+                  aria-label={text(
+                    panel ? "Open terminal" : "Open conversation",
+                  )}
+                  onClick={async () => {
+                    if (panel) {
+                      changeOpen(false);
+                      panel.select();
+                    } else if (row.sessionId && onOpenConversation) {
+                      const found = await onOpenConversation(
+                        row.sessionId,
+                        row.projectId,
+                      ).catch(() => false);
+                      if (found) changeOpen(false);
+                      else setNavigationFailed(true);
+                    }
+                  }}
+                >
+                  <ArrowUpRight size={13} aria-hidden />
+                </IconButton>
+                {panel && (
+                  <IconButton
+                    variant="ghost"
+                    size="icon"
+                    title={text("Close terminal")}
+                    aria-label={text("Close terminal")}
+                    onClick={() => {
+                      changeOpen(false);
+                      setClosing(panel);
+                    }}
+                  >
+                    <X size={13} aria-hidden />
+                  </IconButton>
+                )}
+              </div>
+            )}
           </div>
         </th>
         <td>{cpu(row.cpuPercent)}</td>
         <td>{memory(row.memoryBytes)}</td>
-        <td className="yomni-resource-actions">
-          {(panel || (row.sessionId && onOpenConversation)) && (
-            <IconButton
-              variant="ghost"
-              size="icon"
-              title={text(panel ? "Open terminal" : "Open conversation")}
-              aria-label={text(panel ? "Open terminal" : "Open conversation")}
-              onClick={async () => {
-                if (panel) {
-                  changeOpen(false);
-                  panel.select();
-                } else if (row.sessionId && onOpenConversation) {
-                  const found = await onOpenConversation(
-                    row.sessionId,
-                    row.projectId,
-                  ).catch(() => false);
-                  if (found) changeOpen(false);
-                  else setNavigationFailed(true);
-                }
-              }}
-            >
-              <ArrowUpRight size={13} aria-hidden />
-            </IconButton>
-          )}
-          {panel && (
-            <IconButton
-              variant="ghost"
-              size="icon"
-              title={text("Close terminal")}
-              aria-label={text("Close terminal")}
-              onClick={() => {
-                changeOpen(false);
-                setClosing(panel);
-              }}
-            >
-              <X size={13} aria-hidden />
-            </IconButton>
-          )}
-        </td>
       </tr>
     );
   };
@@ -365,6 +370,7 @@ export function ResourceManagerStatus({
     </th>
   );
   const disk = storage?.project === projectId ? storage?.usage : undefined;
+  const measured = disk && "bytes" in disk;
   const measuring = !!projectId && measureProject === projectId;
 
   return (
@@ -392,7 +398,6 @@ export function ResourceManagerStatus({
           aria-label={text("Resource Manager")}
         >
           <header>
-            <Gauge size={14} aria-hidden />
             <strong>{text("Resource Manager")}</strong>
             <IconButton
               variant="ghost"
@@ -428,6 +433,14 @@ export function ResourceManagerStatus({
                 role="group"
                 aria-label={text("Measured memory")}
               >
+                <dl>
+                  {memoryTotals.map(({ kind, label, bytes }) => (
+                    <div key={kind} data-kind={kind}>
+                      <dt>{text(label)}</dt>
+                      <dd>{memory(bytes)}</dd>
+                    </div>
+                  ))}
+                </dl>
                 <div className="yomni-resource-memory-bar" aria-hidden>
                   {memoryTotals.map(
                     ({ kind, bytes }) =>
@@ -440,14 +453,6 @@ export function ResourceManagerStatus({
                       ),
                   )}
                 </div>
-                <dl>
-                  {memoryTotals.map(({ kind, label, bytes }) => (
-                    <div key={kind} data-kind={kind}>
-                      <dt>{text(label)}</dt>
-                      <dd>{memory(bytes)}</dd>
-                    </div>
-                  ))}
-                </dl>
               </div>
               <div className="yomni-resource-rows">
                 <table>
@@ -456,7 +461,6 @@ export function ResourceManagerStatus({
                       <th scope="col">{text("Resource")}</th>
                       {sortHeader("cpuPercent", "CPU")}
                       {sortHeader("memoryBytes", "Memory")}
-                      <td />
                     </tr>
                   </thead>
                   <tbody>{renderRow(snapshot.application)}</tbody>
@@ -491,7 +495,6 @@ export function ResourceManagerStatus({
                           </th>
                           <td>{cpu(sumMeasured(rows, "cpuPercent"))}</td>
                           <td>{memory(sumMeasured(rows, "memoryBytes"))}</td>
-                          <td />
                         </tr>
                         {expanded && rows.map(renderRow)}
                       </tbody>
@@ -502,21 +505,19 @@ export function ResourceManagerStatus({
             </>
           )}
           <footer>
-            <div className="yomni-resource-storage">
-              <Database size={13} aria-hidden />
-              <span role="status">
-                {measuring
-                  ? text("Measuring storage…")
-                  : disk
-                    ? "bytes" in disk
-                      ? `${text("Workspace storage")} ${memory(disk.bytes)}`
-                      : text("Storage measurement unavailable")
-                    : text("Workspace storage")}
-              </span>
+            <div className="yomni-resource-storage" role="status">
+              {measuring
+                ? text("Measuring storage…")
+                : disk
+                  ? "bytes" in disk
+                    ? `${text("Workspace storage")} ${memory(disk.bytes)}`
+                    : text("Storage measurement unavailable")
+                  : text("Workspace storage")}
             </div>
             <div className="yomni-resource-storage-actions">
               {projectId && (
                 <Button
+                  className="yomni-resource-scan"
                   size="small"
                   variant="secondary"
                   aria-busy={measuring || undefined}
@@ -530,23 +531,21 @@ export function ResourceManagerStatus({
                       aria-hidden
                     />
                   )}
-                  {text(
-                    disk && "bytes" in disk
-                      ? "Refresh storage"
-                      : "Measure storage",
-                  )}
+                  {text(measured ? "Rescan" : "Scan")}
                 </Button>
               )}
-              <Button
-                size="small"
+              <IconButton
+                size="icon"
                 variant="ghost"
+                title={text("Storage settings")}
+                aria-label={text("Storage settings")}
                 onClick={() => {
                   changeOpen(false);
                   onOpenSettings("storage");
                 }}
               >
-                {text("Storage settings")}
-              </Button>
+                <Settings size={14} aria-hidden />
+              </IconButton>
             </div>
           </footer>
         </section>

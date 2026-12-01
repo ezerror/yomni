@@ -272,6 +272,15 @@ try {
   });
   const resourceTable = resourceManager.getByRole("table");
   await expect(resourceTable).toBeVisible({ timeout: 20_000 });
+  expect(
+    await resourceManager.evaluate((panel) => panel.offsetWidth),
+  ).toBeLessThanOrEqual(356);
+  await expect(resourceTable.getByRole("columnheader")).toHaveCount(3);
+  expect(
+    await resourceTable
+      .locator("..")
+      .evaluate((viewport) => viewport.scrollWidth - viewport.clientWidth),
+  ).toBeLessThanOrEqual(1);
   const memoryOverview = resourceManager.getByLabel("Measured memory", {
     exact: true,
   });
@@ -313,7 +322,7 @@ try {
     resourceTable.getByRole("columnheader", { name: "CPU" }),
   ).toHaveAttribute("aria-sort", "descending");
   await resourceManager
-    .getByRole("button", { name: "Measure storage" })
+    .getByRole("button", { name: "Scan", exact: true })
     .click();
   await expect(resourceManager.getByText("Workspace storage 10 B")).toBeVisible(
     { timeout: 20_000 },

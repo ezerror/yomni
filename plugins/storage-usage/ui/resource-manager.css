@@ -1,5 +1,5 @@
 .yomni-popover-morph.yomni-resource-manager {
-  --resource-inset: 14px;
+  --resource-inset: 12px;
   --resource-application: var(--yomni-accent);
   --resource-agent: color-mix(in srgb, var(--yomni-ink) 75%, var(--yomni-page));
   --resource-terminal: color-mix(
@@ -12,7 +12,7 @@
     var(--yomni-ink) 25%,
     var(--yomni-page)
   );
-  width: min(438px, calc(100vw - 16px));
+  width: min(356px, calc(100vw - 16px));
   min-width: 0;
   color: var(--yomni-ink);
   font-size: 12px;
@@ -30,23 +30,17 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  padding: 6px var(--resource-inset);
+  padding: 4px var(--resource-inset);
 }
 
 .yomni-resource-manager header {
-  min-height: 38px;
+  min-height: 32px;
   border-block-end: 1px solid var(--yomni-line);
 }
 
 .yomni-resource-manager header > strong {
   flex: 1;
   font-weight: 600;
-}
-
-.yomni-resource-manager header > svg,
-.yomni-resource-storage > svg {
-  flex: none;
-  color: var(--yomni-muted);
 }
 
 .yomni-resource-manager p {
@@ -56,12 +50,13 @@
 
 .yomni-resource-memory {
   flex: none;
-  padding: 12px var(--resource-inset) 10px;
+  padding: 10px var(--resource-inset);
 }
 
 .yomni-resource-memory-bar {
   display: flex;
-  height: 5px;
+  height: 4px;
+  margin-block-start: 8px;
   overflow: hidden;
   border-radius: 3px;
   background: var(--yomni-soft);
@@ -88,17 +83,10 @@
 }
 
 .yomni-resource-memory dl {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 3px 12px;
-  margin: 8px 0 0;
-}
-
-.yomni-resource-memory dl > div {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 68px), 1fr));
+  gap: 6px 8px;
+  margin: 0;
 }
 
 .yomni-resource-memory dt {
@@ -106,18 +94,21 @@
   align-items: center;
   gap: 4px;
   color: var(--yomni-muted);
+  font-size: 11px;
 }
 
 .yomni-resource-memory dt::before {
   width: 6px;
   height: 6px;
+  flex: none;
   border-radius: 50%;
   background: var(--resource-color);
   content: "";
 }
 
 .yomni-resource-memory dd {
-  margin: 0;
+  margin: 2px 0 0;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   white-space: nowrap;
@@ -139,20 +130,20 @@
   position: sticky;
   z-index: 1;
   inset-block-start: 0;
-  background: var(--yomni-soft);
+  background: var(--yomni-page);
   color: var(--yomni-muted);
 }
 
 .yomni-resource-rows th,
 .yomni-resource-rows td {
-  height: 29px;
+  height: 28px;
   padding: 0 5px;
 }
 
-.yomni-resource-rows thead th,
-.yomni-resource-rows thead td {
-  height: 26px;
+.yomni-resource-rows thead th {
+  height: 24px;
   border-block: 1px solid var(--yomni-line);
+  font-size: 11px;
 }
 
 .yomni-resource-rows th {
@@ -169,15 +160,11 @@
 }
 
 .yomni-resource-rows thead th:nth-child(2) {
-  width: 55px;
+  width: 52px;
 }
 
 .yomni-resource-rows thead th:nth-child(3) {
-  width: 76px;
-}
-
-.yomni-resource-rows thead td {
-  width: 65px;
+  width: 64px;
 }
 
 .yomni-resource-rows tr > :is(th, td):nth-child(2),
@@ -197,6 +184,8 @@
 }
 
 .yomni-resource-sort > svg {
+  position: absolute;
+  inset-inline-end: calc(100% + 3px);
   visibility: hidden;
 }
 
@@ -213,9 +202,11 @@
   font-weight: 500;
 }
 
-.yomni-resource-manager .yomni-resource-disclosure.yomni-control-button[type] {
+.yomni-resource-manager
+  > section
+  .yomni-resource-disclosure.yomni-button.yomni-control-button[type] {
+  --button-height: 26px;
   width: 100%;
-  min-height: 26px;
   justify-content: flex-start;
   padding-inline: 0 4px;
   font-weight: 500;
@@ -230,15 +221,20 @@
   rotate: 90deg;
 }
 
+.yomni-resource-entry,
 .yomni-resource-name {
   display: flex;
   align-items: center;
+  min-inline-size: 0;
+}
+
+.yomni-resource-name {
+  flex: 1;
   gap: 7px;
-  padding-inline-start: 2px;
 }
 
 .yomni-resource-workspace .yomni-resource-name {
-  padding-inline-start: 19px;
+  padding-inline-start: 17px;
 }
 
 .yomni-resource-name > svg {
@@ -264,52 +260,62 @@
 }
 
 .yomni-resource-actions {
-  text-align: end;
-  white-space: nowrap;
+  display: flex;
+  flex: none;
 }
 
 @media (hover: hover) {
   .yomni-resource-process:not(:hover, :focus-within) .yomni-resource-actions {
+    inline-size: 0;
+    overflow: clip;
     opacity: 0;
+    pointer-events: none;
   }
 }
 
-.yomni-resource-manager .yomni-resource-sort.yomni-control-button[type] {
-  min-height: 23px;
-  margin-inline-end: -4px;
-  padding-inline: 4px;
+.yomni-resource-manager
+  > section
+  .yomni-resource-sort.yomni-button.yomni-control-button[type] {
+  --button-height: 24px;
+  position: relative;
+  min-inline-size: 0;
+  padding-inline: 0;
   font-size: 11px;
-  gap: 2px;
 }
 
-.yomni-resource-manager .yomni-icon-button.yomni-control-button[type] {
+.yomni-resource-manager
+  > section
+  .yomni-icon-button.yomni-button.yomni-control-button[type] {
   --button-height: 24px;
   width: var(--button-height);
 }
 
 .yomni-resource-manager footer {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 8px;
   border-block-start: 1px solid var(--yomni-line);
 }
 
-.yomni-resource-storage,
 .yomni-resource-storage-actions {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .yomni-resource-storage {
+  flex: 1;
   color: var(--yomni-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.yomni-resource-storage-actions {
-  margin-inline-start: auto;
+.yomni-resource-manager
+  > section
+  .yomni-resource-scan.yomni-button.yomni-control-button[type] {
+  --button-height: 24px;
+  padding-inline: 8px;
+  font-size: 11px;
 }
 
-@media (max-width: 400px) {
+@media (max-width: 340px) {
   .yomni-popover-morph.yomni-resource-manager {
     --resource-inset: 9px;
   }
@@ -319,11 +325,7 @@
   }
 
   .yomni-resource-rows thead th:nth-child(3) {
-    width: 66px;
-  }
-
-  .yomni-resource-rows thead td {
-    width: 58px;
+    width: 61px;
   }
 }
 
