@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { localizeMetadata } from "@yomni/contracts";
 import type {
+  WorkPowerPolicy,
   WorkPowerPreferences,
   WorkPowerState,
 } from "@yomni/contracts/platform-window";
@@ -17,6 +18,22 @@ const copy = {
   on: { title: "On", locales: { zh: { title: "开启" } } },
   agent: { title: "Agent", locales: { zh: { title: "Agent" } } },
   off: { title: "Off", locales: { zh: { title: "关闭" } } },
+  onDescription: {
+    title: "Keep awake while Yomni is open",
+    locales: { zh: { title: "Yomni 打开时保持唤醒" } },
+  },
+  agentDescription: {
+    title: "Keep awake during agent work",
+    locales: { zh: { title: "Agent 工作时保持唤醒" } },
+  },
+  agentAcDescription: {
+    title: "Keep awake during agent work on AC power",
+    locales: { zh: { title: "接通电源且 Agent 工作时保持唤醒" } },
+  },
+  offDescription: {
+    title: "Follow the system sleep settings",
+    locales: { zh: { title: "按系统设置正常休眠" } },
+  },
   active: { title: "Active", locales: { zh: { title: "生效中" } } },
   inactive: { title: "Inactive", locales: { zh: { title: "未生效" } } },
   acOnly: {
@@ -78,13 +95,20 @@ export function useWorkPower() {
     }
   }
 
+  const text = (key: keyof typeof copy) =>
+    localizeMetadata(copy[key], i18n.language).title;
   return {
     state,
     saving,
     failed,
     configure,
     clearError: () => setFailed(false),
-    text: (key: keyof typeof copy) =>
-      localizeMetadata(copy[key], i18n.language).title,
+    text,
+    describePolicy: (policy: WorkPowerPolicy) =>
+      text(
+        policy === "agent" && state?.agentOnAcOnly
+          ? "agentAcDescription"
+          : `${policy}Description`,
+      ),
   };
 }

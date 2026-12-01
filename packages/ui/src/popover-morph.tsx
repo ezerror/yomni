@@ -59,9 +59,27 @@ export function PopoverMorph({
     top: number;
   } | null>(null);
   useLayoutEffect(() => {
-    if (!open || !(anchor instanceof HTMLElement) || !element) return;
+    if (!open || !anchor || !element) return;
     const popup = element;
     const position = () => {
+      if (!(anchor instanceof HTMLElement)) {
+        const left = Math.max(
+          8,
+          Math.min(anchor.x, window.innerWidth - popup.offsetWidth - 8),
+        );
+        const top = Math.max(
+          8,
+          anchor.y + popup.offsetHeight <= window.innerHeight - 8
+            ? anchor.y
+            : Math.min(anchor.y, window.innerHeight - 8) - popup.offsetHeight,
+        );
+        setMeasured((previous) =>
+          previous?.left === left && previous.top === top
+            ? previous
+            : { left, top },
+        );
+        return;
+      }
       const bounds = anchor.getBoundingClientRect();
       const rightSide = placement === "right-end";
       const preferredLeft = rightSide
@@ -102,7 +120,7 @@ export function PopoverMorph({
     position();
     const observer = new ResizeObserver(position);
     observer.observe(popup);
-    observer.observe(anchor);
+    if (anchor instanceof HTMLElement) observer.observe(anchor);
     window.addEventListener("resize", position);
     window.addEventListener("scroll", position, true);
     return () => {

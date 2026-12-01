@@ -16,7 +16,19 @@ import {
   PopoverMorph,
   StatusBarButton,
 } from "@yomni/ui";
-import { ArrowDown, ArrowUpRight, Gauge, RefreshCw, X } from "@yomni/ui/icons";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  Bot,
+  ChevronRight,
+  Cpu,
+  Database,
+  Gauge,
+  Layers,
+  RefreshCw,
+  SquareTerminal,
+  X,
+} from "@yomni/ui/icons";
 import { formatBytes } from "./StorageSettings";
 import "./resource-manager.css";
 
@@ -26,7 +38,9 @@ const translations = {
   Resource: "资源",
   CPU: "CPU",
   Memory: "内存",
+  "Measured memory": "已测量内存",
   Application: "应用",
+  Yomni: "Yomni",
   Terminal: "终端",
   Agent: "Agent",
   Process: "进程",
@@ -100,12 +114,28 @@ function processGroups(
   return [...groups.values()].sort((a, b) => a.title.localeCompare(b.title));
 }
 
+function sumMeasured(rows: readonly ResourceProcessUsage[], field: Metric) {
+  let total: number | undefined;
+  for (const row of rows) {
+    const value = row[field];
+    if (value !== undefined) total = (total ?? 0) + value;
+  }
+  return total;
+}
+
 const kinds = {
   application: "Application",
-  terminal: "Terminal",
   agent: "Agent",
+  terminal: "Terminal",
   process: "Process",
 } as const;
+const memoryCategories = { ...kinds, application: "Yomni" } as const;
+const kindIcons = {
+  application: Layers,
+  terminal: SquareTerminal,
+  agent: Bot,
+  process: Cpu,
+};
 
 export function ResourceManagerStatus({
   projectId,
@@ -139,6 +169,9 @@ export function ResourceManagerStatus({
   }>();
   const [measureProject, setMeasureProject] = useState<string>();
   const [metric, setMetric] = useState<Metric>("memoryBytes");
+  const [collapsedGroups, setCollapsedGroups] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [refresh, setRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -227,12 +260,25 @@ export function ResourceManagerStatus({
   const number = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 1,
   });
-  const cpu = (row: ResourceProcessUsage) =>
-    row.cpuPercent === undefined ? "—" : `${number.format(row.cpuPercent)}%`;
-  const memory = (row: ResourceProcessUsage) =>
-    row.memoryBytes === undefined
-      ? "—"
-      : formatBytes(row.memoryBytes, i18n.language);
+  const cpu = (value?: number) =>
+    value === undefined ? "—" : `${number.format(value)}%`;
+  const memory = (value?: number) =>
+    value === undefined ? "—" : formatBytes(value, i18n.language);
+  const memoryTotals = snapshot
+    ? Object.entries(memoryCategories).flatMap(([kind, label]) => {
+        const rows = snapshot.processes.filter((row) => row.kind === kind);
+        if (kind === "process" && rows.length === 0) return [];
+        const bytes =
+          kind === "application"
+            ? snapshot.application.memoryBytes
+            : sumMeasured(rows, "memoryBytes");
+        return [{ kind, label, bytes }];
+      })
+    : [];
+  const totalMemory = memoryTotals.reduce(
+    (total, { bytes }) => total + (bytes ?? 0),
+    0,
+  );
   const changeOpen = (next: boolean) => {
     if (next) setNavigationFailed(false);
     else {
@@ -243,24 +289,26 @@ export function ResourceManagerStatus({
   };
   const renderRow = (row: ResourceProcessUsage) => {
     const title = row.label ?? text(kinds[row.kind]);
+    const Icon = kindIcons[row.kind];
     const panel = row.terminalPanelId
       ? getPanelActions?.({
           id: row.terminalPanelId,
           resource: row.terminalPanelResource,
-        projectId: row.terminalPanelProjectId,
-        sessionId: row.terminalPanelSessionId,
+          projectId: row.terminalPanelProjectId,
+          sessionId: row.terminalPanelSessionId,
         })
       : undefined;
     return (
-      <tr key={row.id}>
+      <tr key={row.id} className="yomni-resource-process">
         <th scope="row">
           <div className="yomni-resource-name">
+            <Icon size={13} aria-hidden />
             <span>{title}</span>
             {row.remote && <small>{text("Remote")}</small>}
           </div>
         </th>
-        <td>{cpu(row)}</td>
-        <td>{memory(row)}</td>
+        <td>{cpu(row.cpuPercent)}</td>
+        <td>{memory(row.memoryBytes)}</td>
         <td className="yomni-resource-actions">
           {(panel || (row.sessionId && onOpenConversation)) && (
             <IconButton
@@ -305,9 +353,14 @@ export function ResourceManagerStatus({
   };
   const sortHeader = (field: Metric, label: Copy) => (
     <th scope="col" aria-sort={metric === field ? "descending" : undefined}>
-      <Button variant="ghost" size="small" onClick={() => setMetric(field)}>
+      <Button
+        className="yomni-resource-sort"
+        variant="ghost"
+        size="small"
+        onClick={() => setMetric(field)}
+      >
+        <ArrowDown size={11} aria-hidden />
         {text(label)}
-        {metric === field && <ArrowDown size={11} aria-hidden />}
       </Button>
     </th>
   );
@@ -339,6 +392,7 @@ export function ResourceManagerStatus({
           aria-label={text("Resource Manager")}
         >
           <header>
+            <Gauge size={14} aria-hidden />
             <strong>{text("Resource Manager")}</strong>
             <IconButton
               variant="ghost"
@@ -368,51 +422,114 @@ export function ResourceManagerStatus({
             <p role="status">{text("Sampling resources…")}</p>
           )}
           {snapshot && (
-            <div className="yomni-resource-rows">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">{text("Resource")}</th>
-                    {sortHeader("cpuPercent", "CPU")}
-                    {sortHeader("memoryBytes", "Memory")}
-                    <td />
-                  </tr>
-                </thead>
-                <tbody>{renderRow(snapshot.application)}</tbody>
-                {processGroups(snapshot.processes, projects, text, metric).map(
-                  ({ key, title, rows }) => (
-                    <tbody key={key}>
-                      <tr className="yomni-resource-group">
-                        <th scope="rowgroup" colSpan={4}>
-                          {title}
-                        </th>
-                      </tr>
-                      {rows.map(renderRow)}
-                    </tbody>
-                  ),
-                )}
-              </table>
-            </div>
+            <>
+              <div
+                className="yomni-resource-memory"
+                role="group"
+                aria-label={text("Measured memory")}
+              >
+                <div className="yomni-resource-memory-bar" aria-hidden>
+                  {memoryTotals.map(
+                    ({ kind, bytes }) =>
+                      !!bytes && (
+                        <span
+                          key={kind}
+                          data-kind={kind}
+                          style={{ width: `${(100 * bytes) / totalMemory}%` }}
+                        />
+                      ),
+                  )}
+                </div>
+                <dl>
+                  {memoryTotals.map(({ kind, label, bytes }) => (
+                    <div key={kind} data-kind={kind}>
+                      <dt>{text(label)}</dt>
+                      <dd>{memory(bytes)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              <div className="yomni-resource-rows">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">{text("Resource")}</th>
+                      {sortHeader("cpuPercent", "CPU")}
+                      {sortHeader("memoryBytes", "Memory")}
+                      <td />
+                    </tr>
+                  </thead>
+                  <tbody>{renderRow(snapshot.application)}</tbody>
+                  {processGroups(
+                    snapshot.processes,
+                    projects,
+                    text,
+                    metric,
+                  ).map(({ key, title, rows }) => {
+                    const expanded = !collapsedGroups.has(key);
+                    return (
+                      <tbody key={key} className="yomni-resource-workspace">
+                        <tr className="yomni-resource-group">
+                          <th scope="rowgroup">
+                            <Button
+                              className="yomni-resource-disclosure"
+                              variant="ghost"
+                              size="small"
+                              aria-expanded={expanded}
+                              onClick={() => {
+                                setCollapsedGroups((previous) => {
+                                  const next = new Set(previous);
+                                  if (next.has(key)) next.delete(key);
+                                  else next.add(key);
+                                  return next;
+                                });
+                              }}
+                            >
+                              <ChevronRight size={13} aria-hidden />
+                              <span>{title}</span>
+                            </Button>
+                          </th>
+                          <td>{cpu(sumMeasured(rows, "cpuPercent"))}</td>
+                          <td>{memory(sumMeasured(rows, "memoryBytes"))}</td>
+                          <td />
+                        </tr>
+                        {expanded && rows.map(renderRow)}
+                      </tbody>
+                    );
+                  })}
+                </table>
+              </div>
+            </>
           )}
           <footer>
             <div className="yomni-resource-storage">
-              {measuring ? (
-                <span role="status">{text("Measuring storage…")}</span>
-              ) : (
-                disk && (
-                  <span role="status">
-                    {"bytes" in disk
-                      ? `${text("Workspace storage")} ${formatBytes(disk.bytes, i18n.language)}`
-                      : text("Storage measurement unavailable")}
-                  </span>
-                )
-              )}
-              {projectId && !measuring && (
+              <Database size={13} aria-hidden />
+              <span role="status">
+                {measuring
+                  ? text("Measuring storage…")
+                  : disk
+                    ? "bytes" in disk
+                      ? `${text("Workspace storage")} ${memory(disk.bytes)}`
+                      : text("Storage measurement unavailable")
+                    : text("Workspace storage")}
+              </span>
+            </div>
+            <div className="yomni-resource-storage-actions">
+              {projectId && (
                 <Button
                   size="small"
-                  variant="ghost"
+                  variant="secondary"
+                  aria-busy={measuring || undefined}
+                  disabled={measuring}
                   onClick={() => setMeasureProject(projectId)}
                 >
+                  {measuring && (
+                    <RefreshCw
+                      size={12}
+                      className="yomni-refresh-icon"
+                      aria-hidden
+                    />
+                  )}
                   {text(
                     disk && "bytes" in disk
                       ? "Refresh storage"
@@ -420,17 +537,17 @@ export function ResourceManagerStatus({
                   )}
                 </Button>
               )}
+              <Button
+                size="small"
+                variant="ghost"
+                onClick={() => {
+                  changeOpen(false);
+                  onOpenSettings("storage");
+                }}
+              >
+                {text("Storage settings")}
+              </Button>
             </div>
-            <Button
-              size="small"
-              variant="ghost"
-              onClick={() => {
-                changeOpen(false);
-                onOpenSettings("storage");
-              }}
-            >
-              {text("Storage settings")}
-            </Button>
           </footer>
         </section>
       </PopoverMorph>

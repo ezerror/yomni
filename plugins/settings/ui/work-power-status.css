@@ -4,13 +4,72 @@
   border-radius: 50%;
   background: currentColor;
   opacity: 0.4;
+  flex: none;
 }
 
 [data-status-active="true"] > .yomni-work-power-dot {
+  background: var(--yomni-success, currentColor);
   opacity: 1;
 }
 
-.yomni-work-power-menu [role="alert"] {
+.yomni-menu-popover.yomni-work-power-menu[popover] {
+  box-sizing: border-box;
+  width: min(272px, calc(100vw - 16px));
+  min-width: 0;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+}
+
+.yomni-work-power-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 9px 12px 7px;
+  border-bottom: 1px solid var(--yomni-line);
+  color: var(--yomni-muted);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.yomni-work-power-header strong {
+  color: var(--yomni-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.yomni-work-power-menu .yomni-menu-item.yomni-work-power-option {
+  height: auto;
+  min-height: 42px;
+  padding: 5px 8px;
   white-space: normal;
-  margin: 4px 8px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.yomni-work-power-option[aria-current="true"] {
+  background: var(--yomni-soft);
+}
+
+.yomni-work-power-option[aria-disabled="true"] {
+  cursor: wait;
+}
+
+.yomni-work-power-option-copy {
+  display: grid;
+  gap: 1px;
+}
+
+.yomni-work-power-option-copy small {
+  color: var(--yomni-muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.yomni-work-power-menu [role="alert"] {
+  color: var(--yomni-danger);
+  font-size: 11px;
+  white-space: normal;
+  margin: 0 12px 8px;
 }

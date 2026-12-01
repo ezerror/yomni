@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef, type ReactNode } from "react";
+import { Menu, type MenuItem } from "./menu.js";
 import { Button, type ButtonProps } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
 
@@ -8,15 +9,50 @@ export function StatusBar({
   label,
   start,
   end,
+  contextMenu,
 }: {
   label: string;
   start: ReactNode;
   end: ReactNode;
+  contextMenu?: readonly MenuItem[];
 }) {
-  return (
-    <footer className="yomni-status-bar" aria-label={label}>
+  const items = (
+    <div
+      className="yomni-status-bar-content"
+      onContextMenu={(event) => {
+        if (!event.currentTarget.contains(event.target as Node)) {
+          event.stopPropagation();
+        }
+      }}
+      onKeyDown={(event) => {
+        if (
+          (event.key === "ContextMenu" ||
+            (event.shiftKey && event.key === "F10")) &&
+          !event.currentTarget.contains(event.target as Node)
+        ) {
+          event.stopPropagation();
+        }
+      }}
+    >
       <div className="yomni-status-bar-items">{start}</div>
       <div className="yomni-status-bar-items">{end}</div>
+    </div>
+  );
+  return (
+    <footer className="yomni-status-bar" aria-label={label}>
+      {contextMenu?.length ? (
+        <Menu
+          className="yomni-status-bar-context"
+          label={label}
+          size="compact"
+          contextOnly
+          items={contextMenu}
+        >
+          {items}
+        </Menu>
+      ) : (
+        items
+      )}
     </footer>
   );
 }

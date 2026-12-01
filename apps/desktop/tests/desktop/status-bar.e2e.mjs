@@ -144,18 +144,24 @@ try {
       const readAngle = () =>
         icon.evaluate((element) => getComputedStyle(element).transform);
       const angle = await readAngle();
-      await expect
-        .poll(readAngle)
-        .not.toBe(angle);
+      await expect.poll(readAngle).not.toBe(angle);
     }
     await expect(button).toBeEnabled();
     await expect(button).not.toHaveAttribute("aria-busy", "true");
     await expect(icon).toHaveCSS("animation-name", "none");
   };
+  await workspaceCall("appearance", "setMode", { mode: "light" });
   await resizeNativeWorkbench(app, page, 1240, 820);
   await selectModel("First Codex");
   const first = bar.getByRole("button", { name: /Codex.*39%/ });
+  const moreStatusItems = bar.getByRole("button", {
+    name: "More status items",
+    exact: true,
+  });
   await expect(first).toBeVisible();
+  await expect(remote).toBeVisible();
+  await expect(moreStatusItems).toHaveCount(0);
+  await capture("light-status-bar");
   await first.press("Enter");
   await expect(page.locator(".yomni-status-bar-popover")).toBeVisible();
   await expect(page.locator(".yomni-status-bar-popover")).toContainText(
@@ -199,7 +205,7 @@ try {
         return (
           rect.left < 1 &&
           Math.abs(rect.right - innerWidth) <= 1 &&
-          [...element.children].every(
+          [...element.querySelectorAll(".yomni-status-bar-items")].every(
             (group) => group.scrollWidth <= group.clientWidth + 1,
           )
         );
@@ -224,65 +230,167 @@ try {
       name: `Keep computer awake · ${mode} · ${activity}`,
       exact: true,
     });
-  const wakeMenu = page.getByRole("menu", { name: /^Keep computer awake/ });
+  const wakeMenu = page.getByRole("menu", {
+    name: "Keep computer awake",
+    exact: true,
+  });
+  const powerChoice = (name) =>
+    wakeMenu.getByRole("menuitem", { name, exact: true });
   await wakeButton("Agent", "Inactive").press("Enter");
+  await expect(powerChoice("On")).toBeFocused();
+  await expect(powerChoice("Agent")).toHaveAttribute("aria-current", "true");
+  await expect(powerChoice("On")).toContainText(
+    "Keep awake while Yomni is open",
+  );
   await expect(
-    wakeMenu.getByRole("menuitem", { name: "On", exact: true }),
-  ).toBeFocused();
+    page.getByText("Agent · Inactive", { exact: true }),
+  ).toBeVisible();
   await capture("dark-narrow-power-menu");
-  await page.keyboard.press("Enter");
+  await powerChoice("On").press("ArrowDown");
+  await expect(powerChoice("Agent")).toBeFocused();
+  await powerChoice("Agent").press("ArrowUp");
+  await expect(powerChoice("On")).toBeFocused();
+  await powerChoice("On").press("Enter");
   const awake = wakeButton("On", "Active");
   await expect(awake).toHaveAttribute("data-status-active", "true");
   await expect(awake.locator(".yomni-work-power-dot")).toBeVisible();
 
   await awake.click();
-  await wakeMenu.getByRole("menuitem", { name: "Agent", exact: true }).click();
+  await powerChoice("Agent").click();
   await expect(wakeButton("Agent", "Inactive")).toBeVisible();
   await wakeButton("Agent", "Inactive").click();
-  await wakeMenu.getByRole("menuitem", { name: "Off", exact: true }).click();
+  await powerChoice("Off").click();
   await expect(wakeButton("Off", "Inactive")).toBeVisible();
 
-  const resourceButton = bar.getByRole("button", { name: "Resource Manager", exact: true });
+  const resourceButton = bar.getByRole("button", {
+    name: "Resource Manager",
+    exact: true,
+  });
   await resourceButton.press("Enter");
-  const resourceManager = page.getByRole("dialog", { name: "Resource Manager" });
+  const resourceManager = page.getByRole("dialog", {
+    name: "Resource Manager",
+  });
   const resourceTable = resourceManager.getByRole("table");
   await expect(resourceTable).toBeVisible({ timeout: 20_000 });
-  const application = resourceTable.getByRole("row").filter({ hasText: "Application" });
-  await expect(application.getByRole("cell").nth(1)).toHaveText(/\d+\s*(?:MB|GB)/);
-  await expect(application.getByRole("cell").first()).toHaveText(/\d+(?:[.,]\d+)?%/, { timeout: 25_000 });
-  await expect(resourceTable.getByRole("rowgroup").filter({ hasText: "Status bar project" })).toBeVisible();
+  const memoryOverview = resourceManager.getByLabel("Measured memory", {
+    exact: true,
+  });
+  await expect(memoryOverview).toContainText("Yomni");
+  await expect(memoryOverview).toContainText("Agent");
+  await expect(memoryOverview).toContainText("Terminal");
+  const application = resourceTable
+    .getByRole("row")
+    .filter({ hasText: "Application" });
+  await expect(application.getByRole("cell").nth(1)).toHaveText(
+    /\d+\s*(?:MB|GB)/,
+  );
+  await expect(application.getByRole("cell").first()).toHaveText(
+    /\d+(?:[.,]\d+)?%/,
+    { timeout: 25_000 },
+  );
+  const projectGroup = resourceTable.getByRole("button", {
+    name: /^Status bar project(?: \/ .+)?$/,
+  });
+  const openTerminal = page.getByRole("button", {
+    name: "Open terminal",
+    exact: true,
+  });
+  const terminalRow = resourceTable
+    .getByRole("row")
+    .filter({ has: openTerminal });
+  await expect(projectGroup).toHaveAttribute("aria-expanded", "true");
+  await expect(terminalRow).toBeVisible();
+  const terminalName = (
+    await terminalRow.getByRole("rowheader").innerText()
+  ).trim();
+  await projectGroup.press("Enter");
+  await expect(projectGroup).toHaveAttribute("aria-expanded", "false");
+  await expect(terminalRow).not.toBeVisible();
+  await projectGroup.press("Enter");
+  await expect(terminalRow).toBeVisible();
   await resourceTable.getByRole("button", { name: "CPU", exact: true }).click();
-  await expect(resourceTable.getByRole("columnheader", { name: "CPU" })).toHaveAttribute("aria-sort", "descending");
-  await resourceManager.getByRole("button", { name: "Measure storage" }).click();
-  await expect(resourceManager.getByText("Workspace storage 10 B")).toBeVisible({ timeout: 20_000 });
+  await expect(
+    resourceTable.getByRole("columnheader", { name: "CPU" }),
+  ).toHaveAttribute("aria-sort", "descending");
+  await resourceManager
+    .getByRole("button", { name: "Measure storage" })
+    .click();
+  await expect(resourceManager.getByText("Workspace storage 10 B")).toBeVisible(
+    { timeout: 20_000 },
+  );
   await capture("dark-narrow-resource-manager");
-  await resourceManager.getByRole("button", { name: "Open terminal", exact: true }).click();
+  await terminalRow.hover();
+  await terminalRow
+    .getByRole("button", { name: "Open terminal", exact: true })
+    .click();
   await expect(resourceManager).toHaveCount(0);
   await resourceButton.click();
-  await resourceManager.getByRole("button", { name: "Close terminal", exact: true }).click();
-  const closeTerminal = page.getByRole("dialog", { name: "Close this terminal?" });
+  await terminalRow.hover();
+  await terminalRow
+    .getByRole("button", { name: "Close terminal", exact: true })
+    .click();
+  const closeTerminal = page.getByRole("dialog", {
+    name: "Close this terminal?",
+  });
   await expect(closeTerminal).toBeVisible();
-  await closeTerminal.getByRole("button", { name: "Close terminal", exact: true }).click();
-  await expect(page.locator(".panel-region-bottom .xterm-screen")).toHaveCount(0);
+  await closeTerminal
+    .getByRole("button", { name: "Close terminal", exact: true })
+    .click();
+  await expect(page.locator(".panel-region-bottom .xterm-screen")).toHaveCount(
+    0,
+  );
   await resourceButton.click();
-  await expect(resourceTable.getByRole("rowheader", { name: "powershell.exe" })).toHaveCount(0, { timeout: 10_000 });
+  await expect(resourceTable).toBeVisible();
+  await expect(
+    resourceTable.getByRole("rowheader", { name: terminalName, exact: true }),
+  ).toHaveCount(0, { timeout: 10_000 });
   await page.keyboard.press("Escape");
   await expect(resourceManager).toHaveCount(0);
 
-  const tasksEntry = bar.getByRole("button", { name: "Background tasks", exact: true });
-  await expect(tasksEntry).toHaveCount(0);
-  await bar.locator(".yomni-status-bar-items").last()
-    .getByRole("button", { name: "More status items" }).click();
-  await page.getByRole("button", { name: "Edit status bar" }).click();
-  const taskPlacement = page.locator(".yomni-overflow-action-edit-row").filter({
-    hasText: "Background tasks",
+  const tasksEntry = bar.getByRole("button", {
+    name: "Background tasks",
+    exact: true,
   });
-  await expect(taskPlacement.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-pressed", "true");
+  await expect(tasksEntry).toHaveCount(0);
+  const editStatusBar = page.getByRole("menuitem", {
+    name: "Edit status bar",
+    exact: true,
+  });
+  await resourceButton.press("Shift+F10");
+  await expect(editStatusBar).toBeFocused();
+  await editStatusBar.press("Escape");
+  await expect(editStatusBar).toHaveCount(0);
+  await expect(resourceButton).toBeFocused();
+  await resourceButton.click({ button: "right" });
+  await expect(editStatusBar).toBeVisible();
+  await capture("dark-narrow-status-bar-context-menu");
+  const [barBounds, editBounds] = await Promise.all([
+    bar.boundingBox(),
+    editStatusBar.boundingBox(),
+  ]);
+  expect(barBounds.y - (editBounds.y + editBounds.height)).toBeLessThan(24);
+  await editStatusBar.click();
+  const statusEditor = page.getByRole("dialog", {
+    name: "Edit status bar",
+    exact: true,
+  });
+  await statusEditor.getByRole("tab", { name: "Right", exact: true }).click();
+  const taskPlacement = statusEditor
+    .locator(".yomni-overflow-action-edit-row")
+    .filter({
+      hasText: "Background tasks",
+    });
+  await expect(
+    taskPlacement.getByRole("button", { name: "Hide" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await taskPlacement.getByRole("button", { name: "Pin" }).click();
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await statusEditor.getByRole("button", { name: "Done", exact: true }).click();
   await expect(tasksEntry).toBeVisible();
   await tasksEntry.press("Enter");
-  const taskCenter = page.getByRole("dialog", { name: "Background tasks", exact: true });
+  const taskCenter = page.getByRole("dialog", {
+    name: "Background tasks",
+    exact: true,
+  });
   await expect(taskCenter).toBeVisible();
   await expect(taskCenter).toBeFocused();
   await capture("dark-narrow-background-tasks");
@@ -297,6 +405,13 @@ try {
   await page.keyboard.press("Escape");
   await expect(resourceManager).toHaveCount(0);
 
+  const powerOff = wakeButton("Off", "Inactive");
+  await powerOff.press("Enter");
+  await expect(powerChoice("Off")).toHaveAttribute("aria-current", "true");
+  await capture("light-power-menu");
+  await powerChoice("On").press("Escape");
+  await expect(powerOff).toBeFocused();
+
   await remote.click();
   await expect(
     page.getByRole("heading", { name: "Remote connections", exact: true }),
@@ -307,10 +422,47 @@ try {
   page = await workbenchPage(app);
   page.on("pageerror", (error) => errors.push(error.message));
   const restartedBar = page.getByRole("contentinfo", { name: "Status bar" });
-  await expect(restartedBar.getByRole("button", { name: "Background tasks", exact: true }))
-    .toBeVisible({ timeout: 30_000 });
-  await expect(restartedBar.getByRole("button", { name: "Keep computer awake · Off · Inactive", exact: true }))
-    .toBeVisible();
+  await expect(
+    restartedBar.getByRole("button", { name: "Background tasks", exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(
+    restartedBar.getByRole("button", {
+      name: "Keep computer awake · Off · Inactive",
+      exact: true,
+    }),
+  ).toBeVisible();
+  const constrainedBar = await page.addStyleTag({
+    content:
+      ".yomni-status-bar-content { grid-template-columns: minmax(0, 1fr) 116px; }",
+  });
+  const restartedMore = restartedBar.getByRole("button", {
+    name: "More status items",
+    exact: true,
+  });
+  await restartedMore.press("Enter");
+  const overflow = page.getByRole("dialog", { name: "More status items" });
+  await expect(overflow.getByRole("button").first()).toBeVisible();
+  await overflow.press("Escape");
+  await constrainedBar.evaluate((style) => style.remove());
+  await expect(restartedMore).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
+  await page.reload();
+  const localizedBar = page.getByRole("contentinfo", { name: "状态栏" });
+  await localizedBar
+    .getByRole("button", { name: "资源管理器", exact: true })
+    .click();
+  const localizedResource = page.getByRole("dialog", { name: "资源管理器" });
+  await expect(localizedResource.getByRole("table")).toBeVisible();
+  await expect(localizedResource.getByLabel("已测量内存")).toBeVisible();
+  await capture("zh-light-resource-manager");
+  await page.keyboard.press("Escape");
+  await localizedBar
+    .getByRole("button", { name: /防止电脑休眠.*关闭/ })
+    .press("Enter");
+  await expect(
+    page.getByRole("menuitem", { name: "关闭", exact: true }),
+  ).toHaveAttribute("aria-current", "true");
+  await capture("zh-light-power-menu");
   expect(errors).toEqual([]);
   await writeFile(
     join(artifacts, "report.json"),

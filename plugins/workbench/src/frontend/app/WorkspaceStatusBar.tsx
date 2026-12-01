@@ -1,7 +1,12 @@
 import type { ApplicationLayoutRegions } from "@yomni/contracts/application-ui";
 import { localizeMetadata, type MetadataLocales } from "@yomni/contracts";
 import { StatusBar } from "@yomni/ui";
-import { OverflowActionBar } from "@yomni/ui/chat";
+import {
+  ActionBarLayoutProvider,
+  OverflowActionBar,
+  useActionBarLayoutMenu,
+} from "@yomni/ui/chat";
+import { SlidersHorizontal } from "@yomni/ui/icons";
 import {
   useActionBarLabels,
   useApplicationContributions,
@@ -11,7 +16,22 @@ import { useTranslation } from "react-i18next";
 
 type Scope = NonNullable<ApplicationLayoutRegions["statusBar"]>;
 
-export function WorkspaceStatusBar({
+export function WorkspaceStatusBar(props: Scope) {
+  const { t } = useTranslation();
+  return (
+    <ActionBarLayoutProvider
+      labels={{
+        title: t("statusBar.edit"),
+        resetGroup: t("actionBar.resetGroup"),
+        done: t("actionBar.done"),
+      }}
+    >
+      <WorkspaceStatusBarItems {...props} />
+    </ActionBarLayoutProvider>
+  );
+}
+
+function WorkspaceStatusBarItems({
   projectId,
   sessionId,
   profileId,
@@ -19,12 +39,12 @@ export function WorkspaceStatusBar({
   onOpenSettings,
   onOpenConversation,
 }: Scope) {
-  const { i18n } = useTranslation();
-  const zh = i18n.language.startsWith("zh");
+  const { i18n, t } = useTranslation();
+  const layout = useActionBarLayoutMenu();
   const labels = {
     ...useActionBarLabels(),
-    more: zh ? "更多状态" : "More status items",
-    edit: zh ? "编辑状态栏" : "Edit status bar",
+    more: t("statusBar.more"),
+    edit: t("statusBar.edit"),
   };
   const panels = usePanels();
   const context = {
@@ -101,14 +121,21 @@ export function WorkspaceStatusBar({
       labels={labels}
       placement="above-end"
       preferenceKey={`yomni.slot-layout.status-bar.${side}.v1`}
+      editorGroup={{
+        title: t(side === "start" ? "statusBar.left" : "statusBar.right"),
+        order: side === "start" ? 0 : 1,
+      }}
     />
   );
   if (!start.items.length && !end.items.length) return null;
   return (
     <StatusBar
-      label={zh ? "状态栏" : "Status bar"}
+      label={t("statusBar.label")}
       start={render(start, "start")}
       end={render(end, "end")}
+      contextMenu={[
+        { label: labels.edit, icon: SlidersHorizontal, onSelect: layout.open },
+      ]}
     />
   );
 }
