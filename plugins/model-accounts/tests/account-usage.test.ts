@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { accountIdentity, readAccountUsage } from "../src/account-usage";
+import type { OAuthCredential } from "@earendil-works/pi-ai";
+import {
+  accountIdentity,
+  readAccountUsage,
+  readChatgptAccountUsage,
+} from "../src/account-usage";
 import {
   codexAccountStatus,
   openAiAccountStatus,
@@ -135,5 +140,109 @@ describe("account quota projection", () => {
         request,
       ),
     ).toMatchObject({ state: "unavailable", error: "auth" });
+  });
+});
+
+describe("ChatGPT subscription quota recovery", () => {
+  const usage = () =>
+    Response.json({
+      rate_limit: { primary_window: { used_percent: 10 } },
+    });
+  function fixture() {
+    const stored: OAuthCredential = {
+      type: "oauth",
+      access: "old-fixture-access",
+      refresh: "old-fixture-refresh",
+      expires: Date.now() + 3600_000,
+    };
+    const renewed = {
+      ...stored,
+      access: "new-fixture-access",
+      refresh: "new-fixture-refresh",
+    };
+    const request = vi.fn<typeof fetch>();
+    const refresh = vi.fn(async (_previous: OAuthCredential) => renewed);
+    const read = () =>
+      readChatgptAccountUsage(
+        "openai-codex",
+        stored,
+        new AbortController().signal,
+        refresh,
+        request,
+      );
+    const headers = () =>
+      request.mock.calls.map(([, init]) =>
+        new Headers(init?.headers).get("Authorization"),
+      );
+    return { stored, request, refresh, read, headers };
+  }
+  it("renews an expired token before fetching quota", async () => {
+    const f = fixture();
+    f.stored.expires = 0;
+    f.request.mockResolvedValueOnce(usage());
+    await expect(f.read()).resolves.toMatchObject({ state: "ready" });
+    expect(f.refresh).toHaveBeenCalledExactlyOnceWith(f.stored);
+    expect(f.headers()).toEqual(["Bearer new-fixture-access"]);
+  });
+  it("renews and retries once when quota rejects a token inside its stored validity", async () => {
+    const f = fixture();
+    f.request
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(usage());
+    await expect(f.read()).resolves.toMatchObject({
+      state: "ready",
+      windows: [{ remainingPercent: 90 }],
+    });
+    expect(f.refresh).toHaveBeenCalledExactlyOnceWith(f.stored);
+    expect(f.headers()).toEqual([
+      "Bearer old-fixture-access",
+      "Bearer new-fixture-access",
+    ]);
+  });
+  it.each([
+    ["auth", 401],
+    ["forbidden", 403],
+  ] as const)(
+    "preserves the %s result from a freshly renewed token",
+    async (error, code) => {
+      const f = fixture();
+      f.request
+        .mockResolvedValueOnce(new Response(null, { status: 403 }))
+        .mockResolvedValueOnce(new Response(null, { status: code }));
+      await expect(f.read()).resolves.toMatchObject({
+        state: "unavailable",
+        error,
+      });
+      expect(f.refresh).toHaveBeenCalledTimes(1);
+      expect(f.request).toHaveBeenCalledTimes(2);
+    },
+  );
+  it.each([
+    [
+      "auth",
+      'OpenAI Codex token refresh failed (401): {"error":{"code":"refresh_token_reused"}}',
+    ],
+    [
+      "auth",
+      'OpenAI OAuth token request failed (400): {"error":"invalid_grant"}',
+    ],
+    ["network", "OpenAI Codex token refresh failed (503): Service Unavailable"],
+    ["network", "OpenAI Codex token refresh failed (403): Forbidden"],
+  ] as const)("classifies refresh failure as %s", async (error, message) => {
+    const f = fixture();
+    f.request.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    f.refresh.mockRejectedValueOnce(new Error(message));
+    await expect(f.read()).resolves.toMatchObject({
+      state: "unavailable",
+      error,
+      windows: [],
+    });
+    expect(f.request).toHaveBeenCalledTimes(1);
+  });
+  it("leaves quota throttling separate from authentication", async () => {
+    const f = fixture();
+    f.request.mockResolvedValueOnce(new Response(null, { status: 429 }));
+    await expect(f.read()).resolves.toMatchObject({ error: "rate-limited" });
+    expect(f.refresh).not.toHaveBeenCalled();
   });
 });

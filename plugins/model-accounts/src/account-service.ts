@@ -3,6 +3,7 @@ import type {
   CredentialStore,
   Model,
   MutableModels,
+  OAuthCredential,
 } from "@earendil-works/pi-ai";
 import type {
   VendorAccount,
@@ -14,7 +15,11 @@ import { AccountStore } from "./account-store";
 import { PiModelAdapter, type ModelAdapter } from "@yomni/model-transport";
 import { AccountLogin } from "./account-login";
 import { accountCatalogEntry } from "./vendor-account-catalog";
-import { readAccountUsage } from "./account-usage";
+import {
+  isChatgptUsageProvider,
+  readAccountUsage,
+  readChatgptAccountUsage,
+} from "./account-usage";
 import { accountWorkerRoutes } from "./worker-transport";
 import type { ModelAccountStatus } from "@yomni/contracts";
 import type {
@@ -367,20 +372,31 @@ export class AccountService {
     const reading = this.store
       .credential(accountId)
       .then((credential) =>
-        readAccountUsage(account.vendorId, credential, signal),
+        isChatgptUsageProvider(account.vendorId)
+          ? readChatgptAccountUsage(
+              account.vendorId,
+              credential,
+              signal,
+              (previous) => this.refreshUsageCredential(account, previous, signal),
+            )
+          : readAccountUsage(account.vendorId, credential, signal),
       )
       .then((status) => {
         signal.throwIfAborted();
-        const next =
+        let next = status;
+        if (
           status.state === "unavailable" &&
+          status.error !== "auth" &&
           cached &&
           (cached.windows.length || cached.pools?.length || cached.credits)
-            ? {
-                ...cached,
-                state: "unavailable" as const,
-                ...(status.error ? { error: status.error } : {}),
-              }
-            : status;
+        ) {
+          const { error: _previousError, ...previous } = cached;
+          next = {
+            ...previous,
+            state: "unavailable",
+            ...(status.error ? { error: status.error } : {}),
+          };
+        }
         this.usageCache.set(accountId, next);
         return next;
       })
@@ -390,6 +406,34 @@ export class AccountService {
       });
     this.usageReads.set(accountId, reading);
     return reading;
+  }
+  private async refreshUsageCredential(
+    account: VendorAccount,
+    previous: OAuthCredential,
+    signal: AbortSignal,
+  ): Promise<OAuthCredential | undefined> {
+    await this.initialize();
+    signal.throwIfAborted();
+    const oauth = this.collection(account).getProvider(account.vendorId)?.auth
+      .oauth;
+    if (!oauth) throw new Error("Account credential refresh is unavailable");
+    const updated = await this.credentialsFor(account).modify(
+      account.vendorId,
+      async (current) => {
+        signal.throwIfAborted();
+        if (
+          current?.type !== "oauth" ||
+          current.access !== previous.access ||
+          current.refresh !== previous.refresh ||
+          current.expires !== previous.expires
+        )
+          return undefined;
+        // An in-flight refresh uses its own timeout so it can persist the rotated token.
+        return oauth.refresh(current, AbortSignal.timeout(10_000));
+      },
+    );
+    signal.throwIfAborted();
+    return updated?.type === "oauth" ? updated : undefined;
   }
   async configure(
     accountId: string,

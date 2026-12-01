@@ -80,8 +80,12 @@ type EditableConnectionRow = Exclude<ConnectionRow, { kind: "local" }>;
 
 function connectionState(row: ConnectionRow) {
   if (!row.enabled) return "disabled";
-  if (row.kind === "account")
-    return row.account.connected ? "connected" : "signed-out";
+  if (row.kind === "account") {
+    const { connected, status } = row.account;
+    return connected && status?.state !== "signed-out" && status?.error !== "auth"
+      ? "connected"
+      : "signed-out";
+  }
   if (row.kind === "cli")
     return !row.connection.inspection
       ? "unchecked"
@@ -159,6 +163,20 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
   async function refresh() {
     await onChanged();
     setReload((value) => value + 1);
+  }
+  function updateAccountStatus(id: string, status: ModelAccountStatus) {
+    setVendors((items) =>
+      items.map((vendor) =>
+        vendor.accounts.some((account) => account.id === id)
+          ? {
+              ...vendor,
+              accounts: vendor.accounts.map((account) =>
+                account.id === id ? { ...account, status } : account,
+              ),
+            }
+          : vendor,
+      ),
+    );
   }
   async function perform(action: () => Promise<unknown>) {
     if (lock.current) return;
@@ -426,7 +444,9 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                       >
                         {
                           {
-                            connected: zh ? "已连接" : "Connected",
+                            connected: current.kind === "account"
+                              ? zh ? "已登录" : "Signed in"
+                              : zh ? "已连接" : "Connected",
                             disabled: zh ? "已停用" : "Disabled",
                             "signed-out": zh ? "需要登录" : "Sign-in required",
                             configured: zh ? "已配置" : "Configured",
@@ -547,6 +567,7 @@ export function ModelSettingsPage({ initialPage, profiles, onChanged }: Props) {
                         ),
                       )
                     }
+                    onAccountStatus={updateAccountStatus}
                     onDirtyChange={setDirty}
                     onMaintenanceBusyChange={setEditorBusy}
                     onNavigate={navigate}
@@ -800,6 +821,7 @@ function ManagedDetails({
   busy,
   onPerform,
   onInspection,
+  onAccountStatus,
   adapter,
   onDirtyChange,
   onMaintenanceBusyChange,
@@ -809,6 +831,7 @@ function ManagedDetails({
   busy: boolean;
   onPerform(action: () => Promise<unknown>): Promise<void>;
   onInspection(id: string, inspection: ConnectionInspection): void;
+  onAccountStatus(id: string, status: ModelAccountStatus): void;
   adapter?: ConnectionAdapterDescriptor | undefined;
   onDirtyChange(value: boolean): void;
   onMaintenanceBusyChange(value: boolean): void;
@@ -828,13 +851,10 @@ function ManagedDetails({
     return () => onDirtyChange(false);
   }, [row.kind, manualId, onDirtyChange]);
   const inspection = row.kind === "cli" ? row.connection.inspection : undefined;
-  const [accountStatus, setAccountStatus] = useState<
+  const [cliStatus, setCliStatus] = useState<
     ModelAccountStatus | undefined
-  >(
-    row.kind === "account"
-      ? row.account.status
-      : row.connection.inspection?.status,
-  );
+  >(inspection?.status);
+  const accountStatus = row.kind === "account" ? row.account.status : cliStatus;
   const [statusBusy, setStatusBusy] = useState(false);
   const [resetOffer, setResetOffer] = useState<ConnectionInspection["resetOffer"]>();
   const [resetBusy, setResetBusy] = useState(false);
@@ -849,19 +869,23 @@ function ManagedDetails({
     setResetOffer(inspection.resetOffer);
     return inspection.status;
   }
+  const applyStatus = (status: ModelAccountStatus | undefined) => {
+    if (row.kind === "cli") setCliStatus(status);
+    else if (status) onAccountStatus(row.account.id, status);
+  };
   const unavailable = () => {
     setResetOffer(undefined);
-    setAccountStatus((value) => ({
-      ...value,
+    applyStatus({
+      ...accountStatus,
       state: "unavailable",
-      observedAt: value?.observedAt ?? 0,
-      windows: value?.windows ?? [],
-    }));
+      observedAt: accountStatus?.observedAt ?? 0,
+      windows: accountStatus?.windows ?? [],
+    });
   };
   async function refreshStatus() {
     setStatusBusy(true);
     try {
-      setAccountStatus(await readStatus(true));
+      applyStatus(await readStatus(true));
     } catch {
       unavailable();
     } finally {
@@ -891,7 +915,7 @@ function ManagedDetails({
     setStatusBusy(true);
     void readStatus(false)
       .then((value) => {
-        if (active) setAccountStatus(value);
+        if (active) applyStatus(value);
       })
       .catch(() => {
         if (active) unavailable();

@@ -1,4 +1,5 @@
 import type { ModelAccountStatus } from "@yomni/contracts";
+import type { Credential, OAuthCredential } from "@earendil-works/pi-ai";
 import {
   anthropicAccountStatus,
   openAiAccountStatus,
@@ -23,7 +24,9 @@ function claims(token: unknown) {
   }
 }
 export function chatgptAccountId(token: unknown): string | undefined {
-  return text(record(claims(token)["https://api.openai.com/auth"]).chatgpt_account_id);
+  return text(
+    record(claims(token)["https://api.openai.com/auth"]).chatgpt_account_id,
+  );
 }
 /** Read only allowlisted public identity fields, never forward the credential or JWT. */
 export function accountIdentity(
@@ -50,6 +53,10 @@ export function accountIdentity(
   };
 }
 
+export function isChatgptUsageProvider(vendorId: string): boolean {
+  return vendorId === "openai-codex" || vendorId === "openai";
+}
+
 /** Provider endpoints belong to the authenticated provider adapter, never to renderer-supplied URLs. */
 export async function readAccountUsage(
   vendorId: string,
@@ -61,7 +68,7 @@ export async function readAccountUsage(
   const identity = accountIdentity(credential);
   const empty = { ...identity, observedAt: Date.now(), windows: [] };
   if (!text(value.access)) return { ...empty, state: "signed-out" };
-  const openai = vendorId === "openai-codex" || vendorId === "openai";
+  const openai = isChatgptUsageProvider(vendorId);
   const anthropic = vendorId === "anthropic";
   if (!openai && !anthropic) return { ...empty, state: "unsupported" };
   const headers: Record<string, string> = {
@@ -88,11 +95,13 @@ export async function readAccountUsage(
         ...empty,
         state: "unavailable",
         error:
-          response.status === 401 || response.status === 403
-            ? "auth"
-            : response.status === 429
-              ? "rate-limited"
-              : "network",
+          response.status === 403 && openai
+            ? "forbidden"
+            : response.status === 401 || response.status === 403
+              ? "auth"
+              : response.status === 429
+                ? "rate-limited"
+                : "network",
       };
     const raw = await response.json();
     const snapshot = openai
@@ -102,5 +111,73 @@ export async function readAccountUsage(
   } catch {
     signal.throwIfAborted();
     return { ...empty, state: "unavailable", error: "network" };
+  }
+}
+
+const reauthorizationCodes = new Set([
+  "invalid_grant",
+  "invalid_refresh_token",
+  "refresh_token_expired",
+  "refresh_token_invalidated",
+  "refresh_token_reused",
+  "refresh_token_revoked",
+]);
+
+function reauthorizationRequired(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if (
+    error.message ===
+    "Stored OpenAI OAuth credential does not contain an issued client ID; reconnect ChatGPT"
+  )
+    return true;
+  // The OAuth providers expose the token endpoint's error body through Error.message.
+  const payload =
+    /^OpenAI (?:Codex token refresh|OAuth token request) failed \((?:400|401|403)\): (.*)$/s.exec(
+      error.message,
+    )?.[1];
+  if (!payload) return false;
+  try {
+    const body = record(JSON.parse(payload));
+    const code =
+      text(record(body.error).code) ?? text(body.error) ?? text(body.code);
+    return !!code && reauthorizationCodes.has(code);
+  } catch {
+    return false;
+  }
+}
+
+export async function readChatgptAccountUsage(
+  vendorId: string,
+  stored: Credential | undefined,
+  signal: AbortSignal,
+  refresh: (
+    credential: OAuthCredential,
+  ) => Promise<OAuthCredential | undefined>,
+  request: typeof fetch = fetch,
+): Promise<ModelAccountStatus> {
+  const unavailable = (error: "auth" | "network"): ModelAccountStatus => ({
+    ...accountIdentity(stored),
+    state: "unavailable",
+    error,
+    observedAt: Date.now(),
+    windows: [],
+  });
+  if (stored?.type !== "oauth") return unavailable("auth");
+
+  try {
+    const usage =
+      Date.now() >= stored.expires
+        ? undefined
+        : await readAccountUsage(vendorId, stored, signal, request);
+    if (usage && usage.error !== "auth" && usage.error !== "forbidden")
+      return usage;
+    if (!stored.refresh) return usage ?? unavailable("auth");
+    const renewed = await refresh(stored);
+    return renewed
+      ? readAccountUsage(vendorId, renewed, signal, request)
+      : unavailable("auth");
+  } catch (error) {
+    signal.throwIfAborted();
+    return unavailable(reauthorizationRequired(error) ? "auth" : "network");
   }
 }

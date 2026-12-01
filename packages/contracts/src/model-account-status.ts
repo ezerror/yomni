@@ -12,7 +12,7 @@ export interface ModelAccountStatus {
   plan?: string;
   observedAt: number;
   state: "ready" | "signed-out" | "unsupported" | "unavailable";
-  error?: "auth" | "network" | "rate-limited" | "invalid-response";
+  error?: "auth" | "forbidden" | "network" | "rate-limited" | "invalid-response";
   windows: readonly ModelQuotaWindow[];
   pools?: readonly {
     id: string;
