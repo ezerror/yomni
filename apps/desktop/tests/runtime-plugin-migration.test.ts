@@ -79,7 +79,14 @@ it("activates migrated pets and voice with real declarations and command dispatc
         ["yomni.pets.snapshot"],
       ),
     ).toMatchObject({
-      pets: [{ name: "小橘", version: 3, builtin: true }],
+      pets: expect.arrayContaining([
+        expect.objectContaining({ name: "小橘", version: 3, builtin: true }),
+        expect.objectContaining({
+          name: "Yomni Bird",
+          version: 3,
+          builtin: true,
+        }),
+      ]),
       error: undefined,
     });
     await expect(
