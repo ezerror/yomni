@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { mkdtemp, rm, writeFile, readFile, readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   productFixture,
   installerFixture,
@@ -94,7 +94,22 @@ it("writes live installer logs and preserves them when the builder fails", () =>
     await writeFile(join(f.product, productBrand.executable), "");
     await writeFile(join(f.product, "resources/yomni.ico"), "");
     const builder = join(f.root, "builder.cjs");
+    const preload = join(f.root, "resolve-builder.mjs");
     const finish = join(f.root, "finish-builder");
+    await writeFile(
+      preload,
+      `
+import { registerHooks } from "node:module";
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "electron-builder/cli.js") {
+      return { shortCircuit: true, url: ${JSON.stringify(pathToFileURL(builder).href)} };
+    }
+    return nextResolve(specifier, context);
+  },
+});
+`,
+    );
     await writeFile(
       builder,
       `
@@ -112,19 +127,22 @@ const wait = setInterval(() => {
     const script = fileURLToPath(
       new URL("../tools/distribution/package-installer.mjs", import.meta.url),
     );
-    const child = spawn(process.execPath, [script, f.product], {
-      cwd: f.root,
-      env: {
-        ...Object.fromEntries(
-          Object.entries(process.env).filter(
-            ([key]) => key.toLowerCase() !== "npm_execpath",
+    const child = spawn(
+      process.execPath,
+      ["--import", pathToFileURL(preload).href, script, f.product],
+      {
+        cwd: f.root,
+        env: {
+          ...Object.fromEntries(
+            Object.entries(process.env).filter(
+              ([key]) => key.toLowerCase() !== "npm_execpath",
+            ),
           ),
-        ),
-        npm_execpath: builder,
-        YOMNI_TEST_FINISH_BUILDER: finish,
+          YOMNI_TEST_FINISH_BUILDER: finish,
+        },
+        windowsHide: true,
       },
-      windowsHide: true,
-    });
+    );
     const done = once(child, "close");
     let stdout = "";
     let stderr = "";

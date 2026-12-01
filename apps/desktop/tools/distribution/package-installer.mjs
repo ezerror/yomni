@@ -11,6 +11,7 @@ import {
   open,
 } from "node:fs/promises";
 import { resolve, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readInstallerPayload } from "./installer-integrity.mjs";
 import { productBrand } from "../../../../tools/product-brand.mjs";
 const product = resolve(process.argv[2] ?? "");
@@ -58,8 +59,7 @@ await writeFile(
     2,
   ),
 );
-const npm = process.env.npm_execpath;
-if (!npm) throw new Error("Run through npm run package:installer -- <product>");
+const builder = fileURLToPath(import.meta.resolve("electron-builder/cli.js"));
 const buildLog = join(output, "build.log");
 const log = await open(buildLog, "w");
 console.log(`Installer build log: ${buildLog}`);
@@ -67,12 +67,7 @@ try {
   const child = spawn(
     process.execPath,
     [
-      npm,
-      "exec",
-      "--yes",
-      "--package=electron-builder@26.15.3",
-      "--",
-      "electron-builder",
+      builder,
       "--win",
       "nsis",
       "--x64",

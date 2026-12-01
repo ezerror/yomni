@@ -98,6 +98,7 @@
     "@types/yauzl": "^3.4.0",
     "@vitejs/plugin-react": "^5.0.2",
     "electron": "44.10.2",
+    "electron-builder": "26.15.3",
     "electron-vite": "^4.0.0",
     "jszip": "3.10.1",
     "patch-package": "8.0.1",
