@@ -978,8 +978,19 @@ const plugin = definePlugin<DomainPluginContext>((yomni) => {
     },
     requiredPermissions: ["yomni.fs.read", "yomni.fs.write", "yomni.process.spawn"],
     async render(request, context, execution) {
+      const title = request.locale.startsWith("zh")
+        ? "文件管理器"
+        : "File Manager";
+      const workspacePath = context.workspacePath;
+      if (!workspacePath) {
+        return {
+          title,
+          data: { rootName: "", workspaceRequired: true },
+          children: [],
+        };
+      }
       return withFileCommands(execution, async () => {
-        let root = context.workspacePath ?? "";
+        let root = workspacePath;
         let opened: Awaited<ReturnType<typeof resourceFile>>;
         let directory: Awaited<ReturnType<typeof resourceDirectory>>;
         let rootEntries: Entry[] | undefined;
@@ -1007,9 +1018,7 @@ const plugin = definePlugin<DomainPluginContext>((yomni) => {
           if (opened?.external) rootEntries = [];
         }
         return {
-          title: request.locale.startsWith("zh")
-            ? "文件管理器"
-            : "File Manager",
+          title,
           data: {
             rootName: basename(root),
             allowPluginMenu: !directory?.external,

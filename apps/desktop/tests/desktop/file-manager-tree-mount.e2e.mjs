@@ -50,7 +50,15 @@ const harness = await build({
     }}
   };
   const snapshot={locale:'zh-CN',theme:{mode:'light'},view:{data:{rootName:'Project',rootEntries:[entry('src','directory'),entry('root.txt')]}}};
+  const availableData=snapshot.view.data;
   window.mountPanel=async(active=true)=>{root.render(React.createElement(Boundary,{},React.createElement(Panel,{snapshot,api,active})));await new Promise(requestAnimationFrame);};
+  window.showWorkspace=(status,locale='zh-CN')=>{
+    snapshot.locale=locale;
+    snapshot.view.data=status==='available'?availableData:status==='unselected'
+      ?{rootName:'',workspaceRequired:true}
+      :{rootName:'Project',rootEntries:[],rootError:'ENOENT: missing project'};
+    return window.mountPanel();
+  };
   window.resourceError=(error,active=true)=>{snapshot.view.data.resourceError=error;return window.mountPanel(active);};
   window.revealFile=(path)=>{
     snapshot.view.data.resourceFile={path,content:'content: '+path,version:'1',size:10};
@@ -112,6 +120,18 @@ try {
   });
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.waitForFunction(() => window.ready);
+  await page.evaluate(() => window.showWorkspace("unselected", "en"));
+  await expect(page.getByRole("status")).toHaveText(
+    "Select a project in the conversation to browse its files.",
+  );
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await page.evaluate(() => window.showWorkspace("unreadable"));
+  await expect(page.getByRole("alert")).toContainText("文件或文件夹已移动或删除。");
+  await page.getByRole("button", { name: "重试", exact: true }).press("Enter");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("treeitem", { name: "root.txt", exact: true })).toBeVisible();
+  await page.evaluate(() => window.showWorkspace("available"));
   await page.evaluate(() => window.resourceError("ENOENT: missing-first.txt"));
   await expect
     .poll(() =>

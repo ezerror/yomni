@@ -66,6 +66,23 @@ test("quick searches can qualify the file name with a directory", () =>
     assert.deepEqual(search.result.entries.map(({ path }) => path), ["todo/index.html"]);
   }));
 
+test("file panel distinguishes an unselected workspace from an unreadable directory", () =>
+  fixture(async ({ a, contributions, lifetime }) => {
+    const render = contributions.renderers[0].render;
+    const request = { locale: "en" };
+    const context = { signal: lifetime.signal };
+    const unselected = await render(request, context);
+    assert.equal(unselected.data.workspaceRequired, true);
+    assert.equal(unselected.data.rootError, undefined);
+
+    const unavailable = await render(request, {
+      ...context,
+      workspacePath: join(a, "missing"),
+    });
+    assert.equal(unavailable.data.workspaceRequired, undefined);
+    assert.match(unavailable.data.rootError, /ENOENT/);
+  }));
+
 test("directory references display and read the referenced directory instead of the project root", () =>
   fixture(async ({ a, b, run, contributions, lifetime }) => {
     await writeFile(join(a, "project.txt"), "project");

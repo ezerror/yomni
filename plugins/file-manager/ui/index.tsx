@@ -112,6 +112,7 @@ type Result =
     };
 type Data = {
   rootName: string;
+  workspaceRequired?: boolean;
   allowPluginMenu?: boolean;
   menuBasePath?: string;
   rootError?: string;
@@ -173,6 +174,9 @@ export default function App({
 }) {
   const data = snapshot?.view.data as Data | undefined;
   const zh = snapshot?.locale.startsWith("zh") ?? true;
+  const workspaceRequired = data?.workspaceRequired === true;
+  const [recoveredRoot, setRecoveredRoot] = useState<Data>();
+  const rootError = recoveredRoot === data ? undefined : data?.rootError;
   const [flatten, setFlatten] = useState(true);
   const [showGit, setShowGit] = useState(false);
   const [gitEntries, setGitEntries] = useState<GitEntry[]>([]);
@@ -191,7 +195,7 @@ export default function App({
     api,
     tabs.state,
     tabs.update,
-    active,
+    active && !workspaceRequired,
     multiple,
     snapshot.locale,
     data?.resourceFile?.path,
@@ -223,7 +227,7 @@ export default function App({
   const savingPaths = useRef(new Map<string, number>());
   useLiveFiles({
     api,
-    active: active && !data?.rootError,
+    active: active && !workspaceRequired && !rootError,
     busy,
     tree,
     tabs,
@@ -286,7 +290,7 @@ export default function App({
     const observer = new ResizeObserver(measure);
     observer.observe(shell);
     return () => observer.disconnect();
-  }, [active]);
+  }, [active, workspaceRequired]);
   const findFile = () => {
     if (compact) setCompactTreeOpen(true);
     else setCollapsed(false);
@@ -583,8 +587,10 @@ export default function App({
         throw new Error("Save acknowledgement missing");
       if (!result) return false;
       if (result.type === "git-status") setGitEntries(result.entries);
-      if (result.type === "listing")
+      if (result.type === "listing") {
         setTree((old) => ({ ...old, [result.path]: result.entries }));
+        if (!result.path && rootError) setRecoveredRoot(data);
+      }
       if (result.type === "search") setSearchResult(result);
       if (result.type === "file") {
         if (readRequest !== readSequence.current) return false;
@@ -1201,6 +1207,17 @@ export default function App({
     observer.observe(strip);
     return () => observer.disconnect();
   }, [active, multiple, file?.path]);
+  if (workspaceRequired) {
+    return (
+      <main className="shell" data-theme={snapshot.theme?.mode ?? "light"}>
+        <p className="tree-empty" role="status">
+          {zh
+            ? "在会话中选择项目后即可浏览文件。"
+            : "Select a project in the conversation to browse its files."}
+        </p>
+      </main>
+    );
+  }
   return (
     <main
       ref={shellRef}
@@ -1477,11 +1494,11 @@ export default function App({
             )}
           </form>
           <div className="tree" onContextMenu={(event) => showMenu(event)}>
-            {data?.rootError && (
+            {rootError && (
               <div className="tree-error" role="alert">
                 <p>
                   {fileActionErrorText(
-                    data?.rootError,
+                    rootError,
                     snapshot.locale,
                     "directory",
                   )}
