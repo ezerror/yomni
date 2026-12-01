@@ -218,6 +218,25 @@ export async function releaseApplication(args = process.argv.slice(2)) {
   );
   const api = await releaseApi();
   api.compareAppVersions(version, version);
+  const noteFile = value("--notes");
+  const notes = noteFile
+    ? await readFile(resolve(noteFile), "utf8")
+    : releaseNotes(
+        await readFile(
+          resolve(root, "../yomni-docs/releases/yomni/RELEASE_NOTES_ZH.md"),
+          "utf8",
+        ),
+        version,
+      );
+  if (!notes.trim()) throw new Error("Release notes are empty");
+  if (notes.length > api.APP_RELEASE_NOTES_MAX_LENGTH) {
+    const action = noteFile
+      ? "Shorten the file passed with --notes."
+      : `Use a shorter v${version} section or pass --notes <file>.`;
+    throw new Error(
+      `Release notes have ${notes.length} characters. The update feed limit is ${api.APP_RELEASE_NOTES_MAX_LENGTH}. ${action}`,
+    );
+  }
   const publish = args.includes("--publish");
   const skipChecks = args.includes("--skip-checks");
   const source = (
@@ -286,16 +305,6 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     if (source !== remote)
       throw new Error("Push the reviewed source commit before publishing");
   }
-  const noteFile = value("--notes");
-  const notes = noteFile
-    ? await readFile(resolve(noteFile), "utf8")
-    : releaseNotes(
-        await readFile(
-          resolve(root, "../yomni-docs/releases/yomni/RELEASE_NOTES_ZH.md"),
-          "utf8",
-        ),
-        version,
-      );
   let installer = value("--installer");
   let expectedLock;
   const releaseRoot = join(host, "release");

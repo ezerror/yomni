@@ -2,7 +2,9 @@ import { z } from "zod";
 import type { AppRelease } from "@yomni/contracts/updates";
 export const APP_REPOSITORY = "ezerror/yomni";
 export const APP_UPDATE_FEED = `https://github.com/${APP_REPOSITORY}/releases/latest/download/app-release-yomni.json`;
+export const APP_RELEASE_NOTES_MAX_LENGTH = 50_000;
 const version = z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
+const releaseNote = z.string().max(APP_RELEASE_NOTES_MAX_LENGTH);
 const releaseSchema = z
   .object({
     format: z.literal(1),
@@ -12,8 +14,8 @@ const releaseSchema = z
     publishedAt: z.string().datetime(),
     notes: z
       .object({
-        zhCN: z.string().max(50000),
-        en: z.string().max(50000).optional(),
+        zhCN: releaseNote,
+        en: releaseNote.optional(),
       })
       .strict(),
     capabilities: z.record(

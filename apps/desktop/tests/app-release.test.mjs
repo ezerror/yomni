@@ -9,11 +9,35 @@ import { dirname, join } from "node:path";
 import {
   buildReleaseInstaller,
   createReleaseMetadata,
+  releaseApplication,
   releaseNotes,
   releaseApi,
   releaseDraft,
   writeReleaseAssets,
 } from "../../../tools/app-release.mjs";
+
+it.runIf(process.platform === "win32" && process.arch === "x64")(
+  "rejects oversized release notes before trying to read an installer",
+  async () => {
+    const root = await mkdtemp(join(tmpdir(), "yomni-release-notes-"));
+    try {
+      const notes = join(root, "notes.md");
+      await writeFile(notes, "更".repeat(50_001));
+      await expect(
+        releaseApplication([
+          "--installer",
+          join(root, "missing.exe"),
+          "--notes",
+          notes,
+        ]),
+      ).rejects.toThrow(
+        "Release notes have 50001 characters. The update feed limit is 50000. Shorten the file passed with --notes.",
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
 
 it("passes each release's own portable build to its installer", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-release-builds-"));
@@ -107,12 +131,14 @@ it.runIf(process.platform === "win32")(
       const api = await releaseApi();
       const fixture = await productFixture(root, api.HOST_CAPABILITIES);
       const installer = await installerFixture(fixture);
+      const notes = "更".repeat(50_000);
       const result = await createReleaseMetadata({
         installer,
         version: "0.1.0",
-        notes: "初次发布",
+        notes,
         expectedLock: fixture.lock,
       });
+      expect(result.notes.zhCN).toBe(notes);
       expect(result.repository).toBe(api.APP_REPOSITORY);
       expect(result.repository).toBe("ezerror/yomni");
       expect(result.assets[0].sha256).toHaveLength(64);
