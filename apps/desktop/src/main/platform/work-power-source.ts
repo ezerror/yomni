@@ -13,7 +13,11 @@ import { AGENT_TOOLS_CATALOG_CONTRACT } from "@yomni/contracts/agent-tools";
 import {
   PLATFORM_WORK_POWER_CONTRACT,
   WORK_POWER_MODES,
+  WORK_POWER_POLICIES,
   type WorkPowerMode,
+  type WorkPowerPreferences,
+  type WorkPowerState,
+  type WorkPowerStatus,
 } from "@yomni/contracts/platform-window";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { runExecutionClient } from "@yomni/plugin-sdk/run-execution";
@@ -25,7 +29,41 @@ const OWNER = "yomni.platform.work-power";
 const SERVICE = `${OWNER}.settings`;
 const READ = `${OWNER}.read`;
 const WRITE = `${OWNER}.write`;
-const modeSchema = z.enum(WORK_POWER_MODES);
+const legacyModeSchema = z.enum(WORK_POWER_MODES);
+const preferencesSchema = z.strictObject({
+  policy: z.enum(WORK_POWER_POLICIES),
+  agentOnAcOnly: z.boolean(),
+});
+const preferencePatchSchema = preferencesSchema
+  .partial()
+  .refine(
+    (value) => value.policy !== undefined || value.agentOnAcOnly !== undefined,
+    "At least one work power preference is required.",
+  );
+const legacyPreferences: Record<WorkPowerMode, WorkPowerPreferences> = {
+  whenPluggedIn: { policy: "agent", agentOnAcOnly: true },
+  always: { policy: "agent", agentOnAcOnly: false },
+  never: { policy: "off", agentOnAcOnly: true },
+};
+
+function readPreferences(saved: unknown): WorkPowerPreferences {
+  const current = preferencesSchema.safeParse(saved);
+  if (current.success) return current.data;
+  return legacyPreferences[
+    legacyModeSchema.catch("whenPluggedIn").parse(saved)
+  ];
+}
+
+function legacyStatus(state: WorkPowerState): WorkPowerStatus {
+  const { policy, active, agentOnAcOnly } = state;
+  const mode =
+    policy === "off"
+      ? "never"
+      : policy === "on" || !agentOnAcOnly
+        ? "always"
+        : "whenPluggedIn";
+  return { mode, active };
+}
 
 function observeWork(host: PluginContext, power: WorkPower): void {
   let revision = 0;
@@ -101,14 +139,13 @@ export function workPowerSource(power: WorkPower): PluginSource {
     {
       id: READ,
       scope: "global" as const,
-      title: "Read agent work power settings",
-      description:
-        "Read the mode for keeping the system awake during agent work",
+      title: "Read keep-awake settings",
+      description: "Read the current policy and whether it is active",
     },
     {
       id: WRITE,
       scope: "global" as const,
-      title: "Change agent work power settings",
+      title: "Change keep-awake settings",
       description:
         "Set when the application requests protection from idle sleep",
     },
@@ -149,31 +186,55 @@ export function workPowerSource(power: WorkPower): PluginSource {
             return undefined;
           },
         );
-        let mode: WorkPowerMode = modeSchema
-          .catch("whenPluggedIn")
-          .parse(saved);
+        let preferences = readPreferences(saved);
         let writes = Promise.resolve();
-        power.setMode(mode);
+        if (!host.signal.aborted) power.setPreferences(preferences);
         observeWork(host, power);
+        host.signal.addEventListener(
+          "abort",
+          () => power.setPreferences({ ...preferences, policy: "off" }),
+          { once: true },
+        );
+
+        function configure(
+          update: z.infer<typeof preferencePatchSchema>,
+          signal: AbortSignal,
+        ) {
+          const write = writes.then(async () => {
+            signal.throwIfAborted();
+            host.signal.throwIfAborted();
+            const next = {
+              policy: update.policy ?? preferences.policy,
+              agentOnAcOnly: update.agentOnAcOnly ?? preferences.agentOnAcOnly,
+            };
+            if (
+              preferences.policy !== next.policy ||
+              preferences.agentOnAcOnly !== next.agentOnAcOnly
+            ) {
+              await writeJson(file, next);
+              preferences = next;
+              if (!host.signal.aborted) power.setPreferences(next);
+            }
+            return power.state();
+          });
+          writes = write.then(
+            () => {},
+            () => {},
+          );
+          return write;
+        }
 
         const get: PluginServiceMethod = {
           requiredPermissions: [READ],
-          call: async () => mode,
+          call: async () => legacyStatus(power.state()).mode,
         };
         const set: PluginServiceMethod = {
           requiredPermissions: [WRITE],
           call: async (input, { signal }) => {
-            const next = modeSchema.parse(input);
-            const write = writes.then(async () => {
-              signal.throwIfAborted();
-              if (mode === next) return;
-              await writeJson(file, next);
-              mode = next;
-              power.setMode(mode);
-            });
-            writes = write.catch(() => {});
-            await write;
-            return mode;
+            const mode = legacyModeSchema.parse(input);
+            return legacyStatus(
+              await configure(legacyPreferences[mode], signal),
+            ).mode;
           },
         };
         host.lifetime.defer(() => writes);
@@ -187,11 +248,25 @@ export function workPowerSource(power: WorkPower): PluginSource {
                 set,
                 status: {
                   requiredPermissions: [READ],
-                  call: async () => power.status(),
+                  call: async () => legacyStatus(power.state()),
+                },
+                state: {
+                  requiredPermissions: [READ],
+                  call: async () => power.state(),
+                },
+                configure: {
+                  requiredPermissions: [WRITE],
+                  call: (input, { signal }) =>
+                    configure(preferencePatchSchema.parse(input), signal),
                 },
               },
               events: {
                 changed: {
+                  requiredPermissions: [READ],
+                  subscribe: (emit) =>
+                    power.subscribe((state) => emit(legacyStatus(state))),
+                },
+                stateChanged: {
                   requiredPermissions: [READ],
                   subscribe: (emit) => power.subscribe(emit),
                 },

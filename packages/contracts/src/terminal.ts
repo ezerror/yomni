@@ -37,6 +37,8 @@ export interface TerminalAttachment extends TerminalSessionInfo {
 }
 /** Backend-only port. The host validates ownership before exposing it over IPC. */
 export interface PluginTerminalPort {
+  /** Host process ledger identity when the port is backed by an owned PTY. */
+  readonly processId?: string;
   /** Host calls only on actual surface disposal, not navigation or stream detach. */
   close?(): void;
   snapshot(): TerminalAttachment;

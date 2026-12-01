@@ -112,6 +112,7 @@ for (const name of names) {
             "resource-content",
             "link-preview",
             "storage-usage",
+            "resource-usage",
             "attachments",
             "tool-provider",
             "agent-tools",

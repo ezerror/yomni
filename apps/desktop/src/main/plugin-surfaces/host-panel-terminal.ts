@@ -11,7 +11,12 @@ export class HostPanelTerminal {
   constructor(
     private readonly port: PluginTerminalPort,
     private readonly release: () => void = () => port.close?.(),
+    private readonly terminalId?: string,
   ) {}
+  resourceIds() {
+    if (!this.closed && this.port.processId && this.terminalId)
+      return { processId: this.port.processId, terminalId: this.terminalId };
+  }
   attach(
     send: (
       event: { output: TerminalOutputEvent } | { exit: TerminalExitEvent },
@@ -78,9 +83,9 @@ export class HostPanelTerminals {
       close,
       bind: (port: PluginTerminalPort) => {
         if (released) throw new Error("Terminal panel closed");
-        port.snapshot();
+        const snapshot = port.snapshot();
         group.ports.add(port);
-        return new HostPanelTerminal(port, close);
+        return new HostPanelTerminal(port, close, snapshot.id);
       },
     };
   }

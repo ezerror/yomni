@@ -25,6 +25,11 @@ export const STORAGE_USAGE_CONTRACT = {
   apiVersion: 1,
   transport: "clone",
 } as const;
+/** workspaceUsage measures logical file lengths under a registered local project's directory. */
+export type WorkspaceStorageUsage =
+  | { readonly bytes: number; readonly measuredAt: number }
+  | { readonly unavailable: true };
+
 export const NATIVE_STORAGE_USAGE_CONTRACT = {
   contract: "yomni.platform.storage-usage",
   apiVersion: 1,

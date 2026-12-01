@@ -1,0 +1,120 @@
+.yomni-resource-manager {
+  width: min(410px, calc(100vw - 16px));
+  max-height: min(520px, calc(100dvh - 44px));
+  overflow: auto;
+  color: var(--yomni-ink);
+  font-size: 12px;
+}
+
+.yomni-resource-manager > section {
+  padding: 8px;
+}
+
+.yomni-resource-manager header,
+.yomni-resource-manager footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.yomni-resource-manager p {
+  padding-inline: 4px;
+  color: var(--yomni-muted);
+}
+
+.yomni-resource-rows {
+  max-height: min(340px, calc(100dvh - 180px));
+  overflow: auto;
+}
+
+.yomni-resource-rows table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.yomni-resource-rows thead {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--yomni-card);
+}
+
+.yomni-resource-rows th,
+.yomni-resource-rows td {
+  height: 27px;
+  padding: 0 4px;
+}
+
+.yomni-resource-rows th {
+  text-align: start;
+  font-weight: 500;
+}
+
+.yomni-resource-rows th:nth-child(2),
+.yomni-resource-rows th:nth-child(3) {
+  width: 60px;
+}
+
+.yomni-resource-rows thead td {
+  width: 62px;
+}
+
+.yomni-resource-rows tr > :is(th, td):nth-child(2),
+.yomni-resource-rows tr > :is(th, td):nth-child(3) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.yomni-resource-group th {
+  border-block-start: 1px solid var(--yomni-line);
+  overflow: hidden;
+  color: var(--yomni-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yomni-resource-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.yomni-resource-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yomni-resource-name small,
+.yomni-resource-storage {
+  color: var(--yomni-muted);
+}
+
+.yomni-resource-actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.yomni-resource-manager .yomni-button.yomni-control-button[type] {
+  width: auto;
+  min-height: 24px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+
+.yomni-resource-manager footer {
+  flex-wrap: wrap;
+  border-block-start: 1px solid var(--yomni-line);
+  padding-block-start: 4px;
+}
+
+.yomni-resource-storage {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 11px;
+}

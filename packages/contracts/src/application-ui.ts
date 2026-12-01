@@ -76,6 +76,10 @@ export interface ApplicationLayoutRegions<Node = unknown> {
     readonly profileId?: string | undefined;
     readonly remoteWorkspace?: boolean | undefined;
     readonly onOpenSettings: (section: string) => void;
+    readonly onOpenConversation?: (
+      sessionId: string,
+      projectId?: string,
+    ) => Promise<boolean>;
   };
   readonly sidebarWidth?: number;
   readonly className?: string;

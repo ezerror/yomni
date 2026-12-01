@@ -15,6 +15,10 @@ import { apiHarnessServices } from "./api-harness";
 import { HandoffFiles } from "./protocols/handoff-files";
 import { join } from "node:path";
 import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
+import {
+  RESOURCE_PROCESS_INVENTORY_CONTRACT,
+  RESOURCE_PROCESS_INVENTORY_READ,
+} from "@yomni/contracts/resource-usage";
 
 export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
@@ -28,6 +32,15 @@ export const activate: PluginModule["activate"] = async (host) => {
       .permissions as PluginPermissionDefinition[],
     services: {
       ...apiHarnessServices(host, owner),
+      [`${host.pluginId}.resource-processes`]: {
+        ...RESOURCE_PROCESS_INVENTORY_CONTRACT,
+        methods: {
+          list: {
+            requiredPermissions: [RESOURCE_PROCESS_INVENTORY_READ],
+            call: async () => owner.resourceProcesses(),
+          },
+        },
+      },
       [`${host.pluginId}.catalog`]: {
         ...MODEL_CLI_CATALOG_CONTRACT,
         events: {

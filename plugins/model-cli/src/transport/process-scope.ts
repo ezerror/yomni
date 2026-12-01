@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ChildProcess } from "node:child_process";
+import { isRemoteProcess } from "@yomni/plugin-sdk/workspace-process";
 import { terminateTree } from "./terminate-tree";
 
 const current = new AsyncLocalStorage<CliProcessScope>();
@@ -32,6 +33,13 @@ export class CliProcessScope {
   }
   idle(): Promise<unknown> {
     return Promise.all(this.children.values());
+  }
+  localPids(): readonly number[] {
+    if (this.signal.aborted) return [];
+    return [...this.children.keys()].flatMap((child) =>
+      child.pid && !isRemoteProcess(child) && child.exitCode === null &&
+      child.signalCode === null ? [child.pid] : [],
+    );
   }
   async close(): Promise<void> {
     this.closed.abort();

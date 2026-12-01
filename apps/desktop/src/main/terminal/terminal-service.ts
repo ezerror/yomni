@@ -1,6 +1,10 @@
 import type { WebContents } from "electron";
 import type { PluginTerminalPort } from "@yomni/contracts";
 import type { PluginService } from "../plugins/plugin-service";
+import {
+  terminalResourceBinding,
+  type TerminalResourceBinding,
+} from "./resource-binding";
 import type {
   Surface,
   SurfaceService,
@@ -13,6 +17,22 @@ export class TerminalService {
     Surface,
     { id: string; port: PluginTerminalPort; dispose: () => void }
   >();
+  resourcePanels() {
+    const panels = new Map<string, TerminalResourceBinding>();
+    for (const [surface, binding] of this.bindings) {
+      if (!binding.port.processId || "kind" in surface.request) continue;
+      panels.set(
+        binding.port.processId,
+        terminalResourceBinding(
+          surface.request,
+          surface.owner,
+          binding.id,
+          surface.projectId,
+        ),
+      );
+    }
+    return panels;
+  }
   nativeBindings(): readonly import("@yomni/contracts/ui-frames").NativeUiBinding[] {
     return [...this.bindings.keys()].map((surface) => ({
       owner: surface.owner,

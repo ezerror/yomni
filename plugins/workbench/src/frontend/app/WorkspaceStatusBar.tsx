@@ -17,6 +17,7 @@ export function WorkspaceStatusBar({
   profileId,
   remoteWorkspace,
   onOpenSettings,
+  onOpenConversation,
 }: Scope) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
@@ -47,6 +48,27 @@ export function WorkspaceStatusBar({
     remoteWorkspace,
     workspaceAvailable: remoteWorkspace !== undefined,
     onOpenSettings,
+    onOpenConversation,
+    getPanelActions: (target: {
+      id: string;
+      resource?: string | undefined;
+      projectId?: string | undefined;
+      sessionId?: string | undefined;
+    }) => {
+      if (target.projectId !== projectId || !target.sessionId) return undefined;
+      const matches = panels.tabs.filter(
+        (tab) =>
+          tab.id === target.id &&
+          tab.resource === target.resource &&
+          tab.sessionId === target.sessionId,
+      );
+      const tab = matches.length === 1 ? matches[0] : undefined;
+      if (!tab) return undefined;
+      return {
+        select: () => panels.select(tab.key),
+        close: () => panels.close(tab.key),
+      };
+    },
     onOpenPanel: (id: string, title: string, region?: "bottom" | "right") => {
       const tab = panels.tabs.find((value) => value.id === id);
       if (tab) panels.select(tab.key);
@@ -63,6 +85,10 @@ export function WorkspaceStatusBar({
         )
         .map((item) => ({
           id: item.id,
+          defaultPlacement:
+            item.content.defaultPlacement === "hidden"
+              ? ("hidden" as const)
+              : undefined,
           label:
             typeof item.content.title === "string"
               ? localizeMetadata(

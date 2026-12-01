@@ -3,6 +3,7 @@
   "category": "system",
   "permissions": [
     "yomni.model-cli.read",
+    "yomni.resources.process-inventory.read",
     "yomni.model-cli.write",
     "yomni.models.read",
     "yomni.models.use",
@@ -40,6 +41,11 @@
     "yomni.model-cli.catalog": {
       "contract": "yomni.models.cli-catalog",
       "apiVersion": 1
+    },
+    "yomni.model-cli.resource-processes": {
+      "contract": "yomni.resources.process-inventory",
+      "apiVersion": 1,
+      "transport": "clone"
     },
     "yomni.model-cli.operations": {
       "contract": "yomni.models.cli-operations",
@@ -144,6 +150,12 @@
     "provides": {
       "permissions": [
         {
+          "id": "yomni.resources.process-inventory.read",
+          "title": "Read live runtime processes",
+          "description": "Read application-owned runtime process identities for resource measurement",
+          "scope": "global"
+        },
+        {
           "id": "yomni.model-cli.read",
           "title": "Read native CLI connections",
           "description": "Read adapter, account and model metadata",
@@ -157,6 +169,38 @@
         }
       ],
       "access": [
+        {
+          "id": "yomni.model-cli.resource-processes.read",
+          "title": "Read live runtime processes",
+          "description": "Read application-owned runtime process identities for resource measurement",
+          "scope": "global",
+          "effect": "read",
+          "target": { "kind": "permission", "id": "yomni.resources.process-inventory.read" },
+          "locales": {
+            "zh": {
+              "title": "读取原生运行进程",
+              "description": "读取应用所属运行进程，用于资源统计。"
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.resource-processes.list",
+          "title": "Read live CLI processes",
+          "description": "Read live managed process identities and their workspace binding.",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.resources.process-inventory",
+            "operation": "list"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取原生 CLI 进程",
+              "description": "读取运行中的托管进程及其工作区归属。"
+            }
+          }
+        },
         {
           "id": "yomni.model-cli.api-harness.describe",
           "title": "Read available CLI harnesses",

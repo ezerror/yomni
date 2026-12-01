@@ -33,6 +33,7 @@ import { networkSource } from "./platform/network-source";
 import { NativeNetworkAdapter } from "./platform/native-network";
 import { WorkPower } from "./platform/work-power";
 import { workPowerSource } from "./platform/work-power-source";
+import { resourceUsageSource } from "./platform/resource-usage-source";
 import { readWorkPowerSupply } from "./platform/work-power-supply";
 import { storageSource, measureNativeStorage } from "./platform/storage-source";
 import { mkdirSync } from "node:fs";
@@ -371,6 +372,7 @@ app.whenReady().then(async () => {
   );
   let nativeWorkspaceBindings =
     (): readonly import("@yomni/contracts/ui-frames").NativeUiBinding[] => [];
+  let terminalResourcePanels = (): ReturnType<TerminalService["resourcePanels"]> => new Map();
   const modelHandle = (alias: string) =>
     nativeHandle(DESKTOP_MODELS_OWNER, alias);
   const modelChoices = new ModelConversationClient(modelHandle("profiles"));
@@ -393,6 +395,18 @@ app.whenReady().then(async () => {
         desktopComposerSource,
         networkSource(nativeNetwork),
         workPowerSource(workPower),
+        resourceUsageSource({
+          applicationMetrics: () => app.getAppMetrics(),
+          processInventory: () => {
+            const terminals = terminalResourcePanels();
+            return plugins.processResourceInventory().map((entry) => {
+              const terminal = terminals.get(entry.id);
+              return terminal && terminal.owner === entry.owner
+                ? { ...entry, ...terminal }
+                : entry;
+            });
+          },
+        }),
         storageSource({
           ...nativeStorageManagement(profileRelocation, () =>
             requestApplicationQuit(),
@@ -743,6 +757,10 @@ app.whenReady().then(async () => {
   };
   const terminals = new TerminalService(surfaces, plugins, runtimeWorkspace);
   nativeWorkspaceBindings = () => terminals.nativeBindings();
+  terminalResourcePanels = () => new Map([
+    ...terminals.resourcePanels(),
+    ...requestUi.resourcePanels(),
+  ]);
   registerTerminal(terminals);
   registerDocumentProtocol(plugins);
   webPages = registerWebPreview(surfaces);

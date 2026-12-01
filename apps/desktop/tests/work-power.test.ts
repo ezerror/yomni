@@ -10,7 +10,7 @@ import type {
 import { hasLocalAgentWork, WorkPower } from "../src/main/platform/work-power";
 import { readWorkPowerSupply } from "../src/main/platform/work-power-supply";
 import { workPowerSource } from "../src/main/platform/work-power-source";
-import { writeJson } from "../src/main/infrastructure/atomic-json";
+import { readJson, writeJson } from "../src/main/infrastructure/atomic-json";
 
 vi.mock("../src/main/infrastructure/atomic-json", () => ({
   readJson: vi.fn(async () => "never"),
@@ -32,7 +32,7 @@ const snapshot = (
   ...state,
 });
 
-it("holds one request only while the chosen mode and active work allow it", () => {
+it("holds one wake request according to power source, agent activity and policy", () => {
   const blocker = { start: vi.fn(() => 0), stop: vi.fn() };
   const power = new WorkPower(blocker);
   power.setWorking(true);
@@ -40,43 +40,55 @@ it("holds one request only while the chosen mode and active work allow it", () =
   power.setSupply("ac");
   power.setWorking(true);
   expect(blocker.start).toHaveBeenCalledExactlyOnceWith(
-    "prevent-app-suspension",
+    "prevent-display-sleep",
   );
   power.setSupply("battery");
   expect(blocker.stop).toHaveBeenCalledExactlyOnceWith(0);
-  power.setMode("always");
+  power.setPreferences({ policy: "agent", agentOnAcOnly: false });
   expect(blocker.start).toHaveBeenCalledTimes(2);
   power.setSupply("unknown");
-  power.setMode("never");
-  expect(blocker.stop).toHaveBeenCalledTimes(2);
-  power.setMode("always");
+  power.setPreferences({ policy: "on", agentOnAcOnly: false });
   power.setWorking(false);
-  expect(blocker.stop).toHaveBeenCalledTimes(3);
-  power.setWorking(true);
+  expect(blocker.stop).toHaveBeenCalledTimes(1);
+  power.setPreferences({ policy: "off", agentOnAcOnly: false });
+  expect(blocker.stop).toHaveBeenCalledTimes(2);
+  power.setPreferences({ policy: "agent", agentOnAcOnly: false });
+  expect(blocker.start).toHaveBeenCalledTimes(2);
+  power.setPreferences({ policy: "on", agentOnAcOnly: true });
+  expect(blocker.start).toHaveBeenCalledTimes(3);
   power.close();
+  expect(blocker.stop).toHaveBeenCalledTimes(3);
   power.setSupply("ac");
   power.setWorking(true);
-  expect(blocker.start).toHaveBeenCalledTimes(4);
-  expect(blocker.stop).toHaveBeenCalledTimes(4);
+  expect(blocker.start).toHaveBeenCalledTimes(3);
+  expect(blocker.stop).toHaveBeenCalledTimes(3);
 });
 
 it("publishes selected mode and the system blocker state independently", () => {
   const power = new WorkPower({ start: () => 0, stop: () => {} });
   const notify = vi.fn();
   const unsubscribe = power.subscribe(notify);
-  expect(power.status()).toEqual({ mode: "whenPluggedIn", active: false });
-  power.setMode("always");
+  expect(power.state()).toEqual({
+    policy: "agent",
+    agentOnAcOnly: true,
+    active: false,
+  });
+  power.setPreferences({ policy: "agent", agentOnAcOnly: false });
   power.setWorking(true);
   power.setWorking(true);
   power.setWorking(false);
   unsubscribe();
-  power.setMode("never");
+  power.setPreferences({ policy: "off", agentOnAcOnly: false });
   expect(notify.mock.calls).toEqual([
-    [{ mode: "always", active: false }],
-    [{ mode: "always", active: true }],
-    [{ mode: "always", active: false }],
+    [{ policy: "agent", agentOnAcOnly: false, active: false }],
+    [{ policy: "agent", agentOnAcOnly: false, active: true }],
+    [{ policy: "agent", agentOnAcOnly: false, active: false }],
   ]);
-  expect(power.status()).toEqual({ mode: "never", active: false });
+  expect(power.state()).toEqual({
+    policy: "off",
+    agentOnAcOnly: false,
+    active: false,
+  });
 });
 
 it("excludes orphaned history and pure waits, while counting actual parallel tools or runs", () => {
@@ -202,7 +214,14 @@ it("applies persisted settings and releases or reacquires on real run and approv
     await expect(methods.get!.call({}, scope)).resolves.toBe("never");
     expect(blocker.start).not.toHaveBeenCalled();
     await expect(methods.set!.call("always", scope)).resolves.toBe("always");
-    expect(writeJson).toHaveBeenCalledOnce();
+    expect(writeJson).toHaveBeenLastCalledWith(expect.any(String), {
+      policy: "agent",
+      agentOnAcOnly: false,
+    });
+    await expect(methods.state!.call({}, scope)).resolves.toMatchObject({
+      policy: "agent",
+      agentOnAcOnly: false,
+    });
     await vi.waitFor(() => expect(blocker.start).toHaveBeenCalledTimes(1));
     runs = [snapshot({ phase: "tool", toolCalls: [call] })];
     pending = [{ runId: run.runId, sessionId: run.sessionId, call }];
@@ -221,4 +240,45 @@ it("applies persisted settings and releases or reacquires on real run and approv
     owner.abort();
   }
   expect(blocker.stop).toHaveBeenCalledTimes(3);
+});
+
+it("migrates a plugged-in preference and serializes concurrent settings updates", async () => {
+  vi.mocked(readJson).mockResolvedValueOnce("whenPluggedIn");
+  const power = new WorkPower({ start: vi.fn(() => 1), stop: vi.fn() });
+  const owner = new AbortController();
+  const host = {
+    storagePath: "test-work-power",
+    signal: owner.signal,
+    lifetime: { defer() {} },
+  } as unknown as PluginContext;
+  const scope = { signal: owner.signal } as ServiceCallContext;
+  try {
+    const source = workPowerSource(power);
+    const { activate } = await source.load();
+    const result = await activate(host);
+    const service = result?.services?.["yomni.platform.work-power.settings"];
+    if (!service?.methods) throw new Error("Missing work-power service");
+    const { methods } = service;
+    await expect(methods.state!.call({}, scope)).resolves.toEqual({
+      policy: "agent",
+      agentOnAcOnly: true,
+      active: false,
+    });
+    await Promise.all([
+      methods.configure!.call({ policy: "on" }, scope),
+      methods.configure!.call({ agentOnAcOnly: false }, scope),
+    ]);
+    expect(writeJson).toHaveBeenLastCalledWith(expect.any(String), {
+      policy: "on",
+      agentOnAcOnly: false,
+    });
+    await expect(methods.state!.call({}, scope)).resolves.toEqual({
+      policy: "on",
+      agentOnAcOnly: false,
+      active: true,
+    });
+  } finally {
+    owner.abort();
+  }
+  expect(power.state().active).toBe(false);
 });

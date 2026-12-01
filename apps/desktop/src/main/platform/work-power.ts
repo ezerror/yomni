@@ -1,6 +1,6 @@
 import type {
-  WorkPowerMode,
-  WorkPowerStatus,
+  WorkPowerPreferences,
+  WorkPowerState,
 } from "@yomni/contracts/platform-window";
 import type { ConversationWorkflowRun } from "@yomni/contracts/conversation-workflow";
 import type { ToolApprovalRequest } from "@yomni/contracts/mcp";
@@ -8,33 +8,41 @@ import type { ToolApprovalRequest } from "@yomni/contracts/mcp";
 export type WorkPowerSupply = "ac" | "battery" | "unknown";
 
 interface PowerBlocker {
-  start(type: "prevent-app-suspension"): number;
+  start(type: "prevent-display-sleep"): number;
   stop(id: number): unknown;
 }
 
-/** A single main-process request represents the application's current work. */
+/** The application holds at most one system wake request. */
 export class WorkPower {
-  private readonly listeners = new Set<(status: WorkPowerStatus) => void>();
+  private readonly listeners = new Set<(state: WorkPowerState) => void>();
 
-  status(): WorkPowerStatus {
-    return { mode: this.mode, active: this.blockerId !== undefined };
+  state(): WorkPowerState {
+    return {
+      ...this.preferences,
+      active: this.blockerId !== undefined,
+    };
   }
 
-  subscribe(listener: (status: WorkPowerStatus) => void): () => void {
+  subscribe(listener: (state: WorkPowerState) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
   private blockerId: number | undefined;
   private working = false;
-  private mode: WorkPowerMode = "whenPluggedIn";
+  private preferences: WorkPowerPreferences = {
+    policy: "agent",
+    agentOnAcOnly: true,
+  };
   private supply: WorkPowerSupply = "unknown";
   private closed = false;
 
   constructor(private readonly blocker: PowerBlocker) {}
 
-  setMode(mode: WorkPowerMode): void {
-    const changed = this.mode !== mode;
-    this.mode = mode;
+  setPreferences(preferences: WorkPowerPreferences): void {
+    const changed =
+      this.preferences.policy !== preferences.policy ||
+      this.preferences.agentOnAcOnly !== preferences.agentOnAcOnly;
+    this.preferences = preferences;
     this.update(changed);
   }
 
@@ -53,30 +61,32 @@ export class WorkPower {
     this.update();
   }
 
-  private update(modeChanged = false): void {
+  private update(preferencesChanged = false): void {
     const wasActive = this.blockerId !== undefined;
+    const { policy, agentOnAcOnly } = this.preferences;
     const needed =
       !this.closed &&
-      this.working &&
-      (this.mode === "always" ||
-        (this.mode === "whenPluggedIn" && this.supply === "ac"));
+      (policy === "on" ||
+        (policy === "agent" &&
+          this.working &&
+          (!agentOnAcOnly || this.supply === "ac")));
     if (needed && this.blockerId === undefined) {
       try {
-        this.blockerId = this.blocker.start("prevent-app-suspension");
+        this.blockerId = this.blocker.start("prevent-display-sleep");
       } catch (error) {
-        console.warn("Unable to prevent idle sleep for agent work", error);
+        console.warn("Unable to prevent idle sleep", error);
       }
     } else if (!needed && this.blockerId !== undefined) {
       try {
         this.blocker.stop(this.blockerId);
         this.blockerId = undefined;
       } catch (error) {
-        console.warn("Unable to release agent work power request", error);
+        console.warn("Unable to release the power request", error);
       }
     }
-    const status = this.status();
-    if (modeChanged || status.active !== wasActive)
-      for (const listener of this.listeners) listener(status);
+    const state = this.state();
+    if (preferencesChanged || state.active !== wasActive)
+      for (const listener of this.listeners) listener(state);
   }
 }
 

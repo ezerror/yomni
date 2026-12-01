@@ -11,7 +11,12 @@ import {
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { z } from "zod";
 import { StorageUsageService } from "./storage-usage";
+import { workspaceStorageUsage } from "./workspace-storage";
 import manifest from "../yomni-manifest.json";
+const workspaceTarget = z
+  .object({ projectId: z.string().min(1).max(80) })
+  .strict();
+
 export const activate: PluginModule["activate"] = async (host) => {
   const management = new StorageManagement(host);
   const service = new StorageUsageService(
@@ -53,37 +58,64 @@ export const activate: PluginModule["activate"] = async (host) => {
       },
       "yomni.storage-usage.query": {
         ...STORAGE_USAGE_CONTRACT,
-        methods: Object.fromEntries(
-          (["read", "refresh", "areas"] as const).map((operation) => [
-            operation,
-            {
-              requiredPermissions: ["yomni.storage-usage.read"],
-              call: async (
-                input: unknown,
-                context: import("@yomni/contracts/plugin").ServiceCallContext,
-              ) => {
-                if (
-                  operation === "read" ||
-                  operation === "refresh" ||
-                  operation === "areas"
-                )
-                  z.object({}).strict().parse(input);
-                assertServiceCallPermissions(
-                  context,
-                  ["yomni.storage-usage.read"],
-                  {
-                    readOnly:
-                      operation === "read" ||
-                      operation === "refresh" ||
-                      operation === "areas",
-                  },
-                );
-                if (operation === "areas") return management.areas(context);
-                return service[operation]();
+        methods: {
+          ...Object.fromEntries(
+            (["read", "refresh", "areas"] as const).map((operation) => [
+              operation,
+              {
+                requiredPermissions: ["yomni.storage-usage.read"],
+                call: async (
+                  input: unknown,
+                  context: import("@yomni/contracts/plugin").ServiceCallContext,
+                ) => {
+                  if (
+                    operation === "read" ||
+                    operation === "refresh" ||
+                    operation === "areas"
+                  )
+                    z.object({}).strict().parse(input);
+                  assertServiceCallPermissions(
+                    context,
+                    ["yomni.storage-usage.read"],
+                    {
+                      readOnly:
+                        operation === "read" ||
+                        operation === "refresh" ||
+                        operation === "areas",
+                    },
+                  );
+                  if (operation === "areas") return management.areas(context);
+                  return service[operation]();
+                },
               },
+            ]),
+          ),
+          workspaceUsage: {
+            requiredPermissions: ["yomni.storage-usage.read"],
+            call: async (input, context) => {
+              assertServiceCallPermissions(
+                context,
+                ["yomni.storage-usage.read"],
+                {
+                  readOnly: true,
+                },
+              );
+              const { projectId } = workspaceTarget.parse(input);
+              if (context.projectId && context.projectId !== projectId)
+                return { unavailable: true };
+              const signal = AbortSignal.any([
+                context.signal,
+                context.callerAuthority.signal,
+                host.signal,
+              ]);
+              return workspaceStorageUsage(
+                host.services?.projects,
+                projectId,
+                signal,
+              );
             },
-          ]),
-        ),
+          },
+        },
         events: {
           changed: {
             requiredPermissions: ["yomni.storage-usage.read"],

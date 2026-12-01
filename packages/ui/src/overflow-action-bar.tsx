@@ -16,6 +16,7 @@ import { Button, IconButton } from "./primitives.js";
 export interface OverflowActionBarItem {
   id: string;
   label?: string | undefined;
+  defaultPlacement?: ActionBarPlacement | undefined;
   grow?: number | undefined;
   minInlineSize?: number | undefined;
   children: ReactNode;
@@ -123,9 +124,11 @@ export function OverflowActionBar({
   const editable = !!preferenceKey && !combined;
   const byId = new Map(items.map((item) => [item.id, item]));
   const saved = new Map(preferences.map((item) => [item.id, item.placement]));
+  const placementOf = (id: string) =>
+    saved.get(id) ?? byId.get(id)?.defaultPlacement ?? "auto";
   const order = [...new Set([...saved.keys(), ...byId.keys()])];
   const ordered = order.flatMap((id) => byId.get(id) ?? []);
-  const available = ordered.filter((item) => saved.get(item.id) !== "hidden");
+  const available = ordered.filter((item) => placementOf(item.id) !== "hidden");
   const expanded = available.find((item) => item.id === expandedItemId);
   const groupKey = combined && items.length && !expanded ? preferenceKey : undefined;
   const overflow = available.filter((item) => visible && !visible.has(item.id));
@@ -143,7 +146,7 @@ export function OverflowActionBar({
     const destinations = new Map<HTMLElement, HTMLDivElement[]>();
     for (const item of ordered) {
       const node = nodes.current.get(item.id);
-      const hidden = saved.get(item.id) === "hidden";
+      const hidden = placementOf(item.id) === "hidden";
       const inline = expanded
         ? expanded.id === item.id
         : !hidden && (!visible || visible.has(item.id));
@@ -180,7 +183,7 @@ export function OverflowActionBar({
             vertical || stacked ? node?.offsetHeight ?? 0 : item.minInlineSize ?? node?.offsetWidth ?? 0,
           ),
           priority:
-            (item.grow ? 2 : 0) + (saved.get(item.id) === "pinned" ? 1 : 0),
+            (item.grow ? 2 : 0) + (placementOf(item.id) === "pinned" ? 1 : 0),
         };
       });
       let next: ReadonlySet<string>;
@@ -257,13 +260,13 @@ export function OverflowActionBar({
   const setPlacement = (id: string, value: Preference["placement"]) =>
     save(order.map((idInOrder) => ({
       id: idInOrder,
-      placement: idInOrder === id ? value : saved.get(idInOrder) ?? "auto",
+      placement: idInOrder === id ? value : placementOf(idInOrder),
     })));
   const move = (source: string, destination: string) => {
     if (source === destination || !byId.has(source) || !byId.has(destination)) return;
     const next = order.filter((id) => id !== source);
     next.splice(order.indexOf(destination), 0, source);
-    save(next.map((id) => ({ id, placement: saved.get(id) ?? "auto" })));
+    save(next.map((id) => ({ id, placement: placementOf(id) })));
   };
   const close = (next: boolean) => {
     setOpen(next);
@@ -282,7 +285,7 @@ export function OverflowActionBar({
       items={ordered.map((item, index) => ({
         id: item.id,
         label: itemName(item, index),
-        placement: saved.get(item.id) ?? "auto",
+        placement: placementOf(item.id),
       }))}
       labels={labels}
       onMove={move}
@@ -326,7 +329,11 @@ export function OverflowActionBar({
     >
       <div className="yomni-overflow-action-row" ref={row} />
       <div className="yomni-overflow-action-parking" aria-hidden="true" inert ref={parking} />
-      {ordered.map((item) => <ManagedAction key={item.id} item={item} register={register} />)}
+      {ordered.map((item) => (
+        item.defaultPlacement !== "hidden" || placementOf(item.id) !== "hidden"
+          ? <ManagedAction key={item.id} item={item} register={register} />
+          : null
+      ))}
       <IconButton
         ref={trigger}
         className="yomni-overflow-action-more"

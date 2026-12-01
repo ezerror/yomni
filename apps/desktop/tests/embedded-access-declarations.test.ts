@@ -6,6 +6,7 @@ import { configurationLifecycleSource } from "../src/main/platform/configuration
 import { commandsSource } from "../src/main/platform/commands-source";
 import { networkSource } from "../src/main/platform/network-source";
 import { storageSource } from "../src/main/platform/storage-source";
+import { resourceUsageSource } from "../src/main/platform/resource-usage-source";
 import { uiFramesSource } from "../src/main/platform/ui-frames-source";
 import { pluginPlatformSource } from "../src/main/platform/plugin-platform-source";
 import { describe, expect, it } from "vitest";
@@ -41,6 +42,10 @@ const sources = [
   }),
   storageSource({
     measure: async () => ({ totalBytes: 0, buckets: [], measuredAt: 0 }),
+  }),
+  resourceUsageSource({
+    processInventory: () => [],
+    applicationMetrics: () => [],
   }),
   uiFramesSource({
     snapshot: async () => ({}) as never,

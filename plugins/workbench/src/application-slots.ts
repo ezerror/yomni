@@ -602,6 +602,7 @@ const statusBarKind = {
     properties: {
       ...viewKinds[0].contentSchema.properties,
       locales: { type: "object" },
+      defaultPlacement: { enum: ["hidden"] },
     },
   },
 } as const;

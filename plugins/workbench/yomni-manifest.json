@@ -667,6 +667,9 @@
               "locales": {
                 "type": "object"
               },
+              "defaultPlacement": {
+                "enum": ["hidden"]
+              },
               "component": {
                 "type": "object",
                 "properties": {

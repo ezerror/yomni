@@ -2237,6 +2237,13 @@ function ProjectApp({
           (statusSelection?.scope === statusScope ? statusSelection.remoteWorkspace : undefined) ??
           (conversations.active?.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://"),
         onOpenSettings: setSettings,
+        onOpenConversation: (targetSessionId, targetProjectId) =>
+          onOpenConversation(
+            { id: targetSessionId as import("@yomni/contracts").SessionId },
+            undefined,
+            undefined,
+            targetProjectId,
+          ),
       },
       navigationMerged: sidebarVisible,
       navigationDocked: true,

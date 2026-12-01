@@ -106,6 +106,7 @@ export type {
 } from "./sandbox-documents";
 
 export * from "./storage";
+export * from "./resource-usage";
 export * from "./model-inference";
 export * from "./frontend-services";
 export * from "./attachments";

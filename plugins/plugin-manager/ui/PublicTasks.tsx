@@ -14,15 +14,17 @@ type Names = {
   sessions: Record<string, string>;
   sources: Record<string, string>;
 };
-/** The global task entry lives in the activity rail; presentation is shared UI. */
+/** Both entries use the same public task operations and presentation. */
 export function PublicTasks({
   onOpen,
   onOpenChange,
+  placement = "sidebar",
 }: {
   onOpen?:
     | ((task: TaskSnapshot, result: unknown) => void | Promise<unknown>)
     | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
+  placement?: "sidebar" | "status-bar";
 } = {}) {
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
@@ -86,6 +88,7 @@ export function PublicTasks({
   };
   return (
     <TaskCenter
+      placement={placement}
       tasks={tasks.map((task) => ({
         ...task,
         sourceLabel: names.sources[task.owner] || t("publicTasks.extension"),
@@ -115,6 +118,10 @@ export function PublicTasks({
       }}
     />
   );
+}
+
+export function PublicTasksStatusBar() {
+  return <PublicTasks placement="status-bar" />;
 }
 
 export default PublicTasks;

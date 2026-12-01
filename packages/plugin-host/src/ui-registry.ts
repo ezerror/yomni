@@ -1145,6 +1145,7 @@ export class UiRegistry {
       signal: AbortSignal.any([context.signal, entry!.signal]),
     });
     return {
+      ...(port.processId ? { processId: port.processId } : {}),
       close: () => port.close?.(),
       snapshot: () => {
         check();

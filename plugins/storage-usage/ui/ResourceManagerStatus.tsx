@@ -1,0 +1,465 @@
+import { useEffect, useId, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { Project } from "@yomni/contracts";
+import type {
+  ResourceProcessUsage,
+  ResourceUsageSnapshot,
+} from "@yomni/contracts/resource-usage";
+import type { WorkspaceStorageUsage } from "@yomni/contracts/storage-usage";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { createFrontendServiceHandle } from "@yomni/plugin-sdk/frontend-services";
+import {
+  Button,
+  Dialog,
+  IconButton,
+  PopoverMorph,
+  StatusBarButton,
+} from "@yomni/ui";
+import { ArrowDown, ArrowUpRight, Gauge, RefreshCw, X } from "@yomni/ui/icons";
+import { formatBytes } from "./StorageSettings";
+import "./resource-manager.css";
+
+const namespace = "yomni-resource-manager";
+const translations = {
+  "Resource Manager": "资源管理器",
+  Resource: "资源",
+  CPU: "CPU",
+  Memory: "内存",
+  Application: "应用",
+  Terminal: "终端",
+  Agent: "Agent",
+  Process: "进程",
+  Independent: "独立工作区",
+  "Other projects": "其他项目",
+  Remote: "远程",
+  Refresh: "刷新",
+  "Sampling resources…": "正在采样…",
+  "Could not sample resources. Refresh to retry.":
+    "无法读取资源用量，请刷新重试。",
+  "Open conversation": "打开会话",
+  "Open terminal": "打开终端",
+  "Close terminal": "关闭终端",
+  "Close this terminal?": "关闭此终端？",
+  "Closing this terminal stops processes running in it.":
+    "关闭终端会停止其中运行的进程。",
+  Cancel: "取消",
+  "Storage settings": "存储设置",
+  "Workspace storage": "工作区存储",
+  "Measure storage": "统计存储",
+  "Refresh storage": "刷新存储用量",
+  "Measuring storage…": "正在统计存储…",
+  "Storage measurement unavailable": "存储用量暂不可用",
+  "Could not open the resource. Select its project and try again.":
+    "无法打开资源，请切换到它所属的项目后重试。",
+};
+type Copy = keyof typeof translations;
+type Metric = "cpuPercent" | "memoryBytes";
+type PanelActions = { select(): void; close(): void };
+type Props = {
+  projectId?: string;
+  onOpenSettings(section: string): void;
+  onOpenConversation?(sessionId: string, projectId?: string): Promise<boolean>;
+  getPanelActions?(target: {
+    id: string;
+    resource?: string | undefined;
+    projectId?: string | undefined;
+    sessionId?: string | undefined;
+  }): PanelActions | undefined;
+};
+
+function processGroups(
+  rows: readonly ResourceProcessUsage[],
+  projects: readonly Project[],
+  text: (name: Copy) => string,
+  metric: Metric,
+) {
+  const groups = new Map<
+    string,
+    { key: string; title: string; rows: ResourceProcessUsage[] }
+  >();
+  for (const row of rows) {
+    const project = projects.find(({ id }) => id === row.projectId);
+    const base = row.workspacePath
+      ?.split(/[\\/]+/)
+      .filter(Boolean)
+      .at(-1);
+    const location =
+      project?.name ?? text(row.projectId ? "Other projects" : "Independent");
+    const title =
+      base && row.workspacePath !== project?.path
+        ? `${location} / ${base}`
+        : location;
+    const key = JSON.stringify([row.projectId, row.workspacePath]);
+    const group = groups.get(key) ?? { key, title, rows: [] };
+    group.rows.push(row);
+    groups.set(key, group);
+  }
+  for (const group of groups.values())
+    group.rows.sort((a, b) => (b[metric] ?? -1) - (a[metric] ?? -1));
+  return [...groups.values()].sort((a, b) => a.title.localeCompare(b.title));
+}
+
+const kinds = {
+  application: "Application",
+  terminal: "Terminal",
+  agent: "Agent",
+  process: "Process",
+} as const;
+
+export function ResourceManagerStatus({
+  projectId,
+  onOpenSettings,
+  onOpenConversation,
+  getPanelActions,
+}: Props) {
+  const { i18n } = useTranslation(namespace);
+  if (!i18n.hasResourceBundle("zh", namespace))
+    i18n.addResourceBundle("zh", namespace, translations);
+  const text = (source: Copy) =>
+    i18n.t(source, { ns: namespace, defaultValue: source });
+  const { services: transport } = useApplicationPlatform();
+  const services = useApplicationServices();
+  const resources = useMemo(
+    () => createFrontendServiceHandle(transport, "resourceUsage"),
+    [transport],
+  );
+  const storageUsage = useMemo(
+    () => createFrontendServiceHandle(transport, "storageUsage"),
+    [transport],
+  );
+  const heading = useId();
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const [open, setOpen] = useState(false);
+  const [snapshot, setSnapshot] = useState<ResourceUsageSnapshot>();
+  const [projects, setProjects] = useState<readonly Project[]>([]);
+  const [storage, setStorage] = useState<{
+    project: string;
+    usage: WorkspaceStorageUsage;
+  }>();
+  const [measureProject, setMeasureProject] = useState<string>();
+  const [metric, setMetric] = useState<Metric>("memoryBytes");
+  const [refresh, setRefresh] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [navigationFailed, setNavigationFailed] = useState(false);
+  const [closing, setClosing] = useState<PanelActions>();
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: ReturnType<typeof setTimeout>;
+    let reading = false;
+    const read = async () => {
+      if (reading || document.hidden || signal.aborted) return;
+      reading = true;
+      setBusy(true);
+      try {
+        const sample = (await resources.call(
+          "snapshot",
+          {},
+          { signal },
+        )) as ResourceUsageSnapshot;
+        if (!signal.aborted) {
+          setSnapshot(sample);
+          setFailed(false);
+        }
+      } catch {
+        if (!signal.aborted) setFailed(true);
+      } finally {
+        reading = false;
+        if (!signal.aborted) {
+          setBusy(false);
+          timer = setTimeout(() => void read(), 3000);
+        }
+      }
+    };
+    const resume = () => {
+      clearTimeout(timer);
+      if (!document.hidden) void read();
+    };
+    void read();
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [open, refresh, resources]);
+
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void services.projects
+      .list({ signal })
+      .then((value) => {
+        if (!signal.aborted) setProjects(value.items);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [open, services]);
+
+  useEffect(() => {
+    if (!open || !projectId || measureProject !== projectId) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void storageUsage
+      .call("workspaceUsage", { projectId }, { signal, timeoutMs: 120000 })
+      .then((value) => {
+        if (!signal.aborted)
+          setStorage({
+            project: projectId,
+            usage: value as WorkspaceStorageUsage,
+          });
+      })
+      .catch(() => {
+        if (!signal.aborted)
+          setStorage({ project: projectId, usage: { unavailable: true } });
+      })
+      .finally(() => {
+        if (!signal.aborted) setMeasureProject(undefined);
+      });
+    return () => controller.abort();
+  }, [measureProject, open, projectId, storageUsage]);
+
+  const number = new Intl.NumberFormat(i18n.language, {
+    maximumFractionDigits: 1,
+  });
+  const cpu = (row: ResourceProcessUsage) =>
+    row.cpuPercent === undefined ? "—" : `${number.format(row.cpuPercent)}%`;
+  const memory = (row: ResourceProcessUsage) =>
+    row.memoryBytes === undefined
+      ? "—"
+      : formatBytes(row.memoryBytes, i18n.language);
+  const changeOpen = (next: boolean) => {
+    if (next) setNavigationFailed(false);
+    else {
+      setBusy(false);
+      setMeasureProject(undefined);
+    }
+    setOpen(next);
+  };
+  const renderRow = (row: ResourceProcessUsage) => {
+    const title = row.label ?? text(kinds[row.kind]);
+    const panel = row.terminalPanelId
+      ? getPanelActions?.({
+          id: row.terminalPanelId,
+          resource: row.terminalPanelResource,
+        projectId: row.terminalPanelProjectId,
+        sessionId: row.terminalPanelSessionId,
+        })
+      : undefined;
+    return (
+      <tr key={row.id}>
+        <th scope="row">
+          <div className="yomni-resource-name">
+            <span>{title}</span>
+            {row.remote && <small>{text("Remote")}</small>}
+          </div>
+        </th>
+        <td>{cpu(row)}</td>
+        <td>{memory(row)}</td>
+        <td className="yomni-resource-actions">
+          {(panel || (row.sessionId && onOpenConversation)) && (
+            <IconButton
+              variant="ghost"
+              size="icon"
+              title={text(panel ? "Open terminal" : "Open conversation")}
+              aria-label={text(panel ? "Open terminal" : "Open conversation")}
+              onClick={async () => {
+                if (panel) {
+                  changeOpen(false);
+                  panel.select();
+                } else if (row.sessionId && onOpenConversation) {
+                  const found = await onOpenConversation(
+                    row.sessionId,
+                    row.projectId,
+                  ).catch(() => false);
+                  if (found) changeOpen(false);
+                  else setNavigationFailed(true);
+                }
+              }}
+            >
+              <ArrowUpRight size={13} aria-hidden />
+            </IconButton>
+          )}
+          {panel && (
+            <IconButton
+              variant="ghost"
+              size="icon"
+              title={text("Close terminal")}
+              aria-label={text("Close terminal")}
+              onClick={() => {
+                changeOpen(false);
+                setClosing(panel);
+              }}
+            >
+              <X size={13} aria-hidden />
+            </IconButton>
+          )}
+        </td>
+      </tr>
+    );
+  };
+  const sortHeader = (field: Metric, label: Copy) => (
+    <th scope="col" aria-sort={metric === field ? "descending" : undefined}>
+      <Button variant="ghost" size="small" onClick={() => setMetric(field)}>
+        {text(label)}
+        {metric === field && <ArrowDown size={11} aria-hidden />}
+      </Button>
+    </th>
+  );
+  const disk = storage?.project === projectId ? storage?.usage : undefined;
+  const measuring = !!projectId && measureProject === projectId;
+
+  return (
+    <>
+      <StatusBarButton
+        ref={setAnchor}
+        label={text("Resource Manager")}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? heading : undefined}
+        onClick={() => changeOpen(!open)}
+      >
+        <Gauge size={14} aria-hidden />
+      </StatusBarButton>
+      <PopoverMorph
+        open={open}
+        onOpenChange={changeOpen}
+        anchor={anchor}
+        placement="above-end"
+        className="yomni-resource-manager"
+      >
+        <section
+          id={heading}
+          role="dialog"
+          aria-label={text("Resource Manager")}
+        >
+          <header>
+            <strong>{text("Resource Manager")}</strong>
+            <IconButton
+              variant="ghost"
+              size="icon"
+              title={text("Refresh")}
+              aria-label={text("Refresh")}
+              onClick={() => setRefresh((value) => value + 1)}
+              aria-busy={busy || undefined}
+              disabled={busy}
+            >
+              <RefreshCw size={13} className="yomni-refresh-icon" aria-hidden />
+            </IconButton>
+          </header>
+          {failed && (
+            <p role="status">
+              {text("Could not sample resources. Refresh to retry.")}
+            </p>
+          )}
+          {navigationFailed && (
+            <p role="alert">
+              {text(
+                "Could not open the resource. Select its project and try again.",
+              )}
+            </p>
+          )}
+          {!snapshot && !failed && (
+            <p role="status">{text("Sampling resources…")}</p>
+          )}
+          {snapshot && (
+            <div className="yomni-resource-rows">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">{text("Resource")}</th>
+                    {sortHeader("cpuPercent", "CPU")}
+                    {sortHeader("memoryBytes", "Memory")}
+                    <td />
+                  </tr>
+                </thead>
+                <tbody>{renderRow(snapshot.application)}</tbody>
+                {processGroups(snapshot.processes, projects, text, metric).map(
+                  ({ key, title, rows }) => (
+                    <tbody key={key}>
+                      <tr className="yomni-resource-group">
+                        <th scope="rowgroup" colSpan={4}>
+                          {title}
+                        </th>
+                      </tr>
+                      {rows.map(renderRow)}
+                    </tbody>
+                  ),
+                )}
+              </table>
+            </div>
+          )}
+          <footer>
+            <div className="yomni-resource-storage">
+              {measuring ? (
+                <span role="status">{text("Measuring storage…")}</span>
+              ) : (
+                disk && (
+                  <span role="status">
+                    {"bytes" in disk
+                      ? `${text("Workspace storage")} ${formatBytes(disk.bytes, i18n.language)}`
+                      : text("Storage measurement unavailable")}
+                  </span>
+                )
+              )}
+              {projectId && !measuring && (
+                <Button
+                  size="small"
+                  variant="ghost"
+                  onClick={() => setMeasureProject(projectId)}
+                >
+                  {text(
+                    disk && "bytes" in disk
+                      ? "Refresh storage"
+                      : "Measure storage",
+                  )}
+                </Button>
+              )}
+            </div>
+            <Button
+              size="small"
+              variant="ghost"
+              onClick={() => {
+                changeOpen(false);
+                onOpenSettings("storage");
+              }}
+            >
+              {text("Storage settings")}
+            </Button>
+          </footer>
+        </section>
+      </PopoverMorph>
+      <Dialog
+        open={!!closing}
+        onOpenChange={(next) => {
+          if (!next) setClosing(undefined);
+        }}
+        title={text("Close this terminal?")}
+        size="compact"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setClosing(undefined)}>
+              {text("Cancel")}
+            </Button>
+            <Button
+              onClick={() => {
+                closing?.close();
+                setClosing(undefined);
+                setRefresh((value) => value + 1);
+              }}
+            >
+              {text("Close terminal")}
+            </Button>
+          </>
+        }
+      >
+        <p>{text("Closing this terminal stops processes running in it.")}</p>
+      </Dialog>
+    </>
+  );
+}

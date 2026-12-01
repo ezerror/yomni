@@ -595,6 +595,27 @@
           "commands": []
         },
         {
+          "id": "yomni.plugin-manager.tasks-status",
+          "target": {
+            "slot": "yomni.app-shell.status-bar.end",
+            "version": 1
+          },
+          "content": {
+            "title": "Background tasks",
+            "locales": {
+              "zh-CN": { "title": "后台任务" }
+            },
+            "defaultPlacement": "hidden",
+            "order": 50,
+            "component": {
+              "module": "tasks-entry",
+              "export": "PublicTasksStatusBar"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
           "id": "yomni.plugin-manager.create",
           "target": {
             "slot": "yomni.composer.before-input",

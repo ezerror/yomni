@@ -35,6 +35,7 @@ import { HostToolGateway } from "./protocols/host-tool-gateway";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
+import type { ResourceProcessEntry } from "@yomni/contracts/resource-usage";
 
 interface Operation {
   readonly context: ServiceCallContext;
@@ -46,6 +47,7 @@ interface Operation {
 export class ModelCliOwner {
   private readonly active = new Map<string, Set<AbortController>>();
   private readonly calls = new Set<CliProcessScope>();
+  private readonly resourceRuns = new Map<CliProcessScope, ResourceProcessEntry>();
   private readonly logins = new Map<string, CliProcessScope>();
   private readonly operation = new AsyncLocalStorage<Operation>();
   private readonly store: ConnectionStore;
@@ -560,6 +562,18 @@ export class ModelCliOwner {
     const processScope = new CliProcessScope(signal);
     this.calls.add(processScope);
     let active = this.active.get(input.profileId);
+    const workspacePath = input.request.workspacePath;
+    this.resourceRuns.set(processScope, {
+      id: randomUUID(),
+      kind: "agent",
+      owner: this.host.pluginId,
+      ...(context.projectId && context.projectId !== "independent"
+        ? { projectId: context.projectId }
+        : {}),
+      sessionId: input.request.sessionId,
+      ...(workspacePath ? { workspacePath } : {}),
+      ...(isRemotePath(workspacePath) ? { remote: true } : {}),
+    });
     if (!active) this.active.set(input.profileId, (active = new Set()));
     active.add(controller);
     const scope = {
@@ -628,6 +642,7 @@ export class ModelCliOwner {
       }
     } finally {
       controller.abort();
+      this.resourceRuns.delete(processScope);
       gateway?.close();
       try {
         await iterator?.return?.();
@@ -638,6 +653,14 @@ export class ModelCliOwner {
         if (!active.size) this.active.delete(input.profileId);
       }
     }
+  }
+  resourceProcesses(): readonly ResourceProcessEntry[] {
+    return [...this.resourceRuns].flatMap(([scope, entry]) => {
+      if (scope.signal.aborted) return [];
+      if (entry.remote) return [entry];
+      const pids = scope.localPids();
+      return pids.length ? [{ ...entry, pids }] : [];
+    });
   }
   async close(): Promise<void> {
     clearInterval(this.discoveryTimer);

@@ -15,6 +15,7 @@ function fixture() {
   let revoked = false;
   const stop = vi.fn();
   const port: PluginTerminalPort = {
+    processId: "process-a",
     snapshot: () => {
       if (revoked) throw new Error("revoked");
       return {
@@ -109,6 +110,7 @@ it("admits a host-rendered terminal only with a panel and process grant", () => 
     },
   );
   expect(port.snapshot().id).toBe("pty-a");
+  expect(port.processId).toBe("process-a");
   controller.abort();
   expect(() => port.snapshot()).toThrow();
   for (const invalid of [
@@ -130,8 +132,13 @@ it("reserves a replacement before render and releases its PTY only after the las
   const pool = new HostPanelTerminals();
   const first = pool.reserve("same-resource");
   const stream = first.bind(f.port);
+  expect(stream.resourceIds()).toEqual({
+    processId: "process-a",
+    terminalId: "pty-a",
+  });
   const replacement = pool.reserve("same-resource");
   stream.close();
+  expect(stream.resourceIds()).toBeUndefined();
   expect(f.port.close).not.toHaveBeenCalled();
   const next = replacement.bind(f.port);
   expect(next.attach(vi.fn()).id).toBe("pty-a");

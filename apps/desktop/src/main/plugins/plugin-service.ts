@@ -171,6 +171,9 @@ export class PluginService {
     return this.providerDelegations.revoke(id, projectId);
   }
   private processCommands?: ProcessCommandService;
+  processResourceInventory() {
+    return this.processCommands?.resourceInventory() ?? [];
+  }
   fileAccessList(owner: string, projectId: string) {
     return this.fileCommands?.list(owner, projectId) ?? [];
   }

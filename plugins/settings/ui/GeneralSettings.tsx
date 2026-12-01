@@ -1,13 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { localizeMetadata, resolveLocale } from "@yomni/contracts";
+import type { ReactNode } from "react";
+import { resolveLocale } from "@yomni/contracts";
 import {
-  WORK_POWER_MODES,
-  type WorkPowerMode,
+  WORK_POWER_POLICIES,
+  type WorkPowerPolicy,
 } from "@yomni/contracts/platform-window";
-import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
-import { createFrontendServiceHandle } from "@yomni/plugin-sdk/frontend-services";
-import { Select } from "@yomni/ui/primitives";
+import { Select, Switch } from "@yomni/ui/primitives";
 import {
   Form,
   FormItem,
@@ -20,52 +18,15 @@ import {
   useSettingsPresentation,
   type SettingsPresentation,
 } from "./settings-presentation";
+import { useWorkPower } from "./use-work-power";
 const languages = [
   { value: "en", label: "English" },
   { value: "zh-CN", label: "简体中文" },
 ];
 
-const workPowerCopy = {
-  heading: { title: "Agent work", locales: { zh: { title: "Agent 工作" } } },
-  label: {
-    title: "Prevent idle sleep while agents work",
-    locales: { zh: { title: "Agent 工作时防止系统休眠" } },
-  },
-  whenPluggedIn: {
-    title: "When plugged in",
-    locales: { zh: { title: "仅接通电源时" } },
-  },
-  always: { title: "Always", locales: { zh: { title: "始终" } } },
-  never: { title: "Off", locales: { zh: { title: "关闭" } } },
-  error: {
-    title: "Could not save the sleep setting. Try again.",
-    locales: { zh: { title: "无法保存休眠设置，请重试。" } },
-  },
-};
-
 function WorkPowerSettings() {
-  const { i18n } = useTranslation("core");
-  const platform = useApplicationPlatform();
-  const service = useMemo(
-    () => createFrontendServiceHandle(platform.services, "workPower"),
-    [platform.services],
-  );
-  const [mode, setMode] = useState<WorkPowerMode>();
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    void service
-      .call("get", {}, { signal: controller.signal })
-      .then((value) => {
-        if (!controller.signal.aborted) setMode(value as WorkPowerMode);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [service]);
-  if (!mode) return null;
-  const text = (key: keyof typeof workPowerCopy) =>
-    localizeMetadata(workPowerCopy[key], i18n.language).title;
+  const { state, configure, saving, failed, text } = useWorkPower();
+  if (!state) return null;
   return (
     <SettingsPanel title={text("heading")}>
       <Form>
@@ -73,25 +34,29 @@ function WorkPowerSettings() {
           <Select
             label={text("label")}
             width="compact"
-            value={mode}
+            value={state.policy}
             disabled={saving}
-            options={WORK_POWER_MODES.map((value) => ({
+            options={WORK_POWER_POLICIES.map((value) => ({
               value,
               label: text(value),
             }))}
-            onValueChange={(value) => {
-              setSaving(true);
-              setFailed(false);
-              void service
-                .call("set", value)
-                .then((next) => {
-                  setMode(next as WorkPowerMode);
-                })
-                .catch(() => setFailed(true))
-                .finally(() => setSaving(false));
-            }}
+            onValueChange={(policy) =>
+              void configure({ policy: policy as WorkPowerPolicy })
+            }
           />
         </FormItem>
+        {state.policy === "agent" && (
+          <FormItem variant="inline" label={text("acOnly")}>
+            <Switch
+              label={text("acOnly")}
+              checked={state.agentOnAcOnly}
+              disabled={saving}
+              onCheckedChange={(agentOnAcOnly) =>
+                void configure({ agentOnAcOnly })
+              }
+            />
+          </FormItem>
+        )}
         {failed && <p role="alert">{text("error")}</p>}
       </Form>
     </SettingsPanel>

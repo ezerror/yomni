@@ -253,6 +253,11 @@
       "import": "./dist/storage-usage.js",
       "require": "./dist/storage-usage.cjs"
     },
+    "./resource-usage": {
+      "types": "./dist/types/resource-usage.d.ts",
+      "import": "./dist/resource-usage.js",
+      "require": "./dist/resource-usage.cjs"
+    },
     "./workspace-bindings": {
       "types": "./dist/types/workspace-bindings.d.ts",
       "import": "./dist/workspace-bindings.js",

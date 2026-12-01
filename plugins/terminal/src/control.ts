@@ -331,6 +331,7 @@ export class TerminalControl {
   port(tabId: string, context: ToolContext): PluginTerminalPort {
     const item = this.owned(context, tabId);
     return {
+      processId: item.process.processId,
       close: () => {
         if (this.sessions.get(item.id) === item) this.kill(item);
       },

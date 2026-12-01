@@ -34,6 +34,10 @@ import {
   MODEL_CONNECTION_TASKS_CONTRACT,
 } from "@yomni/contracts/model-cli";
 import type { PluginContext, PluginModule } from "@yomni/contracts/plugin";
+import {
+  RESOURCE_PROCESS_INVENTORY_CONTRACT,
+  RESOURCE_PROCESS_INVENTORY_READ,
+} from "@yomni/contracts/resource-usage";
 import type {
   ChatMessage,
   ModelRequest,
@@ -263,6 +267,7 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
       permissions: [
         "yomni.model-cli.read",
         "yomni.model-cli.write",
+        RESOURCE_PROCESS_INVENTORY_READ,
         "yomni.models.read",
         "yomni.models.write",
         "yomni.models.use",
@@ -272,6 +277,7 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
       declarations: {},
       consumes: {
         catalog: { ...MODEL_CLI_CATALOG_CONTRACT, autoBind: true },
+        resources: { ...RESOURCE_PROCESS_INVENTORY_CONTRACT, autoBind: true },
         operations: { ...MODEL_CLI_OPERATIONS_CONTRACT, autoBind: true },
         imageTasks: {
           ...MODEL_CONNECTION_TASKS_CONTRACT,
@@ -823,8 +829,20 @@ describe("native CLI owner", () => {
         (await f.logs("stall")).some((row) => row.method === "turn/start"),
       ).toBe(true),
     );
+    const resources = f.consumer.services!.resources!;
+    const livePid = (await f.logs("stall")).filter((row) => row.kind === "spawn").at(-1).pid;
+    await expect(resources.call("list", {})).resolves.toEqual([
+      expect.objectContaining({
+        kind: "agent",
+        pids: [livePid],
+        projectId: "project",
+        sessionId: call.request.sessionId,
+        workspacePath: f.root,
+      }),
+    ]);
     await f.client.save({ ...connection, enabled: false });
     await expect(reading).rejects.toThrow();
+    await expect(resources.call("list", {})).resolves.toEqual([]);
     expect((await f.models.list())[0]?.enabled).toBe(false);
     await f.client.save({ ...connection, enabled: true });
     await expect(

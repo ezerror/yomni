@@ -11,6 +11,8 @@ import {
   type PluginTerminalPort,
 } from "@yomni/contracts";
 import type { PluginRuntime } from "@yomni/plugin-host";
+import type { ResourceProcessEntry } from "@yomni/contracts/resource-usage";
+import { basename } from "node:path";
 import { realpath, stat } from "@yomni/plugin-sdk/workspace-fs";
 import {
   relative,
@@ -514,6 +516,7 @@ export class ProcessCommandService {
           exitCode: item.exit?.code ?? null,
         };
       },
+      processId: item.id,
       write: (data) => {
         writable();
         item.handle!.write(data);
@@ -551,6 +554,26 @@ export class ProcessCommandService {
       id: r.id,
       ...r.context,
     }));
+  }
+  resourceInventory(): readonly ResourceProcessEntry[] {
+    return [...this.resources.values()].flatMap((item) => {
+      if (item.lifetime.aborted || item.status === "exited" || !item.handle)
+        return [];
+      const remote = isRemotePath(item.cwd);
+      return [{
+        id: item.id,
+        kind: item.mode === "pty" ? "terminal" : "process",
+        owner: item.owner,
+        label: basename(item.executable),
+        ...(item.context.projectId && item.context.projectId !== "independent"
+          ? { projectId: item.context.projectId }
+          : {}),
+        ...(item.scope === "session" ? { sessionId: item.context.sessionId } : {}),
+        ...(item.context.workspacePath ? { workspacePath: item.context.workspacePath } : {}),
+        ...(remote ? { remote: true } : item.handle.pid ? { pid: item.handle.pid } : {}),
+        hostOwned: true,
+      }];
+    });
   }
   owners() {
     return [...new Set([...this.resources.values()].map((r) => r.owner))];

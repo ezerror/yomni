@@ -46,3 +46,24 @@ test("popover opening focuses its surface, then supports keyboard navigation and
     }
   }
 });
+
+test("the compact task entry opens above the status bar and uses the shared task actions", async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 400 });
+  await page.goto("/tests/fixtures/popover-focus.html");
+  const trigger = page.getByRole("button", { name: "Background tasks" });
+  await expect(trigger).toHaveText("1");
+  await expect(trigger).toHaveAccessibleDescription("1 in progress, 50%");
+  await trigger.press("Enter");
+  const surface = page.getByRole("dialog", { name: "Background tasks" });
+  await expect(surface).toHaveAttribute("data-side", "top");
+  await expect(surface).toBeFocused();
+  await expect(surface.getByRole("progressbar")).toHaveAttribute("value", "50");
+  await surface.getByRole("button", { name: "Cancel Example download" }).click();
+  await expect(trigger).toHaveAccessibleDescription("No tasks in progress");
+  await surface.getByRole("button", { name: "Completed records" }).click();
+  await expect(surface.getByText("Cancelled", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await page.getByRole("button", { name: "后台任务", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "后台任务" })).toContainText("暂无进行中的任务");
+});

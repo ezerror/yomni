@@ -16,6 +16,8 @@ import { Button, IconButton, Select } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
 import { cx, UiProvider, useUi } from "./provider.js";
 import { focusPopoverSurface } from "./popover-focus.js";
+import { StatusBarButton } from "./status-bar.js";
+import { tasksCopy, taskStatuses } from "./tasks-copy.js";
 
 export interface ProgressProps {
   completed: number;
@@ -52,11 +54,12 @@ function amount(value: number, unit?: string) {
   return `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ""}`;
 }
 export function Progress(props: ProgressProps) {
+  const { locale } = useUi();
   const value = taskProgress(props)!;
   return (
     <div className="yomni-progress">
       <progress
-        aria-label={props.message || "任务进度"}
+        aria-label={props.message || tasksCopy[locale].progress}
         {...(value.percent === undefined
           ? {}
           : { value: value.percent, max: 100 })}
@@ -96,14 +99,6 @@ export interface TaskCardData {
   progress?: ProgressProps;
   error?: { message: string };
 }
-const labels: Record<string, string> = {
-  queued: "等待执行",
-  running: "运行中",
-  cancelling: "正在停止",
-  succeeded: "已完成",
-  failed: "失败",
-  cancelled: "已取消",
-};
 const active = (task: TaskCardData) =>
   ["queued", "running", "cancelling"].includes(task.status);
 type TaskActions = {
@@ -122,6 +117,9 @@ export function TaskCard({
   onDismiss?: (() => void) | undefined;
   onResult?: (() => Promise<unknown>) | undefined;
 }) {
+  const { locale } = useUi();
+  const copy = tasksCopy[locale];
+  const labels = taskStatuses[locale];
   const [expanded, setExpanded] = useState(false),
     [result, setResult] = useState<string>(),
     [loading, setLoading] = useState(false);
@@ -129,14 +127,14 @@ export function TaskCard({
     if (!onResult) return;
     setLoading(true);
     try {
-      const text = JSON.stringify(await onResult(), null, 2) ?? "暂无结果";
+      const text = JSON.stringify(await onResult(), null, 2) ?? copy.noResult;
       setResult(
         text.length > 20000
-          ? text.slice(0, 20000) + "\n结果较长，仅显示前20,000字符"
+          ? text.slice(0, 20000) + "\n" + copy.longResult
           : text,
       );
     } catch {
-      setResult("无法取得任务结果，请重试");
+      setResult(copy.resultError);
     } finally {
       setLoading(false);
     }
@@ -173,18 +171,18 @@ export function TaskCard({
             {task.title}
           </button>
           <div className="yomni-task-meta">
-            <span>{task.sourceLabel || "后台任务"}</span>
-            <span>{labels[task.status] || "处理中"}</span>
+            <span>{task.sourceLabel || copy.title}</span>
+            <span>{labels[task.status] || copy.inProgress}</span>
           </div>
         </div>
         {active(task) ? (
           <Tooltip
-            content={task.status === "cancelling" ? "正在停止" : "取消任务"}
+            content={task.status === "cancelling" ? labels.cancelling : copy.cancel}
           >
             <IconButton
               size="icon"
               variant="ghost"
-              aria-label={`取消${task.title}`}
+              aria-label={copy.cancelNamed(task.title)}
               disabled={
                 task.status === "cancelling" ||
                 task.cancellable === false ||
@@ -196,11 +194,11 @@ export function TaskCard({
             </IconButton>
           </Tooltip>
         ) : onDismiss ? (
-          <Tooltip content="移除记录">
+          <Tooltip content={copy.remove}>
             <IconButton
               size="icon"
               variant="ghost"
-              aria-label={`移除${task.title}`}
+              aria-label={copy.removeNamed(task.title)}
               onClick={onDismiss}
             >
               <X size={14} />
@@ -211,7 +209,7 @@ export function TaskCard({
       {task.progress && active(task) && <Progress {...task.progress} />}
       {task.status === "failed" && (
         <p className="yomni-task-error" role="alert">
-          任务未完成，请前往来源页面检查后重试。
+          {copy.taskFailed}
         </p>
       )}
       {expanded && (
@@ -226,13 +224,13 @@ export function TaskCard({
           )}
           {task.startedAt && (
             <p>
-              {new Date(task.startedAt).toLocaleTimeString([], {
+              {new Date(task.startedAt).toLocaleTimeString(locale, {
                 hour: "2-digit",
                 minute: "2-digit",
               })}
               {task.endedAt
-                ? ` · 用时 ${Math.max(0, Math.round((task.endedAt - task.startedAt) / 1000))} 秒`
-                : " 开始"}
+                ? copy.elapsed(Math.max(0, Math.round((task.endedAt - task.startedAt) / 1000)))
+                : copy.started}
             </p>
           )}
           {task.resultAvailable && onResult && (
@@ -242,7 +240,7 @@ export function TaskCard({
               loading={loading}
               onClick={() => void load()}
             >
-              查看结果
+              {copy.showResult}
             </Button>
           )}
           {result !== undefined && (
@@ -259,6 +257,7 @@ export function TaskList({
   onDismiss,
   onResult,
 }: { tasks: readonly TaskCardData[] } & TaskActions) {
+  const copy = tasksCopy[useUi().locale];
   const [page, setPage] = useState(0);
   const count = Math.max(1, Math.ceil(tasks.length / 20)),
     selected = Math.min(page, count - 1);
@@ -274,14 +273,14 @@ export function TaskList({
         />
       ))}
       {count > 1 && (
-        <nav aria-label="任务分页">
+        <nav aria-label={copy.pagination}>
           <Button
             size="small"
             variant="quiet"
             disabled={!selected}
             onClick={() => setPage(selected - 1)}
           >
-            上一页
+            {copy.previousPage}
           </Button>
           <span>
             {selected + 1}/{count}
@@ -292,7 +291,7 @@ export function TaskList({
             disabled={selected + 1 >= count}
             onClick={() => setPage(selected + 1)}
           >
-            下一页
+            {copy.nextPage}
           </Button>
         </nav>
       )}
@@ -308,13 +307,18 @@ function TaskCenterContent({
   onOpenChange,
   className,
   error,
+  placement = "sidebar",
 }: {
   tasks: readonly TaskCardData[];
   onOpenChange?: (open: boolean) => void;
   className?: string;
   error?: string;
+  placement?: "sidebar" | "status-bar";
 } & TaskActions) {
-  const { portal } = useUi();
+  const { portal, locale } = useUi();
+  const copy = tasksCopy[locale];
+  const labels = taskStatuses[locale];
+  const inStatusBar = placement === "status-bar";
   const [open, setOpen] = useState(false),
     [filters, setFilters] = useState(false),
     [history, setHistory] = useState(false),
@@ -325,6 +329,12 @@ function TaskCenterContent({
   const running = tasks.filter(active),
     single =
       running.length === 1 ? taskProgress(running[0]?.progress) : undefined;
+  const summary = running.length ? copy.running(running.length) : copy.noActive;
+  const description =
+    single?.percent === undefined
+      ? summary
+      : copy.activeProgress(summary, Math.floor(single.percent));
+  const count = running.length > 9 ? "9+" : running.length;
   const filtered = tasks.filter(
     (t) =>
       (project === "all" || t.binding.projectId === project) &&
@@ -363,77 +373,82 @@ function TaskCenterContent({
                   ? t.projectLabel
                   : t.sessionLabel) ||
               (key === "owner"
-                ? "其他来源"
+                ? copy.otherSource
                 : key === "project"
-                  ? "其他项目"
-                  : "其他会话"),
+                  ? copy.otherProject
+                  : copy.otherSession),
           },
         ]),
     ).values(),
   ];
   return (
     <Popover.Root open={open} onOpenChange={show}>
-      <Tooltip
-        content={`后台任务${running.length ? ` · ${running.length} 项进行中` : ""}`}
-        side="right"
-      >
+      {inStatusBar ? (
         <Popover.Trigger asChild>
-          <button
-            type="button"
-            className={cx("yomni-task-center-trigger", className)}
-            aria-label="后台任务"
-            aria-description={
-              running.length
-                ? `${running.length} 项进行中${single?.percent === undefined ? "" : `，${Math.floor(single.percent)}%`}`
-                : "暂无进行中的任务"
-            }
+          <StatusBarButton
+            label={copy.title}
+            className={className}
+            aria-description={description}
           >
-            <ListTodo size={18} />
-            {single?.percent !== undefined ? (
-              <svg
-                className="yomni-task-center-ring"
-                viewBox="0 0 36 36"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="18"
-                  cy="18"
-                  r="16"
-                  pathLength="100"
-                  strokeDasharray={`${single.percent} 100`}
-                />
-              </svg>
-            ) : null}
-            {running.length > 0 && (
-              <span className="yomni-task-count">
-                {running.length > 9 ? "9+" : running.length}
-              </span>
-            )}
-          </button>
+            <ListTodo size={13} aria-hidden="true" />
+            {running.length > 0 && <span aria-hidden="true">{count}</span>}
+          </StatusBarButton>
         </Popover.Trigger>
-      </Tooltip>
+      ) : (
+        <Tooltip
+          content={running.length ? `${copy.title} · ${summary}` : copy.title}
+          side="right"
+        >
+          <Popover.Trigger asChild>
+            <button
+              type="button"
+              className={cx("yomni-task-center-trigger", className)}
+              aria-label={copy.title}
+              aria-description={description}
+            >
+              <ListTodo size={18} aria-hidden="true" />
+              {single?.percent !== undefined && (
+                <svg
+                  className="yomni-task-center-ring"
+                  viewBox="0 0 36 36"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="16"
+                    pathLength="100"
+                    strokeDasharray={`${single.percent} 100`}
+                  />
+                </svg>
+              )}
+              {running.length > 0 && (
+                <span className="yomni-task-count" aria-hidden="true">
+                  {count}
+                </span>
+              )}
+            </button>
+          </Popover.Trigger>
+        </Tooltip>
+      )}
       <Popover.Portal container={portal}>
         <Popover.Content
           onOpenAutoFocus={focusPopoverSurface}
           className="yomni-task-center"
-          side="right"
+          side={inStatusBar ? "top" : "right"}
           align="end"
-          sideOffset={10}
+          sideOffset={inStatusBar ? 6 : 10}
           collisionPadding={12}
-          aria-label="后台任务"
+          aria-label={copy.title}
         >
           <header className="yomni-task-center-head">
-            <strong>后台任务</strong>
-            <span>
-              {running.length
-                ? `${running.length} 项进行中`
-                : "暂无进行中的任务"}
-            </span>
-            <Tooltip content="筛选任务">
+            <strong>{copy.title}</strong>
+            <span>{summary}</span>
+            <Tooltip content={copy.filter}>
               <IconButton
                 variant="ghost"
                 size="icon"
-                aria-label="筛选任务"
+                aria-label={copy.filter}
                 aria-expanded={filters}
                 onClick={() => setFilters(!filters)}
               >
@@ -441,7 +456,12 @@ function TaskCenterContent({
               </IconButton>
             </Tooltip>
             <Popover.Close asChild>
-              <IconButton variant="ghost" size="icon" aria-label="关闭任务列表">
+              <IconButton
+                variant="ghost"
+                size="icon"
+                aria-label={copy.close}
+                title={copy.close}
+              >
                 <X size={15} />
               </IconButton>
             </Popover.Close>
@@ -449,44 +469,44 @@ function TaskCenterContent({
           {filters && (
             <div className="yomni-task-filters">
               <Select
-                label="项目"
+                label={copy.project}
                 value={project}
                 onValueChange={(v) => {
                   setProject(v);
                   setSession("all");
                 }}
                 options={[
-                  { value: "all", label: "全部项目" },
+                  { value: "all", label: copy.allProjects },
                   ...options("project"),
                 ]}
               />
               <Select
-                label="会话"
+                label={copy.session}
                 value={session}
                 onValueChange={setSession}
                 options={[
-                  { value: "all", label: "全部会话" },
+                  { value: "all", label: copy.allSessions },
                   ...options("session"),
                 ]}
               />
               <Select
-                label="来源"
+                label={copy.source}
                 value={owner}
                 onValueChange={setOwner}
                 options={[
-                  { value: "all", label: "全部来源" },
+                  { value: "all", label: copy.allSources },
                   ...options("owner"),
                 ]}
               />
               <Select
-                label="状态"
+                label={copy.status}
                 value={status}
                 onValueChange={(v) => {
                   setStatus(v);
                   setHistory(true);
                 }}
                 options={[
-                  { value: "all", label: "全部状态" },
+                  { value: "all", label: copy.allStatuses },
                   ...Object.entries(labels).map(([value, label]) => ({
                     value,
                     label,
@@ -502,7 +522,7 @@ function TaskCenterContent({
               <div className="yomni-task-empty">
                 <CircleCheck size={22} />
                 <span>
-                  {tasks.length ? "暂无符合条件的进行中任务" : "暂无后台任务"}
+                  {tasks.length ? copy.noMatches : copy.empty}
                 </span>
               </div>
             )}
@@ -519,7 +539,7 @@ function TaskCenterContent({
                   ) : (
                     <ChevronRight size={13} />
                   )}
-                  已完成记录<span>{finished.length}</span>
+                  {copy.history}<span>{finished.length}</span>
                 </button>
                 {history && <TaskList tasks={finished} {...actions} />}
               </>

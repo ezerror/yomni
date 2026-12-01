@@ -1,0 +1,16 @@
+.yomni-work-power-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.4;
+}
+
+[data-status-active="true"] > .yomni-work-power-dot {
+  opacity: 1;
+}
+
+.yomni-work-power-menu [role="alert"] {
+  white-space: normal;
+  margin: 4px 8px;
+}

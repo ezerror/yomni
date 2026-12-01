@@ -11,6 +11,10 @@ import {
   HostPanelTerminal,
   HostPanelTerminals,
 } from "../plugin-surfaces/host-panel-terminal";
+import {
+  terminalResourceBinding,
+  type TerminalResourceBinding,
+} from "../terminal/resource-binding";
 import { ToolSlotService } from "../plugin-surfaces/tool-slot-service";
 import {
   slotRequestSchema,
@@ -97,7 +101,7 @@ export function registerPluginUiIpc(
     import("../plugin-surfaces/surface-service").SurfaceService,
     "requestHostConversation" | "listHostModels" | "pickHostWorkspaceDirectory"
   >,
-): (input: unknown) => Promise<import("@yomni/contracts").PluginUiView> {
+) {
   ipcMain.handle("plugins:host-renderer", async (event, input: unknown) => {
     if (
       !BrowserWindow.fromWebContents(event.sender) ||
@@ -1102,5 +1106,24 @@ export function registerPluginUiIpc(
       if (!window.isDestroyed())
         window.webContents.send("plugins:ui-changed", event);
   });
-  return requestUi;
+  return Object.assign(requestUi, {
+    resourcePanels(): ReadonlyMap<string, TerminalResourceBinding> {
+      const bindings = new Map<string, TerminalResourceBinding>();
+      for (const panel of hostPanels.values()) {
+        if (panel.ownerSignal.aborted || panel.lifetime.signal.aborted) continue;
+        const resource = panel.terminal?.resourceIds();
+        if (!resource) continue;
+        bindings.set(
+          resource.processId,
+          terminalResourceBinding(
+            panel.request,
+            panel.owner,
+            resource.terminalId,
+            panel.projectId,
+          ),
+        );
+      }
+      return bindings;
+    },
+  });
 }

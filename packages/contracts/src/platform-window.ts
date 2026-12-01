@@ -1,7 +1,9 @@
 import type { FrontendServiceTransport } from "./frontend-services";
 
-export const PLATFORM_WINDOW_CONTENT_KIND = "yomni.platform-electron.window.view";
-export const PLATFORM_MAIN_WINDOW_SLOT = "yomni.platform-electron.window.content";
+export const PLATFORM_WINDOW_CONTENT_KIND =
+  "yomni.platform-electron.window.view";
+export const PLATFORM_MAIN_WINDOW_SLOT =
+  "yomni.platform-electron.window.content";
 
 export const PLATFORM_WINDOW_DELIVERY_CONTRACT = {
   contract: "yomni.platform.window-delivery",
@@ -13,10 +15,24 @@ export const PLATFORM_WORK_POWER_CONTRACT = {
   apiVersion: 1,
 } as const;
 
+/** Legacy work-only modes accepted by get/set on the version 1 service. */
 export const WORK_POWER_MODES = ["whenPluggedIn", "always", "never"] as const;
 export type WorkPowerMode = (typeof WORK_POWER_MODES)[number];
 export interface WorkPowerStatus {
   readonly mode: WorkPowerMode;
+  readonly active: boolean;
+}
+
+export const WORK_POWER_POLICIES = ["on", "agent", "off"] as const;
+export type WorkPowerPolicy = (typeof WORK_POWER_POLICIES)[number];
+
+export interface WorkPowerPreferences {
+  readonly policy: WorkPowerPolicy;
+  readonly agentOnAcOnly: boolean;
+}
+
+/** Version 1 state/configure/stateChanged distinguish the policy from its live blocker. */
+export interface WorkPowerState extends WorkPowerPreferences {
   readonly active: boolean;
 }
 

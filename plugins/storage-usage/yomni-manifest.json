@@ -3,6 +3,8 @@
   "category": "system",
   "permissions": [
     "yomni.storage-usage.read",
+    "yomni.app-projects.read",
+    "yomni.platform.resource-usage.read",
     "yomni.native-storage.read",
     "yomni.native-storage.manage"
   ],
@@ -26,6 +28,22 @@
     }
   },
   "consumes": {
+    "resourceUsage": {
+      "contract": "yomni.platform.resource-usage",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "projects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "nativeStorage": {
       "contract": "yomni.platform.storage-usage",
       "apiVersion": 1,
@@ -76,6 +94,24 @@
         }
       ],
       "access": [
+        {
+          "id": "yomni.storage-usage.query.workspace-usage",
+          "title": "Measure workspace storage",
+          "description": "Count bytes in a registered local workspace",
+          "effect": "read",
+          "scope": "global",
+          "locales": {
+            "zh": {
+              "title": "统计工作区存储",
+              "description": "统计已登记的本地工作区占用空间"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.storage-usage.query",
+            "operation": "workspaceUsage"
+          }
+        },
         {
           "id": "yomni.storage-usage.read",
           "title": "Read storage usage",
@@ -295,6 +331,28 @@
     },
     "consumes": {
       "slots": [
+        {
+          "id": "yomni.storage-usage.resource-manager",
+          "target": {
+            "slot": "yomni.app-shell.status-bar.end",
+            "version": 1
+          },
+          "content": {
+            "title": "Resource Manager",
+            "order": 60,
+            "locales": {
+              "zh-CN": {
+                "title": "资源管理器"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "ResourceManagerStatus"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
         {
           "id": "yomni.storage-usage.settings",
           "target": {

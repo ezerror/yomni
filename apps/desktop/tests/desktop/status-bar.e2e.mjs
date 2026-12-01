@@ -35,16 +35,20 @@ delete env.YOMNI_CONFIG;
 const screenshots = [];
 const errors = [];
 let app, page;
-try {
-  app = await electron.launch({
+async function launch() {
+  const next = await electron.launch({
     args: [join(host, "tests/desktop/bootstrap.mjs")],
     cwd: host,
     env,
     timeout: 60_000,
   });
-  app.process().stderr.on("data", (data) => {
+  next.process().stderr.on("data", (data) => {
     void appendFile(join(artifacts, "stderr.log"), data);
   });
+  return next;
+}
+try {
+  app = await launch();
   page = await workbenchPage(app);
   page.setDefaultTimeout(20_000);
   page.on("pageerror", (error) => errors.push(error.message));
@@ -68,6 +72,7 @@ try {
   ).toBeDisabled();
   const project = join(artifacts, "project");
   await mkdir(project);
+  await writeFile(join(project, "sample.txt"), "1234567890");
   await workspaceCall("projectOperations", "importDirectory", {
     path: project,
     displayName: "Status bar project",
@@ -214,17 +219,98 @@ try {
   await expect(page.locator(".panel-region-bottom .xterm-screen")).toBeVisible({
     timeout: 20_000,
   });
-  await bar.getByRole("button", { name: /Prevent sleep.*Idle/ }).click();
-  await page
-    .getByRole("combobox", { name: "Prevent idle sleep while agents work" })
-    .click();
-  await page.getByRole("option", { name: "Off", exact: true }).click();
+  const wakeButton = (mode, activity) =>
+    bar.getByRole("button", {
+      name: `Keep computer awake · ${mode} · ${activity}`,
+      exact: true,
+    });
+  const wakeMenu = page.getByRole("menu", { name: /^Keep computer awake/ });
+  await wakeButton("Agent", "Inactive").press("Enter");
+  await expect(
+    wakeMenu.getByRole("menuitem", { name: "On", exact: true }),
+  ).toBeFocused();
+  await capture("dark-narrow-power-menu");
+  await page.keyboard.press("Enter");
+  const awake = wakeButton("On", "Active");
+  await expect(awake).toHaveAttribute("data-status-active", "true");
+  await expect(awake.locator(".yomni-work-power-dot")).toBeVisible();
+
+  await awake.click();
+  await wakeMenu.getByRole("menuitem", { name: "Agent", exact: true }).click();
+  await expect(wakeButton("Agent", "Inactive")).toBeVisible();
+  await wakeButton("Agent", "Inactive").click();
+  await wakeMenu.getByRole("menuitem", { name: "Off", exact: true }).click();
+  await expect(wakeButton("Off", "Inactive")).toBeVisible();
+
+  const resourceButton = bar.getByRole("button", { name: "Resource Manager", exact: true });
+  await resourceButton.press("Enter");
+  const resourceManager = page.getByRole("dialog", { name: "Resource Manager" });
+  const resourceTable = resourceManager.getByRole("table");
+  await expect(resourceTable).toBeVisible({ timeout: 20_000 });
+  const application = resourceTable.getByRole("row").filter({ hasText: "Application" });
+  await expect(application.getByRole("cell").nth(1)).toHaveText(/\d+\s*(?:MB|GB)/);
+  await expect(application.getByRole("cell").first()).toHaveText(/\d+(?:[.,]\d+)?%/, { timeout: 25_000 });
+  await expect(resourceTable.getByRole("rowgroup").filter({ hasText: "Status bar project" })).toBeVisible();
+  await resourceTable.getByRole("button", { name: "CPU", exact: true }).click();
+  await expect(resourceTable.getByRole("columnheader", { name: "CPU" })).toHaveAttribute("aria-sort", "descending");
+  await resourceManager.getByRole("button", { name: "Measure storage" }).click();
+  await expect(resourceManager.getByText("Workspace storage 10 B")).toBeVisible({ timeout: 20_000 });
+  await capture("dark-narrow-resource-manager");
+  await resourceManager.getByRole("button", { name: "Open terminal", exact: true }).click();
+  await expect(resourceManager).toHaveCount(0);
+  await resourceButton.click();
+  await resourceManager.getByRole("button", { name: "Close terminal", exact: true }).click();
+  const closeTerminal = page.getByRole("dialog", { name: "Close this terminal?" });
+  await expect(closeTerminal).toBeVisible();
+  await closeTerminal.getByRole("button", { name: "Close terminal", exact: true }).click();
+  await expect(page.locator(".panel-region-bottom .xterm-screen")).toHaveCount(0);
+  await resourceButton.click();
+  await expect(resourceTable.getByRole("rowheader", { name: "powershell.exe" })).toHaveCount(0, { timeout: 10_000 });
   await page.keyboard.press("Escape");
-  await expect(bar.getByRole("button", { name: /Prevent sleep.*Off/ })).toBeVisible();
+  await expect(resourceManager).toHaveCount(0);
+
+  const tasksEntry = bar.getByRole("button", { name: "Background tasks", exact: true });
+  await expect(tasksEntry).toHaveCount(0);
+  await bar.locator(".yomni-status-bar-items").last()
+    .getByRole("button", { name: "More status items" }).click();
+  await page.getByRole("button", { name: "Edit status bar" }).click();
+  const taskPlacement = page.locator(".yomni-overflow-action-edit-row").filter({
+    hasText: "Background tasks",
+  });
+  await expect(taskPlacement.getByRole("button", { name: "Hide" })).toHaveAttribute("aria-pressed", "true");
+  await taskPlacement.getByRole("button", { name: "Pin" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(tasksEntry).toBeVisible();
+  await tasksEntry.press("Enter");
+  const taskCenter = page.getByRole("dialog", { name: "Background tasks", exact: true });
+  await expect(taskCenter).toBeVisible();
+  await expect(taskCenter).toBeFocused();
+  await capture("dark-narrow-background-tasks");
+  await taskCenter.press("Escape");
+  await expect(taskCenter).toHaveCount(0);
+  await page.reload();
+  await expect(tasksEntry).toBeVisible({ timeout: 30_000 });
+  await workspaceCall("appearance", "setMode", { mode: "light" });
+  await resourceButton.click();
+  await expect(resourceTable).toBeVisible();
+  await capture("light-resource-manager");
+  await page.keyboard.press("Escape");
+  await expect(resourceManager).toHaveCount(0);
+
   await remote.click();
   await expect(
     page.getByRole("heading", { name: "Remote connections", exact: true }),
   ).toBeVisible();
+
+  await app.close();
+  app = await launch();
+  page = await workbenchPage(app);
+  page.on("pageerror", (error) => errors.push(error.message));
+  const restartedBar = page.getByRole("contentinfo", { name: "Status bar" });
+  await expect(restartedBar.getByRole("button", { name: "Background tasks", exact: true }))
+    .toBeVisible({ timeout: 30_000 });
+  await expect(restartedBar.getByRole("button", { name: "Keep computer awake · Off · Inactive", exact: true }))
+    .toBeVisible();
   expect(errors).toEqual([]);
   await writeFile(
     join(artifacts, "report.json"),
