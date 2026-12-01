@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import {
@@ -24,17 +24,22 @@ async function withFixture(run) {
 
 it("derives and verifies a product subset from the same lock without source or downloads", () =>
   withFixture(async (f) => {
+    await writeFile(join(f.packages, "unselected.yomni.tgz"), "old archive");
+    const staged = join(f.root, "staged");
     const selected = await stageBundledPlugins(
       f.packages,
       f.config,
-      join(f.root, "staged"),
+      staged,
       "0.1.0",
       join(f.root, "stage-cache"),
     );
     expect(selected).toEqual(f.lock);
     expect(
-      JSON.parse(await readFile(join(f.root, "staged/lock.json"), "utf8")),
+      JSON.parse(await readFile(join(staged, "lock.json"), "utf8")),
     ).toEqual(f.lock);
+    expect((await readdir(staged)).sort()).toEqual(
+      ["lock.json", ...selected.plugins.map((plugin) => plugin.directory)].sort(),
+    );
     const actual = await verifyBundledProduct(f.product, selected);
     expect(actual.bundledPlugins).toEqual([
       { id: "yomni.fixture", version: "0.1.0" },

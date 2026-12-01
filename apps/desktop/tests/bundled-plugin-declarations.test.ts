@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { PluginManifest } from "@yomni/contracts/plugin";
 import { parse } from "yaml";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
   readBundledPluginLock,
@@ -44,9 +44,6 @@ it("ships declared locked plugins, complete first-run selections and no excluded
   expect(lock.plugins.every((plugin) => plugin.id.startsWith("yomni."))).toBe(
     true,
   );
-  expect((await readdir(packageRoot)).sort()).toEqual(
-    ["lock.json", ...lock.plugins.map((plugin) => plugin.package)].sort(),
-  );
   for (const id of excluded) {
     expect(
       lock.plugins.some((plugin) => plugin.id === id),
@@ -73,8 +70,8 @@ it("ships declared locked plugins, complete first-run selections and no excluded
   const host = JSON.parse(await readFile("package.json", "utf8")) as {
     version: string;
   };
-  // Read-only package inspection uses the lock's target ABI, never evaluates an
-  // entry point, and shares the normal verified installation cache.
+  // The source directory is a local archive cache. Inspect the archives in the
+  // lock using its target ABI without evaluating any plugin entry points.
   const unpacked = await unpackBundledPlugins(
     packageRoot,
     resolve("artifacts/bundled-plugins"),
