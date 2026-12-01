@@ -130,7 +130,6 @@ it("reads model options from the selected SSH workspace and leaves local options
     async inspect(connection, cwd) {
       inspected.push({ executable: connection.executable, ...(cwd ? { workspace: cwd } : {}) });
       return {
-        status: "connected",
         connected: true,
         models: [{
           id: "sonnet",
@@ -153,7 +152,6 @@ it("reads model options from the selected SSH workspace and leaves local options
       enabled: true,
     });
     await store.saveMetadata(cli.id, {
-      status: "connected",
       connected: true,
       models: [{ id: requested, name: requested, reasoningEfforts: [], reasoningOptions: [] }],
       account: { state: "connected", label: "local", managed: false },
