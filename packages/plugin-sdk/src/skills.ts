@@ -85,8 +85,11 @@ export class SkillsClient implements SkillsOperations {
     this.call("management", "removeRoot", { id });
   resolve: SkillsOperations["resolve"] = (input) =>
     this.call("management", "resolve", input);
-  preview: SkillsOperations["preview"] = (id) =>
-    this.call("management", "preview", { id });
+  preview: SkillsOperations["preview"] = (id, includeContents) =>
+    this.call("management", "preview", {
+      id,
+      ...(includeContents ? { includeContents } : {}),
+    });
   install: SkillsOperations["install"] = (id, target = {}) =>
     this.call("management", "install", { id, ...target });
   forget: SkillsOperations["forget"] = (id) =>

@@ -38,6 +38,11 @@ export const missing = (error: unknown) =>
 const digest = (text: string) =>
   createHash("sha256").update(text).digest("hex");
 const SKILL_DOCUMENT_LIMIT = 64 * 1024;
+export function decodeSkillDocument(data: Uint8Array): string {
+  if (data.length > SKILL_DOCUMENT_LIMIT)
+    throw new Error("Skill document exceeds 64 KB");
+  return new TextDecoder("utf-8", { fatal: true }).decode(data);
+}
 export function invocation(value: string): string {
   const id = value.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
   if (
@@ -53,11 +58,7 @@ export async function readDocument(file: string): Promise<string> {
   try {
     const data = Buffer.alloc(SKILL_DOCUMENT_LIMIT + 1);
     const { bytesRead } = await handle.read(data, 0, data.length, 0);
-    if (bytesRead > SKILL_DOCUMENT_LIMIT)
-      throw new Error("Skill document exceeds 64 KB");
-    return new TextDecoder("utf-8", { fatal: true }).decode(
-      data.subarray(0, bytesRead),
-    );
+    return decodeSkillDocument(data.subarray(0, bytesRead));
   } finally {
     await handle.close();
   }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
+  SkillInstallPlanPreview,
   SkillMarketEntry,
   SkillMarketSnapshot,
   SkillMarketSource,
@@ -14,7 +15,7 @@ import {
   CatalogIcon,
 } from "@yomni/ui/collection";
 import { CardGrid } from "@yomni/ui/card";
-import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { Dialog, DialogNotice, DialogSection } from "@yomni/ui/dialog";
 import { ExtensionDetailHeader } from "@yomni/ui/extension-presentation";
 import { SettingsPage } from "@yomni/ui/settings";
 import { Tooltip } from "@yomni/ui/tooltip";
@@ -32,6 +33,15 @@ import { SkillMarketStats } from "./SkillMarketStats";
 import { skillOperationMessage, useSkillLibrary } from "./useSkillLibrary";
 
 const sourcePreference = "yomni.plugin-manager.skill-market-source";
+type ReviewedSkill = SkillInstallPlanPreview & {
+  contents: NonNullable<SkillInstallPlanPreview["contents"]>;
+};
+type SkillReview = { entry: SkillMarketEntry } & (
+  | { status: "loading" }
+  | { status: "ready" | "installing"; plan: ReviewedSkill }
+  | { status: "failed"; error: unknown }
+);
+
 function savedMarketSource(): SkillMarketSource {
   try {
     return localStorage.getItem(sourcePreference) === "skillhub"
@@ -67,7 +77,9 @@ export function SkillMarketPage({
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<SkillMarketEntry>();
   const [installed, setInstalled] = useState<{ id: string; name: string }>();
-  const [installing, setInstalling] = useState<string>();
+  const [review, setReview] = useState<SkillReview>();
+  const reviewRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => reviewRequest.current?.abort(), []);
   useEffect(() => {
     try {
       localStorage.setItem(sourcePreference, marketSource);
@@ -145,42 +157,76 @@ export function SkillMarketPage({
   };
   const existing = (entry: SkillMarketEntry) =>
     library.skills.find((item) => item.installSource === entry.source);
-  const install = (entry: SkillMarketEntry) =>
+  const prepareReview = async (entry: SkillMarketEntry) => {
+    reviewRequest.current?.abort();
+    const controller = new AbortController();
+    reviewRequest.current = controller;
+    setReview({ entry, status: "loading" });
+    try {
+      const scoped = client.withScope({ signal: controller.signal });
+      const resolved = await scoped.resolve({ source: entry.source });
+      if (resolved.plans?.length !== 1)
+        throw new Error("Choose one unambiguous skill from the source");
+      const plan = resolved.plans[0]!;
+      const preview = await scoped.preview(plan.id, true);
+      if (
+        preview.id !== plan.id ||
+        preview.hash !== plan.hash ||
+        !preview.contents
+      )
+        throw new Error("The skill installation preview is unavailable");
+      if (!controller.signal.aborted)
+        setReview({
+          entry,
+          status: "ready",
+          plan: { ...preview, contents: preview.contents },
+        });
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setReview({ entry, status: "failed", error });
+    }
+  };
+  const closeReview = () => {
+    if (review?.status === "installing") return;
+    reviewRequest.current?.abort();
+    reviewRequest.current = null;
+    setReview(undefined);
+  };
+  const confirmInstall = () => {
+    if (review?.status !== "ready" || busy) return;
+    const { entry, plan } = review;
+    const controller = reviewRequest.current;
+    setReview({ entry, plan, status: "installing" });
     void perform(async () => {
-      setInstalling(entry.id);
       try {
-        const resolved = await client.resolve({ source: entry.source });
-        if (resolved.plans?.length !== 1)
-          throw new Error("Choose one unambiguous skill from the source");
-        const plan = resolved.plans[0]!;
         const result = await client.install(plan.id, {
           activation: "disabled",
           ...(entry.iconUrl ? { iconUrl: entry.iconUrl } : {}),
         });
+        if (controller?.signal.aborted) return;
+        reviewRequest.current = null;
+        setReview(undefined);
         setInstalled({ id: result.skillId, name: plan.name });
-      } finally {
-        setInstalling(undefined);
+      } catch (error) {
+        if (!controller?.signal.aborted)
+          setReview({ entry, status: "failed", error });
       }
     });
+  };
   const action = (entry: SkillMarketEntry, compact = false) => {
     const item = existing(entry);
     if (compact) {
-      const pending = installing === entry.id;
-      const label = pending
-        ? zh
-          ? "正在安装…"
-          : "Installing…"
-        : item
-          ? item.scopeEnabled
-            ? zh
-              ? "已安装"
-              : "Installed"
-            : zh
-              ? "启用"
-              : "Enable"
+      const label = item
+        ? item.scopeEnabled
+          ? zh
+            ? "已安装"
+            : "Installed"
           : zh
-            ? "安装"
-            : "Install";
+            ? "启用"
+            : "Enable"
+        : zh
+          ? "预览并安装"
+          : "Preview and install";
       return (
         <Tooltip content={label}>
           <Button
@@ -196,16 +242,10 @@ export function SkillMarketPage({
             onClick={() =>
               item
                 ? void perform(() => client.setEnabled([item.id], true))
-                : install(entry)
+                : void prepareReview(entry)
             }
           >
-            {pending ? (
-              <LoaderCircle size={14} className="skill-market-spinner" />
-            ) : item?.scopeEnabled ? (
-              <Check size={14} />
-            ) : (
-              <Plus size={14} />
-            )}
+            {item?.scopeEnabled ? <Check size={14} /> : <Plus size={14} />}
           </Button>
         </Tooltip>
       );
@@ -230,20 +270,10 @@ export function SkillMarketPage({
         size="small"
         variant="outline"
         disabled={busy || library.loading || library.error !== undefined}
-        onClick={() => install(entry)}
+        onClick={() => void prepareReview(entry)}
       >
-        {installing === entry.id ? (
-          zh ? (
-            "正在安装…"
-          ) : (
-            "Installing…"
-          )
-        ) : (
-          <>
-            <Download size={14} />
-            {zh ? "安装" : "Install"}
-          </>
-        )}
+        <Download size={14} />
+        {zh ? "预览并安装" : "Preview and install"}
       </Button>
     );
   };
@@ -309,6 +339,94 @@ export function SkillMarketPage({
             </Button>
           )}
         </DialogNotice>
+      )}
+      {review && (
+        <Dialog
+          open
+          size="wide"
+          title={zh ? "预览技能安装" : "Review skill installation"}
+          description={"plan" in review ? review.plan.name : review.entry.name}
+          className="skill-install-review"
+          icon={<Download size={20} />}
+          onOpenChange={(open) => {
+            if (!open) closeReview();
+          }}
+          footer={
+            <>
+              <Button
+                variant="quiet"
+                autoFocus
+                disabled={review.status === "installing"}
+                onClick={closeReview}
+              >
+                {zh ? "取消" : "Cancel"}
+              </Button>
+              {review.status === "failed" ? (
+                <Button
+                  variant="primary"
+                  onClick={() => void prepareReview(review.entry)}
+                >
+                  {zh ? "重新获取预览" : "Reload preview"}
+                </Button>
+              ) : (
+                <Button
+                  variant="primary"
+                  disabled={review.status !== "ready" || busy}
+                  onClick={confirmInstall}
+                >
+                  {review.status === "installing"
+                    ? zh
+                      ? "正在安装…"
+                      : "Installing…"
+                    : zh
+                      ? "确认安装"
+                      : "Confirm install"}
+                </Button>
+              )}
+            </>
+          }
+        >
+          {review.status === "loading" && (
+            <div role="status" className="skill-market-loading">
+              <LoaderCircle
+                size={14}
+                className="skill-market-spinner"
+                aria-hidden="true"
+              />
+              {zh ? "正在获取预览…" : "Preparing preview…"}
+            </div>
+          )}
+          {review.status === "failed" && (
+            <DialogNotice tone="error">
+              {/skill install plan expired/i.test(String(review.error))
+                ? zh
+                  ? "预览已过期，请重新获取并确认。"
+                  : "This preview expired. Reload it before confirming."
+                : skillOperationMessage(review.error, zh)}
+            </DialogNotice>
+          )}
+          {"plan" in review && (
+            <>
+              <DialogSection title={zh ? "技能来源" : "Source"}>
+                <code>{review.plan.source}</code>
+              </DialogSection>
+              <DialogSection title={zh ? "包含的文件" : "Included files"}>
+                <ul className="skill-install-files">
+                  {review.plan.contents.files.map((path) => (
+                    <li key={path}>
+                      <code>{path}</code>
+                    </li>
+                  ))}
+                </ul>
+              </DialogSection>
+              <DialogSection title="SKILL.md">
+                <pre className="skill-install-document">
+                  {review.plan.contents.skillMarkdown}
+                </pre>
+              </DialogSection>
+            </>
+          )}
+        </Dialog>
       )}
       {installed && (
         <Dialog

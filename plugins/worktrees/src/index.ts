@@ -11,7 +11,12 @@ import {
   type PluginCommandContribution,
 } from "@yomni/plugin-sdk";
 import { basename, join } from "node:path";
+import { z } from "zod";
 import manifest from "../yomni-manifest.json";
+import {
+  worktreeNoteLimit,
+  worktreeProgressStatuses,
+} from "../shared/worktree-progress";
 import { WorktreeManager, WorktreeError, friendlyError } from "./worktrees";
 import { ComposerSettingsStore } from "./composer-settings";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
@@ -22,6 +27,14 @@ import {
   ProjectWorktreeRoots,
   WorktreeRootUnavailable,
 } from "./project-worktree-root";
+
+const worktreeProgressInput = z
+  .object({
+    id: z.string().uuid(),
+    status: z.enum(worktreeProgressStatuses),
+    note: z.string().max(worktreeNoteLimit).transform((note) => note.trim()),
+  })
+  .strict();
 
 export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
@@ -186,7 +199,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     if (id.endsWith(".load")) {
       let listed: Awaited<ReturnType<RegisteredWorktrees["list"]>>;
       try {
-        listed = await registered.list(root, context.signal);
+        listed = await registered.list(root, context.signal, context.projectId);
       } catch (error) {
         if (/not a git repository/i.test(String(error)))
           return {
@@ -209,6 +222,16 @@ export const activate: PluginModule["activate"] = async (host) => {
         settings: await composerSettings.read(context.projectId),
         current: current.current?.resourceId,
       };
+    }
+    if (id === "yomni.worktrees.project.progress.update") {
+      const { id: worktreeId, ...progress } = worktreeProgressInput.parse(raw);
+      return manager.updateProgress(
+        root,
+        context.projectId,
+        worktreeId,
+        progress,
+        context.signal,
+      );
     }
     const input = raw as { id?: string; ref?: string };
     if (input.id === "new" || input.id === "local") {

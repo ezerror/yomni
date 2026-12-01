@@ -7,6 +7,7 @@ import {
   EyeOff,
   Copy,
   ListCollapse,
+  ListFilter,
   GitBranch,
 } from "@yomni/ui/icons";
 import type { Translate } from "../src/i18n";
@@ -125,8 +126,10 @@ export function ReviewScopeMenu({
 export function ReviewOptionsMenu({
   words,
   whitespace,
+  hideTestFiles,
   toggleWords,
   toggleWhitespace,
+  toggleTestFiles,
   copy,
   showCopy,
   canCopy,
@@ -136,8 +139,10 @@ export function ReviewOptionsMenu({
 }: {
   words: boolean;
   whitespace: boolean;
+  hideTestFiles: boolean;
   toggleWords: () => void;
   toggleWhitespace: () => void;
+  toggleTestFiles?: () => void;
   copy: () => void;
   showCopy: boolean;
   canCopy: boolean;
@@ -159,6 +164,13 @@ export function ReviewOptionsMenu({
       onSelect: toggleWhitespace,
     },
   ];
+  if (toggleTestFiles)
+    items.push({
+      label: t("review.options.hideTestFiles"),
+      icon: ListFilter,
+      checked: hideTestFiles,
+      onSelect: toggleTestFiles,
+    });
   if (showCopy)
     items.push({
       label: t("review.options.copy"),

@@ -1,4 +1,4 @@
-import { CapsuleGroup, CapsuleButton } from "@yomni/ui";
+import { Button, CapsuleGroup, CapsuleButton } from "@yomni/ui";
 import { Virtualizer, useWorkerPool } from "@pierre/diffs/react";
 import { reviewTranslator, reviewLocale } from "../src/i18n";
 import { reviewError } from "../src/i18n/errors";
@@ -50,6 +50,7 @@ import type { RunChangedFile } from "@yomni/plugin-sdk/agent";
 import { NavigationResize } from "./NavigationResize";
 import { RenderedPreview, supportsPreview } from "./RenderedPreview";
 import { ReviewNavigation } from "./ReviewNavigation";
+import { filterReviewFiles } from "./review-file-filter";
 import { useReviewController } from "./use-review-controller";
 import { useReviewAnnotations } from "./use-review-annotations";
 
@@ -108,6 +109,7 @@ const scopeKey = (scope: Data["scope"], runId?: string) =>
     scope?.ref ?? "",
     scope?.kind === "turn" ? (runId ?? "") : "",
   ]);
+const testFilesPreference = "yomni.git.hide-test-files";
 export default function App({
   snapshot,
   api: yomni,
@@ -144,6 +146,7 @@ export default function App({
           words?: boolean;
           full?: boolean;
           whitespace?: boolean;
+          revealedPath?: string;
           preview?: boolean | "file";
           closed?: Record<string, boolean>;
           scroll?: number;
@@ -154,11 +157,22 @@ export default function App({
   // Display preferences (tree, diff mode, etc.) may still be restored.
   const navigation = (snapshot.view.data as Data | undefined)?.navigation;
   const [fileNavigation, setFileNavigation] = useState<
-    { path: string; scope: string } | undefined
+    { path: string; scope: string; reveal?: boolean } | undefined
   >(() => {
     const initial = snapshot.view.data as Data;
-    return navigation
-      ? { path: navigation.path, scope: scopeKey(initial.scope, initial.runId) }
+    if (navigation)
+      return {
+        path: navigation.path,
+        scope: scopeKey(initial.scope, initial.runId),
+        reveal: true,
+      };
+    const saved = restored.current;
+    return saved?.revealedPath
+      ? {
+          path: saved.revealedPath,
+          scope: scopeKey(saved.scope, saved.runId),
+          reveal: true,
+        }
       : undefined;
   });
   const restoreReady = useRef(
@@ -299,6 +313,13 @@ export default function App({
     [whitespace, setWhitespace] = useState(
       restored.current?.whitespace ?? false,
     ),
+    [hideTestFiles, setHideTestFiles] = useState(() => {
+      try {
+        return localStorage.getItem(testFilesPreference) === "true";
+      } catch {
+        return false;
+      }
+    }),
     [preview, setPreview] = useState<boolean | "file">(
       navigation?.view === "preview"
         ? "file"
@@ -306,6 +327,14 @@ export default function App({
           ? false
           : (restored.current?.preview ?? false),
     );
+  const changeTestFilesPreference = (hide: boolean) => {
+    setHideTestFiles(hide);
+    try {
+      localStorage.setItem(testFilesPreference, String(hide));
+    } catch {
+      // A review can still filter files if its view has no storage access.
+    }
+  };
   const highlighter = useWorkerPool();
   useEffect(() => {
     void highlighter
@@ -335,11 +364,11 @@ export default function App({
       console.warn("Review toast unavailable", cause);
     });
   };
-  const act = async (id: string, value?: string) => {
+  const act = async (id: string, value?: string, navigate = true) => {
     if (!active.current) return;
     setError(undefined);
     if (id === "file") ++sequence.current;
-    if (id === "file" && value) {
+    if (id === "file" && value && navigate) {
       setFileNavigation({
         path: value,
         scope: scopeKey(data?.scope, reviewRunId),
@@ -424,24 +453,39 @@ export default function App({
       if (active.current && request === sequence.current) setBusy(false);
     }
   };
-  const files = data?.files ?? [],
-    file = data?.selected,
-    index = files.findIndex((item) => item.path === file?.path);
+  const files = data?.files ?? [];
+  const file = data?.selected;
+  const scopedNavigation =
+    fileNavigation?.scope === scopeKey(data?.scope, reviewRunId)
+      ? fileNavigation
+      : undefined;
+  const revealedPath = scopedNavigation?.reveal
+    ? scopedNavigation.path
+    : undefined;
+  const { visibleFiles, hasTestFiles } = React.useMemo(
+    () => filterReviewFiles(files, hideTestFiles, revealedPath),
+    [files, hideTestFiles, revealedPath],
+  );
+  const visiblePaths = React.useMemo(
+    () => new Set(visibleFiles.map(({ path }) => path)),
+    [visibleFiles],
+  );
+  const index = visibleFiles.findIndex((item) => item.path === file?.path);
   const filteredFiles = React.useMemo(
     () =>
       query
-        ? files.filter((item) =>
+        ? visibleFiles.filter((item) =>
             item.path.toLowerCase().includes(query.toLowerCase()),
           )
-        : files,
-    [files, query],
+        : visibleFiles,
+    [visibleFiles, query],
   );
   const narrow = panelWidth < 720;
   const effectiveNavigationWidth = Math.min(
     navigationWidth,
     Math.max(160, panelWidth * 0.5),
   );
-  const showTree = files.length > 0 && (tree ?? !narrow);
+  const showTree = visibleFiles.length > 0 && (tree ?? !narrow);
   const fileSplit = (item: FileChange) =>
     mode === "split" ||
     (mode === undefined && item.added > 0 && item.removed > 0);
@@ -458,11 +502,19 @@ export default function App({
     lastNavigation.current = current;
     if (previous && previous.snapshot !== current.snapshot) {
       const incoming = snapshot.view.data as Data;
-      if (incoming.overview && incoming.selected)
-        setFileNavigation({
-          path: incoming.selected.path,
-          scope: scopeKey(incoming.scope, incoming.runId),
-        });
+      const path =
+        incoming.navigation?.path ??
+        (incoming.overview ? incoming.selected?.path : undefined);
+      setFileNavigation(
+        path
+          ? {
+              path,
+              scope: scopeKey(incoming.scope, incoming.runId),
+              reveal: incoming.navigation?.path === path,
+            }
+          : undefined,
+      );
+      if (incoming.navigation) setQuery("");
     }
     // A retained scope already owns its scroll position. Measuring its restored
     // DOM here forces a synchronous layout before the scope button can respond.
@@ -571,6 +623,7 @@ export default function App({
           setFileNavigation({
             path,
             scope: scopeKey(value.scope, value.runId),
+            reveal: target.path === path,
           });
         }
         remember(value);
@@ -591,6 +644,28 @@ export default function App({
     };
   }, [shared.controller, shared.navigation, panelActive, yomni]);
   useEffect(() => {
+    if (
+      !panelActive ||
+      !restoreReady.current ||
+      busy ||
+      error ||
+      !hideTestFiles
+    )
+      return;
+    const first = visibleFiles[0];
+    if (first && file && !visiblePaths.has(file.path))
+      void act("file", first.path, false);
+  }, [
+    act,
+    busy,
+    error,
+    file,
+    hideTestFiles,
+    panelActive,
+    visibleFiles,
+    visiblePaths,
+  ]);
+  useEffect(() => {
     yomni.workspace?.updateMetadata({ title: tabTitle });
     if (!restoreReady.current || !data) return;
     yomni.workspace?.saveState({
@@ -605,6 +680,7 @@ export default function App({
         words,
         full,
         whitespace,
+        revealedPath,
         preview,
         closed,
         scroll: scrollPosition.current,
@@ -620,6 +696,7 @@ export default function App({
     words,
     full,
     whitespace,
+    revealedPath,
     preview,
     closed,
   ]);
@@ -638,6 +715,7 @@ export default function App({
           words,
           full,
           whitespace,
+          revealedPath,
           preview,
           closed,
           scroll: scrollPosition.current,
@@ -675,8 +753,11 @@ export default function App({
     setPreview(false);
     void act("scope", JSON.stringify({ kind, ref }));
   };
-  const displayed =
+  const displayCandidates =
     (preview !== "file" ? data?.overview : undefined) ?? (file ? [file] : []);
+  const displayed = hideTestFiles
+    ? displayCandidates.filter(({ path }) => visiblePaths.has(path))
+    : displayCandidates;
   const copyPatch = async () => {
     setError(undefined);
     try {
@@ -749,29 +830,36 @@ export default function App({
             <ReviewOptionsMenu
               words={words}
               whitespace={whitespace}
+              hideTestFiles={hideTestFiles}
               toggleWords={() => setWords(!words)}
               toggleWhitespace={() => setWhitespace(!whitespace)}
+              toggleTestFiles={
+                hasTestFiles || hideTestFiles
+                  ? () => changeTestFilesPreference(!hideTestFiles)
+                  : undefined
+              }
               copy={() => void copyPatch()}
               showCopy={!!data?.git}
               canCopy={!!file && !file.unavailable && !busy}
               allCollapsed={displayed.every((item) => closed[item.path])}
               collapse={
-                data?.overview
+                data?.overview && displayed.length > 0
                   ? () => {
                       const collapse = !displayed.every(
                         (item) => closed[item.path],
                       );
-                      setClosed(
-                        Object.fromEntries(
+                      setClosed((previous) => ({
+                        ...previous,
+                        ...Object.fromEntries(
                           displayed.map((item) => [item.path, collapse]),
                         ),
-                      );
+                      }));
                     }
                   : undefined
               }
               t={t}
             />
-            {files.length > 0 && (
+            {visibleFiles.length > 0 && (
               <ReviewButton
                 capsule
                 title={t("review.toolbar.find")}
@@ -835,7 +923,7 @@ export default function App({
             >
               <Image />
             </ReviewButton>
-            {files.length > 0 && (
+            {visibleFiles.length > 0 && (
               <ReviewButton
                 capsule
                 title={t("review.toolbar.files")}
@@ -870,7 +958,7 @@ export default function App({
             />
           </div>
         )}
-        {!!files.length && !data?.overview && (
+        {!!visibleFiles.length && !data?.overview && (
           <p className="review-notice">{t("review.notice.large")}</p>
         )}
         {(error || data?.error) &&
@@ -912,8 +1000,8 @@ export default function App({
               <ReviewNavigation
                 target={
                   data?.overview &&
-                  fileNavigation?.scope === scopeKey(data.scope, reviewRunId)
-                    ? fileNavigation
+                  scopedNavigation && visiblePaths.has(scopedNavigation.path)
+                    ? scopedNavigation
                     : undefined
                 }
               />
@@ -928,6 +1016,18 @@ export default function App({
                       : t("review.state.empty")}
                   </p>
                 </div>
+              ) : !visibleFiles.length ? (
+                <div className="review-empty">
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    onClick={() => changeTestFilesPreference(false)}
+                  >
+                    {t("review.state.showTestFiles")}
+                  </Button>
+                </div>
+              ) : busy && !displayed.length ? (
+                <p className="review-empty">{t("review.state.loading")}</p>
               ) : (
                 displayed.map((file) => (
                   <section
@@ -1076,21 +1176,21 @@ export default function App({
                   </section>
                 ))
               )}
-              {files.length > 1 && !data?.overview && (
+              {visibleFiles.length > 1 && index >= 0 && !data?.overview && (
                 <footer className="review-pagination">
                   <button
                     disabled={busy || index <= 0}
-                    onClick={() => void act("file", files[index - 1]!.path)}
+                    onClick={() => void act("file", visibleFiles[index - 1]!.path)}
                   >
                     <ChevronLeft />
                     {t("review.file.previous")}
                   </button>
                   <span>
-                    {index + 1} / {files.length}
+                    {index + 1} / {visibleFiles.length}
                   </span>
                   <button
-                    disabled={busy || index >= files.length - 1}
-                    onClick={() => void act("file", files[index + 1]!.path)}
+                    disabled={busy || index >= visibleFiles.length - 1}
+                    onClick={() => void act("file", visibleFiles[index + 1]!.path)}
                   >
                     {t("review.file.next")}
                     <ChevronRight />

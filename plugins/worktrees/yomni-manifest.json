@@ -494,6 +494,34 @@
             },
             "additionalProperties": false
           }
+        },
+        {
+          "id": "yomni.worktrees.project.progress.update",
+          "title": "Update worktree progress",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.fs.read",
+            "yomni.process.spawn",
+            "yomni.storage.read",
+            "yomni.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+              },
+              "status": {
+                "type": "string",
+                "enum": ["todo", "in-progress", "in-review", "completed"]
+              },
+              "note": { "type": "string", "maxLength": 500 }
+            },
+            "required": ["id", "status", "note"],
+            "additionalProperties": false
+          }
         }
       ],
       "access": [
@@ -677,6 +705,32 @@
           "target": {
             "kind": "command",
             "id": "yomni.worktrees.project.select"
+          }
+        },
+        {
+          "id": "yomni.worktrees.project.progress.update",
+          "title": "Update worktree progress",
+          "description": "Save the status and note for a managed worktree in the current project.",
+          "locales": {
+            "zh-CN": {
+              "title": "更新工作树进度",
+              "description": "保存当前项目中受管工作树的进度与备注。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Workspaces",
+            "locales": {
+              "zh-CN": {
+                "title": "工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.worktrees.project.progress.update"
           }
         },
         {
@@ -1241,7 +1295,8 @@
           },
           "commands": [
             "yomni.worktrees.project.load",
-            "yomni.worktrees.project.select"
+            "yomni.worktrees.project.select",
+            "yomni.worktrees.project.progress.update"
           ]
         },
         {

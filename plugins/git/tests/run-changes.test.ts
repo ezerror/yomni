@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { ReviewCommands } from "../src/commands/review";
 import type { PluginCommandExecution, ServiceHandle } from "@yomni/plugin-sdk";
 import { WorkspaceChangeReview } from "../src/run-changes";
+import { filterReviewFiles } from "../ui/review-file-filter";
 
 let root: string, workspace: string, storage: string;
 const signal = () => new AbortController().signal;
@@ -235,4 +236,50 @@ it("materializes selected and overview files once per load", async () => {
     "keep.txt",
   ]);
   expect(result.overview).toHaveLength(2);
+});
+
+it("keeps full review data and patches for hidden test files in worktree and turn scopes", async () => {
+  const changes = new WorkspaceChangeReview(storage);
+  const commands = new ReviewCommands(changes);
+  const turn = context();
+  const execution = {
+    context: turn,
+    request: {},
+    command: {},
+  } as PluginCommandExecution;
+  const snapshot = await changes.captureWorkspace(turn);
+  const capture = changes.beginEvents(turn, undefined, () => {}, snapshot);
+  const path = "file.test.ts";
+  await writeFile(join(workspace, path), "const expected = 2;\n");
+  await writeFile(join(workspace, "file.ts"), "const value = 2;\n");
+  await capture.finish(turn.signal);
+
+  for (const input of [
+    { scope: { kind: "uncommitted" as const } },
+    { scope: { kind: "turn" as const }, runId: turn.runId },
+  ]) {
+    const review = await commands.load(input, execution);
+    expect(review.files.map((file) => file.path).sort()).toEqual([
+      path,
+      "file.ts",
+    ]);
+    expect(review.added).toBe(2);
+    expect(
+      filterReviewFiles(review.files, true).visibleFiles.map((file) => file.path),
+    ).toEqual(["file.ts"]);
+    const linked = await commands.load(input, {
+      ...execution,
+      request: {
+        ...execution.request,
+        resource: JSON.stringify({ runId: input.runId, path }),
+      },
+    });
+    expect(linked).toMatchObject({ navigation: { path }, selected: { path } });
+    expect(
+      filterReviewFiles(linked.files, true, linked.navigation?.path).visibleFiles,
+    ).toHaveLength(2);
+    const { patch } = await commands.patch({ ...input, path }, execution);
+    expect(patch).toContain(`+++ b/${path}`);
+    expect(patch).toContain("+const expected = 2;");
+  }
 });

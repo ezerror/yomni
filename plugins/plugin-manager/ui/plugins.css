@@ -1503,6 +1503,32 @@
   overflow: hidden;
   color: var(--yomni-muted);
 }
+.skill-install-review .yomni-dialog-body {
+  gap: 10px;
+}
+.skill-install-review .yomni-dialog-section {
+  padding: 12px 14px;
+}
+.skill-install-review .yomni-dialog-section-heading {
+  margin-bottom: 6px;
+}
+.skill-install-review .skill-market-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skill-install-files {
+  max-block-size: 9rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding-inline-start: 18px;
+}
+.skill-install-document {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
 .skill-market-spinner {
   animation: skill-market-spin 1s linear infinite;
 }

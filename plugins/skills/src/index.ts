@@ -425,13 +425,18 @@ export const activate: PluginModule["activate"] = async (host) => {
             },
             120000,
           ),
-          preview: method(["yomni.skills.manage"], async (input, context) =>
-            installer.preview(
-              z.object({ id: text }).strict().parse(input).id,
+          preview: method(["yomni.skills.manage"], async (input, context) => {
+            const { id, includeContents } = z
+              .object({ id: text, includeContents: z.boolean().optional() })
+              .strict()
+              .parse(input);
+            return installer.preview(
+              id,
               context.caller,
               context.ownerSignal!,
-            ),
-          ),
+              includeContents,
+            );
+          }),
           install: method(
             [
               "yomni.skills.manage",

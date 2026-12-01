@@ -150,6 +150,7 @@ export async function copyPackage(
   source: string,
   target: string,
   signal: AbortSignal,
+  onFile?: (relativePath: string, content: Buffer) => void,
 ) {
   await mkdir(target, { recursive: true });
   source = await realpath(source);
@@ -194,6 +195,7 @@ export async function copyPackage(
         hash.update(rel).update("\0").update(content).update("\0");
         await mkdir(dirname(dst), { recursive: true });
         await writeFile(dst, content, { flag: "wx", mode: info.mode & 0o777 });
+        onFile?.(rel, content);
       } else throw new Error("Unsupported package entry");
     }
   }

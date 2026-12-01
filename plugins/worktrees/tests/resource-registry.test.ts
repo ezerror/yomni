@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { simpleGit } from "simple-git";
 import { buildPlugin } from "@yomni/plugin-build";
@@ -11,6 +11,8 @@ import { parsePluginPackage, PluginRuntime } from "@yomni/plugin-host";
 import type { ServiceHandle, ToolContext } from "@yomni/contracts";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { activate } from "../src/index";
+import { WorktreeManager } from "../src/worktrees";
+import type { WorktreeProgress } from "../shared/worktree-progress";
 import pkg from "../package.json";
 import declaration from "../yomni-manifest.json";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
@@ -293,17 +295,17 @@ async function fixture(t: test.TestContext) {
       throw new Error(value.message ?? value.error);
     return value;
   };
-  const command = (name: string, input: unknown) => {
+  const command = (name: string, input: unknown, scope = context) => {
     const id = `yomni.worktrees.project.${name}`;
     return runtime.commands.executeBound(
       worktrees.id,
       id,
       input,
-      context,
+      scope,
       {
         id: "yomni.worktrees.project",
-        sessionId: context.sessionId,
-        projectId: context.projectId!,
+        sessionId: scope.sessionId,
+        projectId: scope.projectId!,
         locale: "en",
       },
       [id],
@@ -369,9 +371,15 @@ test("worktree creation, scanning, selection and preparation use the same regist
     host.tools().filter((tool) => tool.id.startsWith("worktrees_")).length,
     5,
   );
-  assert.deepEqual(host.contribution().slotContributions![0]!.commands, [
+  const entry = host
+    .contribution()
+    .slotContributions?.find(
+      (slot) => slot.id === "yomni.worktrees.project-entry",
+    );
+  assert.deepEqual(entry?.commands, [
     "yomni.worktrees.project.load",
     "yomni.worktrees.project.select",
+    "yomni.worktrees.project.progress.update",
   ]);
   const created = (await host.tool("create", {
     name: "Managed",
@@ -413,6 +421,141 @@ test("worktree creation, scanning, selection and preparation use the same regist
     prepared.path,
   );
   assert.notEqual(prepared.resourceId, created.resourceId);
+});
+
+test("project progress persists for the managed instance and can be cleared without affecting a second project", async (t) => {
+  const host = await fixture(t);
+  const create = () =>
+    host.tool("create", {
+      name: "Milestone",
+      ref: "HEAD",
+      mode: "full",
+    }) as Promise<{ id: string; path: string }>;
+  const otherProject = {
+    ...host.context,
+    projectId: "other-project",
+    sessionId: "other-session",
+  };
+  const created = await create();
+  const load = async (id: string, scope = host.context) => {
+    const list = (await host.command("load", {}, scope)) as {
+      entries: {
+        id: string;
+        path: string;
+        managed: boolean;
+        progress?: WorktreeProgress;
+      }[];
+    };
+    return list.entries.find((entry) => entry.id === id)?.progress;
+  };
+  const update = (
+    id: string,
+    progress: WorktreeProgress,
+    scope = host.context,
+  ) => host.command("progress.update", { id, ...progress }, scope);
+  const empty: WorktreeProgress = { status: "todo", note: "" };
+  assert.deepEqual(await load(created.id), empty);
+
+  const review: WorktreeProgress = {
+    status: "in-review",
+    note: "Check the fixtures",
+  };
+  assert.deepEqual(
+    await update(created.id, { ...review, note: ` ${review.note} ` }),
+    review,
+  );
+  assert.deepEqual(await load(created.id, otherProject), empty);
+  const second: WorktreeProgress = {
+    status: "in-progress",
+    note: "Second project",
+  };
+  await update(created.id, second, otherProject);
+  assert.deepEqual(await load(created.id), review);
+
+  const storage = join(host.root, "storage", "yomni.worktrees");
+  const reopened = new WorktreeManager(
+    storage,
+    join(storage, "interactive-worktrees"),
+  );
+  const reloaded = await reopened.list(
+    host.repo,
+    undefined,
+    host.context.projectId,
+  );
+  assert.deepEqual(
+    reloaded.entries.find((entry) => entry.id === created.id)?.progress,
+    review,
+  );
+
+  const complete: WorktreeProgress = { status: "completed", note: "" };
+  assert.deepEqual(await update(created.id, complete), complete);
+  assert.deepEqual(await load(created.id), complete);
+  assert.deepEqual(await load(created.id, otherProject), second);
+  await assert.rejects(
+    host.command("progress.update", {
+      id: created.id,
+      status: "paused",
+      note: "",
+    }),
+  );
+  await assert.rejects(
+    update(created.id, { status: "todo", note: "a".repeat(501) }),
+  );
+
+  const externalPath = join(host.root, "external");
+  await simpleGit(host.repo).raw([
+    "worktree",
+    "add",
+    "--detach",
+    externalPath,
+    "HEAD",
+  ]);
+  const confirmed = await reopened.list(
+    host.repo,
+    undefined,
+    host.context.projectId,
+  );
+  assert.equal(
+    confirmed.entries.find((entry) => resolve(entry.path) === externalPath)
+      ?.managed,
+    false,
+  );
+  assert.equal(
+    confirmed.entries.some((entry) => !entry.managed && entry.progress),
+    false,
+  );
+  await assert.rejects(
+    reopened.updateProgress(
+      host.repo,
+      host.context.projectId!,
+      confirmed.entries.find((entry) => !entry.primary && !entry.managed)!.id,
+      review,
+    ),
+  );
+
+  await host.tool("remove", { id: created.id });
+  await assert.rejects(update(created.id, review));
+  await simpleGit(host.repo).raw([
+    "worktree",
+    "add",
+    "--detach",
+    created.path,
+    "HEAD",
+  ]);
+  const reused = await reopened.list(
+    host.repo,
+    undefined,
+    host.context.projectId,
+  );
+  const reusedEntry = reused.entries.find(
+    (entry) => resolve(entry.path) === resolve(created.path),
+  );
+  assert.equal(reusedEntry?.managed, false);
+  assert.equal(reusedEntry?.progress, undefined);
+  const replacement = await create();
+  assert.notEqual(replacement.id, created.id);
+  assert.deepEqual(await load(replacement.id), empty);
+  assert.deepEqual(await load(replacement.id, otherProject), empty);
 });
 
 test("a real busy lease prevents deletion; a failed Git removal releases the fence without changing identity", async (t) => {

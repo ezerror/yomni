@@ -477,9 +477,20 @@ it("rejects stale local instructions and resource traversal while retaining boun
 it("installs reviewed immutable bytes atomically and persists its own registration and disabled switch", async () => {
   const h = await fixture(),
     source = await skill(join(h.root, "package"), "pdf", "REVIEWED");
+  await mkdir(join(source, "references"));
+  await writeFile(join(source, "references", "layout.md"), "Layout reference");
+  const reviewedMarkdown = await readFile(join(source, "SKILL.md"), "utf8");
   const resolution = await h.client.resolve({ source }),
     plan = resolution.plans![0]!;
   expect(await h.client.preview(plan.id)).toEqual(plan);
+  expect(await h.client.preview(plan.id, true)).toEqual({
+    ...plan,
+    contents: {
+      files: ["SKILL.md", "references/layout.md"],
+      skillMarkdown: reviewedMarkdown,
+    },
+  });
+  expect(await h.client.list()).toEqual([]);
   await writeFile(join(source, "SKILL.md"), "Changed source after review");
   const iconUrl = "https://images.example.test/pdf.png";
   const result = await h.client.install(plan.id, {
@@ -487,6 +498,7 @@ it("installs reviewed immutable bytes atomically and persists its own registrati
     iconUrl,
   });
   expect(result.status).toBe("installed");
+  expect(result.hash).toBe(plan.hash);
   expect((await h.client.list())[0]).toMatchObject({
     id: result.skillId,
     enabled: false,
@@ -500,6 +512,36 @@ it("installs reviewed immutable bytes atomically and persists its own registrati
   expect((await reopened.client.list())[0]?.installSource).toBe(source);
   expect((await reopened.client.list())[0]?.iconUrl).toBe(iconUrl);
   expect(await reopened.client.read(result.skillId)).toContain("REVIEWED");
+});
+
+it("requires a fresh preview after an install plan expires", async () => {
+  const h = await fixture(),
+    sourceRoot = join(h.root, "package"),
+    source = await skill(sourceRoot, "pdf", "FIRST VERSION");
+  const old = (await h.client.resolve({ source })).plans![0]!;
+  expect(
+    (await h.client.preview(old.id, true)).contents?.skillMarkdown,
+  ).toContain("FIRST VERSION");
+
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31 * 60_000);
+  try {
+    await expect(h.client.preview(old.id, true)).rejects.toThrow(/expired/);
+    await expect(h.client.install(old.id)).rejects.toThrow(/expired/);
+    expect(await h.client.list()).toEqual([]);
+    await skill(sourceRoot, "pdf", "SECOND VERSION");
+
+    const fresh = (await h.client.resolve({ source })).plans![0]!;
+    expect(fresh.id).not.toBe(old.id);
+    expect(fresh.hash).not.toBe(old.hash);
+    expect(
+      (await h.client.preview(fresh.id, true)).contents?.skillMarkdown,
+    ).toContain("SECOND VERSION");
+    expect(
+      (await h.client.install(fresh.id, { activation: "disabled" })).hash,
+    ).toBe(fresh.hash);
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 it("restores legacy market artwork by exact source, preserves activation, and retains it after restarting offline", async () => {

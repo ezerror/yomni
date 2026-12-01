@@ -8,8 +8,8 @@ export class RegisteredWorktrees {
     private readonly resources: Pick<WorkspaceResourceClient, "register">,
   ) {}
 
-  async list(workspace: string, signal?: AbortSignal) {
-    const listed = await this.manager.list(workspace, signal);
+  async list(workspace: string, signal?: AbortSignal, projectId?: string) {
+    const listed = await this.manager.list(workspace, signal, projectId);
     const entries = await Promise.all(
       listed.entries.map(async (entry) => {
         const resource = await this.resources.register(

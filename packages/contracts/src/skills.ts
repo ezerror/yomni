@@ -125,6 +125,13 @@ export interface SkillInstallPlan {
   readonly source: string;
   readonly invocationId: string;
 }
+export interface SkillInstallPlanPreview extends SkillInstallPlan {
+  /** Included when requested, from the same staged bytes as the plan hash. */
+  readonly contents?: {
+    readonly files: readonly string[];
+    readonly skillMarkdown: string;
+  };
+}
 export interface SkillInstallSource {
   readonly source?: string;
   readonly attachmentId?: string;
@@ -189,7 +196,10 @@ export interface SkillsOperations {
   addRoot(path: string): Promise<SkillRoot>;
   removeRoot(id: string): Promise<void>;
   resolve(input: SkillInstallSource): Promise<SkillInstallResolution>;
-  preview(id: string): Promise<SkillInstallPlan>;
+  preview(
+    id: string,
+    includeContents?: boolean,
+  ): Promise<SkillInstallPlanPreview>;
   install(id: string, target?: SkillInstallTarget): Promise<SkillInstallResult>;
   forget(id: string): Promise<void>;
 }

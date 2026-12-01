@@ -23,12 +23,13 @@ import type { PluginContext, ServiceCallScope } from "@yomni/contracts/plugin";
 import type { PreferenceScope } from "@yomni/contracts/preference-scope";
 import type {
   SkillInstallPlan,
+  SkillInstallPlanPreview,
   SkillInstallResolution,
   SkillInstallResult,
   SkillInstallSource,
   SkillInstallTarget,
 } from "@yomni/contracts/skills";
-import { localSkill, missing } from "./local-skill";
+import { decodeSkillDocument, localSkill, missing } from "./local-skill";
 import { preferenceScopeKey } from "@yomni/contracts/preference-scope";
 import {
   childPath,
@@ -41,6 +42,7 @@ import type { SkillsOwner } from "./owner";
 
 interface Plan {
   readonly view: SkillInstallPlan;
+  readonly contents: NonNullable<SkillInstallPlanPreview["contents"]>;
   readonly directory: string;
   readonly created: number;
   readonly caller: string;
@@ -261,7 +263,17 @@ export class SkillInstaller {
           const id = randomUUID(),
             directory = join(this.staging, id);
           try {
-            const hash = await copyPackage(root, directory, signal),
+            const contents = { files: [] as string[], skillMarkdown: "" };
+            const hash = await copyPackage(
+                root,
+                directory,
+                signal,
+                (path, bytes) => {
+                  contents.files.push(path);
+                  if (path === "SKILL.md")
+                    contents.skillMarkdown = decodeSkillDocument(bytes);
+                },
+              ),
               invocationId = (
                 relative(packageRoot, root) || basename(root)
               ).replace(/\\/g, "/");
@@ -271,6 +283,7 @@ export class SkillInstaller {
             );
             prepared.push({
               directory,
+              contents,
               caller,
               ownerSignal,
               created: Date.now(),
@@ -315,8 +328,16 @@ export class SkillInstaller {
       );
     return plan;
   }
-  preview(id: string, caller: string, ownerSignal: AbortSignal) {
-    return this.plan(id, caller, ownerSignal).view;
+  preview(
+    id: string,
+    caller: string,
+    ownerSignal: AbortSignal,
+    includeContents = false,
+  ): SkillInstallPlanPreview {
+    const plan = this.plan(id, caller, ownerSignal);
+    return includeContents
+      ? { ...plan.view, contents: plan.contents }
+      : plan.view;
   }
   install(
     id: string,

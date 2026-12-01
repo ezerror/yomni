@@ -7,6 +7,7 @@ import lockfile from "proper-lockfile";
 import writeFileAtomic from "write-file-atomic";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { checkedWorktreeRoot, WorktreeRootUnavailable } from "./project-worktree-root";
+import type { WorktreeProgress } from "../shared/worktree-progress";
 
 export type Mode = "full" | "deferred" | "sparse";
 export interface CreateInput { name: string; ref: string; branch?: string; mode: Mode; directories?: string[]; workers?: number }
@@ -16,9 +17,13 @@ export interface Managed {
   base: string; createdAt: string; directories: string[]; workers: number; timing?: Timing;
 }
 export interface WorktreeEntry { path: string; head: string; branch?: string; detached: boolean; locked: boolean; prunable: boolean }
-export interface ViewEntry extends WorktreeEntry { id: string; name: string; managed: boolean; primary: boolean; state: string; mode?: Mode; timing?: Timing }
+export interface ViewEntry extends WorktreeEntry { id: string; name: string; managed: boolean; primary: boolean; state: string; mode?: Mode; timing?: Timing; progress?: WorktreeProgress }
 interface Repository { root: string; common: string; key: string; registry: string; directory: string }
-interface Registry { version: 1; items: Managed[] }
+interface Registry {
+  version: 1;
+  items: Managed[];
+  progress?: Record<string, Record<string, WorktreeProgress>>;
+}
 export class WorktreeError extends Error {}
 const keyOf = (text: string) => createHash("sha256").update(process.platform === "win32" ? text.toLowerCase() : text).digest("hex").slice(0, 24);
 const same = (a: string, b: string) => keyOf(resolve(a)) === keyOf(resolve(b));
@@ -128,13 +133,41 @@ export class WorktreeManager {
     const rows = refs.trim().split("\n").filter(Boolean);
     return { branches: rows.map(value => value.split("\t")[0]!), remoteBranches: rows.filter(value => value.includes("\trefs/remotes/")).map(value => value.split("\t")[0]!) };
   }
-  async list(workspace: string, signal?: AbortSignal): Promise<{ entries: ViewEntry[]; branches: string[]; remoteBranches: string[] }> {
+  async list(workspace: string, signal?: AbortSignal, projectId?: string): Promise<{ entries: ViewEntry[]; branches: string[]; remoteBranches: string[] }> {
     const repo = await this.repository(workspace, signal);
     const [entries, registry, refs] = await Promise.all([this.entries(repo, signal), this.read(repo), this.git(repo.root, ["for-each-ref", "--format=%(refname:short)%09%(refname)", "refs/heads/", "refs/remotes/"], signal)]);
     return { entries: entries.map((entry, index) => {
       const saved = registry.items.find(item => same(item.path, entry.path));
-      return { ...entry, id: saved?.id ?? keyOf(entry.path), name: saved?.name ?? basename(entry.path), managed: Boolean(saved), primary: index === 0, state: saved?.state ?? "external", ...(saved ? { mode: saved.mode, ...(saved.timing ? { timing: saved.timing } : {}) } : {}) };
+      const milestones = saved && registry.progress?.[saved.id];
+      const progress = projectId && index !== 0 && saved?.state === "ready" &&
+        !entry.locked && !entry.prunable
+        ? milestones && Object.hasOwn(milestones, projectId)
+          ? milestones[projectId]
+          : { status: "todo" as const, note: "" }
+        : undefined;
+      return {
+        ...entry,
+        id: saved?.id ?? keyOf(entry.path),
+        name: saved?.name ?? basename(entry.path),
+        managed: Boolean(saved),
+        primary: index === 0,
+        state: saved?.state ?? "external",
+        ...(saved ? { mode: saved.mode, ...(saved.timing ? { timing: saved.timing } : {}) } : {}),
+        ...(progress ? { progress } : {}),
+      };
     }), branches: refs.trim().split("\n").filter(Boolean).map(value => value.split("\t")[0]!), remoteBranches: refs.trim().split("\n").filter(value => value.includes("\trefs/remotes/")).map(value => value.split("\t")[0]!) };
+  }
+  updateProgress(workspace: string, projectId: string, id: string, progress: WorktreeProgress, signal?: AbortSignal) {
+    return this.locked(workspace, signal, async (repo, registry) => {
+      const item = await this.managed(repo, registry, id, signal);
+      if (item.state !== "ready")
+        throw new WorktreeError("Choose an available managed worktree.");
+      signal?.throwIfAborted();
+      registry.progress ??= {};
+      registry.progress[item.id] = { ...registry.progress[item.id], [projectId]: progress };
+      await this.save(repo, registry);
+      return progress;
+    });
   }
   async create(workspace: string, raw: unknown, signal?: AbortSignal, report?: (update: { label: string; detail?: string }) => Promise<void>, selectRoot?: () => Promise<string | undefined>): Promise<Managed> {
     const input = checkedInput(raw);
@@ -260,6 +293,7 @@ export class WorktreeManager {
       // Git treats --no-checkout trees as dirty. Force is limited to an empty, index-less tree.
       await this.git(repo.root, ["worktree", "remove", ...(emptyUninitialized ? ["--force"] : []), "--", item.path], signal);
       registry.items = registry.items.filter(saved => saved.id !== id);
+      if (registry.progress) delete registry.progress[id];
       await this.save(repo, registry);
       return { removed: true, branchRetained: true };
     });
