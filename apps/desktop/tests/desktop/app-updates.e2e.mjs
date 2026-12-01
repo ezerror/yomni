@@ -12,15 +12,22 @@ await mkdir(evidence, { recursive: true });
 const product = join(evidence, "product");
 let source = process.argv[2];
 if (!source) {
-  const runs = (await readdir(resolve("release")))
-    .filter((name) => /^(?:yomni|yomni)-\d+$/.test(name))
-    .sort()
-    .reverse();
+  const release = resolve("release");
+  const runs = (await readdir(release))
+    .flatMap((name) => {
+      const stamp = /-(\d{13})(?:-[a-z0-9]+)?$/i.exec(name)?.[1];
+      if (!stamp) return [];
+      if (name.startsWith("yomni-"))
+        return [{ stamp, root: join(release, name) }];
+      if (name.startsWith("app-release-"))
+        return [{ stamp, root: join(release, name, "portable") }];
+      return [];
+    })
+    .sort((a, b) => b.stamp.localeCompare(a.stamp));
   for (const run of runs) {
     try {
-      source = JSON.parse(
-        await readFile(resolve("release", run, "result.json"), "utf8"),
-      ).paths[0];
+      source = JSON.parse(await readFile(join(run.root, "result.json"), "utf8"))
+        .paths[0];
       break;
     } catch {}
   }

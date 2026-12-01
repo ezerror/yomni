@@ -1,15 +1,9 @@
 import { inspectInstaller } from "./installer-inventory.mjs";
 import { verifyBundledProduct } from "./bundled-product.mjs";
+import { createPackageOutput } from "./package-output.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import {
-  mkdir,
-  mkdtemp,
-  writeFile,
-  readFile,
-  access,
-  open,
-} from "node:fs/promises";
+import { writeFile, readFile, access, open } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readInstallerPayload } from "./installer-integrity.mjs";
@@ -19,9 +13,7 @@ if (!process.argv[2])
   throw new Error("Pass the packaged Windows product directory");
 await access(join(product, productBrand.executable));
 await access(join(product, "resources/yomni.ico"));
-const releaseRoot = resolve("release");
-await mkdir(releaseRoot, { recursive: true });
-const output = await mkdtemp(join(releaseRoot, `installer-${Date.now()}-`));
+const output = await createPackageOutput(resolve("release"), "installer");
 const actual = await verifyBundledProduct(product);
 const config = join(output, "builder.json");
 await writeFile(

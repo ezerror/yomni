@@ -3,16 +3,87 @@ import {
   installerFixture,
 } from "./fixtures/bundled-product.mjs";
 import { expect, it } from "vitest";
-import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
+  buildReleaseInstaller,
   createReleaseMetadata,
   releaseNotes,
   releaseApi,
   releaseDraft,
   writeReleaseAssets,
 } from "../../../tools/app-release.mjs";
+
+it("passes each release's own portable build to its installer", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-release-builds-"));
+  try {
+    const version = "0.1.0";
+    const outputs = [join(root, "first"), join(root, "second")];
+    const locks = outputs.map((_, index) => ({
+      format: 2,
+      plugins: [{ id: "yomni.fixture", generation: String(index) }],
+    }));
+    const builds = outputs.map((output, index) =>
+      buildReleaseInstaller(output, version, async (_cwd, args, env) => {
+        const destination = env.YOMNI_PACKAGE_OUTPUT;
+        const product = join(output, "portable", "product");
+        if (args[1] === "package:desktop") {
+          expect(destination).toBe(dirname(product));
+          await mkdir(join(product, "resources/app"), { recursive: true });
+          await writeFile(
+            join(product, "resources/app/package.json"),
+            JSON.stringify({ version }),
+          );
+          await writeFile(
+            join(destination, "result.json"),
+            JSON.stringify({
+              format: "portable-directory",
+              paths: [product],
+              bundledLock: locks[index],
+            }),
+          );
+          return;
+        }
+        expect(args).toEqual(["run", "package:installer", "--", product]);
+        expect(destination).toBe(join(output, "installer"));
+        await mkdir(destination);
+        const installer = join(destination, `Yomni-Setup-${version}-x64.exe`);
+        await writeFile(
+          join(destination, "integrity.json"),
+          JSON.stringify({ passed: true, installer }),
+        );
+      }),
+    );
+    expect(await Promise.all(builds)).toEqual(
+      outputs.map((output, index) => ({
+        installer: join(output, "installer", "Yomni-Setup-0.1.0-x64.exe"),
+        expectedLock: locks[index],
+      })),
+    );
+    await expect(
+      buildReleaseInstaller(
+        join(root, "third"),
+        version,
+        async (_cwd, args, env) => {
+          expect(args[1]).toBe("package:desktop");
+          await mkdir(env.YOMNI_PACKAGE_OUTPUT, { recursive: true });
+          await writeFile(
+            join(env.YOMNI_PACKAGE_OUTPUT, "result.json"),
+            JSON.stringify({
+              format: "portable-directory",
+              paths: [join(outputs[0], "portable", "product")],
+              bundledLock: locks[0],
+            }),
+          );
+        },
+      ),
+    ).rejects.toThrow("points outside this build");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it("extracts versioned Chinese notes and excludes internal commit bookkeeping", () => {
   expect(
     releaseNotes(

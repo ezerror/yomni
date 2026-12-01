@@ -2,11 +2,19 @@ import { inspectInstaller } from "../apps/desktop/tools/distribution/installer-i
 import { selectBundledPlugins } from "../apps/desktop/tools/distribution/bundled-product.mjs";
 import { bundledSkillCatalog } from "./bundled-plugins.mjs";
 import { createHash } from "node:crypto";
-import { readFile, mkdir, cp, writeFile, readdir } from "node:fs/promises";
+import { readFile, mkdir, mkdtemp, cp, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { join, resolve, dirname, basename } from "node:path";
+import {
+  join,
+  resolve,
+  dirname,
+  basename,
+  relative,
+  isAbsolute,
+  sep,
+} from "node:path";
 import { fileURLToPath } from "node:url";
 import { productBrand } from "./product-brand.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -124,12 +132,13 @@ export async function writeReleaseAssets(output, installer, metadata) {
     }),
   );
 }
-async function run(directory, ...args) {
+async function run(directory, args, env = process.env) {
   const npm = process.env.npm_execpath;
   if (!npm) throw new Error("Run through npm run release:app");
   await new Promise((ok, fail) => {
     const child = spawn(process.execPath, [npm, ...args], {
       cwd: directory,
+      env,
       stdio: "inherit",
       windowsHide: true,
     });
@@ -139,6 +148,58 @@ async function run(directory, ...args) {
     );
   });
 }
+
+export async function buildReleaseInstaller(output, version, runCommand = run) {
+  const portable = join(output, "portable");
+  await runCommand(root, ["run", "package:desktop"], {
+    ...process.env,
+    YOMNI_PACKAGE_OUTPUT: portable,
+  });
+  const result = JSON.parse(
+    await readFile(join(portable, "result.json"), "utf8"),
+  );
+  if (
+    result.format !== "portable-directory" ||
+    !Array.isArray(result.paths) ||
+    result.paths.length !== 1 ||
+    typeof result.paths[0] !== "string" ||
+    !isAbsolute(result.paths[0]) ||
+    result.bundledLock?.format !== 2 ||
+    !Array.isArray(result.bundledLock.plugins)
+  )
+    throw new Error("Invalid packaged desktop result");
+  const product = result.paths[0];
+  const inside = relative(portable, product);
+  if (
+    !inside ||
+    inside === ".." ||
+    inside.startsWith(`..${sep}`) ||
+    isAbsolute(inside)
+  )
+    throw new Error("Packaged desktop result points outside this build");
+  const installed = JSON.parse(
+    await readFile(join(product, "resources/app/package.json"), "utf8"),
+  );
+  if (installed.version !== version)
+    throw new Error("Packaged application version mismatch");
+
+  const installerOutput = join(output, "installer");
+  await runCommand(host, ["run", "package:installer", "--", product], {
+    ...process.env,
+    YOMNI_PACKAGE_OUTPUT: installerOutput,
+  });
+  const installer = join(
+    installerOutput,
+    `${productBrand.installerPrefix}-${version}-x64.exe`,
+  );
+  const integrity = JSON.parse(
+    await readFile(join(installerOutput, "integrity.json"), "utf8"),
+  );
+  if (integrity.passed !== true || integrity.installer !== installer)
+    throw new Error("Installer verification result does not match this build");
+  return { installer, expectedLock: result.bundledLock };
+}
+
 export async function releaseApplication(args = process.argv.slice(2)) {
   const value = (name) => {
     const at = args.indexOf(name);
@@ -236,65 +297,38 @@ export async function releaseApplication(args = process.argv.slice(2)) {
         version,
       );
   let installer = value("--installer");
+  let expectedLock;
+  const releaseRoot = join(host, "release");
+  await mkdir(releaseRoot, { recursive: true });
+  const output = await mkdtemp(
+    join(releaseRoot, `app-release-${version}-${Date.now()}-`),
+  );
   if (!installer) {
-    const before = new Set(
-      await readdir(join(host, "release")).catch((error) => {
-        if (error.code === "ENOENT") return [];
-        throw error;
-      }),
-    );
     if (skipChecks)
       console.log(
         "Release checks skipped by explicit --skip-checks; building and verifying release assets.",
       );
-    else await run(root, "run", "check:release");
-    await run(root, "run", "package:desktop");
-    const products = (await readdir(join(host, "release")))
-      .filter((name) => name.startsWith("yomni-") && !before.has(name))
-      .sort()
-      .reverse();
-    let product;
-    for (const name of products) {
-      try {
-        product = JSON.parse(
-          await readFile(join(host, "release", name, "result.json"), "utf8"),
-        ).paths[0];
-        break;
-      } catch {}
-    }
-    if (!product) throw new Error("Packaged product result is missing");
-    const installed = JSON.parse(
-      await readFile(join(product, "resources/app/package.json"), "utf8"),
-    );
-    if (installed.version !== version)
-      throw new Error("Packaged application version mismatch");
-    const prior = new Set(await readdir(join(host, "release")));
-    await run(host, "run", "package:installer", "--", product);
-    const outputs = (await readdir(join(host, "release")))
-      .filter((name) => name.startsWith("installer-") && !prior.has(name))
-      .sort()
-      .reverse();
-    if (outputs.length !== 1) throw new Error("Installer output is ambiguous");
-    installer = join(
-      host,
-      "release",
-      outputs[0],
-      `Yomni-Setup-${version}-x64.exe`,
-    );
+    else await run(root, ["run", "check:release"]);
+    ({ installer, expectedLock } = await buildReleaseInstaller(
+      output,
+      version,
+    ));
   }
   installer = resolve(installer);
-  const lock = JSON.parse(
-    await readFile(join(host, "plugin-packages/lock.json"), "utf8"),
-  );
-  const { parse } = require("yaml");
-  const config = parse(
-    await readFile(join(host, "config/default.yml"), "utf8"),
-  );
-  const expectedLock = selectBundledPlugins(
-    lock,
-    config,
-    (await bundledSkillCatalog()).map((skill) => skill.id),
-  );
+  if (!expectedLock) {
+    const lock = JSON.parse(
+      await readFile(join(host, "plugin-packages/lock.json"), "utf8"),
+    );
+    const { parse } = require("yaml");
+    const config = parse(
+      await readFile(join(host, "config/default.yml"), "utf8"),
+    );
+    expectedLock = selectBundledPlugins(
+      lock,
+      config,
+      (await bundledSkillCatalog()).map((skill) => skill.id),
+    );
+  }
   const selected = expectedLock.plugins;
   const metadata = await createReleaseMetadata({
     installer,
@@ -302,8 +336,6 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     notes,
     expectedLock,
   });
-  const output = join(host, "release", `app-release-${version}-${Date.now()}`);
-  await mkdir(output, { recursive: true });
   const releaseAssets = await writeReleaseAssets(output, installer, metadata);
   await writeFile(join(output, "release-notes.md"), notes);
   await writeFile(

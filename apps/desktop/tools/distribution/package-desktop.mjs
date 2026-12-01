@@ -1,5 +1,6 @@
 import { buildWindowsUpdateHelper } from "./build-update-helper.mjs";
 import { pruneRuntime } from "./prune-runtime.mjs";
+import { createPackageOutput } from "./package-output.mjs";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { packager } from "@electron/packager";
@@ -40,7 +41,7 @@ function packageManifest(name) {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 if (process.platform !== "win32")
   throw new Error("This milestone validates Windows distribution only");
-const run = join(root, "release", `yomni-${Date.now()}`);
+const run = await createPackageOutput(join(root, "release"), "yomni");
 const staging = join(run, "staging");
 const appDir = join(staging, "app");
 const resources = join(staging, "resources");
@@ -306,6 +307,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     format: "portable-directory",
     signed: false,
     paths,
+    bundledLock: selected,
     electronVersion,
     staging: appDir,
     electronArchiveDirectory:
