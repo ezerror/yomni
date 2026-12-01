@@ -1,3 +1,4 @@
+import type { AgentConnection } from "@yomni/contracts";
 import type { VendorAccountProvider } from "@yomni/contracts/model-accounts";
 
 export function selectQuotaAccount(
@@ -12,6 +13,19 @@ export function selectQuotaAccount(
 
   const connected = accounts.filter(
     (account) => account.enabled && account.connected,
+  );
+  return connected.length === 1 ? connected[0] : undefined;
+}
+
+export function selectCodexQuotaConnection(
+  connections: readonly AgentConnection[],
+) {
+  const connected = connections.filter(
+    (connection) =>
+      connection.adapterId === "codex" &&
+      connection.enabled &&
+      connection.inspection?.connected &&
+      connection.inspection.account.state === "connected",
   );
   return connected.length === 1 ? connected[0] : undefined;
 }

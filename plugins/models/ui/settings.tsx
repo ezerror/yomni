@@ -1,6 +1,6 @@
 import { ModelSettingsPage } from "./ModelSettingsPage";
 import { useModelProfiles } from "./useModelProfiles";
-export { ModelQuotaStatus } from "./ModelQuotaStatus";
+export { ModelApiUsageStatus, ModelQuotaStatus } from "./ModelQuotaStatus";
 export default function ModelSettings({
   initialPage,
   onNavigateSettings,

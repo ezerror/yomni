@@ -815,6 +815,26 @@
           "commands": []
         },
         {
+          "id": "yomni.models.api-usage-status",
+          "target": {
+            "slot": "yomni.app-shell.status-bar.start",
+            "version": 1
+          },
+          "content": {
+            "title": "API usage",
+            "locales": {
+              "zh-CN": { "title": "API 用量" }
+            },
+            "order": 11,
+            "component": {
+              "module": "settings",
+              "export": "ModelApiUsageStatus"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
           "id": "yomni.models.settings",
           "target": {
             "slot": "yomni.settings.sections",

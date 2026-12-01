@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
+import type { AgentConnection } from "@yomni/contracts";
 import type { VendorAccount } from "@yomni/contracts/model-accounts";
-import { selectQuotaAccount } from "../ui/model-quota-account";
+import {
+  selectCodexQuotaConnection,
+  selectQuotaAccount,
+} from "../ui/model-quota-account";
 
 function account(
   id: string,
@@ -54,6 +58,59 @@ describe("status bar quota account", () => {
     expect(
       selectQuotaAccount([
         provider("openai-codex", account("personal"), account("work")),
+      ]),
+    ).toBeUndefined();
+  });
+});
+
+function codexConnection(
+  id: string,
+  options: Partial<AgentConnection> = {},
+): AgentConnection {
+  return {
+    id,
+    name: id,
+    adapterId: "codex",
+    executable: "codex",
+    authentication: "cli",
+    enabled: true,
+    models: [],
+    updatedAt: "2026-12-01T00:00:00Z",
+    inspection: {
+      connected: true,
+      account: { state: "connected", label: id, managed: false },
+      models: [],
+    },
+    ...options,
+  };
+}
+
+describe("status bar Codex CLI fallback", () => {
+  it("finds the only active, signed-in Codex CLI with an API selection", () => {
+    const codex = codexConnection("codex");
+    const signedOut = codexConnection("signed-out", {
+      inspection: {
+        connected: true,
+        account: { state: "sign-in-required", label: "", managed: false },
+        models: [],
+      },
+    });
+    expect(
+      selectCodexQuotaConnection([
+        signedOut,
+        codexConnection("claude", { adapterId: "claude-code" }),
+        codexConnection("disabled", { enabled: false }),
+        codexConnection("unchecked", { inspection: undefined }),
+        codex,
+      ]),
+    ).toBe(codex);
+  });
+
+  it("does not choose between multiple signed-in Codex CLI connections", () => {
+    expect(
+      selectCodexQuotaConnection([
+        codexConnection("personal"),
+        codexConnection("work"),
       ]),
     ).toBeUndefined();
   });
