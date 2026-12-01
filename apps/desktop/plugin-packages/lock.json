@@ -959,17 +959,17 @@
       "id": "yomni.skills",
       "version": "1.0.0",
       "directory": "skills",
-      "package": "yomni.skills-1.0.0-win32-x64-149-4e173de0ab78.yomni.tgz",
+      "package": "yomni.skills-1.0.0-win32-x64-149-b974d582bcdb.yomni.tgz",
       "packageName": "@yomni/plugin-skills",
-      "sha256": "a35c00620acfc3118be8994fe1e1ab81e3df3d72c40f952dee343eeca35298d3",
-      "generation": "4e173de0ab78255af181d3bc44bd73211aea73ce9fe78a5480abbcccf913f5e2",
+      "sha256": "7c29d3029db1dd216446e06e8f276acd5b6f7643ef6b45c696d5d4d005403eb3",
+      "generation": "b974d582bcdbd9a3ce18db4b952301e002fc6b1dba5f241ef64d78f516eb186a",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/skills",
-        "commit": "e2007f127dc9e56f487f06b6a92e7162d9317cea",
+        "commit": "a06ff24fb56b0cb5f91649ae1351d480a2501111",
         "dirty": false
       }
     },
