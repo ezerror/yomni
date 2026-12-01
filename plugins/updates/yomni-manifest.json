@@ -314,17 +314,40 @@
         {
           "id": "yomni.updates.entry",
           "target": {
-            "kind": "yomni.app-shell.sidebar-footer-view",
+            "slot": "yomni.app-shell.status-bar.end",
             "version": 1
           },
           "content": {
+            "title": "Application updates",
+            "locales": {
+              "zh-CN": { "title": "应用更新" }
+            },
             "component": {
               "module": "entry",
               "export": "default"
             },
             "props": {},
-            "order": 30,
-            "grow": 0
+            "order": 55
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.updates.settings",
+          "target": {
+            "slot": "yomni.settings.general.panels",
+            "version": 1
+          },
+          "content": {
+            "title": "Application updates",
+            "locales": {
+              "zh-CN": { "title": "应用更新" }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {},
+            "order": 100
           },
           "commands": []
         }
@@ -336,6 +359,10 @@
     "entry": {
       "root": "dist/ui",
       "entry": "AppUpdateEntry.js"
+    },
+    "settings": {
+      "root": "dist/ui",
+      "entry": "UpdateSettingsPanel.js"
     }
   }
 }

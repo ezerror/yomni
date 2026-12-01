@@ -78,10 +78,12 @@ try {
   const sidebarFooter = page.locator(".yomni-chat-sidebar-footer");
   await expect(tasksEntry).toBeVisible();
   await expect(usageEntry).toBeVisible();
-  await expect(sidebarFooter).toBeVisible();
+  const updateEntry = bar.locator('[data-action-id="yomni.updates.entry"]');
+  await expect(updateEntry).toHaveCSS("display", "none");
+  await expect(sidebarFooter).toBeAttached();
   await expect(
     sidebarFooter.getByRole("button", {
-      name: /Background tasks|Model usage/i,
+      name: /Background tasks|Model usage|Application updates/i,
     }),
   ).toHaveCount(0);
   const workspaceCall = (alias, method, input) =>

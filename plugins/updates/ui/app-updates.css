@@ -1,27 +1,9 @@
-.activity-bar button.app-update-entry {
-  position: relative;
-}
-.activity-bar button.app-update-active {
-  color: var(--yomni-accent);
-}
 .app-update-dot {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 6px;
-  height: 6px;
+  flex: none;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--yomni-accent);
-}
-.app-update-entry-progress {
-  position: absolute;
-  bottom: 0;
-  font-size: 9px;
-  line-height: 12px;
-  font-variant-numeric: tabular-nums;
-  background: var(--yomni-page);
-  padding: 0 2px;
-  border-radius: 3px;
+  background: var(--yomni-accent-text, var(--yomni-accent));
 }
 .app-update-status,
 .app-update-hint {

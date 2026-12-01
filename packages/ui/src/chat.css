@@ -112,7 +112,9 @@
   inline-size: 100%;
 }
 
-.yomni-overflow-action-bar[data-stacked] .yomni-overflow-action:empty {
+.yomni-overflow-action-bar[data-stacked] .yomni-overflow-action:empty,
+.yomni-overflow-action-bar[data-collapse-empty] .yomni-overflow-action-row > .yomni-overflow-action[data-empty-content],
+.yomni-overflow-action-popover[data-collapse-empty] .yomni-overflow-action-list > .yomni-overflow-action[data-empty-content] {
   display: none;
 }
 

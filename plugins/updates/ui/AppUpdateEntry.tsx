@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import { Tooltip } from "@yomni/ui/tooltip";
+import { StatusBarButton } from "@yomni/ui";
 import { Download, RefreshCw } from "@yomni/ui/icons";
 import type { AppUpdateState } from "@yomni/contracts/updates";
 import "./app-updates.css";
@@ -23,14 +23,19 @@ export function AppUpdateEntry() {
   useEffect(() => {
     let revision = 0,
       active = true;
+    const receive = (value: AppUpdateState) => {
+      if (!active) return;
+      setState(value);
+      if (!value.release) setOpen(false);
+    };
     const unsubscribe = updates.onChanged((value) => {
       revision++;
-      if (active) setState(value);
+      receive(value);
     });
     void updates
       .snapshot()
       .then((value) => {
-        if (active && revision === 0) setState(value);
+        if (revision === 0) receive(value);
       })
       .catch(() => {});
     return () => {
@@ -38,15 +43,13 @@ export function AppUpdateEntry() {
       unsubscribe();
     };
   }, [updates]);
-  if (!state) return null;
+  if (!state?.release || state.phase === "idle" || state.phase === "current")
+    return null;
   const label = zh ? "应用更新" : "Application updates";
   const transfer = state.phase === "downloading" || state.phase === "verifying";
-  const ready = state.phase === "ready",
-    available = !!state.release;
+  const ready = state.phase === "ready";
   const status = {
-    idle: zh ? "尚未检查更新" : "Updates have not been checked",
     checking: zh ? "正在检查新版本…" : "Checking for updates…",
-    current: zh ? "暂未发现新版本" : "You are up to date",
     available: zh ? "发现新版本" : "A new version is available",
     downloading: zh ? "正在下载更新" : "Downloading update",
     verifying: zh ? "正在校验安装包…" : "Verifying installer…",
@@ -69,39 +72,35 @@ export function AppUpdateEntry() {
     }
   };
   const notes = zh
-    ? state.release?.notes.zhCN
-    : state.release?.notes.en || state.release?.notes.zhCN;
+    ? state.release.notes.zhCN
+    : state.release.notes.en || state.release.notes.zhCN;
   return (
     <>
-      <Tooltip
-        content={`${label} · ${status}${transfer ? ` ${state.progress}%` : ""}`}
-        side="right"
+      <StatusBarButton
+        label={label}
+        aria-description={`${status}${transfer ? ` ${state.progress}%` : ""}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-status-active="true"
+        onClick={() => {
+          setError("");
+          setOpen(true);
+        }}
       >
-        <button
-          type="button"
-          className={`app-update-entry${available ? " app-update-active" : ""}`}
-          aria-label={label}
-          onClick={() => setOpen(true)}
-        >
-          <Download size={18} />
-          {available && !transfer && <span className="app-update-dot" />}
-          {transfer && (
-            <span
-              className="app-update-entry-progress"
-              aria-label={`${state.progress}%`}
-            >
-              {state.progress}%
-            </span>
-          )}
-        </button>
-      </Tooltip>
+        <Download size={14} aria-hidden />
+        {transfer ? (
+          <span aria-hidden>{state.progress}%</span>
+        ) : (
+          <span className="app-update-dot" aria-hidden />
+        )}
+      </StatusBarButton>
       <Dialog
         open={open}
         onOpenChange={setOpen}
         size="wide"
         title={label}
         icon={<Download size={21} />}
-        description={`${state.currentVersion}${state.release ? ` → ${state.release.version}` : ""}`}
+        description={`${state.currentVersion} → ${state.release.version}`}
         footerStart={
           <span className="app-update-status" role="status">
             {status}
@@ -145,7 +144,6 @@ export function AppUpdateEntry() {
                 {zh ? "重启并安装" : "Restart and install"}
               </Button>
             ) : (
-              available &&
               !transfer &&
               state.phase !== "installing" && (
                 <Button

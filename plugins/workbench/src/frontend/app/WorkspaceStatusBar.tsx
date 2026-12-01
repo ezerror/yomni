@@ -120,6 +120,7 @@ function WorkspaceStatusBarItems({
         }))}
       labels={labels}
       placement="above-end"
+      collapseEmpty
       preferenceKey={`yomni.slot-layout.status-bar.${side}.v1`}
       editorGroup={{
         title: t(side === "start" ? "statusBar.left" : "statusBar.right"),

@@ -58,9 +58,11 @@ function readPreference(key: string | undefined): Preference[] {
 function ManagedAction({
   item,
   register,
+  collapseEmpty,
 }: {
   item: OverflowActionBarItem;
   register: (id: string, element: HTMLDivElement | null) => void;
+  collapseEmpty?: boolean | undefined;
 }) {
   const [host] = useState(() => {
     if (typeof document === "undefined") return null;
@@ -73,6 +75,33 @@ function ManagedAction({
     register(item.id, host);
     return () => register(item.id, null);
   }, [host, item.id, register]);
+  useLayoutEffect(() => {
+    if (!host || !collapseEmpty || item.minInlineSize !== undefined) return;
+    const update = () => {
+      // Trusted plugin modules can leave their stylesheet mounted while rendering no UI.
+      const hasContent = Array.from(host.childNodes).some((child) =>
+        child instanceof Element
+          ? child.localName !== "style"
+          : child.nodeType === Node.TEXT_NODE && !!child.textContent?.trim(),
+      );
+      host.toggleAttribute("data-empty-content", !hasContent);
+    };
+    update();
+    const observer = new MutationObserver((records) => {
+      if (records.some(({ target }) => target === host || target.parentNode === host)) {
+        update();
+      }
+    });
+    observer.observe(host, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    return () => {
+      observer.disconnect();
+      host.removeAttribute("data-empty-content");
+    };
+  }, [host, collapseEmpty, item.minInlineSize]);
   return host ? createPortal(item.children, host) : item.children;
 }
 
@@ -86,6 +115,7 @@ export function OverflowActionBar({
   widthBudget,
   stackLimit,
   expandedItemId,
+  collapseEmpty,
   className,
 }: {
   items: readonly OverflowActionBarItem[];
@@ -100,6 +130,8 @@ export function OverflowActionBar({
   stackLimit?: number | undefined;
   /** Give an active interaction the entire row until it finishes. */
   expandedItemId?: string | undefined;
+  /** Keep empty contributions mounted without allocating space for them. */
+  collapseEmpty?: boolean | undefined;
   className?: string | undefined;
 }) {
   const [preferences, setPreferences] = useState(() =>
@@ -186,14 +218,18 @@ export function OverflowActionBar({
             (item.grow ? 2 : 0) + (placementOf(item.id) === "pinned" ? 1 : 0),
         };
       });
+      const empty = stacked || collapseEmpty
+        ? candidates.filter((item) => item.size === 0)
+        : [];
+      const filled = empty.length
+        ? candidates.filter((item) => item.size > 0)
+        : candidates;
       let next: ReadonlySet<string>;
       if (stackLimit !== undefined) {
-        const filled = candidates.filter((item) => item.size > 0);
-        const empty = candidates.filter((item) => item.size === 0);
         filled.sort((a, b) => b.priority - a.priority);
-        next = new Set([...filled.slice(0, stackLimit), ...empty].map((item) => item.id));
+        next = new Set(filled.slice(0, stackLimit).map((item) => item.id));
       } else {
-        const total = candidates.reduce((sum, item) => sum + item.size + 4, 0);
+        const total = filled.reduce((sum, item) => sum + item.size + 4, 0);
         const naturalSize = editable ? total + 28 : Math.max(0, total - 4);
         const limit = vertical ? 124 : widthBudget;
         if (limit !== undefined) {
@@ -208,13 +244,14 @@ export function OverflowActionBar({
         const size = vertical ? bounds.height : bounds.width;
         if (!size) return;
         next = placeActionBarItems(
-          candidates,
+          filled,
           Math.floor(size),
           4,
           28,
           editable,
         );
       }
+      if (empty.length) next = new Set([...next, ...empty.map((item) => item.id)]);
       setVisible((previous) =>
         previous?.size === next.size && [...next].every((id) => previous.has(id))
           ? previous
@@ -314,6 +351,7 @@ export function OverflowActionBar({
       className={`yomni-overflow-action-bar ${className ?? ""}`}
       data-orientation={orientation}
       data-stacked={stacked || undefined}
+      data-collapse-empty={collapseEmpty || undefined}
       data-expanded-item={!!expanded || undefined}
       data-empty={(combined && available.length === 0) || undefined}
       ref={bar}
@@ -331,7 +369,12 @@ export function OverflowActionBar({
       <div className="yomni-overflow-action-parking" aria-hidden="true" inert ref={parking} />
       {ordered.map((item) => (
         item.defaultPlacement !== "hidden" || placementOf(item.id) !== "hidden"
-          ? <ManagedAction key={item.id} item={item} register={register} />
+          ? <ManagedAction
+              key={item.id}
+              item={item}
+              register={register}
+              collapseEmpty={collapseEmpty}
+            />
           : null
       ))}
       <IconButton
@@ -365,6 +408,7 @@ export function OverflowActionBar({
           aria-label={editing ? labels.edit : labels.more}
           className="yomni-overflow-action-popover yomni-menu-surface"
           data-stacked={stacked || undefined}
+          data-collapse-empty={collapseEmpty || undefined}
         >
           {!editing && <div className="yomni-overflow-action-list" ref={setOverflowHost} />}
           {editable && !editing && <Button size="small" variant="ghost" onClick={() => setEditing(true)}>{labels.edit}</Button>}

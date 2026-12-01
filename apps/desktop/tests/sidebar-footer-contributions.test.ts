@@ -41,7 +41,7 @@ it("composes built-in and independent footer entries through one slot and revoke
   );
   const contributors = [
     { name: "user-accounts" },
-    { name: "updates" },
+    { name: "updates", statusSide: "end" },
     { name: "usage", statusSide: "start" },
     { name: "plugin-manager", statusSide: "end" },
   ];
@@ -70,15 +70,19 @@ it("composes built-in and independent footer entries through one slot and revoke
     }
     registry.register(`yomni.${name}`, [], [], entries);
   }
-  for (const { name, statusSide } of contributors) {
-    if (!statusSide) continue;
+  for (const statusSide of ["start", "end"]) {
     const status = registry.resolve(
       "yomni.app-shell",
       statusPrefix + statusSide,
       {},
       "",
     );
-    expect(status.matches.map((item) => item.owner)).toEqual([`yomni.${name}`]);
+    const owners = contributors
+      .filter((entry) => entry.statusSide === statusSide)
+      .map(({ name }) => `yomni.${name}`);
+    expect(status.matches.map((item) => item.owner).sort()).toEqual(
+      owners.sort(),
+    );
     expect(status.diagnostics).toEqual([]);
   }
   const independent: PluginSlotContribution = {
