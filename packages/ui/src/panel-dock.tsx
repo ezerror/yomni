@@ -1,12 +1,39 @@
 "use client";
 export * from "./panel-tab-strip.js";
-import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useLayoutEffect, useRef, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from "react";
 import { Tooltip } from "./tooltip.js";
 import { X } from "./icons.js";
 import { cx } from "./provider.js";
 
-export const PanelDockSurface = forwardRef<HTMLElement, HTMLAttributes<HTMLElement>>(function PanelDockSurface({ className, ...props }, ref) {
-  return <aside {...props} ref={ref} className={cx("yomni-panel-dock", className)} />;
+export const PanelDockSurface = forwardRef<HTMLElement, HTMLAttributes<HTMLElement>>(function PanelDockSurface({ className, onClickCapture, ...props }, ref) {
+  const keyboardLaunch = useRef<{ surface: HTMLElement; launcher: HTMLElement } | null>(null);
+  useLayoutEffect(() => {
+    const launch = keyboardLaunch.current;
+    if (!launch || launch.launcher.isConnected) return;
+    keyboardLaunch.current = null;
+
+    const { surface } = launch;
+    const scope = surface.getRootNode() as Document | ShadowRoot;
+    const focused = scope.activeElement ?? surface.ownerDocument.activeElement;
+    // The panel can open after the user has already focused another control.
+    if (focused && focused !== surface.ownerDocument.body && (!("host" in scope) || focused !== scope.host)) return;
+
+    const tabs = surface.querySelectorAll<HTMLButtonElement>('button[role="tab"][aria-selected="true"]:not(:disabled)');
+    Array.from(tabs).find(tab => tab.closest(".yomni-panel-dock") === surface)?.focus({ preventScroll: true });
+  });
+
+  return <aside {...props} ref={ref} className={cx("yomni-panel-dock", className)} onClickCapture={event => {
+    onClickCapture?.(event);
+    if (event.defaultPrevented) return;
+    const surface = event.currentTarget;
+    const action = (event.target as Element).closest("button[data-launcher-action]");
+    const launcher = action?.closest<HTMLElement>(".yomni-panel-dock-launcher");
+    if (!launcher || launcher.closest(".yomni-panel-dock") !== surface) return;
+    const scope = surface.getRootNode() as Document | ShadowRoot;
+    keyboardLaunch.current = event.detail === 0 && launcher.contains(scope.activeElement)
+      ? { surface, launcher }
+      : null;
+  }} />;
 });
 export function PanelDockHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div {...props} className={cx("yomni-panel-dock-header", className)} />;

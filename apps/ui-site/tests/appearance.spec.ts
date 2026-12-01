@@ -399,5 +399,10 @@ test('panel dock preview switches and closes tabs through shared primitives', as
   await expect(launcher.getByRole('button', { name: /^笔记/ })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(dock.getByRole('tabpanel')).toContainText('项目笔记');
+  await expect(dock.getByRole('tab', { name: '笔记', exact: true })).toBeFocused();
+  await dock.getByRole('button', { name: '关闭标签', exact: true }).click();
+  await launcher.press('1');
+  await expect(dock.getByRole('tabpanel')).toContainText('交互式终端');
+  await expect(dock.getByRole('tab', { name: '终端', exact: true })).toBeFocused();
   await expect.poll(() => dock.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
 });
