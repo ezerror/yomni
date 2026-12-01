@@ -1,8 +1,10 @@
 import {
   workbenchPage,
   prepareAccount,
+  nativeContributionCall,
   nativeServiceCall,
 } from "../../tests/desktop/native-services.mjs";
+import { localAuthFixture } from "../../tests/desktop/local-auth-fixture.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import {
   cp,
@@ -17,6 +19,7 @@ import { resolve, join, relative, isAbsolute, delimiter } from "node:path";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { c } from "tar";
+import { parse, stringify } from "yaml";
 import { verifyBundledProduct } from "./bundled-product.mjs";
 
 if (!process.argv[2])
@@ -31,6 +34,7 @@ const result = { passed: false, source, evidence, steps: [] };
 const errors = [];
 let app;
 let page;
+let auth;
 function runtimeEnvironment() {
   const env = {
     ...process.env,
@@ -79,11 +83,7 @@ async function launch() {
   page = await workbenchPage(app);
   page.on("pageerror", (error) => errors.push(error.message));
   result.steps.push(`Declared root frontend after ${Date.now() - started} ms`);
-  await prepareAccount(page, {
-    username: "verification",
-    displayName: "Verification",
-    password: "VerificationPass123!",
-  });
+  await prepareAccount(page, auth.credentials);
   await expect(
     page.getByRole("textbox", { name: /^(Message|消息)$/, exact: true }),
   ).toBeEditable({ timeout: 30000 });
@@ -101,8 +101,25 @@ async function list() {
   return nativeServiceCall(page, "pluginCatalog", "list", {});
 }
 
+function manage(method, input) {
+  return nativeContributionCall(
+    page,
+    ["yomni.app-shell.plugin-manager"],
+    "pluginManagement",
+    method,
+    input,
+  );
+}
+
 try {
   const verified = await verifyBundledProduct(product);
+  // The packaged app reads its own configuration. Point only the isolated copy at localhost.
+  auth = await localAuthFixture();
+  const configPath = join(product, "resources/config/default.yml");
+  const config = parse(await readFile(configPath, "utf8"));
+  const accounts = config.profiles.default.plugins["yomni.user-accounts"];
+  accounts.config = { ...accounts.config, ...auth.config };
+  await writeFile(configPath, stringify(config));
   await launch();
   const initial = await list();
   await writeFile(
@@ -166,7 +183,6 @@ try {
       title: manifest.name,
       permissions: [],
       declarations: {},
-      activationScope: "global",
     }),
   );
   await writeFile(
@@ -181,23 +197,13 @@ try {
       filePaths: [path],
     });
   }, fixture);
-  const localPlan = await nativeServiceCall(
-    page,
-    "pluginManagement",
-    "importPackage",
-    {},
-  );
+  const localPlan = await manage("importPackage", {});
   expect(localPlan?.rootId).toBe(id);
-  await nativeServiceCall(page, "pluginManagement", "confirmInstall", {
+  await manage("confirmInstall", {
     token: localPlan.token,
   });
-  const ticket = await nativeServiceCall(
-    page,
-    "pluginManagement",
-    "prepareEnable",
-    { id, enabled: true },
-  );
-  await nativeServiceCall(page, "pluginManagement", "setEnabled", {
+  const ticket = await manage("prepareEnable", { id, enabled: true });
+  await manage("setEnabled", {
     id,
     enabled: true,
     token: ticket.token,
@@ -211,7 +217,7 @@ try {
   expect(
     (await list()).plugins.find((item) => item.manifest.id === id)?.state,
   ).toBe("active");
-  await nativeServiceCall(page, "pluginManagement", "remove", { id });
+  await manage("remove", { id });
   expect((await list()).plugins.some((item) => item.manifest.id === id)).toBe(
     false,
   );
@@ -245,6 +251,7 @@ try {
     .catch(() => {});
 } finally {
   await app?.close();
+  await auth?.close();
   await writeFile(
     join(evidence, "result.json"),
     JSON.stringify({ ...result, errors }, null, 2),
