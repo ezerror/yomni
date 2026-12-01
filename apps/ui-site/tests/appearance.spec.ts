@@ -211,41 +211,53 @@ test('cancelling an activity question never proceeds to the read step', async ({
   await expect(page.getByText('读取来源网页', { exact: true })).toHaveCount(0);
 });
 
-test('activity styles preserve the waiting input and collapse only after a reply', async ({ page }) => {
+test('activity stays expanded while waiting and collapses after the reply completes', async ({ page }) => {
   await page.goto('/#/components/agent-activity');
   const answer = page.getByRole('textbox', { name: '补充回答' });
   await expect(answer).toBeVisible();
   await answer.fill('先看科技新闻');
-  await answer.evaluate(node => { node.dataset.identity = 'original'; });
-  for (const style of ['活动流', '紧凑', '卡片']) {
-    await page.getByRole('combobox', { name: '执行风格', exact: true }).click();
-    await page.getByRole('option', { name: style, exact: true }).click();
-    await expect(answer).toHaveValue('先看科技新闻');
-    await expect(answer).toHaveAttribute('data-identity', 'original');
-    await expect(answer).toBeVisible();
-  }
+  const activity = page.locator('.yomni-agent-activity');
+  const toggle = activity.locator('.yomni-agent-activity-toggle');
+  await expect(toggle).toHaveAttribute('aria-disabled', 'true');
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(answer).toHaveValue('先看科技新闻');
+  await expect(answer).toBeVisible();
   await page.getByRole('button', { name: '提交回答', exact: true }).click();
-  await expect(page.locator('.yomni-agent-activity-toggle')).toHaveAttribute('aria-expanded', 'false');
-  await page.locator('.yomni-agent-activity-toggle').click();
+  await expect(activity).toHaveAttribute('data-status', 'complete');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.press('Enter');
   await expect(answer).toHaveValue('先看科技新闻');
   await expect(answer).toBeDisabled();
 });
 
-test('theme execution preview preserves input across styles and resets explicitly', async ({ page }) => {
+test('theme execution preview preserves input when expansion changes and resets explicitly', async ({ page }) => {
   await page.goto('/#/sample/theme');
-  const answer = page.getByRole('textbox', { name: '补充回答' });
+  const preview = page.getByRole('region', { name: '执行效果预览', exact: true });
+  const expansion = page.getByRole('combobox', { name: '执行过程展开方式', exact: true });
+  const viewport = preview.locator('.yomni-agent-activity-viewport');
+  const answer = preview.getByRole('textbox', { name: '补充回答' });
   await answer.fill('关注科技新闻');
-  for (const style of ['活动流', '紧凑摘要', '卡片']) {
-    await page.getByRole('combobox', { name: '执行过程', exact: true }).click();
-    await page.getByRole('option', { name: style, exact: true }).click();
+  await answer.evaluate(node => { node.dataset.identity = 'original'; });
+  for (const option of ['固定区域内滚动', '完整展开，与正文连续', '固定区域内滚动']) {
+    await expansion.click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+    await expect(expansion).toHaveText(option);
+    await expect(viewport).toHaveAttribute('data-overflow', 'expanded');
     await expect(answer).toHaveValue('关注科技新闻');
+    await expect(answer).toHaveAttribute('data-identity', 'original');
     await expect(answer).toBeEnabled();
   }
-  await page.getByRole('button', { name: '提交回答', exact: true }).click();
+  await preview.getByRole('button', { name: '提交回答', exact: true }).click();
+  await expect(preview.getByRole('button', { name: '预览过程已完成', exact: true })).toBeVisible();
+  await expect(viewport).toHaveAttribute('data-overflow', 'scroll');
+  await preview.getByRole('button', { name: '用户问答', exact: true }).press('Enter');
   await expect(answer).toBeDisabled();
-  await page.getByRole('button', { name: '重置预览', exact: true }).click();
+  await expect(answer).toHaveValue('关注科技新闻');
+  await preview.getByRole('button', { name: '重置预览', exact: true }).click();
   await expect(answer).toBeEnabled();
   await expect(answer).toHaveValue('');
+  await expect(viewport).toHaveAttribute('data-overflow', 'expanded');
 });
 
 test('complete theme imports, persists and exports mode and accent', async ({ page }) => {
@@ -268,12 +280,13 @@ test('appearance preset, overrides and import survive reload', async ({ page }) 
   await page.goto('/#/sample/theme');
   await page.getByRole('button', { name: 'Codex', exact: true }).click();
   await expect(page.locator('.site-root')).toHaveAttribute('data-layout', 'connected');
-  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'timeline');
-  await page.getByRole('combobox', { name: '执行过程', exact: true }).click();
-  await page.getByRole('option', { name: '卡片', exact: true }).click();
+  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'standard');
+  const expansion = page.getByRole('combobox', { name: '执行过程展开方式', exact: true });
+  await expansion.click();
+  await page.getByRole('option', { name: '固定区域内滚动', exact: true }).click();
   await page.reload();
   await expect(page.locator('.site-root')).toHaveAttribute('data-layout', 'connected');
-  await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'standard');
+  await expect(expansion).toHaveText('固定区域内滚动');
   await page.getByLabel('导入配置', { exact: true }).setInputFiles({ name: 'appearance.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, appearance: { layout: 'separated', panelGap: 22, execution: 'standard' } })) });
   await expect(page.locator('.site-root')).toHaveAttribute('data-layout', 'separated');
   await expect(page.locator('.site-root')).toHaveAttribute('data-execution-style', 'standard');
@@ -380,6 +393,11 @@ test('panel dock preview switches and closes tabs through shared primitives', as
   await expect(dock.getByText('项目笔记', { exact: true })).toBeVisible();
   await dock.getByRole('button', { name: '关闭标签', exact: true }).nth(1).click();
   await dock.getByRole('button', { name: '关闭标签', exact: true }).click();
-  await expect(dock.getByText('打开插件面板以开始。', { exact: true })).toBeVisible();
+  await expect(dock.getByRole('heading', { name: '打开面板', exact: true })).toBeVisible();
+  const launcher = dock.locator('.yomni-panel-dock-launcher');
+  await launcher.press('End');
+  await expect(launcher.getByRole('button', { name: /^笔记/ })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dock.getByRole('tabpanel')).toContainText('项目笔记');
   await expect.poll(() => dock.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
 });

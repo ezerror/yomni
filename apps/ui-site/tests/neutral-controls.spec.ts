@@ -132,10 +132,15 @@ for (const surface of ["plain", "settings", "shadow"])
         name: "Enabled",
         exact: true,
       });
+      await expect(enabled).toBeChecked();
+      const checkedColor = (await paint(enabled)).background;
       await scope.evaluate((el) =>
         (el as HTMLElement).style.setProperty("--yomni-accent", "#02d6af"),
       );
-      await expect(enabled).toHaveCSS("background-color", "rgb(2, 214, 175)");
+      await expect(enabled).toHaveCSS(
+        "background-color",
+        surface === "settings" ? checkedColor : "rgb(2, 214, 175)",
+      );
       await enabled.focus();
       await page.keyboard.press("Space");
       await expect(enabled).not.toBeChecked();
@@ -155,17 +160,18 @@ for (const surface of ["plain", "settings", "shadow"])
         name: "Primary action",
         exact: true,
       });
-      const initial = await paint(primary);
+      const primaryFace = () => primary.evaluate((button) =>
+        getComputedStyle(button, "::before").backgroundColor,
+      );
+      const initial = await primaryFace();
+      expect(initial).not.toBe("rgba(0, 0, 0, 0)");
       const navigation = page.locator(".yomni-tabs-underline .yomni-tabs-indicator");
       const navigationColor = (await paint(navigation)).background;
       await scope.evaluate((el) =>
         (el as HTMLElement).style.setProperty("--yomni-accent", "#2674d9"),
       );
       await page.waitForTimeout(220);
-      if (surface === "settings")
-        expect((await paint(primary)).background).toBe(initial.background);
-      else
-        expect((await paint(primary)).background).not.toBe(initial.background);
+      expect(await primaryFace()).toBe(initial);
       expect((await paint(navigation)).background).not.toBe(navigationColor);
       await expect(
         page.getByRole("textbox", { name: "Invalid name", exact: true }),

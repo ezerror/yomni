@@ -591,7 +591,7 @@ export default function ChatAppSample({ locale }: { locale: Locale }) {
             />
           )}
         </AgentActivity>
-        {message.text && <p>{message.text}</p>}
+        {message.text && <p role={failed ? "alert" : undefined}>{message.text}</p>}
         {(stopped || failed || message.stage === "denied") && (
           <Button
             variant="quiet"

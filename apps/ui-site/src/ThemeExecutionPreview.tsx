@@ -8,7 +8,7 @@ export default function ThemeExecutionPreview({ locale }: { locale: Locale }) {
   const [answer, setAnswer] = useState<AgentQuestionProps["answer"]>();
   const [run, setRun] = useState(0);
   const options = [t("科技", "Technology"), t("全部领域", "All topics")];
-  return <SettingsPanel title={t("执行效果预览", "Execution preview")} description={t("切换执行风格查看同一过程；回答需要手动提交，切换不会清空输入。", "Change the execution style for the same activity. Answers require submission; style changes preserve your input.")}>
+  return <SettingsPanel title={t("执行效果预览", "Execution preview")}>
     <AgentActivity key={run} label={answer ? t("预览过程已完成", "Preview completed") : t("等待你的回答", "Waiting for your answer")} status={answer ? "complete" : "waiting"} defaultOpen>
       <AgentReasoning title={t("思考完毕", "Reasoning complete")} content={t("先确认关注领域，再整理新闻来源。", "Confirm the topic before collecting news sources.")} duration="0.2s" tokens="45" />
       <ToolExecution name="ask_user_question" kind="question" title={t("用户问答", "Question")} state={answer ? "done" : "running"} awaitingInput={!answer} locale={locale === "en" ? "en" : "zh"}>
