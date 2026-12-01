@@ -8,6 +8,14 @@ import { verifyBundledProduct } from "./bundled-product.mjs";
 
 const exec = promisify(execFile);
 
+function validateResourcePath(path) {
+  if (
+    /[\\:\x00-\x1f]/.test(path) ||
+    path.split("/").some((part) => !part || part === "." || part === "..")
+  )
+    throw new Error("Invalid installer resource path");
+}
+
 /** Windows ships libarchive tar. Read known members, never execute the installer. */
 export async function inspectInstaller(bytes, expected) {
   const payload = readInstallerPayload(bytes);
@@ -27,10 +35,12 @@ export async function inspectInstaller(bytes, expected) {
     });
   try {
     await writeFile(archive, payload);
-    const listing = (await run(["-tf", archive], 16 * 1024 * 1024)).stdout
-      .toString("utf8")
-      .trim()
-      .split(/\r?\n/);
+    const listMembers = async (selection = []) =>
+      (await run(["-tf", archive, ...selection], 16 * 1024 * 1024)).stdout
+        .toString("utf8")
+        .trim()
+        .split(/\r?\n/);
+    const listing = await listMembers();
     const details = (await run(["-tvf", archive], 16 * 1024 * 1024)).stdout
       .toString("utf8")
       .split(/\r?\n/);
@@ -50,7 +60,7 @@ export async function inspectInstaller(bytes, expected) {
       rows.push(line);
       detailRows.set(name, rows);
     }
-    const member = (path) => {
+    const member = (path, type = "-") => {
       const matches = entries.get(path) ?? [];
       if (matches.length !== 1)
         throw new Error(`Installer member missing or duplicated: ${path}`);
@@ -59,12 +69,12 @@ export async function inspectInstaller(bytes, expected) {
       const maximum = 128 * 1024 * 1024;
       if (
         rows.length !== 1 ||
-        !fields?.[0]?.startsWith("-") ||
+        !fields?.[0]?.startsWith(type) ||
         !/^\d+$/.test(fields[4] ?? "") ||
         Number(fields[4]) > maximum
       )
         throw new Error(
-          `Installer member is not a bounded regular file: ${path}`,
+          `Installer member has an invalid type or size: ${path}`,
         );
       sizes.set(path, Number(fields[4]));
       return matches[0];
@@ -79,20 +89,16 @@ export async function inspectInstaller(bytes, expected) {
       lock.plugins.length > 128
     )
       throw new Error("Invalid installer plugin lock");
-    const paths = [
+    const metadata = [
       "resources/app/package.json",
       "resources/config/default.yml",
       "resources/host-runtime.json",
-      lockPath,
     ];
+    const paths = [...metadata, lockPath];
     for (const entry of listing) {
       const path = entry.replace(/^\.\//, "");
       if (!path.startsWith("resources/skills/") || path.endsWith("/")) continue;
-      if (
-        /[\\:\x00-\x1f]/.test(path) ||
-        path.split("/").some((part) => !part || part === "." || part === "..")
-      )
-        throw new Error("Invalid installer skill resource path");
+      validateResourcePath(path);
       paths.push(path);
     }
     for (const item of lock.plugins) {
@@ -109,13 +115,7 @@ export async function inspectInstaller(bytes, expected) {
       if (!leaves.length) throw new Error("Installer plugin directory missing");
       for (const path of leaves) {
         const normalized = path.replace(/^\.\//, "");
-        if (
-          /[\\:\x00-\x1f]/.test(normalized) ||
-          normalized
-            .split("/")
-            .some((part) => !part || part === "." || part === "..")
-        )
-          throw new Error("Invalid installer resource path");
+        validateResourcePath(normalized);
         paths.push(normalized);
       }
     }
@@ -131,16 +131,38 @@ export async function inspectInstaller(bytes, expected) {
       paths.length > 100000
     )
       throw new Error("Unexpected installer plugin package inventory");
-    await mkdir(product);
-    const selected = paths.map(member);
+    const trees = ["resources/plugins", "resources/skills"];
+    const selection = [...trees, ...metadata.map((path) => member(path))];
+    const pendingFiles = new Set(paths);
+    const seen = new Set();
+    // Validate exactly the entries tar will select, including explicit directories.
+    for (const entry of await listMembers(selection)) {
+      const path = entry.replace(/^\.\//, "");
+      const name = path.replace(/\/$/, "");
+      validateResourcePath(name);
+      const key = process.platform === "win32" ? name.toLowerCase() : name;
+      if (seen.has(key))
+        throw new Error("Duplicate installer resource: " + path);
+      seen.add(key);
+      if (pendingFiles.delete(path)) {
+        member(path);
+      } else if (
+        (path.endsWith("/") || trees.includes(name)) &&
+        trees.some((tree) => name === tree || name.startsWith(tree + "/"))
+      ) {
+        member(path, "d");
+      } else throw new Error("Unexpected installer resource: " + path);
+    }
+    if (pendingFiles.size)
+      throw new Error("Installer selection is missing required contents");
     if (
       [...sizes.values()].reduce((sum, size) => sum + size, 0) >
       1024 * 1024 * 1024
     )
       throw new Error("Installer plugin inventory exceeds extraction budget");
-    // Only these exact leaf members are extracted; archive parent links are never selected.
-    const selection = join(root, "selected-files.txt");
-    await writeFile(selection, selected.join("\n") + "\n", "utf8");
+    // The included subtrees contain only the verified files and genuine directories.
+    // Passing one tar pattern per file is quadratic for the Windows libarchive matcher.
+    await mkdir(product);
     await run(
       [
         "-xf",
@@ -149,12 +171,12 @@ export async function inspectInstaller(bytes, expected) {
         product,
         "--no-same-owner",
         "--no-same-permissions",
-        "-T",
-        selection,
+        ...selection,
       ],
       undefined,
       600000,
     );
+    const checkedParents = new Set([product]);
     for (const path of paths) {
       const target = join(product, path);
       const stat = await lstat(target);
@@ -166,11 +188,13 @@ export async function inspectInstaller(bytes, expected) {
         throw new Error(`Invalid installer file: ${path}`);
       for (
         let parent = dirname(target);
-        parent !== product;
+        !checkedParents.has(parent);
         parent = dirname(parent)
-      )
-        if ((await lstat(parent)).isSymbolicLink())
-          throw new Error("Installer parent link forbidden");
+      ) {
+        if (!(await lstat(parent)).isDirectory())
+          throw new Error("Invalid installer parent directory");
+        checkedParents.add(parent);
+      }
     }
     return await verifyBundledProduct(product, expected);
   } finally {
