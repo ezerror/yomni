@@ -213,6 +213,24 @@ def _share_assets(metadata: _ShareMetadata | None, stylesheet: str) -> tuple[str
     )
 
 
+def _inline_runtime_scripts(markup: str) -> str:
+    vendor = _SKILL_DIRECTORY / "assets" / "third-party"
+    sources = json.loads((vendor / "sources.json").read_text(encoding="utf-8"))
+    for file, metadata in sources.items():
+        url = re.escape(metadata["templateUrl"])
+        tag = rf'<script\b[^>]*\bsrc="{url}"[^>]*></script>'
+        source = re.sub(
+            r"</script",
+            lambda _: r"<\/script",
+            (vendor / file).read_text(encoding="utf-8"),
+            flags=re.IGNORECASE,
+        )
+        markup, matches = re.subn(tag, lambda _: f"<script>{source}</script>", markup)
+        if matches != 1:
+            raise ValueError(f"Expected one template script for {file}, found {matches}")
+    return markup
+
+
 def _render_document(fragment: str, title: str, metadata: _ShareMetadata | None = None) -> str:
     stylesheet = (_SKILL_DIRECTORY / "assets" / "visualize.css").read_text(
         encoding="utf-8",
@@ -234,7 +252,9 @@ def _render_document(fragment: str, title: str, metadata: _ShareMetadata | None 
         )
         .replace("</script", r"<\/script")
     )
-    inner_html = inner_kit.replace(_FRAGMENT_PLACEHOLDER, calendar_script(fragment) + fragment)
+    inner_html = _inline_runtime_scripts(inner_kit).replace(
+        _FRAGMENT_PLACEHOLDER, calendar_script(fragment) + fragment
+    )
     share_styles, share_runtime = _share_assets(metadata, stylesheet)
     document_title = escape(title)
     frame_html = f"""<!doctype html>

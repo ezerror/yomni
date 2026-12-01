@@ -6,17 +6,10 @@ const read = async (path) =>
 const script = (value) =>
   `<script>${value.replace(/<\/script/gi, "<\\/script")}</script>`;
 let markup = await read("skills/visualize/assets/visualize.html");
-for (const [url, file] of [
-  [
-    "https://unpkg.com/@floating-ui/core@1.7.3/dist/floating-ui.core.umd.min.js",
-    "floating-ui-core.js",
-  ],
-  [
-    "https://unpkg.com/@floating-ui/dom@1.7.4/dist/floating-ui.dom.umd.min.js",
-    "floating-ui-dom.js",
-  ],
-  ["https://unpkg.com/lucide@1.17.0/dist/umd/lucide.js", "lucide.js"],
-]) {
+const vendorSources = JSON.parse(
+  await read("skills/visualize/assets/third-party/sources.json"),
+);
+for (const [file, { templateUrl: url }] of Object.entries(vendorSources)) {
   const expression = new RegExp(
     `<script\\b[^>]*\\bsrc="${url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*><\\/script>`,
   );

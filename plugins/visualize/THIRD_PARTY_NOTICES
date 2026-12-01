@@ -13,4 +13,5 @@ Lucide 1.17.0
 ISC license; includes Feather-derived icons under the MIT license.
 Exact downloaded sources and full license texts are retained in
 skills/visualize/assets/third-party/. The upstream runtime's version-pinned
-CDN references are replaced with these local copies during runtime generation.
+CDN references are replaced with these local copies in the embedded runtime
+and in standalone HTML exports.

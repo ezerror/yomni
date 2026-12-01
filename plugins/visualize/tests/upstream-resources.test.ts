@@ -26,7 +26,12 @@ it("preserves every upstream file with its original identity and all companion s
     expect(createHash("sha256").update(original).digest("hex"), path).toBe(
       digest,
     );
-    if (path.startsWith("skills/visualize/") && !path.endsWith("SKILL.md"))
+    // Yomni's standalone exporter embeds the vendored runtime scripts.
+    if (
+      path.startsWith("skills/visualize/") &&
+      !path.endsWith("SKILL.md") &&
+      path !== "skills/visualize/scripts/render.py"
+    )
       expect(await readFile(join(root, path)), path).toEqual(original);
   }
   expect(
