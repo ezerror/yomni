@@ -9,6 +9,27 @@
   gap: 6px;
   padding: 0 9px;
 }
+.yomni-control-button[aria-busy="true"] > .yomni-refresh-icon {
+  animation: yomni-refresh-spin calc(800ms * var(--yomni-motion-time-scale, 1)) linear infinite;
+  transform-origin: center;
+}
+
+@keyframes yomni-refresh-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+[data-motion="reduced"] .yomni-control-button[aria-busy="true"] > .yomni-refresh-icon {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yomni-control-button[aria-busy="true"] > .yomni-refresh-icon {
+    animation: none;
+  }
+}
+
 /* Public compact desktop control appearance, including portaled dialogs. */
 :is(.yomni-scope, .yomni-scope .yomni-dialog)
   .yomni-button.yomni-control-button[type] {

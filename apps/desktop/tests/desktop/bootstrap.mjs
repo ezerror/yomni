@@ -10,6 +10,7 @@ app.setPath(
 // Opt-in fault injection belongs only to this isolated desktop test launcher.
 const register = ipcMain.handle.bind(ipcMain);
 const composerModeDelay = Number(process.env.YOMNI_TEST_COMPOSER_MODE_DELAY_MS ?? 0);
+const quotaRefreshDelay = Number(process.env.YOMNI_TEST_QUOTA_REFRESH_DELAY_MS ?? 0);
 let closePending = false;
 if (
   (process.env.YOMNI_TEST_CLOSE_DIALOG) ===
@@ -36,6 +37,21 @@ const closeHandler =
       }
     }
     const request = args[0];
+    const slot = request?.request;
+    const service = slot?.operation === "service" ? slot.request : undefined;
+    if (
+      quotaRefreshDelay > 0 &&
+      channel === "plugins:slot-call" &&
+      request?.slot === "yomni.app-shell.status-bar.start" &&
+      service?.operation === "call" &&
+      service.alias === "connectionOperations" &&
+      service.method === "inspect"
+    ) {
+      return Promise.resolve(handler(event, ...args)).then(async (result) => {
+        await new Promise((resolve) => setTimeout(resolve, quotaRefreshDelay));
+        return result;
+      });
+    }
     if (
       composerModeDelay > 0 &&
       channel === "plugins:ui-request" &&

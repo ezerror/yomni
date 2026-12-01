@@ -24,6 +24,7 @@ const env = {
   ...process.env,
   YOMNI_DATA_DIR: profile,
   YOMNI_TEST_DATA: profile,
+  YOMNI_TEST_QUOTA_REFRESH_DELAY_MS: "900",
   YOMNI_DEFAULT_CONFIG: configFile,
   YOMNI_PLUGINS_DIR: plugins,
   YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
@@ -116,6 +117,36 @@ try {
     await page.screenshot({ path, animations: "disabled" });
     screenshots.push(path);
   };
+  const checkRefresh = async (
+    button,
+    { reducedMotion = false, useKeyboard = false } = {},
+  ) => {
+    await expect(button).toBeEnabled();
+    const icon = button.locator("svg");
+    await expect(icon).toHaveCount(1);
+    await expect(icon).toHaveCSS("animation-name", "none");
+    const width = await button.evaluate((element) => element.offsetWidth);
+    if (useKeyboard) await button.press("Enter");
+    else await button.click();
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect(button).toBeDisabled();
+    await expect(icon).toHaveCount(1);
+    expect(await button.evaluate((element) => element.offsetWidth)).toBe(width);
+    if (reducedMotion) {
+      await expect(icon).toHaveCSS("animation-name", "none");
+    } else {
+      await expect(icon).toHaveCSS("animation-name", "yomni-refresh-spin");
+      const readAngle = () =>
+        icon.evaluate((element) => getComputedStyle(element).transform);
+      const angle = await readAngle();
+      await expect
+        .poll(readAngle)
+        .not.toBe(angle);
+    }
+    await expect(button).toBeEnabled();
+    await expect(button).not.toHaveAttribute("aria-busy", "true");
+    await expect(icon).toHaveCSS("animation-name", "none");
+  };
   await resizeNativeWorkbench(app, page, 1240, 820);
   await selectModel("First Codex");
   const first = bar.getByRole("button", { name: /Codex.*39%/ });
@@ -125,6 +156,10 @@ try {
   await expect(page.locator(".yomni-status-bar-popover")).toContainText(
     "fixture@example.test",
   );
+  const accountRefresh = page
+    .locator(".yomni-status-bar-popover")
+    .getByRole("button", { name: "Refresh account" });
+  await checkRefresh(accountRefresh, { useKeyboard: true });
   await capture("light-quota");
   await page.keyboard.press("Escape");
   await expect(page.locator(".yomni-status-bar-popover")).toHaveCount(0);
@@ -132,7 +167,8 @@ try {
   await expect(first).toHaveCount(0);
   const second = bar.getByRole("button", { name: /Codex.*71%/ });
   await expect(second).toBeVisible();
-  await bar.getByRole("button", { name: "Refresh quota" }).click();
+  const refreshQuota = bar.getByRole("button", { name: "Refresh quota" });
+  await checkRefresh(refreshQuota);
   await expect(second).toBeVisible();
   await expect
     .poll(
@@ -142,6 +178,9 @@ try {
           .filter((line) => line.includes("account/rateLimits/read")).length,
     )
     .toBeGreaterThanOrEqual(2);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await checkRefresh(refreshQuota, { reducedMotion: true });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await workspaceCall("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 760, 700);
   await expect(
@@ -164,6 +203,7 @@ try {
     .toBe(true);
   await second.click();
   await expect(page.locator(".yomni-status-bar-popover")).toBeVisible();
+  await checkRefresh(accountRefresh);
   await capture("dark-narrow");
   await page.keyboard.press("Escape");
   await expect(page.locator(".yomni-status-bar-popover")).toHaveCount(0);

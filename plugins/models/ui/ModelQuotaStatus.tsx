@@ -183,7 +183,10 @@ function QuotaForProfile({
   const usedLabel = zh ? "已用" : "Used";
   const unavailable = zh ? "额度不可用" : "Quota unavailable";
   const label = `${title} · ${used ? `${usedLabel} ${used}${reset ? ` · ${reset}` : ""}` : unavailable}`;
-  const reload = () => setRefresh((value) => value + 1);
+  const reload = () => {
+    setBusy(true);
+    setRefresh((value) => value + 1);
+  };
   return (
     <>
       <StatusBarButton
@@ -207,11 +210,11 @@ function QuotaForProfile({
       {!(source === "cli" && remoteWorkspace) && (
         <StatusBarButton
           label={zh ? "刷新额度" : "Refresh quota"}
-          aria-busy={busy}
+          aria-busy={busy || undefined}
           disabled={busy}
           onClick={reload}
         >
-          <RefreshCw size={12} aria-hidden />
+          <RefreshCw size={12} className="yomni-refresh-icon" aria-hidden />
         </StatusBarButton>
       )}
       <PopoverMorph

@@ -236,10 +236,10 @@ export function AccountUsage({
           aria-label={zh ? "刷新账户信息" : "Refresh account"}
           title={zh ? "刷新账户信息" : "Refresh account"}
           disabled={busy}
-          loading={busy}
+          aria-busy={busy || undefined}
           onClick={onRefresh}
         >
-          <RefreshCw size={14} />
+          <RefreshCw size={14} className="yomni-refresh-icon" aria-hidden />
         </ModelButton>
       </header>
       {!!windows.length && (
@@ -437,12 +437,13 @@ export function ProviderUsageCard({
         <ModelButton
           variant="quiet"
           size="icon"
-          loading={busy}
+          disabled={busy}
+          aria-busy={busy || undefined}
           aria-label={zh ? "刷新用量" : "Refresh usage"}
           title={zh ? "刷新用量" : "Refresh usage"}
           onClick={onRefresh}
         >
-          {!busy && <RefreshCw size={14} />}
+          <RefreshCw size={14} className="yomni-refresh-icon" aria-hidden />
         </ModelButton>
       </header>
       {value.state === "ready" &&
