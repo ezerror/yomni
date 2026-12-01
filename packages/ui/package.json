@@ -32,6 +32,7 @@
     },
     "./file-reference.css": "./dist/file-reference.css",
     "./capsule-toolbar.css": "./dist/capsule-toolbar.css",
+    "./shared-controls.css": "./dist/shared-controls.css",
     "./capsule-toolbar": {
       "types": "./dist/capsule-toolbar.d.ts",
       "import": "./dist/capsule-toolbar.js"
