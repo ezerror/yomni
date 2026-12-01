@@ -80,6 +80,7 @@ it("runs the packaged storage owner through public read/refresh/events and prese
     () => true,
     async (id) => join(root, "owner-state", id),
   );
+  cleanups.push(() => runtime.close());
   runtime.add(
     storageSource({
       measure: (signal) =>
@@ -124,11 +125,13 @@ it("runs the packaged storage owner through public read/refresh/events and prese
       "example.storage-client",
     ]),
   );
-  cleanups.push(() => runtime.reconcile(new Set()));
   const storageEntry = runtime
     .list()
     .find((item) => item.manifest.id === "yomni.storage-usage");
   expect(storageEntry?.state, storageEntry?.error).toBe("active");
+  expect(
+    await consumer.services!.usage!.call("workspaceUsage", { projectId: "fixture" }),
+  ).toEqual({ unavailable: true });
   const client = new StorageUsageClient(consumer.services!.usage!),
     events = client.changes();
   cleanups.push(async () => {

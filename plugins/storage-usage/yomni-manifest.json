@@ -8,6 +8,10 @@
     "yomni.native-storage.read",
     "yomni.native-storage.manage"
   ],
+  "optionalPermissions": [
+    "yomni.app-projects.read",
+    "yomni.platform.resource-usage.read"
+  ],
   "requiresHost": {
     "yomni.services.callerAuthority": 1,
     "yomni.context.lifetime": 2,

@@ -118,22 +118,28 @@ async function terminalRuntime(transport: {
     }),
     load: async () => ({ activate: async () => ({}) }),
   });
-  await runtime.reconcile(
-    new Set(runtime.list().map((row) => row.manifest.id)),
-  );
-  expect(
-    runtime
-      .list()
-      .filter((row) => row.state !== "active")
-      .map((row) => ({ id: row.manifest.id, error: row.error })),
-  ).toEqual([]);
-  return {
-    runtime,
-    async close() {
+  async function close() {
+    try {
       await runtime.close();
+    } finally {
       await rm(root, { recursive: true, force: true });
-    },
-  };
+    }
+  }
+  try {
+    await runtime.reconcile(
+      new Set(runtime.list().map((row) => row.manifest.id)),
+    );
+    expect(
+      runtime
+        .list()
+        .filter((row) => row.state !== "active")
+        .map((row) => ({ id: row.manifest.id, error: row.error })),
+    ).toEqual([]);
+    return { runtime, close };
+  } catch (error) {
+    await close();
+    throw error;
+  }
 }
 
 it("dispatches registered public terminal commands across plugins with scoped ownership", async () => {
