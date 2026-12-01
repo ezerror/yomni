@@ -302,6 +302,81 @@ it("runs after relocation with conflicting versions and dependency cycles, witho
   }
 });
 
+it("shares one prepared dependency and preserves its module identity across sibling packages", async () => {
+  await withInstallation(async ({ installation, source, destination }) => {
+    const modules = join(installation, "node_modules");
+    await fixturePackage(
+      source,
+      "app",
+      { dependencies: { left: "1", right: "1" } },
+      'module.exports = [require("left"), require("right")];',
+    );
+    for (const name of ["left", "right"]) {
+      await fixturePackage(
+        join(modules, name),
+        name,
+        { dependencies: { shared: "1" } },
+        'module.exports = require("shared");',
+      );
+    }
+    await fixturePackage(
+      join(modules, "shared"),
+      "shared",
+      {},
+      'module.exports = { name: "shared" };',
+    );
+
+    await materializePackage(source, destination, installation);
+
+    const [left, right] = createRequire(import.meta.url)(destination);
+    expect(left).toBe(right);
+    await expect(
+      lstat(join(destination, "node_modules/shared/package.json")),
+    ).resolves.toBeTruthy();
+    for (const name of ["left", "right"])
+      await expect(
+        lstat(join(destination, "node_modules", name, "node_modules/shared")),
+      ).rejects.toMatchObject({ code: "ENOENT" });
+  });
+});
+
+it("preserves an absent optional dependency when a sibling can resolve it", async () => {
+  await withInstallation(async ({ installation, source, destination }) => {
+    const modules = join(installation, "node_modules");
+    await fixturePackage(
+      source,
+      "app",
+      { dependencies: { left: "1", right: "1" } },
+      'module.exports = [require("left"), require("right")];',
+    );
+    await fixturePackage(
+      join(modules, "left"),
+      "left",
+      { optionalDependencies: { maybe: "1" } },
+      'module.exports = require("maybe");',
+    );
+    await fixturePackage(
+      join(modules, "right"),
+      "right",
+      { optionalDependencies: { maybe: "1" } },
+      'try { module.exports = require("maybe"); } catch (error) { if (error.code !== "MODULE_NOT_FOUND") throw error; module.exports = "absent"; }',
+    );
+    await fixturePackage(
+      join(modules, "left/node_modules/maybe"),
+      "maybe",
+      {},
+      'module.exports = "installed";',
+    );
+
+    await materializePackage(source, destination, installation);
+
+    expect(createRequire(import.meta.url)(destination)).toEqual([
+      "installed",
+      "absent",
+    ]);
+  });
+});
+
 it("ignores optional dependencies and peers found only in an ancestor host installation", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-materialize-optional-"));
   const installation = join(root, "installation"),
