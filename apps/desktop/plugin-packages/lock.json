@@ -473,18 +473,18 @@
       "id": "yomni.git",
       "version": "0.1.2",
       "directory": "git",
-      "package": "yomni.git-0.1.2-win32-x64-149-2366887aca44.yomni.tgz",
+      "package": "yomni.git-0.1.2-win32-x64-149-e333272cdf9e.yomni.tgz",
       "packageName": "@yomni/plugin-git",
-      "sha256": "b3b7a949d205b68563929859b462fc36119582bf3799ded54b95144f6f236bed",
-      "generation": "2366887aca44adcc41141510dd828cb2defb3d9042dc4893a1f443151ca3a756",
+      "sha256": "524a5e85d626cedd341c9584142f0853f420059a95f4d7960dde5cfc9119098a",
+      "generation": "e333272cdf9ee3d0243dcc90b9882b0728d186d6cc54559e2bd50f3266c5f708",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/git",
-        "commit": "2c8f684f4235ac1a3dfd139e8bc4bb39592ee6c8",
-        "dirty": true
+        "commit": "e2007f127dc9e56f487f06b6a92e7162d9317cea",
+        "dirty": false
       }
     },
     {
@@ -812,21 +812,21 @@
       }
     },
     {
-      "sha256": "130f78a267d712cd9b3e0e04f88fd60980edec875d41e727440deda59cec966f",
-      "generation": "5b849174b32e62be74b8b6f45ae841c5ddb3570963a6181c61437272ca598285",
       "id": "yomni.plugin-manager",
       "version": "1.0.0",
-      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-5b849174b32e.yomni.tgz",
+      "directory": "plugin-manager",
+      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-11a8c6c32e2f.yomni.tgz",
       "packageName": "@yomni/plugin-plugin-manager",
+      "sha256": "73f50961a07733f06314983fb4d224d38cd5367c52d5ef970a8e0aded5488c32",
+      "generation": "11a8c6c32e2ff94f7c97e3864cdbc06d329ee2fbb550f1d4c340b4ebd920bcba",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "plugin-manager",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/plugin-manager",
-        "commit": "7df7d5546cf65cffe1ac288ba4448924d05b82d6",
-        "dirty": true
+        "commit": "e2007f127dc9e56f487f06b6a92e7162d9317cea",
+        "dirty": false
       }
     },
     {
@@ -956,21 +956,21 @@
       }
     },
     {
-      "sha256": "a432e66bbb4bf40e011aec8cbb55aac3478d843f38ad128d8f803a2363651b70",
-      "generation": "6d6330be7a87db98d9a309fb8546d2581acf755b2463cbaef7ae4cbb0a3f5d3d",
       "id": "yomni.skills",
       "version": "1.0.0",
-      "package": "yomni.skills-1.0.0-win32-x64-149-6d6330be7a87.yomni.tgz",
+      "directory": "skills",
+      "package": "yomni.skills-1.0.0-win32-x64-149-4e173de0ab78.yomni.tgz",
       "packageName": "@yomni/plugin-skills",
+      "sha256": "a35c00620acfc3118be8994fe1e1ab81e3df3d72c40f952dee343eeca35298d3",
+      "generation": "4e173de0ab78255af181d3bc44bd73211aea73ce9fe78a5480abbcccf913f5e2",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "skills",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/skills",
-        "commit": "ea638c3c79f57ec9fe6e3b3fec49ebc044393a7f",
-        "dirty": true
+        "commit": "e2007f127dc9e56f487f06b6a92e7162d9317cea",
+        "dirty": false
       }
     },
     {
@@ -1226,21 +1226,21 @@
       }
     },
     {
+      "sha256": "036b8f655f361c018b34f6d65e1df964e5d7425ca16648d8e341d32d5d4e61d7",
+      "generation": "b5c33faa5309e0c70de8db8fe8aa884c4241092c2c5fd85917dedadff4eea265",
       "id": "yomni.worktrees",
       "version": "0.1.6",
-      "directory": "worktrees",
-      "package": "yomni.worktrees-0.1.6-win32-x64-149-5fd9f3b2335e.yomni.tgz",
+      "package": "yomni.worktrees-0.1.6-win32-x64-149-b5c33faa5309.yomni.tgz",
       "packageName": "@yomni/plugin-worktrees",
-      "sha256": "e51f6797112b690a607b6be7e7bc4107dea7694ea54f64dd39aa7c7858390b65",
-      "generation": "5fd9f3b2335e9fb33b0e53b94aa082f06d67dcc400628a4cba0c6b6a530403a4",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "worktrees",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/worktrees",
-        "commit": "f69b36a28b9d740df9b5ee04da5ef00d9fb5d669",
-        "dirty": true
+        "commit": "e2007f127dc9e56f487f06b6a92e7162d9317cea",
+        "dirty": false
       }
     }
   ]
