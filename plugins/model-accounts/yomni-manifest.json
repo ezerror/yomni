@@ -87,6 +87,37 @@
       ],
       "access": [
         {
+          "id": "yomni.model-accounts.worker-transport.lease",
+          "title": "Lease a subscription model endpoint",
+          "description": "Give a calling worker temporary access to the selected subscription model.",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "租用订阅模型端点",
+              "description": "为调用方的工作进程提供访问所选订阅模型的临时连接。"
+            }
+          },
+          "effect": "execute",
+          "effects": [
+            "execute",
+            "external"
+          ],
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.worker-transport",
+            "operation": "lease"
+          }
+        },
+        {
           "id": "yomni.model-accounts.read",
           "title": "Read model accounts",
           "description": "Read vendor and account metadata without credentials",

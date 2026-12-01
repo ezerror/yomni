@@ -259,6 +259,21 @@ it("migrates a plugged-in preference and serializes concurrent settings updates"
     const service = result?.services?.["yomni.platform.work-power.settings"];
     if (!service?.methods) throw new Error("Missing work-power service");
     const { methods } = service;
+    const access = source.manifest.declarations?.provides?.access ?? [];
+    expect(
+      access
+        .flatMap(({ target }) =>
+          target.kind === "service-method" ? [target.operation] : [],
+        )
+        .sort(),
+    ).toEqual(Object.keys(methods).sort());
+    expect(
+      access
+        .flatMap(({ target }) =>
+          target.kind === "service-event" ? [target.operation] : [],
+        )
+        .sort(),
+    ).toEqual(Object.keys(service.events ?? {}).sort());
     await expect(methods.state!.call({}, scope)).resolves.toEqual({
       policy: "agent",
       agentOnAcOnly: true,

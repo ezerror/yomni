@@ -172,6 +172,58 @@
       ],
       "access": [
         {
+          "id": "yomni.scheduler.automations.read",
+          "title": "Read scheduled message summaries",
+          "description": "Read the target, latest outcome and next send time of scheduled messages in the current project.",
+          "group": {
+            "id": "yomni.scheduler",
+            "title": "Scheduled messages",
+            "locales": {
+              "zh": {
+                "title": "预约消息"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取预约消息摘要",
+              "description": "读取当前项目预约消息的发送目标、最近结果和下次发送时间。"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.scheduler.automations.read"
+          }
+        },
+        {
+          "id": "yomni.scheduler.messages.schedule",
+          "title": "Schedule confirmed chat messages",
+          "description": "Save a confirmed text message to send once later in the current conversation or project.",
+          "group": {
+            "id": "yomni.scheduler",
+            "title": "Scheduled messages",
+            "locales": {
+              "zh": {
+                "title": "预约消息"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预约发送已确认的消息",
+              "description": "保存已确认的文本消息，稍后在当前会话或项目中发送一次。"
+            }
+          },
+          "effect": "write",
+          "scope": "project",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.scheduler.messages.schedule"
+          }
+        },
+        {
           "id": "yomni.scheduler.automations.list",
           "title": "List scheduled message summaries",
           "description": "Read scheduled messages for the current project without their full message text",
@@ -187,6 +239,15 @@
             "kind": "service-method",
             "contract": "yomni.scheduler.automations.overview",
             "operation": "list"
+          },
+          "group": {
+            "id": "yomni.scheduler",
+            "title": "Scheduled messages",
+            "locales": {
+              "zh": {
+                "title": "预约消息"
+              }
+            }
           }
         },
         {
@@ -195,7 +256,26 @@
           "description": "Schedule a confirmed plain-text chat message",
           "effect": "write",
           "scope": "project",
-          "target": { "kind": "service-method", "contract": "yomni.scheduled-chat-messages", "operation": "create" }
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.scheduled-chat-messages",
+            "operation": "create"
+          },
+          "group": {
+            "id": "yomni.scheduler",
+            "title": "Scheduled messages",
+            "locales": {
+              "zh": {
+                "title": "预约消息"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预约发送聊天消息",
+              "description": "保存已确认的纯文本消息，到指定时间发送。"
+            }
+          }
         },
         {
           "id": "yomni.scheduler.tools.catalog",

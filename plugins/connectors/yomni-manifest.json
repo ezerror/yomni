@@ -180,37 +180,109 @@
           "id": "yomni.connectors.events.sources",
           "title": "List event connectors",
           "description": "Find approved HTTP connectors enabled in the current project",
-          "group": { "id": "yomni.connectors", "title": "Connectors" },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          },
           "effect": "read",
           "scope": "project",
-          "target": { "kind": "service-method", "contract": "yomni.connectors.events", "operation": "sources" }
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.connectors.events",
+            "operation": "sources"
+          },
+          "locales": {
+            "zh": {
+              "title": "列出事件连接器",
+              "description": "查找当前项目已启用并获准使用的 HTTP 连接器。"
+            }
+          }
         },
         {
           "id": "yomni.connectors.events.list",
           "title": "Discover event types",
           "description": "Read event types advertised by an enabled connector",
-          "group": { "id": "yomni.connectors", "title": "Connectors" },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          },
           "effect": "read",
           "scope": "project",
-          "target": { "kind": "service-method", "contract": "yomni.connectors.events", "operation": "list" }
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.connectors.events",
+            "operation": "list"
+          },
+          "locales": {
+            "zh": {
+              "title": "查看连接器事件类型",
+              "description": "读取已启用连接器提供的事件类型。"
+            }
+          }
         },
         {
           "id": "yomni.connectors.events.validate",
           "title": "Validate an event subscription",
           "description": "Check selected connector event type and filter values",
-          "group": { "id": "yomni.connectors", "title": "Connectors" },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          },
           "effect": "read",
           "scope": "project",
-          "target": { "kind": "service-method", "contract": "yomni.connectors.events", "operation": "validate" }
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.connectors.events",
+            "operation": "validate"
+          },
+          "locales": {
+            "zh": {
+              "title": "校验事件订阅",
+              "description": "校验所选连接器的事件类型和筛选条件。"
+            }
+          }
         },
         {
           "id": "yomni.connectors.events.stream",
           "title": "Subscribe to connector events",
           "description": "Read named push events from an enabled connector in the current project",
-          "group": { "id": "yomni.connectors", "title": "Connectors" },
+          "group": {
+            "id": "yomni.connectors",
+            "title": "Connectors",
+            "locales": {
+              "zh": {
+                "title": "连接器"
+              }
+            }
+          },
           "effect": "read",
           "scope": "project",
-          "target": { "kind": "service-method", "contract": "yomni.connectors.events", "operation": "stream" }
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.connectors.events",
+            "operation": "stream"
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅连接器事件",
+              "description": "接收当前项目中已启用连接器推送的指定事件。"
+            }
+          }
         },
         {
           "id": "yomni.connectors.read",

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import type { PluginAccessDefinition } from "@yomni/contracts";
 import type { PluginSource } from "@yomni/plugin-host";
 import type {
   PluginContext,
@@ -149,7 +150,132 @@ export function workPowerSource(power: WorkPower): PluginSource {
       description:
         "Set when the application requests protection from idle sleep",
     },
+  ] as const;
+  const group = {
+    id: OWNER,
+    title: "Keep-awake settings",
+    locales: { zh: { title: "保持唤醒设置" } },
+  };
+  const permissionAccess: readonly PluginAccessDefinition[] = [
+    {
+      ...permissions[0],
+      group,
+      effect: "read",
+      target: { kind: "permission", id: READ },
+      locales: {
+        zh: {
+          title: "读取保持唤醒设置",
+          description: "读取当前保持唤醒策略及其生效状态。",
+        },
+      },
+    },
+    {
+      ...permissions[1],
+      group,
+      effect: "write",
+      target: { kind: "permission", id: WRITE },
+      locales: {
+        zh: {
+          title: "更改保持唤醒设置",
+          description: "设置应用在何时请求阻止空闲休眠。",
+        },
+      },
+    },
   ];
+  const serviceOperations = [
+    {
+      operation: "get",
+      effect: "read",
+      title: "Read keep-awake mode",
+      description: "Read the current keep-awake mode for older callers.",
+      zh: {
+        title: "读取保持唤醒模式",
+        description: "为旧版调用方读取当前保持唤醒模式。",
+      },
+    },
+    {
+      operation: "set",
+      effect: "write",
+      title: "Set keep-awake mode",
+      description: "Change the policy using a legacy keep-awake mode.",
+      zh: {
+        title: "设置保持唤醒模式",
+        description: "使用旧版保持唤醒模式更改唤醒策略。",
+      },
+    },
+    {
+      operation: "status",
+      effect: "read",
+      title: "Read keep-awake status",
+      description: "Check the current mode and whether protection is active.",
+      zh: {
+        title: "读取保持唤醒状态",
+        description: "查看当前模式和保持唤醒是否生效。",
+      },
+    },
+    {
+      operation: "state",
+      effect: "read",
+      title: "Read keep-awake preferences and state",
+      description:
+        "Read the current policy, AC power preference and active state.",
+      zh: {
+        title: "读取保持唤醒偏好和状态",
+        description: "读取当前策略、接通电源时的偏好及生效状态。",
+      },
+    },
+    {
+      operation: "configure",
+      effect: "write",
+      title: "Update keep-awake preferences",
+      description:
+        "Change the current policy or require AC power for agent work.",
+      zh: {
+        title: "更新保持唤醒偏好",
+        description:
+          "更改保持唤醒策略，或将智能体工作期间的保持唤醒限制为接通电源时。",
+      },
+    },
+    {
+      operation: "changed",
+      effect: "observe",
+      title: "Watch keep-awake status",
+      description: "Receive legacy mode and active-status updates.",
+      zh: {
+        title: "监听保持唤醒状态",
+        description: "接收旧版保持唤醒模式及生效状态的变化。",
+      },
+    },
+    {
+      operation: "stateChanged",
+      effect: "observe",
+      title: "Watch keep-awake preferences and state",
+      description: "Receive updates when preferences or active state change.",
+      zh: {
+        title: "监听保持唤醒偏好和状态",
+        description: "在保持唤醒偏好或生效状态变化时接收更新。",
+      },
+    },
+  ] as const;
+  const serviceAccess: PluginAccessDefinition[] = serviceOperations.map(
+    ({ operation, effect, title, description, zh }) => ({
+      id:
+        SERVICE +
+        "." +
+        operation.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase()),
+      title,
+      description,
+      group,
+      locales: { zh },
+      effect,
+      scope: "global",
+      target: {
+        kind: effect === "observe" ? "service-event" : "service-method",
+        contract: PLATFORM_WORK_POWER_CONTRACT.contract,
+        operation,
+      },
+    }),
+  );
   return {
     manifest: {
       id: OWNER,
@@ -160,7 +286,12 @@ export function workPowerSource(power: WorkPower): PluginSource {
       main: "embedded",
       permissions: [READ, WRITE, "yomni.runs.read", "yomni.agent-tools.read"],
       contributions: ["permissions", "services"],
-      declarations: { provides: { permissions } },
+      declarations: {
+        provides: {
+          permissions,
+          access: [...permissionAccess, ...serviceAccess],
+        },
+      },
       consumes: {
         runs: {
           ...RUN_EXECUTION_QUERY,

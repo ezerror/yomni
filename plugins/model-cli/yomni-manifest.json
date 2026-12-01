@@ -175,11 +175,23 @@
           "description": "Read application-owned runtime process identities for resource measurement",
           "scope": "global",
           "effect": "read",
-          "target": { "kind": "permission", "id": "yomni.resources.process-inventory.read" },
+          "target": {
+            "kind": "permission",
+            "id": "yomni.resources.process-inventory.read"
+          },
           "locales": {
             "zh": {
               "title": "读取原生运行进程",
               "description": "读取应用所属运行进程，用于资源统计。"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
             }
           }
         },
@@ -198,6 +210,15 @@
             "zh": {
               "title": "读取原生 CLI 进程",
               "description": "读取运行中的托管进程及其工作区归属。"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
             }
           }
         },
@@ -450,7 +471,11 @@
           "description": "Read the installed and latest stable CLI versions",
           "scope": "global",
           "effect": "read",
-          "effects": ["read", "execute", "external"],
+          "effects": [
+            "read",
+            "execute",
+            "external"
+          ],
           "target": {
             "kind": "service-method",
             "contract": "yomni.models.cli-catalog",
@@ -461,6 +486,15 @@
               "title": "检查 CLI 版本",
               "description": "读取已安装版本和最新稳定版"
             }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
           }
         },
         {
@@ -469,7 +503,11 @@
           "description": "Upgrade the CLI through its verified installation method",
           "scope": "global",
           "effect": "write",
-          "effects": ["write", "execute", "external"],
+          "effects": [
+            "write",
+            "execute",
+            "external"
+          ],
           "target": {
             "kind": "service-method",
             "contract": "yomni.models.cli-operations",
@@ -480,6 +518,15 @@
               "title": "升级已安装的 CLI",
               "description": "通过已确认的安装方式升级 CLI"
             }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
           }
         },
         {
@@ -488,7 +535,11 @@
           "description": "Redeem a reset credit on the signed-in CLI account",
           "scope": "global",
           "effect": "external",
-          "effects": ["external", "execute", "write"],
+          "effects": [
+            "external",
+            "execute",
+            "write"
+          ],
           "target": {
             "kind": "service-method",
             "contract": "yomni.models.cli-operations",
@@ -498,6 +549,15 @@
             "zh": {
               "title": "使用账号重置卡",
               "description": "兑换当前 CLI 登录账号的一张重置卡"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
             }
           }
         },

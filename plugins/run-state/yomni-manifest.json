@@ -54,7 +54,15 @@
       "access": [
         {
           "id": "yomni.run-state.tool-wait",
-          "group": { "id": "yomni.run-state", "title": "Run state" },
+          "group": {
+            "id": "yomni.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
           "title": "Manage pending tool decisions",
           "description": "Save and settle a pending tool decision in its original session",
           "locales": {
@@ -65,11 +73,22 @@
           },
           "effect": "write",
           "scope": "conversation",
-          "target": { "kind": "permission", "id": "yomni.run-state.tool-wait" }
+          "target": {
+            "kind": "permission",
+            "id": "yomni.run-state.tool-wait"
+          }
         },
         {
           "id": "yomni.run-state.tool-wait.park",
-          "group": { "id": "yomni.run-state", "title": "Run state" },
+          "group": {
+            "id": "yomni.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
           "title": "Save a waiting tool",
           "description": "Record a tool known to be waiting without external effects",
           "effect": "write",
@@ -78,11 +97,25 @@
             "kind": "service-method",
             "contract": "yomni.runs.tool-wait",
             "operation": "park"
+          },
+          "locales": {
+            "zh": {
+              "title": "保存等待决定的工具调用",
+              "description": "记录尚未产生外部影响且正在等待决定的工具调用。"
+            }
           }
         },
         {
           "id": "yomni.run-state.tool-wait.decide",
-          "group": { "id": "yomni.run-state", "title": "Run state" },
+          "group": {
+            "id": "yomni.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": {
+                "title": "运行状态"
+              }
+            }
+          },
           "title": "Settle a waiting tool",
           "description": "Record the first explicit decision from the original source",
           "effect": "write",
@@ -91,6 +124,12 @@
             "kind": "service-method",
             "contract": "yomni.runs.tool-wait",
             "operation": "decide"
+          },
+          "locales": {
+            "zh": {
+              "title": "提交待决工具调用的决定",
+              "description": "记录原来源提交的第一个明确决定。"
+            }
           }
         },
         {

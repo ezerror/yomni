@@ -114,6 +114,15 @@
             "kind": "service-method",
             "contract": "yomni.storage-usage.query",
             "operation": "workspaceUsage"
+          },
+          "group": {
+            "id": "yomni.storage-usage",
+            "title": "Storage usage",
+            "locales": {
+              "zh": {
+                "title": "存储用量"
+              }
+            }
           }
         },
         {

@@ -7,6 +7,8 @@ import { commandsSource } from "../src/main/platform/commands-source";
 import { networkSource } from "../src/main/platform/network-source";
 import { storageSource } from "../src/main/platform/storage-source";
 import { resourceUsageSource } from "../src/main/platform/resource-usage-source";
+import { WorkPower } from "../src/main/platform/work-power";
+import { workPowerSource } from "../src/main/platform/work-power-source";
 import { uiFramesSource } from "../src/main/platform/ui-frames-source";
 import { pluginPlatformSource } from "../src/main/platform/plugin-platform-source";
 import { describe, expect, it } from "vitest";
@@ -47,6 +49,7 @@ const sources = [
     processInventory: () => [],
     applicationMetrics: () => [],
   }),
+  workPowerSource(new WorkPower({ start: () => 0, stop: () => {} })),
   uiFramesSource({
     snapshot: async () => ({}) as never,
     action: async () => ({}) as never,

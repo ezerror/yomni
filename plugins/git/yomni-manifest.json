@@ -124,6 +124,87 @@
     "provides": {
       "access": [
         {
+          "id": "yomni.git.review-annotations.available",
+          "title": "Check review annotation availability",
+          "description": "Check whether the current conversation can accept annotations on code changes.",
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查审查批注是否可用",
+              "description": "检查当前会话能否接收代码变更批注。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.git.review-annotations",
+            "operation": "available"
+          }
+        },
+        {
+          "id": "yomni.git.review-annotations.save",
+          "title": "Save a review annotation",
+          "description": "Add feedback on selected lines to the current conversation draft.",
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "保存审查批注",
+              "description": "将选中代码行的反馈添加到当前会话草稿。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.git.review-annotations",
+            "operation": "save"
+          }
+        },
+        {
+          "id": "yomni.git.review-annotations.remove",
+          "title": "Remove a review annotation",
+          "description": "Remove a review annotation from the current conversation draft.",
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "移除审查批注",
+              "description": "从当前会话草稿中移除审查批注。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.git.review-annotations",
+            "operation": "remove"
+          }
+        },
+        {
           "id": "yomni.git.review.load",
           "title": "Read change review",
           "description": "Read captured turn changes or current Git changes, file contents and comparison options.",

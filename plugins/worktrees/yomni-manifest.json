@@ -526,6 +526,58 @@
       ],
       "access": [
         {
+          "id": "yomni.worktrees.root.read",
+          "title": "Read the worktree directory",
+          "description": "Read the configured worktree directory for the current project.",
+          "group": {
+            "id": "yomni.worktrees",
+            "title": "Git worktrees",
+            "locales": {
+              "zh": {
+                "title": "Git 工作树"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取工作树目录",
+              "description": "读取当前项目设置的工作树目录。"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "target": {
+            "kind": "command",
+            "id": "yomni.worktrees.root.read"
+          }
+        },
+        {
+          "id": "yomni.worktrees.root.update",
+          "title": "Change the worktree directory",
+          "description": "Choose or reset where the current project creates new worktrees.",
+          "group": {
+            "id": "yomni.worktrees",
+            "title": "Git worktrees",
+            "locales": {
+              "zh": {
+                "title": "Git 工作树"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更改工作树目录",
+              "description": "为当前项目选择新建工作树的位置，或恢复默认位置。"
+            }
+          },
+          "effect": "write",
+          "scope": "project",
+          "target": {
+            "kind": "command",
+            "id": "yomni.worktrees.root.update"
+          }
+        },
+        {
           "id": "yomni.worktrees.list",
           "title": "List worktrees",
           "description": "Read Git worktrees, branches and checkout states in the current workspace.",

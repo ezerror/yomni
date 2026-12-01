@@ -1614,7 +1614,26 @@
           "description": "Read the outcome of a run submitted by this caller without its conversation content",
           "effect": "read",
           "scope": "conversation",
-          "target": { "kind": "service-method", "contract": "yomni.conversations.runs", "operation": "status" }
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.runs",
+            "operation": "status"
+          },
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "查看已提交的运行状态",
+              "description": "读取当前调用方提交的运行结果，范围仅限运行状态。"
+            }
+          }
         },
         {
           "id": "yomni.runs.conversations.stop",
