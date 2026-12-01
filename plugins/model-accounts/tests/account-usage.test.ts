@@ -77,6 +77,7 @@ describe("account quota projection", () => {
       new Response(
         JSON.stringify({
           plan_type: "pro_lite",
+          rate_limit_reset_credits: { available_count: 0 },
           rate_limit: {
             primary_window: {
               used_percent: 20,
@@ -147,6 +148,7 @@ describe("ChatGPT subscription quota recovery", () => {
   const usage = () =>
     Response.json({
       rate_limit: { primary_window: { used_percent: 10 } },
+      rate_limit_reset_credits: { available_count: 0 },
     });
   function fixture() {
     const stored: OAuthCredential = {
@@ -244,5 +246,82 @@ describe("ChatGPT subscription quota recovery", () => {
     f.request.mockResolvedValueOnce(new Response(null, { status: 429 }));
     await expect(f.read()).resolves.toMatchObject({ error: "rate-limited" });
     expect(f.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("ChatGPT reset card details", () => {
+  const read = (request: typeof fetch) =>
+    readAccountUsage(
+      "openai-codex",
+      { access: "fixture", accountId: "fixture-workspace" },
+      new AbortController().signal,
+      request,
+    );
+  const usage = () =>
+    Response.json({
+      rate_limit: { primary_window: { used_percent: 12 } },
+      rate_limit_reset_credits: { available_count: 3 },
+    });
+  it("reads individual cards on the same account and sorts them by their own expiry", async () => {
+    const card = (
+      id: string,
+      expires_at: string | null,
+      status = "available",
+    ) => ({
+      id,
+      reset_type: "codex_rate_limits",
+      status,
+      granted_at: "2026-11-30T02:00:00Z",
+      expires_at,
+    });
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(usage())
+      .mockResolvedValueOnce(
+        Response.json({
+          available_count: 3,
+          credits: [
+            card("secret-a", "2099-12-22T10:00:00Z"),
+            card("secret-b", "2099-12-02T03:00:00Z"),
+            card("secret-c", null),
+            card("old", "2099-12-02T05:00:00Z", "redeemed"),
+          ],
+        }),
+      );
+    const status = await read(request);
+    expect(status.resetCredits).toEqual({
+      availableCount: 3,
+      cards: [
+        {
+          grantedAt: Date.parse("2026-11-30T02:00:00Z"),
+          expiresAt: Date.parse("2099-12-02T03:00:00Z"),
+        },
+        {
+          grantedAt: Date.parse("2026-11-30T02:00:00Z"),
+          expiresAt: Date.parse("2099-12-22T10:00:00Z"),
+        },
+        { grantedAt: Date.parse("2026-11-30T02:00:00Z"), expiresAt: null },
+      ],
+    });
+    expect(request.mock.calls[1]?.[0]).toBe(
+      "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits",
+    );
+    expect(
+      new Headers(request.mock.calls[1]?.[1]?.headers).get(
+        "ChatGPT-Account-Id",
+      ),
+    ).toBe("fixture-workspace");
+    expect(JSON.stringify(status.resetCredits)).not.toContain("secret");
+  });
+  it("keeps the quota and available count if the detail read is throttled", async () => {
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(usage())
+      .mockResolvedValueOnce(new Response(null, { status: 429 }));
+    await expect(read(request)).resolves.toMatchObject({
+      state: "ready",
+      windows: [{ remainingPercent: 88 }],
+      resetCredits: { availableCount: 3 },
+    });
   });
 });

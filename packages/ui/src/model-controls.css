@@ -1099,6 +1099,26 @@
   color: var(--yomni-muted);
   font-size: 11px;
 }
+.yomni-account-reset-card-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.yomni-account-reset-card-list > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--yomni-line);
+  font-size: 12px;
+}
+.yomni-account-reset-card-list small,
+.yomni-account-reset-missing {
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
 .yomni-account-pools {
   margin-top: 14px;
   border-top: 1px solid var(--yomni-line);

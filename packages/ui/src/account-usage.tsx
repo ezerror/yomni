@@ -152,6 +152,10 @@ export function AccountUsage({
   resetCredits?: {
     label: string;
     expiresAt(date: string): string;
+    cardExpiresAt?(date: string): string;
+    cardGrantedAt?(date: string): string;
+    noExpiry?: string;
+    missingDetails?(count: number): string;
     action?: import("react").ReactNode;
     feedback?: import("react").ReactNode;
   } | undefined;
@@ -169,6 +173,14 @@ export function AccountUsage({
   const windows = [...(status?.windows ?? [])].sort(
     (a, b) => (b.minutes ?? 0) - (a.minutes ?? 0),
   );
+  const resetSummary = status?.resetCredits;
+  const resetCards = resetSummary?.cards ?? [];
+  const missingResetCards = Math.max(0, (resetSummary?.availableCount ?? 0) - resetCards.length);
+  const formatResetDate = (date: number) =>
+    new Intl.DateTimeFormat(zh ? "zh-CN" : "en", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(date);
   return (
     <section
       className="yomni-account-usage"
@@ -256,24 +268,42 @@ export function AccountUsage({
           )}
         </div>
       )}
-      {signedIn && resetCredits && (status?.resetCredits || resetCredits.feedback) && (
+      {signedIn && resetCredits && (resetSummary || resetCredits.feedback) && (
         <div className="yomni-account-reset-credits">
-          {status?.resetCredits && (
-            <div className="yomni-account-reset-credits-row">
-              <div>
-                <span>{resetCredits.label}</span>{" "}
-                <strong>{status.resetCredits.availableCount}</strong>
-                {status.resetCredits.nextExpiresAt && (
-                  <small>
-                    {resetCredits.expiresAt(new Intl.DateTimeFormat(zh ? "zh-CN" : "en", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    }).format(status.resetCredits.nextExpiresAt))}
-                  </small>
-                )}
+          {resetSummary && (
+            <>
+              <div className="yomni-account-reset-credits-row">
+                <div>
+                  <span>{resetCredits.label}</span>{" "}
+                  <strong>{resetSummary.availableCount}</strong>
+                  {resetCards.length === 0 && resetSummary.nextExpiresAt && (
+                    <small>{resetCredits.expiresAt(formatResetDate(resetSummary.nextExpiresAt))}</small>
+                  )}
+                </div>
+                {resetCredits.action}
               </div>
-              {resetCredits.action}
-            </div>
+              {resetCards.length > 0 && (
+                <ul className="yomni-account-reset-card-list">
+                  {resetCards.map(({ expiresAt, grantedAt }, index) => (
+                    <li key={index}>
+                      <span>
+                        {expiresAt === null
+                          ? (resetCredits.noExpiry ?? (zh ? "无到期时间" : "No expiry"))
+                          : (resetCredits.cardExpiresAt ?? resetCredits.expiresAt)(formatResetDate(expiresAt))}
+                      </span>
+                      {grantedAt && resetCredits.cardGrantedAt && (
+                        <small>{resetCredits.cardGrantedAt(formatResetDate(grantedAt))}</small>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {missingResetCards > 0 && resetCredits.missingDetails && (
+                <small className="yomni-account-reset-missing">
+                  {resetCredits.missingDetails(missingResetCards)}
+                </small>
+              )}
+            </>
           )}
           {resetCredits.feedback}
         </div>

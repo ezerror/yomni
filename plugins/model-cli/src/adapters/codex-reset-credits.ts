@@ -24,6 +24,7 @@ const creditSchema = z.object({
   status: z.literal("available"),
   resetType: z.literal("codexRateLimits"),
   expiresAt: z.number().int().positive().max(8_640_000_000_000).nullish(),
+  grantedAt: z.number().int().positive().max(8_640_000_000_000).nullish(),
 });
 const accountSchema = z.object({
   userId: z.string().min(1).nullish(),
@@ -49,9 +50,18 @@ function snapshot(account: unknown, quota: unknown) {
       if (!result.success) return [];
       const expiresAt = result.data.expiresAt
         ? result.data.expiresAt * 1000
+        : null;
+      const grantedAt = result.data.grantedAt
+        ? result.data.grantedAt * 1000
         : undefined;
-      return !expiresAt || expiresAt > now
-        ? [{ id: result.data.id, expiresAt }]
+      return expiresAt === null || expiresAt > now
+        ? [
+            {
+              id: result.data.id,
+              expiresAt,
+              ...(grantedAt ? { grantedAt } : {}),
+            },
+          ]
         : [];
     })
     .sort((a, b) => (a.expiresAt ?? Infinity) - (b.expiresAt ?? Infinity));
@@ -62,6 +72,9 @@ function snapshot(account: unknown, quota: unknown) {
     summary: {
       availableCount,
       ...(first?.expiresAt ? { nextExpiresAt: first.expiresAt } : {}),
+      ...(credits
+        ? { cards: available.map(({ id: _id, ...card }) => card) }
+        : {}),
     },
     creditId: first?.id,
     canRedeem:

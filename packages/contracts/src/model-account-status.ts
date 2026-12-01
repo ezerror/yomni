@@ -5,6 +5,10 @@ export interface ModelQuotaWindow {
   remainingPercent: number;
   resetsAt?: number;
 }
+export interface ModelResetCredit {
+  expiresAt: number | null;
+  grantedAt?: number;
+}
 export interface ModelAccountStatus {
   avatarUrl?: string;
   identity?: string;
@@ -20,5 +24,9 @@ export interface ModelAccountStatus {
     windows: readonly ModelQuotaWindow[];
   }[];
   credits?: { balance?: string; unlimited?: boolean; hasCredits?: boolean };
-  resetCredits?: { availableCount: number; nextExpiresAt?: number };
+  resetCredits?: {
+    availableCount: number;
+    nextExpiresAt?: number;
+    cards?: readonly ModelResetCredit[];
+  };
 }

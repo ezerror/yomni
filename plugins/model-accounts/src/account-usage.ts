@@ -1,4 +1,4 @@
-import type { ModelAccountStatus } from "@yomni/contracts";
+import type { ModelAccountStatus, ModelResetCredit } from "@yomni/contracts";
 import type { Credential, OAuthCredential } from "@earendil-works/pi-ai";
 import {
   anthropicAccountStatus,
@@ -57,6 +57,66 @@ export function isChatgptUsageProvider(vendorId: string): boolean {
   return vendorId === "openai-codex" || vendorId === "openai";
 }
 
+function resetCount(raw: unknown): number | undefined {
+  return typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0
+    ? raw
+    : undefined;
+}
+
+function resetDate(raw: unknown): number | undefined {
+  const value =
+    typeof raw === "string"
+      ? Date.parse(raw)
+      : typeof raw === "number"
+        ? raw * 1000
+        : NaN;
+  return value > 0 && value <= 8_640_000_000_000_000 ? value : undefined;
+}
+
+async function openAiResetCredits(
+  usage: unknown,
+  request: typeof fetch,
+  init: RequestInit,
+  now: number,
+): Promise<ModelAccountStatus["resetCredits"]> {
+  const count = resetCount(
+    record(record(usage).rate_limit_reset_credits).available_count,
+  );
+  const summary = count === undefined ? undefined : { availableCount: count };
+  if (count === 0) return summary;
+  let details: Record<string, unknown>;
+  try {
+    const response = await request(
+      "https://chatgpt.com/backend-api/wham/rate-limit-reset-credits",
+      init,
+    );
+    if (!response.ok) return summary;
+    details = record(await response.json());
+  } catch {
+    return summary;
+  }
+  const availableCount = resetCount(details.available_count) ?? count;
+  if (availableCount === undefined) return;
+  if (!Array.isArray(details.credits)) return { availableCount };
+  const cards = details.credits
+    .flatMap((row): ModelResetCredit[] => {
+      const card = record(row);
+      if (
+        card.status !== "available" ||
+        card.reset_type !== "codex_rate_limits"
+      )
+        return [];
+      const expiresAt =
+        card.expires_at == null ? null : resetDate(card.expires_at);
+      if (expiresAt === undefined || (expiresAt !== null && expiresAt <= now))
+        return [];
+      const grantedAt = resetDate(card.granted_at);
+      return [{ expiresAt, ...(grantedAt ? { grantedAt } : {}) }];
+    })
+    .sort((a, b) => (a.expiresAt ?? Infinity) - (b.expiresAt ?? Infinity));
+  return { availableCount, cards };
+}
+
 /** Provider endpoints belong to the authenticated provider adapter, never to renderer-supplied URLs. */
 export async function readAccountUsage(
   vendorId: string,
@@ -80,15 +140,16 @@ export async function readAccountUsage(
     if (accountId) headers["ChatGPT-Account-Id"] = accountId;
   } else headers["anthropic-beta"] = "oauth-2025-04-20";
   try {
+    const init: RequestInit = {
+      headers,
+      redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    };
     const response = await request(
       openai
         ? "https://chatgpt.com/backend-api/wham/usage"
         : "https://api.anthropic.com/api/oauth/usage",
-      {
-        headers,
-        redirect: "error",
-        signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-      },
+      init,
     );
     if (!response.ok)
       return {
@@ -107,7 +168,15 @@ export async function readAccountUsage(
     const snapshot = openai
       ? openAiAccountStatus(raw)
       : anthropicAccountStatus(raw);
-    return { ...identity, ...snapshot };
+    const resetCredits = openai
+      ? await openAiResetCredits(raw, request, init, snapshot.observedAt)
+      : undefined;
+    signal.throwIfAborted();
+    return {
+      ...identity,
+      ...snapshot,
+      ...(resetCredits ? { resetCredits } : {}),
+    };
   } catch {
     signal.throwIfAborted();
     return { ...empty, state: "unavailable", error: "network" };

@@ -3,6 +3,10 @@ import { useTranslation } from "react-i18next";
 const en = {
   credits: "Available reset credits",
   expires: "Next expires {{date}}",
+  cardExpiry: "Expires {{date}}",
+  cardGranted: "Received {{date}}",
+  noExpiry: "No expiry",
+  missingResetDetails: "Details unavailable for {{count}}",
   useCredit: "Use reset credit",
   retryCredit: "Retry reset",
   resetTitle: "Use a reset credit?",
@@ -33,6 +37,10 @@ const en = {
 const zh: typeof en = {
   credits: "可用重置卡",
   expires: "最早到期于 {{date}}",
+  cardExpiry: "到期于 {{date}}",
+  cardGranted: "获得于 {{date}}",
+  noExpiry: "无到期时间",
+  missingResetDetails: "{{count}} 张重置卡的明细暂不可用",
   useCredit: "使用重置卡",
   retryCredit: "重试重置",
   resetTitle: "使用一张重置卡？",
@@ -60,6 +68,6 @@ const zh: typeof en = {
 export function useConnectionMaintenanceCopy() {
   const { t, i18n } = useTranslation("core");
   const copy = i18n.language.startsWith("zh") ? zh : en;
-  return (key: keyof typeof en, values?: Record<string, string>) =>
+  return (key: keyof typeof en, values?: Record<string, string | number>) =>
     t(`connections.maintenance.${key}`, { defaultValue: copy[key], ...values });
 }

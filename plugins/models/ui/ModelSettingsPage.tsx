@@ -984,9 +984,13 @@ function ManagedDetails({
           busy={statusBusy || resetBusy}
           locale={zh ? "zh" : "en"}
           onRefresh={() => void refreshStatus()}
-          resetCredits={adapter?.capabilities.resetCredits ? {
+          resetCredits={accountStatus?.resetCredits || adapter?.capabilities.resetCredits ? {
             label: copy("credits"),
             expiresAt: (date) => copy("expires", { date }),
+            cardExpiresAt: (date) => copy("cardExpiry", { date }),
+            cardGrantedAt: (date) => copy("cardGranted", { date }),
+            noExpiry: copy("noExpiry"),
+            missingDetails: (count) => copy("missingResetDetails", { count }),
             action: resetOffer && accountStatus?.state === "ready" && (
               <Button
                 size="small"
