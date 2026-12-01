@@ -992,11 +992,11 @@
       }
     },
     {
-      "sha256": "f7bf3da5eb1da58533e03b11d53f15943ac5169dfd60d726681249c2044ba26b",
-      "generation": "7a361b2f5cfd5459739187c5b4445a051585d27cf656a17bd19b8fa8f6f9f74d",
+      "sha256": "ac16642fcc4796b242cf1a964847ea0b220e39c0b945d75ae1b7c00532ed78bc",
+      "generation": "d8a42e8f2627159efd31c0466865b1ac84c601be97443aaa8230107497fd3231",
       "id": "yomni.storage-usage",
       "version": "1.0.0",
-      "package": "yomni.storage-usage-1.0.0-win32-x64-149-7a361b2f5cfd.yomni.tgz",
+      "package": "yomni.storage-usage-1.0.0-win32-x64-149-d8a42e8f2627.yomni.tgz",
       "packageName": "@yomni/plugin-storage-usage",
       "platform": "win32",
       "arch": "x64",

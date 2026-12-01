@@ -1,5 +1,10 @@
 .yomni-popover-morph.yomni-resource-manager {
   --resource-inset: 12px;
+  --resource-divider: color-mix(
+    in srgb,
+    var(--yomni-line) 75%,
+    var(--yomni-page)
+  );
   --resource-application: var(--yomni-accent);
   --resource-agent: color-mix(in srgb, var(--yomni-ink) 75%, var(--yomni-page));
   --resource-terminal: color-mix(
@@ -34,13 +39,15 @@
 }
 
 .yomni-resource-manager header {
-  min-height: 32px;
-  border-block-end: 1px solid var(--yomni-line);
+  min-height: 36px;
 }
 
-.yomni-resource-manager header > strong {
+.yomni-resource-manager header > h2 {
   flex: 1;
+  margin: 0;
+  font-size: 13px;
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .yomni-resource-manager p {
@@ -50,19 +57,25 @@
 
 .yomni-resource-memory {
   flex: none;
-  padding: 10px var(--resource-inset);
+  margin: 0 var(--resource-inset) 6px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--yomni-soft) 78%, var(--yomni-page));
 }
 
 .yomni-resource-memory-bar {
   display: flex;
   height: 4px;
-  margin-block-start: 8px;
-  overflow: hidden;
+  gap: 2px;
+  margin-block-start: 7px;
   border-radius: 3px;
-  background: var(--yomni-soft);
+  background: var(--yomni-page);
 }
 
 .yomni-resource-memory-bar > span {
+  flex-basis: 0;
+  min-inline-size: 0;
+  border-radius: inherit;
   background: var(--resource-color);
 }
 
@@ -108,10 +121,17 @@
 
 .yomni-resource-memory dd {
   margin: 2px 0 0;
-  font-size: 13px;
+  margin-inline-start: 10px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  line-height: 1.3;
   white-space: nowrap;
+}
+
+.yomni-resource-memory dd[data-unmeasured] {
+  color: var(--yomni-muted);
+  font-weight: 400;
 }
 
 .yomni-resource-rows {
@@ -142,7 +162,7 @@
 
 .yomni-resource-rows thead th {
   height: 24px;
-  border-block: 1px solid var(--yomni-line);
+  border-block-end: 1px solid var(--resource-divider);
   font-size: 11px;
 }
 
@@ -194,7 +214,7 @@
 }
 
 .yomni-resource-group > :is(th, td) {
-  border-block-start: 1px solid var(--yomni-line);
+  border-block-start: 1px solid var(--resource-divider);
 }
 
 .yomni-resource-group > td:is(:nth-child(2), :nth-child(3)) {
@@ -234,7 +254,34 @@
 }
 
 .yomni-resource-workspace .yomni-resource-name {
-  padding-inline-start: 17px;
+  padding-inline-start: 20px;
+}
+
+.yomni-resource-workspace .yomni-resource-process > th {
+  position: relative;
+}
+
+.yomni-resource-workspace .yomni-resource-process > th::before,
+.yomni-resource-workspace .yomni-resource-process > th::after {
+  position: absolute;
+  inset-inline-start: calc(var(--resource-inset) + 6px);
+  pointer-events: none;
+  content: "";
+}
+
+.yomni-resource-workspace .yomni-resource-process > th::before {
+  inset-block: 0;
+  border-inline-start: 1px solid var(--yomni-line);
+}
+
+.yomni-resource-workspace .yomni-resource-process > th::after {
+  inset-block-start: 50%;
+  inline-size: 8px;
+  border-block-start: 1px solid var(--yomni-line);
+}
+
+.yomni-resource-workspace .yomni-resource-process:last-child > th::before {
+  inset-block-end: 50%;
 }
 
 .yomni-resource-name > svg {
@@ -291,7 +338,7 @@
 }
 
 .yomni-resource-manager footer {
-  border-block-start: 1px solid var(--yomni-line);
+  border-block-start: 1px solid var(--resource-divider);
 }
 
 .yomni-resource-storage-actions {
@@ -305,6 +352,12 @@
   flex: 1;
   color: var(--yomni-muted);
   font-variant-numeric: tabular-nums;
+}
+
+.yomni-resource-storage > strong {
+  color: var(--yomni-ink);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .yomni-resource-manager

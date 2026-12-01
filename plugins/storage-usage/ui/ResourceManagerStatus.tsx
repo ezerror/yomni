@@ -395,10 +395,10 @@ export function ResourceManagerStatus({
         <section
           id={heading}
           role="dialog"
-          aria-label={text("Resource Manager")}
+          aria-labelledby={`${heading}-label`}
         >
           <header>
-            <strong>{text("Resource Manager")}</strong>
+            <h2 id={`${heading}-label`}>{text("Resource Manager")}</h2>
             <IconButton
               variant="ghost"
               size="icon"
@@ -437,7 +437,9 @@ export function ResourceManagerStatus({
                   {memoryTotals.map(({ kind, label, bytes }) => (
                     <div key={kind} data-kind={kind}>
                       <dt>{text(label)}</dt>
-                      <dd>{memory(bytes)}</dd>
+                      <dd data-unmeasured={bytes === undefined || undefined}>
+                        {memory(bytes)}
+                      </dd>
                     </div>
                   ))}
                 </dl>
@@ -448,7 +450,7 @@ export function ResourceManagerStatus({
                         <span
                           key={kind}
                           data-kind={kind}
-                          style={{ width: `${(100 * bytes) / totalMemory}%` }}
+                          style={{ flexGrow: bytes / totalMemory }}
                         />
                       ),
                   )}
@@ -506,13 +508,20 @@ export function ResourceManagerStatus({
           )}
           <footer>
             <div className="yomni-resource-storage" role="status">
-              {measuring
-                ? text("Measuring storage…")
-                : disk
-                  ? "bytes" in disk
-                    ? `${text("Workspace storage")} ${memory(disk.bytes)}`
-                    : text("Storage measurement unavailable")
-                  : text("Workspace storage")}
+              {measuring ? (
+                text("Measuring storage…")
+              ) : measured ? (
+                <>
+                  {text("Workspace storage")}{" "}
+                  <strong>{memory(disk.bytes)}</strong>
+                </>
+              ) : (
+                text(
+                  disk
+                    ? "Storage measurement unavailable"
+                    : "Workspace storage",
+                )
+              )}
             </div>
             <div className="yomni-resource-storage-actions">
               {projectId && (
