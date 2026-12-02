@@ -168,7 +168,7 @@ try {
     const name = parts[0].startsWith("@")
       ? parts.slice(0, 2).join("/")
       : parts[0];
-    if (pkg.devDependencies?.[name] && !dependencies[name]) continue;
+    if (!existsSync(join(appDir, "node_modules", name))) continue;
     await cp(join(root, "patches", file), join(appDir, "patches", file));
   }
   const patched = await exec(

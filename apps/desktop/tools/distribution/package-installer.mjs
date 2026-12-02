@@ -4,7 +4,8 @@ import { createPackageOutput } from "./package-output.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { writeFile, readFile, access, open } from "node:fs/promises";
-import { resolve, join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readInstallerPayload } from "./installer-integrity.mjs";
 import { productBrand } from "../../../../tools/product-brand.mjs";
@@ -15,6 +16,24 @@ await access(join(product, productBrand.executable));
 await access(join(product, "resources/yomni.ico"));
 const output = await createPackageOutput(resolve("release"), "installer");
 const actual = await verifyBundledProduct(product);
+const builder = fileURLToPath(import.meta.resolve("electron-builder/cli.js"));
+const { getPath7za } = createRequire(builder)(
+  "app-builder-lib/out/toolsets/7zip.js",
+);
+const sevenZip = await getPath7za();
+const sevenZipLicenses = dirname(dirname(sevenZip));
+const installerInclude = join(output, "installer.nsh");
+await writeFile(
+  installerInclude,
+  [
+    `!define YOMNI_7ZA "${sevenZip}"`,
+    `!define YOMNI_7ZA_LICENSE "${join(sevenZipLicenses, "LICENSE.txt")}"`,
+    `!define YOMNI_7ZA_COPYING "${join(sevenZipLicenses, "COPYING")}"`,
+    `!define YOMNI_7ZA_SOURCE "${resolve("tools/distribution/7zip-source.txt")}"`,
+    `!include "${resolve("tools/distribution/installer.nsh")}"`,
+    "",
+  ].join("\n"),
+);
 const config = join(output, "builder.json");
 await writeFile(
   config,
@@ -40,7 +59,8 @@ await writeFile(
         runAfterFinish: false,
         deleteAppDataOnUninstall: false,
         installerLanguages: ["zh_CN", "en_US"],
-        include: resolve("tools/distribution/installer.nsh"),
+        differentialPackage: false,
+        include: installerInclude,
         installerIcon: resolve("assets/yomni.ico"),
         uninstallerIcon: resolve("assets/yomni.ico"),
       },
@@ -51,7 +71,6 @@ await writeFile(
     2,
   ),
 );
-const builder = fileURLToPath(import.meta.resolve("electron-builder/cli.js"));
 const buildLog = join(output, "build.log");
 const log = await open(buildLog, "w");
 console.log(`Installer build log: ${buildLog}`);

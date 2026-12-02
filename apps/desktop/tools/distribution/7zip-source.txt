@@ -1,0 +1,5 @@
+7-Zip is copyright (C) 1999-2024 Igor Pavlov.
+The installer uses the 7-Zip 24.09 standalone console executable.
+
+Corresponding source: https://www.7-zip.org/a/7z2409-src.tar.xz
+Distribution terms: LICENSE.txt and COPYING in this directory.

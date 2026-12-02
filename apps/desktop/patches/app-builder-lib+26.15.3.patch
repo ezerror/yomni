@@ -1,0 +1,19 @@
+diff --git a/node_modules/app-builder-lib/templates/nsis/include/extractAppPackage.nsh b/node_modules/app-builder-lib/templates/nsis/include/extractAppPackage.nsh
+--- a/node_modules/app-builder-lib/templates/nsis/include/extractAppPackage.nsh
++++ b/node_modules/app-builder-lib/templates/nsis/include/extractAppPackage.nsh
+@@ -90,6 +90,9 @@
+ !macroend
+ 
+ !macro extractUsing7za FILE
++  !ifmacrodef customExtractAppPayload
++    !insertmacro customExtractAppPayload "${FILE}"
++  !else
+   Push $OUTDIR
+   CreateDirectory "$PLUGINSDIR\7z-out"
+   ClearErrors
+@@ -135,4 +138,5 @@
+     Goto LoopExtract7za
+ 
+   DoneExtract7za:
++  !endif
+ !macroend

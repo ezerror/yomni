@@ -1,4 +1,20 @@
+!macro customExtractAppPayload FILE
+  File /oname=$PLUGINSDIR\yomni-7za.exe "${YOMNI_7ZA}"
+  nsExec::ExecToLog '"$PLUGINSDIR\yomni-7za.exe" x -y -aoa -bd -bso0 -bsp0 "-o$INSTDIR\." "${FILE}"'
+  Pop $0
+  ${If} $0 != "0"
+    SetErrorLevel 2
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(decompressionFailed)$\n$0" /SD IDOK
+    Quit
+  ${EndIf}
+!macroend
+
 !macro customInstall
+  SetOutPath "$INSTDIR\resources\third-party\7zip"
+  File "${YOMNI_7ZA_LICENSE}"
+  File "${YOMNI_7ZA_COPYING}"
+  File "${YOMNI_7ZA_SOURCE}"
+  SetOutPath "$INSTDIR"
   WriteRegStr SHCTX "Software\Classes\yomni" "" "URL:Yomni Conversation"
   WriteRegStr SHCTX "Software\Classes\yomni" "URL Protocol" ""
   WriteRegStr SHCTX "Software\Classes\yomni\shell\open\command" "" '$\"$appExe$\" -- $\"%1$\"'
