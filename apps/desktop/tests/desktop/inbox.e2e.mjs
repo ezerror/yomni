@@ -141,6 +141,59 @@ const capture = async (name) => {
   });
   await writeFile(join(artifacts, `${name}.png`), Buffer.from(png, "base64"));
 };
+const snoozeName = /^(稍后处理|Snooze)$/;
+const inspectDetailActions = async (inbox, name) => {
+  const snooze = inbox.getByRole("button", { name: snoozeName });
+  const open = inbox.getByRole("button", {
+    name: /^(打开对话|Open conversation)$/,
+  });
+  await snooze.scrollIntoViewIfNeeded();
+  const trigger = await snooze.evaluate((button) => {
+    const box = button.getBoundingClientRect();
+    const icon = button.querySelector("svg")?.getBoundingClientRect();
+    const label = document
+      .createTreeWalker(button, NodeFilter.SHOW_TEXT)
+      .nextNode();
+    if (!icon || !label) return null;
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const lines = [...range.getClientRects()].filter((line) => line.width > 0);
+    return {
+      lineCount: lines.length,
+      inline: lines.every(
+        (line) =>
+          line.left >= icon.right &&
+          line.right <= box.right &&
+          Math.abs(line.top + line.height / 2 - icon.top - icon.height / 2) <=
+            4,
+      ),
+      height: box.height,
+      center: box.top + box.height / 2,
+    };
+  });
+  assert.equal(trigger?.lineCount, 1, `${name}: Snooze label fits one line`);
+  assert.ok(trigger.inline, `${name}: Snooze label sits alongside its icon`);
+  const adjacent = await open.boundingBox();
+  assert.ok(adjacent, `${name}: adjacent Open conversation button is visible`);
+  assert.ok(
+    Math.abs(trigger.height - adjacent.height) <= 1 &&
+      Math.abs(trigger.center - adjacent.y - adjacent.height / 2) <= 1,
+    `${name}: detail actions align on one row at the same height (${JSON.stringify({ trigger, adjacent })})`,
+  );
+};
+const inspectSnoozeMenu = async (inbox, screenshot) => {
+  const snooze = inbox.getByRole("button", { name: snoozeName });
+  const menu = page.getByRole("menu", { name: snoozeName });
+  await snooze.press("Enter");
+  await expect(menu).toBeVisible();
+  await expect(
+    menu.getByRole("menuitem", { name: /^(30 分钟|30 minutes)$/ }),
+  ).toBeFocused();
+  await capture(screenshot);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(snooze).toBeFocused();
+};
 const inspectLayout = async (name, empty) => {
   await page.waitForTimeout(450);
   const metrics = await page.locator(".inbox-workbench").evaluate((root) => {
@@ -156,6 +209,8 @@ const inspectLayout = async (name, empty) => {
       workbench: { x: box.x, y: box.y, width: box.width, height: box.height },
       overflow: root.scrollWidth - root.clientWidth,
       title: rect(".yomni-management-header h1"),
+      header: rect(".yomni-management-header-content"),
+      tabIndicator: rect("[data-tabs-indicator]"),
       toolbar: rect(".yomni-collection-toolbar"),
       body: rect(".inbox-body"),
       emptyIcon: rect(".yomni-collection-state-icon"),
@@ -164,6 +219,11 @@ const inspectLayout = async (name, empty) => {
       detail: rect(".yomni-collection-detail-pane"),
       detailTitle: rect(".yomni-inbox-detail-header h2"),
       back: rect(".yomni-collection-detail-back"),
+      listDateRights: [
+        ...root.querySelectorAll(".yomni-inbox-item-meta > span:last-child"),
+      ]
+        .filter((date) => date.getClientRects().length)
+        .map((date) => date.getBoundingClientRect().right),
     };
   });
   result.layouts ??= [];
@@ -172,6 +232,15 @@ const inspectLayout = async (name, empty) => {
   assert.ok(
     Math.abs(metrics.title.x - metrics.toolbar.x) <= 1,
     `${name}: shared header/body baseline`,
+  );
+  assert.ok(
+    metrics.tabIndicator &&
+      Math.abs(
+        metrics.tabIndicator.y +
+          metrics.tabIndicator.height -
+          (metrics.header.y + metrics.header.height),
+      ) <= 1,
+    `${name}: active tab underline sits on the header border`,
   );
   assert.ok(
     metrics.toolbar.x - metrics.workbench.x <= 41,
@@ -194,6 +263,17 @@ const inspectLayout = async (name, empty) => {
     assert.ok(
       metrics.list.width >= 260 && metrics.list.width <= 384,
       `${name}: bounded list width`,
+    );
+    assert.equal(
+      metrics.listDateRights.length,
+      3,
+      `${name}: all rows have dates`,
+    );
+    assert.ok(
+      Math.max(...metrics.listDateRights) -
+        Math.min(...metrics.listDateRights) <=
+        1,
+      `${name}: dates align across pending and unread rows`,
     );
     assert.ok(
       metrics.detailTitle.x - metrics.detail.x <= 41,
@@ -231,9 +311,8 @@ const layoutMatrix = async (phase) => {
     await inspectLayout(`${phase}-dark-${width}x${height}`, phase === "empty");
   }
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
-  await resizeNativeWorkbench(app, page, 1280, 900);
-  for (const zoom of [1.25, 0.8]) {
-    await app.evaluate(({ BrowserWindow }, zoom) => {
+  const setZoom = (zoom) =>
+    app.evaluate(({ BrowserWindow }, zoom) => {
       const window = BrowserWindow.getAllWindows().find(
         (window) =>
           window.webContents.getURL().startsWith("yomni-application:") &&
@@ -241,18 +320,22 @@ const layoutMatrix = async (phase) => {
       );
       window.webContents.setZoomFactor(zoom);
     }, zoom);
+  for (const [width, height, zoom] of [
+    [1280, 900, 1.25],
+    [1280, 900, 0.8],
+    [800, 600, 1.25],
+  ]) {
+    await resizeNativeWorkbench(app, page, width, height);
+    await setZoom(zoom);
     await expect
       .poll(() => page.evaluate(() => innerWidth))
-      .toBe(Math.round(1280 / zoom));
+      .toBe(Math.round(width / zoom));
     await inspectLayout(
-      `${phase}-zoom-${Math.round(zoom * 100)}`,
+      `${phase}-${width}x${height}-zoom-${Math.round(zoom * 100)}`,
       phase === "empty",
     );
+    await setZoom(1);
   }
-  await app.evaluate(({ BrowserWindow }) => {
-    for (const window of BrowserWindow.getAllWindows())
-      window.webContents.setZoomFactor(1);
-  });
   await resizeNativeWorkbench(app, page, 1280, 900);
 };
 try {
@@ -268,6 +351,14 @@ try {
   page.on("pageerror", (error) => result.pageErrors.push(error.message));
   page.setDefaultTimeout(20000);
   await prepareAccount(page, auth.credentials);
+  const locale = process.env.YOMNI_INBOX_LOCALE;
+  if (locale) {
+    await page.evaluate(
+      (locale) => localStorage.setItem("yomni.locale", locale),
+      locale,
+    );
+    await page.reload();
+  }
   await page.locator(".composer textarea").waitFor({ state: "visible" });
   await resizeNativeWorkbench(app, page, 1280, 900);
   await page.evaluate(async () => {
@@ -330,6 +421,11 @@ try {
     .first()
     .click();
   await expect(page.locator(".inbox-workbench")).toBeVisible();
+  if (locale) {
+    await expect(
+      page.locator(".inbox-workbench").getByRole("heading", { level: 1 }),
+    ).toHaveText(locale.startsWith("zh") ? "收件箱" : "Inbox");
+  }
   await capture("empty-light");
   if (responsive) await layoutMatrix("empty");
   result.checks.push("Inbox opens through its declared workbench contribution");
@@ -402,11 +498,19 @@ try {
       .locator(".yomni-inbox-item")
       .filter({ hasText: "Choose the report format" });
     await question.click();
+    await inspectDetailActions(inbox, "wide light");
     await capture("question-light");
+    await inspectSnoozeMenu(inbox, "snooze-menu-light");
     await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
+    await inspectDetailActions(inbox, "wide dark");
     await capture("question-dark");
     await resizeNativeWorkbench(app, page, 800, 760);
+    await inspectDetailActions(inbox, "narrow dark");
     await capture("question-narrow-dark");
+    await inspectSnoozeMenu(inbox, "snooze-menu-narrow-dark");
+    result.checks.push(
+      "Snooze stays inline with adjacent actions and its keyboard menu returns focus to the detail",
+    );
     await expect(page.locator(".yomni-collection-detail-list")).toBeHidden();
     await inbox.getByRole("button", { name: /返回|Back/, exact: true }).click();
     await expect(question).toBeVisible();

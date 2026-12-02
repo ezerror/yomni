@@ -86,18 +86,16 @@ export function InboxList({
             {item.icon && (
               <span className="yomni-inbox-item-icon">{item.icon}</span>
             )}
-            <span className="yomni-inbox-item-content">
-              <span className="yomni-inbox-item-title">{item.title}</span>
-              {item.summary && (
-                <span className="yomni-inbox-item-summary">{item.summary}</span>
-              )}
-              {(item.meta || item.time) && (
-                <span className="yomni-inbox-item-meta">
-                  <span>{item.meta}</span>
-                  <span>{item.time}</span>
-                </span>
-              )}
-            </span>
+            <span className="yomni-inbox-item-title">{item.title}</span>
+            {item.summary && (
+              <span className="yomni-inbox-item-summary">{item.summary}</span>
+            )}
+            {(item.meta || item.time) && (
+              <span className="yomni-inbox-item-meta">
+                <span>{item.meta}</span>
+                <span>{item.time}</span>
+              </span>
+            )}
             <span className="yomni-inbox-item-state">
               {item.pending ? (
                 <span className="yomni-inbox-pending">{item.status}</span>

@@ -573,8 +573,11 @@ export function Menu({
           setAnchor({ x: rect.left + 16, y: rect.top + 16 });
           changeOpen(true);
         }
-        if (event.key === "Escape" && open && origin === "dropdown") {
-          requestAnimationFrame(() => trigger.current?.focus());
+        if (event.key === "Escape" && open && !event.defaultPrevented) {
+          event.preventDefault();
+          event.stopPropagation();
+          changeOpen(false);
+          if (origin === "dropdown") trigger.current?.focus();
         }
       }}
       onContextMenu={(event) => {

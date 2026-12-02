@@ -53,6 +53,23 @@
 .yomni-menu-item[data-menu-managed]:hover { background: transparent; }
 .yomni-menu-standalone { flex: none; }
 .yomni-menu-standalone > .yomni-menu-trigger { position: static; flex: none; opacity: 1; transform: none; }
+.yomni-menu-standalone > .yomni-menu-trigger:where(:not([data-icon-only])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  height: auto;
+  min-height: 28px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  color: var(--yomni-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
 .yomni-menu-item[data-menu-managed][data-menu-hovered], .yomni-menu-item[data-menu-managed][aria-expanded=true], .yomni-menu-item[data-menu-managed]:focus-visible { background: var(--yomni-soft); }
 .yomni-menu-popover .yomni-menu-item[data-menu-managed]:hover { background: transparent; }
 .yomni-menu-popover .yomni-menu-item[data-menu-managed][data-menu-hovered], .yomni-menu-popover .yomni-menu-item[data-menu-managed][aria-expanded=true], .yomni-menu-popover .yomni-menu-item[data-menu-managed]:focus-visible { background: var(--yomni-popup-hover); }

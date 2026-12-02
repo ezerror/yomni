@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-4d475b17a724.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-a7f9f8fda5d6.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "20011ed1ee60f86f12395cc1c11f353f097b10eb26485943839ff72bdb588e34",
-      "generation": "4d475b17a7244e6525479dda0c8c535e8c08c9ff930d3e518dc3845525ea219f",
+      "sha256": "d0db2d412c8f6947c2bdac75f2dcce4a9ed0bb2bb3fcfeb7e80e79efefecbc98",
+      "generation": "a7f9f8fda5d69905924aff560db3da67c5fbfeb0a1ef82ce64349e65c2be7ffc",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "731c446a8530303a6374f83c8b0cf68e8a00be49",
+        "commit": "9cf176f81153f98fa28d1a26fe5fd87f48c213e5",
         "dirty": true
       }
     },
@@ -761,17 +761,17 @@
       "id": "yomni.notifications",
       "version": "0.1.1",
       "directory": "notifications",
-      "package": "yomni.notifications-0.1.1-win32-x64-149-ed4609357374.yomni.tgz",
+      "package": "yomni.notifications-0.1.1-win32-x64-149-25d6fecd7d5a.yomni.tgz",
       "packageName": "@yomni/plugin-notifications",
-      "sha256": "eee637210f079d7276af2a103e049fafce0c3954f96fff3b1efd4df4a3229f0b",
-      "generation": "ed46093573746b5e16f2471511221bc4d90b9cb26f58116187f5b304c1467d6a",
+      "sha256": "4c2286c12b414f332fda639adcdabd7d00d9c12f1606470c13c69f660a93831d",
+      "generation": "25d6fecd7d5a01cbc67fa57594a8e7877f895f7856e364160cee9ea1734baa69",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/notifications",
-        "commit": "b0e0bd06e70bb14ff7aa6353adf6fd84ea72ce61",
+        "commit": "9cf176f81153f98fa28d1a26fe5fd87f48c213e5",
         "dirty": true
       }
     },
