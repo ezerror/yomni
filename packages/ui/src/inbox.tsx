@@ -130,6 +130,7 @@ export function InboxLayout({
 
 export function InboxDetail({
   title,
+  icon,
   meta,
   status,
   actions,
@@ -138,6 +139,7 @@ export function InboxDetail({
   backLabel,
 }: {
   title: string;
+  icon?: ReactNode;
   meta?: ReactNode;
   status?: ReactNode;
   actions?: ReactNode;
@@ -165,10 +167,17 @@ export function InboxDetail({
         {backLabel}
       </Button>
       <header className="yomni-inbox-detail-header">
-        <h2>{title}</h2>
+        <div className="yomni-inbox-detail-heading">
+          {icon && (
+            <span className="yomni-inbox-detail-icon" aria-hidden="true">
+              {icon}
+            </span>
+          )}
+          <h2>{title}</h2>
+        </div>
         {status}
+        {meta && <div className="yomni-inbox-detail-meta">{meta}</div>}
       </header>
-      {meta && <div className="yomni-inbox-detail-meta">{meta}</div>}
       <div className="yomni-inbox-detail-content">{children}</div>
       {actions && <div className="yomni-inbox-detail-actions">{actions}</div>}
     </section>

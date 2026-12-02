@@ -17,6 +17,7 @@ export interface QuestionInteractionProps {
   questions: AskUserQuestion[];
   className?: string;
   style?: CSSProperties;
+  variant?: "card" | "embedded";
   answers?: Record<string, AskUserAnswer>;
   status: "waiting" | "answered" | "cancelled" | "failed" | "interrupted";
   locale?: "zh" | "en";
@@ -27,11 +28,12 @@ export interface QuestionInteractionProps {
   onComplete?: (answers: Record<string, AskUserAnswer>) => Promise<boolean>;
 }
 
-/** Chat presentation around the untouched original question component. */
+/** Presentation for a question card or a question embedded in a detail pane. */
 export function QuestionInteraction({
   questions,
   className,
   style,
+  variant = "card",
   answers,
   status,
   locale = "zh",
@@ -44,6 +46,8 @@ export function QuestionInteraction({
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const t = (zh: string, en: string) => (locale === "zh" ? zh : en);
+  const embedded = variant === "embedded";
+  const formClassName = embedded ? "yomni-question-form-embedded" : undefined;
   const answered = questions.filter((q, i) => {
     const answer = answers?.[q.id ?? `q-${i}`];
     return answer && !answer.skipped;
@@ -68,16 +72,20 @@ export function QuestionInteraction({
         .join(" ")}
       style={style}
       data-status={status}
+      data-variant={variant}
       aria-label={t("用户问答", "User questions")}
     >
       {status === "waiting" ? (
         <>
-          <p className="yomni-question-prompt">
-            <MessageCircleQuestion size={15} aria-hidden="true" />
-            {t("需要你回答", "Your input is needed")}
-          </p>
+          {!embedded && (
+            <p className="yomni-question-prompt">
+              <MessageCircleQuestion size={15} aria-hidden="true" />
+              {t("需要你回答", "Your input is needed")}
+            </p>
+          )}
           <AskUserQuestions
             questions={questions}
+            className={formClassName}
             currentIndex={currentIndex}
             onCurrentIndexChange={setCurrentIndex}
             inert={busy || submitting || submitted || !onComplete}
@@ -149,6 +157,7 @@ export function QuestionInteraction({
           >
             <AskUserQuestions
               questions={questions}
+              className={formClassName}
               answers={answers}
               currentIndex={currentIndex}
               inert

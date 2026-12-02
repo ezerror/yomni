@@ -505,6 +505,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                   selected && (
                     <InboxDetail
                       key={selected.id}
+                      icon={icon(selected)}
                       title={
                         selected.kind === "question"
                           ? questionTitle
@@ -607,6 +608,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                       !selected.checking &&
                       selected.request?.questions ? (
                         <QuestionInteraction
+                          variant="embedded"
                           questions={selected.request.questions.map(
                             (question) => ({
                               ...question,

@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-a7f9f8fda5d6.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-43de862ac315.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "d0db2d412c8f6947c2bdac75f2dcce4a9ed0bb2bb3fcfeb7e80e79efefecbc98",
-      "generation": "a7f9f8fda5d69905924aff560db3da67c5fbfeb0a1ef82ce64349e65c2be7ffc",
+      "sha256": "2657d4c86c4f50aec6792ab430c6c4cb3ec1158f8babf7d66e752a144d4a9b22",
+      "generation": "43de862ac315c9b04bf1ceceb2ee4172c3e620a931c99a8e3471bb8748381ea7",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "9cf176f81153f98fa28d1a26fe5fd87f48c213e5",
+        "commit": "4bd1c1887b6246bc743f147200f971db7e43cd07",
         "dirty": true
       }
     },
@@ -761,17 +761,17 @@
       "id": "yomni.notifications",
       "version": "0.1.1",
       "directory": "notifications",
-      "package": "yomni.notifications-0.1.1-win32-x64-149-25d6fecd7d5a.yomni.tgz",
+      "package": "yomni.notifications-0.1.1-win32-x64-149-2dc82f4c99e8.yomni.tgz",
       "packageName": "@yomni/plugin-notifications",
-      "sha256": "4c2286c12b414f332fda639adcdabd7d00d9c12f1606470c13c69f660a93831d",
-      "generation": "25d6fecd7d5a01cbc67fa57594a8e7877f895f7856e364160cee9ea1734baa69",
+      "sha256": "11ac2391a77ccf4e1753876b362bb95baed1f54de2cad46697ccc9aa42e6fc6e",
+      "generation": "2dc82f4c99e85590a51775fd57c17a7d4ac94cdf6697fc4004b348ef8376720e",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/notifications",
-        "commit": "9cf176f81153f98fa28d1a26fe5fd87f48c213e5",
+        "commit": "4bd1c1887b6246bc743f147200f971db7e43cd07",
         "dirty": true
       }
     },

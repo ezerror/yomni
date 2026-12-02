@@ -50,3 +50,38 @@
   max-width: none;
   min-width: 0;
 }
+.yomni-question-interaction[data-variant="embedded"] {
+  max-width: 560px;
+  margin: 0;
+}
+.yomni-question-interaction
+  .yomni-reference-ask
+  > .yomni-question-form-embedded {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.yomni-reference-ask .yomni-question-form-embedded > :first-child {
+  padding: 0 0 6px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.yomni-reference-ask .yomni-question-form-embedded div:has(> div > h3) {
+  padding-inline: 0;
+}
+.yomni-question-form-embedded h3 {
+  color: var(--yomni-ink);
+  overflow-wrap: anywhere;
+}
+.yomni-reference-ask
+  .yomni-question-form-embedded
+  :is([role="radiogroup"], [role="group"]):has(> [data-fluid-hover-index]) {
+  margin-inline: 0;
+  padding: 2px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--yomni-soft) 42%, var(--yomni-card));
+}
+.yomni-question-interaction[data-variant="embedded"] .yomni-question-review {
+  top: 0;
+}

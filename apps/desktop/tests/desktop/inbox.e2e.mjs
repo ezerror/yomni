@@ -142,7 +142,29 @@ const capture = async (name) => {
   await writeFile(join(artifacts, `${name}.png`), Buffer.from(png, "base64"));
 };
 const snoozeName = /^(稍后处理|Snooze)$/;
-const inspectDetailActions = async (inbox, name) => {
+const inspectQuestionDetail = async (inbox, name) => {
+  const form = inbox.locator(
+    '.yomni-question-interaction[data-variant="embedded"] .yomni-question-form-embedded',
+  );
+  await expect(form.getByRole("radio", { name: "Markdown" })).toBeVisible();
+  const fitsReadingColumn = await form.evaluate((element) => {
+    const form = element.getBoundingClientRect();
+    const readingColumn = element
+      .closest(".yomni-inbox-detail-content")
+      ?.getBoundingClientRect();
+    return (
+      readingColumn &&
+      form.width > 0 &&
+      form.width <= 561 &&
+      form.left >= readingColumn.left - 1 &&
+      form.right <= readingColumn.right + 1
+    );
+  });
+  assert.ok(
+    fitsReadingColumn,
+    `${name}: question fits within the reading column`,
+  );
+
   const snooze = inbox.getByRole("button", { name: snoozeName });
   const open = inbox.getByRole("button", {
     name: /^(打开对话|Open conversation)$/,
@@ -212,12 +234,14 @@ const inspectLayout = async (name, empty) => {
       header: rect(".yomni-management-header-content"),
       tabIndicator: rect("[data-tabs-indicator]"),
       toolbar: rect(".yomni-collection-toolbar"),
+      search: rect(".yomni-collection-search"),
+      filters: rect(".yomni-collection-filters"),
       body: rect(".inbox-body"),
       emptyIcon: rect(".yomni-collection-state-icon"),
       emptyTitle: rect(".yomni-collection-state strong"),
       list: rect(".yomni-collection-detail-list"),
       detail: rect(".yomni-collection-detail-pane"),
-      detailTitle: rect(".yomni-inbox-detail-header h2"),
+      detailHeading: rect(".yomni-inbox-detail-heading"),
       back: rect(".yomni-collection-detail-back"),
       listDateRights: [
         ...root.querySelectorAll(".yomni-inbox-item-meta > span:last-child"),
@@ -246,6 +270,14 @@ const inspectLayout = async (name, empty) => {
     metrics.toolbar.x - metrics.workbench.x <= 41,
     `${name}: full-width workspace inset`,
   );
+  assert.ok(
+    metrics.search && metrics.filters,
+    `${name}: search and filters are visible`,
+  );
+  if (Math.abs(metrics.search.y - metrics.filters.y) <= 1) {
+    const gap = metrics.filters.x - (metrics.search.x + metrics.search.width);
+    assert.ok(gap >= 0 && gap <= 16, `${name}: filters sit beside search`);
+  }
   assert.ok(metrics.body.height > 150, `${name}: body uses remaining height`);
   if (empty) {
     const center =
@@ -264,6 +296,11 @@ const inspectLayout = async (name, empty) => {
       metrics.list.width >= 260 && metrics.list.width <= 384,
       `${name}: bounded list width`,
     );
+    const paneGap = metrics.detail.x - (metrics.list.x + metrics.list.width);
+    assert.ok(
+      paneGap >= 8 && paneGap <= 16,
+      `${name}: space separates list and detail`,
+    );
     assert.equal(
       metrics.listDateRights.length,
       3,
@@ -276,7 +313,7 @@ const inspectLayout = async (name, empty) => {
       `${name}: dates align across pending and unread rows`,
     );
     assert.ok(
-      metrics.detailTitle.x - metrics.detail.x <= 41,
+      metrics.detailHeading && metrics.detailHeading.x - metrics.detail.x <= 41,
       `${name}: reading content stays beside the list`,
     );
   } else {
@@ -498,22 +535,23 @@ try {
       .locator(".yomni-inbox-item")
       .filter({ hasText: "Choose the report format" });
     await question.click();
-    await inspectDetailActions(inbox, "wide light");
+    await inspectQuestionDetail(inbox, "wide light");
     await capture("question-light");
     await inspectSnoozeMenu(inbox, "snooze-menu-light");
     await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
-    await inspectDetailActions(inbox, "wide dark");
+    await inspectQuestionDetail(inbox, "wide dark");
     await capture("question-dark");
     await resizeNativeWorkbench(app, page, 800, 760);
-    await inspectDetailActions(inbox, "narrow dark");
+    await inspectQuestionDetail(inbox, "narrow dark");
     await capture("question-narrow-dark");
     await inspectSnoozeMenu(inbox, "snooze-menu-narrow-dark");
     result.checks.push(
-      "Snooze stays inline with adjacent actions and its keyboard menu returns focus to the detail",
+      "The embedded question fits the reading column, and the adjacent Snooze menu restores focus",
     );
     await expect(page.locator(".yomni-collection-detail-list")).toBeHidden();
     await inbox.getByRole("button", { name: /返回|Back/, exact: true }).click();
     await expect(question).toBeVisible();
+    await capture("list-narrow-dark");
     await question.click();
     await inbox.getByRole("radio", { name: "Markdown", exact: true }).click();
     await page
