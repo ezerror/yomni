@@ -10,6 +10,7 @@ import {
   type NativeNetworkConfiguration,
 } from "@yomni/contracts/network-proxy";
 import type { NativeNetworkPorts } from "./network-source";
+import { fetchManualRedirect } from "./native-manual-fetch";
 /** Native process/session adapter. It neither loads nor interprets user preferences. */
 export class NativeNetworkAdapter implements NativeNetworkPorts {
   private originalEnvironment = snapshotProxyEnv(process.env);
@@ -22,7 +23,19 @@ export class NativeNetworkAdapter implements NativeNetworkPorts {
   private queue = Promise.resolve();
   private current: { token: symbol; detach: () => void } | undefined;
   private started = false;
-  readonly fetch = net.fetch.bind(net) as typeof fetch;
+  readonly fetch: typeof fetch = async (input, init) => {
+    const original = input instanceof Request ? input : undefined;
+    const method = (init?.method ?? original?.method ?? "GET").toUpperCase();
+    if (
+      (init?.redirect ?? original?.redirect) === "manual" &&
+      (method === "GET" || method === "HEAD")
+    ) {
+      const request = new Request(input, init);
+      if (/^https?:/.test(request.url))
+        return fetchManualRedirect(request, request.credentials);
+    }
+    return net.fetch(input instanceof URL ? input.href : input, init);
+  };
   private sessionCreated = (target: Session) => {
     this.sessions.add(target);
     void target
