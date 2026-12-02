@@ -45,7 +45,6 @@
     "jimp": "1.6.1",
     "jszip": "3.10.1",
     "mammoth": "1.13.0",
-    "pdfjs-dist": "4.10.38",
     "prettier": "3.6.2",
     "supports-color": "8.1.1",
     "word-extractor": "1.0.4"

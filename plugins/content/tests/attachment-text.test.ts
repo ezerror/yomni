@@ -5,7 +5,7 @@ import JSZip from "jszip";
 import { expect, test } from "vitest";
 import { AttachmentService } from "../src/attachment-service";
 import { extractAttachmentText } from "../src/attachment-text";
-import { makePdf as pdf, makeDocx as docx } from "./attachment-files";
+import { makeDocx as docx } from "./attachment-files";
 
 test("native reads pass cancellation to extraction and cancelled results never populate the cache", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-extracted-cancel-"));
@@ -83,29 +83,6 @@ test("native attachment text has provenance and does not expose a file path", as
   } finally {
     await rm(root, { recursive: true, force: true });
   }
-});
-
-test("PDF parser extracts page-aware actual text and rejects image-only or malformed PDFs", async () => {
-  const metadata = {
-    id: "pdf",
-    name: "Evidence.pdf",
-    mimeType: "application/pdf",
-    size: 0,
-  };
-  expect(
-    await extractAttachmentText(metadata, pdf("Verified PDF evidence")),
-  ).toMatchObject({
-    format: "pdf",
-    pages: 1,
-    text: "[Page 1]\nVerified PDF evidence",
-    truncated: false,
-  });
-  await expect(extractAttachmentText(metadata, pdf(""))).rejects.toThrow(
-    "OCR or visual recognition",
-  );
-  await expect(
-    extractAttachmentText(metadata, Buffer.from("not a PDF")),
-  ).rejects.toThrow();
 });
 
 test("DOCX extracts text without HTML execution and rejects a missing document body", async () => {

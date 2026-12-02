@@ -6,7 +6,6 @@ import WordExtractor from "word-extractor";
 import * as CFB from "cfb";
 
 const TEXT_LIMIT = 1_000_000;
-// Supply the fake worker directly: no unbundled worker URLs, document scripts or network fetches.
 const xml = new XMLParser({ ignoreAttributes: false, processEntities: false });
 async function archive(bytes: Buffer) {
   const zip = await JSZip.loadAsync(bytes);
@@ -37,54 +36,7 @@ function textNodes(node: unknown): string[] {
 export async function extractDocument(bytes: Buffer, extension: string) {
   let text = "";
   const warnings: string[] = [];
-  if (extension === "pdf") {
-    const { getDocument } = await import("pdfjs-dist/build/pdf.mjs");
-    const { WorkerMessageHandler } =
-      await import("pdfjs-dist/build/pdf.worker.mjs");
-    (globalThis as any).pdfjsWorker = { WorkerMessageHandler };
-    const task = getDocument({
-      data: new Uint8Array(bytes),
-      isEvalSupported: false,
-      useWorkerFetch: false,
-      disableFontFace: true,
-      verbosity: 0,
-    });
-    try {
-      const document = await task.promise;
-      if (document.numPages > 500)
-        throw new Error("PDF exceeds 500 page budget");
-      for (
-        let i = 1;
-        i <= document.numPages && text.length <= TEXT_LIMIT;
-        i++
-      ) {
-        const page = await document.getPage(i);
-        const content = await page.getTextContent();
-        let previousY: number | undefined;
-        let pageText = "";
-        for (const item of content.items as any[]) {
-          if (typeof item.str !== "string" || !item.str) continue;
-          const y = item.transform?.[5];
-          if (
-            previousY !== undefined &&
-            typeof y === "number" &&
-            Math.abs(y - previousY) > 2 &&
-            pageText &&
-            !pageText.endsWith("\n")
-          )
-            pageText += "\n";
-          pageText += item.str + (item.hasEOL ? "\n" : " ");
-          if (typeof y === "number") previousY = y;
-        }
-        text += `[Page ${i}]\n` + pageText.trimEnd() + "\n";
-        page.cleanup();
-      }
-      if (!text.replace(/\[Page \d+\]/g, "").trim())
-        throw new Error("PDF has no extractable text; OCR is required");
-    } finally {
-      await task.destroy();
-    }
-  } else if (extension === "docx") {
+  if (extension === "docx") {
     const zip = await archive(bytes);
     if (!zip.file("word/document.xml")) throw new Error("DOCX body is missing");
     const result = await mammoth.extractRawText({ buffer: bytes });

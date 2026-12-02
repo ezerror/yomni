@@ -2,13 +2,14 @@ import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { Jimp } from "jimp";
 import JSZip from "jszip";
 import * as XLSX from "xlsx";
 import * as CFB from "cfb";
 import iconv from "iconv-lite";
 import { readWorkspace } from "../src/read";
+import { pdfTextExtractor } from "../src/media-extractor";
 import { WorkspaceWriter } from "../src/write";
 import { workspaceMentions } from "../src/composer";
 import { decodeText } from "../src/codec";
@@ -207,46 +208,59 @@ it(
     }),
   30_000,
 );
-it("extracts PDF text without fetching external resources and aborts media jobs", () =>
+it("extracts workspace PDFs through the scoped service and stops on cancellation", () =>
   fixture(async (root, context) => {
-    const body = "BT /F1 12 Tf 50 100 Td (Hello PDF) Tj ET";
-    const objects = [
-      "<< /Type /Catalog /Pages 2 0 R >>",
-      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-      `<< /Length ${body.length} >>\nstream\n${body}\nendstream`,
-    ];
-    let pdf = "%PDF-1.4\n";
-    const offsets = [0];
-    objects.forEach((object, i) => {
-      offsets.push(pdf.length);
-      pdf += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    const bytes = Buffer.from("%PDF-1.4 PDF bytes");
+    await writeFile(join(root, "document.pdf"), bytes);
+    const call = vi.fn(async () => ({
+      text: "[Page 1]\nHello PDF\n",
+      pages: 1,
+      truncated: false,
+    }));
+    const scoped = { ...context, projectId: "p" };
+    const extractPdfText = pdfTextExtractor(
+      { services: { pdfText: { call } } },
+      scoped,
+    );
+    const input = { path: "document.pdf" };
+    const read = (current = scoped) =>
+      readWorkspace(input, current, resourcePath, undefined, extractPdfText);
+    expect(await read()).toMatchObject({
+      type: "document",
+      format: "pdf",
+      content: "1: [Page 1]\n2: Hello PDF\n3: ",
+      hasMore: false,
+      truncated: false,
+      warnings: [],
     });
-    const xref = pdf.length;
-    pdf += `xref\n0 6\n0000000000 65535 f \n${offsets
-      .slice(1)
-      .map((offset) => String(offset).padStart(10, "0") + " 00000 n \n")
-      .join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-    await writeFile(join(root, "document.pdf"), pdf);
-    expect(
-      (
-        (await readWorkspace(
-          { path: "document.pdf" },
-          context,
-          resourcePath,
-        )) as any
-      ).content,
-    ).toContain("Hello PDF");
+    expect(call).toHaveBeenCalledExactlyOnceWith(
+      "extract",
+      {
+        bytes,
+        layout: "lines",
+        maxPages: 500,
+        maxCharacters: 1_000_000,
+        maxHeapMb: 256,
+      },
+      {
+        projectId: "p",
+        sessionId: "s",
+        signal: scoped.signal,
+        timeoutMs: 30_000,
+      },
+    );
     const abort = new AbortController();
     abort.abort();
     await expect(
-      readWorkspace(
-        { path: "document.pdf" },
-        { ...context, signal: abort.signal },
-        resourcePath,
-      ),
-    ).rejects.toThrow();
+      read({ ...scoped, signal: abort.signal }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(call).toHaveBeenCalledTimes(1);
+    call.mockRejectedValueOnce(
+      Object.assign(new Error("TIMEOUT"), { code: "TIMEOUT" }),
+    );
+    await expect(read()).rejects.toThrow(
+      "Document extraction exceeded 30 seconds",
+    );
   }));
 
 it("decodes JPEG/GIF/BMP/WebP into bounded host images", () =>

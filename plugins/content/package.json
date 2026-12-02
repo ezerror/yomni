@@ -18,8 +18,7 @@
   "dependencies": {
     "zod": "^3.24.1",
     "yauzl": "^3.4.0",
-    "mammoth": "1.13.0",
-    "pdfjs-dist": "6.4.299"
+    "mammoth": "1.13.0"
   },
   "devDependencies": {
     "@yomni/contracts": "0.1.0",

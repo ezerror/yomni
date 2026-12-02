@@ -3,7 +3,7 @@ import { join, resolve, sep } from "node:path";
 import { build } from "esbuild";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { AttachmentTextClient } from "../src/attachment-text-client";
-import { makeDocx, makePdf } from "./attachment-files";
+import { makeDocx } from "./attachment-files";
 
 let directory: string, worker: string, probe: string;
 beforeAll(async () => {
@@ -41,22 +41,11 @@ const metadata = (name: string, bytes: Buffer, mimeType = "text/plain") => ({
   mimeType,
 });
 
-test("real worker parses PDF and DOCX without transferring ownership of the caller's bytes", async () => {
+test("real worker parses DOCX without transferring ownership of the caller's bytes", async () => {
   const client = new AttachmentTextClient(worker);
   try {
-    const bytes = makePdf("Worker PDF evidence"),
-      before = Buffer.from(bytes);
-    const result = await client.extract(
-      metadata("Evidence.pdf", bytes, "application/pdf"),
-      bytes,
-    );
-    expect(result).toMatchObject({
-      format: "pdf",
-      pages: 1,
-      text: "[Page 1]\nWorker PDF evidence",
-    });
-    expect(bytes).toEqual(before);
     const word = await makeDocx("Worker Word evidence");
+    const before = Buffer.from(word);
     expect(
       await client.extract(
         metadata(
@@ -67,6 +56,7 @@ test("real worker parses PDF and DOCX without transferring ownership of the call
         word,
       ),
     ).toMatchObject({ format: "docx", text: "Worker Word evidence\n\n" });
+    expect(word).toEqual(before);
   } finally {
     await client.close();
   }

@@ -21,6 +21,7 @@ const assert = require("node:assert/strict");
 const { createRequire } = require("node:module");
 const { Worker } = require("node:worker_threads");
 const { execFileSync } = require("node:child_process");
+const { existsSync } = require("node:fs");
 const path = require("node:path");
 const product = process.argv[2];
 const runtime = createRequire(path.join(product, "resources/app/package.json"));
@@ -36,14 +37,30 @@ const {makePdf,makeDocx} = require(${JSON.stringify(fixtures)});
  let output="";
  await new Promise((resolve,reject) => { const timer=setTimeout(()=>{pty.kill();reject(new Error("PTY timeout"));},10000);pty.onData(text=>output+=text);pty.onExit(()=>{clearTimeout(timer);resolve();}); });
  assert.match(output,/YOMNI_PTY_OK/);
- for (const [format,bytes,mime] of [["pdf",makePdf("YOMNI_PDF_OK"),"application/pdf"],["docx",await makeDocx("YOMNI_DOCX_OK"),"application/vnd.openxmlformats-officedocument.wordprocessingml.document"]]) {
-  const result = await new Promise((resolve,reject)=>{
-   const worker=new Worker(path.join(product,"resources/plugins/content/dist/attachment-text.worker.cjs"),{workerData:{metadata:{id:format,name:"Evidence."+format,mimeType:mime,size:bytes.length},bytes}});
+ const plugins = path.join(product, "resources/plugins");
+ const signal = new AbortController().signal;
+ const cleanup = [];
+ const pdf = require(path.join(plugins, "pdf-text/dist/index.cjs"));
+ const { services } = await pdf.activate({ signal, lifetime: { defer: close => cleanup.push(close) } });
+ try {
+  for (const layout of ["flow", "lines"]) {
+   const result = await services["yomni.pdf-text.parser"].methods.extract.call({ bytes: makePdf("YOMNI_PDF_OK"), layout }, { signal });
+   assert.equal(result.pages, 1);
+   assert.match(result.text, /YOMNI_PDF_OK/);
+  }
+  for (const owner of ["content", "filesystem"])
+   assert.equal(existsSync(path.join(plugins, owner, "node_modules/pdfjs-dist")), false);
+ } finally {
+  for (const close of cleanup) await close();
+ }
+ const bytes = await makeDocx("YOMNI_DOCX_OK");
+ const mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+ const docx = await new Promise((resolve,reject)=>{
+   const worker=new Worker(path.join(plugins,"content/dist/attachment-text.worker.cjs"),{workerData:{metadata:{id:"docx",name:"Evidence.docx",mimeType,size:bytes.length},bytes}});
    const timer=setTimeout(()=>{worker.terminate();reject(new Error("Extraction timeout"));},20000);
    worker.once("error",reject);worker.once("message",message=>{clearTimeout(timer);worker.terminate();if(!message.ok)reject(new Error(message.error));else resolve(message.result);});
-  });
-  assert.match(result.text,new RegExp("YOMNI_"+format.toUpperCase()+"_OK"));
- }
+ });
+ assert.match(docx.text, /YOMNI_DOCX_OK/);
  process.stdout.write(JSON.stringify({passed:true,sqlite:true,ripgrep:true,esbuild:true,pty:true,pdf:true,docx:true}), () => process.exit(0));
 })().catch(error=>{console.error(error);process.exit(1);});
 `,

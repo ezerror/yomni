@@ -1,0 +1,39 @@
+{
+  "name": "@yomni/plugin-pdf-text",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Local PDF text extraction for authorized readers",
+  "license": "MIT",
+  "files": [
+    "yomni-manifest.json",
+    "dist"
+  ],
+  "exports": "./dist/index.cjs",
+  "scripts": {
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
+    "typecheck": "tsc --noEmit",
+    "test": "yomni-plugin-build . && vitest run"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.4.299"
+  },
+  "devDependencies": {
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@types/node": "^24.3.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7"
+  },
+  "yomni": {
+    "id": "yomni.pdf-text",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./yomni-manifest.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/yomni.git",
+    "directory": "plugins/pdf-text"
+  }
+}

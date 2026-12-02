@@ -1,7 +1,11 @@
 import type { ResourceContentClient } from "@yomni/plugin-sdk/resource-content";
 import { extname } from "@yomni/plugin-sdk/workspace-path";
 import { createHash } from "node:crypto";
-import { extractMedia } from "./media-extractor";
+import {
+  extractMedia,
+  PdfTextUnavailableError,
+  type PdfTextExtractor,
+} from "./media-extractor";
 
 export interface DocumentAttachmentInput {
   attachmentId: string;
@@ -47,6 +51,7 @@ export class DocumentAttachmentExtractor {
     resources: Pick<ResourceContentClient, "read">,
     signal: AbortSignal,
     resourcePath: string,
+    extractPdfText?: PdfTextExtractor,
   ) {
     signal.throwIfAborted();
     if (
@@ -90,9 +95,16 @@ export class DocumentAttachmentExtractor {
     }
     let result: Record<string, any>;
     try {
-      result = await this.extract(bytes, extension, signal, resourcePath);
+      result = await this.extract(
+        bytes,
+        extension,
+        signal,
+        resourcePath,
+        extractPdfText,
+      );
     } catch (cause) {
       signal.throwIfAborted();
+      if (cause instanceof PdfTextUnavailableError) throw cause;
       throw new Error(
         "The document could not be read. Check that it opens normally, then export it as PDF, DOCX, XLSX or PPTX and attach it again",
         { cause },

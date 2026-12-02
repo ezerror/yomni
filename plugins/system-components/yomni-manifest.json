@@ -119,6 +119,10 @@
         "version": "1.0.0"
       },
       {
+        "id": "yomni.pdf-text",
+        "version": "1.0.0"
+      },
+      {
         "id": "yomni.platform-electron",
         "version": "1.0.0"
       },

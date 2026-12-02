@@ -23,6 +23,10 @@ export type AttachmentExtractor = (
   bytes: Buffer,
   signal?: AbortSignal,
 ) => Promise<AttachmentExtraction>;
+export interface AttachmentExtractionOverride {
+  extract: AttachmentExtractor;
+  cache: boolean;
+}
 export interface MaterialScope {
   owner: string;
   projectId?: string | undefined;
@@ -295,7 +299,7 @@ export class AttachmentService {
   async extract(
     id: string,
     signal?: AbortSignal,
-    externalExtractor?: AttachmentExtractor,
+    override?: AttachmentExtractionOverride,
   ): Promise<AttachmentExtraction> {
     signal?.throwIfAborted();
     const { path, ...metadata } = await this.get(id);
@@ -309,30 +313,33 @@ export class AttachmentService {
         metadata.size,
         "Attachment changed while extracting text",
       );
-      const key = `${id}:${metadata.mimeType}:${attachmentTextRevision(bytes)}`;
-      let result = externalExtractor ? undefined : this.extracted.get(key);
+      const revision = attachmentTextRevision(bytes);
+      const key = `${id}:${metadata.mimeType}:${revision}`;
+      const cache = override?.cache ?? true;
+      let result = cache ? this.extracted.get(key) : undefined;
       this.extracted.delete(key);
       signal?.throwIfAborted();
-      if (!result)
-        result = await (externalExtractor ?? this.extractor)(
+      if (!result) {
+        result = await (override?.extract ?? this.extractor)(
           metadata,
           bytes,
           signal,
         );
-      signal?.throwIfAborted();
-      if (externalExtractor) {
-        const current = await readExactFile(
-          file,
-          metadata.size,
-          "Attachment data changed while parsing",
-        );
-        if (attachmentTextRevision(current) !== attachmentTextRevision(bytes))
-          throw new Error(
-            "Attachment changed while parsing; read the attachment again",
+        signal?.throwIfAborted();
+        if (override) {
+          const current = await readExactFile(
+            file,
+            metadata.size,
+            "Attachment data changed while parsing",
           );
+          if (attachmentTextRevision(current) !== revision)
+            throw new Error(
+              "Attachment changed while parsing; read the attachment again",
+            );
+        }
       }
       signal?.throwIfAborted();
-      if (!externalExtractor) this.extracted.set(key, result);
+      if (cache) this.extracted.set(key, result);
       while (this.extracted.size > 4)
         this.extracted.delete(this.extracted.keys().next().value!);
       return structuredClone({ ...result, attachment: metadata });
@@ -344,7 +351,7 @@ export class AttachmentService {
     id: string,
     offset = 0,
     signal?: AbortSignal,
-    externalExtractor?: AttachmentExtractor,
+    override?: AttachmentExtractionOverride,
   ): Promise<AttachmentTextPage> {
     if (!Number.isSafeInteger(offset) || offset < 0)
       throw new Error("Invalid attachment text offset");
@@ -353,7 +360,7 @@ export class AttachmentService {
       throw new Error(
         "图片不能作为文本附件读取；请直接查看消息中提供的图像内容",
       );
-    const result = await this.extract(id, signal, externalExtractor);
+    const result = await this.extract(id, signal, override);
     if (
       offset > 0 &&
       /[\uDC00-\uDFFF]/.test(result.text[offset] ?? "") &&

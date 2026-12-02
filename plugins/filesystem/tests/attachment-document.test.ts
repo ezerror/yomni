@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
 import { DocumentAttachmentExtractor } from "../src/attachment-document";
+import { pdfTextExtractor } from "../src/media-extractor";
 
 const documents = new DocumentAttachmentExtractor();
 const extractAttachmentDocument = documents.read.bind(documents);
@@ -15,6 +16,50 @@ const resource = (bytes: Buffer) => ({
     bytes: Uint8Array.from(bytes),
     mimeType: "application/octet-stream",
   })),
+});
+
+it("passes authorized PDF attachments to the scoped service and can retry after it becomes available", async () => {
+  const extractor = new DocumentAttachmentExtractor();
+  const bytes = Buffer.from("%PDF-1.4 attachment bytes");
+  const commands = resource(bytes);
+  const input = {
+    attachmentId,
+    name: "sample.pdf",
+    mimeType: "application/pdf",
+  };
+  const callSignal = signal();
+  const call = vi.fn(async () => ({
+    text: "[Page 1]\nAttachment PDF\n",
+    pages: 1,
+    truncated: false,
+  }));
+  const host = { services: {} as { pdfText?: { call: typeof call } } };
+  const extractPdfText = pdfTextExtractor(host, {
+    projectId: "p",
+    sessionId: "s",
+  });
+  const read = () =>
+    extractor.read(input, commands, callSignal, resourcePath, extractPdfText);
+  await expect(read()).rejects.toThrow("Enable a PDF text provider");
+  host.services.pdfText = { call };
+  await expect(read()).resolves.toEqual({
+    text: "[Page 1]\nAttachment PDF\n",
+    format: "pdf",
+    truncated: false,
+    warnings: [],
+  });
+  expect(call).toHaveBeenCalledExactlyOnceWith(
+    "extract",
+    {
+      bytes,
+      layout: "lines",
+      maxPages: 500,
+      maxCharacters: 1_000_000,
+      maxHeapMb: 256,
+    },
+    { projectId: "p", sessionId: "s", signal: callSignal, timeoutMs: 30_000 },
+  );
+  expect(commands.read).toHaveBeenCalledTimes(2);
 });
 
 it("reads a renamed spreadsheet from the authorized attachment resource, preserving multiple sheets", async () => {

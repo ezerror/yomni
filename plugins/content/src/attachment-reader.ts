@@ -2,11 +2,17 @@ import { z } from "zod";
 import {
   ATTACHMENT_AUDIO_CAPABILITY,
   ATTACHMENT_DOCUMENT_CAPABILITY,
+  type PdfTextRequest,
+  type PdfTextResult,
   type PluginBackendProvidersApi,
   type ServiceCallContext,
+  type ServiceHandle,
   type ToolContext,
 } from "@yomni/contracts";
-import { AttachmentService } from "./attachment-service";
+import {
+  AttachmentService,
+  type AttachmentExtractionOverride,
+} from "./attachment-service";
 import { attachmentTextRevision } from "./attachment-text";
 const basic = new Set([
   "text/plain",
@@ -14,9 +20,13 @@ const basic = new Set([
   "text/csv",
   "text/tab-separated-values",
   "application/json",
-  "application/pdf",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 ]);
+const pdfResultSchema = z.object({
+  text: z.string(),
+  pages: z.number().int().positive(),
+  truncated: z.boolean(),
+}) satisfies z.ZodType<PdfTextResult>;
 const office = new Set([
   "application/msword",
   "application/vnd.ms-excel",
@@ -50,14 +60,55 @@ const resultSchema = z
   })
   .strict();
 
-/** Optional parsers use the standard provider/command dispatcher, never caller callbacks. */
+/** Routes attachments to the owned worker or a declared parser service. */
 export class AttachmentReader {
   constructor(
     private readonly attachments: AttachmentService,
     private readonly providers?: PluginBackendProvidersApi,
+    private readonly services?: Readonly<Record<string, ServiceHandle>>,
   ) {}
-  private async extractor(id: string, context: ServiceCallContext) {
+  private async extractor(
+    id: string,
+    context: ServiceCallContext,
+  ): Promise<AttachmentExtractionOverride | undefined> {
     const file = await this.attachments.get(id);
+    if (file.mimeType === "application/pdf")
+      return {
+        cache: true,
+        extract: async (attachment, bytes) => {
+          const pdfText = this.services?.pdfText;
+          if (!pdfText)
+            throw new Error(
+              "Enable a PDF text extraction provider, then read this attachment again",
+            );
+          const request: PdfTextRequest = {
+            bytes: new Uint8Array(bytes),
+            layout: "flow",
+          };
+          const raw = await pdfText.call("extract", request, {
+            ...(context.projectId === undefined
+              ? {}
+              : { projectId: context.projectId }),
+            ...(context.sessionId === undefined
+              ? {}
+              : { sessionId: context.sessionId }),
+            signal: context.signal,
+          });
+          context.signal.throwIfAborted();
+          const parsed = pdfResultSchema.safeParse(raw);
+          if (!parsed.success)
+            throw new Error(
+              "The PDF reader returned an invalid result; update its plugin and try again",
+            );
+          return {
+            ...parsed.data,
+            attachment,
+            revision: attachmentTextRevision(bytes),
+            format: "pdf",
+            warnings: [],
+          };
+        },
+      };
     if (basic.has(file.mimeType) || file.mimeType.startsWith("image/"))
       return undefined;
     const audio = file.mimeType.startsWith("audio/");
@@ -82,33 +133,33 @@ export class AttachmentReader {
           ? "Enable an audio transcription provider and prepare its speech model, then read this attachment again"
           : "Enable a document extraction provider, then read this attachment again",
       );
-    return async (
-      metadata: import("@yomni/contracts").Attachment,
-      bytes: Buffer,
-    ) => {
-      const raw = await this.providers!.execute(
-        capability.id,
-        {
-          attachmentId: metadata.id,
-          name: metadata.name,
-          mimeType: metadata.mimeType,
-        },
-        scope,
-        1,
-      );
-      context.signal.throwIfAborted();
-      const parsed = resultSchema.safeParse(raw);
-      if (!parsed.success || audio !== (parsed.data.format === "audio"))
-        throw new Error(
-          "The attachment reader returned an invalid result; update its plugin and try again",
+    return {
+      cache: false,
+      extract: async (metadata, bytes) => {
+        const raw = await this.providers!.execute(
+          capability.id,
+          {
+            attachmentId: metadata.id,
+            name: metadata.name,
+            mimeType: metadata.mimeType,
+          },
+          scope,
+          1,
         );
-      const { durationSeconds, ...content } = parsed.data;
-      return {
-        ...content,
-        attachment: metadata,
-        revision: attachmentTextRevision(bytes),
-        ...(durationSeconds === undefined ? {} : { durationSeconds }),
-      };
+        context.signal.throwIfAborted();
+        const parsed = resultSchema.safeParse(raw);
+        if (!parsed.success || audio !== (parsed.data.format === "audio"))
+          throw new Error(
+            "The attachment reader returned an invalid result; update its plugin and try again",
+          );
+        const { durationSeconds, ...content } = parsed.data;
+        return {
+          ...content,
+          attachment: metadata,
+          revision: attachmentTextRevision(bytes),
+          ...(durationSeconds === undefined ? {} : { durationSeconds }),
+        };
+      },
     };
   }
   async read(id: string, context: ServiceCallContext, offset = 0) {

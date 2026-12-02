@@ -6,6 +6,7 @@ import { extensionOf, mediaExtensions, readMedia } from "./media";
 import { readOptions } from "./read-options";
 import { hash } from "./file-snapshot";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import type { PdfTextExtractor } from "./media-extractor";
 
 export async function readWorkspace(
   input: unknown,
@@ -16,6 +17,7 @@ export async function readWorkspace(
     target: string,
     contentHash: string,
   ) => void,
+  extractPdfText?: PdfTextExtractor,
 ): Promise<unknown> {
   const options = readOptions(
     input as {
@@ -89,7 +91,7 @@ export async function readWorkspace(
       throw new Error(
         "Images/documents use startLine/maxLines, not directory offset",
       );
-    return readMedia(target, options, context, resourcePath);
+    return readMedia(target, options, context, resourcePath, extractPdfText);
   }
   if (options.offset !== undefined)
     throw new Error("Text files use line ranges, not offset");

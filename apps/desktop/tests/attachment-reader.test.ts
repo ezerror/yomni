@@ -6,7 +6,11 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, expect, test } from "vitest";
 import type { PluginSource } from "@yomni/plugin-host";
 import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
-import type { Attachment, ToolContext } from "@yomni/contracts";
+import {
+  ATTACHMENT_DOCUMENT_CAPABILITY,
+  type Attachment,
+  type ToolContext,
+} from "@yomni/contracts";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { registerAttachmentCapabilities } from "../src/main/plugins/commands/attachment-capabilities";
 import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
@@ -18,6 +22,7 @@ import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-
 import { readPluginManifest } from "@yomni/plugin-host/testing";
 import type { PluginService } from "../src/main/plugins/plugin-service";
 import { makeDocx, makePdf } from "./attachment-files";
+import { builtPlugin } from "./built-plugin";
 
 const pluginRoot = fileURLToPath(
   new URL("../../../plugins/filesystem", import.meta.url),
@@ -27,6 +32,7 @@ const voiceRoot = fileURLToPath(
 );
 const xlsx = createRequire(join(pluginRoot, "package.json"))("xlsx");
 let source: PluginSource;
+let pdfSource: PluginSource;
 let voiceSource: PluginSource;
 let extensionsSource: PluginSource;
 const cleanup: (() => Promise<unknown>)[] = [];
@@ -35,6 +41,7 @@ beforeAll(async () => {
   // Always build this checkout's sources, rather than loading a locked artifact
   // which may not yet contain the new public provider contribution.
   source = await localPluginSource(pluginRoot);
+  pdfSource = (await builtPlugin("yomni.pdf-text")).source;
   voiceSource = await localPluginSource(voiceRoot);
   extensionsSource = await localPluginSource(
     fileURLToPath(new URL("../../../plugins/extensions", import.meta.url)),
@@ -85,7 +92,11 @@ async function harness(plugin = source) {
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   let attachments: AttachmentClient;
   const contentSource = await attachmentOwnerSource();
-  const enabled = new Set([plugin.manifest.id, contentSource.manifest.id]);
+  const enabled = new Set([
+    plugin.manifest.id,
+    contentSource.manifest.id,
+    pdfSource.manifest.id,
+  ]);
   const runtime = new PluginRuntime(
     [],
     (id) => enabled.has(id),
@@ -122,7 +133,8 @@ async function harness(plugin = source) {
     return {
       activate: async (host) => {
         const contributions = (await module.activate(host))!;
-        const service = contributions.services!["yomni.content.resources-read"]!;
+        const service =
+          contributions.services!["yomni.content.resources-read"]!;
         const read = service.methods.read!;
         return {
           ...contributions,
@@ -209,6 +221,7 @@ async function harness(plugin = source) {
   });
   enabled.add("yomni.conversation-workflow");
   runtime.add(contentSource);
+  runtime.add(pdfSource);
   runtime.add(plugin);
   await runtime.reconcile(enabled);
   attachments = connectAttachmentClient(runtime);
@@ -303,12 +316,30 @@ test("a misnamed XLSX is read through the real public document provider and can 
   expect(h.resourceReads()).toBe(2);
 }, 15_000);
 
-test("PDF and DOCX use actual text extraction and image-only PDFs require OCR", async () => {
+test("both PDF readers use the shared parser and attachment reading survives disabling Filesystem", async () => {
   const h = await harness();
   const pdf = await h.upload(
     "evidence.bin",
     makePdf("Verified PDF attachment"),
   );
+  expect(
+    await h.plugins.providerExecute(
+      "yomni.content",
+      ATTACHMENT_DOCUMENT_CAPABILITY.id,
+      1,
+      { attachmentId: pdf.id, name: pdf.name, mimeType: pdf.mimeType },
+      h.context,
+      { id: "attachment-reader", locale: "en" },
+      [ATTACHMENT_DOCUMENT_CAPABILITY],
+    ),
+  ).toMatchObject({
+    format: "pdf",
+    text: "[Page 1]\nVerified PDF attachment\n",
+    truncated: false,
+  });
+  expect(h.resourceReads()).toBe(1);
+  h.enabled.delete("yomni.filesystem");
+  await h.runtime.reconcile(h.enabled);
   const docx = await h.upload(
     "notes.bin",
     await makeDocx("Verified Word attachment"),
@@ -328,7 +359,7 @@ test("PDF and DOCX use actual text extraction and image-only PDFs require OCR", 
   await expect(h.reader.read(scanned.id, h.context)).rejects.toThrow(
     /OCR or visual recognition/,
   );
-  expect(h.resourceReads()).toBe(0);
+  expect(h.resourceReads()).toBe(1);
 }, 15_000);
 
 test("disabling the document provider prevents reuse of its previously extracted content", async () => {

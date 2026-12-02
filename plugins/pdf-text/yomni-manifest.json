@@ -1,0 +1,44 @@
+{
+  "title": "PDF Text",
+  "category": "system",
+  "permissions": ["yomni.fs.read"],
+  "contributions": ["services"],
+  "provides": {
+    "yomni.pdf-text.parser": {
+      "contract": "yomni.pdf-text",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.pdf-text.extract",
+          "group": {
+            "id": "yomni.pdf-text",
+            "title": "PDF text",
+            "locales": {
+              "zh": { "title": "PDF 文本" }
+            }
+          },
+          "title": "Extract PDF text",
+          "description": "Extract text locally from PDF data the caller can read",
+          "locales": {
+            "zh": {
+              "title": "提取 PDF 文本",
+              "description": "在本地提取调用方有权读取的 PDF 文本"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.pdf-text",
+            "operation": "extract"
+          }
+        }
+      ]
+    }
+  }
+}

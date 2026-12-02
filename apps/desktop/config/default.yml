@@ -37,6 +37,7 @@ profiles:
       yomni.conversation-workflow: { enabled: true }
       yomni.app-conversations: { enabled: true }
       yomni.content: { enabled: true }
+      yomni.pdf-text: { enabled: true }
       yomni.history-search: { enabled: true }
       yomni.agent-support: { enabled: true }
       yomni.agent-tools: { enabled: true }

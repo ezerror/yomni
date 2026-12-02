@@ -47,9 +47,7 @@ export async function extractAttachmentText(
   metadata: Attachment,
   bytes: Buffer,
 ): Promise<AttachmentExtraction> {
-  let text: string,
-    format: AttachmentExtraction["format"],
-    pages: number | undefined;
+  let text: string, format: AttachmentExtraction["format"];
   const warnings: string[] = [];
   if (
     [
@@ -69,44 +67,6 @@ export async function extractAttachmentText(
     text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
     if (text.includes("\0")) throw new Error("Attachment is not readable text");
     format = "text";
-  } else if (metadata.mimeType === "application/pdf") {
-    const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-    const task = getDocument({
-      data: new Uint8Array(bytes),
-      useWorkerFetch: false,
-      disableFontFace: true,
-      useSystemFonts: false,
-      verbosity: 0,
-    });
-    try {
-      const document = await task.promise;
-      pages = document.numPages;
-      const parts: string[] = [];
-      for (let number = 1; number <= pages; number++) {
-        const page = await document.getPage(number);
-        try {
-          const content = await page.getTextContent();
-          const body = content.items
-            .map((item) =>
-              "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "",
-            )
-            .join("")
-            .trim();
-          const part = `[Page ${number}]\n${body}`;
-          parts.push(part);
-        } finally {
-          page.cleanup();
-        }
-      }
-      text = parts.join("\n\n");
-      if (!parts.some((part) => part.replace(/^\[Page \d+\]\s*/, "").trim()))
-        throw new Error(
-          "PDF has no extractable text; OCR or visual recognition is required",
-        );
-      format = "pdf";
-    } finally {
-      await task.destroy();
-    }
   } else if (
     metadata.mimeType ===
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -129,7 +89,6 @@ export async function extractAttachmentText(
     text,
     format,
     truncated: false,
-    ...(pages !== undefined ? { pages } : {}),
     warnings,
   };
 }

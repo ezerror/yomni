@@ -62,7 +62,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   const attachments = new AttachmentService(root, (metadata, bytes, signal) =>
     worker.extract(metadata, bytes, signal),
   );
-  const reader = new AttachmentReader(attachments, host.providers);
+  const reader = new AttachmentReader(attachments, host.providers, host.services);
   const calls = new Set<Promise<unknown>>();
   let closed = false;
   host.lifetime.finalize(async () => {

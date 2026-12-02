@@ -19,7 +19,10 @@ import {
 import {
   ATTACHMENT_DOCUMENT_CAPABILITY,
   ATTACHMENT_AUDIO_CAPABILITY,
+  PDF_TEXT_CONTRACT,
+  type PdfTextRequest,
   type PluginManifest,
+  type ServiceCallContext,
   type ServiceHandle,
 } from "@yomni/contracts";
 import { makePdf, makeDocx } from "./attachment-files";
@@ -228,19 +231,137 @@ it("keeps read/upload service admission separate and validates actual material c
   });
 });
 
-it("owns real PDF/DOCX workers and terminates every started worker before runtime close resolves", async () => {
-  const terminate = vi.spyOn(Worker.prototype, "terminate");
+it("routes PDF extraction to a late-bound service with scoped cancellation and cached attachment results", async () => {
   const owner = await fixture();
-  const client = owner.client();
-  const pdf = await client.upload(
-    "Evidence.pdf",
-    makePdf("Owner PDF evidence"),
-  );
-  expect(await client.extract(pdf.id)).toMatchObject({
-    format: "pdf",
-    pages: 1,
-    text: "[Page 1]\nOwner PDF evidence",
+  const client = owner.client().withScope({
+    projectId: "project",
+    sessionId: "session",
   });
+  const bytes = makePdf("Owner PDF evidence");
+  const pdf = await client.upload("Evidence.pdf", bytes, "Preview");
+  await expect(client.extract(pdf.id)).rejects.toThrow(
+    "Enable a PDF text extraction provider",
+  );
+  const provider: PluginManifest = {
+    id: "yomni.pdf-text",
+    name: "PDF Text",
+    version: "1.0.0",
+    apiVersion: 1,
+    main: "pdf.js",
+    permissions: ["yomni.fs.read"],
+    contributions: ["services"],
+    provides: { "yomni.pdf-text.parser": PDF_TEXT_CONTRACT },
+    declarations: {
+      provides: {
+        access: [
+          {
+            id: "yomni.pdf-text.extract",
+            title: "Extract PDF text",
+            description: "Read text from PDF attachment bytes",
+            effect: "read",
+            scope: "global",
+            target: {
+              kind: "service-method",
+              contract: PDF_TEXT_CONTRACT.contract,
+              operation: "extract",
+            },
+          },
+        ],
+      },
+    },
+  };
+  const result = {
+    text: "[Page 1]\nOwner PDF evidence",
+    pages: 1,
+    truncated: true,
+  };
+  const extract = vi.fn(
+    async (_input: unknown, _context: ServiceCallContext) => result,
+  );
+  let received!: (signal: AbortSignal) => void;
+  const entered = new Promise<AbortSignal>((resolve) => {
+    received = resolve;
+  });
+  extract.mockImplementationOnce((_, context) => {
+    received(context.signal);
+    return new Promise((_, reject) => {
+      context.signal.addEventListener(
+        "abort",
+        () => reject(context.signal.reason),
+        { once: true },
+      );
+    });
+  });
+  owner.runtime.add({
+    manifest: provider,
+    load: async () => ({
+      activate: async () => ({
+        services: {
+          "yomni.pdf-text.parser": {
+            ...PDF_TEXT_CONTRACT,
+            methods: {
+              extract: {
+                requiredPermissions: ["yomni.fs.read"],
+                call: extract,
+              },
+            },
+          },
+        },
+      }),
+    }),
+  });
+  await owner.runtime.reconcile(new Set([...owner.wanted, provider.id]));
+  expect(
+    owner.runtime.available(provider.id),
+    owner.runtime.list().find((entry) => entry.manifest.id === provider.id)
+      ?.error,
+  ).toBe(true);
+  const controller = new AbortController();
+  const cancelled = expect(
+    client.extract(pdf.id, controller.signal),
+  ).rejects.toThrow();
+  const providerSignal = await entered;
+  expect(providerSignal.aborted).toBe(false);
+  controller.abort();
+  await cancelled;
+  expect(providerSignal.aborted).toBe(true);
+  const parsed = await client.extract(pdf.id);
+  expect(parsed).toMatchObject({
+    ...result,
+    attachment: pdf,
+    format: "pdf",
+    warnings: [],
+  });
+  expect(parsed.revision).toMatch(/^[0-9a-f]{64}$/);
+  expect(await client.read(pdf.id)).toMatchObject({
+    content: result.text,
+    nextOffset: null,
+    revision: parsed.revision,
+    pages: result.pages,
+    truncated: true,
+  });
+  expect(extract).toHaveBeenCalledTimes(2);
+  const [input, context] = extract.mock.calls[1]!;
+  const request = input as PdfTextRequest;
+  expect(request.layout).toBe("flow");
+  expect(request.bytes).toEqual(new Uint8Array(bytes));
+  expect(context).toMatchObject({
+    caller: "yomni.content",
+    projectId: "project",
+    sessionId: "session",
+  });
+  await writeFile(
+    (await client.get(pdf.id)).path,
+    makePdf("Newer PDF evidence"),
+  );
+  expect((await client.extract(pdf.id)).revision).not.toBe(parsed.revision);
+  expect(extract).toHaveBeenCalledTimes(3);
+});
+
+it("owns real DOCX workers and terminates every started worker before runtime close resolves", async () => {
+  const terminate = vi.spyOn(Worker.prototype, "terminate");
+  const clientOwner = await fixture();
+  const client = clientOwner.client();
   const word = await client.upload(
     "Evidence.docx",
     await makeDocx("Owner Word evidence"),
@@ -249,9 +370,9 @@ it("owns real PDF/DOCX workers and terminates every started worker before runtim
     format: "docx",
     text: "Owner Word evidence\n\n",
   });
-  expect(terminate).toHaveBeenCalledTimes(2);
+  expect(terminate).toHaveBeenCalledTimes(1);
   const workers = [...terminate.mock.contexts] as Worker[];
-  await owner.runtime.close();
+  await clientOwner.runtime.close();
   expect(workers.every((worker) => worker.threadId === -1)).toBe(true);
 });
 

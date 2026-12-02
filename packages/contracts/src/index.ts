@@ -34,6 +34,7 @@ export * from "./localization";
 export * from "./session";
 export * from "./tool-output";
 export * from "./attachment-content";
+export * from "./pdf-text";
 export * from "./run-changes";
 export * from "./projects";
 export * from "./workspace-resources";

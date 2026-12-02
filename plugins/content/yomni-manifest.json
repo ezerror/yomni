@@ -627,6 +627,11 @@
         {
           "reason": "Validate the actual conversation and its attachment membership before storing or reading resources.",
           "id": "yomni.conversation-workflow.get"
+        },
+        {
+          "id": "yomni.pdf-text.extract",
+          "reason": "Extract PDF attachment text through the shared PDF service.",
+          "optional": true
         }
       ]
     }
@@ -686,6 +691,14 @@
     "yomni.native-storage.manage"
   ],
   "consumes": {
+    "pdfText": {
+      "contract": "yomni.pdf-text",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "workflowQuery": {
       "contract": "yomni.conversations.workflow.query",
       "apiVersion": 1,

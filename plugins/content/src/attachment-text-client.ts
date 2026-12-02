@@ -19,9 +19,8 @@ const resultSchema = z
       .strict(),
     revision: z.string().regex(/^[0-9a-f]{64}$/),
     text: z.string(),
-    format: z.enum(["text", "pdf", "docx"]),
+    format: z.enum(["text", "docx"]),
     truncated: z.boolean(),
-    pages: z.number().int().positive().optional(),
     warnings: z.array(z.string()),
   })
   .strict();
@@ -105,7 +104,7 @@ export class AttachmentTextClient {
             reply.result.attachment.size !== metadata.size
           )
             throw new Error("Attachment extraction source mismatch");
-          const { pages, ...result } = reply.result;
+          const result = reply.result;
           const { previewText, browserAnnotation, codeReviewAnnotation, ...attachment } =
             result.attachment;
           finish(undefined, {
@@ -121,7 +120,6 @@ export class AttachmentTextClient {
                 : {}),
               ...(codeReviewAnnotation ? { codeReviewAnnotation } : {}),
             },
-            ...(pages !== undefined ? { pages } : {}),
           });
         } catch (error) {
           finish(

@@ -15,6 +15,7 @@ import { withFileCommands } from "./files";
 import { FileChangeEvents } from "./change-events";
 import { StreamingFilePreview } from "./stream-preview";
 import { createFilesystemByteService } from "./byte-service";
+import { pdfTextExtractor } from "./media-extractor";
 import {
   DocumentAttachmentExtractor,
   type DocumentAttachmentInput,
@@ -84,6 +85,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
               ),
               execution.context.signal,
               host.resourcePath,
+              pdfTextExtractor(host, execution.context),
             );
           }
           return withFileCommands(execution.command, async () => {
@@ -112,6 +114,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
                   ? (requested, target, hash) =>
                       writer.observeRead(context, requested, target, hash)
                   : undefined,
+                pdfTextExtractor(host, context),
               );
             }
             return writer.execute(

@@ -134,6 +134,12 @@
       "sourceDirectory": "plugins/notifications"
     },
     {
+      "id": "yomni.pdf-text",
+      "directory": "pdf-text",
+      "repository": "ezerror/yomni",
+      "sourceDirectory": "plugins/pdf-text"
+    },
+    {
       "id": "yomni.pets",
       "directory": "pets",
       "repository": "ezerror/yomni",

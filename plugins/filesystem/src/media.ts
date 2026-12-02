@@ -2,7 +2,7 @@ import { open } from "./files";
 import { extname } from "@yomni/plugin-sdk/workspace-path";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { readOptions } from "./read-options";
-import { extractMedia } from "./media-extractor";
+import { extractMedia, type PdfTextExtractor } from "./media-extractor";
 
 export const mediaExtensions = new Set([
   "png",
@@ -35,6 +35,7 @@ export async function readMedia(
   },
   context: ToolContext,
   resourcePath: string,
+  extractPdfText?: PdfTextExtractor,
 ) {
   input = readOptions(input);
   const file = await open(target, "r");
@@ -70,6 +71,7 @@ export async function readMedia(
     extensionOf(target),
     context.signal,
     resourcePath,
+    extractPdfText,
   );
   if (result.type === "image") return { ...result, path: input.path, version };
   // A single Office paragraph can be larger than the response budget; keep it readable in pages.

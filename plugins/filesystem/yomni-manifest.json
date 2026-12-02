@@ -1552,6 +1552,10 @@
         {
           "id": "yomni.content.resources-read.read",
           "reason": "Read authorized attachments from the current conversation before local document parsing."
+        },
+        {
+          "id": "yomni.pdf-text.extract",
+          "reason": "Extract PDF text from authorized workspace files and attachments."
         }
       ]
     }
@@ -1571,6 +1575,14 @@
       "optional": true,
       "bindingMode": "dynamic",
       "autoBind": true
+    },
+    "pdfText": {
+      "contract": "yomni.pdf-text",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
     },
     "remoteWorkspaceRead": {
       "contract": "yomni.workspaces.remote-read",

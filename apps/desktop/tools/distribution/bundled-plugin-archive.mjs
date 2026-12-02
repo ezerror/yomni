@@ -21,6 +21,7 @@ const physicalPlugins = new Set([
   "local-embeddings",
   "memory",
   "model-cli",
+  "pdf-text",
   "pets",
   "pi-agent",
   "search",
