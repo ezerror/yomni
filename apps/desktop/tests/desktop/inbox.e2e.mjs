@@ -165,43 +165,52 @@ const inspectQuestionDetail = async (inbox, name) => {
     `${name}: question fits within the reading column`,
   );
 
-  const snooze = inbox.getByRole("button", { name: snoozeName });
-  const open = inbox.getByRole("button", {
+  const actions = inbox.locator(".yomni-inbox-detail-actions");
+  const snooze = actions.getByRole("button", { name: snoozeName });
+  const open = actions.getByRole("button", {
     name: /^(打开对话|Open conversation)$/,
   });
+  const cancel = actions.getByRole("button", {
+    name: /^(取消请求|Cancel request)$/,
+  });
   await snooze.scrollIntoViewIfNeeded();
+  await expect(actions.locator("button svg")).toHaveCount(0);
   const trigger = await snooze.evaluate((button) => {
     const box = button.getBoundingClientRect();
-    const icon = button.querySelector("svg")?.getBoundingClientRect();
     const label = document
       .createTreeWalker(button, NodeFilter.SHOW_TEXT)
       .nextNode();
-    if (!icon || !label) return null;
+    if (!label) return null;
     const range = document.createRange();
     range.selectNodeContents(label);
     const lines = [...range.getClientRects()].filter((line) => line.width > 0);
     return {
       lineCount: lines.length,
-      inline: lines.every(
+      contained: lines.every(
         (line) =>
-          line.left >= icon.right &&
+          line.left >= box.left &&
           line.right <= box.right &&
-          Math.abs(line.top + line.height / 2 - icon.top - icon.height / 2) <=
-            4,
+          line.top >= box.top &&
+          line.bottom <= box.bottom,
       ),
       height: box.height,
       center: box.top + box.height / 2,
     };
   });
   assert.equal(trigger?.lineCount, 1, `${name}: Snooze label fits one line`);
-  assert.ok(trigger.inline, `${name}: Snooze label sits alongside its icon`);
-  const adjacent = await open.boundingBox();
-  assert.ok(adjacent, `${name}: adjacent Open conversation button is visible`);
-  assert.ok(
-    Math.abs(trigger.height - adjacent.height) <= 1 &&
-      Math.abs(trigger.center - adjacent.y - adjacent.height / 2) <= 1,
-    `${name}: detail actions align on one row at the same height (${JSON.stringify({ trigger, adjacent })})`,
-  );
+  assert.ok(trigger.contained, `${name}: Snooze label fits inside the button`);
+  const adjacentActions = await Promise.all([
+    open.boundingBox(),
+    cancel.boundingBox(),
+  ]);
+  for (const adjacent of adjacentActions) {
+    assert.ok(adjacent, `${name}: adjacent detail action is visible`);
+    assert.ok(
+      Math.abs(trigger.height - adjacent.height) <= 1 &&
+        Math.abs(trigger.center - adjacent.y - adjacent.height / 2) <= 1,
+      `${name}: detail actions align on one row at the same height (${JSON.stringify({ trigger, adjacent })})`,
+    );
+  }
 };
 const inspectSnoozeMenu = async (inbox, screenshot) => {
   const snooze = inbox.getByRole("button", { name: snoozeName });
@@ -546,7 +555,7 @@ try {
     await capture("question-narrow-dark");
     await inspectSnoozeMenu(inbox, "snooze-menu-narrow-dark");
     result.checks.push(
-      "The embedded question fits the reading column, and the adjacent Snooze menu restores focus",
+      "The embedded question fits the reading column, text-only actions align, and the Snooze menu restores focus",
     );
     await expect(page.locator(".yomni-collection-detail-list")).toBeHidden();
     await inbox.getByRole("button", { name: /返回|Back/, exact: true }).click();

@@ -31,11 +31,9 @@ import {
   ShieldCheck,
   CircleCheck,
   CircleAlert,
-  ArrowUpRight,
   RefreshCw,
   Search,
   CheckCheck,
-  Clock,
 } from "@yomni/ui/icons";
 import uiCss from "@yomni/ui/styles.css";
 import css from "./inbox.css";
@@ -541,12 +539,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                               size="compact"
                               popupPlacement="above-start"
                               disabled={busy}
-                              triggerContent={
-                                <>
-                                  <Clock size={14} />
-                                  {t.snooze}
-                                </>
-                              }
+                              triggerContent={t.snooze}
                               items={snoozePresets.map((preset) => ({
                                 label: t.presets[preset],
                                 onSelect: () =>
@@ -557,7 +550,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                           {tab === "later" && (
                             <Button
                               size="small"
-                              variant="outline"
+                              variant="quiet"
                               disabled={busy || selected.checking}
                               onClick={() => void act("resume", selected)}
                             >
@@ -568,11 +561,10 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                             "sessionId" in selected.target && (
                               <Button
                                 size="small"
-                                variant="outline"
+                                variant="quiet"
                                 disabled={busy}
                                 onClick={() => void open(selected)}
                               >
-                                <ArrowUpRight size={14} />
                                 {t.open}
                               </Button>
                             )}
