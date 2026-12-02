@@ -14,6 +14,7 @@ const descriptor = z
     available: z.boolean().optional(),
     protocol: protocol.optional(),
     directReasoningEfforts: z.array(effort).optional(),
+    subscriptionModelReasoningEfforts: z.record(z.string().min(1).max(200), z.array(effort)).optional(),
     directFastModels: z.array(z.string().min(1).max(200)).max(1000).optional(),
   })
   .strict();
@@ -81,6 +82,9 @@ export async function availableHarnesses(
                     : {}),
                   ...(value.directFastModels
                     ? { directFastModels: value.directFastModels }
+                    : {}),
+                  ...(value.subscriptionModelReasoningEfforts
+                    ? { subscriptionModelReasoningEfforts: value.subscriptionModelReasoningEfforts }
                     : {}),
                 };
                 return option;

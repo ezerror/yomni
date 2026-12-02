@@ -53,14 +53,27 @@ export function apiHarnessServices(host: PluginContext, owner: ModelCliOwner) {
         describe: {
           call: async () => {
             const executable = await owner.harnessExecutable(adapter);
-            const fastModels = executable
-              ? await owner.harnessFastModels(adapter, executable)
+            const models = executable
+              ? await owner.harnessModels(adapter, executable)
               : undefined;
+            const fastModels = models
+              ?.filter((model) => model.supportsFastMode)
+              .map((model) => model.id);
             return {
               id,
               name: adapter === "claude" ? "Claude Code" : "Codex",
               protocol: apiHarnessProtocols[adapter],
               directReasoningEfforts: directReasoningEfforts[adapter],
+              ...(models?.length
+                ? {
+                    subscriptionModelReasoningEfforts: Object.fromEntries(
+                      models.map(({ id, reasoningEfforts }) => [
+                        id,
+                        reasoningEfforts.length ? reasoningEfforts : ["default"],
+                      ]),
+                    ),
+                  }
+                : {}),
               ...(fastModels?.length ? { directFastModels: fastModels } : {}),
               available: Boolean(executable),
             };
@@ -205,10 +218,17 @@ export async function leaseApiModel(
       ? selected.profile.modelConfigurations?.[selection.model]
           ?.protocolEndpoints?.[protocol]
       : undefined;
-  const efforts: readonly string[] = directReasoningEfforts[adapter];
   const direct = subscription
     ? accountRoute === "direct"
     : selected.profile.protocol === protocol || Boolean(endpoint);
+  const harness = selected.profile.harnesses?.find(
+    (item) => item.id === apiHarnessRuntimeId(host.pluginId, adapter),
+  );
+  const byModel = subscription ? harness?.subscriptionModelReasoningEfforts : undefined;
+  const efforts: readonly string[] =
+    byModel && Object.hasOwn(byModel, selection.model)
+      ? byModel[selection.model] ?? directReasoningEfforts[adapter]
+      : directReasoningEfforts[adapter];
   if (direct && !efforts.includes(selection.reasoningEffort))
     throw new Error(
       "Choose a reasoning level supported by this native API route",
@@ -218,7 +238,10 @@ export async function leaseApiModel(
     {
       profileId: selection.profileId,
       model: selection.model,
-      reasoningEffort: selection.reasoningEffort,
+      // The subscription passthrough forwards the effort from Codex's own request.
+      ...(!subscription || !direct
+        ? { reasoningEffort: selection.reasoningEffort }
+        : {}),
       ...(subscription && selection.fastMode !== undefined
         ? { fastMode: selection.fastMode }
         : {}),

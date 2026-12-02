@@ -590,8 +590,8 @@ export class ModelCliOwner {
       supportsHandoff ? (dependencies.context?.inputBudget ?? 48_000) : undefined,
     );
   }
-  harnessFastModels(adapter: ApiHarnessId, executable: string) {
-    return this.connections.fastModels(adapter, executable);
+  harnessModels(adapter: ApiHarnessId, executable: string) {
+    return this.connections.harnessModels(adapter, executable);
   }
   async *runSelected(
     input: ModelCliRunInput,

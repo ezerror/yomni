@@ -235,7 +235,7 @@ export class ModelsOwner {
         throw new Error("Selected reasoning effort is unavailable");
     }
     return {
-      profile: resolved,
+      profile: selectionProfile,
       selection,
       provider: this.providers.resolve(resolved, Boolean(local)),
     };

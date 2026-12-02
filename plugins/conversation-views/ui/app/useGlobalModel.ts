@@ -1,5 +1,6 @@
 import {
-  modelEfforts,
+  harnessEfforts,
+  harnessDefaultEffort,
   modelDefaultEffort,
   modelSupportsFastMode,
 } from "@yomni/model-catalog";
@@ -25,6 +26,7 @@ export function readModelSelection(): ModelSelection {
         "high",
         "xhigh",
         "max",
+        "ultra",
         "default",
       ].includes(value.reasoningEffort)
     )
@@ -49,9 +51,11 @@ export function reconcileModel(
       : (profile.models[0] ?? "");
   const reasoningEffort =
     (retained || !profile.modelCatalog?.[model]) &&
-    modelEfforts(profile, model).includes(value.reasoningEffort)
+    harnessEfforts(profile, model, retained ? value.harness : undefined).includes(value.reasoningEffort)
       ? value.reasoningEffort
-      : modelDefaultEffort(profile, model);
+      : retained && value.harness
+        ? harnessDefaultEffort(profile, model, value.harness)
+        : modelDefaultEffort(profile, model);
   const cliReasoning =
     retained &&
     profile.connection?.kind === "agent" &&

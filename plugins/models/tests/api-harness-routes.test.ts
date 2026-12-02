@@ -153,3 +153,36 @@ it("uses the native effort intersection only on direct routes", () => {
     ),
   ).toEqual([]);
 });
+
+it("uses each model's native options on direct subscription routes", () => {
+  const api: ModelProfile = {
+    ...connection("openai-responses"),
+    modelConfigurations: {
+      one: { reasoningEfforts: ["low", "high"] },
+      two: { reasoningEfforts: ["low", "high"] },
+    },
+    harnesses: [{
+      ...harnesses[2]!,
+      directReasoningEfforts: ["low", "high"],
+      subscriptionModelReasoningEfforts: {
+        one: ["low", "high", "max", "ultra"],
+        two: ["low", "high", "max"],
+      },
+    }],
+  };
+  const account: ModelProfile = {
+    ...api,
+    connection: { kind: "account", accountId: "signed-in-account" },
+    workerRoutes: {
+      one: { "openai-responses": "direct" },
+      two: { "openai-responses": "direct" },
+    },
+  };
+  expect(harnessEfforts(account, "one", "c")).toEqual(["low", "high", "max", "ultra"]);
+  expect(harnessEfforts(account, "two", "c")).toEqual(["low", "high", "max"]);
+  expect(harnessEfforts(api, "one", "c")).toEqual(["low", "high"]);
+  expect(harnessEfforts({
+    ...account,
+    workerRoutes: { one: { "openai-responses": "compatible" } },
+  }, "one", "c")).toEqual(["low", "high"]);
+});

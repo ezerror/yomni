@@ -87,10 +87,10 @@ export class CodexAdapter implements ConnectionAdapter {
     string,
     { rpc: AgentRpc; loginId: string; timer: ReturnType<typeof setTimeout> }
   >();
-  private fastCatalog?: {
+  private harnessCatalog?: {
     executable: string;
     expires: number;
-    models: Promise<readonly string[]>;
+    models: Promise<ConnectionInspection["models"]>;
   };
   constructor(
     private readonly root: string,
@@ -133,31 +133,29 @@ export class CodexAdapter implements ConnectionAdapter {
       return this.transport(connection, home, undefined, undefined, hostTools);
     return this.transport(connection, home);
   }
-  fastModels(executable: string): Promise<readonly string[]> {
-    const previous = this.fastCatalog;
+  harnessModels(executable: string): Promise<ConnectionInspection["models"]> {
+    const previous = this.harnessCatalog;
     if (previous?.executable === executable && previous.expires > Date.now())
       return previous.models;
     const catalog = {
       executable,
       expires: Date.now() + 5 * 60_000,
-      models: this.readFastModels(executable).catch(() => {
+      models: this.readHarnessModels(executable).catch(() => {
         catalog.expires = Date.now() + 15_000;
         return [];
       }),
     };
-    this.fastCatalog = catalog;
+    this.harnessCatalog = catalog;
     return catalog.models;
   }
-  private async readFastModels(executable: string): Promise<readonly string[]> {
+  private async readHarnessModels(executable: string): Promise<ConnectionInspection["models"]> {
     const home = join(this.root, "harness-catalog");
     await mkdir(home, { recursive: true });
     const rpc = new CodexRpc(executable, home);
     const deadline = setTimeout(() => rpc.close(), 3500);
     try {
       await rpc.initialize();
-      return (await readModels(rpc))
-        .filter((model) => model.supportsFastMode)
-        .map((model) => model.id);
+      return await readModels(rpc);
     } finally {
       clearTimeout(deadline);
       rpc.close();

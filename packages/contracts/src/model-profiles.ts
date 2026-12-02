@@ -14,6 +14,7 @@ export type ReasoningEffort =
   | "high"
   | "xhigh"
   | "max"
+  | "ultra"
   | "default";
 
 /** Public model picker metadata, excluding endpoints and credentials. */
@@ -170,6 +171,10 @@ export interface AgentHarnessOption {
   /** Wire protocol required by a native worker. Omitted for ModelAdapter consumers. */
   readonly protocol?: ModelProtocol;
   readonly directReasoningEfforts?: readonly ReasoningEffort[];
+  /** Engine-advertised model options for direct subscription routes. */
+  readonly subscriptionModelReasoningEfforts?: Readonly<
+    Record<string, readonly ReasoningEffort[]>
+  >;
   /** Exact model IDs that the runtime reports as supporting the priority tier. */
   readonly directFastModels?: readonly string[];
 }

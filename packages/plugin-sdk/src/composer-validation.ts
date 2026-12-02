@@ -60,6 +60,7 @@ export const composerRequestSchema = z
           "high",
           "xhigh",
           "max",
+          "ultra",
           "default",
         ]),
         harness: z.string().min(1).max(200).optional(),

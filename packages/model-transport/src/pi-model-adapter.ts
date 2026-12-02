@@ -43,6 +43,12 @@ export class PiModelAdapter implements ModelAdapter {
 
   async *stream(request: ModelRequest): AsyncIterable<ModelStreamEvent> {
     request.signal.throwIfAborted();
+    const effort = this.reasoning;
+    if (effort === "ultra")
+      throw new ModelRequestFailedError(
+        "rejected",
+        "Choose an engine that supports Ultra reasoning.",
+      );
     const lifetime = new AbortController();
     const signal = AbortSignal.any([request.signal, lifetime.signal]);
     let accepted = false;
@@ -126,9 +132,9 @@ export class PiModelAdapter implements ModelAdapter {
       tools: catalog.tools,
     };
     const reasoning =
-      this.reasoning === "none" || this.reasoning === "default"
+      effort === "none" || effort === "default"
         ? undefined
-        : this.reasoning;
+        : effort;
     type Phase = "commentary" | "final_answer";
     let phase: Phase | undefined;
     let wirePhase: Phase | undefined;

@@ -6,7 +6,7 @@ import type {
   ModelProfile,
   StartRunInput,
 } from "./domain";
-import type { ResolvedModelSelection } from "@yomni/contracts/model-profiles";
+import type { ModelSelection, ResolvedModelSelection } from "@yomni/contracts/model-profiles";
 import type {
   ServiceBinding,
   ServiceCallScope,
@@ -52,6 +52,13 @@ export class ModelProfileService {
     return this.handles.profiles.call("resolve", {
       id,
     }) as Promise<ModelProfile>;
+  }
+  async resolveSelection(selection: ModelSelection): Promise<ModelProfile> {
+    const resolved = (await this.handles.selection.call(
+      "resolve",
+      selection,
+    )) as ResolvedModelSelection;
+    return resolved.profile;
   }
   list(): Promise<readonly ModelProfile[]> {
     return this.handles.profiles.call("list", {}) as Promise<

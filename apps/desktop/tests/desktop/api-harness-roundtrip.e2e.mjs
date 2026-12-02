@@ -14,11 +14,13 @@ import { zstdDecompressSync } from "node:zlib";
 import { _electron as electron, expect } from "@playwright/test";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
-import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
+import { nativeContributionCall, nativeServiceCall, workbenchPage } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 
 // Run with real claude and codex executables on PATH (or set YOMNI_QA_CLI_BIN).
 const subscription = process.argv.includes("--subscription");
+const reasoning = process.argv.includes("--reasoning");
+assert.ok(!reasoning || subscription);
 const nativeTools = process.argv.includes("--native-tools");
 assert.ok(
   !nativeTools || subscription,
@@ -31,7 +33,7 @@ const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const artifacts = join(
   host,
   "artifacts/desktop",
-  `${subscription ? "subscription" : "api"}-harness-roundtrip${roleMenu ? "-role-menu" : nativeTools ? "-native-tools" : hostTools ? "-host-tools" : ""}-${Date.now()}`,
+  `${subscription ? "subscription" : "api"}-harness-roundtrip${reasoning ? "-reasoning" : roleMenu ? "-role-menu" : nativeTools ? "-native-tools" : hostTools ? "-host-tools" : ""}-${Date.now()}`,
 );
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
@@ -64,8 +66,9 @@ const searchQueries = sequence
   .slice(0, 4)
   .map((engine) => `MDN Array map JavaScript ${engine}`);
 const searched = new Set();
-const model = subscription ? "gpt-6-luna" : "roundtrip-model";
-const accountId = "subscription-" + randomUUID();
+const model = reasoning ? "gpt-6.2-sol" : subscription ? "gpt-6-luna" : "roundtrip-model";
+const reasoningAlternates = reasoning ? ["gpt-6-luna"] : [];
+const accountId = reasoning ? randomUUID() : "subscription-" + randomUUID();
 const workspaceId = randomUUID();
 const key = subscription
   ? `fixture.${Buffer.from(
@@ -312,6 +315,10 @@ const server = createServer(async (req, res) => {
       turn: turn + 1,
       primary: isTurn || isRoleMenuTurn,
       roles: messages.map((m) => m.role ?? m.type),
+      ...(reasoning ? {
+        reasoningEffort: body.reasoning?.effort,
+        reasoningProbe: history.match(/Verify launcher selection (max|ultra)/)?.[1],
+      } : {}),
       tools: wireTools.map(({ name, namespace }) =>
         namespace ? `${namespace}/${name}` : name,
       ),
@@ -531,19 +538,17 @@ if (subscription) {
     vendorId: "openai-codex",
     vendorName: "OpenAI (ChatGPT Plus/Pro)",
     label: "OpenAI (ChatGPT Plus/Pro)",
-    models: [
-      {
-        id: model,
-        name: "GPT-6 Luna",
+    models: [model, ...reasoningAlternates].map((id) => ({
+        id,
+        name: id === "gpt-6-luna" ? "GPT-6 Luna" : "GPT-6.2 Sol",
         api: "openai-codex-responses",
         baseUrl: "https://chatgpt.com/backend-api",
         ...(nativeTools ? { supportsImages: true } : {}),
         contextWindow: 272000,
         maxTokens: 128000,
         reasoningEfforts: ["none", "low"],
-      },
-    ],
-    selectedModelIds: [model],
+    })),
+    selectedModelIds: [model, ...reasoningAlternates],
     enabled: true,
     updatedAt: new Date().toISOString(),
   };
@@ -758,7 +763,8 @@ try {
     selection: { profileId: api.id, model, reasoningEffort: "none" },
   });
   await page.reload();
-  if (roleMenu) await checkRoleMenu(call);
+  if (reasoning) await checkReasoningLauncher();
+  else if (roleMenu) await checkRoleMenu(call);
   else await checkRoundtrip(call, launch);
 } catch (error) {
   report.failure = String(error);
@@ -781,6 +787,85 @@ try {
   );
   server.closeAllConnections();
   await new Promise((done) => server.close(done));
+}
+
+async function checkReasoningLauncher() {
+  const add = page.locator(".conversation-tabs").getByRole("button", {
+    name: /^(Add tab|添加标签页)$/,
+  });
+  const launcher = page.locator(".tab-launcher-configuration");
+  const group = launcher.getByRole("radiogroup");
+  const open = async () => {
+    await add.click();
+    await page.getByRole("button", {
+      name: /Codex.*(?:启动|选项)|Launch options for Codex/,
+    }).click();
+    await expect(group.getByRole("radio", { name: /^(Ultra|超高)$/ })).toBeVisible();
+  };
+  await open();
+  await launcher.locator('[data-model-id$="/gpt-6-luna"]').click();
+  await expect(group.getByRole("radio")).toHaveCount(5);
+  await expect(group.getByRole("radio", { name: /^(Ultra|超高)$/ })).toHaveCount(0);
+  await launcher.locator('[data-model-id$="/gpt-6.2-sol"]').click();
+  await expect(group.getByRole("radio")).toHaveCount(6);
+  await page.keyboard.press("Escape");
+  await expect(launcher).toBeHidden();
+  if (await page.getByRole("dialog", { name: /^(Add tab|添加标签页)$/ }).isVisible())
+    await page.keyboard.press("Escape");
+  await resizeNativeWorkbench(app, page, 880, 680);
+  for (const [index, effort] of ["max", "ultra"].entries()) {
+    const mode = index ? "dark" : "light";
+    await nativeServiceCall(page, "appearance", "setMode", { mode });
+    await page.evaluate((mode) =>
+      localStorage.setItem("yomni.theme", JSON.stringify({ mode })), mode);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
+    await open();
+    const choice = group.getByRole("radio", {
+      name: effort === "max" ? /^(Maximum|最大)$/ : /^(Ultra|超高)$/,
+    });
+    await choice.press("Space");
+    await expect(choice).toBeChecked();
+    const screenshot = `launcher-${effort}-${mode}.png`;
+    await page.screenshot({ path: join(artifacts, screenshot), animations: "disabled" });
+    report.screenshots.push(screenshot);
+    await launcher.getByRole("button", { name: /^(Open chat|打开聊天)$/ }).click();
+    const prompt = `Verify launcher selection ${effort}`;
+    const editor = page.locator(".composer textarea").last();
+    await editor.fill(prompt);
+    await editor.press("Enter");
+    await expect(page.getByText("Local acceptance", { exact: true }).last()).toBeVisible({
+      timeout: 45000,
+    });
+    await expect.poll(() =>
+      report.requests.find((row) => row.reasoningProbe === effort)?.reasoningEffort,
+    ).toBe(effort === "ultra" ? "xhigh" : "max");
+  }
+  // Codex handles Ultra locally and emits xhigh in its Responses request.
+  const cliHome = join(profile, "data/plugins/storage/yomni.model-cli/api-homes");
+  const nativeEfforts = new Set();
+  for (const entry of await readdir(cliHome, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !/^rollout-.*\.jsonl$/.test(entry.name)) continue;
+    const rollout = await readFile(join(entry.parentPath, entry.name), "utf8");
+    for (const line of rollout.trim().split(/\r?\n/)) {
+      const item = JSON.parse(line);
+      if (item.type === "turn_context" && item.payload.model === model)
+        nativeEfforts.add(item.payload.effort);
+    }
+  }
+  assert.deepEqual(nativeEfforts, new Set(["max", "ultra"]));
+  report.nativeReasoningEfforts = [...nativeEfforts];
+  await open();
+  await group.getByText(/^(Ultra|超高)$/).click();
+  await launcher.getByRole("button", {
+    name: /^(Open terminal|打开终端)$/,
+  }).click();
+  const terminal = page.locator(".panel-main-content .xterm-rows");
+  await expect(terminal).toContainText(/OpenAI Codex|Trust this folder/i, {
+    timeout: 30000,
+  });
+  report.terminalOpened = true;
+  console.log("Codex launcher reasoning, native turns, and request payload passed");
+  assert.deepEqual(report.errors, []);
 }
 
 async function checkRoundtrip(call, launch) {

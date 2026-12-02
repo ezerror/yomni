@@ -4,6 +4,18 @@ import type {
 } from "@yomni/contracts/model-profiles";
 import { modelDefaultEffort, modelEfforts } from "./model-configuration";
 
+function subscriptionEfforts(
+  profile: ModelProfile,
+  model: string,
+  harness: AgentHarnessOption,
+) {
+  const byModel = harness.subscriptionModelReasoningEfforts;
+  return profile.connection?.kind === "account" &&
+    byModel && Object.hasOwn(byModel, model)
+    ? byModel[model]
+    : undefined;
+}
+
 /** Both the picker and run resolution use this model-specific route decision. */
 export function harnessRoute(
   profile: ModelProfile,
@@ -37,14 +49,13 @@ export function modelHarnesses(
     const mode = harnessRoute(profile, model, harness);
     if (!mode) return [];
     if (mode === "compatible" && disabled?.includes(harness.id)) return [];
-    if (
-      mode === "direct" &&
-      harness.directReasoningEfforts &&
-      !modelEfforts(profile, model).some((level) =>
-        harness.directReasoningEfforts!.includes(level),
-      )
-    )
-      return [];
+    if (mode === "direct") {
+      const nativeEfforts = subscriptionEfforts(profile, model, harness);
+      const allowed = harness.directReasoningEfforts;
+      if (nativeEfforts === undefined && allowed &&
+          !modelEfforts(profile, model).some((level) => allowed.includes(level)))
+        return [];
+    }
     return [{ ...harness, mode }];
   });
 }
@@ -58,13 +69,13 @@ export function harnessEfforts(
   const harness = profile?.harnesses?.find((item) => item.id === harnessId);
   if (
     !profile ||
-    !harness?.directReasoningEfforts ||
+    !harness ||
     harnessRoute(profile, model, harness) !== "direct"
   )
     return efforts;
-  return efforts.filter((level) =>
-    harness.directReasoningEfforts!.includes(level),
-  );
+  const allowed = harness.directReasoningEfforts;
+  return subscriptionEfforts(profile, model, harness) ??
+    (allowed ? efforts.filter((level) => allowed.includes(level)) : efforts);
 }
 
 export function modelSupportsFastMode(

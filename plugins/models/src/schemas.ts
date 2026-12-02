@@ -9,6 +9,7 @@ export const effort = z.enum([
   "high",
   "xhigh",
   "max",
+  "ultra",
   "default",
 ]);
 export const protocol = z.enum([

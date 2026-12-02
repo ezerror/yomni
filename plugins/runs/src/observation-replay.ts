@@ -23,6 +23,7 @@ const ticketSchema = z
           "high",
           "xhigh",
           "max",
+          "ultra",
           "default",
         ]),
       })

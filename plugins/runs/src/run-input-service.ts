@@ -7,7 +7,7 @@ import type {
 import type { RunAttachmentPort } from "./run-attachment-port";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "./host-error";
-import { modelEfforts } from "@yomni/model-catalog";
+import { harnessEfforts } from "@yomni/model-catalog";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 const directImageTypes = new Set(["image/png", "image/jpeg"]);
@@ -33,7 +33,7 @@ export function validateSelectionReasoning(
     )
       return;
   } else if (
-    modelEfforts(profile, selection.model).includes(selection.reasoningEffort)
+    harnessEfforts(profile, selection.model, selection.harness).includes(selection.reasoningEffort)
   )
     return;
   throw new HostError(
@@ -61,7 +61,9 @@ export class RunInputService {
 
   async prepare(input: StartRunInput): Promise<PreparedRunInput> {
     const attachments = await this.resolveAttachments(input.attachmentIds);
-    const profile = await this.models.resolve(input.selection.profileId);
+    const profile = input.selection.harness
+      ? await this.models.resolveSelection(input.selection)
+      : await this.models.resolve(input.selection.profileId);
     this.models.authorizeExecution?.(profile, input.selection.harness);
     if (profile.purpose === "embedding")
       throw new HostError(

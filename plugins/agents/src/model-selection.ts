@@ -12,6 +12,7 @@ export const reasoningEfforts = [
   "high",
   "xhigh",
   "max",
+  "ultra",
   "default",
 ] as const satisfies readonly ReasoningEffort[];
 
@@ -80,6 +81,7 @@ export function reasoningEffortLabel(
     high: ["High", "高"],
     xhigh: ["Extra high", "极高"],
     max: ["Maximum", "最高"],
+    ultra: ["Ultra", "超高"],
     default: ["Model default", "模型默认"],
   };
   return labels[effort][locale.startsWith("zh") ? 1 : 0];

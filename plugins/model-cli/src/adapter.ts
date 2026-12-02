@@ -56,7 +56,7 @@ export interface ConnectionAdapter {
   inspect(connection: AgentConnection, workspace?: string): Promise<ConnectionInspection>;
   redeemResetCredit?(connection: AgentConnection, token: string): Promise<CliResetOutcome>;
   invalidateAccount?(id: string): void;
-  fastModels?(executable: string): Promise<readonly string[]>;
+  harnessModels?(executable: string): Promise<ConnectionInspection["models"]>;
   runtime(
     connection: AgentConnection,
     input: StartRunInput,

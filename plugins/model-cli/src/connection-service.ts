@@ -101,8 +101,8 @@ export class ConnectionService {
     if (!adapter) throw new Error("Unsupported connection adapter");
     return adapter;
   }
-  fastModels(adapter: ApiHarnessId, executable: string) {
-    return this.adapter(adapter).fastModels?.(executable);
+  harnessModels(adapter: ApiHarnessId, executable: string) {
+    return this.adapter(adapter).harnessModels?.(executable);
   }
   save(input: AgentConnectionInput) {
     const { capabilities } = this.adapter(input.adapterId).descriptor;
@@ -326,7 +326,7 @@ export class ConnectionService {
       effort !== "default" &&
       (adapter === "claude"
         ? effort !== "none" && effort !== "minimal"
-        : effort !== "max");
+        : effort !== "max" || (subscription && !compatibility));
     return this.boundRuntime(
       id,
       {

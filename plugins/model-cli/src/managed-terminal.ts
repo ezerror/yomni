@@ -96,7 +96,7 @@ export async function prepareManagedTerminal(
     env[codexModelTokenEnv] = lease.apiKey;
     const config: Record<string, string> = {};
     const effort = selection.reasoningEffort;
-    if (effort !== "default" && effort !== "max")
+    if (effort !== "default" && (effort !== "max" || (subscription && !compatibility)))
       config.model_reasoning_effort = effort;
     if (selection.fastMode !== undefined)
       config.service_tier = selection.fastMode ? "priority" : "default";

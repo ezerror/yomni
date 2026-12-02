@@ -11,9 +11,14 @@ import { ConnectionService } from "../src/connection-service";
 import { ConnectionStore } from "../src/connection-store";
 import { prepareManagedTerminal } from "../src/managed-terminal";
 
-it.each(["openai-chat", "openai-responses"] as const)(
-  "routes native Codex through the leased %s model with an independent lifetime",
-  async (protocol) => {
+it.each([
+  ["openai-chat", "api", "high"],
+  ["openai-responses", "api", "high"],
+  ["openai-responses", "account", "max"],
+  ["openai-responses", "account", "ultra"],
+] as const)(
+  "routes native Codex through %s (%s) with %s and an independent lifetime",
+  async (protocol, kind, effort) => {
     const root = await mkdtemp(join(tmpdir(), "yomni-managed-cli-"));
     const terminal = new AbortController();
     const setup = new AbortController();
@@ -21,7 +26,7 @@ it.each(["openai-chat", "openai-responses"] as const)(
       profileId: "configured-model",
       model: "saved-model-id",
       harness: "yomni.model-cli.codex-runtime",
-      reasoningEffort: "high",
+      reasoningEffort: effort,
     } as const;
     const connections = new ConnectionService(
       new ConnectionStore(root),
@@ -36,11 +41,20 @@ it.each(["openai-chat", "openai-responses"] as const)(
       release,
     }));
     const select = vi.fn(async () => ({
-      profile: { id: selection.profileId, protocol, baseUrl: "https://example.invalid/v1" },
+      profile: {
+        id: selection.profileId, protocol, baseUrl: "https://example.invalid/v1",
+        ...(kind === "account" ? {
+          workerRoutes: { [selection.model]: { "openai-responses": "direct" } },
+          harnesses: [{
+            id: selection.harness,
+            subscriptionModelReasoningEfforts: { [selection.model]: ["low", "max", "ultra"] },
+          }],
+        } : {}),
+      },
       selection,
       provider: {
         owner: "provider",
-        kind: "api",
+        kind,
         workerTransport: {
           id: "provider.worker-transport",
           ...MODEL_WORKER_TRANSPORT_CONTRACT,
@@ -53,6 +67,7 @@ it.each(["openai-chat", "openai-responses"] as const)(
         {
           services: { selection: { call: select } },
           selectService: service,
+          pluginId: "yomni.model-cli",
         } as unknown as PluginContext,
         connections,
         {
@@ -78,18 +93,18 @@ it.each(["openai-chat", "openai-responses"] as const)(
           model: selection.model,
           protocol: "openai-responses",
           lifetime: terminal.signal,
-          reasoningEffort: "high",
+          ...(kind === "api" ? { reasoningEffort: effort } : {}),
         },
         { signal: setup.signal, projectId: "p", sessionId: "s" },
       );
       expect(launch.args).toEqual(expect.arrayContaining([
         "--model", "provider-model-id", 'model_provider="yomni_api"',
-        'model_reasoning_effort="high"', "--ask-for-approval", "on-request",
+        `model_reasoning_effort="${effort}"`, "--ask-for-approval", "on-request",
       ]));
       const flags = launch.args.join(" ");
       expect(flags).toContain("http://127.0.0.1:32000/v1");
       expect(flags).not.toMatch(/temporary-model-token|old-provider|stale/);
-      expect(flags.includes("request_max_retries=0")).toBe(protocol === "openai-chat");
+      expect(flags.includes("request_max_retries=0")).toBe(protocol === "openai-chat" || kind === "account");
       expect(launch.env).toMatchObject({ YOMNI_MODEL_TOKEN: "temporary-model-token" });
       expect(launch.env?.CODEX_HOME).toContain(join(root, "terminal-api-homes"));
       setup.abort();

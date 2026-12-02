@@ -12,6 +12,7 @@ export const workbenchSelectionSchema = z
       "high",
       "xhigh",
       "max",
+      "ultra",
       "default",
     ]),
     harness: z.string().min(1).max(200).optional(),

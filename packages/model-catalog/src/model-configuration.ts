@@ -5,7 +5,7 @@ import type {
   ReasoningEffort,
 } from "@yomni/contracts";
 
-export const REASONING_EFFORTS: readonly ReasoningEffort[] = [
+const DEFAULT_REASONING_EFFORTS: readonly ReasoningEffort[] = [
   "none",
   "minimal",
   "low",
@@ -14,6 +14,10 @@ export const REASONING_EFFORTS: readonly ReasoningEffort[] = [
   "xhigh",
   "max",
   "default",
+];
+export const REASONING_EFFORTS: readonly ReasoningEffort[] = [
+  ...DEFAULT_REASONING_EFFORTS,
+  "ultra",
 ];
 
 export function catalogEfforts(
@@ -86,8 +90,8 @@ export function modelEfforts(
   const catalog = catalogEfforts(profile?.modelCatalog?.[model]);
   if (catalog) return catalog;
   return config && Object.hasOwn(config, model)
-    ? (config[model]?.reasoningEfforts ?? REASONING_EFFORTS)
-    : REASONING_EFFORTS;
+    ? (config[model]?.reasoningEfforts ?? DEFAULT_REASONING_EFFORTS)
+    : DEFAULT_REASONING_EFFORTS;
 }
 
 export function modelDefaultEffort(

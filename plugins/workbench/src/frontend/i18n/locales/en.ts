@@ -940,6 +940,7 @@ export const en: Record<keyof typeof zhCN, string> &
   "model.reasoning.high": "High",
   "model.reasoning.xhigh": "Extra high",
   "model.reasoning.max": "Maximum",
+  "model.reasoning.ultra": "Ultra",
   "model.reasoning.default": "Model default",
 
   "settings.profileName": "Profile name",

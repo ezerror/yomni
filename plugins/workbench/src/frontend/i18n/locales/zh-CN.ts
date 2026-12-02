@@ -888,6 +888,7 @@ export const zhCN = {
   "model.reasoning.high": "高",
   "model.reasoning.xhigh": "极高",
   "model.reasoning.max": "最大",
+  "model.reasoning.ultra": "超高",
   "model.reasoning.default": "模型默认",
 
   "settings.profileName": "配置名称",
