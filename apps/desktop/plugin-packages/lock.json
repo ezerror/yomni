@@ -275,17 +275,17 @@
       "id": "yomni.connectors",
       "version": "1.0.0",
       "directory": "connectors",
-      "package": "yomni.connectors-1.0.0-win32-x64-149-3ddaa8d980eb.yomni.tgz",
+      "package": "yomni.connectors-1.0.0-win32-x64-149-a2697d5edf6e.yomni.tgz",
       "packageName": "@yomni/plugin-connectors",
-      "sha256": "8bda1fa0ef847a341fca0e908f0a9a699957191166425ad445e66a46e00e36ea",
-      "generation": "3ddaa8d980eb004e2619d62d415af15ee31ff55220cf27867e52cce6f8213be9",
+      "sha256": "784372a98faf4961ae38d9a10fa74f78215a6ba26d61ea418153e418d0444bba",
+      "generation": "a2697d5edf6ec0bf604f24d5f2de4a563b65d3390b5384688d57eb26380911fd",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/connectors",
-        "commit": "18fd09d2d8c9bd33908ae281cc17ed6d9a6772b8",
+        "commit": "7388d6a0c91f615757483dfddb0233f937e34d34",
         "dirty": true
       }
     },
