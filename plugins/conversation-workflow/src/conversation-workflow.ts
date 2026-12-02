@@ -7,7 +7,10 @@ import type {
   ConversationWorkflowOperations,
 } from "@yomni/contracts/conversation-workflow";
 import { retractableCancelledInput } from "@yomni/contracts/conversation-workflow";
-import type { ConversationRecordSnapshot } from "@yomni/contracts/conversation-records";
+import type {
+  ConversationRecordQuery,
+  ConversationRecordSnapshot,
+} from "@yomni/contracts/conversation-records";
 import type { ConversationRecordsClient } from "@yomni/plugin-sdk/conversation-records";
 import {
   runCommitCoordinator,
@@ -19,6 +22,7 @@ import {
 } from "@yomni/plugin-sdk/conversation-records";
 import {
   composeConversation,
+  composeRecordHeader,
   recordFields,
   runData,
   recordMessages,
@@ -65,7 +69,9 @@ import type {
   RunLifecycleStatus,
   SessionId,
   RunId,
+  ToolOutputPage,
 } from "@yomni/contracts";
+import { sliceToolOutputPage, toolOutputPreview } from "@yomni/contracts";
 
 export interface ConversationWorkflowPorts {
   readonly records: ConversationRecordsClient;
@@ -87,6 +93,8 @@ function messageLinkFingerprint(content: string, attachments: readonly string[])
 }
 
 const unstartedRunError = "任务启动状态未完整保存；模型尚未执行。";
+
+type RecordHistoryWrite = "unchanged" | { readonly append: readonly ChatMessage[] };
 
 export class ConversationWorkflow implements ConversationWorkflowOperations {
   private readonly cleanupListeners = new Set<
@@ -404,8 +412,15 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       console.warn("Some unused attachments require cleanup", error);
     }
   }
-  private async persisted(id: SessionId): Promise<Conversation | null> {
-    const record = await this.ports.records.get({ id, includeDeleted: true });
+  private async persisted(
+    id: SessionId,
+    forDisplay = false,
+  ): Promise<Conversation | null> {
+    const target = { id, includeDeleted: true };
+    const displayRecord = forDisplay
+      ? this.ports.records.getForDisplay?.(target)
+      : undefined;
+    const record = await (displayRecord ?? this.ports.records.get(target));
     if (!record) return null;
     const value = composeConversation(record, await this.ports.runs.get(id));
     const cleanup = (await this.ports.cleanup.list()).find(
@@ -416,7 +431,9 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     ).find((item) => item.sessionId === id);
     return {
       ...value,
-      recordBase: await recordHistoryBase(record.messages),
+      ...(forDisplay
+        ? (displayRecord ? {} : { messages: value.messages.map(displayMessage) })
+        : { recordBase: await recordHistoryBase(record.messages) }),
       ...(pendingAttachments
         ? { pendingAttachmentCleanup: pendingAttachments.ids }
         : {}),
@@ -430,15 +447,22 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         : {}),
     };
   }
-  private async listAll(): Promise<readonly Conversation[]> {
-    const values: Conversation[] = [];
-    for (const record of await this.ports.records.list({
-      includeDeleted: true,
-    })) {
-      const value = await this.persisted(record.id as SessionId);
-      if (value) values.push(value);
-    }
-    return values;
+  private async listRecordsAndRuns(query: ConversationRecordQuery = {}) {
+    const records = await this.ports.records.list(query);
+    if (!records.length) return [];
+    const states = new Map(
+      (await this.ports.runs.list()).map(({ sessionId, data }) => [sessionId, data]),
+    );
+    return records.map((record) => ({ record, state: states.get(record.id) }));
+  }
+  private async listSummaries(query: ConversationRecordQuery = {}) {
+    return (await this.listRecordsAndRuns(query)).map(({ record, state }) =>
+      summary({
+        ...composeRecordHeader(record),
+        ...(state?.run ? { run: state.run } : {}),
+        ...(state?.goal ? { goal: state.goal } : {}),
+      }),
+    );
   }
   private changed(value: Conversation): void {
     for (const listener of this.changedListeners) {
@@ -460,8 +484,11 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     }
   }
   /** Writes only record-owned content and preferences with the composed read's CAS token. */
-  private async writeRecord(value: Conversation): Promise<void> {
-    let record = await this.ports.records.get({
+  private async writeRecord(
+    value: Conversation,
+    history?: RecordHistoryWrite,
+  ): Promise<void> {
+    const record = await this.ports.records.get({
       id: value.id,
       includeDeleted: true,
     });
@@ -497,7 +524,11 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
           id: value.id,
           expectedRevision: value.recordRevision ?? record.revision,
           patch: recordFields(value, record),
-          messages: recordMessages(value.messages),
+          ...(history === undefined
+            ? { messages: recordMessages(value.messages) }
+            : history !== "unchanged" && history.append.length
+              ? { appendMessages: recordMessages(history.append) }
+              : {}),
         });
         this.changed(value);
       },
@@ -525,8 +556,12 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     );
     this.changed(value);
   }
-  private async commitRunStart(value: Conversation, queuedStart?: RunQueuedStart): Promise<void> {
-    await this.writeRecord(value);
+  private async commitRunStart(
+    value: Conversation,
+    history: RecordHistoryWrite | undefined,
+    queuedStart?: RunQueuedStart,
+  ): Promise<void> {
+    await this.writeRecord(value, history);
     const record = await this.ports.records.get({ id: value.id });
     if (!record)
       throw new Error("Conversation was deleted before execution started");
@@ -939,10 +974,10 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       const ids = new Set(current.bookmarkedMessageIds ?? []);
       if (bookmarked) ids.add(messageId);
       else ids.delete(messageId);
-      await this.writeRecord({
-        ...current,
-        bookmarkedMessageIds: [...ids],
-      });
+      await this.writeRecord(
+        { ...current, bookmarkedMessageIds: [...ids] },
+        "unchanged",
+      );
     });
   }
 
@@ -1127,34 +1162,75 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
   async list(
     projectId: string | undefined,
   ): Promise<readonly ConversationSummary[]> {
-    return (await this.listAll())
-      .filter((item) => !item.deletedAt && !item.sideConversation && item.projectId === projectId)
-      .map(summary);
+    return (await this.listSummaries({ projectId: projectId ?? null })).filter(
+      (item) => !item.sideConversation,
+    );
   }
   async catalog(): Promise<readonly ConversationSummary[]> {
-    return (await this.listAll())
-      .filter((item) => !item.deletedAt && !item.sideConversation)
-      .map(summary);
+    return (await this.listSummaries()).filter((item) => !item.sideConversation);
   }
 
   async listSideConversations(
     parentId: SessionId,
     projectId: string | undefined,
   ): Promise<readonly ConversationSummary[]> {
-    const parent = await this.get(parentId);
+    const conversations = await this.listSummaries({ projectId: projectId ?? null });
+    const parent =
+      conversations.find((item) => item.id === parentId) ??
+      this.drafts.get(parentId);
     if (!parent || parent.projectId !== projectId || parent.sideConversation)
       return [];
-    const conversations = await Promise.all(
-      (await this.ports.records.list({ projectId: projectId ?? null }))
-        .filter((record) => recordSideConversation(record)?.parentSessionId === parentId)
-        .map((record) => this.get(record.id as SessionId)),
+    return conversations.filter(
+      (item) => item.sideConversation?.parentSessionId === parentId,
     );
-    return conversations.flatMap((conversation) => conversation ? [summary(conversation)] : []);
   }
 
   async get(id: SessionId): Promise<Conversation | null> {
     const value = (await this.persisted(id)) ?? this.drafts.get(id);
     return value?.deletedAt ? null : (value ?? null);
+  }
+
+  async getSummary(id: SessionId): Promise<ConversationSummary | null> {
+    const query = { id, includeDeleted: true };
+    const record = await (this.ports.records.getSummary?.(query) ??
+      this.ports.records.list({ includeDeleted: true }).then((items) =>
+        items.find((item) => item.id === id),
+      ));
+    if (!record) {
+      const draft = this.drafts.get(id);
+      return draft ? summary(draft) : null;
+    }
+    if (record.deletedAt) return null;
+    const state = (await this.ports.runs.get(id))?.data;
+    return summary({
+      ...composeRecordHeader(record),
+      ...(state?.run ? { run: state.run } : {}),
+      ...(state?.goal ? { goal: state.goal } : {}),
+    });
+  }
+
+  async getForDisplay(id: SessionId): Promise<Conversation | null> {
+    const value = await this.persisted(id, true);
+    if (value) return value.deletedAt ? null : value;
+    const draft = this.drafts.get(id);
+    return draft
+      ? { ...draft, messages: draft.messages.map(displayMessage) }
+      : null;
+  }
+
+  async readToolOutput(
+    id: SessionId,
+    messageId: string,
+    offset: number,
+  ): Promise<ToolOutputPage | null> {
+    if (!Number.isSafeInteger(offset) || offset < 0) return null;
+    if (this.ports.records.readToolOutput)
+      return this.ports.records.readToolOutput({ id, messageId, offset });
+    const record = await this.ports.records.get({ id });
+    const message = record?.messages.find((item) => item.id === messageId);
+    return message?.role === "tool"
+      ? sliceToolOutputPage(message.content, offset)
+      : null;
   }
   /** Children share the parent's session-owned workspace as well as its project scope. */
   async workspaceSession(
@@ -1229,7 +1305,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         ...(binding ? { workspaceBinding: binding } : {}),
         updatedAt: new Date().toISOString(),
       };
-      if (stored) await this.writeRecord(next);
+      if (stored) await this.writeRecord(next, "unchanged");
       else this.drafts.add(next);
       return next;
     });
@@ -1239,16 +1315,13 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     projectId: string | undefined,
     resourceId: string,
   ): Promise<readonly ConversationSummary[]> {
-    const persisted = (await this.listAll()).filter(
-      (item) =>
-        !item.deletedAt &&
-        item.projectId === projectId &&
-        item.workspaceBinding?.resourceId === resourceId,
+    const persisted = (await this.listSummaries({ projectId: projectId ?? null })).filter(
+      (item) => item.workspaceBinding?.resourceId === resourceId,
     );
     const drafts = this.drafts
       .forProject(projectId)
       .filter((item) => item.workspaceBinding?.resourceId === resourceId);
-    return [...persisted, ...drafts];
+    return [...persisted, ...drafts.map(summary)];
   }
 
   async workspaceUsersByPath(
@@ -1260,16 +1333,13 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       (process.platform === "win32"
         ? resolve(value).toLowerCase() === resolve(path).toLowerCase()
         : resolve(value) === resolve(path));
-    const persisted = (await this.listAll()).filter(
-      (item) =>
-        !item.deletedAt &&
-        item.projectId === projectId &&
-        samePath(item.workspaceBinding?.path),
+    const persisted = (await this.listSummaries({ projectId: projectId ?? null })).filter(
+      (item) => samePath(item.workspaceBinding?.path),
     );
     const drafts = this.drafts
       .forProject(projectId)
       .filter((item) => samePath(item.workspaceBinding?.path));
-    return [...persisted, ...drafts];
+    return [...persisted, ...drafts.map(summary)];
   }
 
   stageSetup(
@@ -1293,7 +1363,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         messages: [message],
         updatedAt: message.createdAt,
       };
-      await this.writeRecord(next);
+      await this.writeRecord(next, { append: [message] });
       this.emitCreated(next);
       this.drafts.remove(id);
     });
@@ -1336,15 +1406,13 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
   }
 
   async listRuns(): Promise<readonly RunSnapshot[]> {
-    return (await this.listAll()).flatMap((conversation) =>
-      conversation.run && !conversation.deletedAt
+    return (await this.listRecordsAndRuns()).flatMap(({ record, state }) =>
+      state?.run
         ? [
             {
-              ...conversation.run,
-              ...(conversation.projectId !== undefined
-                ? { projectId: conversation.projectId }
-                : {}),
-              sessionId: conversation.id,
+              ...state.run,
+              ...(record.projectId ? { projectId: record.projectId } : {}),
+              sessionId: record.id as SessionId,
             },
           ]
         : [],
@@ -1358,10 +1426,11 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       "pause-requested",
       "paused",
     ]);
-    const summaries = await this.listAll();
-    for (const summary of summaries) {
-      await this.serialize(summary.id, async () => {
-        let current = await this.persisted(summary.id);
+    const records = await this.ports.records.list();
+    for (const record of records) {
+      const id = record.id as SessionId;
+      await this.serialize(id, async () => {
+        let current = await this.persisted(id);
         if (!current) return;
         const interruptedSetup = current.messages.some(
           (message) => message.setupActivity?.status === "running",
@@ -1539,7 +1608,8 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       const { queueFailure: _queueFailure, ...messageWithoutQueueFailure } = savedMessage;
       const committedMessage = queuedStart ? messageWithoutQueueFailure : savedMessage;
       const history = archiveInterruptedOutput(current);
-      const messages = history.some((item) => item.id === message.id)
+      const existingInput = history.some((item) => item.id === message.id);
+      const messages = existingInput
         ? queuedStart
           ? history.map((item) => item.id === message.id ? committedMessage : item)
           : history
@@ -1588,7 +1658,10 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
           ? pendingInputs.filter((item) => item.id !== queuedMessageId)
           : pendingInputs,
       };
-      await this.commitRunStart(value, queuedStart);
+      const historyWrite = existingInput && queuedStart
+        ? undefined
+        : { append: messages.slice(current.messages.length) };
+      await this.commitRunStart(value, historyWrite, queuedStart);
       if (!persisted) this.emitCreated(value);
       this.queueClaims.delete(id);
       this.drafts.remove(id);
@@ -1835,17 +1908,12 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       sessionId: SessionId;
       projectId?: string;
     })[] = [];
-    for (const summary of await this.listAll()) {
-      if (summary.deletedAt) continue;
-      const conversation = await this.persisted(summary.id);
-      if (!conversation || conversation.deletedAt) continue;
-      for (const intent of conversation.pendingObservations ?? [])
+    for (const { record, state } of await this.listRecordsAndRuns()) {
+      for (const intent of state?.pendingObservations ?? [])
         result.push({
           ...intent,
-          sessionId: conversation.id,
-          ...(conversation.projectId !== undefined
-            ? { projectId: conversation.projectId }
-            : {}),
+          sessionId: record.id as SessionId,
+          ...(record.projectId ? { projectId: record.projectId } : {}),
         });
     }
     return result;
@@ -1929,7 +1997,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         title: title ?? current.title,
         ...(goal ? { goal } : {}),
       };
-      await this.writeRecord(value);
+      await this.writeRecord(value, "unchanged");
       if (goalAction) await this.writeRun(value);
       return value;
     });
@@ -2066,7 +2134,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         throw new Error(
           "Only a fresh conversation may be assigned to a scheduled task",
         );
-      await this.writeRecord({ ...current, scheduledSource: source });
+      await this.writeRecord({ ...current, scheduledSource: source }, "unchanged");
     });
   }
 
@@ -2099,10 +2167,10 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         throw new Error(
           "Role execution requires a fresh task-owned conversation",
         );
-      await this.writeRecord({
-        ...current,
-        delegateExecution: structuredClone(execution),
-      });
+      await this.writeRecord(
+        { ...current, delegateExecution: structuredClone(execution) },
+        "unchanged",
+      );
     });
   }
 
@@ -2322,7 +2390,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         updatedAt: message.createdAt,
         messages: [...current.messages, message],
       };
-      await this.writeRecord(conversation);
+      await this.writeRecord(conversation, { append: [message] });
       if (!stored) this.emitCreated(conversation);
       this.drafts.remove(id);
       return conversation;
@@ -2353,7 +2421,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         updatedAt: message.createdAt,
         messages: [...current.messages, message],
       };
-      await this.writeRecord(next);
+      await this.writeRecord(next, { append: [message] });
       this.drafts.remove(id);
       return next;
     });
@@ -2536,7 +2604,13 @@ function runAttachmentIds(data: RunSessionData | undefined): string[] {
   ]);
 }
 
-function summary(value: Conversation): ConversationSummary {
+function displayMessage(message: ChatMessage): ChatMessage {
+  return message.role === "tool"
+    ? { ...message, ...toolOutputPreview(message.content) }
+    : message;
+}
+
+function summary(value: Omit<Conversation, "messages">): ConversationSummary {
   const run = value.run
     ? (({ content: _content, thinking: _thinking, ...status }) => status)(
         value.run,

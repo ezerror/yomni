@@ -121,6 +121,32 @@ it("saves a command outcome alongside unchanged streamed output", async () => {
   });
 });
 
+it("keeps large native command output in the transcript and bounds live and journal events", async () => {
+  const messages: ChatMessage[] = [];
+  const events: RunEvent[] = [];
+  const projection = new CliToolProjection(
+    "session" as ModelRequest["sessionId"],
+    "run" as ModelRequest["runId"],
+    async (items) => { messages.push(...items); },
+    async (event) => { events.push(event); },
+  );
+  const command = { type: "external-tool" as const, id: "tool", name: "commandExecution", executionOrigin: "codex-native" as const };
+  const chunk = "output\n".repeat(9000);
+  await projection.accept({ ...command, status: "running" });
+  for (let i = 0; i < 10; i++)
+    await projection.accept({ type: "external-tool-output", id: command.id, delta: chunk });
+  await projection.accept({ ...command, status: "completed", output: "" });
+  const saved = messages[1]!;
+  expect(saved.content).toBe(chunk.repeat(10));
+  expect(saved.toolOutputLength).toBeUndefined();
+  const live = events.flatMap((event) => event.type === "tool.output.delta" ? [event.delta] : []).join("");
+  expect(live).toBe(saved.content.slice(0, 64 * 1024));
+  const finished = events.find((event) => event.type === "tool.finished");
+  const step = events.find((event) => event.type === "run.step.saved");
+  expect(finished?.message).toMatchObject({ content: saved.content.slice(0, 4096), toolOutputLength: saved.content.length });
+  expect(step?.messages[1]).toEqual(finished?.message);
+});
+
 const codexStream = "A中-missing-中Z";
 const codexTruncation = "A\uFFFD\n... 13 bytes omitted ...\n\uFFFDZ";
 

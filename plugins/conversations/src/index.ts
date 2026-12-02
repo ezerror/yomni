@@ -42,6 +42,11 @@ const cursor = z
 const operation = z
   .object({ id: z.string().uuid(), operationId: z.string().uuid() })
   .strict();
+const outputPage = z.object({
+  id: z.string().uuid(),
+  messageId: z.string().min(1),
+  offset: z.number().int().nonnegative(),
+}).strict();
 
 /** Activation owns the record log and its writers; projections and execution remain separate consumers. */
 export const activate: PluginModule["activate"] = async (host) => {
@@ -96,6 +101,24 @@ export const activate: PluginModule["activate"] = async (host) => {
           get: method(`${OWNER}.read`, async (input) => {
             const value = target.parse(input);
             return records.get(value.id, value.includeDeleted);
+          }),
+          getSummary: method(`${OWNER}.read`, async (input) => {
+            const value = target.parse(input);
+            return records.getSummary(value.id, value.includeDeleted);
+          }),
+          getForDisplay: method(`${OWNER}.read`, async (input) => {
+            const value = target.parse(input);
+            return records.getForDisplay(value.id, value.includeDeleted);
+          }),
+          readToolOutput: method(`${OWNER}.read`, async (input, scope) => {
+            const value = outputPage.parse(input);
+            if (scope.sessionId && scope.sessionId !== value.id) return null;
+            return records.readToolOutput(
+              value.id,
+              value.messageId,
+              value.offset,
+              scope.projectId,
+            );
           }),
           events: method(`${OWNER}.read`, async (input) => {
             const value = cursor.parse(input);

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { sliceToolOutputPage, type ToolOutputPage } from "@yomni/contracts";
 import { Check, Copy } from "./icons.js";
 import { useLabel } from "./provider.js";
 import { CapsuleButton } from "./capsule-toolbar.js";
@@ -9,6 +10,7 @@ import { Button } from "./primitives.js";
 const consoleFollowSlack = 8;
 const consolePreviewThreshold = 64 * 1024;
 const consolePreviewLength = 4096;
+const consoleInlineLimit = 512 * 1024;
 
 function consoleOutputPreview(output: string): string {
   const lineEnd = output.lastIndexOf("\n", consolePreviewLength - 1);
@@ -18,10 +20,11 @@ function consoleOutputPreview(output: string): string {
 }
 
 function ConsoleText({
-  kind, value, children,
+  kind, value, copyLabel, children,
 }: {
   kind: "command" | "output";
   value: string;
+  copyLabel?: string;
   children: ReactNode;
 }) {
   const t = useLabel();
@@ -41,7 +44,7 @@ function ConsoleText({
     }
   }
 
-  const label = kind === "command" ? t("复制命令", "Copy command") : t("复制输出", "Copy output");
+  const label = copyLabel ?? (kind === "command" ? t("复制命令", "Copy command") : t("复制输出", "Copy output"));
   return (
     <section className="yomni-agent-console-text" data-console-text={kind}>
       {children}
@@ -55,7 +58,7 @@ function ConsoleText({
 }
 
 export function AgentConsoleResult({
-  command, output, status, cwd, description, notice, followOutput = false,
+  command, output, status, cwd, description, notice, followOutput = false, readOutput,
 }: {
   command?: string | undefined;
   output?: string | undefined;
@@ -65,10 +68,14 @@ export function AgentConsoleResult({
   notice?: ReactNode;
   /** Start following new output until the reader moves away from the bottom. */
   followOutput?: boolean;
+  readOutput?: ((offset: number, signal: AbortSignal) => Promise<ToolOutputPage | null>) | undefined;
 }) {
   const label = useLabel();
   const visible = useDisclosureVisibility();
   const [fullOutput, setFullOutput] = useState(followOutput);
+  const [page, setPage] = useState<{ value: ToolOutputPage; offsets: number[] }>();
+  const [pageStatus, setPageStatus] = useState<"loading" | "unavailable">();
+  const pageRequest = useRef<AbortController | undefined>(undefined);
   const log = useRef<HTMLPreElement>(null);
   const following = useRef(true);
   const wasLive = useRef(false);
@@ -76,10 +83,15 @@ export function AgentConsoleResult({
   const restoreScrollTop = useRef(false);
   const focusOutput = useRef(false);
   const hasOutput = !!output;
-  const preview = visible && !followOutput && !fullOutput &&
-    output !== undefined && output.length > consolePreviewThreshold;
-  const displayedOutput = visible && output
-    ? preview ? consoleOutputPreview(output) : output
+  const paged = !followOutput && (!!readOutput || (output?.length ?? 0) > consoleInlineLimit);
+  const shownPage = paged ? page : undefined;
+  const preview = visible && !followOutput &&
+    (paged ? !shownPage : !fullOutput && (output?.length ?? 0) > consolePreviewThreshold);
+  const displayedOutput = visible && (output || shownPage)
+    ? shownPage?.value.text ?? (preview ? consoleOutputPreview(output ?? "") :
+        followOutput && output && output.length > consoleInlineLimit
+          ? output.slice(-consoleInlineLimit).replace(/^[\uDC00-\uDFFF]/, "")
+          : output)
     : undefined;
   const attachLog = useCallback((view: HTMLPreElement | null) => {
     if (log.current) savedScrollTop.current = log.current.scrollTop;
@@ -90,6 +102,37 @@ export function AgentConsoleResult({
   useLayoutEffect(() => {
     if (followOutput && !fullOutput) setFullOutput(true);
   }, [followOutput, fullOutput]);
+
+  useEffect(() => {
+    setPage(undefined);
+    setPageStatus(undefined);
+    return () => pageRequest.current?.abort();
+  }, [readOutput, output, followOutput]);
+
+  async function loadPage(offsets: number[], focus: boolean) {
+    pageRequest.current?.abort();
+    const controller = new AbortController();
+    pageRequest.current = controller;
+    setPageStatus("loading");
+    try {
+      const offset = offsets.at(-1) ?? 0;
+      const value = readOutput
+        ? await readOutput(offset, controller.signal)
+        : sliceToolOutputPage(output ?? "", offset);
+      if (controller.signal.aborted) return;
+      if (!value) {
+        setPageStatus("unavailable");
+        return;
+      }
+      if (log.current) log.current.scrollTop = 0;
+      savedScrollTop.current = 0;
+      focusOutput.current = focus;
+      setPage({ value, offsets });
+      setPageStatus(undefined);
+    } catch {
+      if (!controller.signal.aborted) setPageStatus("unavailable");
+    }
+  }
 
   useLayoutEffect(() => {
     const view = log.current;
@@ -131,8 +174,16 @@ export function AgentConsoleResult({
         </ConsoleText>
       )}
       {notice}
-      {output && displayedOutput && (
-        <ConsoleText kind="output" value={output}>
+      {displayedOutput && (
+        <ConsoleText
+          kind="output"
+          value={paged ? displayedOutput : output ?? displayedOutput}
+          {...(paged ? {
+            copyLabel: shownPage
+              ? label("复制本页输出", "Copy output page")
+              : label("复制输出预览", "Copy output preview"),
+          } : {})}
+        >
           <pre
             ref={attachLog}
             onScroll={followOutput ? ({ currentTarget: view }) => {
@@ -142,7 +193,7 @@ export function AgentConsoleResult({
             onWheel={followOutput ? ({ currentTarget: view, deltaY }) => {
               if (deltaY < 0 && view.scrollTop > 0) following.current = false;
             } : undefined}
-            tabIndex={followOutput || fullOutput ? 0 : undefined}
+            tabIndex={followOutput || shownPage || fullOutput ? 0 : undefined}
           >{displayedOutput}</pre>
         </ConsoleText>
       )}
@@ -152,13 +203,45 @@ export function AgentConsoleResult({
           variant="quiet"
           size="sm"
           data-console-expand-output
+          disabled={pageStatus === "loading"}
           onClick={({ currentTarget }) => {
-            focusOutput.current = currentTarget.matches(":focus");
-            setFullOutput(true);
+            const focus = currentTarget.matches(":focus");
+            if (paged) void loadPage([0], focus);
+            else {
+              focusOutput.current = focus;
+              setFullOutput(true);
+            }
           }}
         >
           {label("显示完整输出", "Show full output")}
         </Button>
+      )}
+      {visible && shownPage && (
+        <div className="yomni-agent-console-pages">
+          <Button
+            variant="quiet"
+            size="sm"
+            disabled={shownPage.offsets.length < 2 || pageStatus === "loading"}
+            onClick={() => void loadPage(shownPage.offsets.slice(0, -1), false)}
+          >
+            {label("上一页", "Previous page")}
+          </Button>
+          <small>{label(`第 ${shownPage.offsets.length} 页`, `Page ${shownPage.offsets.length}`)}</small>
+          <Button
+            variant="quiet"
+            size="sm"
+            disabled={shownPage.value.nextOffset === null || pageStatus === "loading"}
+            onClick={() => {
+              if (shownPage.value.nextOffset !== null)
+                void loadPage([...shownPage.offsets, shownPage.value.nextOffset], false);
+            }}
+          >
+            {label("下一页", "Next page")}
+          </Button>
+        </div>
+      )}
+      {visible && pageStatus === "unavailable" && (
+        <small role="status">{label("无法读取此页，请重试。", "Could not read this page. Try again.")}</small>
       )}
       {status && <small role="status">{status}</small>}
     </section>

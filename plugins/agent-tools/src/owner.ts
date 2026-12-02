@@ -600,6 +600,16 @@ export class AgentToolsOwner {
           });
         },
         () => this.approvals.snapshot(),
+        async (name, projectId) => {
+          const settings = await this.settings({ scope: {
+            sessionId: context.sessionId,
+            ...(projectId ? { projectId } : {}),
+          } }, context);
+          return settings.tools.some(({ definition }) => definition.id === name) ||
+            (this.host.catalog?.list().some(({ manifest }) =>
+              manifest.tools?.some(({ id }) => id === name),
+            ) ?? false);
+        },
       ),
     );
   }

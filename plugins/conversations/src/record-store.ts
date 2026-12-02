@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
 import {
   appendFile,
   mkdir,
@@ -11,6 +12,7 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { sliceToolOutputPage, toolOutputPreview } from "@yomni/contracts";
 import type {
   ConversationRecordChange,
   ConversationRecordCommit,
@@ -237,23 +239,29 @@ export class ConversationRecordStore {
     for (const file of files.filter((name) => name.endsWith(".jsonl"))) {
       const sessionId = id.parse(file.slice(0, -6));
       if (this.entries.has(sessionId)) continue;
-      let content = await readFile(join(this.root, file), "utf8");
-      if (!content.endsWith("\n")) {
-        // A newline seals a commit. A crash can leave only the final append unsealed;
-        // retain all sealed UTF-8 bytes, never skip corruption inside a sealed frame.
-        content = content.slice(0, content.lastIndexOf("\n") + 1);
-        if (!content) {
-          await rm(this.path(sessionId), { force: true });
-          continue;
-        }
-        await truncate(
-          this.path(sessionId),
-          Buffer.byteLength(content, "utf8"),
-        );
-      }
+      const path = this.path(sessionId);
       let entry: Entry | undefined;
-      for (const line of content.split("\n").filter(Boolean))
-        entry = this.apply(sessionId, entry, logged.parse(JSON.parse(line)));
+      const pending: Buffer[] = [];
+      let sealedBytes = 0;
+      for await (const chunk of createReadStream(path)) {
+        let start = 0;
+        for (let end = chunk.indexOf(0x0a); end !== -1; end = chunk.indexOf(0x0a, start)) {
+          const part = chunk.subarray(start, end);
+          const line = pending.length ? Buffer.concat([...pending, part]) : part;
+          if (line.length)
+            entry = this.apply(sessionId, entry, logged.parse(JSON.parse(line.toString("utf8"))));
+          pending.length = 0;
+          sealedBytes += line.length + 1;
+          start = end + 1;
+        }
+        if (start < chunk.length) pending.push(chunk.subarray(start));
+      }
+      // A newline seals a commit. Repair only the final unsealed append.
+      if (!sealedBytes) {
+        await rm(path, { force: true });
+        continue;
+      }
+      if (pending.length) await truncate(path, sealedBytes);
       if (!entry)
         throw new ConversationRecordError(
           "CORRUPT",
@@ -308,6 +316,43 @@ export class ConversationRecordStore {
           ? structuredClone(value)
           : null,
       );
+    });
+  }
+
+  getSummary(sessionId: string, includeDeleted = false) {
+    return this.serialize(id.parse(sessionId), async () => {
+      const value = this.entries.get(sessionId)?.snapshot;
+      if (!value || (!includeDeleted && value.deletedAt)) return null;
+      const { messages: _messages, draft: _draft, ...summary } = value;
+      return structuredClone(summary);
+    });
+  }
+
+  getForDisplay(sessionId: string, includeDeleted = false) {
+    return this.serialize(id.parse(sessionId), async () => {
+      const value = this.entries.get(sessionId)?.snapshot;
+      if (!value || (!includeDeleted && value.deletedAt)) return null;
+      return structuredClone({
+        ...value,
+        messages: value.messages.map((message) => message.role === "tool"
+          ? { ...message, ...toolOutputPreview(message.content) }
+          : message),
+      });
+    });
+  }
+
+  readToolOutput(
+    sessionId: string,
+    messageId: string,
+    offset: number,
+    projectId?: string,
+  ) {
+    return this.serialize(id.parse(sessionId), async () => {
+      const value = this.entries.get(sessionId)?.snapshot;
+      if (!value || value.deletedAt || (projectId && value.projectId !== projectId))
+        return null;
+      const message = value.messages.find(({ id, role }) => id === messageId && role === "tool");
+      return message ? sliceToolOutputPage(message.content, offset) : null;
     });
   }
 

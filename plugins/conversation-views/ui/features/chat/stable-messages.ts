@@ -6,9 +6,11 @@ export function reconcileMessages(
   const old = new Map(previous.map((message) => [message.id, message]));
   const result = next.map((message) => {
     const cached = old.get(message.id);
-    return cached && JSON.stringify(cached) === JSON.stringify(message)
-      ? cached
-      : message;
+    if (!cached || cached === message) return message;
+    const { content, thinking, ...metadata } = message;
+    const { content: previousContent, thinking: previousThinking, ...previousMetadata } = cached;
+    return content === previousContent && thinking === previousThinking &&
+      JSON.stringify(metadata) === JSON.stringify(previousMetadata) ? cached : message;
   });
   return previous.length === result.length &&
     result.every((message, index) => previous[index] === message)

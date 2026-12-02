@@ -496,6 +496,7 @@ export async function assistantContributions(
             execution.context.signal.throwIfAborted();
             const conversation = await service().conversation(
               location.sessionId as SessionId,
+              true,
             );
             execution.context.signal.throwIfAborted();
             if (

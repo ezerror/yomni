@@ -4,6 +4,7 @@ import type {
   ConversationRecordMessage,
   ConversationRecordPatch,
   ConversationRecordSnapshot,
+  ConversationRecordSummary,
 } from "@yomni/contracts/conversation-records";
 import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation-workflow";
 import type {
@@ -70,11 +71,9 @@ export function recordFields(
     },
   };
 }
-export function composeConversation(
-  record: ConversationRecordSnapshot,
-  state: RunSessionSnapshot | null,
-): ConversationWorkflowSnapshot {
-  const { queuedStart: _queuedStart, ...execution } = state?.data ?? {};
+export function composeRecordHeader(
+  record: ConversationRecordSummary,
+): Omit<ConversationWorkflowSnapshot, "messages"> {
   const preferences = record.preferences;
   const presentation = selected(preferences.presentation?.workflow, [
     "hidden",
@@ -127,6 +126,17 @@ export function composeConversation(
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     ...(record.deletedAt ? { deletedAt: record.deletedAt } : {}),
+    recordRevision: record.revision,
+  } as Omit<ConversationWorkflowSnapshot, "messages">;
+}
+
+export function composeConversation(
+  record: ConversationRecordSnapshot,
+  state: RunSessionSnapshot | null,
+): ConversationWorkflowSnapshot {
+  const { queuedStart: _queuedStart, ...execution } = state?.data ?? {};
+  return {
+    ...composeRecordHeader(record),
     messages: record.messages.map(
       ({ metadata, attachmentRefs: _refs, ...message }) => ({
         ...((metadata?.native as Record<string, unknown>) ?? {}),
@@ -134,7 +144,6 @@ export function composeConversation(
       }),
     ),
     ...execution,
-    recordRevision: record.revision,
     runRevision: state?.revision ?? 0,
   } as ConversationWorkflowSnapshot;
 }

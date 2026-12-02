@@ -2,7 +2,7 @@ import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { join } from "node:path";
 import { z } from "zod";
-import type { Attachment, AgentLaunchResolution } from "@yomni/contracts";
+import type { Attachment, AgentLaunchResolution, SessionId } from "@yomni/contracts";
 import type {
   PluginModule,
   PluginPermissionDefinition,
@@ -30,6 +30,11 @@ import { WorkflowCleanupStore } from "./cleanup-store";
 import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@yomni/contracts/agent-support";
 
 const argumentsInput = z.object({ args: z.array(z.unknown()) }).strict();
+const outputPageArgs = z.tuple([
+  z.string().uuid(),
+  z.string().min(1),
+  z.number().int().nonnegative(),
+]);
 
 export const activate: PluginModule["activate"] = async (host) => {
   const scopes = new AsyncLocalStorage<ServiceCallScope>();
@@ -262,6 +267,17 @@ export const activate: PluginModule["activate"] = async (host) => {
             };
             const pending = scopes.run(scope, async () => {
               context.signal.throwIfAborted();
+              if (name === "readToolOutput") {
+                const [id, messageId, offset] = outputPageArgs.parse(args);
+                if (context.sessionId && context.sessionId !== id) return null;
+                if (
+                  context.projectId &&
+                  (await workflow.getSummary(id as SessionId))?.projectId !==
+                    context.projectId
+                )
+                  return null;
+                return workflow.readToolOutput(id as SessionId, messageId, offset);
+              }
               const operation = (
                 workflow as unknown as Record<
                   string,

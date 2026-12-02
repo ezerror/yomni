@@ -36,6 +36,7 @@ import {
 } from "./conversation-disclosure";
 
 export const ConversationMessages = memo(function ConversationMessages({
+  sessionId,
   disclosureScope,
   identity,
   detail = false,
@@ -56,6 +57,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   runMetrics,
   goal,
 }: {
+  sessionId?: string | undefined;
   disclosureScope?: string | undefined;
   goal?: Conversation["goal"];
   identity?: AgentIdentityProps | undefined;
@@ -107,6 +109,7 @@ export const ConversationMessages = memo(function ConversationMessages({
     return (
       <ConversationDisclosureContext.Provider value={disclosure}>
         <ProcessTurn
+          sessionId={sessionId}
           identity={identity}
           detail={detail}
           deletion={deletion}
@@ -163,6 +166,7 @@ export const ConversationMessages = memo(function ConversationMessages({
             }
           >
             <ProcessTurn
+              sessionId={sessionId}
               turnId={turn.id}
               identity={identity}
               detail={detail}
@@ -315,6 +319,7 @@ function formatGoalDuration(
       : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 const ProcessTurn = memo(function ProcessTurn({
+  sessionId,
   turnId,
   identity,
   detail = false,
@@ -333,6 +338,7 @@ const ProcessTurn = memo(function ProcessTurn({
   stopped: stoppedByHost = false,
   runMetrics,
 }: {
+  sessionId?: string | undefined;
   turnId?: string;
   identity?: AgentIdentityProps | undefined;
   detail?: boolean;
@@ -484,6 +490,7 @@ const ProcessTurn = memo(function ProcessTurn({
               }
             >
               <MessageView
+                sessionId={sessionId}
                 message={item.message}
                 reasoningOpen={detail || item.message.activityOrder !== undefined}
                 reasoningMatch={matchingMessage?.part === "reasoning" ? matchingMessage : undefined}
@@ -507,6 +514,7 @@ const ProcessTurn = memo(function ProcessTurn({
               pinned={!!matchingTool || (running && item.calls.some((call) => !results.has(call.id)))}
             >
               <ProcessToolGroup
+                sessionId={sessionId}
                 item={item}
                 results={results}
                 running={running}

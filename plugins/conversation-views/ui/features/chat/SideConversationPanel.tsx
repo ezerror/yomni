@@ -46,7 +46,7 @@ export function SideConversationPanel({
   const refresh = useCallback(async () => {
     const current = ++revision.current;
     try {
-      const value = await services.conversations.get(id);
+      const value = await services.conversations.getForDisplay(id);
       if (revision.current !== current) return;
       if (
         !value ||
@@ -171,7 +171,7 @@ export function useSideConversationClose(accountKey: string) {
         return true;
       const id = tab.resource as SessionId;
       try {
-        const conversation = await services.conversations.get(id);
+        const conversation = await services.conversations.getForDisplay(id);
         if (!conversation?.sideConversation) return true;
         if (
           conversation.messages.length >

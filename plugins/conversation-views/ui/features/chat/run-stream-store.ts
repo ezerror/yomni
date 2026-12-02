@@ -37,6 +37,14 @@ export const emptyStream: StreamState = {
   startedAt: 0,
 };
 
+const liveOutputWindow = 512 * 1024;
+function appendLiveOutput(previous: string, delta: string): string {
+  const next = previous + delta;
+  return next.length <= liveOutputWindow
+    ? next
+    : next.slice(-liveOutputWindow).replace(/^[\uDC00-\uDFFF]/, "");
+}
+
 /** Project every accepted event in order; rendering subscribes separately. */
 export function reduceRunStream(
   current: StreamState,
@@ -64,7 +72,7 @@ export function reduceRunStream(
         ...current,
         toolCalls: current.toolCalls.map((call) =>
           call.id === event.toolCallId
-            ? { ...call, outputPreview: (call.outputPreview ?? "") + event.delta }
+            ? { ...call, outputPreview: appendLiveOutput(call.outputPreview ?? "", event.delta) }
             : call,
         ),
       };

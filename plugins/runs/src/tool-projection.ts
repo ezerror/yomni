@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { externalToolCallIdentity } from "@yomni/contracts";
+import { externalToolCallIdentity, toolOutputPreview } from "@yomni/contracts";
 import type {
   AgentEvent,
   ChatMessage,
@@ -12,6 +12,7 @@ type ExternalToolEvent = Extract<
   AgentEvent,
   { type: "external-tool" | "external-tool-output" }
 >;
+const liveOutputLimit = 64 * 1024;
 function patchChanges(input: unknown): unknown {
   return (input as { changes?: unknown } | undefined)?.changes;
 }
@@ -53,16 +54,19 @@ export class CliToolProjection {
     let call = this.pending.get(event.id);
     if (event.type === "external-tool-output") {
       if (!call || !event.delta) return;
-      this.output.set(
-        event.id,
-        (this.output.get(event.id) ?? "") + event.delta,
-      );
+      const previous = this.output.get(event.id) ?? "";
+      this.output.set(event.id, previous + event.delta);
+      const remaining = liveOutputLimit - previous.length;
+      if (remaining <= 0) return;
+      const delta = event.delta.length <= remaining ? event.delta :
+        event.delta.slice(0, remaining).replace(/[\uD800-\uDBFF]$/, "");
+      if (!delta) return;
       await this.publish({
         type: "tool.output.delta",
         sessionId: this.sessionId,
         runId: this.runId,
         toolCallId: call.id,
-        delta: event.delta,
+        delta,
       });
       return;
     }
@@ -147,6 +151,7 @@ export class CliToolProjection {
       createdAt,
     };
     await this.persist([assistant, result]);
+    const displayResult = { ...result, ...toolOutputPreview(result.content) };
     this.pending.delete(id);
     this.output.delete(id);
     this.finished.add(id);
@@ -154,14 +159,14 @@ export class CliToolProjection {
       type: "tool.finished",
       sessionId: this.sessionId,
       runId: this.runId,
-      message: result,
+      message: displayResult,
     });
     await this.publish({
       type: "run.step.saved",
       preserveDraft: true,
       sessionId: this.sessionId,
       runId: this.runId,
-      messages: [assistant, result],
+      messages: [assistant, displayResult],
     });
   }
   async finish(status: "cancelled" | "failed") {

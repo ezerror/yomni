@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   get: vi.fn(),
   list: vi.fn(),
   start: vi.fn(),
+  changes: new Set<(change: { sessionId: SessionId }) => void>(),
 }));
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
@@ -84,7 +85,12 @@ vi.mock("@yomni/plugin-sdk/application-clients", async (original) => ({
   ...(await original<typeof import("@yomni/plugin-sdk/application-clients")>()),
   scopedComposer: () => ({ list: async () => [] }),
   useApplicationServices: () => ({
-    conversations: { onChanged: () => () => {} },
+    conversations: {
+      onChanged(listener: (change: { sessionId: SessionId }) => void) {
+        state.changes.add(listener);
+        return () => state.changes.delete(listener);
+      },
+    },
   }),
 }));
 vi.mock("@yomni/plugin-sdk/composer-ui", async (original) => ({
@@ -148,7 +154,37 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const slot of state.slots) slot?.cleanup?.();
+  state.changes.clear();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+it("uses the conversation already loaded for routing when selecting it", async () => {
+  const hook = render();
+  const projected = row("from-route");
+  expect(await hook.select(projected.id, undefined, false, projected)).toBe(true);
+  expect(state.get).not.toHaveBeenCalled();
+  expect(render().active?.id).toBe(projected.id);
+});
+
+it("refreshes the list for a background save without reading the active history", async () => {
+  vi.useFakeTimers();
+  const hook = render();
+  const active = row("active");
+  await hook.refresh();
+  await hook.select(active.id);
+  state.get.mockClear();
+  state.list.mockClear();
+
+  for (const notify of state.changes) notify({ sessionId: "background" as SessionId });
+  await vi.advanceTimersByTimeAsync(100);
+  expect(state.list).toHaveBeenCalledTimes(1);
+  expect(state.get).not.toHaveBeenCalled();
+
+  for (const notify of state.changes) notify({ sessionId: active.id });
+  await vi.advanceTimersByTimeAsync(100);
+  expect(state.get).toHaveBeenCalledOnce();
+  expect(state.get).toHaveBeenCalledWith(active.id);
 });
 
 it("starts a first turn on the same draft reserved for its environment controls", async () => {

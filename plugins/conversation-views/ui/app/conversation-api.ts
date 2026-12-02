@@ -81,7 +81,20 @@ export const conversationApi = {
       domainProjectId(projectId),
       options,
     ),
-  get: (id: SessionId) => applicationServices().conversations.get(id),
+  get: (id: SessionId, signal?: AbortSignal) => {
+    const conversations = applicationServices().conversations;
+    return (signal ? conversations.withScope({ signal }) : conversations)
+      .getForDisplay(id);
+  },
+  readToolOutput: (
+    id: SessionId,
+    messageId: string,
+    offset: number,
+    signal: AbortSignal,
+  ) =>
+    applicationServices().conversations
+      .withScope({ signal })
+      .readToolOutput(id, messageId, offset),
   update: (id: SessionId, patch: ConversationPatch) =>
     applicationServices().conversations.update(id, patch),
   delete: (id: SessionId, forgetDerivedData = false) =>

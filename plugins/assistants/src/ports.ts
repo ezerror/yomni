@@ -39,6 +39,7 @@ export function createAssistantPorts(
     },
     conversations: {
       get: (id) => workflow().get(id),
+      getForDisplay: (id) => workflow().getForDisplay(id),
       list: () => workflow().catalog(),
       update: (id, patch) => workflow().update(id, patch),
       async create(projectId, binding) {

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, appendFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ChatMessage, RunId, RunLifecycle } from "@yomni/contracts";
+import type { ChatMessage, RunId, RunLifecycle, SessionId } from "@yomni/contracts";
 import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 import {
   CONVERSATION_WORKFLOW_QUERY,
@@ -39,6 +39,7 @@ import {
 import { SessionEventJournal } from "@yomni/plugin-sdk/session-event-journal";
 import { MODEL_CLI_CATALOG_CONTRACT } from "@yomni/contracts/model-cli";
 import { activate as recordsActivate } from "../../conversations/src/index";
+import { ConversationRecordStore } from "../../conversations/src/record-store";
 import recordsManifest from "../../conversations/yomni-manifest.json";
 import { activate as runsActivate } from "../../run-state/src/index";
 import runsManifest from "../../run-state/yomni-manifest.json";
@@ -1008,6 +1009,107 @@ it("lists the global catalog without project owner dependencies while unbound li
     (await client.workflow.list("uninstalled-project")).map((item) => item.id),
   ).toEqual([related.id]);
   expect((await client.workflow.catalog())[0]).not.toHaveProperty("messages");
+});
+
+it("reads sidebar summaries and execution status without opening durable transcripts", async () => {
+  const { workflow, records, runs } = await harness();
+  const draft = await workflow.create(undefined);
+  await records.create({
+    id: draft.id,
+    title: "Running conversation",
+    initial: { messages: [message("large-result", "tool", "x".repeat(256 * 1024))] },
+  });
+  const other = await records.create({ projectId: "other-project" });
+  const removed = await records.create({ title: "Tombstone" });
+  const lifecycle = { ...run(), content: "Active streaming response" };
+  await runs.commit({
+    sessionId: draft.id,
+    expectedRevision: 0,
+    data: { run: lifecycle, pendingInputs: [], pendingObservations: [] },
+  });
+  await records.remove({ id: removed.id, expectedRevision: removed.revision });
+  const transcriptRead = vi.spyOn(ConversationRecordStore.prototype, "get");
+  try {
+    expect(await workflow.list(undefined)).toEqual([
+      expect.objectContaining({
+        id: draft.id,
+        title: "Running conversation",
+        run: expect.objectContaining({ runId: lifecycle.runId }),
+      }),
+    ]);
+    expect(await workflow.getSummary(draft.id)).not.toHaveProperty("run.content");
+    expect(await workflow.list("other-project")).toEqual([
+      expect.objectContaining({ id: other.id }),
+    ]);
+    expect(await workflow.listRuns()).toEqual([
+      { ...lifecycle, sessionId: draft.id },
+    ]);
+    expect(await workflow.getSummary(removed.id as SessionId)).toBeNull();
+    expect(transcriptRead).not.toHaveBeenCalled();
+  } finally {
+    transcriptRead.mockRestore();
+  }
+});
+
+it("keeps historical output intact through preview, paging, rename, and the next run", async () => {
+  const { root, workflow, records } = await harness();
+  const draft = await workflow.create(undefined);
+  const content = "x".repeat(65_535) + "😀" + "y".repeat(512 * 1024);
+  const id = draft.id;
+  await records.create({
+    id,
+    initial: { messages: [message("tool-result", "tool", content)] },
+  });
+  const preview = (await workflow.getForDisplay(id))?.messages[0];
+  expect(preview?.id).toBe("tool-result");
+  expect(preview?.toolOutputLength).toBe(content.length);
+  expect(preview?.content.length).toBe(4096);
+  expect(content.startsWith(preview!.content)).toBe(true);
+  const first = await workflow.readToolOutput(id, "tool-result", 0);
+  expect(first?.nextOffset).toBe(65_535);
+  const parts = [first!.text];
+  for (let offset = first!.nextOffset; offset !== null;) {
+    const page = await workflow.readToolOutput(id, "tool-result", offset);
+    expect(page?.text.length).toBeLessThanOrEqual(65_536);
+    parts.push(page!.text);
+    offset = page!.nextOffset;
+  }
+  expect(parts.join("") === content).toBe(true);
+  expect(await workflow.readToolOutput(id, "tool-result", 65_536)).toBeNull();
+  expect(
+    await workflow.withScope({ sessionId: id }).readToolOutput(id, "tool-result", 0),
+  ).toEqual(first);
+  const anotherSession = randomUUID() as SessionId;
+  expect(
+    await workflow.withScope({ sessionId: anotherSession })
+      .readToolOutput(id, "tool-result", 0),
+  ).toBeNull();
+  expect(
+    await workflow.withScope({ projectId: "another-project" })
+      .readToolOutput(id, "tool-result", 0),
+  ).toBeNull();
+  const outputQuery = { id, messageId: "tool-result", offset: 0 };
+  expect(
+    await records.readToolOutput!(outputQuery, { sessionId: anotherSession }),
+  ).toBeNull();
+  expect(
+    await records.readToolOutput!(outputQuery, { projectId: "another-project" }),
+  ).toBeNull();
+
+  await workflow.update(id, { title: "Renamed" });
+  await workflow.beginRun(id, undefined, message("next"), run());
+  const journal = await readFile(
+    join(root, "yomni.conversations", "records", id + ".jsonl"),
+    "utf8",
+  );
+  const [, rename, start] = journal.trim().split("\n").map((line) =>
+    JSON.parse(line).action.value,
+  );
+  expect(rename.patch.title).toBe("Renamed");
+  expect(rename).not.toHaveProperty("messages");
+  expect(start).not.toHaveProperty("messages");
+  expect(start.appendMessages).toEqual([expect.objectContaining({ id: "next" })]);
+  expect((await workflow.get(id))?.messages[0]?.content === content).toBe(true);
 });
 
 it("recovers checkpoint cleanup after record history deletion succeeded but the run-state write failed", async () => {

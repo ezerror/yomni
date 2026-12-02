@@ -129,6 +129,7 @@
 .yomni-agent-console-text > .yomni-agent-console-copy { margin: 3px 4px 2px 0; color: var(--yomni-muted); }
 .yomni-agent-console-text > small { grid-column: 1 / -1; }
 .yomni-agent-console .yomni-agent-console-expand { margin: 3px 0; align-self: flex-start; }
+.yomni-agent-console-pages { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .yomni-tool-execution[data-kind="terminal"] .yomni-agent-console [data-console-text="command"] { border-radius: var(--yomni-control-radius); background: var(--yomni-soft); }
 .yomni-tool-execution[data-kind="terminal"] .yomni-agent-console [data-console-text="command"] > .yomni-agent-console-command { padding: 7px 9px; border-radius: inherit; background: transparent; }
 .yomni-tool-execution[data-kind="terminal"] .yomni-agent-console pre:not(.yomni-agent-console-command) { padding: 8px 9px; max-height: 320px; border-left: 2px solid var(--yomni-line); }

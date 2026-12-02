@@ -1,9 +1,12 @@
 import { ToolExecution } from "@yomni/ui/tool-execution";
 import { AgentFileChange } from "@yomni/ui";
+import { AgentConsoleResult } from "@yomni/ui/agent-tool-results";
 import { AlertCircle } from "@yomni/ui/icons";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   ChatMessage,
+  SessionId,
   ToolCall,
   ToolDefinition,
   ToolPresentation,
@@ -21,11 +24,13 @@ import { codexFileChanges } from "./codex-file-changes";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ToolSetupAction } from "./ToolSetupAction";
 import { toolSetupSettingsTarget } from "./tool-setup";
+import { conversationApi } from "../../app/conversation-api";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
 
 export function ToolCard({
   call,
   message,
+  sessionId,
   definition,
   icon,
   label,
@@ -40,6 +45,7 @@ export function ToolCard({
 }: {
   call: ToolCall;
   message?: ChatMessage;
+  sessionId?: string;
   definition?: ToolDefinition;
   icon?: ToolPresentation["icon"];
   label: string;
@@ -53,6 +59,15 @@ export function ToolCard({
   renderResult?: (fallback: React.ReactNode) => React.ReactNode;
 }) {
   const { t } = useTranslation();
+  const messageId = message?.id;
+  const readOutput = useCallback(
+    (offset: number, signal: AbortSignal) =>
+      sessionId && messageId
+        ? conversationApi.readToolOutput(sessionId as SessionId, messageId, offset, signal)
+        : Promise.resolve(null),
+    [sessionId, messageId],
+  );
+  const hasPagedOutput = message?.toolOutputLength !== undefined && Boolean(sessionId);
   const presentation = definition?.presentation;
   const nativeCommand = nativeCommandDetails(call, message);
   const nativeFiles = codexFileChanges(call);
@@ -106,13 +121,13 @@ export function ToolCard({
       }
     : undefined;
   const fallback = awaitingApproval ? null : consoleOutput ? (
-    <ToolOutput
-      name={call.name}
-      value={consoleOutput}
-      kind={kind}
-      zh={zh}
+    <AgentConsoleResult
+      {...consoleOutput}
       followOutput={state === "running"}
+      readOutput={hasPagedOutput ? readOutput : undefined}
     />
+  ) : hasPagedOutput ? (
+    <AgentConsoleResult output={message?.content} readOutput={readOutput} />
   ) : failure ? (
     <div className="tool-failure">
       <AlertCircle size={18} />
@@ -186,7 +201,7 @@ export function ToolCard({
       locale={zh ? "zh" : "en"}
       input={streamingPreview ? {} : call.input}
       output={state === "failed" && consoleOutput ? consoleOutput : output}
-      preserveDetailsOnFailure={!!nativeCommand}
+      preserveDetailsOnFailure={!!nativeCommand || hasPagedOutput}
       error={setup
         ? zh
           ? "请登录工具的服务连接，然后手动重试请求。"

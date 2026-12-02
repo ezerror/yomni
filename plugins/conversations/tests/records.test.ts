@@ -53,6 +53,33 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
 });
 
+it("reads bounded legacy tool text without dropping Unicode or changing the record", async () => {
+  const root = await directory();
+  const records = await store(root);
+  const content = "x".repeat(65535) + "😀" + "after" + "y".repeat(512 * 1024);
+  const record = await records.create({ initial: { messages: [
+    message("user"), { ...message("command", content), role: "tool" },
+  ] } });
+  await records.close();
+  const reopened = await store(root);
+  expect(await reopened.getSummary(record.id)).not.toHaveProperty("messages");
+  expect((await reopened.getForDisplay(record.id))?.messages[1]).toMatchObject({
+    content: content.slice(0, 4096), toolOutputLength: content.length,
+  });
+  expect(await reopened.readToolOutput(record.id, "user", 0)).toBeNull();
+  expect(await reopened.readToolOutput(record.id, "command", 65536)).toBeNull();
+  const page = await reopened.readToolOutput(record.id, "command", 0);
+  expect(page?.nextOffset).toBe(65535);
+  let recovered = page!.text;
+  for (let offset = page!.nextOffset; offset !== null;) {
+    const next = (await reopened.readToolOutput(record.id, "command", offset))!;
+    recovered += next.text;
+    offset = next.nextOffset;
+  }
+  expect(recovered).toBe(content);
+  expect((await reopened.get(record.id))?.messages[1]?.content).toBe(content);
+});
+
 it("persists standalone records, drafts, messages, references and producer events at one commit cursor", async () => {
   const records = await store();
   const changes: number[] = [];

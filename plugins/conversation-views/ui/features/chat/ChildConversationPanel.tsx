@@ -137,6 +137,7 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
           busy={running}
         >
           <ConversationMessages
+            sessionId={conversation.id}
             detail
             messages={messages}
             live={live}

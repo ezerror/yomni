@@ -56,7 +56,7 @@ export async function conversationHistory(
     queue = queue
       .then(async () => {
         if (signal.aborted || activeSignal !== signal) return;
-        const conversation = await conversations.get(event.sessionId);
+        const conversation = await conversations.getSummary(event.sessionId);
         if (
           signal.aborted ||
           activeSignal !== signal ||

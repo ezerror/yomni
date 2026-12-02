@@ -241,6 +241,8 @@ interface ApplicationNavigation {
   readonly route?: ConversationRoute | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly resolving?: boolean | undefined;
+  readonly takeConversation?: () =>
+    Awaited<ReturnType<typeof conversationApi.get>> | undefined;
 }
 
 function newConversationTab(projectId: string): ConversationTab {
@@ -313,6 +315,13 @@ export function ApplicationWorkspace({
   const account = accountKey;
   const { i18n, t } = useTranslation("core");
   const routing = useRef(new ConversationNavigation());
+  const navigationReads = useRef(new Set<string>());
+  useEffect(
+    () => services.conversations.onChanged(({ sessionId }) => {
+      navigationReads.current.delete(sessionId);
+    }),
+    [services],
+  );
   const completion = useRef<
     { id: number; complete(value: boolean): void } | undefined
   >(undefined);
@@ -405,6 +414,9 @@ export function ApplicationWorkspace({
       } = {},
     ): Promise<boolean> => {
       const request = routing.current.begin();
+      const reads = new Set<string>([sessionId]);
+      navigationReads.current = reads;
+      let availableSnapshot: Awaited<ReturnType<typeof conversationApi.get>> | undefined;
       setRoutingBusy(true);
       setRoutingFailure(undefined);
       setNavigation({
@@ -417,6 +429,7 @@ export function ApplicationWorkspace({
       try {
         let conversation = await conversationApi.get(
           sessionId as import("@yomni/contracts").SessionId,
+          request.signal,
         );
         request.signal.throwIfAborted();
         if (!conversation || conversation.deletedAt)
@@ -438,8 +451,10 @@ export function ApplicationWorkspace({
           throw new ConversationRoutingError("archived");
         let childSessionId: string | undefined;
         if (options.childPanel && conversation.delegationSource) {
+          reads.add(conversation.delegationSource.parentSessionId);
           const parent = await conversationApi.get(
             conversation.delegationSource.parentSessionId,
+            request.signal,
           );
           request.signal.throwIfAborted();
           if (
@@ -506,6 +521,7 @@ export function ApplicationWorkspace({
             },
           };
         });
+        availableSnapshot = conversation;
         setNavigation({
           projectId: conversation.projectId,
           target: options.target ?? {
@@ -518,6 +534,11 @@ export function ApplicationWorkspace({
           key: request.id,
           route,
           signal: request.signal,
+          takeConversation: () => {
+            const value = availableSnapshot;
+            availableSnapshot = undefined;
+            return value && reads.has(value.id) ? value : undefined;
+          },
         });
         if (!(await waitForConversationNavigation(applied, request.signal))) {
           request.signal.throwIfAborted();
@@ -547,6 +568,8 @@ export function ApplicationWorkspace({
         }
         return false;
       } finally {
+        availableSnapshot = undefined;
+        if (navigationReads.current === reads) reads.clear();
         if (!request.signal.aborted) setRoutingBusy(false);
       }
     },
@@ -1572,9 +1595,13 @@ function ProjectApp({
       .select(
         target.sessionId as import("@yomni/contracts").SessionId,
         navigation.signal,
+        false,
+        navigation.takeConversation?.() ?? undefined,
       )
-      .then(() => {
-        if (!navigation.signal?.aborted) setIssuedNavigation(navigation.key);
+      .then((selected) => {
+        if (navigation.signal?.aborted) return;
+        if (selected) setIssuedNavigation(navigation.key);
+        else onNavigationApplied(navigation.key, false);
       })
       .catch(() => onNavigationApplied(navigation.key, false));
     if (target.type === "panel")
@@ -2401,7 +2428,7 @@ function ProjectApp({
       submitComposer: (projectId, sessionId) =>
         drafts.requestComposerSubmit(projectId, sessionId),
       resolveChildPanel: async (id, parentSessionId) => {
-        const child = await services.conversations.get(
+        const child = await services.conversations.getForDisplay(
           id as import("@yomni/contracts").SessionId,
         );
         if (

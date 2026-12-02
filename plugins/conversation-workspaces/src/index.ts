@@ -95,7 +95,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     sessionId?: string;
   }) => {
     const conversation = input.sessionId
-      ? await workflow.get(
+      ? await workflow.getForDisplay(
           input.sessionId as import("@yomni/contracts").SessionId,
         )
       : null;
@@ -113,7 +113,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     let binding = conversation?.workspaceBinding;
     if (!binding && conversation?.delegationSource)
       binding = (
-        await workflow.get(conversation.delegationSource.parentSessionId)
+        await workflow.getSummary(conversation.delegationSource.parentSessionId)
       )?.workspaceBinding;
     const task = conversation?.scheduledSource?.workspace;
     let path: string | undefined;

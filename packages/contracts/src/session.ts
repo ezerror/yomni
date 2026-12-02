@@ -144,6 +144,8 @@ export interface ChatMessage {
   readonly role: MessageRole;
   readonly content: string;
   readonly createdAt: string;
+  /** UTF-16 length of retained tool output when content only contains its display preview. */
+  readonly toolOutputLength?: number;
   /** References the original opaque ToolCall.id; transports map both sides together. */
   readonly toolCallId?: string;
   readonly thinking?: string;

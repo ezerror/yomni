@@ -1,4 +1,5 @@
 import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
+import { sliceToolOutputPage, toolOutputPreview } from "@yomni/contracts";
 import { isServiceCancellation } from "./abort";
 import {
   CONVERSATION_WORKFLOW_QUERY_METHODS,
@@ -66,6 +67,38 @@ export function conversationWorkflowClient(
                 "Enable a conversation workflow provider and grant the required operation permissions before making this change",
               ),
             );
+  // Version 1 providers may predate the narrower display queries.
+  const query = <T>(method: string, args: unknown[], fallback: () => Promise<T>) =>
+    (handles.query.call(method, { args }, scope) as Promise<T>).catch(
+      (error: unknown) => {
+        if ((error as { code?: string } | null)?.code === "METHOD")
+          return fallback();
+        throw error;
+      },
+    );
+  const get: ConversationWorkflowClient["get"] = result.get;
+  result.getSummary = (id: Parameters<typeof get>[0]) =>
+    query("getSummary", [id], () => get(id));
+  result.getForDisplay = (id: Parameters<typeof get>[0]) =>
+    query("getForDisplay", [id], async () => {
+      const value = await get(id);
+      return value && {
+        ...value,
+        messages: value.messages.map((message) => message.role === "tool"
+          ? { ...message, ...toolOutputPreview(message.content) }
+          : message),
+      };
+    });
+  result.readToolOutput = (
+    id: Parameters<typeof get>[0],
+    messageId: string,
+    offset: number,
+  ) => query("readToolOutput", [id, messageId, offset], async () => {
+    const message = (await get(id))?.messages.find(
+      (item) => item.id === messageId && item.role === "tool",
+    );
+    return message ? sliceToolOutputPage(message.content, offset) : null;
+  });
   function observe<T>(event: string, listener: (value: T) => void): () => void {
     const controller = new AbortController();
     const signal = scope?.signal

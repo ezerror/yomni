@@ -27,6 +27,7 @@ export interface AssistantServicePorts {
       binding: ConversationWorkspaceBinding,
     ): Promise<NativeConversation>;
     get(id: SessionId): Promise<NativeConversation | null>;
+    getForDisplay?(id: SessionId): Promise<NativeConversation | null>;
     list(): Promise<readonly NativeConversationSummary[]>;
     update(
       id: SessionId,
@@ -359,10 +360,10 @@ export class AssistantService {
       return structuredClone(entries);
     });
   }
-  conversation(id: SessionId): Promise<Conversation | null> {
+  conversation(id: SessionId, display = false): Promise<Conversation | null> {
     return this.serialize(async () => {
       this.assertReady();
-      const result = await this.readConversation(id);
+      const result = await this.readConversation(id, display);
       if (this.mappingDirty) await this.persist();
       return result;
     });
@@ -462,11 +463,13 @@ export class AssistantService {
   }
   private async readConversation(
     id: SessionId,
+    display = false,
     visited = new Set<string>(),
   ): Promise<Conversation | null> {
     if (visited.has(id)) return null;
     visited.add(id);
-    const raw = await this.ports.conversations.get(id);
+    const read = display ? this.ports.conversations.getForDisplay : undefined;
+    const raw = await (read?.(id) ?? this.ports.conversations.get(id));
     if (!raw || raw.deletedAt) return null;
     if (
       raw.delegationSource &&
@@ -474,6 +477,7 @@ export class AssistantService {
     )
       await this.readConversation(
         raw.delegationSource.parentSessionId,
+        display,
         visited,
       );
     return this.projectConversation(raw);

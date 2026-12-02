@@ -87,6 +87,8 @@ const projectArgument: Readonly<Record<string, number>> = {
 };
 const routedResults = new Set([
   "get",
+  "getSummary",
+  "getForDisplay",
   "list",
   "catalog",
   "create",

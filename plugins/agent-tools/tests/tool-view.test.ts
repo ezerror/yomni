@@ -146,6 +146,7 @@ it("composes real approvals, previews, live execution and persisted results with
   client = client.withScope(scope);
   const view = (callId: string, phase: "approval" | "result" = "result") =>
     client.view({ sessionId: conversation.id, callId, phase, locale: "en" });
+  const largeResult = "PERSISTED RESULT\n".repeat(34000);
   expect(h.runtime.slots.owner("yomni.agent-tools.ui.tool.result")).toBe(
     "yomni.agent-tools",
   );
@@ -257,7 +258,7 @@ it("composes real approvals, previews, live execution and persisted results with
         id: "result",
         role: "tool" as const,
         toolCallId: call.id,
-        content: "PERSISTED RESULT",
+        content: largeResult,
         toolProvenance: {
           tool: call.name,
           owner: "example.render",
@@ -282,9 +283,18 @@ it("composes real approvals, previews, live execution and persisted results with
       await executor.close();
     }
     expect((await view("call-live")).request.tool?.result).toBe(
-      "PERSISTED RESULT",
+      largeResult,
     );
     expect((await view("call-live")).provider).toBe("example.render");
+    const createdAt = new Date().toISOString();
+    await h.conversations.appendToolTurn(conversation.id, [
+      { id: "native", role: "assistant", content: "", createdAt,
+        toolCalls: [{ id: "command", name: "cli.commandExecution", input: {}, executionOrigin: "codex-native" }] },
+      { id: "native-result", role: "tool", toolCallId: "command", content: largeResult, createdAt },
+    ]);
+    const nativeView = await view("command");
+    expect(nativeView.provider).toBeUndefined();
+    expect(nativeView.request.tool?.result).toBe(largeResult.slice(0, 4096));
     await expect(view("file-preview")).rejects.toMatchObject({
       code: "NOT_FOUND",
       source: "tool-presentation",

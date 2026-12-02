@@ -127,6 +127,7 @@ export function ConversationStage({
           }}
         >
           <ConversationMessages
+            sessionId={sessionId}
             messages={messages}
             goal={goal}
             running={!!stream.runId}

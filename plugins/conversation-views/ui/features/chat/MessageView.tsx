@@ -2,13 +2,14 @@ import { MessageMarkdown } from "./MessageMarkdown";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { ChatAttachments, ChatMessageSurface } from "@yomni/ui/chat";
 import { AgentReasoning } from "@yomni/ui/agent-activity";
+import { AgentConsoleResult } from "@yomni/ui/agent-tool-results";
 import { messagePlainText } from "./message-plain-text";
 import { downloadMessage } from "./message-export";
 import {
   DeleteMessageTurn,
   type MessageDeletionContext,
 } from "./DeleteMessageTurn";
-import { Children, memo, useContext, useEffect, useRef, useState } from "react";
+import { Children, memo, useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   Bookmark,
   BookmarkCheck,
@@ -24,15 +25,41 @@ import {
   TextCursorInput,
 } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { ChatMessage } from "@yomni/contracts";
+import type { ChatMessage, SessionId } from "@yomni/contracts";
 import { formatTokens } from "./RunStatistics";
-import { AttachmentThumbnail, CodeReviewAnnotations } from "@yomni/ui-runtime";
+import { AttachmentThumbnail, CodeReviewAnnotations, usePluginUi } from "@yomni/ui-runtime";
 import { AttachmentImagePreview } from "@yomni/ui-runtime";
 import { SubagentReport } from "./SubagentReport";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { sentSkillParts } from "./sent-skill-content";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { MessageLinkContext } from "./message-link-context";
+import { conversationApi } from "../../app/conversation-api";
+
+function UnpairedToolMessage({
+  message,
+  sessionId: suppliedSessionId,
+}: {
+  message: ChatMessage;
+  sessionId?: string | undefined;
+}) {
+  const { t } = useTranslation("core");
+  const { sessionId: slotSessionId } = usePluginUi();
+  const sessionId = suppliedSessionId ?? slotSessionId;
+  const readOutput = useCallback(
+    (offset: number, signal: AbortSignal) =>
+      conversationApi.readToolOutput(sessionId as SessionId, message.id, offset, signal),
+    [sessionId, message.id],
+  );
+  return (
+    <details className="tool-message">
+      <summary>{t("tools.result")}</summary>
+      {message.toolOutputLength !== undefined && sessionId ? (
+        <AgentConsoleResult output={message.content} readOutput={readOutput} />
+      ) : <pre>{message.content}</pre>}
+    </details>
+  );
+}
 
 export interface MessageBookmarks {
   readonly ids: readonly string[];
@@ -41,6 +68,7 @@ export interface MessageBookmarks {
 
 export const MessageView = memo(function MessageView({
   message,
+  sessionId,
   canEdit = false,
   live = false,
   intermediate = false,
@@ -53,6 +81,7 @@ export const MessageView = memo(function MessageView({
   deletion,
   after,
 }: {
+  readonly sessionId?: string | undefined;
   readonly after?: React.ReactNode;
   readonly message: ChatMessage;
   readonly canEdit?: boolean;
@@ -120,12 +149,7 @@ export const MessageView = memo(function MessageView({
   };
   if (message.delegationReport) return <SubagentReport message={message} />;
   if (message.role === "tool")
-    return (
-      <details className="tool-message">
-        <summary>{t("tools.result")}</summary>
-        <pre>{message.content}</pre>
-      </details>
-    );
+    return <UnpairedToolMessage message={message} sessionId={sessionId} />;
   return (
     <ChatMessageSurface
       role={message.role === "user" ? "user" : "assistant"}

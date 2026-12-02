@@ -30,6 +30,7 @@ import { ConversationTerminalOutputContext } from "./terminal-find-output";
 import { usePendingToolCalls } from "./ToolApprovalScope";
 import { toolGroupCounts } from "./tool-group-counts";
 export function ToolTimeline({
+  sessionId,
   calls,
   results,
   running = false,
@@ -42,6 +43,7 @@ export function ToolTimeline({
   standalone = false,
   revealTool,
 }: {
+  sessionId?: string | undefined;
   calls: readonly ToolCall[];
   results?: ReadonlyMap<string, ChatMessage>;
   running?: boolean;
@@ -57,7 +59,7 @@ export function ToolTimeline({
   const { t, i18n } = useTranslation("core");
   const choices = useContext(ConversationDisclosureContext);
   const pendingApprovalCalls = usePendingToolCalls();
-  const { tools, toolsReady } = usePluginUi();
+  const { tools, toolsReady, sessionId: slotSessionId } = usePluginUi();
   const awaitingInteraction = (call: ToolCall) =>
     running &&
     !results?.has(call.id) &&
@@ -135,6 +137,7 @@ export function ToolTimeline({
           <ToolCard
             key={call.id}
             call={call}
+            sessionId={sessionId ?? slotSessionId}
             {...(message ? { message } : {})}
             {...(definition ? { definition } : {})}
             {...(cli ? { icon: cli.icon } : {})}
@@ -156,7 +159,7 @@ export function ToolTimeline({
             }
           />
         );
-        const output = parsedResult(message);
+        const output = nativeCommand ? undefined : parsedResult(message);
         const childId = delegationResultId(output);
         if (
           childId &&

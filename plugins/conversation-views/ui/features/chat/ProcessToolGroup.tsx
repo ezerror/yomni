@@ -6,6 +6,7 @@ import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
 
 export const ProcessToolGroup = memo(function ProcessToolGroup({
+  sessionId,
   item,
   results,
   running,
@@ -13,6 +14,7 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
   definitions,
   revealTool,
 }: {
+  sessionId?: string | undefined;
   item: Extract<ProcessItem, { kind: "tools" }>;
   results: ReadonlyMap<string, ChatMessage>;
   running: boolean;
@@ -27,6 +29,7 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
   }, [revealTool]);
   return (
     <ToolTimeline
+      sessionId={sessionId}
       calls={item.calls}
       results={results}
       running={running}

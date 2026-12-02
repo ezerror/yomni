@@ -11,6 +11,7 @@ import type {
 import type { RunSnapshot } from "./models";
 import type { ModelProfile } from "./model-profiles";
 import type { ConversationRecordHistoryBase } from "./conversation-records";
+import type { ToolOutputPage } from "./tool-output";
 
 export const CONVERSATION_WORKFLOW_OWNER = "yomni.conversation-workflow";
 export const CONVERSATION_WORKFLOW_QUERY = {
@@ -207,6 +208,13 @@ export interface ConversationWorkflowOperations {
     projectId: string | undefined,
   ): Promise<readonly ConversationWorkflowSummary[]>;
   get(id: SessionId): Promise<ConversationWorkflowSnapshot | null>;
+  getSummary(id: SessionId): Promise<ConversationWorkflowSummary | null>;
+  getForDisplay(id: SessionId): Promise<ConversationWorkflowSnapshot | null>;
+  readToolOutput(
+    id: SessionId,
+    messageId: string,
+    offset: number,
+  ): Promise<ToolOutputPage | null>;
   workspaceSession(id: string, projectId: string | undefined): Promise<string>;
   scheduledWorkspace(
     id: string,
@@ -374,6 +382,9 @@ export const CONVERSATION_WORKFLOW_QUERY_METHODS = [
   "list",
   "listSideConversations",
   "get",
+  "getSummary",
+  "getForDisplay",
+  "readToolOutput",
   "workspaceSession",
   "scheduledWorkspace",
   "workspaceUsers",

@@ -58,26 +58,40 @@ const activateContributions: PluginModule["activate"] = async (host) => {
       revisions.set(id, record.revision);
     }
   };
+  const catalog = (scope?: ServiceCallScope) => records.call(
+    "list", {}, scope,
+  ) as Promise<readonly ConversationRecordSummary[]>;
+  const prune = (current: readonly ConversationRecordSummary[]) =>
+    index.prune(current.filter((item) => item.preferences.presentation?.searchable !== false).map((item) => item.id));
   const synchronize = async (scope?: ServiceCallScope) => {
-    const current = (await records.call(
-      "list",
-      {},
-      scope,
-    )) as readonly ConversationRecordSummary[];
-    await index.prune(current.filter((item) => item.preferences.presentation?.searchable !== false).map((item) => item.id));
+    const current = await catalog(scope);
+    await prune(current);
     const ids = new Set(current.map((item) => item.id));
     for (const id of revisions.keys()) if (!ids.has(id)) revisions.delete(id);
     for (const record of current)
-      if (revisions.get(record.id) !== record.revision)
+      if (record.preferences.presentation?.searchable !== false &&
+        revisions.get(record.id) !== record.revision)
         await refresh(record.id, scope);
   };
-  // Register before the first snapshot so commits during bootstrap cannot fall in a gap.
+  // Delete removed or unsearchable text promptly. Read message bodies only for search.
   const changes = records.subscribe("changed", { signal: host.signal });
   const watching = (async () => {
     try {
       for await (const raw of changes) {
-        const event = raw as { id: string };
-        await serialize(() => refresh(event.id, { signal: host.signal }));
+        const event = raw as { id: string; kind: string };
+        await serialize(async () => {
+          const scope = { signal: host.signal };
+          const record = event.kind === "deleted" ? null : await (
+            records.call("getSummary", { id: event.id }, scope) as Promise<ConversationRecordSummary | null>
+          ).catch(async (error: unknown) => {
+            if ((error as { code?: string } | null)?.code !== "METHOD") throw error;
+            return (await catalog(scope)).find(({ id }) => id === event.id) ?? null;
+          });
+          if (!record || record.preferences.presentation?.searchable === false) {
+            await index.remove(event.id);
+            revisions.delete(event.id);
+          }
+        });
       }
     } catch (error) {
       if (!host.signal.aborted)
@@ -88,7 +102,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
     await changes.return?.();
     await watching;
   });
-  await serialize(() => synchronize({ signal: host.signal }));
+  await serialize(async () => prune(await catalog({ signal: host.signal })));
   return {
     services: {
       "yomni.history-search.query": {

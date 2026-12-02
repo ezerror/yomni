@@ -13,7 +13,7 @@ export async function conversationWorkspace(
     ...(sessionId ? { sessionId } : {}),
   };
   const conversation = sessionId
-    ? await applicationServices().conversations.get(sessionId as SessionId)
+    ? await applicationServices().conversations.getForDisplay(sessionId as SessionId)
     : undefined;
   if (sessionId && (!conversation || conversation.projectId !== projectId))
     throw new Error("Reopen the conversation to read its current workspace.");

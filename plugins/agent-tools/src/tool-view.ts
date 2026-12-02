@@ -53,6 +53,7 @@ export async function toolView(
   context: ServiceCallContext,
   live: (projectId?: string) => AgentToolsPresentation,
   approvals: () => AgentToolsApprovalSnapshot,
+  resolveDeclaredProvider: (name: string, projectId?: string) => Promise<boolean>,
 ): Promise<AgentToolView> {
   if (
     !input ||
@@ -74,7 +75,8 @@ export async function toolView(
     throw new Error(
       "Enable conversation records before opening this tool presentation",
     );
-  const conversation = await workflow.get(input.sessionId as SessionId);
+  const sessionId = input.sessionId as SessionId;
+  const conversation = await workflow.getForDisplay(sessionId);
   if (!conversation || conversation.deletedAt)
     throw new Error("Conversation unavailable");
   if (context.projectId && context.projectId !== conversation.projectId)
@@ -106,10 +108,11 @@ export async function toolView(
     );
     const savedResult = (message: (typeof conversation.messages)[number]) =>
       message.role === "tool" && message.toolCallId === input.callId;
+    const saved = conversation.messages.find(savedResult);
     const checkpointResult = checkpoint?.results.find(savedResult);
     provider =
       presentation.provider ??
-      conversation.messages.find(savedResult)?.toolProvenance?.owner ??
+      saved?.toolProvenance?.owner ??
       checkpointResult?.toolProvenance?.owner;
     pendingApproval = !!pending;
     previewOnly =
@@ -126,11 +129,19 @@ export async function toolView(
       prepared ??
       presentation.preview;
     if (!call) throw toolViewNotFound("Tool call unavailable");
-    if (!presentation.active)
-      result =
-        conversation.messages.find(savedResult)?.content ??
-        checkpointResult?.content ??
-        presentation.completed?.content;
+    if (!presentation.active) {
+      // Only a tool provider can use the authoritative result in its contributed
+      // renderer. Providerless activity uses the conversation's paged output.
+      let retained = saved?.content;
+      if (saved?.toolOutputLength !== undefined &&
+        (provider || await resolveDeclaredProvider(call.name, conversation.projectId))) {
+        const current = await workflow.get(sessionId);
+        if (!current || current.deletedAt || current.projectId !== conversation.projectId)
+          throw toolViewNotFound("Conversation unavailable");
+        retained = current.messages.find(savedResult)?.content;
+      }
+      result = retained ?? checkpointResult?.content ?? presentation.completed?.content;
+    }
   }
   const failed = (() => {
     if (!result) return false;

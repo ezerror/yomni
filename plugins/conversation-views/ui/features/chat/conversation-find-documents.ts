@@ -3,7 +3,7 @@ import type { AgentFileChangeData } from "@yomni/ui";
 import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { groupTurns, projectConversationProcess } from "./processProjection";
 import { sentSkillParts } from "./sent-skill-content";
-import { nativeCommandDetails } from "./commandDisplay";
+import { isNativeCommandTool, nativeCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
 import { indexToolResults, parsedResult, projectField, toolResult } from "./toolPresentation";
 import { transcriptTextPattern } from "./conversation-find-text";
@@ -149,6 +149,8 @@ export function conversationSourceOutputCallId(
     const terminal = tools.some(
       (tool) => tool.id === name && tool.presentation?.kind === "terminal",
     );
+    if (result.toolOutputLength !== undefined && (terminal || isNativeCommandTool(call.name)))
+      return call.id;
     const output = terminalFindParts(call, result, terminal).find(
       ([part]) => part === "output",
     )?.[1];

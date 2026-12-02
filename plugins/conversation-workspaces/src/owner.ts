@@ -10,7 +10,7 @@ import type { ConversationWorkflowOperations } from "@yomni/contracts/conversati
 type ConversationService = Pick<
   ConversationWorkflowOperations,
   "get" | "workspaceUsersByPath" | "setWorkspaceBinding" | "create"
->;
+> & Partial<Pick<ConversationWorkflowOperations, "getSummary">>;
 import type { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { HostError } from "./workspace-error";
 
@@ -105,7 +105,8 @@ export class WorkspaceBindingService {
     create: () => Promise<ConversationWorkspaceBinding>,
   ): Promise<ConversationWorkspaceBinding> {
     return this.serialize(async () => {
-      const conversation = await this.conversations.get(sessionId as SessionId);
+      const id = sessionId as SessionId;
+      const conversation = await (this.conversations.getSummary?.(id) ?? this.conversations.get(id));
       if (
         !conversation ||
         conversation.deletedAt ||
@@ -156,8 +157,9 @@ export class WorkspaceBindingService {
     paths: readonly string[],
     sessionId?: string,
   ): Promise<WorkspaceBindingSnapshot> {
-    const session = sessionId
-      ? await this.conversations.get(sessionId as SessionId)
+    const id = sessionId as SessionId | undefined;
+    const session = id
+      ? await (this.conversations.getSummary?.(id) ?? this.conversations.get(id))
       : undefined;
     if (sessionId && (!session || session.projectId !== projectId))
       throw new HostError(

@@ -1,4 +1,5 @@
 import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
+import { sliceToolOutputPage, toolOutputPreview, type ToolOutputPage } from "@yomni/contracts";
 import type {
   ConversationRecordChange,
   ConversationRecordCommit,
@@ -25,6 +26,9 @@ export interface ConversationRecordsClient {
     input: ConversationRecordTarget,
     scope?: ServiceCallScope,
   ): Promise<ConversationRecordSnapshot | null>;
+  getSummary?(input: ConversationRecordTarget, scope?: ServiceCallScope): Promise<ConversationRecordSummary | null>;
+  getForDisplay?(input: ConversationRecordTarget, scope?: ServiceCallScope): Promise<ConversationRecordSnapshot | null>;
+  readToolOutput?(input: { id: string; messageId: string; offset: number }, scope?: ServiceCallScope): Promise<ToolOutputPage | null>;
   events(
     input: ConversationRecordEventsQuery,
     scope?: ServiceCallScope,
@@ -95,6 +99,13 @@ export function conversationRecordsClient(handles: {
   readonly query: ServiceHandle;
   readonly write: ServiceHandle;
 }): ConversationRecordsClient {
+  const get: ConversationRecordsClient["get"] = (input, scope) =>
+    handles.query.call("get", input, scope) as Promise<ConversationRecordSnapshot | null>;
+  const query = <T>(method: string, input: unknown, scope: ServiceCallScope | undefined, fallback: () => Promise<T>) =>
+    (handles.query.call(method, input, scope) as Promise<T>).catch((error: unknown) => {
+      if ((error as { code?: string } | null)?.code === "METHOD") return fallback();
+      throw error;
+    });
   return {
     list: async (input = {}, scope) =>
       (await handles.query.call(
@@ -102,12 +113,23 @@ export function conversationRecordsClient(handles: {
         input,
         scope,
       )) as readonly ConversationRecordSummary[],
-    get: async (input, scope) =>
-      (await handles.query.call(
-        "get",
-        input,
-        scope,
-      )) as ConversationRecordSnapshot | null,
+    get,
+    getSummary: (input, scope) => query("getSummary", input, scope, async () => {
+      const record = await get(input, scope);
+      if (!record) return null;
+      const { messages: _messages, draft: _draft, ...summary } = record;
+      return summary;
+    }),
+    getForDisplay: (input, scope) => query("getForDisplay", input, scope, async () => {
+      const record = await get(input, scope);
+      return record && { ...record, messages: record.messages.map((message) =>
+        message.role === "tool" ? { ...message, ...toolOutputPreview(message.content) } : message) };
+    }),
+    readToolOutput: (input, scope) => query("readToolOutput", input, scope, async () => {
+      const record = await get({ id: input.id }, scope);
+      const message = record?.messages.find(({ id, role }) => id === input.messageId && role === "tool");
+      return message ? sliceToolOutputPage(message.content, input.offset) : null;
+    }),
     events: async (input, scope) =>
       (await handles.query.call(
         "events",

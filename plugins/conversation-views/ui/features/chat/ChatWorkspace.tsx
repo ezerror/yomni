@@ -1254,7 +1254,7 @@ export function ChatWorkspace({
       const restored = await retractEarlySend({
         runId,
         requestCancellation: () => runApi.cancel(runId),
-        read: () => services.conversations.get(sessionId),
+        read: () => services.conversations.getForDisplay(sessionId),
         stage: () => drafts.stageEmptyComposerDraft?.(key, candidate.original),
         consume: (messageId) => services.conversations.retractCancelledInput(
           sessionId, domainProjectId(candidate.project), runId, messageId,
@@ -3065,6 +3065,7 @@ export function ChatWorkspace({
                 >
                   <MessageLinkContext.Provider value={linkForMessage}>
                   <ConversationMessages
+                    sessionId={conversation?.id}
                     disclosureScope={readingScope}
                     identity={conversationAgentIdentity(
                       conversation,
@@ -3157,6 +3158,7 @@ export function ChatWorkspace({
           {immersive && !!interactions.length && (
             <div className="stage-interactions">
               <ToolTimeline
+                sessionId={conversation?.id}
                 calls={interactions}
                 results={stream.toolResults}
                 running

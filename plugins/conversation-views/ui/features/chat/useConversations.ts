@@ -51,6 +51,7 @@ export function useConversations(
     scopedComposerForPlatform(projectId, sessionId, platform);
 
   const refreshQueue = useRef(coalescedRefresh());
+  const refreshActive = useRef(false);
   const reportError = (cause: unknown) => {
     console.warn("Conversation refresh or selection failed", cause);
     setError(t("conversation.refreshFailed"));
@@ -205,9 +206,9 @@ export function useConversations(
       localStorage.setItem(selectionKey, active.id);
     } catch {}
   }, [projectId, selectionKey, modeKey, active?.id, active?.messages.length]);
-  const refreshOnce = useCallback(async () => {
+  const refreshOnce = useCallback(async (readActive: boolean) => {
     const request = ++refreshVersion.current;
-    const id = activeRef.current?.id;
+    const id = readActive ? activeRef.current?.id : undefined;
     const version = selectionVersion.current;
     let [list, conversation] = await Promise.all([
       listProjectIds
@@ -245,13 +246,21 @@ export function useConversations(
       setActive(null);
     }
   }, [projectId, listProjectIds, modeKey, selectionKey]);
-  const refresh = useCallback(
-    () => refreshQueue.current(refreshOnce),
+  const scheduleRefresh = useCallback(
+    (readActive: boolean) => {
+      refreshActive.current ||= readActive;
+      return refreshQueue.current(() => {
+        const read = refreshActive.current;
+        refreshActive.current = false;
+        return refreshOnce(read);
+      });
+    },
     [refreshOnce],
   );
+  const refresh = useCallback(() => scheduleRefresh(true), [scheduleRefresh]);
   useEffect(() => {
-    void refresh().catch((cause: unknown) => reportError(cause));
-  }, [refresh]);
+    void scheduleRefresh(false).catch((cause: unknown) => reportError(cause));
+  }, [scheduleRefresh]);
 
   useEffect(() => {
     const changed = () => {
@@ -264,6 +273,7 @@ export function useConversations(
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let changedActiveId: SessionId | undefined;
     const stop = services.conversations.onChanged((change) => {
       if (
         change.projectId !== domainProjectId(projectId) &&
@@ -273,22 +283,27 @@ export function useConversations(
       )
         return;
       cache.current.delete(change.sessionId);
-      if (change.deleted && activeRef.current?.id === change.sessionId) {
-        activeRef.current = null;
-        setActive(null);
+      if (activeRef.current?.id === change.sessionId) {
+        if (change.deleted) {
+          activeRef.current = null;
+          setActive(null);
+        } else changedActiveId = change.sessionId;
       }
       // Runs can save many times per second; refresh the durable view in batches.
       if (!timer)
         timer = setTimeout(() => {
           timer = undefined;
-          void refresh().catch((cause: unknown) => reportError(cause));
+          const readActive = changedActiveId !== undefined &&
+            activeRef.current?.id === changedActiveId;
+          changedActiveId = undefined;
+          void scheduleRefresh(readActive).catch((cause: unknown) => reportError(cause));
         }, 100);
     });
     return () => {
       stop();
       clearTimeout(timer);
     };
-  }, [projectId, listProjectIds, modeKey, refresh]);
+  }, [projectId, listProjectIds, modeKey, scheduleRefresh]);
 
   function newDraft(targetProjectId = projectId, preserveInput = false): void {
     restoration.current = undefined;
@@ -346,6 +361,7 @@ export function useConversations(
     id: SessionId,
     signal?: AbortSignal,
     adoptDraft = false,
+    loaded?: Conversation,
   ): Promise<boolean> {
     if (signal?.aborted) return false;
     const retrying = failedSelectionId.current === id;
@@ -365,7 +381,10 @@ export function useConversations(
       setActive(cached);
     }
     try {
-      let conversation = await conversationApi.get(id);
+      let conversation =
+        loaded?.id === id
+          ? loaded
+          : await (signal ? conversationApi.get(id, signal) : conversationApi.get(id));
       if (
         signal?.aborted ||
         version !== selectionVersion.current ||
