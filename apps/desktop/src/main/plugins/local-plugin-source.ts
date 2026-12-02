@@ -13,6 +13,8 @@ import { developmentPackageDigest } from "./packages/development-package";
 export interface LocalPluginSourceOptions {
   readonly revision?: string | undefined;
   readonly development?: string | undefined;
+  /** The release lock maps this source to an immutable archive entry. */
+  readonly archive?: boolean | undefined;
   /** Installed catalogs may defer resource/integrity checks until code or assets are requested. */
   readonly discovery?: "metadata" | "verified";
 }
@@ -42,9 +44,10 @@ export async function localPluginSource(
     return files;
   };
   const metadataOnly = verification.discovery === "metadata";
+  const archive = verification.archive ?? false;
   if (!metadataOnly) await verify();
   const inspected = await profileStartup("plugin.declaration", () =>
-    inspectPluginPackage(root, { validateResources: !metadataOnly }),
+    inspectPluginPackage(root, { validateResources: !metadataOnly, archive }),
   );
   const { manifest } = inspected;
   const readFrontend: NonNullable<PluginSource["readFrontend"]> = async (
@@ -54,11 +57,11 @@ export async function localPluginSource(
     // A managed installation discovered as metadata has not yet been verified.
     // Recheck every demand so a prior asset read cannot hide subsequent tampering.
     await validate();
-    return frontendAssets(root, manifest)(name, path);
+    return frontendAssets(root, manifest, archive)(name, path);
   };
   const unchanged = async () => {
     if (
-      JSON.stringify(await inspectPluginPackage(root)) !==
+      JSON.stringify(await inspectPluginPackage(root, { archive })) !==
       JSON.stringify(inspected)
     )
       throw new Error("Plugin declaration changed; import the package again");

@@ -227,13 +227,12 @@ try {
   await page.screenshot({ path: join(evidence, "desktop.png") });
   await app.close();
   app = undefined;
-  const entry = verified.lock.plugins[0];
-  const file = join(
-    product,
-    "resources/plugins",
-    entry.directory,
-    "package.json",
-  );
+  const file = verified.lock.plugins
+    .map((entry) =>
+      join(product, "resources/plugins", entry.directory, "package.json"),
+    )
+    .find(existsSync);
+  expect(file).toBeDefined();
   const metadata = JSON.parse(await readFile(file, "utf8"));
   metadata.yomni.id = "invalid.changed";
   await writeFile(file, JSON.stringify(metadata));

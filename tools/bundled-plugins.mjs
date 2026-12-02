@@ -26,7 +26,7 @@ export function packageApi() {
     await require("esbuild").build({
       stdin: {
         contents:
-          'export * from "./src/main/plugins/bundled-plugin-packages"; export { inspectPluginPackage } from "./src/main/plugins/packages/inspect-package"; export { writeAtomicText } from "./src/main/infrastructure/atomic-file";',
+          'export * from "./src/main/plugins/bundled-plugin-packages"; export { inspectPluginPackage, inspectPluginPackageFiles } from "./src/main/plugins/packages/inspect-package"; export { parseBundledPluginLayout } from "./src/main/plugins/product-plugin-root"; export { writeAtomicText } from "./src/main/infrastructure/atomic-file";',
         resolveDir: app,
         loader: "ts",
       },

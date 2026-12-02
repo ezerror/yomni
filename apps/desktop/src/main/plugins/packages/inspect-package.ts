@@ -1,4 +1,4 @@
-import { open, realpath, stat } from "node:fs/promises";
+import { open, readFile, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import {
   parsePluginNpmPackage,
@@ -28,8 +28,14 @@ async function resource(root: string, path: string): Promise<string> {
   return target;
 }
 
-async function json(root: string, path: string): Promise<unknown> {
+async function json(
+  root: string,
+  path: string,
+  archive: boolean | undefined,
+): Promise<unknown> {
   const target = await resource(root, path);
+  // Electron reads an archive entry directly with readFile; open extracts it.
+  if (archive) return JSON.parse(await readFile(target, "utf8"));
   const handle = await open(target, "r");
   try {
     const metadata = await handle.stat();
@@ -44,18 +50,36 @@ async function json(root: string, path: string): Promise<unknown> {
 /** Inspect staged npm contents without resolving imports or executing plugin code. */
 export async function inspectPluginPackage(
   directory: string,
-  options: { validateResources?: boolean } = {},
+  options: { validateResources?: boolean; archive?: boolean } = {},
 ): Promise<ValidatedPluginPackage> {
   const root = await realpath(directory);
-  const packageInput = await json(root, "./package.json");
+  return inspectPluginPackageFiles(
+    (path) => json(root, path, options.archive),
+    (path) => resource(root, path),
+    options,
+  );
+}
+
+/** Use the same declaration and resource checks for a disk or archive package. */
+export async function inspectPluginPackageFiles(
+  readJson: (path: string) => Promise<unknown>,
+  requireFile: (path: string) => Promise<unknown>,
+  options: { validateResources?: boolean } = {},
+): Promise<ValidatedPluginPackage> {
+  const packageInput = await readJson("./package.json");
   const pkg = parsePluginNpmPackage(packageInput);
-  const declarationInput = await json(root, pkg.yomni.manifest);
+  const declarationInput = await readJson(pkg.yomni.manifest);
   const inspected = parsePluginPackage(packageInput, declarationInput);
   if (options.validateResources === false) return inspected;
-  if (pkg.yomni.runtime === "node") await resource(root, inspected.manifest.main);
+  if (pkg.yomni.runtime === "node")
+    await requireFile(parsePluginPackagePath(inspected.manifest.main));
   for (const frontend of Object.values(inspected.manifest.frontends ?? {}))
-    await resource(root, "./" + frontend.root + "/" + frontend.entry);
+    await requireFile(
+      parsePluginPackagePath("./" + frontend.root + "/" + frontend.entry),
+    );
   for (const renderer of Object.values(inspected.manifest.hostRenderers ?? {}))
-    await resource(root, "./" + renderer.root + "/" + renderer.entry);
+    await requireFile(
+      parsePluginPackagePath("./" + renderer.root + "/" + renderer.entry),
+    );
   return inspected;
 }

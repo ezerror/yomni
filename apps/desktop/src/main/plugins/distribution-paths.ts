@@ -21,13 +21,18 @@ export function distributionPaths(
     process.env.YOMNI_PLUGINS_DIR,
   defaultConfig = process.env.YOMNI_DEFAULT_CONFIG ??
     process.env.YOMNI_DEFAULT_CONFIG,
-  bundledDirectory?: string,
+  bundledDirectory?: string | null,
 ) {
+  // A locked product supplies exact package paths instead of a scan root.
+  const scanBundledDirectory =
+    bundledDirectory === null
+      ? undefined
+      : (bundledDirectory ??
+        (packaged ? join(resources, "plugins") : undefined));
   return {
     pluginDirectories: [
-      ...(packaged ? [bundledDirectory ?? join(resources, "plugins")] : []),
-      ...(!packaged && !pluginsDirectory && bundledDirectory
-        ? [bundledDirectory]
+      ...(scanBundledDirectory && (packaged || !pluginsDirectory)
+        ? [scanBundledDirectory]
         : []),
       ...(pluginsDirectory ? [resolve(pluginsDirectory)] : []),
     ],

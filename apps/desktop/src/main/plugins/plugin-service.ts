@@ -65,6 +65,7 @@ import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { HostError } from "../infrastructure/host-error";
 import { localPluginSource } from "./local-plugin-source";
 import { scanPluginDirectories } from "./plugin-directory";
+import type { ShippedPluginLocation } from "./product-plugin-root";
 import {
   PluginConfigStore,
   configurationScopeKey,
@@ -123,7 +124,12 @@ export interface PluginServiceOptions {
   ) => Promise<void>;
   readonly development?: boolean;
   readonly removableDirectories?: readonly string[];
-  /** Directory scan roots for plugins shipped with the application. */
+  /** Exact packaged sources from the selected product lock. */
+  readonly shippedPluginDirectories?: ReadonlyMap<
+    string,
+    ShippedPluginLocation
+  >;
+  /** Directory scan roots for development and explicitly selected sources. */
   readonly pluginDirectories?: readonly string[];
   /** Shipped default composition. The product always supplies one. */
   readonly defaultComposition?: string;
@@ -1511,6 +1517,9 @@ export class PluginService {
     const scanned = await profileStartup("plugins.discovery", () =>
       scanPluginDirectories(this.options.pluginDirectories ?? [], {
         discovery: "metadata",
+        ...(this.options.shippedPluginDirectories
+          ? { shipped: this.options.shippedPluginDirectories }
+          : {}),
       }),
     );
     for (const error of scanned.errors)

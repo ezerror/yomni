@@ -5,6 +5,7 @@ import {
   localPluginSource,
   type LocalPluginSourceOptions,
 } from "./local-plugin-source";
+import type { ShippedPluginLocation } from "./product-plugin-root";
 
 export interface PluginDirectoryScan {
   sources: PluginSource[];
@@ -19,11 +20,41 @@ export interface PluginDirectoryScan {
  */
 export async function scanPluginDirectories(
   roots: readonly string[],
-  options: Pick<LocalPluginSourceOptions, "discovery"> = {},
+  {
+    shipped,
+    ...options
+  }: Pick<LocalPluginSourceOptions, "discovery"> & {
+    shipped?: ReadonlyMap<string, ShippedPluginLocation>;
+  } = {},
 ): Promise<PluginDirectoryScan> {
   const sources: PluginSource[] = [];
   const errors: { id: string; message: string }[] = [];
   const seen = new Set<string>();
+  const discover = async (
+    directory: string,
+    errorId: string,
+    locked?: ShippedPluginLocation,
+  ) => {
+    try {
+      const source = await localPluginSource(directory, {
+        ...options,
+        ...(locked?.archive ? { archive: true } : {}),
+      });
+      if (
+        locked &&
+        (source.manifest.id !== errorId || source.resourcePath !== directory)
+      )
+        throw new Error("Bundled plugin no longer matches its locked source");
+      if (seen.has(source.manifest.id))
+        throw new Error("Duplicate plugin id: " + source.manifest.id);
+      seen.add(source.manifest.id);
+      sources.push(source);
+    } catch (cause) {
+      errors.push({ id: errorId, message: String(cause) });
+    }
+  };
+  for (const [id, location] of shipped ?? [])
+    await discover(location.directory, id, location);
   for (const root of roots) {
     let entries;
     try {
@@ -58,15 +89,7 @@ export async function scanPluginDirectories(
           errors.push({ id: entry.name, message: String(cause) });
         continue;
       }
-      try {
-        const source = await localPluginSource(directory, options);
-        if (seen.has(source.manifest.id))
-          throw new Error("Duplicate plugin id: " + source.manifest.id);
-        seen.add(source.manifest.id);
-        sources.push(source);
-      } catch (cause) {
-        errors.push({ id: entry.name, message: String(cause) });
-      }
+      await discover(directory, entry.name);
     }
   }
   return { sources, errors };

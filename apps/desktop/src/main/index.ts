@@ -100,7 +100,10 @@ import {
   distributionPaths,
   pluginDirectoryArgument,
 } from "./plugins/distribution-paths";
-import { productPluginRoot } from "./plugins/product-plugin-root";
+import {
+  productPluginRoot,
+  type ShippedPluginLocation,
+} from "./plugins/product-plugin-root";
 import { PluginMarket } from "./plugins/plugin-market";
 import product from "../../package.json";
 import { PluginRevisionStore } from "./plugins/plugin-revisions";
@@ -114,11 +117,22 @@ import { RevisionPreviewRunner } from "./plugins/revision-preview";
 
 import { inspectPluginPackage } from "./plugins/packages/inspect-package";
 
-async function trustedShippedPlugins(root: string, configFile: string) {
+async function trustedShippedPlugins(
+  root: string,
+  configFile: string,
+  locked?: ReadonlyMap<string, ShippedPluginLocation>,
+) {
   const config = parse(await readFile(configFile, "utf8"));
   const selected = new Set(
     Object.keys(config?.profiles?.default?.plugins ?? {}),
   );
+  if (locked)
+    return Object.fromEntries(
+      [...locked]
+        .filter(([id]) => selected.has(id))
+        .map(([id, location]) => [id, location.directory]),
+    );
+
   const paths: Record<string, string> = {};
   const entries = await readdir(root, { withFileTypes: true }).catch(
     (error) => {
@@ -323,12 +337,13 @@ app.whenReady().then(async () => {
     process.env.YOMNI_TRUSTED_CORE_PLUGINS_DIR;
   const configurationOverride = process.env.YOMNI_CONFIG;
   const developmentBridgeDirectory = process.env.YOMNI_DEV_BRIDGE_DIR;
-  const bundledRoot = await (app.isPackaged || !selectedPluginRoot
-    ? productPluginRoot(
-        shippedPlugins,
-        app.isPackaged ? app.getVersion() : product.version,
-      )
-    : selectedPluginRoot);
+  const lockedShippedPaths =
+    app.isPackaged || !selectedPluginRoot
+      ? await productPluginRoot(
+          shippedPlugins,
+          app.isPackaged ? app.getVersion() : product.version,
+        )
+      : undefined;
   const sandboxDocuments = new SandboxDocuments();
   startupMark("bundled-prepared");
   // Install the native Chromium transport; the ordinary network owner loads and applies its own preferences.
@@ -573,8 +588,8 @@ app.whenReady().then(async () => {
         }),
       ],
       importChatFile: (path) => attachments.importFile(path),
-      // Plugins are discovered from disk, never imported by the host. In a
-      // packaged build the same directories are shipped as resources.
+      // The packaged lock selects exact plugin locations. Explicit development
+      // and external roots still use ordinary directory discovery.
       ...distributionPaths(
         app.isPackaged,
         process.resourcesPath,
@@ -583,8 +598,11 @@ app.whenReady().then(async () => {
         process.env.YOMNI_DEFAULT_CONFIG ??
           process.env.YOMNI_DEFAULT_CONFIG ??
           bundledConfig,
-        bundledRoot,
+        app.isPackaged ? null : lockedShippedPaths ? shippedPlugins : undefined,
       ),
+      ...(app.isPackaged && lockedShippedPaths
+        ? { shippedPluginDirectories: lockedShippedPaths }
+        : {}),
       development: !app.isPackaged && !!process.env.YOMNI_DEV_BRIDGE_DIR,
       configurationWorkspace: async (projectId, sessionId) =>
         (
@@ -595,14 +613,15 @@ app.whenReady().then(async () => {
         ).path,
       trustedBundled: app.isPackaged
         ? await trustedShippedPlugins(
-            bundledRoot,
-            join(process.resourcesPath, "config/default.yml"),
+            shippedPlugins,
+            bundledConfig,
+            lockedShippedPaths,
           )
         : trustedCorePluginsDirectory || !selectedPluginRoot
           ? await trustedShippedPlugins(
               trustedCorePluginsDirectory
                 ? resolve(trustedCorePluginsDirectory)
-                : bundledRoot,
+                : shippedPlugins,
               process.env.YOMNI_DEFAULT_CONFIG ??
                 process.env.YOMNI_DEFAULT_CONFIG ??
                 resolve(__dirname, "../../config/default.yml"),

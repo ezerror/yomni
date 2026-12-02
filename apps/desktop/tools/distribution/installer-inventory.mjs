@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { readInstallerPayload } from "./installer-integrity.mjs";
 import { verifyBundledProduct } from "./bundled-product.mjs";
+import { physicalFiles } from "./physical-files.mjs";
+import { packageApi } from "../../../../tools/bundled-plugins.mjs";
 import {
   CONSOLE_NODE_DIRECTORY,
   CONSOLE_NODE_EXECUTABLE_LIMIT,
@@ -12,7 +13,11 @@ import {
 } from "./console-node.mjs";
 
 const exec = promisify(execFile);
+const { lstat, mkdir, mkdtemp, rm, writeFile } = physicalFiles;
 const consoleNodePath = `resources/${CONSOLE_NODE_DIRECTORY}/node.exe`;
+const pluginRoot = "resources/plugins";
+const pluginArchivePath = "resources/plugins.asar";
+const pluginInventoryLimit = 1024 * 1024 * 1024;
 
 function validateResourcePath(path) {
   if (
@@ -72,7 +77,8 @@ export async function inspectInstaller(bytes, expected) {
         throw new Error(`Installer member missing or duplicated: ${path}`);
       const rows = detailRows.get(matches[0]) ?? [];
       const fields = rows[0]?.trim().split(/\s+/);
-      const maximum = 128 * 1024 * 1024;
+      const maximum =
+        path === pluginArchivePath ? pluginInventoryLimit : 128 * 1024 * 1024;
       if (
         rows.length !== 1 ||
         !fields?.[0]?.startsWith(type) ||
@@ -85,7 +91,7 @@ export async function inspectInstaller(bytes, expected) {
       sizes.set(path, Number(fields[4]));
       return matches[0];
     };
-    const lockPath = "resources/plugins/lock.json";
+    const lockPath = `${pluginRoot}/lock.json`;
     const lock = JSON.parse(
       (await run(["-xOf", archive, member(lockPath)])).stdout.toString("utf8"),
     );
@@ -95,28 +101,72 @@ export async function inspectInstaller(bytes, expected) {
       lock.plugins.length > 128
     )
       throw new Error("Invalid installer plugin lock");
+    const directories = new Set();
+    for (const { directory } of lock.plugins) {
+      if (
+        typeof directory !== "string" ||
+        !/^[a-z0-9][a-z0-9-]*$/.test(directory) ||
+        directories.has(directory)
+      )
+        throw new Error("Invalid installer package path");
+      directories.add(directory);
+    }
+    const layoutPath = `${pluginRoot}/layout.json`;
+    const hasLayout = entries.has(layoutPath);
+    const adjacentArchiveFiles = `${pluginArchivePath}.unpacked`;
+    if (
+      listing.some((entry) => {
+        const path = entry.replace(/^\.\//, "").toLowerCase();
+        return (
+          path === adjacentArchiveFiles ||
+          path.startsWith(adjacentArchiveFiles + "/")
+        );
+      })
+    )
+      throw new Error("Unexpected unpacked installer plugin archive");
+    const archiveMembers = listing.filter((entry) => {
+      const path = entry.replace(/^\.\//, "").toLowerCase();
+      return (
+        path === pluginArchivePath || path.startsWith(pluginArchivePath + "/")
+      );
+    });
+    if (
+      hasLayout !== archiveMembers.length > 0 ||
+      archiveMembers.some(
+        (path) => path.replace(/^\.\//, "") !== pluginArchivePath,
+      )
+    )
+      throw new Error("Invalid installer plugin archive layout");
+    let archived = new Set();
+    if (hasLayout) {
+      const layout = JSON.parse(
+        (await run(["-xOf", archive, member(layoutPath)])).stdout.toString(
+          "utf8",
+        ),
+      );
+      const { parseBundledPluginLayout } = await packageApi();
+      archived = parseBundledPluginLayout(layout, [...directories]);
+      if (!archived.size) throw new Error("Invalid installer plugin layout");
+    }
     const metadata = [
       "resources/app/package.json",
       "resources/config/default.yml",
       "resources/host-runtime.json",
+      ...(hasLayout ? [pluginArchivePath] : []),
       ...CONSOLE_NODE_MEMBERS.map(
         (name) => `resources/${CONSOLE_NODE_DIRECTORY}/${name}`,
       ).filter((path) => entries.has(path)),
     ];
-    const paths = [...metadata, lockPath];
+    const paths = [...metadata, lockPath, ...(hasLayout ? [layoutPath] : [])];
     for (const entry of listing) {
       const path = entry.replace(/^\.\//, "");
       if (!path.startsWith("resources/skills/") || path.endsWith("/")) continue;
       validateResourcePath(path);
       paths.push(path);
     }
-    for (const item of lock.plugins) {
-      if (
-        typeof item.directory !== "string" ||
-        !/^[a-z0-9][a-z0-9-]*$/.test(item.directory)
-      )
-        throw new Error("Invalid installer package path");
-      const prefix = "resources/plugins/" + item.directory + "/";
+    for (const directory of directories) {
+      if (archived.has(directory)) continue;
+      const prefix = `${pluginRoot}/${directory}/`;
       const leaves = listing.filter((path) => {
         const normalized = path.replace(/^\.\//, "");
         return normalized.startsWith(prefix) && !normalized.endsWith("/");
@@ -136,11 +186,11 @@ export async function inspectInstaller(bytes, expected) {
     );
     if (
       archivedPackages.length !==
-        paths.filter((path) => path.startsWith("resources/plugins/")).length ||
+        paths.filter((path) => path.startsWith(pluginRoot + "/")).length ||
       paths.length > 100000
     )
       throw new Error("Unexpected installer plugin package inventory");
-    const trees = ["resources/plugins", "resources/skills"];
+    const trees = [pluginRoot, "resources/skills"];
     const selection = [...trees, ...metadata.map((path) => member(path))];
     const pendingFiles = new Set(paths);
     const seen = new Set();
@@ -169,7 +219,7 @@ export async function inspectInstaller(bytes, expected) {
       0,
     );
     const consoleNodeBytes = sizes.get(consoleNodePath) ?? 0;
-    if (inventoryBytes - consoleNodeBytes > 1024 * 1024 * 1024)
+    if (inventoryBytes - consoleNodeBytes > pluginInventoryLimit)
       throw new Error("Installer plugin inventory exceeds extraction budget");
     // The included subtrees contain only the verified files and genuine directories.
     // Passing one tar pattern per file is quadratic for the Windows libarchive matcher.
@@ -194,7 +244,9 @@ export async function inspectInstaller(bytes, expected) {
       const maximum =
         path === consoleNodePath
           ? CONSOLE_NODE_EXECUTABLE_LIMIT
-          : 64 * 1024 * 1024;
+          : path === pluginArchivePath
+            ? pluginInventoryLimit
+            : 64 * 1024 * 1024;
       if (!stat.isFile() || stat.isSymbolicLink() || stat.size > maximum)
         throw new Error(`Invalid installer file: ${path}`);
       for (

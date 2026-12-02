@@ -4,10 +4,16 @@ import { createRequire } from "node:module";
 import { materializePackage } from "./materialize-package.mjs";
 import { verifyPackagedConsoleNode } from "./console-node.mjs";
 import {
+  openBundledPluginArchive,
+  statIfPresent,
+} from "./bundled-plugin-archive.mjs";
+import {
   packageApi,
   bundledSkillCatalog,
   unpackBundledSnapshot,
 } from "../../../../tools/bundled-plugins.mjs";
+
+export { archiveBundledPlugins } from "./bundled-plugin-archive.mjs";
 
 const require = createRequire(import.meta.url);
 const { parse } = require("yaml");
@@ -96,7 +102,12 @@ export async function verifyBundledProduct(product, expected) {
     await readFile(join(resources, "config/default.yml"), "utf8"),
   );
   const packages = join(resources, "plugins");
-  const { readBundledPluginLock, inspectPluginPackage } = await packageApi();
+  const {
+    readBundledPluginLock,
+    inspectPluginPackage,
+    inspectPluginPackageFiles,
+    parseBundledPluginLayout,
+  } = await packageApi();
   const lock = await readBundledPluginLock(packages);
   const skills = await bundledSkillCatalog(join(resources, "skills"));
   for (const skill of skills)
@@ -109,10 +120,35 @@ export async function verifyBundledProduct(product, expected) {
   );
   assertBundledSubset(lock, selected);
   if (expected) assertBundledSubset(lock, expected);
+  const layoutFile = join(packages, "layout.json");
+  const layout = await statIfPresent(layoutFile);
+  if (layout && !layout.isFile())
+    throw new Error("Invalid bundled plugin layout");
+  const archived = layout
+    ? parseBundledPluginLayout(
+        JSON.parse(await readFile(layoutFile, "utf8")),
+        lock.plugins.map((item) => item.directory),
+      )
+    : new Set();
+  const archive = await openBundledPluginArchive(resources, archived);
+  const files = await readdir(packages);
+  const allowed = new Set([
+    "lock.json",
+    ...(layout ? ["layout.json"] : []),
+    ...lock.plugins
+      .filter((item) => !archived.has(item.directory))
+      .map((item) => item.directory),
+  ]);
+  if (files.some((file) => !allowed.has(file)))
+    throw new Error("Unexpected file in packaged plugin inventory");
   // Validate the delivered layout, without extracting archives or evaluating plugins.
-  for (const item of lock.plugins) {
-    const directory = join(packages, item.directory);
-    const inspected = await inspectPluginPackage(directory);
+  for (const { directory, ...item } of lock.plugins) {
+    const inspected = archived.has(directory)
+      ? await inspectPluginPackageFiles(
+          (path) => archive.readJson(directory, path),
+          (path) => archive.requireFile(directory, path),
+        )
+      : await inspectPluginPackage(join(packages, directory));
     const metadata = inspected.package;
     if (
       metadata.yomni?.id !== item.id ||
@@ -121,13 +157,6 @@ export async function verifyBundledProduct(product, expected) {
     )
       throw new Error(`Packaged plugin identity mismatch: ${item.id}`);
   }
-  const files = await readdir(packages);
-  const allowed = new Set([
-    "lock.json",
-    ...lock.plugins.map((item) => item.directory),
-  ]);
-  if (files.some((file) => !allowed.has(file)))
-    throw new Error("Unexpected file in packaged plugin inventory");
   const runtime = JSON.parse(
     await readFile(join(resources, "host-runtime.json"), "utf8"),
   );

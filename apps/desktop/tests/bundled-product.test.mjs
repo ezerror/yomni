@@ -1,7 +1,14 @@
 import { it, expect } from "vitest";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile, readFile, readdir } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  rmdir,
+  writeFile,
+  readFile,
+  readdir,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -10,11 +17,13 @@ import {
   installerFixture,
 } from "./fixtures/bundled-product.mjs";
 import {
+  archiveBundledPlugins,
   selectBundledPlugins,
   stageBundledPlugins,
   verifyBundledProduct,
 } from "../tools/distribution/bundled-product.mjs";
 import { inspectInstaller } from "../tools/distribution/installer-inventory.mjs";
+import { physicalFiles } from "../tools/distribution/physical-files.mjs";
 import { productBrand } from "../../../tools/product-brand.mjs";
 
 async function withFixture(run) {
@@ -22,7 +31,7 @@ async function withFixture(run) {
   try {
     await run(await productFixture(root));
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await physicalFiles.rm(root, { recursive: true, force: true });
   }
 }
 
@@ -71,6 +80,45 @@ it("rejects changed provenance, invalid composition and unexpected package files
     );
     await expect(verifyBundledProduct(f.product)).rejects.toThrow(
       "Unexpected file",
+    );
+  }));
+
+it("verifies bundled plugins in ASAR and rejects a second loose copy", () =>
+  withFixture(async (f) => {
+    const resources = join(f.product, "resources");
+    const packages = join(resources, "plugins");
+    const archivedDirectory = f.entry.directory;
+    expect(await archiveBundledPlugins(resources, f.lock)).toBe(
+      join(resources, "plugins.asar"),
+    );
+    expect((await readdir(packages)).sort()).toEqual([
+      "layout.json",
+      "lock.json",
+    ]);
+    expect((await verifyBundledProduct(f.product, f.lock)).lock).toEqual(
+      f.lock,
+    );
+    await mkdir(join(packages, archivedDirectory));
+    await expect(verifyBundledProduct(f.product, f.lock)).rejects.toThrow(
+      "Unexpected file",
+    );
+    await rmdir(join(packages, archivedDirectory));
+    await physicalFiles.unlink(join(resources, "plugins.asar"));
+    await expect(verifyBundledProduct(f.product, f.lock)).rejects.toThrow(
+      "Missing bundled plugin archive",
+    );
+  }));
+
+it("keeps an otherwise archivable package loose when it ships an executable", () =>
+  withFixture(async (f) => {
+    const resources = join(f.product, "resources");
+    await writeFile(
+      join(resources, "plugins", f.entry.directory, "program.exe"),
+      "fixture executable",
+    );
+    expect(await archiveBundledPlugins(resources, f.lock)).toBeUndefined();
+    expect((await verifyBundledProduct(f.product, f.lock)).lock).toEqual(
+      f.lock,
     );
   }));
 

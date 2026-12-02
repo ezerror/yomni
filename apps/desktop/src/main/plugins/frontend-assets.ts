@@ -1,4 +1,4 @@
-import { open, realpath } from "node:fs/promises";
+import { open, readFile, realpath, stat } from "node:fs/promises";
 import { extname, isAbsolute, join, relative } from "node:path";
 import type { PluginManifest } from "@yomni/contracts";
 const types: Record<string, string> = {
@@ -21,7 +21,11 @@ function inside(root: string, target: string): void {
   if (path.startsWith("..") || isAbsolute(path))
     throw new Error("Frontend asset escapes its root");
 }
-export function frontendAssets(root: string, manifest: PluginManifest) {
+export function frontendAssets(
+  root: string,
+  manifest: PluginManifest,
+  archive = false,
+) {
   return async (
     name: string,
     path: string,
@@ -50,6 +54,15 @@ export function frontendAssets(root: string, manifest: PluginManifest) {
     inside(directory, target);
     const mime = types[extname(target).toLowerCase()];
     if (!mime) throw new Error("Unsupported frontend asset type");
+    if (archive) {
+      const metadata = await stat(target);
+      if (!metadata.isFile())
+        throw new Error("Frontend asset must be a regular file");
+      const body = await readFile(target);
+      if (body.length !== metadata.size)
+        throw new Error("Frontend asset changed while reading");
+      return { body, mime };
+    }
     const handle = await open(target, "r");
     try {
       const stat = await handle.stat();

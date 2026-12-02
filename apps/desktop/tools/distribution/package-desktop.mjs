@@ -26,6 +26,7 @@ import { productBrand } from "../../../../tools/product-brand.mjs";
 import { HOST_CAPABILITIES } from "../../../../packages/contracts/dist/index.js";
 import { bundledSkillCatalog } from "../../../../tools/bundled-plugins.mjs";
 import {
+  archiveBundledPlugins,
   stageBundledPlugins,
   verifyBundledProduct,
 } from "./bundled-product.mjs";
@@ -110,6 +111,7 @@ const selected = await stageBundledPlugins(
   pkg.version,
   join(root, "artifacts/bundled-plugins"),
 );
+const pluginArchive = await archiveBundledPlugins(resources, selected);
 const bundledIds = new Set([
   ...(await bundledSkillCatalog(join(resources, "skills"))).map(
     (skill) => skill.id,
@@ -280,6 +282,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
       join(root, "assets/yomni.ico"),
       ...(hasNotices ? [join(resources, "third-party")] : []),
       join(resources, "plugins"),
+      ...(pluginArchive ? [pluginArchive] : []),
       join(resources, "skills"),
       join(resources, "config"),
       join(resources, "market-source.json"),

@@ -17,9 +17,9 @@ await access(join(product, "resources/yomni.ico"));
 const output = await createPackageOutput(resolve("release"), "installer");
 const actual = await verifyBundledProduct(product);
 const builder = fileURLToPath(import.meta.resolve("electron-builder/cli.js"));
-const { getPath7za } = createRequire(builder)(
-  "app-builder-lib/out/toolsets/7zip.js",
-);
+const { getPath7za } = createRequire(
+  import.meta.resolve("electron-builder/package.json"),
+)("app-builder-lib/out/toolsets/7zip.js");
 const sevenZip = await getPath7za();
 const sevenZipLicenses = dirname(dirname(sevenZip));
 const installerInclude = join(output, "installer.nsh");
