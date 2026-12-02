@@ -14,11 +14,8 @@
   min-height: 32px;
   max-height: 32%;
 }
-.yomni-sidebar-navigation[data-navigation-zone="bottom"]:empty:not(
-    [data-dragging]
-  ) {
-  min-height: 12px;
-  padding-top: 0;
+.yomni-sidebar-navigation[data-navigation-zone="bottom"]:empty:not([data-dragging]) {
+  display: none;
 }
 .yomni-sidebar-navigation[data-dragging] {
   min-height: 32px;

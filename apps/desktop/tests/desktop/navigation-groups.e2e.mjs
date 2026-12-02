@@ -114,6 +114,8 @@ try {
   await expect(
     zone("top").locator("[data-workbench-id]").first(),
   ).toBeVisible();
+  await expect(zone("bottom")).toHaveCSS("display", "none");
+  await capture("bottom-empty-light");
   const initialIds = await zone("top")
     .locator("[data-workbench-id]")
     .evaluateAll((nodes) => nodes.map((node) => node.dataset.workbenchId));
@@ -149,11 +151,27 @@ try {
     ),
   );
   await capture("group-light");
-  // Native cross-region drag of the entire group, then of an ordinary entry.
-  await drop(heading(), zone("bottom"), 0.8);
+  // Start the native drag before looking up the hidden drop target.
+  await heading().hover();
+  const source = await heading().boundingBox();
+  assert(source);
+  const x = source.x + source.width / 2;
+  const y = source.y + source.height / 2;
+  await page.mouse.down();
+  await page.mouse.move(x, y + 12, { steps: 4 });
+  await expect(zone("bottom")).toHaveAttribute("data-dragging", "true");
+  await expect(zone("bottom")).toBeVisible();
+  const target = await zone("bottom").boundingBox();
+  assert(target);
+  const dropX = target.x + Math.min(55, target.width / 2);
+  const dropY = target.y + target.height / 2;
+  await page.mouse.move(dropX, dropY, { steps: 8 });
+  await page.mouse.move(dropX, dropY + 1);
+  await page.mouse.up();
   await expect(zone("bottom").locator("[data-navigation-group]")).toHaveCount(
     1,
   );
+  await expect(zone("bottom")).toHaveCSS("border-top-width", "1px");
   await drop(entry("plugins"), zone("bottom"), 0.98);
   await expect(
     zone("bottom").locator('[data-workbench-id="plugins"]'),
@@ -272,6 +290,12 @@ try {
     .evaluateAll((nodes) => nodes.map((node) => node.dataset.workbenchId));
   assert.equal(topOrder.indexOf(first) + 1, topOrder.indexOf("connectors"));
   await capture("ungrouped-english");
+  await menu(entry(second), "Move to top navigation");
+  await expect(zone("bottom")).toBeVisible();
+  await menu(entry("plugins"), "Move to top navigation");
+  await expect(zone("bottom")).toHaveCSS("display", "none");
+  await resizeNativeWorkbench(app, page, 800, 620);
+  await capture("bottom-empty-narrow-dark");
   const actualIds = await page
     .locator(".app-sidebar [data-workbench-id]")
     .evaluateAll((nodes) =>
@@ -280,6 +304,7 @@ try {
   assert.deepEqual(actualIds, initialIds.sort());
   result.checks.push(
     "English navigation and group menu; ungroup preserves both entries; native upward move and all original navigation entries preserved",
+    "empty bottom navigation occupies no space, appears during a native drag, and hides again after the last entry is moved up",
   );
   assert.deepEqual(result.pageErrors, []);
   result.passed = true;
