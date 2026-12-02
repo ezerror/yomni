@@ -54,6 +54,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   compaction,
   definitions: suppliedDefinitions,
   stopped: stoppedByHost = false,
+  failed: failedByHost = false,
   runMetrics,
   goal,
 }: {
@@ -74,6 +75,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   readingMessageId?: string | undefined;
   activityFindMatch?: ConversationFindMatch | undefined;
   stopped?: boolean;
+  failed?: boolean;
   runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   messages: readonly ChatMessage[];
   live?: ChatMessage | undefined;
@@ -176,6 +178,7 @@ export const ConversationMessages = memo(function ConversationMessages({
               definitions={definitions}
               runMetrics={index === turns.length - 1 ? runMetrics : undefined}
               stopped={index === turns.length - 1 && stoppedByHost}
+              failed={index === turns.length - 1 && failedByHost}
               steps={turn.steps}
               source={
                 sourceMessageId
@@ -336,6 +339,7 @@ const ProcessTurn = memo(function ProcessTurn({
   compaction,
   definitions,
   stopped: stoppedByHost = false,
+  failed: failedByHost = false,
   runMetrics,
 }: {
   sessionId?: string | undefined;
@@ -351,6 +355,7 @@ const ProcessTurn = memo(function ProcessTurn({
       ) => unknown | Promise<unknown>)
     | undefined;
   stopped?: boolean;
+  failed?: boolean;
   runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   steps: readonly ChatMessage[];
   source?: ChatMessage | undefined;
@@ -442,14 +447,9 @@ const ProcessTurn = memo(function ProcessTurn({
     running,
     zh,
   });
-  const stoppedLabel = zh ? "已停止" : "Stopped";
-  const activityLabel = stopped
-    ? [stoppedLabel, elapsed].filter(Boolean).join(" · ")
-    : elapsed ?? (zh ? "运行过程" : "Work activity");
-  const activityItems = (
-    segment: readonly ProcessItem[],
-    inspection?: { toolCallId: string },
-  ) =>
+  const failed = !running && (failedByHost || last?.outcome === "failed");
+  const activityLabel = i18n.t(failed ? "tools.activity.failed" : stopped ? "tools.activity.stopped" : "tools.activity.title", { ns: "core" });
+  const activityItems = (segment: readonly ProcessItem[]) =>
     segment.map((item, index) => {
       const matchingMessage =
         item.kind === "message" &&
@@ -457,7 +457,7 @@ const ProcessTurn = memo(function ProcessTurn({
         findMatch.part === (item.message.thinking ? "reasoning" : "progress")
           ? findMatch
           : undefined;
-      const toolTarget = inspection ?? findMatch;
+      const toolTarget = findMatch;
       const matchingTool =
         item.kind === "tools" && toolTarget?.toolCallId &&
         item.calls.some((call) => call.id === toolTarget.toolCallId)
@@ -492,7 +492,7 @@ const ProcessTurn = memo(function ProcessTurn({
               <MessageView
                 sessionId={sessionId}
                 message={item.message}
-                reasoningOpen={detail || item.message.activityOrder !== undefined}
+                reasoningOpen={detail}
                 reasoningMatch={matchingMessage?.part === "reasoning" ? matchingMessage : undefined}
                 summaryMetrics={
                   item === firstSummary && !running ? metrics : undefined
@@ -551,15 +551,17 @@ const ProcessTurn = memo(function ProcessTurn({
       {(items.length > 0 ||
         running ||
         stopped ||
+        failed ||
         steps.some((message) => message.delegationReport)) && (
         <ToolExecutionFilePaths paths={filePaths}>
           <ProcessActivity
             turnId={turnId}
             findMatch={findMatch}
             label={activityLabel}
-            status={running ? "running" : stopped ? "denied" : "complete"}
+            elapsed={elapsed}
+            status={running ? "running" : failed ? "failed" : stopped ? "denied" : "complete"}
             collapseOnComplete={!detail}
-            defaultOpen={detail || running || (stopped && !final?.content)}
+            defaultOpen={detail || running || ((stopped || failed) && !final?.content)}
             items={items}
             renderItems={activityItems}
             results={results}

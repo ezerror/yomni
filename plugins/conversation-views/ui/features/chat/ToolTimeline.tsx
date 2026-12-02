@@ -3,6 +3,7 @@ import { VirtualTurn } from "./VirtualTurn";
 import { ChevronRight } from "@yomni/ui/icons";
 import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
 import { AgentToolFailureCount } from "@yomni/ui/agent-activity";
+import { Button } from "@yomni/ui/primitives";
 import { ToolExecutionSource } from "@yomni/ui/tool-execution";
 import { useTranslation } from "react-i18next";
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -38,6 +39,7 @@ export function ToolTimeline({
   initiallyExpanded = false,
   renderResult,
   autoFollow = true,
+  recentCallLimit,
   groupOpen = true,
   onGroupOpenChange,
   standalone = false,
@@ -51,6 +53,7 @@ export function ToolTimeline({
   initiallyExpanded?: boolean;
   renderResult?: (call: ToolCall, fallback: React.ReactNode) => React.ReactNode;
   autoFollow?: boolean;
+  recentCallLimit?: number;
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
   standalone?: boolean;
@@ -60,25 +63,17 @@ export function ToolTimeline({
   const choices = useContext(ConversationDisclosureContext);
   const pendingApprovalCalls = usePendingToolCalls();
   const { tools, toolsReady, sessionId: slotSessionId } = usePluginUi();
-  const awaitingInteraction = (call: ToolCall) =>
-    running &&
-    !results?.has(call.id) &&
-    (definitions ?? tools).some(
-      (tool) =>
-        tool.id === call.name.replace(/-/g, "_") &&
-        tool.executionKind === "interaction",
-    );
-  const waitingForInput = calls.some(awaitingInteraction);
   const [localGroupOpen, setLocalGroupOpen] = useState(groupOpen);
-  const visibleGroup =
-    waitingForInput || (onGroupOpenChange ? groupOpen : localGroupOpen);
+  const [showEarlier, setShowEarlier] = useState(false);
+  const [dismissedReveal, setDismissedReveal] = useState<typeof revealTool>();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(
     () => new Set(initiallyExpanded ? calls.map((c) => c.id) : []),
   );
   const manual = useRef(new Map<string, boolean>());
-  const toggle = (id: string, value: boolean, remember = true) => {
+  const toggle = (id: string, value: boolean) => {
     manual.current.set(id, value);
-    if (remember) choices?.set("tool", id, value);
+    choices?.set("tool", id, value);
+    if (revealTool?.toolCallId === id) setDismissedReveal(revealTool);
     setExpanded((current) => {
       const next = new Set(current);
       if (value) next.add(id);
@@ -86,9 +81,6 @@ export function ToolTimeline({
       return next;
     });
   };
-  useEffect(() => {
-    if (revealTool?.toolCallId) toggle(revealTool.toolCallId, true, false);
-  }, [revealTool]);
   const pendingId = running ? calls.at(-1)?.id : undefined;
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -103,17 +95,61 @@ export function ToolTimeline({
   }, [pendingId, running, autoFollow, calls]);
   if (!calls.length) return null;
   const zh = i18n.language.startsWith("zh");
-  const entries = calls.map((call) => ({
-    call,
-    definition: (definitions ?? tools).find(
+  const entries = calls.map((call) => {
+    const definition = (definitions ?? tools).find(
       (tool) => tool.id === call.name.replace(/-/g, "_"),
-    ),
-    cli: cliToolPresentation(call.name, zh),
-  }));
+    );
+    const message = results?.get(call.id);
+    const state = processToolState(call, message, running);
+    const awaitingInput = state === "running" && definition?.executionKind === "interaction";
+    const awaitingApproval = state === "running" && !!pendingApprovalCalls?.has(call.id);
+    const nativeCommand = isNativeCommandTool(call.name);
+    const contributedTerminal = definition?.presentation?.kind === "terminal" && !nativeCommand;
+    const target = revealTool?.toolCallId === call.id;
+    const chosenOpen = manual.current.get(call.id) ?? choices?.get("tool", call.id);
+    const followTerminal = autoFollow && (contributedTerminal || nativeCommand) &&
+      state === "running" && !awaitingApproval;
+    const open = (target && dismissedReveal !== revealTool) ||
+      (chosenOpen ?? (expanded.has(call.id) || followTerminal));
+    return {
+      call, message, definition, cli: cliToolPresentation(call.name, zh), state, open,
+      awaitingInput, awaitingApproval, nativeCommand, contributedTerminal,
+      pinned: awaitingInput || awaitingApproval || target || chosenOpen === true,
+    } as const;
+  });
+  const visibleGroup = entries.some((entry) => entry.awaitingInput || entry.awaitingApproval) ||
+    (onGroupOpenChange ? groupOpen : localGroupOpen);
+  let recentIds: Set<string> | undefined;
+  if (running && recentCallLimit && entries.length > recentCallLimit) {
+    const ordinary = entries.filter((entry) => !entry.pinned);
+    const current = ordinary.findLast((entry) => entry.state === "running");
+    const recent = ordinary.slice(-recentCallLimit);
+    if (current && !recent.includes(current)) recent[0] = current;
+    recentIds = new Set(recent.map((entry) => entry.call.id));
+  }
+  const earlierCount = recentIds
+    ? entries.filter((entry) => !entry.pinned && !recentIds.has(entry.call.id)).length
+    : 0;
   const content = (
     <>
-      {entries.map(({ call, definition, cli }, index) => {
-        const message = results?.get(call.id);
+      {earlierCount > 0 && (
+        <Button
+          size="small"
+          variant="quiet"
+          className="tool-timeline-earlier"
+          data-activity-review
+          aria-expanded={showEarlier}
+          onClick={() => setShowEarlier(!showEarlier)}
+        >
+          {showEarlier ? t("tools.group.showRecent") : t("tools.group.showEarlier", { count: earlierCount })}
+        </Button>
+      )}
+      {entries.map((entry, index) => {
+        const { call, definition, cli, state, message, open, pinned, awaitingInput,
+          awaitingApproval, nativeCommand, contributedTerminal } = entry;
+        const hidden = !showEarlier && !pinned && !!recentIds && !recentIds.has(call.id);
+        // Live plugin terminals publish searchable output while their summaries are hidden.
+        if (hidden && !(contributedTerminal && state === "running")) return null;
         const origin = toolExecutionOrigin(call, !!definition, message);
         const source =
           origin === "codex"
@@ -123,16 +159,6 @@ export function ToolTimeline({
               : origin === "yomni"
                 ? t("tools.source.yomniPlugin")
                 : undefined;
-        const awaitingInput = awaitingInteraction(call);
-        const state = processToolState(call, message, running);
-        const awaitingApproval = state === "running" && (pendingApprovalCalls?.has(call.id) ?? false);
-        const nativeCommand = isNativeCommandTool(call.name);
-        const contributedTerminal = definition?.presentation?.kind === "terminal" && !nativeCommand;
-        const terminal = contributedTerminal || nativeCommand;
-        const open =
-          manual.current.get(call.id) ??
-          choices?.get("tool", call.id) ??
-          (expanded.has(call.id) || (terminal && state === "running" && !awaitingApproval));
         const fallback = (
           <ToolCard
             key={call.id}
@@ -169,9 +195,10 @@ export function ToolTimeline({
           return (
             <VirtualTurn
               key={call.id}
+              toolCallId={call.id}
               estimate={44}
               initialVisible={index >= calls.length - 4}
-              pinned={!message || expanded.has(call.id)}
+              pinned={!message || open || pinned}
             >
               <ToolExecutionSource label={source}>
                 <DelegationToolCard
@@ -209,13 +236,13 @@ export function ToolTimeline({
             fallback={fallback}
           />
         );
-        return (
+        const row = (
           <VirtualTurn
             key={call.id}
             toolCallId={call.id}
             estimate={44}
             initialVisible={index >= calls.length - 4}
-            pinned={!message || expanded.has(call.id)}
+            pinned={!message || open || pinned}
           >
             {contributedTerminal ? (
               <TerminalToolSource callId={call.id} label={source}>{card}</TerminalToolSource>
@@ -224,6 +251,9 @@ export function ToolTimeline({
             )}
           </VirtualTurn>
         );
+        return contributedTerminal && recentCallLimit
+          ? <div key={call.id} hidden={hidden}>{row}</div>
+          : row;
       })}
     </>
   );

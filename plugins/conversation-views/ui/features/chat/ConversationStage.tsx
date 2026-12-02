@@ -135,6 +135,7 @@ export function ConversationStage({
             liveActivity={stream.activityMessages}
             liveResults={stream.toolResults}
             stopped={stream.outcome === "cancelled"}
+            failed={stream.outcome === "failed"}
             compaction={stream.compaction}
           />
         </div>

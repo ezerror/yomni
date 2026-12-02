@@ -1,4 +1,7 @@
 import { MessageMarkdown } from "./MessageMarkdown";
+import { unified } from "unified";
+import remarkParse from "remark-parse";
+import type { Nodes } from "mdast";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { ChatAttachments, ChatMessageSurface } from "@yomni/ui/chat";
 import { AgentReasoning } from "@yomni/ui/agent-activity";
@@ -35,6 +38,24 @@ import { sentSkillParts } from "./sent-skill-content";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { MessageLinkContext } from "./message-link-context";
 import { conversationApi } from "../../app/conversation-api";
+
+const previewMarkdown = unified().use(remarkParse);
+
+function previewText(node: Nodes): string {
+  if (node.type === "html" || node.type === "definition") return "";
+  if ("children" in node) return node.children.map(previewText).join("");
+  if ("value" in node) return node.value;
+  if ("alt" in node) return node.alt ?? "";
+  return "";
+}
+
+function liveReasoningPreview(thinking: string): string {
+  const text = thinking.trimEnd();
+  const start = text.lastIndexOf("\n") + 1;
+  // Parse only the current line. The full Markdown stays unmounted until opened.
+  const line = text.slice(start, start + 320);
+  return previewText(previewMarkdown.parse(line)).trim();
+}
 
 function UnpairedToolMessage({
   message,
@@ -195,9 +216,10 @@ export const MessageView = memo(function MessageView({
       />
       {message.thinking && (
         <AgentReasoning
-          defaultOpen={reasoningOpen}
+          defaultOpen={reasoningOpen ?? false}
           open={reasoningExpanded}
           onOpenChange={setReasoningExpanded}
+          preview={thinkingActive ? liveReasoningPreview(message.thinking) : undefined}
           title={
             thinkingActive
               ? t("conversation.thinking")

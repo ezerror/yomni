@@ -28,6 +28,8 @@ export interface AgentActivityItem {
 export interface AgentActivityProps {
   label: string;
   status: AgentActivityStatus;
+  summary?: string | undefined;
+  expandedActions?: ReactNode;
   failedToolCount?: number;
   onInspectFailedTools?: (anchor: HTMLButtonElement) => void;
   children?: ReactNode;
@@ -42,7 +44,7 @@ export interface AgentActivityProps {
   maxHeight?: number;
   className?: string;
 }
-export function AgentActivity({ label, status, failedToolCount = 0, onInspectFailedTools, children, items, variant, defaultOpen, open: controlledOpen, onOpenChange, onUserOpenChange, collapseOnComplete, maxHeight = 280, className }: AgentActivityProps) {
+export function AgentActivity({ label, status, summary, expandedActions, failedToolCount = 0, onInspectFailedTools, children, items, variant, defaultOpen, open: controlledOpen, onOpenChange, onUserOpenChange, collapseOnComplete, maxHeight = 280, className }: AgentActivityProps) {
   const style = useExecutionStyle(variant);
   const { appearance, locale } = useUi();
   const bounded = appearance.executionOverflow === "scroll";
@@ -98,7 +100,7 @@ export function AgentActivity({ label, status, failedToolCount = 0, onInspectFai
     if (live && manual !== true && isLiveTerminalReading(event)) keepOpenForReview();
   }
   return <ExecutionStyleContext.Provider value={style}><ActivityInteractionContext.Provider value={registerInteraction}><section className={cx("yomni-agent-activity", className)} data-variant={style} data-status={status} onClickCapture={event => {
-    const target = (event.target as Element).closest(".yomni-agent-reasoning > button, .process-group-toggle, .yomni-tool-execution-summary, summary");
+    const target = (event.target as Element).closest("[data-activity-review], .yomni-agent-reasoning > button, .process-group-toggle, .yomni-tool-execution-summary, summary");
     if (target) keepOpenForReview();
   }} onWheelCapture={retainReading} onKeyDownCapture={retainReading}>
     <div className="yomni-agent-activity-heading" data-inspect={inspect ? "" : undefined}>
@@ -109,9 +111,11 @@ export function AgentActivity({ label, status, failedToolCount = 0, onInspectFai
       }} aria-disabled={waiting}>
         {live ? <LoaderCircle className="yomni-agent-spin" size={15} /> : status === "complete" ? <Check size={15} /> : status === "waiting" ? <Clock3 size={15} /> : <AlertCircle size={15} />}
         <span>{label}</span>
+        {summary && <small className="yomni-agent-activity-summary">{summary}</small>}
         {!expanded && !inspect && <AgentToolFailureCount count={failedToolCount} />}
         <ChevronDown size={14} className={expanded ? "" : "yomni-agent-collapsed"} />
       </button>
+      {expanded && expandedActions}
       {inspect && (
         <Tooltip content={inspectLabel}>
           <Button variant="ghost" size="small" className="yomni-agent-inspect-failures" aria-label={`${inspectLabel} (${toolFailureLabel(failedToolCount, locale)})`} onClick={(event) => {
@@ -152,11 +156,12 @@ export function AgentActivityRow({ item }: { item: AgentActivityItem }) {
   </motion.div>;
 }
 export function AgentReasoning({
-  title, content, duration, tokens, running = false, variant, defaultOpen,
+  title, content, preview, duration, tokens, running = false, variant, defaultOpen,
   open: controlledOpen, onOpenChange,
 }: {
   title: string;
   content: ReactNode;
+  preview?: string | undefined;
   duration?: string;
   tokens?: string;
   running?: boolean;
@@ -167,13 +172,28 @@ export function AgentReasoning({
 }) {
   const [manual, setManual] = useState<boolean | null>(null);
   const style = useExecutionStyle(variant);
-  const open = controlledOpen ?? manual ?? defaultOpen ?? running;
+  const open = controlledOpen ?? manual ?? defaultOpen ?? (running && !preview);
   const id = useId();
   const toggle = () => {
     if (controlledOpen === undefined) setManual(!open);
     onOpenChange?.(!open);
   };
-  return <section className="yomni-agent-reasoning" data-variant={style}><button type="button" aria-expanded={open} aria-controls={id} onClick={toggle}><Brain size={16} /><span>{title}</span>{(duration || tokens) && <small>{duration && <><Clock3 size={12} />{duration}</>}{duration && tokens && " · "}{tokens}</small>}<ChevronDown size={14} className={open ? "" : "yomni-agent-collapsed"} /></button><AgentDisclosure open={open} id={id} unmountOnClose><div className="yomni-agent-reasoning-content">{content}</div></AgentDisclosure></section>;
+  return (
+    <section className="yomni-agent-reasoning" data-variant={style}>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={toggle}>
+        <Brain size={16} />
+        <span>{title}</span>
+        {running && !open && preview && (
+          <span className="yomni-agent-reasoning-preview" dir="auto">{preview}</span>
+        )}
+        {(duration || tokens) && <small>{duration && <><Clock3 size={12} />{duration}</>}{duration && tokens && " · "}{tokens}</small>}
+        <ChevronDown size={14} className={open ? "" : "yomni-agent-collapsed"} />
+      </button>
+      <AgentDisclosure open={open} id={id} unmountOnClose>
+        <div className="yomni-agent-reasoning-content">{content}</div>
+      </AgentDisclosure>
+    </section>
+  );
 }
 /** Compatibility composition using the same execution shell as plugin results. */
 export function AgentToolExecution({ title, subtitle, status, children, details, icon, variant }: { title: string; subtitle?: string; status: AgentActivityStatus | "pending"; children?: ReactNode; details?: ReactNode; icon?: ReactNode; variant?: ExecutionStyle }) {

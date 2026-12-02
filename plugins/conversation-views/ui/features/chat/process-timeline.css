@@ -5,6 +5,16 @@
   flex-wrap: wrap;
   gap: 6px 14px;
 }
+.process-trace-filter.yomni-button {
+  min-height: 24px;
+  padding: 2px 6px;
+  font-size: 12px;
+  color: var(--yomni-muted);
+}
+.process-trace-filter.yomni-button[aria-pressed="true"] {
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
+}
 .process-toggle {
   display: flex;
   align-items: center;

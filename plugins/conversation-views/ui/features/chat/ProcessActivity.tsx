@@ -3,14 +3,19 @@ import {
   type AgentActivityProps,
   type AgentActivityItem,
 } from "@yomni/ui/agent-activity";
-import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
+import { localizeMetadata, type ChatMessage, type ToolDefinition } from "@yomni/contracts";
 import type { ProcessItem } from "./processProjection";
 import { usePluginUi } from "@yomni/ui-runtime";
+import { Button } from "@yomni/ui/primitives";
 import { useContext, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { failedToolIds } from "./process-tool-state";
-import { revealConversationTool } from "./conversation-source-target";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
+import { cliToolPresentation } from "./cliToolPresentation";
+import { isNativeCommandTool, nativeCommandDetails } from "./commandDisplay";
+import { toolGroupCounts } from "./tool-group-counts";
+import { usePendingToolCalls } from "./ToolApprovalScope";
 
 export function ProcessActivity({
   items,
@@ -21,13 +26,12 @@ export function ProcessActivity({
   children,
   findMatch,
   turnId,
+  elapsed,
   ...props
 }: Omit<AgentActivityProps, "items" | "failedToolCount" | "onInspectFailedTools"> & {
   items: readonly ProcessItem[];
-  renderItems: (
-    items: readonly ProcessItem[],
-    revealTool?: { toolCallId: string },
-  ) => AgentActivityItem[];
+  renderItems: (items: readonly ProcessItem[]) => AgentActivityItem[];
+  elapsed?: string | undefined;
   results: ReadonlyMap<string, ChatMessage>;
   running: boolean;
   definitions?: readonly ToolDefinition[] | undefined;
@@ -35,76 +39,94 @@ export function ProcessActivity({
   turnId?: string | undefined;
 }) {
   const { tools } = usePluginUi();
+  const { t, i18n } = useTranslation("core");
+  const pendingApproval = usePendingToolCalls();
   const choices = useContext(ConversationDisclosureContext);
   const savedOpen = turnId ? choices?.get("turn", turnId) : undefined;
   const [revealed, setRevealed] = useState<boolean>();
-  const [inspection, setInspection] = useState<{
-    toolCallId: string;
-    viewport: HTMLElement;
-  }>();
+  const [filterFailures, setFilterFailures] = useState(false);
+  const [showEarlier, setShowEarlier] = useState(false);
+  const [retainedStart, setRetainedStart] = useState<number>();
   useEffect(() => {
     if (findMatch) {
       setRevealed(true);
-      setInspection(undefined);
+      setFilterFailures(false);
     }
   }, [findMatch]);
-  useEffect(() => {
-    if (inspection)
-      return revealConversationTool(inspection.viewport, inspection.toolCallId);
-  }, [inspection]);
-  const failures = useMemo(
-    () => failedToolIds(
-      items.flatMap((item) => item.kind === "tools" ? item.calls : []),
-      results,
-    ),
-    [items, results],
+  const calls = useMemo(
+    () => items.flatMap((item) => item.kind === "tools" ? item.calls : []),
+    [items],
+  );
+  const entries = useMemo(() => {
+    const byName = new Map((definitions ?? tools).map(tool => [tool.id, tool]));
+    return calls.map(call => ({
+      call,
+      definition: byName.get(call.name.replace(/-/g, "_")),
+      cli: cliToolPresentation(call.name, i18n.language.startsWith("zh")),
+    }));
+  }, [calls, definitions, tools, i18n.language]);
+  const counts = useMemo(() => toolGroupCounts(entries), [entries]);
+  const failedCalls = useMemo(() => {
+    const failures = new Set(failedToolIds(calls, results));
+    return calls.filter(call => failures.has(call.id));
+  }, [calls, results]);
+  const commandExits = failedCalls.every(call =>
+    isNativeCommandTool(call.name) && !!results.get(call.id)?.commandOutcome?.exitCode,
   );
   const awaitingInput =
-    running &&
-    items.some(
-      (item) =>
-        item.kind === "tools" &&
-        item.calls.some(
-          (call) =>
-            !results.has(call.id) &&
-            (definitions ?? tools).some(
-              (tool) =>
-                tool.id === call.name.replace(/-/g, "_") &&
-                tool.executionKind === "interaction",
-            ),
-        ),
+    running && entries.some(({ call, definition }) =>
+      !results.has(call.id) && (pendingApproval?.has(call.id) || definition?.executionKind === "interaction"),
     );
-  const interactionProps: Partial<AgentActivityProps> = awaitingInput
-    ? { defaultOpen: true, collapseOnComplete: false }
-    : {};
-  const open = awaitingInput && choices && turnId ? true : revealed ?? savedOpen;
-  function inspectFirstFailure(anchor: HTMLButtonElement) {
-    const toolCallId = failures[0];
-    const viewport = anchor.closest<HTMLElement>(
-      ".yomni-message-scroller-viewport, .conversation-stage-reading",
-    ) ?? anchor.closest<HTMLElement>(".process-turn");
-    if (toolCallId && viewport) {
-      setRevealed(true);
-      setInspection({ toolCallId, viewport });
-    }
-  }
+  const current = running ? entries.findLast(({ call }) => !results.has(call.id)) : undefined;
+  const currentAction = current && (
+    nativeCommandDetails(current.call)?.command?.split(/\r?\n/, 1)[0] ||
+    (current.definition && localizeMetadata(current.definition, i18n.language).title) ||
+    current.cli?.label || current.call.title
+  );
+  const totals = [...counts].map(([category, count]) =>
+    t(category === "other" ? "tools.count" : `tools.group.${category}`, { count }),
+  );
+  const summary = currentAction || [...totals, elapsed].filter(Boolean).join(" · ");
+  const open = awaitingInput ? true : revealed ?? savedOpen;
+  const recentStart = running ? Math.max(0, items.length - 3) : 0;
+  const start = showEarlier ? 0 : Math.min(retainedStart ?? recentStart, recentStart);
+  const showFailures = !running && filterFailures && failedCalls.length > 0;
+  const visibleItems: readonly ProcessItem[] = showFailures
+    ? [{ kind: "tools", id: `${turnId ?? failedCalls[0]!.id}-failed`, calls: failedCalls, thoughts: [] }]
+    : start === 0 ? items : items.filter((item, index) => {
+        if (index >= start) return true;
+        if (item.kind === "message") return item.message.id === findMatch?.messageId;
+        return item.calls.some(call =>
+          !results.has(call.id) || call.id === findMatch?.toolCallId || choices?.get("tool", call.id),
+        );
+      });
+  const earlier = items.length - visibleItems.length;
   return (
     <AgentActivity
-      key={awaitingInput ? "awaiting-input" : "activity"}
       {...props}
-      {...interactionProps}
+      status={awaitingInput ? "waiting" : props.status}
+      summary={summary}
+      expandedActions={running && (earlier > 0 || (showEarlier && recentStart > 0)) ? (
+        <Button variant="ghost" size="small" className="process-trace-filter" data-activity-review aria-expanded={showEarlier} onClick={() => {
+          setRetainedStart(undefined);
+          setShowEarlier(!showEarlier);
+        }}>
+          {t(showEarlier ? "tools.group.showRecent" : "tools.activity.earlier")}
+        </Button>
+      ) : !running && failedCalls.length > 0 ? (
+        <Button variant="ghost" size="small" className="process-trace-filter" aria-pressed={showFailures}
+          onClick={() => setFilterFailures(!showFailures)}>
+          {showFailures ? t("tools.activity.showAll") : t(commandExits ? "tools.activity.nonzero" : "tools.activity.failures", { count: failedCalls.length })}
+        </Button>
+      ) : undefined}
       {...(open === undefined ? {} : { open })}
-      {...(choices && turnId
-        ? {
-            onUserOpenChange: (open: boolean) => {
-              choices.set("turn", turnId, open);
-              setRevealed(open);
-            },
-          }
-        : (revealed === undefined ? {} : { onOpenChange: setRevealed }))}
-      failedToolCount={failures.length}
-      onInspectFailedTools={inspectFirstFailure}
-      items={renderItems(items, inspection)}
+      onUserOpenChange={(value) => {
+        if (turnId) choices?.set("turn", turnId, value);
+        setRevealed(value);
+        if (value && running) setRetainedStart(start);
+        if (!value) setFilterFailures(false);
+      }}
+      items={renderItems(visibleItems)}
     >
       {children}
     </AgentActivity>

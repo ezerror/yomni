@@ -1,0 +1,79 @@
+import type { ComponentProps, ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it, vi } from "vitest";
+import type { ChatMessage, ToolCall } from "@yomni/contracts";
+import { ConversationDisclosureContext } from "../ui/features/chat/conversation-disclosure";
+import { ToolTimeline } from "../ui/features/chat/ToolTimeline";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    i18n: { language: "en" },
+    t: (key: string, options?: { count?: number }) => key + (options?.count ?? ""),
+  }),
+}));
+vi.mock("@yomni/ui-runtime", () => ({
+  usePluginUi: () => ({ toolsReady: true, tools: [] }),
+  ToolPresentationSlot: ({ fallback }: { fallback: ReactNode }) => fallback,
+}));
+vi.mock("../ui/features/chat/ToolApprovalScope", () => ({
+  usePendingToolCalls: () => new Set(["approval"]),
+}));
+vi.mock("../ui/features/chat/ToolCard", () => ({
+  ToolCard: ({ call, open }: { call: ToolCall; open: boolean }) => (
+    <span>{call.id}:{open ? "open" : "closed"}</span>
+  ),
+}));
+
+function render(ids: string[], pending: string[], props: Partial<ComponentProps<typeof ToolTimeline>> = {}) {
+  const calls = ids.map((id) => ({
+    id,
+    name: id === "question" ? "ask" : "cli.commandExecution",
+    input: {},
+  }));
+  const results = new Map<string, ChatMessage>(
+    ids.filter((id) => !pending.includes(id)).map((id) => [id, {
+      id: id + "-result", role: "tool", toolCallId: id, content: "", createdAt: "", outcome: "completed",
+    }]),
+  );
+  const html = renderToStaticMarkup(
+    <ConversationDisclosureContext.Provider value={{
+      get: (level, id) => level === "tool" && id === "reading" ? true : undefined,
+      set: () => {},
+    }}>
+      <ToolTimeline
+        calls={calls}
+        results={results}
+        definitions={[{
+          id: "ask", title: "Ask", description: "", requiredPermissions: [],
+          inputSchema: {}, executionKind: "interaction",
+        }]}
+        running
+        autoFollow={false}
+        recentCallLimit={3}
+        {...props}
+      />
+    </ConversationDisclosureContext.Provider>,
+  );
+  return { html, ids: Array.from(html.matchAll(/data-tool-call-id="([^"]+)"/g), (match) => match[1]) };
+}
+
+it("keeps the current action visible beside the latest calls without opening the running terminal", () => {
+  const ids = ["first", "current", "a", "b", "c", "d"];
+  const live = render(ids, ["current"]);
+  expect(live.ids).toEqual(["current", "c", "d"]);
+  expect(live.html).toContain("tools.group.showEarlier3");
+  expect(live.html).toContain("current:closed");
+  expect(render(ids, [], { running: false }).ids).toEqual(ids);
+});
+
+it("keeps earlier approvals, questions, reader choices, and the current search hit in order", () => {
+  const ids = ["hidden", "approval", "question", "reading", "match", "a", "b", "c"];
+  const result = render(ids, ["approval", "question"], {
+    groupOpen: false,
+    revealTool: { toolCallId: "match" },
+  });
+  expect(result.ids).toEqual(ids.slice(1));
+  expect(result.html).toContain("tools.group.showEarlier1");
+  expect(result.html).toContain("reading:open");
+  expect(result.html).toContain("match:open");
+});

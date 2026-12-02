@@ -16,7 +16,8 @@ it("groups known actions in first-seen order and retains unclassified tools", ()
     ["command", 2],
     ["file", 1],
     ["edit", 2],
-    ["other", 2],
+    ["search", 1],
+    ["other", 1],
     ["terminal", 1],
   ]);
 });

@@ -3104,6 +3104,10 @@ export function ChatWorkspace({
                       (!scopedDetail || scopedDetail.latest) &&
                       conversation?.run?.status === "cancelled"
                     }
+                    failed={
+                      (!scopedDetail || scopedDetail.latest) &&
+                      conversation?.run?.status === "failed"
+                    }
                     messages={scopedDetail?.messages ?? optimisticMessages}
                     running={detailRunning}
                     liveResults={stream.toolResults}

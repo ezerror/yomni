@@ -20,6 +20,23 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-wrap: wrap;
+}
+.yomni-agent-activity-heading .yomni-agent-activity-toggle:has(.yomni-agent-activity-summary) {
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  gap: 7px;
+}
+.yomni-agent-activity-toggle > svg { flex: none; }
+.yomni-agent-activity-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--yomni-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .yomni-agent-activity-heading[data-inspect] .yomni-agent-activity-toggle {
   width: auto;
@@ -252,3 +269,12 @@
 .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-diff-metric { background: transparent; padding: 0; gap: 5px; }
 .yomni-tool-execution-diff-metric .added { color: light-dark(#287b47, #81c99a); }
 .yomni-tool-execution-diff-metric .removed { color: light-dark(#cf3948, #ed8a95); }
+
+.yomni-agent-reasoning > button > .yomni-agent-reasoning-preview {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--yomni-muted);
+}

@@ -33,6 +33,7 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
       calls={item.calls}
       results={results}
       running={running}
+      recentCallLimit={3}
       groupOpen={open}
       onGroupOpenChange={(value) => {
         choices?.set("group", item.id, value);
