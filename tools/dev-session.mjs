@@ -4,7 +4,9 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { watch, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { developmentProfileLocation } from "../apps/desktop/src/main/infrastructure/development-profile.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const host = join(root, "apps/desktop");
 const args = process.argv.slice(2),
@@ -21,6 +23,7 @@ function run(cwd, argv, env = process.env, ipc = false) {
   const child = spawn(process.execPath, argv, {
     cwd,
     env,
+    detached: process.platform !== "win32",
     stdio: ipc ? ["inherit", "inherit", "inherit", "ipc"] : "inherit",
     windowsHide: true,
   });
@@ -41,11 +44,15 @@ if (!npm) throw new Error("Use npm run dev");
 await done(run(root, [npm, "run", "ui:prepare"]));
 await done(run(host, [npm, "run", "build:devkit"]));
 const artifacts = join(host, "artifacts");
-await mkdir(artifacts, { recursive: true });
-const profile = args.includes("--fresh")
-  ? await mkdtemp(join(artifacts, "dev-profile-"))
-  : join(artifacts, "dev-profile");
-await mkdir(profile, { recursive: true });
+const fresh = args.includes("--fresh");
+const profileDirectory = developmentProfileLocation(
+  homedir(),
+  fresh ? artifacts : join(artifacts, "dev-profile"),
+);
+await mkdir(profileDirectory, { recursive: true });
+const profile = fresh
+  ? await mkdtemp(join(profileDirectory, "dev-profile-"))
+  : profileDirectory;
 const { prepareBundledPlugins } = await import("./bundled-plugins.mjs");
 const core = await prepareBundledPlugins(
   undefined,
@@ -121,8 +128,28 @@ function close() {
   clearTimeout(debounce);
   watchers.forEach((w) => w.close());
   for (const child of children) {
-    if (child.connected) child.send({ type: "yomni-dev-stop" });
-    else child.kill("SIGTERM");
+    if (child.connected) {
+      child.send({ type: "yomni-dev-stop" });
+      continue;
+    }
+    if (!child.pid) continue;
+    if (process.platform === "win32") {
+      const terminate = spawn(
+        "taskkill",
+        ["/pid", String(child.pid), "/t", "/f"],
+        {
+          stdio: "ignore",
+          windowsHide: true,
+        },
+      );
+      terminate.once("error", () => child.kill("SIGTERM"));
+    } else {
+      try {
+        process.kill(-child.pid, "SIGTERM");
+      } catch (error) {
+        if (error.code !== "ESRCH") throw error;
+      }
+    }
   }
 }
 process.once("SIGINT", close);

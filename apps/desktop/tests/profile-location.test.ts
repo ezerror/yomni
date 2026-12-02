@@ -154,6 +154,30 @@ it("persists the move request after draining and finishes it before the next pro
   await completeProfileRelocation(home);
 });
 
+it("keeps installed data out of the default development profile and its aliases", async () => {
+  const { home, source } = await fixture();
+  const development = join(home, ".yomni-dev");
+  const alias = join(home, "alias");
+  const relocation = new ProfileRelocation(home, source);
+  await expect(relocation.request(development)).rejects.toThrow("Yomni Dev");
+  await expect(readdir(development)).rejects.toMatchObject({ code: "ENOENT" });
+  await mkdir(development);
+  await symlink(
+    development,
+    alias,
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  await expect(relocation.request(join(alias, "child"))).rejects.toThrow(
+    "Yomni Dev",
+  );
+  const plan = join(home, ".yomni-relocation.json");
+  await writeFile(plan, JSON.stringify({ source, destination: alias }));
+  await expect(completeProfileRelocation(home)).rejects.toThrow("Yomni Dev");
+  expect(profileLocation(home)).toBe(source);
+  expect(await readdir(development)).toEqual([]);
+  await expect(readFile(plan)).rejects.toMatchObject({ code: "ENOENT" });
+});
+
 const layouts = [
   "data/plugins/storage/yomni.worktrees/interactive-worktrees/id/repository",
   "data/plugins/storage/yomni.worktrees/worktrees/task-id",

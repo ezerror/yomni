@@ -14,10 +14,12 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
   const app = join(host, "apps/desktop");
   const plugin = join(host, "plugins/fixture");
   let child;
+  let desktopWorkerPid;
   let logs = "";
   try {
     for (const path of [
       app,
+      join(app, "src/main/infrastructure"),
       join(host, "tools"),
       join(host, "packages/plugin-build/dist"),
       join(host, "packages/plugin-build/src"),
@@ -29,6 +31,12 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
     await cp(
       new URL("dev-session.mjs", import.meta.url),
       join(host, "tools/dev-session.mjs"),
+    );
+    const developmentProfile =
+      "src/main/infrastructure/development-profile.mjs";
+    await cp(
+      new URL(`../apps/desktop/${developmentProfile}`, import.meta.url),
+      join(app, developmentProfile),
     );
     await cp(
       new URL(
@@ -46,8 +54,12 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
     await writeFile(
       npm,
       `
+      import { spawn } from 'node:child_process';
       const args=process.argv.slice(2); const name=args[1];
-      if(name==='dev') { console.log(JSON.stringify({kind:'desktop',pid:process.pid,data:process.env.YOMNI_DATA_DIR,bridge:process.env.YOMNI_DEV_BRIDGE_DIR,plugins:process.env.YOMNI_TRUSTED_CORE_PLUGINS_DIR,args})); setInterval(()=>{},1000); }
+      if(name==='dev') {
+        const worker=process.platform==='win32' ? spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], {stdio:'inherit',windowsHide:true}) : undefined;
+        console.log(JSON.stringify({kind:'desktop',pid:process.pid,workerPid:worker?.pid,data:process.env.YOMNI_DATA_DIR,bridge:process.env.YOMNI_DEV_BRIDGE_DIR,plugins:process.env.YOMNI_TRUSTED_CORE_PLUGINS_DIR,args})); setInterval(()=>{},1000);
+      }
       else console.log(JSON.stringify({kind:name}));
     `,
     );
@@ -64,7 +76,12 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
         `process.argv=[process.execPath,${JSON.stringify(join(host, "tools/dev-session.mjs"))},'--fresh','--plugin','fixture']; await import(${JSON.stringify(entry)}); process.stdin.on('data',()=>{process.emit('SIGTERM');process.stdin.destroy();});`,
       ],
       {
-        env: { ...process.env, npm_execpath: npm },
+        env: {
+          ...process.env,
+          npm_execpath: npm,
+          HOME: root,
+          USERPROFILE: root,
+        },
         windowsHide: true,
         stdio: ["pipe", "pipe", "pipe"],
       },
@@ -89,6 +106,7 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
         items.some((item) => item.kind === "desktop"),
     );
     const desktop = entries().find((item) => item.kind === "desktop");
+    desktopWorkerPid = desktop.workerPid;
     const bundle = entries().find((item) => item.kind === "bundle");
     assert.ok(desktop.data.startsWith(join(app, "artifacts/dev-profile-")));
     assert.equal(desktop.plugins, bundle.cache);
@@ -111,8 +129,20 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
       setTimeout(() => reject(new Error(logs)), 5000).unref();
     });
     assert.equal(child.exitCode, 0, logs);
+    if (process.platform === "win32") {
+      assert.ok(desktopWorkerPid);
+      assert.throws(() => process.kill(desktopWorkerPid, 0), { code: "ESRCH" });
+      desktopWorkerPid = undefined;
+    }
   } finally {
     child?.kill();
+    if (desktopWorkerPid) {
+      try {
+        process.kill(desktopWorkerPid);
+      } catch (error) {
+        if (error.code !== "ESRCH") throw error;
+      }
+    }
     await rm(root, { recursive: true, force: true });
   }
 });

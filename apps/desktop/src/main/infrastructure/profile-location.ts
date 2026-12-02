@@ -17,6 +17,7 @@ import { randomUUID, createHash } from "node:crypto";
 import Database from "better-sqlite3";
 import { parse, stringify } from "yaml";
 import { hasProfileWorktrees } from "./profile-worktrees";
+import { assertInstalledProfileLocation } from "./development-profile.mjs";
 
 export class ProfileRelocationBlockedError extends Error {
   readonly reason = "registered-worktrees" as const;
@@ -157,6 +158,7 @@ export class ProfileRelocation {
       );
     const target = resolve(path ?? join(this.home, ".yomni"));
     if (target === this.root) return false;
+    assertInstalledProfileLocation(this.home, target);
     await mkdir(target, { recursive: true });
     const canonical = await realpath(target);
     const source = await realpath(this.root);
@@ -175,6 +177,7 @@ export class ProfileRelocation {
   }
   async prepareRestart() {
     if (!this.destination) return false;
+    assertInstalledProfileLocation(this.home, this.destination);
     const file = join(this.home, ".yomni-relocation.json"),
       temporary = file + "." + randomUUID() + ".tmp";
     try {
@@ -192,6 +195,7 @@ export class ProfileRelocation {
   async finish() {
     const target = this.destination;
     if (!target) return false;
+    assertInstalledProfileLocation(this.home, target);
     if ((await readdir(target)).length)
       throw new Error("Destination changed; original data was kept");
     const source = await realpath(this.root);

@@ -1,16 +1,31 @@
 import { writePluginPackage } from "./test-plugin-package.mjs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import {
   parseDevUserDirectory,
   prepareDevUserDirectory,
 } from "./dev-user-directory.mjs";
+
+async function copyDevelopmentProfile(workspace) {
+  const path = "apps/desktop/src/main/infrastructure/development-profile.mjs";
+  const target = join(workspace, path);
+  await mkdir(dirname(target), { recursive: true });
+  await cp(new URL(`../${path}`, import.meta.url), target);
+}
 
 test("user directory flags are consumed without losing other host arguments", () => {
   const cwd = resolve("caller");
@@ -62,12 +77,13 @@ test("user directory flags are consumed without losing other host arguments", ()
   );
 });
 
-test("fixed directories preserve data, new directories stay unique, and default uses the product home", async () => {
+test("fixed directories preserve data, new directories stay unique, and default uses the development home", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-user-dir-"));
   try {
     const options = {
       fallback: join(root, "session", "data"),
       freshRoot: join(root, "fresh"),
+      home: root,
     };
     assert.equal(prepareDevUserDirectory(undefined, options), options.fallback);
     const fixed = join(root, "custom", "data");
@@ -83,8 +99,8 @@ test("fixed directories preserve data, new directories stay unique, and default 
     assert.notEqual(first, second);
     assert.ok(existsSync(first) && existsSync(second));
     assert.equal(
-      prepareDevUserDirectory(undefined, { freshRoot: options.freshRoot }),
-      join(homedir(), ".yomni"),
+      prepareDevUserDirectory(undefined, { home: root }),
+      join(root, ".yomni-dev"),
     );
     const file = join(root, "file");
     await writeFile(file, "not a directory");
@@ -133,6 +149,7 @@ test("workspace dev sets the child data directory and does not forward user flag
     await mkdir(join(root, "apps/desktop"), { recursive: true });
     for (const name of ["workspace.mjs", "dev-user-directory.mjs"])
       await cp(new URL(name, import.meta.url), join(root, "tools", name));
+    await copyDevelopmentProfile(root);
     await writeFile(
       join(root, "tools/ensure-dev-assets.mjs"),
       "export async function ensureDevAssets() {}\n",
@@ -161,6 +178,8 @@ test("workspace dev sets the child data directory and does not forward user flag
             npm_execpath: npm,
             npm_config_plugin: "",
             npm_config_user_dir: "",
+            HOME: root,
+            USERPROFILE: root,
             YOMNI_DATA_DIR: join(root, "environment-data"),
             ...extraEnv,
           },
@@ -191,8 +210,7 @@ test("workspace dev sets the child data directory and does not forward user flag
       results.push(output.dataDir);
     }
     assert.equal(results[0], join(root, "environment-data"));
-    // The production bootstrap resolves the saved location; no implicit launch override.
-    assert.equal(results[1], "");
+    assert.equal(results[1], join(root, ".yomni-dev"));
     assert.equal(results[2], join(root, "custom data"));
     assert.notEqual(results[3], results[4]);
     assert.ok(existsSync(results[3]) && existsSync(results[4]));
@@ -260,6 +278,7 @@ test("plugin development uses the selected data directory across explicit source
       "shared-plugin-cache.mjs",
     ])
       await cp(new URL(name, import.meta.url), join(host, "tools", name));
+    await copyDevelopmentProfile(host);
     for (const name of ["package-description.mjs", "package-parser.cjs"])
       await cp(
         new URL(`../packages/plugin-build/dist/${name}`, import.meta.url),
@@ -371,6 +390,9 @@ test("plugin development uses the selected data directory across explicit source
             env: {
               ...process.env,
               npm_execpath: npm,
+              npm_config_user_dir: "",
+              HOME: root,
+              USERPROFILE: root,
               YOMNI_DATA_DIR: environmentDir ?? "",
             },
           },
@@ -386,7 +408,7 @@ test("plugin development uses the selected data directory across explicit source
       const [first] = await launches(1);
       const expected =
         userDir === undefined && !environmentDir
-          ? join(homedir(), ".yomni")
+          ? join(root, ".yomni-dev")
           : (userDir ?? environmentDir);
       if (userDir === "new")
         assert.ok(
@@ -422,21 +444,84 @@ test("plugin development uses the selected data directory across explicit source
   }
 });
 
-test("normal development honors the saved application location while explicit directories stay isolated", async () => {
+test("development refuses the installed profile, its aliases and pending relocation destination", async () => {
   const home = await mkdtemp(join(tmpdir(), "yomni-dev-location-"));
   try {
     const selected = join(home, "selected");
+    const pending = join(home, "pending");
+    await mkdir(selected);
+    const alias = join(home, "alias");
+    await symlink(
+      selected,
+      alias,
+      process.platform === "win32" ? "junction" : "dir",
+    );
     await writeFile(
       join(home, ".yomni-location.json"),
       JSON.stringify({ path: selected }),
     );
-    assert.equal(prepareDevUserDirectory(undefined, { home }), selected);
+    await writeFile(
+      join(home, ".yomni-relocation.json"),
+      JSON.stringify({ source: selected, destination: pending }),
+    );
+    assert.equal(
+      prepareDevUserDirectory(undefined, { home }),
+      join(home, ".yomni-dev"),
+    );
+    for (const directory of [
+      home,
+      join(home, ".yomni"),
+      selected,
+      alias,
+      join(alias, "child"),
+      pending,
+    ]) {
+      assert.throws(
+        () => prepareDevUserDirectory(directory, { home }),
+        /overlaps/,
+      );
+    }
+    assert.throws(
+      () => prepareDevUserDirectory(undefined, { home, fallback: selected }),
+      /overlaps/,
+    );
+    assert.throws(
+      () =>
+        prepareDevUserDirectory("new", {
+          home,
+          freshRoot: join(selected, "child"),
+        }),
+      /overlaps/,
+    );
     const isolated = join(home, "isolated");
     assert.equal(prepareDevUserDirectory(isolated, { home }), isolated);
+    assert.equal(existsSync(join(selected, "child")), false);
+    assert.equal(existsSync(pending), false);
     assert.equal(
       JSON.parse(await readFile(join(home, ".yomni-location.json"), "utf8"))
         .path,
       selected,
+    );
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("development starts independently of invalid installed profile metadata", async () => {
+  const home = await mkdtemp(join(tmpdir(), "yomni-dev-location-"));
+  try {
+    const pointer = join(home, ".yomni-location.json");
+    const relocation = join(home, ".yomni-relocation.json");
+    await writeFile(pointer, "{");
+    await writeFile(relocation, JSON.stringify({ destination: "relative" }));
+    assert.equal(
+      prepareDevUserDirectory(undefined, { home }),
+      join(home, ".yomni-dev"),
+    );
+    assert.equal(await readFile(pointer, "utf8"), "{");
+    assert.equal(
+      JSON.parse(await readFile(relocation, "utf8")).destination,
+      "relative",
     );
   } finally {
     await rm(home, { recursive: true, force: true });

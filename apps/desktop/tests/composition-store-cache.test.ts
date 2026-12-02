@@ -159,6 +159,58 @@ it("keeps missing, deleted, unreadable and invalid files visible and recovers on
   await expect(store.fresh(manifest.id)).rejects.toThrow("ENOENT");
 });
 
+it("fills development configuration defaults below explicit composition values", async () => {
+  const directory = await temporary();
+  const file = join(directory, "global.yml");
+  const defaultPath = join(directory, "default.yml");
+  const developmentDefaults = join(directory, "development.yml");
+  const overlayPath = join(directory, "overlay.yml");
+  const timeout = (value: number, enabled = true) =>
+    stringify({
+      version: 1,
+      profiles: {
+        default: {
+          plugins: { [manifest.id]: { enabled, config: { timeout: value } } },
+        },
+      },
+    });
+  await put(defaultPath, layerText("base"));
+  await put(developmentDefaults, timeout(40, false));
+  const release = new PluginConfigStore(file, () => manifest, { defaultPath });
+  const dev = new PluginConfigStore(file, () => manifest, {
+    defaultPath,
+    developmentDefaults,
+    overlayPath,
+  });
+  await expect(release.fresh(manifest.id)).resolves.toMatchObject({
+    values: { timeout: 30, greeting: "base" },
+  });
+  await expect(dev.fresh(manifest.id)).resolves.toMatchObject({
+    values: { timeout: 40, greeting: "base" },
+    inherited: { timeout: 40 },
+    sources: { timeout: "default" },
+  });
+  expect(
+    dev.layers(null)[0]?.document?.profiles?.default?.plugins?.[manifest.id]
+      ?.enabled,
+  ).toBeUndefined();
+  await put(defaultPath, timeout(45));
+  await expect(dev.fresh(manifest.id)).resolves.toMatchObject({
+    values: { timeout: 45 },
+  });
+  await put(file, timeout(50));
+  await expect(dev.fresh(manifest.id)).resolves.toMatchObject({
+    values: { timeout: 50 },
+    inherited: { timeout: 45 },
+    sources: { timeout: "global" },
+  });
+  await put(overlayPath, timeout(60));
+  await expect(dev.fresh(manifest.id)).resolves.toMatchObject({
+    values: { timeout: 60 },
+    sources: { timeout: "overlay" },
+  });
+});
+
 it("separates project and independent-session paths and releases forgotten scopes", async () => {
   const file = join(await temporary(), "global.yml");
   await put(file, layerText("global"));

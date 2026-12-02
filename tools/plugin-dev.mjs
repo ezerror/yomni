@@ -170,6 +170,10 @@ export async function startPluginDev(
   const app = join(host, "apps/desktop");
   if (!existsSync(join(host, "node_modules")))
     throw new Error(`Run npm run setup in ${host} first`);
+  const dataDir = prepareDevUserDirectory(userDir, {
+    fallback: process.env.YOMNI_DATA_DIR || undefined,
+    freshRoot: join(app, "artifacts", "test-profiles"),
+  });
   const activeProcesses = new Set();
   const changedLockfiles = new Map();
   let interrupted = false;
@@ -360,13 +364,6 @@ export async function startPluginDev(
   const profiles = join(app, "artifacts/plugin-dev");
   await mkdir(profiles, { recursive: true });
   const session = await mkdtemp(join(profiles, "session-"));
-  const dataDir = prepareDevUserDirectory(userDir, {
-    fallback:
-      (process.env.YOMNI_DATA_DIR)
-        ? resolve(process.env.YOMNI_DATA_DIR)
-        : undefined,
-    freshRoot: join(app, "artifacts", "test-profiles"),
-  });
   const plugins = join(session, "plugins");
   await mkdir(plugins);
   const configFile = join(session, "default.yml");

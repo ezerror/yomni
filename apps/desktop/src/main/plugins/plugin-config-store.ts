@@ -20,6 +20,7 @@ import {
 interface Options {
   profile?: string;
   defaultPath?: string;
+  developmentDefaults?: string;
   overlayPath?: string;
   scopeRequested?: (projectId: string, sessionId?: string) => void;
   scopeCommitted?: (
@@ -96,6 +97,9 @@ export class PluginConfigStore {
       {
         ...(this.options.defaultPath
           ? { default: this.options.defaultPath }
+          : {}),
+        ...(this.options.developmentDefaults
+          ? { developmentDefaults: this.options.developmentDefaults }
           : {}),
         global: this.file,
         ...(project ? { project } : {}),

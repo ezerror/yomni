@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { cp, mkdir, readFile, rename, writeFile, stat } from "node:fs/promises";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { createRequire } from "node:module";
 import { _electron as electron, expect } from "@playwright/test";
 import { parse, stringify } from "yaml";
-import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { stageBundledPlugins } from "../../tools/distribution/bundled-product.mjs";
 import { localAuthFixture } from "./local-auth-fixture.mjs";
 import {
   prepareAccount,
@@ -19,22 +20,71 @@ const artifacts = join(
 );
 const home = join(artifacts, "home");
 await mkdir(home, { recursive: true });
+const require = createRequire(import.meta.url);
+const electronExecutable = require("electron");
+const mac = process.platform === "darwin";
+const runtime = mac
+  ? resolve(electronExecutable, "../../..")
+  : dirname(electronExecutable);
+const fixtureRuntime = join(artifacts, "runtime", basename(runtime));
+await cp(runtime, fixtureRuntime, { recursive: true, verbatimSymlinks: true });
+let executablePath = join(
+  fixtureRuntime,
+  relative(runtime, electronExecutable),
+);
+if (!mac) {
+  const renamed = join(
+    fixtureRuntime,
+    process.platform === "win32"
+      ? "YomniStorageFixture.exe"
+      : "yomni-storage-fixture",
+  );
+  await rename(executablePath, renamed);
+  executablePath = renamed;
+}
+const resources = join(
+  fixtureRuntime,
+  mac ? "Contents/Resources" : "resources",
+);
+const fixtureApp = join(resources, "app");
+await mkdir(fixtureApp, { recursive: true });
+await mkdir(join(resources, "config"), { recursive: true });
+const version = JSON.parse(
+  await readFile(join(desktop, "package.json"), "utf8"),
+).version;
+await writeFile(
+  join(fixtureApp, "package.json"),
+  JSON.stringify({ name: "yomni-storage-fixture", version, main: "main.mjs" }),
+);
+await writeFile(
+  join(fixtureApp, "main.mjs"),
+  `await import(${JSON.stringify(new URL("./storage-management-bootstrap.mjs", import.meta.url).href)});`,
+);
+await cp(
+  join(desktop, "market-source.json"),
+  join(resources, "market-source.json"),
+);
 const auth = await localAuthFixture();
 const config = parse(
   await readFile(join(desktop, "config/default.yml"), "utf8"),
 );
 config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
 config.profiles.default.plugins["yomni.memory"].enabled = false;
-const configuration = join(artifacts, "fixture.yml");
+config.profiles.default.plugins["yomni.updates"].enabled = false;
+const configuration = join(resources, "config/default.yml");
 await writeFile(configuration, stringify(config));
-const plugins = await prepareBundledPlugins();
+await stageBundledPlugins(
+  join(desktop, "plugin-packages"),
+  config,
+  join(resources, "plugins"),
+  version,
+  join(desktop, "artifacts/bundled-plugins"),
+);
 const env = {
   ...process.env,
+  // Keep the original signed executable name inside the macOS bundle.
+  ...(mac ? { ELECTRON_FORCE_IS_PACKAGED: "1" } : {}),
   YOMNI_STORAGE_TEST_HOME: home,
-  YOMNI_CONFIG: configuration,
-  YOMNI_DEFAULT_CONFIG: configuration,
-  YOMNI_PLUGINS_DIR: plugins,
-  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
   ELECTRON_RENDERER_URL: "",
 };
 for (const key of [
@@ -42,25 +92,31 @@ for (const key of [
   "YOMNI_DATA_DIR",
   "YOMNI_TEST_DATA",
   "YOMNI_DEV_BRIDGE_DIR",
+  "YOMNI_CONFIG",
+  "YOMNI_DEFAULT_CONFIG",
+  "YOMNI_PLUGINS_DIR",
+  "YOMNI_TRUSTED_CORE_PLUGINS_DIR",
 ])
   delete env[key];
-let application, page;
+let application, nativeProcess, page;
 const result = { artifacts, checks: [], pageErrors: [], passed: false };
-async function launch() {
+async function launch(checkpoint = "before-settings") {
   application = await electron.launch({
-    args: [join(desktop, "tests/desktop/storage-management-bootstrap.mjs")],
+    executablePath,
+    args: [],
     cwd: desktop,
     env,
   });
-  application.process().stderr.on("data", (value) => {
+  nativeProcess = application.process();
+  nativeProcess.stderr.on("data", (value) => {
     if (process.env.YOMNI_STORAGE_DEBUG) process.stderr.write(value);
   });
   page = await workbenchPage(application);
   page.setDefaultTimeout(20000);
   page.on("pageerror", (error) => result.pageErrors.push(error.message));
   await prepareAccount(page, auth.credentials);
-  await page.waitForTimeout(1000);
-  await capture("before-settings");
+  await resizeNativeWorkbench(application, page, 1100, 760);
+  await capture(checkpoint);
   await page.getByRole("button", { name: /^(账户菜单|Account menu)$/ }).click();
   await page.getByRole("menuitem", { name: /^(设置|Settings)/ }).click();
   await page.getByRole("button", { name: /^(存储|Storage)$/ }).click();
@@ -79,11 +135,17 @@ async function stop() {
   if (application) {
     const current = application;
     application = undefined;
-    if (current.process().exitCode === null) {
+    if (nativeProcess.exitCode === null && nativeProcess.signalCode === null) {
       let timeout;
       try {
         await Promise.race([
-          current.close(),
+          current.close().catch((error) => {
+            if (
+              nativeProcess.exitCode === null &&
+              nativeProcess.signalCode === null
+            )
+              throw error;
+          }),
           new Promise((_, reject) => {
             timeout = setTimeout(
               () => reject(new Error("Isolated Yomni did not exit normally")),
@@ -136,13 +198,13 @@ try {
   await row.getByRole("button", { name: /更改|Change/ }).click();
   await capture("change-dialog");
   await page.getByRole("button", { name: /^(继续|Continue)$/ }).click();
-  await expect(row.locator("code")).toHaveText(workspace);
+  await expect(row.getByText(workspace, { exact: true })).toBeVisible();
   result.checks.push(
     "native picker changes the default conversation directory",
   );
   await row.getByRole("button", { name: /^(重置|Reset)$/ }).click();
   await page.getByRole("button", { name: /^(继续|Continue)$/ }).click();
-  await expect(row.locator("code")).not.toHaveText(workspace);
+  await expect(row.getByText(workspace, { exact: true })).toHaveCount(0);
   result.checks.push("reset default conversation directory");
   const content = join(home, ".yomni/data/plugins/storage/yomni.content");
   await mkdir(join(content, "resources/acceptance"), { recursive: true });
@@ -213,7 +275,7 @@ try {
     )
     .toBe("requested");
   await stop();
-  await launch();
+  await launch("after-restart");
   assert.equal(
     JSON.parse(await readFile(join(home, ".yomni-location.json"), "utf8")).path,
     destination,
@@ -226,8 +288,8 @@ try {
     page
       .locator(".storage-settings-row")
       .filter({ hasText: /应用资料目录|Application data directory/ })
-      .locator("code"),
-  ).toHaveText(destination);
+      .getByText(destination, { exact: true }),
+  ).toBeVisible();
   assert.equal(
     (
       await stat(

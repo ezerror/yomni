@@ -51,6 +51,8 @@ export function editCompositionLayer(
 export interface CompositionPaths {
   /** Shipped with the application. Absent or unreadable is a packaging error. */
   readonly default?: string;
+  /** Plugin configuration defaults for development, below the default composition. */
+  readonly developmentDefaults?: string;
   readonly global?: string;
   readonly project?: string;
   readonly overlay?: string;
@@ -123,6 +125,29 @@ async function readLayer(
   return { level, path, ...documents.parse(path, raw) };
 }
 
+function applyDevelopmentDefaults(
+  defaults: CompositionLayer,
+  development: CompositionDocument,
+): CompositionLayer {
+  if (!defaults.document) return defaults;
+  const profiles = { ...defaults.document.profiles };
+  for (const [name, profile] of Object.entries(development.profiles ?? {})) {
+    const base = profiles[name];
+    if (!base) continue;
+    const plugins = { ...base.plugins };
+    for (const [id, entry] of Object.entries(profile.plugins ?? {})) {
+      if (!entry.config) continue;
+      const current = plugins[id];
+      plugins[id] = {
+        ...current,
+        config: { ...entry.config, ...current?.config },
+      };
+    }
+    profiles[name] = { ...base, plugins };
+  }
+  return { ...defaults, document: { ...defaults.document, profiles } };
+}
+
 /**
  * Reads every composition layer. Layers are independent: a broken user file
  * must not prevent the shipped default from applying.
@@ -132,8 +157,21 @@ export async function loadCompositionLayers(
   documents = new CompositionDocumentCache(),
 ): Promise<CompositionLayer[]> {
   const layers: CompositionLayer[] = [];
-  if (paths.default)
-    layers.push(await readLayer("default", paths.default, true, documents));
+  if (paths.default) {
+    let defaults = await readLayer("default", paths.default, true, documents);
+    if (paths.developmentDefaults) {
+      const development = await readLayer(
+        "default",
+        paths.developmentDefaults,
+        true,
+        documents,
+      );
+      if (development.error) layers.push(development);
+      if (development.document)
+        defaults = applyDevelopmentDefaults(defaults, development.document);
+    }
+    layers.push(defaults);
+  }
   if (paths.global)
     layers.push(await readLayer("global", paths.global, false, documents));
   if (paths.project)

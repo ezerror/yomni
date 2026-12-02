@@ -133,6 +133,8 @@ export interface PluginServiceOptions {
   readonly pluginDirectories?: readonly string[];
   /** Shipped default composition. The product always supplies one. */
   readonly defaultComposition?: string;
+  /** Optional bundled plugin configuration defaults for development. */
+  readonly developmentDefaults?: string;
   /** The user's own layer. Defaults next to the preferences file. */
   readonly globalComposition?: string;
   /** Highest-precedence layer, for development and tests. */
@@ -1130,6 +1132,9 @@ export class PluginService {
         profile: this.profile,
         ...(this.defaultCompositionPath
           ? { defaultPath: this.defaultCompositionPath }
+          : {}),
+        ...(options.developmentDefaults
+          ? { developmentDefaults: options.developmentDefaults }
           : {}),
         ...(this.overlayCompositionPath
           ? { overlayPath: this.overlayCompositionPath }

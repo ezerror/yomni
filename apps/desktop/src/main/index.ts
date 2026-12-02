@@ -4,6 +4,7 @@ import {
   profileLocation,
   completeProfileRelocation,
 } from "./infrastructure/profile-location";
+import { developmentProfileLocation } from "./infrastructure/development-profile.mjs";
 import { nativeStorageManagement } from "./platform/storage-management";
 import { WindowDelivery } from "./platform/window-delivery";
 import branding from "../../config/branding.json";
@@ -151,13 +152,17 @@ async function trustedShippedPlugins(
   return paths;
 }
 
-app.setName(branding.name);
-if (process.platform === "win32") app.setAppUserModelId(branding.appId);
+// A renamed Electron executable still starts source apps through default_app.
+const releaseRuntime = app.isPackaged && !process.defaultApp;
+const applicationName = releaseRuntime ? branding.name : `${branding.name} Dev`;
+const applicationId = releaseRuntime ? branding.appId : `${branding.appId}.dev`;
+app.setName(applicationName);
+if (process.platform === "win32") app.setAppUserModelId(applicationId);
 // Yomni's profile root is separate from Electron's Chromium-managed directory.
 const home = app.getPath("home");
 const requestedProfile =
   process.env.YOMNI_DATA_DIR || process.env.YOMNI_TEST_DATA;
-if (!requestedProfile) {
+if (releaseRuntime && !requestedProfile) {
   try {
     await completeProfileRelocation(home);
   } catch (error) {
@@ -170,15 +175,20 @@ if (!requestedProfile) {
     );
   }
 }
-const paths = profilePaths(profileLocation(home, requestedProfile));
+const paths = profilePaths(
+  releaseRuntime
+    ? profileLocation(home, requestedProfile)
+    : developmentProfileLocation(home, requestedProfile),
+);
 const profileRelocation = new ProfileRelocation(
   home,
   paths.root,
-  !!requestedProfile,
+  !releaseRuntime || !!requestedProfile,
 );
 for (const directory of [paths.electron, paths.logs])
   mkdirSync(directory, { recursive: true });
 app.setPath("userData", paths.electron);
+app.setPath("sessionData", paths.electron);
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -243,6 +253,7 @@ function createWindow(): BrowserWindow {
   const restored = restoredWindow();
   const nativeTitleBarOverlay = process.platform === "linux";
   const window = new BrowserWindow({
+    title: applicationName,
     width: Math.min(1400, width),
     height: Math.min(900, height),
     ...(restored?.bounds ?? {}),
@@ -266,7 +277,9 @@ function createWindow(): BrowserWindow {
     },
   });
 
-  configureAppTaskbarIcon(window);
+  configureAppTaskbarIcon(window, applicationId, releaseRuntime);
+  if (!releaseRuntime)
+    window.on("page-title-updated", (event) => event.preventDefault());
   if (restored?.maximized) window.maximize();
   trackWorkspaceWindow(window);
   mainWindows.add(window);
@@ -305,7 +318,7 @@ function showMainWindow(): BrowserWindow {
 app.whenReady().then(async () => {
   if (!primaryInstance) return;
   if (process.platform === "win32")
-    process.env.YOMNI_CONSOLE_NODE = app.isPackaged
+    process.env.YOMNI_CONSOLE_NODE = releaseRuntime
       ? join(process.resourcesPath, "console-node", "node.exe")
       : resolve(
           __dirname,
@@ -322,10 +335,10 @@ app.whenReady().then(async () => {
   };
   startupMark("ready");
   Menu.setApplicationMenu(null);
-  const bundledConfig = app.isPackaged
+  const bundledConfig = releaseRuntime
     ? join(process.resourcesPath, "config/default.yml")
     : resolve(__dirname, "../../config/default.yml");
-  const shippedPlugins = app.isPackaged
+  const shippedPlugins = releaseRuntime
     ? join(process.resourcesPath, "plugins")
     : resolve(__dirname, "../../artifacts/product-plugins");
   const selectedPluginRoot =
@@ -338,10 +351,10 @@ app.whenReady().then(async () => {
   const configurationOverride = process.env.YOMNI_CONFIG;
   const developmentBridgeDirectory = process.env.YOMNI_DEV_BRIDGE_DIR;
   const lockedShippedPaths =
-    app.isPackaged || !selectedPluginRoot
+    releaseRuntime || !selectedPluginRoot
       ? await productPluginRoot(
           shippedPlugins,
-          app.isPackaged ? app.getVersion() : product.version,
+          releaseRuntime ? app.getVersion() : product.version,
         )
       : undefined;
   const sandboxDocuments = new SandboxDocuments();
@@ -552,7 +565,7 @@ app.whenReady().then(async () => {
               platform: process.platform,
               arch: process.arch,
               version: app.getVersion(),
-              packaged: app.isPackaged,
+              packaged: releaseRuntime,
               executable: process.execPath,
               resourcesPath: process.resourcesPath,
             }),
@@ -591,19 +604,27 @@ app.whenReady().then(async () => {
       // The packaged lock selects exact plugin locations. Explicit development
       // and external roots still use ordinary directory discovery.
       ...distributionPaths(
-        app.isPackaged,
+        releaseRuntime,
         process.resourcesPath,
         __dirname,
         selectedPluginRoot,
         process.env.YOMNI_DEFAULT_CONFIG ??
           process.env.YOMNI_DEFAULT_CONFIG ??
           bundledConfig,
-        app.isPackaged ? null : lockedShippedPaths ? shippedPlugins : undefined,
+        releaseRuntime ? null : lockedShippedPaths ? shippedPlugins : undefined,
       ),
-      ...(app.isPackaged && lockedShippedPaths
+      ...(releaseRuntime && lockedShippedPaths
         ? { shippedPluginDirectories: lockedShippedPaths }
         : {}),
-      development: !app.isPackaged && !!process.env.YOMNI_DEV_BRIDGE_DIR,
+      ...(!releaseRuntime
+        ? {
+            developmentDefaults: resolve(
+              __dirname,
+              "../../config/development.yml",
+            ),
+          }
+        : {}),
+      development: !releaseRuntime && !!process.env.YOMNI_DEV_BRIDGE_DIR,
       configurationWorkspace: async (projectId, sessionId) =>
         (
           await workspaceBindings.context({
@@ -611,7 +632,7 @@ app.whenReady().then(async () => {
             ...(sessionId ? { sessionId } : {}),
           })
         ).path,
-      trustedBundled: app.isPackaged
+      trustedBundled: releaseRuntime
         ? await trustedShippedPlugins(
             shippedPlugins,
             bundledConfig,
@@ -648,9 +669,9 @@ app.whenReady().then(async () => {
   const market = new PluginMarket(
     paths.pluginMarket,
     plugins,
-    app.isPackaged ? app.getVersion() : product.version,
+    releaseRuntime ? app.getVersion() : product.version,
     {
-      defaults: app.isPackaged
+      defaults: releaseRuntime
         ? join(process.resourcesPath, "market-source.json")
         : resolve(__dirname, "../../market-source.json"),
       request: marketFetch,
@@ -701,7 +722,7 @@ app.whenReady().then(async () => {
   const revisions = new PluginRevisionService(
     revisionStore,
     revisionCompiler(
-      revisionCompilerPath(app.isPackaged, process.resourcesPath, __dirname),
+      revisionCompilerPath(releaseRuntime, process.resourcesPath, __dirname),
     ),
     plugins,
     {
@@ -860,7 +881,7 @@ app.whenReady().then(async () => {
     console.info("[yomni.startup]", JSON.stringify(startupStages));
   applicationReady = true;
   showMainWindow();
-  if (!app.isPackaged && developmentBridgeDirectory) {
+  if (!releaseRuntime && developmentBridgeDirectory) {
     const closeBridge = await startDevelopmentBridge({
       directory: developmentBridgeDirectory,
       plugins,

@@ -50,22 +50,6 @@ if (userDirectory.userDir !== undefined && command !== "dev")
     "--user-dir is supported by dev; use dev -- --user-dir new for a fresh profile",
   );
 forwarded = userDirectory.args;
-if (
-  command === "dev" &&
-  !forwarded.includes("--dry-run") &&
-  !forwarded.includes("--prepare-only")
-) {
-  const explicitDataDirectory =
-    userDirectory.userDir !== undefined || !!process.env.YOMNI_DATA_DIR;
-  const selectedDataDirectory = prepareDevUserDirectory(userDirectory.userDir, {
-    fallback: process.env.YOMNI_DATA_DIR
-      ? resolve(process.env.YOMNI_DATA_DIR)
-      : undefined,
-    freshRoot: join(host, "artifacts", "test-profiles"),
-  });
-  if (explicitDataDirectory) process.env.YOMNI_DATA_DIR = selectedDataDirectory;
-  process.stdout.write(`Yomni data: ${selectedDataDirectory}\n`);
-}
 const npmCli = process.env.npm_execpath;
 
 if (!npmCli || !existsSync(npmCli)) {
@@ -222,10 +206,14 @@ switch (command) {
       );
       break;
     }
-    if (fresh && !prepareOnly) {
-      process.env.YOMNI_DATA_DIR = prepareDevUserDirectory("new", {
-        freshRoot: join(host, "artifacts", "test-profiles"),
-      });
+    if (!prepareOnly) {
+      process.env.YOMNI_DATA_DIR = prepareDevUserDirectory(
+        fresh ? "new" : userDirectory.userDir,
+        {
+          fallback: process.env.YOMNI_DATA_DIR || undefined,
+          freshRoot: join(host, "artifacts", "test-profiles"),
+        },
+      );
       console.log(`Yomni data: ${process.env.YOMNI_DATA_DIR}`);
     }
     const started = performance.now();

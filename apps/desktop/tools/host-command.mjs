@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { statSync } from "node:fs";
+import { prepareWindowsDevRuntime } from "./dev-runtime.mjs";
 import { prepareWindowsConsoleNode } from "./distribution/console-node.mjs";
 const require = createRequire(import.meta.url);
 const [command, ...args] = process.argv.slice(2);
@@ -57,6 +58,10 @@ if (prepareOnly)
   console.log(
     `[dev:entry] ${JSON.stringify({ command: electronVite, args: ["dev", ...forwarded], plugins: process.env.YOMNI_PLUGINS_DIR })}`,
   );
-else run(electronVite, [command === "dev" ? "dev" : "build", ...forwarded]);
+else {
+  if (command === "dev" && process.platform === "win32")
+    process.env.ELECTRON_EXEC_PATH = await prepareWindowsDevRuntime();
+  run(electronVite, [command === "dev" ? "dev" : "build", ...forwarded]);
+}
 if (command === "build") run("tools/distribution/prepare-product-plugins.mjs");
 if (command === "package") run("tools/distribution/package-desktop.mjs");
