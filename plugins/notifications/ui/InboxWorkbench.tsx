@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type {
   NotificationRecord,
   NotificationSnapshot,
@@ -13,7 +13,6 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-  CollectionToolbar,
   CollectionState,
   ManagementWorkspace,
   UiProvider,
@@ -24,7 +23,7 @@ import {
   InboxDetail,
   QuestionInteraction,
 } from "@yomni/ui";
-import { Menu } from "@yomni/ui/menu";
+import { Menu, type MenuItem } from "@yomni/ui/menu";
 import {
   Inbox,
   MessageCircleQuestion,
@@ -33,6 +32,7 @@ import {
   CircleAlert,
   RefreshCw,
   Search,
+  ListFilter,
   CheckCheck,
 } from "@yomni/ui/icons";
 import uiCss from "@yomni/ui/styles.css";
@@ -47,6 +47,17 @@ const copy = {
     later: "Snoozed",
     history: "History",
     search: "Search inbox",
+    filters: "Filters",
+    requests: "Requests",
+    updates: "Updates",
+    kinds: {
+      question: "Question",
+      approval: "Approval",
+      result: "Result",
+      message: "Notification",
+    },
+    more: "More",
+    moreActions: "More actions",
     project: "Project",
     allProjects: "All projects",
     noProject: "Without a project",
@@ -83,6 +94,17 @@ const copy = {
     later: "稍后处理",
     history: "历史",
     search: "搜索收件箱",
+    filters: "筛选",
+    requests: "待处理请求",
+    updates: "通知动态",
+    kinds: {
+      question: "问答",
+      approval: "审批",
+      result: "结果",
+      message: "通知",
+    },
+    more: "更多",
+    moreActions: "更多操作",
     project: "项目",
     allProjects: "所有项目",
     noProject: "无项目",
@@ -132,6 +154,19 @@ function icon(item: NotificationRecord) {
   return <Icon size={15} />;
 }
 
+function subject(item: NotificationRecord) {
+  return item.request?.questions?.[0]?.title || item.title;
+}
+
+function detailBody(item: NotificationRecord) {
+  const heading = subject(item);
+  if (item.body === item.title || item.body === heading) return "";
+  if (item.kind === "question" && item.body.startsWith(heading + "\n")) {
+    return item.body.slice(heading.length + 1);
+  }
+  return item.body;
+}
+
 export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
   const [snapshot, setSnapshot] = useState(props.snapshot);
   const [failed, setFailed] = useState(false);
@@ -141,6 +176,8 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
   const [query, setQuery] = useState("");
   const [project, setProject] = useState("all");
   const [source, setSource] = useState("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterId = useId();
   const [selectedId, setSelectedId] = useState<string>();
   const [wide, setWide] = useState(false);
   const body = useRef<HTMLDivElement>(null);
@@ -200,7 +237,6 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
     };
   }, [props.api, props.active]);
   const t = copy[snapshot.locale.startsWith("zh") ? "zh" : "en"];
-  const questionTitle = snapshot.locale.startsWith("zh") ? "问答" : "Questions";
   const inbox = data(snapshot);
   const items = inbox?.items ?? [];
   const shown = inboxItems(items, tab, query, project, source);
@@ -208,6 +244,13 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
     (item) => item.pending && needsAttention(item),
   ).length;
   const selected = shown.find((item) => item.id === selectedId);
+  const groups =
+    tab === "now"
+      ? [
+          { label: t.requests, items: shown.filter((item) => item.pending) },
+          { label: t.updates, items: shown.filter((item) => !item.pending) },
+        ]
+      : [{ label: t[tab], items: shown }];
   useEffect(() => {
     if (!body.current) return;
     const observer = new ResizeObserver(([entry]) =>
@@ -317,6 +360,115 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
       if (mounted.current) setError(true);
     }
   };
+  const filterCount = Number(project !== "all") + Number(source !== "all");
+  const hasConversation = !!selected?.target && "sessionId" in selected.target;
+  const liveQuestions =
+    selected?.kind === "question" && selected.pending && !selected.checking
+      ? selected.request?.questions
+      : undefined;
+  const message = selected ? detailBody(selected) : "";
+  const moreActions: MenuItem[] = [];
+  if (selected) {
+    if (hasConversation && selected.pending) {
+      moreActions.push({ label: t.open, onSelect: () => void open(selected) });
+    }
+    if (!selected.pending && !selected.read) {
+      moreActions.push({
+        label: t.read,
+        onSelect: () => void act("read", selected),
+      });
+    }
+    if (
+      selected.kind === "question" &&
+      selected.pending &&
+      !selected.checking
+    ) {
+      moreActions.push({
+        label: t.cancel,
+        onSelect: () => void act("respond", selected, null),
+      });
+    }
+  }
+  const date = new Intl.DateTimeFormat(snapshot.locale, {
+    month: "short",
+    day: "numeric",
+  });
+  const time = new Intl.DateTimeFormat(snapshot.locale, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const dueDateTime = new Intl.DateTimeFormat(snapshot.locale, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const timestamp = new Intl.DateTimeFormat(snapshot.locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  const today = new Date().toDateString();
+  const queueTime = (item: NotificationRecord) => {
+    if (tab === "later" && item.snoozedUntil) {
+      const due = new Date(item.snoozedUntil);
+      return (due.toDateString() === today ? time : dueDateTime).format(due);
+    }
+    const created = new Date(item.createdAt);
+    return (created.toDateString() === today ? time : date).format(created);
+  };
+  const toolbar = (
+    <div className="inbox-queue-toolbar">
+      <div className="inbox-queue-search">
+        <Input
+          hideLabel
+          label={t.search}
+          placeholder={t.search}
+          value={query}
+          onChange={setQuery}
+          leftIcon={<Search size={14} />}
+        />
+        <Tooltip content={t.filters}>
+          <IconButton
+            size="icon"
+            variant="quiet"
+            className="inbox-filter-toggle"
+            aria-label={t.filters}
+            aria-expanded={filtersOpen}
+            aria-controls={filterId}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            <ListFilter size={16} />
+            {filterCount > 0 && (
+              <span className="inbox-filter-count">{filterCount}</span>
+            )}
+          </IconButton>
+        </Tooltip>
+      </div>
+      <div id={filterId} className="inbox-queue-filters" hidden={!filtersOpen}>
+        <Select
+          label={t.project}
+          width="compact"
+          value={project}
+          onValueChange={setProject}
+          options={[
+            { value: "all", label: t.allProjects },
+            { value: "none", label: t.noProject },
+            ...projects.map(([value, label]) => ({ value, label })),
+          ]}
+        />
+        <Select
+          label={t.source}
+          width="compact"
+          value={source}
+          onValueChange={setSource}
+          options={[
+            { value: "all", label: t.allSources },
+            ...sources.map(([value, label]) => ({ value, label })),
+          ]}
+        />
+      </div>
+    </div>
+  );
   return (
     <>
       <style>{uiCss + css}</style>
@@ -389,277 +541,197 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
           {(error || failed) && (
             <DialogNotice tone="error">{t.failure}</DialogNotice>
           )}
-          <CollectionToolbar
-            layout="workbench"
-            search={
-              <Input
-                hideLabel
-                label={t.search}
-                placeholder={t.search}
-                value={query}
-                onChange={setQuery}
-                leftIcon={<Search size={14} />}
-              />
-            }
-            filters={
-              <>
-                <Select
-                  label={t.project}
-                  width="compact"
-                  value={project}
-                  onValueChange={setProject}
-                  options={[
-                    { value: "all", label: t.allProjects },
-                    { value: "none", label: t.noProject },
-                    ...projects.map(([value, label]) => ({ value, label })),
-                  ]}
-                />
-                <Select
-                  label={t.source}
-                  width="compact"
-                  value={source}
-                  onValueChange={setSource}
-                  options={[
-                    { value: "all", label: t.allSources },
-                    ...sources.map(([value, label]) => ({ value, label })),
-                  ]}
-                />
-              </>
-            }
-          />
           <div className="inbox-body" ref={body}>
-            {!inbox ? (
-              <CollectionState
-                placement="centered"
-                icon={<Inbox size={24} />}
-                title={t.loading}
-              />
-            ) : !shown.length ? (
-              <CollectionState
-                placement="centered"
-                icon={<Inbox size={24} />}
-                title={
-                  hasFilters
-                    ? t.noMatches
-                    : tab === "now"
-                      ? t.empty
-                      : tab === "later"
-                        ? t.noSnoozed
-                        : t.noHistory
-                }
-                action={
-                  hasFilters ? (
-                    <Button size="small" variant="quiet" onClick={clear}>
-                      {t.clear}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ) : (
-              <InboxLayout
-                list={
-                  <InboxList
-                    label={t.title}
-                    items={shown.map((item) => ({
-                      id: item.id,
-                      title: item.request?.questions?.[0]?.title ?? item.title,
-                      summary:
-                        item.kind === "question" || item.body === item.title
-                          ? undefined
-                          : item.body,
-                      meta: [item.projectLabel, item.sourceLabel]
-                        .filter(Boolean)
-                        .join(" · "),
-                      time:
-                        tab === "later" && item.snoozedUntil
-                          ? t.resumesAt(
-                              new Date(item.snoozedUntil).toLocaleString(
-                                snapshot.locale,
-                                {
-                                  month: "short",
-                                  day: "numeric",
-                                  hour: "numeric",
-                                  minute: "2-digit",
-                                },
-                              ),
-                            )
-                          : new Date(item.createdAt).toLocaleDateString(
-                              snapshot.locale,
-                              {
-                                month: "short",
-                                day: "numeric",
-                              },
-                            ),
-                      pending: tab !== "later" && item.pending,
-                      unread: tab !== "later" && !item.read,
-                      status: item.checking ? t.checking : t.pending,
-                      icon: icon(item),
-                    }))}
-                    selectedId={selectedId}
-                    onSelect={select}
+            <InboxLayout
+              toolbar={toolbar}
+              list={
+                !inbox || !shown.length ? (
+                  <CollectionState
+                    placement="centered"
+                    icon={<Inbox size={24} />}
+                    title={
+                      !inbox
+                        ? t.loading
+                        : hasFilters
+                          ? t.noMatches
+                          : tab === "now"
+                            ? t.empty
+                            : tab === "later"
+                              ? t.noSnoozed
+                              : t.noHistory
+                    }
+                    action={
+                      hasFilters ? (
+                        <Button size="small" variant="quiet" onClick={clear}>
+                          {t.clear}
+                        </Button>
+                      ) : undefined
+                    }
                   />
-                }
-                detail={
-                  selected && (
-                    <InboxDetail
-                      key={selected.id}
-                      icon={icon(selected)}
-                      title={
-                        selected.kind === "question"
-                          ? questionTitle
-                          : selected.title
-                      }
-                      meta={[
-                        selected.projectLabel,
-                        selected.sourceLabel,
-                        new Date(selected.createdAt).toLocaleString(
-                          snapshot.locale,
-                        ),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      status={
-                        <span>
-                          {tab === "later" && selected.snoozedUntil
-                            ? t.resumesAt(
-                                new Date(selected.snoozedUntil).toLocaleString(
-                                  snapshot.locale,
-                                ),
-                              )
-                            : label(selected)}
-                        </span>
-                      }
-                      onBack={() => setSelectedId(undefined)}
-                      backLabel={t.back}
-                      actions={
-                        <>
-                          {tab === "now" && !selected.checking && (
-                            <Menu
-                              label={t.snooze}
-                              size="compact"
-                              popupPlacement="above-start"
-                              disabled={busy}
-                              triggerContent={t.snooze}
-                              items={snoozePresets.map((preset) => ({
-                                label: t.presets[preset],
-                                onSelect: () =>
-                                  void act("snooze", selected, preset),
-                              }))}
-                            />
-                          )}
-                          {tab === "later" && (
-                            <Button
-                              size="small"
-                              variant="quiet"
-                              disabled={busy || selected.checking}
-                              onClick={() => void act("resume", selected)}
-                            >
-                              {t.resume}
-                            </Button>
-                          )}
-                          {selected.target &&
-                            "sessionId" in selected.target && (
-                              <Button
-                                size="small"
-                                variant="quiet"
-                                disabled={busy}
-                                onClick={() => void open(selected)}
-                              >
-                                {t.open}
-                              </Button>
-                            )}
-                          {!selected.pending && !selected.read && (
-                            <Button
-                              size="small"
-                              variant="quiet"
-                              disabled={busy}
-                              onClick={() => void act("read", selected)}
-                            >
-                              {t.read}
-                            </Button>
-                          )}
-                          {selected.kind === "question" &&
-                            selected.pending &&
-                            !selected.checking && (
-                              <Button
-                                size="small"
-                                variant="quiet"
-                                disabled={busy}
-                                onClick={() =>
-                                  void act("respond", selected, null)
-                                }
-                              >
-                                {t.cancel}
-                              </Button>
-                            )}
-                        </>
-                      }
-                    >
-                      {selected.kind === "question" &&
+                ) : (
+                  groups
+                    .filter((group) => group.items.length)
+                    .map((group) => (
+                      <InboxList
+                        key={group.label}
+                        label={group.label}
+                        showLabel={tab === "now"}
+                        items={group.items.map((item) => ({
+                          id: item.id,
+                          title: subject(item),
+                          summary:
+                            item.kind === "question" || item.body === item.title
+                              ? undefined
+                              : item.body,
+                          meta: [item.sourceLabel, item.projectLabel]
+                            .filter(Boolean)
+                            .join(" · "),
+                          time: queueTime(item),
+                          pending: item.pending,
+                          unread: !item.read && !item.pending,
+                          status: item.checking ? t.checking : undefined,
+                          icon: icon(item),
+                        }))}
+                        selectedId={selectedId}
+                        onSelect={select}
+                      />
+                    ))
+                )
+              }
+              detail={
+                selected && (
+                  <InboxDetail
+                    key={selected.id}
+                    icon={icon(selected)}
+                    context={t.kinds[selected.kind ?? "message"]}
+                    tools={
+                      <>
+                        {tab === "now" && !selected.checking && (
+                          <Menu
+                            label={t.snooze}
+                            size="compact"
+                            popupAlign="end"
+                            disabled={busy}
+                            triggerContent={t.snooze}
+                            items={snoozePresets.map((preset) => ({
+                              label: t.presets[preset],
+                              onSelect: () =>
+                                void act("snooze", selected, preset),
+                            }))}
+                          />
+                        )}
+                        {tab === "later" && (
+                          <Button
+                            size="small"
+                            variant="quiet"
+                            disabled={busy || selected.checking}
+                            onClick={() => void act("resume", selected)}
+                          >
+                            {t.resume}
+                          </Button>
+                        )}
+                        {moreActions.length > 0 && (
+                          <Menu
+                            size="compact"
+                            label={t.moreActions}
+                            triggerContent={t.more}
+                            popupAlign="end"
+                            items={moreActions}
+                            disabled={busy}
+                          />
+                        )}
+                      </>
+                    }
+                    title={
+                      liveQuestions?.length ? undefined : subject(selected)
+                    }
+                    meta={[
+                      selected.projectLabel,
+                      selected.sourceLabel,
+                      timestamp.format(new Date(selected.createdAt)),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    status={
+                      tab === "later" && selected.snoozedUntil
+                        ? t.resumesAt(
+                            timestamp.format(new Date(selected.snoozedUntil)),
+                          )
+                        : label(selected)
+                    }
+                    onBack={() => {
+                      setSelectedId(undefined);
+                      requestAnimationFrame(() => {
+                        body.current
+                          ?.querySelector<HTMLElement>(
+                            `[data-inbox-item="${CSS.escape(selected.id)}"]`,
+                          )
+                          ?.focus();
+                      });
+                    }}
+                    backLabel={t.back}
+                    actions={
+                      hasConversation && !selected.pending ? (
+                        <Button
+                          size="small"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => void open(selected)}
+                        >
+                          {t.open}
+                        </Button>
+                      ) : undefined
+                    }
+                  >
+                    {liveQuestions?.length ? (
+                      <QuestionInteraction
+                        variant="embedded"
+                        questions={liveQuestions.map((question) => ({
+                          ...question,
+                          options: question.options.map((option) => ({
+                            ...option,
+                          })),
+                        }))}
+                        status="waiting"
+                        locale={snapshot.locale.startsWith("zh") ? "zh" : "en"}
+                        busy={busy}
+                        onComplete={(answers) =>
+                          act("respond", selected, JSON.stringify({ answers }))
+                        }
+                      />
+                    ) : message ? (
+                      <p>{message}</p>
+                    ) : null}
+                    {selected.kind === "approval" &&
+                      selected.request?.detail && (
+                        <pre>{selected.request.detail}</pre>
+                      )}
+                    {selected.kind === "approval" &&
                       selected.pending &&
-                      !selected.checking &&
-                      selected.request?.questions ? (
-                        <QuestionInteraction
-                          variant="embedded"
-                          questions={selected.request.questions.map(
-                            (question) => ({
-                              ...question,
-                              options: question.options.map((option) => ({
-                                ...option,
-                              })),
-                            }),
-                          )}
-                          status="waiting"
-                          locale={
-                            snapshot.locale.startsWith("zh") ? "zh" : "en"
-                          }
-                          busy={busy}
-                          onComplete={(answers) =>
-                            act(
-                              "respond",
-                              selected,
-                              JSON.stringify({ answers }),
-                            )
-                          }
-                        />
-                      ) : selected.body !== selected.title ? (
-                        <p>{selected.body}</p>
-                      ) : null}
-                      {selected.kind === "approval" &&
-                        selected.request?.detail && (
-                          <pre>{selected.request.detail}</pre>
-                        )}
-                      {selected.kind === "approval" &&
-                        selected.pending &&
-                        !selected.checking && (
-                          <div className="inbox-approval-actions">
-                            <Button
-                              size="small"
-                              variant="primary"
-                              disabled={busy}
-                              onClick={() =>
-                                void act("respond", selected, true)
-                              }
-                            >
-                              {t.approve}
-                            </Button>
-                            <Button
-                              size="small"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() =>
-                                void act("respond", selected, false)
-                              }
-                            >
-                              {t.reject}
-                            </Button>
-                          </div>
-                        )}
-                    </InboxDetail>
-                  )
-                }
-              />
-            )}
+                      !selected.checking && (
+                        <div className="inbox-approval-actions">
+                          <Button
+                            size="small"
+                            variant="primary"
+                            disabled={busy}
+                            onClick={() => void act("respond", selected, true)}
+                          >
+                            {t.approve}
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void act("respond", selected, false)}
+                          >
+                            {t.reject}
+                          </Button>
+                        </div>
+                      )}
+                  </InboxDetail>
+                )
+              }
+            />
           </div>
         </ManagementWorkspace>
       </UiProvider>

@@ -6,7 +6,7 @@ const sources = JSON.parse(
 );
 for (const { project, file, sha256 } of sources) {
   let content = await readFile(new URL(`${project}/${file}`, root), "utf8");
-  // Host inert handling, optional localization slots and erased type assertions.
+  // Host adaptations for inert handling, localization, embedded presentation and erased type assertions.
   content = content
     .replace(/\r\n/g, "\n")
     .replace(/from "(?:\.\.\/)+icons\.js"/g, 'from "lucide-react"')
@@ -20,6 +20,20 @@ for (const { project, file, sha256 } of sources) {
       "",
     )
     .replace("      labels,\n", "")
+    .replace("  headingLevel?: 2 | 3;\n", "")
+    .replace("      headingLevel = 3,\n", "")
+    .replace(
+      '    const QuestionHeading = headingLevel === 2 ? "h2" : "h3";\n',
+      "",
+    )
+    .replace("<QuestionHeading\n", "<h3\n")
+    .replace("</QuestionHeading>", "</h3>")
+    .replace("  otherLeadingIcon?: React.ReactNode;\n", "")
+    .replace("      otherLeadingIcon,\n", "")
+    .replace("            leadingIcon={otherLeadingIcon}\n", "")
+    .replace("  leadingIcon?: React.ReactNode;\n", "")
+    .replace("  leadingIcon,\n", "")
+    .replace("      {leadingIcon}\n", "")
     .replaceAll(" ?? labels?.other", "")
     .replace(
       'labels?.otherPlaceholder ?? "Describe in your own words…"',
@@ -46,5 +60,5 @@ for (const { project, file, sha256 } of sources) {
     throw new Error(`Original source changed: ${project}/${file}`);
 }
 console.log(
-  `${sources.length} original component/dependency sources verified (imports relocated; host inert guard; optional localization slots; type-only assertions).`,
+  `${sources.length} original component/dependency sources verified (imports relocated; host inert guard; localization and embedded presentation; type-only assertions).`,
 );

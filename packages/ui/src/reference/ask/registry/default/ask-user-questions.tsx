@@ -101,6 +101,8 @@ export interface AskUserQuestionsProps
   onSkip?: (questionId: string, currentIndex: number) => void;
   skipLabel?: string;
   labels?: { progress?: (current: number, total: number) => string; back?: string; finish?: string; continue?: string; other?: string; otherPlaceholder?: string; freeTextPlaceholder?: string };
+  headingLevel?: 2 | 3;
+  otherLeadingIcon?: React.ReactNode;
   /** Pins the flow to one step of the size ladder (default 36px, compact
    *  28px — see /docs/sizes). Omitted, it follows the surrounding
    *  SizeProvider. */
@@ -143,6 +145,8 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
       onSkip,
       skipLabel = "Skip",
       labels,
+      headingLevel = 3,
+      otherLeadingIcon,
       size,
       className,
       ...rest
@@ -154,6 +158,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
     // ladder-aware children (Button etc.) via the SizeProvider wrap below.
     const sizeClasses = useSize(size);
     const compact = sizeClasses.variant === "compact";
+    const QuestionHeading = headingLevel === 2 ? "h2" : "h3";
 
     // ── Controlled / uncontrolled state ──────────────────────────
     const [internalIndex, setInternalIndex] = useState(defaultCurrentIndex);
@@ -1133,6 +1138,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
             shape={shape}
             chipContent={otherIndex + 1}
             chipFilled={otherText.length > 0}
+            leadingIcon={otherLeadingIcon}
             isMulti={isMulti}
             // Other body is a textarea that may grow past one line;
             // only switch to top-aligned when it actually wraps, so
@@ -1285,13 +1291,13 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
             >
               <div key={qId} className="flex flex-col gap-2">
               {/* Question title */}
-              <h3
+              <QuestionHeading
                 id={`${reactId}-${qId}-title`}
                 className="text-[16px] text-foreground leading-snug"
                 style={{ fontVariationSettings: fontWeights.semibold }}
               >
                 {question.title}
-              </h3>
+              </QuestionHeading>
 
               {/* freeText: a single open-ended textarea is the whole answer —
                   no option rows, no chips. It auto-focuses (see the freeText
@@ -1627,6 +1633,7 @@ interface RowProps {
   shape: ReturnType<typeof useShape>;
   chipContent: React.ReactNode;
   chipFilled: boolean;
+  leadingIcon?: React.ReactNode;
   isMulti: boolean;
   ariaLabel?: string;
   "aria-checked"?: boolean;
@@ -1665,6 +1672,7 @@ function Row({
   shape,
   chipContent,
   chipFilled,
+  leadingIcon,
   isMulti,
   ariaLabel,
   showArrow,
@@ -1860,6 +1868,7 @@ function Row({
           selections can merge into a single block (see AskUserQuestions's
           selectedGroups / merged-bg block). Row keeps z-10 to sit above it. */}
 
+      {leadingIcon}
       {chipPosition === "left" && chipSlot}
 
       {/* Body — fills row */}

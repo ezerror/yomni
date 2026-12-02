@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   MessageCircleQuestion,
+  Pencil,
 } from "./icons.js";
 import { IconButton } from "./primitives.js";
 import {
@@ -48,6 +49,13 @@ export function QuestionInteraction({
   const t = (zh: string, en: string) => (locale === "zh" ? zh : en);
   const embedded = variant === "embedded";
   const formClassName = embedded ? "yomni-question-form-embedded" : undefined;
+  const otherLeadingIcon = embedded ? (
+    <Pencil
+      className="yomni-question-write-icon"
+      size={13}
+      aria-hidden="true"
+    />
+  ) : undefined;
   const answered = questions.filter((q, i) => {
     const answer = answers?.[q.id ?? `q-${i}`];
     return answer && !answer.skipped;
@@ -86,6 +94,8 @@ export function QuestionInteraction({
           <AskUserQuestions
             questions={questions}
             className={formClassName}
+            headingLevel={embedded ? 2 : 3}
+            otherLeadingIcon={otherLeadingIcon}
             currentIndex={currentIndex}
             onCurrentIndexChange={setCurrentIndex}
             inert={busy || submitting || submitted || !onComplete}
@@ -158,6 +168,8 @@ export function QuestionInteraction({
             <AskUserQuestions
               questions={questions}
               className={formClassName}
+              headingLevel={embedded ? 2 : 3}
+              otherLeadingIcon={otherLeadingIcon}
               answers={answers}
               currentIndex={currentIndex}
               inert

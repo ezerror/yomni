@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "@playwright/test";
@@ -14,15 +14,50 @@ import {
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 
+const locale = process.env.YOMNI_INBOX_LOCALE;
+const responsive = process.env.YOMNI_INBOX_RESPONSIVE === "1";
+const sample = locale?.startsWith("zh")
+  ? {
+      project: "帮助中心",
+      longProject: "帮助中心桌面版发布、入门指南与离线安装文档",
+      prompts: {
+        question: "确认发布说明的交付格式",
+        approval: "检查发布说明草稿",
+        result: "撰写桌面版发布说明",
+      },
+      firstQuestion: "发布说明用什么格式交付？",
+      nextQuestion: "哪些更新需要重点说明？",
+      answer: "重点说明离线安装和工作区切换。",
+      checked: "已检查草稿，安装步骤还需要补充。",
+      finished: "发布说明草稿已准备好，可以开始审阅。",
+    }
+  : {
+      project: "Help center",
+      longProject:
+        "Help center desktop rollout and offline installation documentation",
+      prompts: {
+        question: "Confirm the release notes format",
+        approval: "Review the release notes draft",
+        result: "Draft the desktop release notes",
+      },
+      firstQuestion: "What format should the release notes use?",
+      nextQuestion: "Which changes should the release notes highlight?",
+      answer: "Highlight offline installation and workspace switching.",
+      checked: "The draft needs one more step in the installation guide.",
+      finished: "The release notes draft is ready for review.",
+    };
+const draftFile = "release-notes.md";
 const desktop = resolve(fileURLToPath(new URL("../../", import.meta.url)));
-const artifacts = join(desktop, "artifacts/desktop", `inbox-${Date.now()}`);
+const artifactsRoot = join(desktop, "artifacts/desktop");
+await mkdir(artifactsRoot, { recursive: true });
+const artifacts = await mkdtemp(join(artifactsRoot, `inbox-${Date.now()}-`));
 const profile = join(artifacts, "profile");
 const workspace = join(artifacts, "workspace");
 await mkdir(workspace, { recursive: true });
 await mkdir(profile, { recursive: true });
 await writeFile(
-  join(workspace, "report.txt"),
-  "Inbox local acceptance fixture.\n",
+  join(workspace, draftFile),
+  "# Desktop release notes\n\n- Added offline installation.\n",
 );
 const auth = await localAuthFixture();
 const config = parse(
@@ -54,7 +89,10 @@ const server = createServer(async (request, response) => {
       typeof user?.content === "string"
         ? user.content
         : JSON.stringify(user?.content);
-    const kind = /INBOX_CASE:(\w+)/.exec(content)?.[1] ?? "result";
+    const kind =
+      Object.keys(sample.prompts).find((kind) =>
+        content?.includes(sample.prompts[kind]),
+      ) ?? "result";
     const answered = input.messages?.some((item) => item.role === "tool");
     const tool = kind === "question" ? "ask_user_question" : "filesystem_read";
     const advertised = input.tools?.map((item) => item.function?.name) ?? [];
@@ -65,7 +103,7 @@ const server = createServer(async (request, response) => {
             questions: [
               {
                 id: "format",
-                title: "Choose the report format",
+                title: sample.firstQuestion,
                 options: [
                   { id: "md", title: "Markdown" },
                   { id: "html", title: "HTML" },
@@ -74,14 +112,14 @@ const server = createServer(async (request, response) => {
               },
               {
                 id: "notes",
-                title: "Notes for the report",
+                title: sample.nextQuestion,
                 options: [],
                 freeText: true,
                 skippable: false,
               },
             ],
           }
-        : { path: "." };
+        : { path: draftFile };
     const delta =
       !answered && kind !== "result"
         ? {
@@ -94,7 +132,7 @@ const server = createServer(async (request, response) => {
               },
             ],
           }
-        : { content: `Inbox ${kind} finished. The report is ready.` };
+        : { content: kind === "approval" ? sample.checked : sample.finished };
     response.writeHead(200, { "Content-Type": "text/event-stream" });
     response.write(
       `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`,
@@ -127,7 +165,6 @@ for (const key of [
   delete env[key];
 let app, page;
 const logs = [];
-const responsive = process.env.YOMNI_INBOX_RESPONSIVE === "1";
 const capture = async (name) => {
   await page.waitForTimeout(400);
   // Native capture preserves the complete client area at non-default browser zoom.
@@ -142,8 +179,20 @@ const capture = async (name) => {
   await writeFile(join(artifacts, `${name}.png`), Buffer.from(png, "base64"));
 };
 const snoozeName = /^(稍后处理|Snooze)$/;
+const moreActionsName = /^(更多操作|More actions)$/;
+const openConversationName = /^(打开对话|Open conversation)$/;
+const searchName = /搜索收件箱|Search inbox/;
+const filtersName = /^(筛选|Filters)$/;
+const inspectQuestionHeading = async (detail, title) => {
+  await expect(
+    detail.getByRole("heading", { level: 2, name: title, exact: true }),
+  ).toBeVisible();
+  await expect(detail.getByText(title, { exact: true })).toHaveCount(1);
+};
 const inspectQuestionDetail = async (inbox, name) => {
-  const form = inbox.locator(
+  const detail = inbox.locator(".yomni-inbox-detail");
+  await inspectQuestionHeading(detail, sample.firstQuestion);
+  const form = detail.locator(
     '.yomni-question-interaction[data-variant="embedded"] .yomni-question-form-embedded',
   );
   await expect(form.getByRole("radio", { name: "Markdown" })).toBeVisible();
@@ -165,16 +214,11 @@ const inspectQuestionDetail = async (inbox, name) => {
     `${name}: question fits within the reading column`,
   );
 
-  const actions = inbox.locator(".yomni-inbox-detail-actions");
-  const snooze = actions.getByRole("button", { name: snoozeName });
-  const open = actions.getByRole("button", {
-    name: /^(打开对话|Open conversation)$/,
-  });
-  const cancel = actions.getByRole("button", {
-    name: /^(取消请求|Cancel request)$/,
-  });
+  const snooze = detail.getByRole("button", { name: snoozeName });
+  const more = detail.getByRole("button", { name: moreActionsName });
   await snooze.scrollIntoViewIfNeeded();
-  await expect(actions.locator("button svg")).toHaveCount(0);
+  await expect(snooze.locator("svg")).toHaveCount(0);
+  await expect(more.locator("svg")).toHaveCount(0);
   const trigger = await snooze.evaluate((button) => {
     const box = button.getBoundingClientRect();
     const label = document
@@ -199,18 +243,12 @@ const inspectQuestionDetail = async (inbox, name) => {
   });
   assert.equal(trigger?.lineCount, 1, `${name}: Snooze label fits one line`);
   assert.ok(trigger.contained, `${name}: Snooze label fits inside the button`);
-  const adjacentActions = await Promise.all([
-    open.boundingBox(),
-    cancel.boundingBox(),
-  ]);
-  for (const adjacent of adjacentActions) {
-    assert.ok(adjacent, `${name}: adjacent detail action is visible`);
-    assert.ok(
-      Math.abs(trigger.height - adjacent.height) <= 1 &&
-        Math.abs(trigger.center - adjacent.y - adjacent.height / 2) <= 1,
-      `${name}: detail actions align on one row at the same height (${JSON.stringify({ trigger, adjacent })})`,
-    );
-  }
+  const adjacent = await more.boundingBox();
+  assert.ok(adjacent, `${name}: More actions is visible`);
+  assert.ok(
+    Math.abs(trigger.center - adjacent.y - adjacent.height / 2) <= 1,
+    `${name}: reader actions align on one row (${JSON.stringify({ trigger, adjacent })})`,
+  );
 };
 const inspectSnoozeMenu = async (inbox, screenshot) => {
   const snooze = inbox.getByRole("button", { name: snoozeName });
@@ -242,30 +280,37 @@ const inspectLayout = async (name, empty) => {
       title: rect(".yomni-management-header h1"),
       header: rect(".yomni-management-header-content"),
       tabIndicator: rect("[data-tabs-indicator]"),
-      toolbar: rect(".yomni-collection-toolbar"),
-      search: rect(".yomni-collection-search"),
-      filters: rect(".yomni-collection-filters"),
+      toolbar: rect(".inbox-queue-toolbar"),
+      search: rect(".inbox-queue-toolbar .yomni-input-shell"),
       body: rect(".inbox-body"),
+      queueContent: rect(".yomni-inbox-queue"),
       emptyIcon: rect(".yomni-collection-state-icon"),
       emptyTitle: rect(".yomni-collection-state strong"),
       list: rect(".yomni-collection-detail-list"),
       detail: rect(".yomni-collection-detail-pane"),
-      detailHeading: rect(".yomni-inbox-detail-heading"),
       back: rect(".yomni-collection-detail-back"),
-      listDateRights: [
-        ...root.querySelectorAll(".yomni-inbox-item-meta > span:last-child"),
-      ]
-        .filter((date) => date.getClientRects().length)
-        .map((date) => date.getBoundingClientRect().right),
+      firstItem: rect(".yomni-inbox-item"),
+      listRows: [...root.querySelectorAll(".yomni-inbox-item")]
+        .filter((row) => row.getClientRects().length)
+        .map((row) => ({
+          title: row
+            .querySelector(".yomni-inbox-item-title")
+            .getBoundingClientRect().y,
+          time: row
+            .querySelector(".yomni-inbox-item-time")
+            .getBoundingClientRect().y,
+          timeRight: row
+            .querySelector(".yomni-inbox-item-time")
+            .getBoundingClientRect().right,
+          meta: row
+            .querySelector(".yomni-inbox-item-meta")
+            .getBoundingClientRect().y,
+        })),
     };
   });
   result.layouts ??= [];
   result.layouts.push({ name, ...metrics });
   assert.ok(metrics.overflow <= 1, `${name}: no horizontal page overflow`);
-  assert.ok(
-    Math.abs(metrics.title.x - metrics.toolbar.x) <= 1,
-    `${name}: shared header/body baseline`,
-  );
   assert.ok(
     metrics.tabIndicator &&
       Math.abs(
@@ -275,60 +320,76 @@ const inspectLayout = async (name, empty) => {
       ) <= 1,
     `${name}: active tab underline sits on the header border`,
   );
-  assert.ok(
-    metrics.toolbar.x - metrics.workbench.x <= 41,
-    `${name}: full-width workspace inset`,
-  );
-  assert.ok(
-    metrics.search && metrics.filters,
-    `${name}: search and filters are visible`,
-  );
-  if (Math.abs(metrics.search.y - metrics.filters.y) <= 1) {
-    const gap = metrics.filters.x - (metrics.search.x + metrics.search.width);
-    assert.ok(gap >= 0 && gap <= 16, `${name}: filters sit beside search`);
+  if (metrics.list) {
+    assert.ok(
+      metrics.toolbar && metrics.search,
+      `${name}: search is visible in the queue`,
+    );
+    assert.ok(
+      Math.abs(metrics.title.x - metrics.search.x) <= 1,
+      `${name}: heading and queue search share a leading edge`,
+    );
+    if (!empty)
+      assert.ok(
+        metrics.firstItem &&
+          metrics.toolbar.y + metrics.toolbar.height <= metrics.firstItem.y + 1,
+        `${name}: queue controls sit above notifications`,
+      );
   }
   assert.ok(metrics.body.height > 150, `${name}: body uses remaining height`);
   if (empty) {
-    const center =
-      (metrics.emptyIcon.y + metrics.emptyTitle.y + metrics.emptyTitle.height) /
-      2;
+    const { queueContent, emptyIcon, emptyTitle } = metrics;
     assert.ok(
-      Math.abs(center - metrics.body.y - metrics.body.height / 2) <= 4,
-      `${name}: empty state centered in remaining body`,
+      queueContent && emptyIcon && emptyTitle,
+      `${name}: empty state is visible`,
     );
+    const contentCenterX = queueContent.x + queueContent.width / 2;
+    const contentCenterY = queueContent.y + queueContent.height / 2;
+    const emptyCenterY = (emptyIcon.y + emptyTitle.y + emptyTitle.height) / 2;
+    assert.ok(
+      Math.abs(emptyCenterY - contentCenterY) <= 4,
+      `${name}: empty state is vertically centered below the queue toolbar`,
+    );
+    for (const element of [emptyIcon, emptyTitle])
+      assert.ok(
+        Math.abs(element.x + element.width / 2 - contentCenterX) <= 4,
+        `${name}: empty state is horizontally centered in the queue`,
+      );
   } else if (metrics.body.width > 760) {
     assert.ok(
       metrics.list && metrics.detail,
       `${name}: list and detail visible together`,
     );
     assert.ok(
-      metrics.list.width >= 260 && metrics.list.width <= 384,
+      metrics.list.width >= 260 && metrics.list.width <= 400,
       `${name}: bounded list width`,
     );
     const paneGap = metrics.detail.x - (metrics.list.x + metrics.list.width);
     assert.ok(
-      paneGap >= 8 && paneGap <= 16,
-      `${name}: space separates list and detail`,
+      Math.abs(paneGap) <= 1,
+      `${name}: list and detail meet at the divider`,
     );
-    assert.equal(
-      metrics.listDateRights.length,
-      3,
-      `${name}: all rows have dates`,
+    assert.equal(metrics.listRows.length, 3, `${name}: all rows have dates`);
+    const dates = metrics.listRows.map(({ timeRight }) => timeRight);
+    assert.ok(
+      Math.max(...dates) - Math.min(...dates) <= 1,
+      `${name}: dates align across groups`,
     );
     assert.ok(
-      Math.max(...metrics.listDateRights) -
-        Math.min(...metrics.listDateRights) <=
-        1,
-      `${name}: dates align across pending and unread rows`,
-    );
-    assert.ok(
-      metrics.detailHeading && metrics.detailHeading.x - metrics.detail.x <= 41,
-      `${name}: reading content stays beside the list`,
+      metrics.listRows.every(
+        ({ title, time, meta }) =>
+          Math.abs(title - time) <= 5 && meta > title + 8,
+      ),
+      `${name}: title and time sit above metadata`,
     );
   } else {
     assert.ok(
       !metrics.list && metrics.detail,
       `${name}: narrow detail replaces the list`,
+    );
+    assert.ok(
+      !metrics.toolbar && !metrics.search,
+      `${name}: queue controls are hidden in narrow detail`,
     );
     assert.ok(metrics.back, `${name}: narrow detail has a visible back button`);
   }
@@ -397,7 +458,6 @@ try {
   page.on("pageerror", (error) => result.pageErrors.push(error.message));
   page.setDefaultTimeout(20000);
   await prepareAccount(page, auth.credentials);
-  const locale = process.env.YOMNI_INBOX_LOCALE;
   if (locale) {
     await page.evaluate(
       (locale) => localStorage.setItem("yomni.locale", locale),
@@ -436,9 +496,7 @@ try {
     );
   await call("projectOperations", "importDirectory", {
     path: workspace,
-    displayName: responsive
-      ? "Inbox acceptance - Desktop architecture and reporting workspace"
-      : "Inbox acceptance",
+    displayName: responsive ? sample.longProject : sample.project,
   });
   const projects = (await call("projects", "snapshot")).snapshot;
   const project = projects.items.find((item) => item.id === projects.activeId);
@@ -491,7 +549,7 @@ try {
           {
             projectId: project.id,
             sessionId: conversation.id,
-            content: `INBOX_CASE:${kind}`,
+            content: sample.prompts[kind],
             selection,
           },
         ],
@@ -502,8 +560,44 @@ try {
   }
   result.runs = runs;
   await expect(page.locator(".yomni-inbox-item")).toHaveCount(3);
+  const inbox = page.locator(".inbox-workbench");
+  const detail = inbox.locator(".yomni-inbox-detail");
+  const queue = inbox.locator(".yomni-collection-detail-list");
+  const question = queue
+    .locator(".yomni-inbox-item")
+    .filter({ hasText: sample.firstQuestion });
+  const approval = queue
+    .locator(".yomni-inbox-item")
+    .filter({ hasText: /读取文件或目录|Read file/ });
+  const update = queue
+    .locator(".yomni-inbox-item")
+    .filter({ hasText: sample.prompts.result });
+  const search = inbox.getByRole("textbox", { name: searchName });
+  const filters = inbox.getByRole("button", { name: filtersName });
+  await expect(queue.getByText(/^(待处理请求|Requests)$/)).toBeVisible();
+  await expect(queue.getByText(/^(通知动态|Updates)$/)).toBeVisible();
   if (responsive) await layoutMatrix("populated");
+  await question.click();
   await capture("inbox-light");
+  if (process.env.YOMNI_INBOX_INTERACTIVE !== "1") {
+    await question.focus();
+    await page.keyboard.press("End");
+    await expect(update).toHaveAttribute("aria-current", "true");
+    await approval.click();
+    await capture("overview-approval-light");
+    await update.click();
+    await expect(
+      detail.getByRole("button", { name: openConversationName }),
+    ).toBeVisible();
+    await capture("overview-result-light");
+    const moreMenu = page.getByRole("menu", { name: moreActionsName });
+    await detail.getByRole("button", { name: moreActionsName }).press("Enter");
+    await expect(
+      moreMenu.getByRole("menuitem", { name: /^(标为已读|Mark read)$/ }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(moreMenu).toBeHidden();
+  }
   await writeFile(
     join(artifacts, "ready.json"),
     JSON.stringify({ artifacts, projectId: project.id, runs }, null, 2),
@@ -518,8 +612,12 @@ try {
       await new Promise((done) => setTimeout(done, 500));
     }
   } else {
-    const inbox = page.locator(".inbox-workbench");
     const snapshot = () => call("notificationsQuery", "snapshot");
+    const questionItem = async () =>
+      (await snapshot()).items.find((item) => item.kind === "question");
+    result.checks.push(
+      "Requests and updates share a queue, keyboard selection crosses groups, and unread updates offer Mark read",
+    );
     // Reading is independent from answering or approving.
     await inbox.getByRole("button", { name: /全部已读|Mark all read/ }).click();
     await expect(page.locator(".yomni-inbox-item")).toHaveCount(2);
@@ -535,18 +633,54 @@ try {
     await inbox.getByRole("tab", { name: /历史|History/ }).click();
     await expect(page.locator(".yomni-inbox-item")).toHaveCount(1);
     await page.locator(".yomni-inbox-item").click();
-    await expect(page.locator(".yomni-inbox-detail")).toContainText(
-      "The report is ready",
-    );
+    await expect(detail).toContainText(sample.finished);
     await capture("result-history-light");
     await inbox.getByRole("tab", { name: /待关注|Needs attention/ }).click();
-    const question = page
-      .locator(".yomni-inbox-item")
-      .filter({ hasText: "Choose the report format" });
     await question.click();
     await inspectQuestionDetail(inbox, "wide light");
     await capture("question-light");
     await inspectSnoozeMenu(inbox, "snooze-menu-light");
+    const more = detail.getByRole("button", { name: moreActionsName });
+    const moreMenu = page.getByRole("menu", { name: moreActionsName });
+    await more.press("Enter");
+    await expect(
+      moreMenu.getByRole("menuitem", { name: openConversationName }),
+    ).toBeVisible();
+    await expect(
+      moreMenu.getByRole("menuitem", { name: /^(取消请求|Cancel request)$/ }),
+    ).toBeVisible();
+    await expect(
+      moreMenu.getByRole("menuitem", { name: /^(标为已读|Mark read)$/ }),
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(moreMenu).toBeHidden();
+
+    await detail.getByRole("button", { name: snoozeName }).click();
+    await page
+      .getByRole("menu", { name: snoozeName })
+      .getByRole("menuitem", { name: /^(30 分钟|30 minutes)$/ })
+      .click();
+    await expect(question).toHaveCount(0);
+    await expect
+      .poll(async () => !!(await questionItem())?.snoozedUntil)
+      .toBe(true);
+    assert.equal((await questionItem()).pending, true);
+    await inbox.getByRole("tab", { name: /^(稍后处理|Snoozed)$/ }).click();
+    await question.click();
+    await detail
+      .getByRole("button", { name: /^(立即恢复|Resume now)$/ })
+      .click();
+    await expect(question).toHaveCount(0);
+    await expect
+      .poll(async () => !!(await questionItem())?.snoozedUntil)
+      .toBe(false);
+    assert.equal((await questionItem()).pending, true);
+    await inbox.getByRole("tab", { name: /待关注|Needs attention/ }).click();
+    await question.click();
+    result.checks.push(
+      "Snoozing and resuming preserves the original pending question and moves it between queues",
+    );
+
     await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
     await inspectQuestionDetail(inbox, "wide dark");
     await capture("question-dark");
@@ -557,15 +691,22 @@ try {
     result.checks.push(
       "The embedded question fits the reading column, text-only actions align, and the Snooze menu restores focus",
     );
-    await expect(page.locator(".yomni-collection-detail-list")).toBeHidden();
+    await expect(queue).toBeHidden();
+    await expect(search).toBeHidden();
+    await expect(filters).toBeHidden();
     await inbox.getByRole("button", { name: /返回|Back/, exact: true }).click();
     await expect(question).toBeVisible();
+    await expect(search).toBeVisible();
+    await expect(filters).toBeVisible();
     await capture("list-narrow-dark");
     await question.click();
+    await inspectQuestionHeading(detail, sample.firstQuestion);
     await inbox.getByRole("radio", { name: "Markdown", exact: true }).click();
-    await page
-      .locator(".inbox-workbench textarea")
-      .fill("Keep the report concise.");
+    await inspectQuestionHeading(detail, sample.nextQuestion);
+    await expect(
+      detail.getByText(sample.firstQuestion, { exact: true }),
+    ).toHaveCount(0);
+    await page.locator(".inbox-workbench textarea").fill(sample.answer);
     await page.locator(".inbox-workbench textarea").press("Control+Enter");
     await expect(question).toHaveCount(0);
     await expect
@@ -575,14 +716,25 @@ try {
             ?.pending,
       )
       .toBe(false);
-    result.checks.push("Batched question answers resume the real run");
+    result.checks.push(
+      "Each active question appears once as the reader heading, and answering resumes the real run",
+    );
     await resizeNativeWorkbench(app, page, 1280, 900);
-    const approval = page
-      .locator(".yomni-inbox-item")
-      .filter({ hasText: /读取文件或目录|Read file/ });
     await approval.click();
+    const approve = detail.getByRole("button", {
+      name: /允许一次|Approve once/,
+    });
+    const reject = detail.getByRole("button", { name: /^(拒绝|Reject)$/ });
+    const [approveBox, rejectBox] = await Promise.all([
+      approve.boundingBox(),
+      reject.boundingBox(),
+    ]);
+    assert.ok(
+      approveBox && rejectBox && Math.abs(approveBox.y - rejectBox.y) <= 1,
+      "Approval decisions share a row",
+    );
     await capture("approval-dark");
-    await inbox.getByRole("button", { name: /允许一次|Approve once/ }).click();
+    await approve.click();
     await expect
       .poll(
         async () =>
@@ -606,7 +758,7 @@ try {
           {
             projectId: project.id,
             sessionId: conversation.id,
-            content: "INBOX_CASE:approval",
+            content: sample.prompts.approval,
             selection,
           },
         ],
@@ -652,16 +804,24 @@ try {
     await expect(
       historyRows.nth((await historyRows.count()) - 2),
     ).toHaveAttribute("aria-current", "true");
-    const search = inbox.getByRole("textbox", {
-      name: /搜索收件箱|Search inbox/,
-    });
     await search.fill("no-such-inbox-item");
     await expect(inbox).toContainText(/没有匹配的事项|No matching items/);
     await inbox.getByRole("button", { name: /清除筛选|Clear filters/ }).click();
-    await inbox.getByRole("combobox").last().click();
+    const filterFields = inbox.locator(".inbox-queue-filters");
+    await expect(filterFields).toBeHidden();
+    await filters.click();
+    await expect(filterFields.getByRole("combobox")).toHaveCount(2);
+    await expect(
+      filterFields.getByRole("combobox", { name: /^(项目|Project)$/ }),
+    ).toBeVisible();
+    await filterFields
+      .getByRole("combobox", { name: /^(来源|Source)$/ })
+      .click();
     await capture("source-menu-dark");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox")).toHaveCount(0);
+    await filters.click();
+    await expect(filterFields).toBeHidden();
     result.checks.push(
       "Narrow detail/back navigation, keyboard list selection, search and source popup work",
     );
@@ -692,12 +852,9 @@ try {
       .locator(".inbox-workbench")
       .getByRole("tab", { name: "History", exact: true })
       .click();
-    await page.locator(".yomni-inbox-item").first().click();
+    await update.click();
     await capture("history-english");
-    await page
-      .locator(".inbox-workbench")
-      .getByRole("button", { name: "Open conversation", exact: true })
-      .click();
+    await detail.getByRole("button", { name: openConversationName }).click();
     await expect(page.locator(".composer textarea")).toBeVisible();
     result.checks.push(
       "English labels render and Open conversation returns to the original chat",
