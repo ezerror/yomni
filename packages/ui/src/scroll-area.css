@@ -1,6 +1,7 @@
 /* Shared native scrollbar default, including editor-owned scroll containers.
    ScrollArea supplies a convenient overflow container; this sheet works without it. */
 :where(:root, :host) {
+  --yomni-scrollbar-size: 4px;
   --yomni-scrollbar-thumb: color-mix(in srgb, var(--yomni-ink, #242831) 12%, transparent);
 }
 :where(:root[data-theme="dark"], [data-theme="dark"], :host([data-theme="dark"])) {
@@ -20,7 +21,10 @@
     scrollbar-color: auto;
   }
 }
-::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar {
+  width: var(--yomni-scrollbar-size);
+  height: var(--yomni-scrollbar-size);
+}
 ::-webkit-scrollbar-thumb {
   min-height: 24px;
   border: 0;

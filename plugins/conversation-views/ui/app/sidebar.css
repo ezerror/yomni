@@ -49,8 +49,6 @@
   height: var(--yomni-sidebar-row-height, 30px);
   width: 100%;
   padding: 4.5px 8px;
-  border: 0;
-  border-radius: var(--yomni-sidebar-row-radius, 12.5px);
   corner-shape: superellipse(1.5);
   background: transparent;
   color: var(--yomni-ink);
@@ -59,8 +57,8 @@
   font-weight: var(--font-ui-weight, 430);
   cursor: pointer;
 }
-.app-sidebar-new:hover {
-  background: var(--conversation-hover-surface);
+.app-sidebar .app-sidebar-new.yomni-button:hover {
+  background: var(--yomni-sidebar-hover, var(--yomni-hover, var(--yomni-soft)));
 }
 .app-sidebar button:disabled {
   opacity: 0.5;
@@ -104,13 +102,19 @@
   overflow-y: auto;
   border-radius: 7px;
 }
-.yomni-chat-app
-  .app-sidebar
-  :is(.app-sidebar-work-scroll, .app-sidebar-workbenches) {
+.yomni-chat-app .app-sidebar .app-sidebar-work-scroll {
   scrollbar-gutter: stable;
   margin-right: -8px;
   /* Sidebar layout only; scrollbar appearance comes from the shared UI sheet. */
   padding-right: 14px;
+}
+@supports selector(::-webkit-scrollbar) {
+  .yomni-chat-app .app-sidebar .app-sidebar-workbenches {
+    scrollbar-gutter: stable;
+    /* Put the scrollbar outside the navigation rows' right edge. */
+    margin-inline-end: calc(-4px - var(--yomni-scrollbar-size, 4px));
+    padding-inline-end: 4px;
+  }
 }
 .workbench-entry-menu {
   position: relative;
@@ -1036,6 +1040,8 @@
 
 /* Measured from Codex's painted text leaves, rather than its 13px wrappers. */
 .yomni-chat-app .app-sidebar .app-sidebar-new {
+  border: 0;
+  border-radius: var(--yomni-sidebar-row-radius, 8px);
   line-height: 1.5;
   color: color-mix(in oklab, var(--yomni-ink) 85%, transparent);
 }

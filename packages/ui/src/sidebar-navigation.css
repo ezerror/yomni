@@ -88,6 +88,7 @@
   font-weight: var(--font-ui-weight, 430);
   text-align: left;
   cursor: pointer;
+  transition: background-color calc(0.18s * var(--yomni-motion-time-scale, 1));
 }
 .yomni-sidebar-navigation-button > svg {
   flex: none;
@@ -100,7 +101,7 @@
   white-space: nowrap;
 }
 .yomni-sidebar-navigation-button:hover {
-  background: var(--yomni-hover, var(--yomni-soft));
+  background: var(--yomni-sidebar-hover, var(--yomni-hover, var(--yomni-soft)));
 }
 .yomni-sidebar-navigation-button[aria-current],
 .yomni-sidebar-navigation-button[data-contains-active] {
