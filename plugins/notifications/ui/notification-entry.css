@@ -8,36 +8,40 @@
   min-width: 0;
   width: auto;
 }
-.notification-entry {
+.notification-entry.yomni-icon-button {
   position: relative;
+  overflow: visible;
+}
+.notification-entry-count,
+.notification-unread-dot {
+  position: absolute;
+  pointer-events: none;
+}
+.notification-entry-count {
+  inset-block-start: -2px;
+  inset-inline-start: calc(50% + 6px);
   display: grid;
   place-items: center;
-  flex: none;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--yomni-muted);
-  cursor: pointer;
+  box-sizing: border-box;
+  min-inline-size: 12px;
+  block-size: 12px;
+  padding-inline: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--yomni-ink) 14%, var(--yomni-page));
+  color: var(--yomni-ink);
+  font-size: 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
-.notification-entry > span {
-  position: absolute;
-  top: 0;
-  right: -2px;
-  background: var(--yomni-accent);
-  color: #fff;
-  border-radius: 9px;
-  min-width: 15px;
-  padding: 1px 4px;
-  font-size: 9px;
+.notification-entry-count > span {
+  text-box: trim-both cap alphabetic;
 }
-.notification-entry > .notification-unread-dot {
-  min-width: 0;
+.notification-unread-dot {
   width: 5px;
   height: 5px;
-  padding: 0;
-  top: 5px;
-  right: 5px;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  border-radius: 50%;
   background: var(--yomni-muted);
 }

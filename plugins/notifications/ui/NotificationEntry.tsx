@@ -1,4 +1,5 @@
 import { Bell } from "@yomni/ui/icons";
+import { IconButton } from "@yomni/ui/primitives";
 import { useTranslation } from "react-i18next";
 import { useNotifications } from "./useNotifications";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
@@ -33,8 +34,9 @@ export function NotificationEntry({
     (item) => !item.pending && needsAttention(item),
   );
   return (
-    <button
+    <IconButton
       className="notification-entry"
+      variant="quiet"
       aria-label={
         zh
           ? `消息，${count} 条待处理${error ? "，加载失败" : ""}`
@@ -51,10 +53,16 @@ export function NotificationEntry({
           .catch(console.warn);
       }}
     >
-      <Bell size={anchored ? 15 : 18} />
-      {count > 0 && <span>{count > 99 ? "99+" : count}</span>}
-      {count === 0 && unread && <span className="notification-unread-dot" />}
-    </button>
+      <Bell size={anchored ? 15 : 18} aria-hidden="true" />
+      {count > 0 && (
+        <span className="notification-entry-count" aria-hidden="true">
+          <span>{count > 99 ? "99+" : count}</span>
+        </span>
+      )}
+      {count === 0 && unread && (
+        <span className="notification-unread-dot" aria-hidden="true" />
+      )}
+    </IconButton>
   );
 }
 
