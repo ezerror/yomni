@@ -32,7 +32,7 @@ it.skipIf(process.platform !== "win32").each(["Yomni.exe"])(
     const compile = join(root, "compile.ps1");
     await writeFile(
       compile,
-      `Add-Type -TypeDefinition @'\nusing System; using System.IO; public class FixtureYomni { public static int Main() { File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"restarted"),"ok"); return 0; } }\n'@ -OutputAssembly '${exe.replaceAll("'", "''")}' -OutputType ConsoleApplication\nAdd-Type -TypeDefinition @'\nusing System; using System.IO; public class FixtureInstaller { public static int Main() { string line=Environment.CommandLine; int at=line.IndexOf("/D="); if(at<0 || !line.Contains("/S")) return 4; string dest=line.Substring(at+3).Trim(); Directory.CreateDirectory(Path.Combine(dest,"resources","app")); File.WriteAllText(Path.Combine(dest,"resources","app","package.json"),"{\\\"version\\\":\\\"0.1.1\\\"}"); File.WriteAllText(Path.Combine(dest,"installer-arguments"),line); return 0; } }\n'@ -OutputAssembly '${installer.replaceAll("'", "''")}' -OutputType ConsoleApplication`,
+      `Add-Type -TypeDefinition @'\nusing System; using System.IO; public class FixtureYomni { public static int Main() { File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"restarted"),"ok"); return 0; } }\n'@ -OutputAssembly '${exe.replaceAll("'", "''")}' -OutputType ConsoleApplication\nAdd-Type -TypeDefinition @'\nusing System; using System.IO; public class FixtureInstaller { public static int Main() { string line=Environment.CommandLine; int at=line.IndexOf("/D="); if(at<0 || !line.Contains("/S")) return 4; string dest=line.Substring(at+3).Trim(); Directory.CreateDirectory(Path.Combine(dest,"resources","app")); File.WriteAllText(Path.Combine(dest,"resources","app","package.json"),"{\\\"version\\\":\\\"0.1.1\\\"}"); File.WriteAllText(Path.Combine(dest,"installer-arguments"),line); File.WriteAllText(Path.Combine(dest,"installer-cwd"),Directory.GetCurrentDirectory()); return 0; } }\n'@ -OutputAssembly '${installer.replaceAll("'", "''")}' -OutputType ConsoleApplication`,
       "utf8",
     );
     const powershell = join(
@@ -74,7 +74,10 @@ it.skipIf(process.platform !== "win32").each(["Yomni.exe"])(
         driver,
         `const {prepareWindowsUpdate}=require(${JSON.stringify(module)}); prepareWindowsUpdate(${JSON.stringify(directory)},${JSON.stringify(installer)},{sha256:${JSON.stringify(sha256)},bytes:${(await readFile(installer)).length}},"0.1.1",${JSON.stringify(exe)}).then(()=>process.exit(0)).catch(e=>{console.error(e);process.exit(1)});`,
       );
-      await exec(process.execPath, [driver], { windowsHide: true });
+      await exec(process.execPath, [driver], {
+        cwd: application,
+        windowsHide: true,
+      });
       await expect
         .poll(
           async () => {
@@ -117,6 +120,9 @@ it.skipIf(process.platform !== "win32").each(["Yomni.exe"])(
       expect(
         await readFile(join(application, "installer-arguments"), "utf8"),
       ).toContain(`/D=${application}`);
+      expect(await readFile(join(application, "installer-cwd"), "utf8")).toBe(
+        directory,
+      );
     } finally {
       if (!process.env.YOMNI_KEEP_UPDATE_TEST)
         await rm(root, {

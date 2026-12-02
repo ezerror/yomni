@@ -36,6 +36,7 @@ public class YomniUpdate {
       string digest;
       using (var algorithm = SHA256.Create()) using (var input = File.OpenRead(installer)) digest = BitConverter.ToString(algorithm.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
       if (digest != plan.sha256) throw new Exception("Installer checksum changed");
+      Directory.SetCurrentDirectory(root);
       Process host = null;
       try { host = Process.GetProcessById(plan.pid); if (!String.Equals(Path.GetFullPath(host.MainModule.FileName), Path.GetFullPath(plan.hostExe), StringComparison.OrdinalIgnoreCase)) throw new Exception("Update host identity changed"); }
       catch (ArgumentException) { hostExited = true; }

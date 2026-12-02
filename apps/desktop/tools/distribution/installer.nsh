@@ -9,6 +9,11 @@
   ${EndIf}
 !macroend
 
+!macro customInit
+  # The parent process must not hold the directory the old uninstaller moves.
+  SetOutPath "$TEMP"
+!macroend
+
 !macro customInstall
   SetOutPath "$INSTDIR\resources\third-party\7zip"
   File "${YOMNI_7ZA_LICENSE}"
@@ -24,7 +29,44 @@
     CreateShortCut "$newStartMenuLink" "$appExe" "" "$INSTDIR\resources\yomni.ico" 0
 !macroend
 
-!macro customUnInstall
+!macro failAppRemoval
+  SetErrorLevel 2
+  MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed)" /SD IDOK
+  Quit
+!macroend
+
+!macro customRemoveFiles
+  SetOutPath "$TEMP"
+  StrCpy $0 "$INSTDIR"
+  ${If} ${isUpdated}
+    # Move the whole tree on the same volume before deleting it.
+    ${StdUtils.GetParentPath} $1 "$INSTDIR"
+    ClearErrors
+    GetTempFileName $0 "$1"
+    ${If} ${Errors}
+      !insertmacro failAppRemoval
+    ${EndIf}
+    Delete "$0"
+    ClearErrors
+    Rename "$INSTDIR" "$0"
+    ${If} ${Errors}
+      !insertmacro failAppRemoval
+    ${EndIf}
+  ${EndIf}
+
+  StrCpy $1 $0 2
+  ${If} $1 == "\\"
+    StrCpy $1 $0 "" 2
+    StrCpy $0 "\\?\UNC\$1"
+  ${Else}
+    StrCpy $0 "\\?\$0"
+  ${EndIf}
+  ClearErrors
+  RMDir /r "$0"
+  ${If} ${Errors}
+    !insertmacro failAppRemoval
+  ${EndIf}
+
   ReadRegStr $0 SHCTX "Software\Classes\yomni\shell\open\command" ""
   StrCmp $0 '$\"$INSTDIR\${APP_EXECUTABLE_FILENAME}$\" -- $\"%1$\"' 0 +2
     DeleteRegKey SHCTX "Software\Classes\yomni"
