@@ -72,6 +72,35 @@ it("parses external MCP configuration formats with independent disabled state", 
   ).toThrow("1–100");
 });
 
+it("imports UTF-8 JSON with or without a leading BOM", () => {
+  const source = JSON.stringify({
+    mcpServers: {
+      local: {
+        command: "node",
+        args: ["server.cjs", "keep\uFEFFthis"],
+        disabled: true,
+      },
+    },
+  });
+  const expected = [
+    {
+      name: "local",
+      command: "node",
+      args: ["server.cjs", "keep\uFEFFthis"],
+      transport: "stdio",
+      enabled: false,
+    },
+  ];
+
+  expect(parseMcpSource(source)).toEqual(expected);
+  expect(parseMcpSource(`\uFEFF${source}`)).toEqual(expected);
+});
+
+it("rejects malformed JSON with or without a leading BOM", () => {
+  expect(() => parseMcpSource('{"mcpServers":')).toThrow(SyntaxError);
+  expect(() => parseMcpSource('\uFEFF{"mcpServers":')).toThrow(SyntaxError);
+});
+
 it("imports stdio and authenticated HTTP without discarding fields", () => {
   const [local, remote] = parseMcpSource(
     JSON.stringify({

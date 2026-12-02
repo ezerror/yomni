@@ -81,7 +81,7 @@ export function validateMcpConfig(input: unknown) {
 export function parseMcpSource(source: string) {
   if (/^https?:\/\//.test(source))
     return [validateMcpConfig({ name: new URL(source).hostname, url: source })];
-  const raw: unknown = JSON.parse(source);
+  const raw: unknown = JSON.parse(source.replace(/^\uFEFF/, ""));
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
     throw new Error("Expected a JSON object");
   const record = raw as Record<string, unknown>;
