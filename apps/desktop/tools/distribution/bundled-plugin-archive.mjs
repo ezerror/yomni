@@ -15,7 +15,6 @@ const physicalPlugins = new Set([
   "app-assistants",
   "browser",
   "content",
-  "file-manager",
   "filesystem",
   "history-search",
   "knowledge",

@@ -1,3 +1,6 @@
+; Application updates use their own verified download directory.
+!define YOMNI_SKIP_INSTALLER_COPY
+
 !macro customExtractAppPayload FILE
   File /oname=$PLUGINSDIR\yomni-7za.exe "${YOMNI_7ZA}"
   nsExec::ExecToLog '"$PLUGINSDIR\yomni-7za.exe" x -y -aoa -bd -bso0 -bsp0 "-o$INSTDIR\." "${FILE}"'

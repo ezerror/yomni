@@ -1,5 +1,5 @@
 import { buildWindowsUpdateHelper } from "./build-update-helper.mjs";
-import { pruneRuntime } from "./prune-runtime.mjs";
+import { pruneBundledPluginRuntime, pruneRuntime } from "./prune-runtime.mjs";
 import { createPackageOutput } from "./package-output.mjs";
 import { prepareWindowsConsoleNode } from "./console-node.mjs";
 import { existsSync } from "node:fs";
@@ -110,6 +110,10 @@ const selected = await stageBundledPlugins(
   join(resources, "plugins"),
   pkg.version,
   join(root, "artifacts/bundled-plugins"),
+);
+await pruneBundledPluginRuntime(
+  join(resources, "plugins"),
+  `${process.platform}-${process.arch}`,
 );
 const pluginArchive = await archiveBundledPlugins(resources, selected);
 const bundledIds = new Set([

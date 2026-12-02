@@ -17,3 +17,19 @@ diff --git a/node_modules/app-builder-lib/templates/nsis/include/extractAppPacka
    DoneExtract7za:
 +  !endif
  !macroend
+diff --git a/node_modules/app-builder-lib/templates/nsis/include/installer.nsh b/node_modules/app-builder-lib/templates/nsis/include/installer.nsh
+--- a/node_modules/app-builder-lib/templates/nsis/include/installer.nsh
++++ b/node_modules/app-builder-lib/templates/nsis/include/installer.nsh
+@@ -90,7 +90,12 @@
+       ${if} $installMode == "all"
+         SetShellVarContext current
+       ${endif}
++      !ifdef YOMNI_SKIP_INSTALLER_COPY
++        Delete "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
++        ClearErrors
++      !else
+       !insertmacro copyFile "$EXEPATH" "$LOCALAPPDATA\${APP_INSTALLER_STORE_FILE}"
++      !endif
+       ${if} $installMode == "all"
+         SetShellVarContext all
+       ${endif}
