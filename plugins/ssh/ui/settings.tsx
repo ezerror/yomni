@@ -164,5 +164,3 @@ export default function RemoteSettings() {
     </SettingsSurface>
   );
 }
-
-export { SshHostKeyRequests } from "./SshHostKeyRequests";

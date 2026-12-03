@@ -101,6 +101,7 @@ function Application() {
           accountKey={accountKey}
           notificationClientId={notificationClientId}
           onLayoutMounted={layoutMounted}
+          interactionsReady={effectsReady}
         />
       </ApplicationPlatformProvider>
     </WorkspacePresence>
@@ -120,7 +121,7 @@ function Application() {
             ownerProps={{ workspaceAvailable }}
           />
         )}
-        {effectsReady && (
+        {effectsReady && !workspaceAvailable && (
           <ApplicationContribution slot="yomni.app-shell.public-interactions" />
         )}
       </DesktopAppearanceProvider>

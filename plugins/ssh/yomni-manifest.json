@@ -640,12 +640,12 @@
         {
           "id": "yomni.ssh.host-key",
           "target": {
-            "slot": "yomni.app-conversations.project-state",
+            "kind": "yomni.app-shell.public-interactions-view",
             "version": 1
           },
           "content": {
             "component": {
-              "module": "settings",
+              "module": "host-key",
               "export": "SshHostKeyRequests"
             },
             "props": {}
@@ -726,6 +726,10 @@
     }
   },
   "hostRenderers": {
+    "host-key": {
+      "root": "dist/ui",
+      "entry": "host-key.js"
+    },
     "settings": {
       "root": "dist/ui",
       "entry": "settings.js"

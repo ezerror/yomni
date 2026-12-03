@@ -220,10 +220,29 @@ async function measure(mode, index, profile) {
     };
     const observeInput = async () => {
       sample.contentVisibleMs = await painted(field);
+      await field.evaluate((el) => {
+        el.addEventListener(
+          "input",
+          () => {
+            el.dataset.firstInputEpoch = String(
+              performance.timeOrigin + performance.now(),
+            );
+          },
+          { once: true },
+        );
+      });
       await field.press("x");
-      assert.equal(
-        await field.evaluate((el) => el.value ?? el.textContent),
-        "x",
+      const input = await field.evaluate((el) => ({
+        value: el.value ?? el.textContent,
+        epoch: Number(el.dataset.firstInputEpoch),
+      }));
+      assert.equal(input.value, "x");
+      assert.ok(
+        Number.isFinite(input.epoch),
+        "The editor must receive the native input event",
+      );
+      sample.firstInputEventMs = Math.round(
+        input.epoch - performance.timeOrigin - started,
       );
       sample.inputMs = elapsed();
       if (mode === "fresh") await field.press("Backspace");
@@ -409,6 +428,7 @@ async function measure(mode, index, profile) {
         mode,
         index,
         contentVisibleMs: sample.contentVisibleMs,
+        firstInputEventMs: sample.firstInputEventMs,
         inputMs: sample.inputMs,
         exitCode: sample.exitCode,
       }),

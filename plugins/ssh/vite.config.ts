@@ -15,6 +15,7 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: {
+        "host-key": resolve(directory, "ui/host-key.tsx"),
         settings: resolve(directory, "ui/settings.tsx"),
       },
       preserveEntrySignatures: "exports-only",

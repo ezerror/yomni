@@ -11,7 +11,7 @@ import {
 
 import "./ssh-host-key.css";
 
-/** Connection identity prompts belong to this application, including connects started outside settings. */
+/** Present connection identity prompts for all workspace actions. */
 export function SshHostKeyRequests() {
   const services = useApplicationServices();
   const platform = useApplicationPlatform();

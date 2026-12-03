@@ -17,10 +17,12 @@ export default function WorkspaceRoot({
   accountKey,
   notificationClientId,
   onLayoutMounted,
+  interactionsReady,
 }: {
   accountKey: string;
   notificationClientId: string;
   onLayoutMounted?: (() => void) | undefined;
+  interactionsReady: boolean;
 }) {
   const { i18n } = useTranslation();
   const platform = useApplicationPlatform();
@@ -49,6 +51,9 @@ export default function WorkspaceRoot({
             ),
           }}
         />
+        {interactionsReady && (
+          <ApplicationContribution slot="yomni.app-shell.public-interactions" />
+        )}
       </DesktopAppearanceProvider>
     </>
   );
