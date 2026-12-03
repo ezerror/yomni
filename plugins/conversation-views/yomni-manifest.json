@@ -1,5 +1,6 @@
 {
   "category": "system",
+  "declarativeUi": true,
   "permissions": [
     "yomni.app-conversations.read",
     "yomni.app-conversations.write",
@@ -1841,6 +1842,7 @@
     }
   },
   "requiresHost": {
+    "yomni.ui.declarativeMount": 1,
     "yomni.services.dynamicBindings": 2,
     "yomni.ui.named-slots": 1,
     "yomni.plugin.slots": 2,

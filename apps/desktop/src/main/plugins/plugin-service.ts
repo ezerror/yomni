@@ -332,6 +332,10 @@ export class PluginService {
   ) {
     return this.runtime.selectService(owner, alias, binding, scope);
   }
+  private readonly presentationStarts = new WeakMap<
+    AbortSignal,
+    Promise<void>
+  >();
   /** Frontend transports carry data only; backend reference capabilities stay in their realm. */
   async frontendServiceHandle(
     owner: string,
@@ -339,9 +343,28 @@ export class PluginService {
     scope?: import("@yomni/contracts").ServiceCallScope,
     binding?: import("@yomni/contracts").ServiceBinding,
   ) {
-    const requirement = this.sources.get(owner)?.manifest.consumes?.[alias];
+    const source = this.sources.get(owner);
+    const requirement = source?.manifest.consumes?.[alias];
     if (!requirement || requirement.transport === "reference")
       throw new Error("Frontend service must be a declared data service");
+    if (source.manifest.declarativeUi && !this.runtime.available(owner)) {
+      const presentation = this.runtime.presentationSignal(owner);
+      const signal = scope?.signal
+        ? AbortSignal.any([presentation, scope.signal])
+        : presentation;
+      signal.throwIfAborted();
+      let starting = this.presentationStarts.get(presentation);
+      if (!starting) {
+        starting = this.demand(owner).finally(() =>
+          this.presentationStarts.delete(presentation),
+        );
+        this.presentationStarts.set(presentation, starting);
+      }
+      await cancellable(starting, signal);
+      signal.throwIfAborted();
+      if (source !== this.sources.get(owner))
+        throw new Error("Frontend service source changed during activation");
+    }
     return binding
       ? this.runtime.selectService(owner, alias, binding, scope)
       : this.boundServiceHandle(owner, alias, scope);
@@ -1677,20 +1700,7 @@ export class PluginService {
     projectId: string,
     name: string,
   ): Promise<string> {
-    const source = this.sources.get(owner);
-    const definition = source?.manifest.hostRenderers?.[name];
-    if (
-      !(
-        (this.trustedBundled.has(owner) &&
-          this.origins.get(owner) === "bundled") ||
-        (!!source?.manifest.hostRenderers && this.isGranted(owner, source))
-      ) ||
-      !this.runtime.available(owner) ||
-      !definition ||
-      !source?.readFrontend
-    )
-      throw new Error("Trusted host renderer unavailable");
-    const asset = await source.readFrontend(name, definition.entry);
+    const asset = await this.readHostRenderer(owner, name);
     if (asset.mime !== "text/javascript")
       throw new Error("Invalid host renderer module");
     return new TextDecoder().decode(asset.body);
@@ -1701,16 +1711,36 @@ export class PluginService {
     name: string,
     path: string,
   ) {
+    return this.readHostRenderer(owner, name, path);
+  }
+  private async readHostRenderer(owner: string, name: string, path?: string) {
     const source = this.sources.get(owner);
-    if (
-      !source ||
-      !this.isGranted(owner, source) ||
-      !this.runtime.available(owner) ||
-      !source.manifest.hostRenderers?.[name] ||
-      !source.readFrontend
-    )
-      throw new Error("Host renderer asset unavailable");
-    return source.readFrontend(name, path);
+    const definition = source?.manifest.hostRenderers?.[name];
+    if (!definition || !source.readFrontend)
+      throw new Error("Host renderer unavailable");
+    const admitted = () =>
+      source === this.sources.get(owner) &&
+      this.isGranted(owner, source) &&
+      (this.runtime.available(owner) ||
+        (this.runtime.presentationAvailable(owner) &&
+          source.manifest.declarations?.consumes?.slots?.some((slot) => {
+            const component = slot.content.component;
+            return (
+              typeof component === "object" &&
+              component !== null &&
+              "module" in component &&
+              component.module === name
+            );
+          })));
+    if (!admitted()) throw new Error("Host renderer unavailable");
+    const signal = this.runtime.presentationSignal(owner);
+    const asset = await cancellable(
+      source.readFrontend(name, path ?? definition.entry),
+      signal,
+    );
+    signal.throwIfAborted();
+    if (!admitted()) throw new Error("Host renderer unavailable");
+    return asset;
   }
   private isGranted(id: string, source: PluginSource): boolean {
     if (this.development.get(id)?.source === source) return true;

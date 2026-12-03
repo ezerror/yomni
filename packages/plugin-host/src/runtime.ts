@@ -120,6 +120,8 @@ export interface PluginRuntimeEntry {
   module?: PluginModule;
   controller?: AbortController;
   lifetime?: ResourceLifetime;
+  /** The static UI registration retains its handles when the backend starts. */
+  presentation?: { controller: AbortController; dispose(): void };
   disposers: (() => void)[];
   calls: Set<{
     context?: unknown;
@@ -1155,17 +1157,23 @@ export class PluginRuntime {
           (ref) => ref.id === capability && ref.version === version,
         ),
   );
-  readonly slots = new SlotRegistry((owner) => this.available(owner));
+  readonly slots = new SlotRegistry((owner, _project, mode) =>
+    mode === "ui" ? this.presentationAvailable(owner) : this.available(owner),
+  );
   readonly slotInstances = new SlotInstanceService(
     this.slots,
     this.commands,
     (owner, context) =>
       AbortSignal.any([
-        this.lifetime(owner).signal,
+        this.presentationSignal(owner),
         this.executionSignal(context),
       ]),
     () => this.ui,
     (slot) => this.prepareStartupSlot(slot),
+    (owner) =>
+      this.entries.get(owner)?.presentation && !this.available(owner)
+        ? this.demand(owner)
+        : undefined,
   );
   readonly openers: OpenerRegistry;
   readonly services: ServiceRegistry;
@@ -1784,6 +1792,19 @@ export class PluginRuntime {
       this.isAvailable(id, new Set(), false, reads),
     );
   }
+  /** Presentation can read its static resources before the consumer can execute. */
+  presentationAvailable(id: string): boolean {
+    const entry = this.entries.get(id);
+    return entry?.presentation && entry.state === "inactive"
+      ? !entry.presentation.controller.signal.aborted && this.canDemand(id)
+      : this.available(id);
+  }
+  presentationSignal(id: string): AbortSignal {
+    const presentation = this.entries.get(id)?.presentation;
+    if (!presentation) return this.lifetime(id).signal;
+    if (!this.presentationAvailable(id)) throw new Error("PLUGIN_DISABLED");
+    return presentation.controller.signal;
+  }
   /** Metadata admission only: listing a selected capability never executes plugin code. */
   canDemand(id: string): boolean {
     return this.admission(this.demandCache, id, (reads) => {
@@ -2008,8 +2029,22 @@ export class PluginRuntime {
       const pending = new Set(roots);
       this.deferredStartup = { pending, mounts: new Map() };
       for (const id of windowOwners) await this.startRoot(id, pending);
+      for (const id of pending) {
+        const entry = this.entries.get(id)!;
+        if (entry.source.manifest.declarativeUi && entry.state === "inactive") {
+          try {
+            await this.registerPresentation(id, entry);
+          } catch (cause) {
+            entry.state = "error";
+            entry.error = String(cause);
+            pending.delete(id);
+          }
+        }
+      }
       const contributors = this.startupSlotContributors(initialSlot, roots);
-      for (const id of contributors) await this.startRoot(id, pending);
+      for (const id of contributors)
+        if (!this.hasStartupPresentation(id, initialSlot))
+          await this.startRoot(id, pending);
       // Legacy runtime-only contributions cannot be selected from metadata.
       if (!contributors.length) {
         this.deferredStartup = undefined;
@@ -2035,6 +2070,39 @@ export class PluginRuntime {
       pending?.delete(id);
     }
   }
+  private async registerPresentation(id: string, entry: PluginRuntimeEntry) {
+    if (entry.presentation || !this.canDemand(id) || !entry.source.readFrontend)
+      return;
+    await entry.source.verify?.();
+    if (!this.canDemand(id)) return;
+    const declarations = requirePluginDeclarations(entry.source.manifest);
+    // Publish the lease before the registry synchronously wakes slot subscribers.
+    const presentation = { controller: new AbortController(), dispose: () => {} };
+    entry.presentation = presentation;
+    try {
+      presentation.dispose = this.slots.register(
+        id,
+        declarations.provides?.kinds ?? [],
+        declarations.provides?.slots ?? [],
+        declarations.consumes?.slots ?? [],
+      );
+    } catch (cause) {
+      this.revokePresentation(entry);
+      throw cause;
+    }
+  }
+  private revokePresentation(entry: PluginRuntimeEntry): void {
+    const presentation = entry.presentation;
+    if (!presentation) return;
+    delete entry.presentation;
+    presentation.controller.abort(
+      new ServiceError("CANCELLED", "PLUGIN_DEACTIVATED"),
+    );
+    presentation.dispose();
+  }
+  private hasStartupPresentation(id: string, slot: string): boolean {
+    return !!this.entries.get(id)?.presentation && this.slots.mode(slot) === "ui";
+  }
   private startupSlotContributors(
     slot: string,
     roots: Iterable<string>,
@@ -2053,7 +2121,9 @@ export class PluginRuntime {
     const { mounts, pending } = deferred;
     const preparing = mounts.get(slot);
     if (preparing) return preparing;
-    const owners = this.startupSlotContributors(slot, pending);
+    const owners = this.startupSlotContributors(slot, pending).filter(
+      (id) => !this.hasStartupPresentation(id, slot),
+    );
     if (!owners.length) return;
     const operation = this.mutate(async () => {
       if (this.deferredStartup !== deferred) return;
@@ -2244,6 +2314,9 @@ export class PluginRuntime {
     }
     entry.serviceBindings = this.resolvedBindings(id, wanted);
     try {
+      // A failed early resource check must pass on retry before any code runs.
+      if (entry.source.manifest.declarativeUi && entry.state === "error")
+        await entry.source.verify?.();
       requirePluginDeclarations(entry.source.manifest);
       visiting.add(id);
       const plan = this.plan ?? this.resolvePlan(wanted);
@@ -2273,11 +2346,20 @@ export class PluginRuntime {
           )
             throw new Error("Permission provider unavailable: " + permission);
       }
+      // An optional provider can require a plugin already on this activation
+      // stack. Its own startup turn can run once that dependency is ready.
+      const requiredByVisiting = new Set(visiting);
+      for (const ancestor of requiredByVisiting) {
+        for (const edge of plan.edges) {
+          if (edge.provider === ancestor) requiredByVisiting.add(edge.consumer);
+        }
+      }
       for (const dep of entry.source.manifest.dependencies ?? []) {
         const target = this.entries.get(dep.id);
         if (dep.optional) {
           if (
             (this.startup === undefined || this.startup.has(dep.id)) &&
+            !requiredByVisiting.has(dep.id) &&
             wanted.has(dep.id) &&
             target?.source.manifest.version === dep.version
           ) {
@@ -2305,6 +2387,7 @@ export class PluginRuntime {
       )) {
         const owner = entry.serviceBindings[name]?.provider;
         if (requirement.activation === "on-demand") continue;
+        if (requirement.optional && owner && requiredByVisiting.has(owner)) continue;
         if (
           requirement.optional &&
           this.startup !== undefined &&
@@ -2622,9 +2705,10 @@ export class PluginRuntime {
           ),
         );
       if (
-        contributions?.kinds?.length ||
-        contributions?.slots?.length ||
-        contributions?.slotContributions?.length
+        !entry.presentation &&
+        (contributions?.kinds?.length ||
+          contributions?.slots?.length ||
+          contributions?.slotContributions?.length)
       )
         entry.disposers.push(
           this.slots.register(
@@ -2834,6 +2918,10 @@ export class PluginRuntime {
       for (const entry of ordered) {
         entry.state = "inactive";
         delete entry.activating;
+      }
+      for (const [id, entry] of this.entries) {
+        if (entry.presentation && !this.canDemand(id))
+          this.revokePresentation(entry);
       }
       // Retained completion authority belongs only to consumers in this drain.
       // An unrelated active consumer loses an optional grant at quiesce too.

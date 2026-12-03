@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, mkdir, rm, writeFile, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
+import {
+  HOST_CAPABILITIES,
+  hostCompatibilityIssues,
+  samePluginApproval,
+} from "@yomni/contracts";
 import { inspectPluginPackage } from "../src/main/plugins/packages/inspect-package";
 
 const roots: string[] = [];
@@ -42,6 +47,57 @@ async function fixture() {
   return { root, pkg };
 }
 describe("staged npm package inspection", () => {
+  it("admits early UI only with a packaged renderer, valid static references and host support", async () => {
+    const { root } = await fixture();
+    const renderer = { module: "view", export: "Panel" };
+    const declare = (content: Record<string, unknown>, early: boolean) => {
+      const panel = {
+        id: "example.plugin.panel",
+        target: { slot: "test.window.main", version: 1 },
+        content,
+      };
+      return writeFile(
+        join(root, "dist/yomni-manifest.json"),
+        JSON.stringify({
+          title: "Example",
+          ...(early ? { declarativeUi: true } : {}),
+          hostRenderers: { view: { root: "dist", entry: "view.js" } },
+          declarations: { consumes: { slots: [panel] } },
+        }),
+      );
+    };
+
+    await declare({ component: renderer }, true);
+    await expect(inspectPluginPackage(root)).rejects.toThrow();
+    await writeFile(
+      join(root, "dist/view.js"),
+      "export const Panel = () => null;",
+    );
+    const { manifest } = await inspectPluginPackage(root);
+    expect(hostCompatibilityIssues(manifest)).toEqual([]);
+    expect(
+      hostCompatibilityIssues(manifest, {
+        ...HOST_CAPABILITIES,
+        "yomni.ui.declarativeMount": 0,
+      }),
+    ).toEqual(["Unsupported host capability: yomni.ui.declarativeMount@1"]);
+    await declare({ component: renderer }, false);
+    expect(
+      samePluginApproval(manifest, (await inspectPluginPackage(root)).manifest),
+    ).toBe(false);
+
+    for (const content of [
+      { component: { module: "missing", export: "Panel" } },
+      { component: { module: "view" } },
+      { component: renderer, renderer: "example.plugin.panel" },
+      { frontend: "view" },
+    ]) {
+      await declare(content, true);
+      await expect(inspectPluginPackage(root)).rejects.toThrow(
+        "declared host-renderer component",
+      );
+    }
+  });
   it("reads formal package and declaration without evaluating entry", async () => {
     const { root } = await fixture();
     expect((await inspectPluginPackage(root)).manifest).toMatchObject({

@@ -45,12 +45,20 @@ export class SlotRegistry {
   }
   revision = 0;
   constructor(
-    private readonly available: (owner: string, projectId: string) => boolean,
+    private readonly available: (
+      owner: string,
+      projectId: string,
+      mode?: PluginKindDefinition["mode"],
+    ) => boolean,
   ) {
     registerBuiltinKinds(this.kinds);
   }
   owner(slot: string): string | undefined {
     return this.definitions.get(slot)?.owner;
+  }
+  mode(slot: string): PluginKindDefinition["mode"] {
+    const definition = this.definitions.get(slot)?.definition;
+    return definition && this.kinds.resolve(definition.kind)?.mode;
   }
   matchesTarget(
     slot: string,
@@ -258,7 +266,7 @@ export class SlotRegistry {
     if (
       !kind ||
       [...kind.owners].some(
-        (owner) => owner !== "yomni.host" && !this.available(owner, projectId),
+        (owner) => owner !== "yomni.host" && !this.available(owner, projectId, kind.mode),
       )
     )
       return {
@@ -269,7 +277,7 @@ export class SlotRegistry {
     const diagnostics: string[] = [];
     const contributions = [...this.contributions.values()]
       .filter((item) => {
-        if (!this.available(item.owner, projectId)) return false;
+        if (!this.available(item.owner, projectId, kind.mode)) return false;
         const target = item.contribution.target;
         if (
           item.presentation &&
@@ -290,7 +298,7 @@ export class SlotRegistry {
           "slot" in target &&
           (!slot ||
             target.version !== slot.definition.version ||
-            !this.available(slot.owner, projectId))
+            !this.available(slot.owner, projectId, this.mode(slot.definition.id)))
         )
           return false;
         const actualRef =
@@ -302,7 +310,7 @@ export class SlotRegistry {
           !actual?.ancestors.has(`${ref.id}@${ref.version}`) ||
           [...actual.owners].some(
             (owner) =>
-              owner !== "yomni.host" && !this.available(owner, projectId),
+              owner !== "yomni.host" && !this.available(owner, projectId, actual.mode),
           )
         )
           return false;
@@ -332,7 +340,7 @@ export class SlotRegistry {
     if (
       !entry ||
       entry.definition.version !== version ||
-      !this.available(entry.owner, projectId)
+      !this.available(entry.owner, projectId, this.mode(slot))
     )
       return {
         revision: this.revision,
@@ -353,7 +361,7 @@ export class SlotRegistry {
   }
   resolve(owner: string, slot: string, context: unknown, projectId: string) {
     const entry = this.definitions.get(slot);
-    if (!entry || entry.owner !== owner || !this.available(owner, projectId))
+    if (!entry || entry.owner !== owner || !this.available(owner, projectId, this.mode(slot)))
       throw new Error("Slot unavailable");
     const kind = this.kinds.resolve(entry.definition.kind);
     if (kind && !kind.context(context)) throw new Error("Invalid slot context");
@@ -368,7 +376,7 @@ export class SlotRegistry {
     if (
       !kind?.mode ||
       [...kind.owners].some(
-        (owner) => owner !== "yomni.host" && !this.available(owner, projectId),
+        (owner) => owner !== "yomni.host" && !this.available(owner, projectId, kind.mode),
       )
     )
       return {
@@ -387,7 +395,7 @@ export class SlotRegistry {
           kind.ancestors.has(item.presentation.role + "@1");
         if (
           (!matching && !legacyKind) ||
-          !this.available(item.owner, projectId)
+          !this.available(item.owner, projectId, kind.mode)
         )
           return false;
         if (

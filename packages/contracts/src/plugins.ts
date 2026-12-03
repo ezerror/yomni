@@ -49,6 +49,8 @@ export interface PluginManifest {
   /** Declarative service catalog, managed by the host independently of plugin packaging. */
   readonly connectors?: readonly import("./connectors").ConnectorDefinition[];
   readonly declarations?: import("./plugin-declarations").PluginDeclarations;
+  /** Allow authorized, declared host-renderer components to mount before backend activation. */
+  readonly declarativeUi?: true;
   /** Frontend-only panel; this declaration does not guarantee isolation. */
   readonly lightweight?: { readonly frontend: string };
   /** Required for project file/process plugins to operate in an SSH workspace. */

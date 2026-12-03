@@ -8,6 +8,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.host.attachments.extract-document": 1,
   "yomni.host.attachments.transcribe-audio": 1,
   "yomni.ui.workbench.hostRenderer": 3,
+  "yomni.ui.declarativeMount": 1,
   "yomni.ui.workbench.openConversation": 1,
   "yomni.ui.workspace-mode": 1,
   "yomni.ui.workspace-mode.conversation-routing": 1,
@@ -251,6 +252,7 @@ export function requiredHostCapabilities(
       break;
     }
   }
+  if (manifest.declarativeUi) result["yomni.ui.declarativeMount"] = 1;
   if (manifest.lightweight) result["yomni.plugin.lightweight"] = 1;
   if (manifest.frontends && manifest.consumes)
     result["yomni.frontend.services"] = 1;
@@ -344,6 +346,7 @@ export function samePluginApproval(
   const fields = [
     "bundle",
     "connectors",
+    "declarativeUi",
     "lightweight",
     "config",
     "dependencies",

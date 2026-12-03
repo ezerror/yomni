@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,7 +25,13 @@ test("trusted host renderer loads complete modules beyond the former asset caps"
       sources: new Map([[manifest.id, source]]),
       trustedBundled: new Set([manifest.id]),
       origins: new Map([[manifest.id, "bundled"]]),
-      runtime: { available: () => true },
+      development: new Map(),
+      prefs: {},
+      options: {},
+      runtime: {
+        available: () => true,
+        presentationSignal: () => new AbortController().signal,
+      },
     });
     const module = " ".repeat(13 * 1024 * 1024) + "export default {};";
     await writeFile(join(root, "ui/host.js"), module);
@@ -50,4 +56,62 @@ test("trusted host renderer loads complete modules beyond the former asset caps"
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("reads only a declared early component and withdraws a pending asset after its grant changes", async () => {
+  const owner = "example.presentation";
+  const asset = {
+    body: Buffer.from("export default {};"),
+    mime: "text/javascript",
+  };
+  const readFrontend = vi.fn(async () => asset);
+  const source = {
+    manifest: {
+      id: owner,
+      declarativeUi: true,
+      hostRenderers: {
+        main: { root: "ui", entry: "main.js" },
+        settings: { root: "settings", entry: "settings.js" },
+      },
+      declarations: {
+        consumes: {
+          slots: [
+            { content: { component: { module: "main", export: "default" } } },
+          ],
+        },
+      },
+    },
+    readFrontend,
+  };
+  const presentation = new AbortController();
+  let granted = true;
+  const service = Object.assign(Object.create(PluginService.prototype), {
+    sources: new Map([[owner, source]]),
+    isGranted: () => granted,
+    runtime: {
+      available: () => false,
+      presentationAvailable: () => true,
+      presentationSignal: () => presentation.signal,
+    },
+  }) as PluginService;
+  await expect(service.hostRenderer(owner, "", "settings")).rejects.toThrow();
+  expect(readFrontend).not.toHaveBeenCalled();
+  await expect(service.hostRenderer(owner, "", "main")).resolves.toBe(
+    "export default {};",
+  );
+  let release!: () => void;
+  readFrontend.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        release = () => resolve(asset);
+      }),
+  );
+  const reading = service.hostRendererAsset(owner, "", "main", "shared.js");
+  granted = false;
+  release();
+  await expect(reading).rejects.toThrow("Host renderer unavailable");
+  await expect(
+    service.hostRendererAsset(owner, "", "main", "shared.js"),
+  ).rejects.toThrow();
+  expect(readFrontend).toHaveBeenCalledTimes(2);
 });

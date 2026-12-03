@@ -2014,116 +2014,7 @@ function ProjectApp({
   ) => (
     <ApplicationPlatformProvider platform={platform}>
       <div className="content-slot">
-        <CommandPalette
-          projectIds={[...projectItems.map((item) => item.id), "independent"]}
-          projectLabels={Object.fromEntries(
-            projectItems.map((item) => [item.id, item.name]),
-          )}
-          onConversation={(item) =>
-            void onOpenConversation(item, undefined, item.matchedMessageId)
-          }
-          projectId={projectId}
-          sessionId={conversations.active?.id ?? ""}
-          workbenches={workbenches}
-          onWorkbench={(id) => {
-            setWorkbenchResource(undefined);
-            openWorkbenchNavigation(id);
-          }}
-          commands={[
-            {
-              id: "builtin.new",
-              title: t("conversation.new"),
-              category: t("navigation.conversations"),
-              keywords: ["new", "chat", "新建"],
-              kind: "action",
-              run: () => {
-                setWorkbench("home");
-                setSettings(null);
-                newDraft();
-              },
-            },
-            {
-              id: "builtin.settings",
-              title: t("navigation.settings"),
-              category: t("navigation.settings"),
-              keywords: ["settings", "preferences", "设置"],
-              kind: "navigation",
-              run: () => setSettings("general"),
-            },
-            {
-              id: "builtin.plugins",
-              title: t("plugins.title"),
-              category: t("navigation.settings"),
-              keywords: ["plugins", "extensions", "插件"],
-              kind: "navigation",
-              run: () => {
-                setWorkbenchResource(undefined);
-                setWorkbench("plugins");
-                setSettings(null);
-              },
-            },
-            {
-              id: "builtin.connectors",
-              title: i18n.language.startsWith("zh") ? "连接器" : "Connectors",
-              category: t("navigation.conversations"),
-              keywords: ["connectors", "mcp", "连接器"],
-              kind: "navigation",
-              run: () => openWorkbenchNavigation("connectors"),
-            },
-            {
-              id: "builtin.automation-overview",
-              title: t("automationOverview.title"),
-              category: t("navigation.conversations"),
-              keywords: [
-                "automation",
-                "schedule",
-                "workflow",
-                "自动化",
-                "定时任务",
-                "工作流",
-              ],
-              kind: "navigation",
-              run: () => openWorkbenchNavigation(AUTOMATION_OVERVIEW_PAGE),
-            },
-            {
-              id: "builtin.home",
-              title: i18n.language.startsWith("zh")
-                ? "返回对话"
-                : "Go to conversations",
-              category: t("navigation.conversations"),
-              keywords: ["home", "conversation", "对话"],
-              kind: "navigation",
-              run: () => {
-                setWorkbench("home");
-                setSettings(null);
-              },
-            },
-            {
-              id: "builtin.sidebar",
-              title: i18n.language.startsWith("zh")
-                ? "切换侧边栏"
-                : "Toggle sidebar",
-              category: i18n.language.startsWith("zh") ? "视图" : "View",
-              keywords: ["sidebar", "toggle", "侧边栏"],
-              kind: "action",
-              run: () => setSidebarCollapsed((value) => !value),
-            },
-            ...projectItems.map((item) => ({
-              id: `builtin.project.${item.id}`,
-              title: i18n.language.startsWith("zh")
-                ? `打开项目：${item.name}`
-                : `Open project: ${item.name}`,
-              category: i18n.language.startsWith("zh") ? "项目" : "Projects",
-              keywords: [item.name, item.path, "project", "项目"],
-              kind: "navigation" as const,
-              run: () => {
-                onScopeChange(item.id);
-                setWorkbench("home");
-                setSettings(null);
-              },
-            })),
-          ]}
-        />
+
         <WorkbenchPages
           scopeKey={pageScopeKey}
           pageKey={pageTarget.key}
@@ -2837,6 +2728,118 @@ function ProjectApp({
               profiles={api.enabledProfiles} selection={selection} onOpenSettings={() => setSettings("models")} />
           ) : null}
         >
+          <ApplicationPlatformProvider platform={platform}>
+        <CommandPalette
+          projectIds={[...projectItems.map((item) => item.id), "independent"]}
+          projectLabels={Object.fromEntries(
+            projectItems.map((item) => [item.id, item.name]),
+          )}
+          onConversation={(item) =>
+            void onOpenConversation(item, undefined, item.matchedMessageId)
+          }
+          projectId={projectId}
+          sessionId={conversations.active?.id ?? ""}
+          workbenches={workbenches}
+          onWorkbench={(id) => {
+            setWorkbenchResource(undefined);
+            openWorkbenchNavigation(id);
+          }}
+          commands={[
+            {
+              id: "builtin.new",
+              title: t("conversation.new"),
+              category: t("navigation.conversations"),
+              keywords: ["new", "chat", "新建"],
+              kind: "action",
+              run: () => {
+                setWorkbench("home");
+                setSettings(null);
+                newDraft();
+              },
+            },
+            {
+              id: "builtin.settings",
+              title: t("navigation.settings"),
+              category: t("navigation.settings"),
+              keywords: ["settings", "preferences", "设置"],
+              kind: "navigation",
+              run: () => setSettings("general"),
+            },
+            {
+              id: "builtin.plugins",
+              title: t("plugins.title"),
+              category: t("navigation.settings"),
+              keywords: ["plugins", "extensions", "插件"],
+              kind: "navigation",
+              run: () => {
+                setWorkbenchResource(undefined);
+                setWorkbench("plugins");
+                setSettings(null);
+              },
+            },
+            {
+              id: "builtin.connectors",
+              title: i18n.language.startsWith("zh") ? "连接器" : "Connectors",
+              category: t("navigation.conversations"),
+              keywords: ["connectors", "mcp", "连接器"],
+              kind: "navigation",
+              run: () => openWorkbenchNavigation("connectors"),
+            },
+            {
+              id: "builtin.automation-overview",
+              title: t("automationOverview.title"),
+              category: t("navigation.conversations"),
+              keywords: [
+                "automation",
+                "schedule",
+                "workflow",
+                "自动化",
+                "定时任务",
+                "工作流",
+              ],
+              kind: "navigation",
+              run: () => openWorkbenchNavigation(AUTOMATION_OVERVIEW_PAGE),
+            },
+            {
+              id: "builtin.home",
+              title: i18n.language.startsWith("zh")
+                ? "返回对话"
+                : "Go to conversations",
+              category: t("navigation.conversations"),
+              keywords: ["home", "conversation", "对话"],
+              kind: "navigation",
+              run: () => {
+                setWorkbench("home");
+                setSettings(null);
+              },
+            },
+            {
+              id: "builtin.sidebar",
+              title: i18n.language.startsWith("zh")
+                ? "切换侧边栏"
+                : "Toggle sidebar",
+              category: i18n.language.startsWith("zh") ? "视图" : "View",
+              keywords: ["sidebar", "toggle", "侧边栏"],
+              kind: "action",
+              run: () => setSidebarCollapsed((value) => !value),
+            },
+            ...projectItems.map((item) => ({
+              id: `builtin.project.${item.id}`,
+              title: i18n.language.startsWith("zh")
+                ? `打开项目：${item.name}`
+                : `Open project: ${item.name}`,
+              category: i18n.language.startsWith("zh") ? "项目" : "Projects",
+              keywords: [item.name, item.path, "project", "项目"],
+              kind: "navigation" as const,
+              run: () => {
+                onScopeChange(item.id);
+                setWorkbench("home");
+                setSettings(null);
+              },
+            })),
+          ]}
+        />
+          </ApplicationPlatformProvider>
           <ConversationReadTracking
             sessionId={
               !settings && !activeWorkbench && !builtinWorkbenchPage

@@ -64,6 +64,9 @@ export class SlotInstanceService {
     private readonly prepareContributions?: (
       slot: string,
     ) => Promise<void> | undefined,
+    private readonly prepareCommandOwner?: (
+      owner: string,
+    ) => Promise<void> | undefined,
   ) {}
   private releaseViews(entry: Instance) {
     for (const request of entry.views.values())
@@ -400,6 +403,14 @@ export class SlotInstanceService {
     }
     if (!(match.contribution.commands ?? []).includes(input.command))
       throw new Error("Command not admitted by contribution");
+    const preparing = this.prepareCommandOwner?.(match.owner);
+    if (preparing) {
+      await cancellable(preparing, signal);
+      signal.throwIfAborted();
+      this.read(entry);
+      if (entry.revision !== revision)
+        throw new ServiceError("CANCELLED", "Slot changed");
+    }
     if (
       (entry.source.readOnly || input.readOnly === true) &&
       !this.commands.bound(match.owner, input.command).readOnly

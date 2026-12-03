@@ -203,7 +203,6 @@ async function measure(mode, index, profile) {
       assert.equal(await palette.inputValue(), "x");
       sample.navigationActionConfirmedMs = elapsed();
       await page.screenshot({ path: join(output, "search-action.png") });
-      await palette.press("Escape");
     };
     const observeInput = async () => {
       sample.contentVisibleMs = await painted(field);
@@ -291,6 +290,14 @@ async function measure(mode, index, profile) {
       };
     }, "completed startup diagnostics");
     Object.assign(sample, phases);
+    if (mode === "navigation") {
+      const palette = page.getByRole("combobox", {
+        name: /搜索对话或运行命令|Search chats or run a command/i,
+      });
+      assert.equal(await palette.inputValue(), "x");
+      await page.keyboard.press("Escape");
+      await palette.waitFor({ state: "hidden" });
+    }
     if (mode === "workspace") {
       // Keep the first keystroke through plugin startup and the subsequent
       // rendering frames, including asynchronously restored composer state.

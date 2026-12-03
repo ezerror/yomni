@@ -17,6 +17,9 @@ import { PLUGIN_API_VERSION, type PluginManifest } from "@yomni/contracts";
 // Permission IDs are stable across provider implementations; the runtime
 // resolves the one declared owner independently from its plugin ID.
 const permissionSchema = z.string().regex(/^[a-z][a-z0-9.-]*$/);
+const componentReference = z
+  .object({ module: z.string().min(1), export: z.string().trim().min(1) })
+  .strict();
 
 const locales = z.record(
   z.string(),
@@ -380,6 +383,7 @@ const manifestSchema = z.object({
   version: z.string().min(1),
   description: z.string().optional(),
   main: z.string().optional().default(""),
+  declarativeUi: z.literal(true).optional(),
   lightweight: z
     .object({ frontend: z.string().min(1) })
     .strict()
@@ -516,6 +520,7 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     if (
       parsed.main ||
       parsed.lightweight ||
+      parsed.declarativeUi ||
       parsed.permissions.length ||
       parsed.dependencies?.length ||
       parsed.tools?.length ||
@@ -548,6 +553,24 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     throw new Error(
       "Optional permissions must be a subset of requested permissions",
     );
+  if (parsed.declarativeUi) {
+    const slots = parsed.declarations?.consumes?.slots;
+    if (!slots?.length)
+      throw new Error("Declarative UI requires declared slot components");
+    for (const { id, content } of slots) {
+      const component = componentReference.safeParse(content.component);
+      if (
+        !component.success ||
+        !Object.hasOwn(parsed.hostRenderers ?? {}, component.data.module) ||
+        Object.hasOwn(parsed.frontends ?? {}, component.data.module) ||
+        Object.hasOwn(content, "renderer") ||
+        Object.hasOwn(content, "frontend")
+      )
+        throw new Error(
+          "Declarative UI requires a declared host-renderer component: " + id,
+        );
+    }
+  }
   const connectorIds = new Set<string>();
   const connectorTools = new Set<string>();
   for (const connector of parsed.connectors ?? []) {

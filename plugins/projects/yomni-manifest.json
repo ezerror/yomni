@@ -1,6 +1,7 @@
 {
   "title": "Projects",
   "category": "system",
+  "declarativeUi": true,
   "permissions": [
     "yomni.app-projects.read",
     "yomni.app-projects.write",
@@ -910,6 +911,7 @@
     }
   },
   "requiresHost": {
+    "yomni.ui.declarativeMount": 1,
     "yomni.ui.workbench.hostRenderer": 2
   }
 }

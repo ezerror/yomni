@@ -126,6 +126,82 @@ function fixture(requirement: Partial<PluginServiceRequirement> = {}) {
 }
 
 describe("runtime service connection diagnostics", () => {
+  it("shares the first backend activation between declarative UI calls while preserving bindings and caller cancellation", async () => {
+    const owner = "example.presentation";
+    const source = {
+      manifest: {
+        declarativeUi: true,
+        consumes: {
+          records: { contract, apiVersion: 1, transport: "clone" },
+          private: { contract, apiVersion: 1, transport: "reference" },
+        },
+      },
+    };
+    let active = false;
+    let release!: () => void;
+    const demand = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = () => {
+            active = true;
+            resolve();
+          };
+        }),
+    );
+    const presentation = new AbortController();
+    const handle = { call: vi.fn() };
+    const runtime = {
+      available: () => active,
+      presentationSignal: () => presentation.signal,
+      selectService: vi.fn(async () => handle),
+      serviceHandle: vi.fn(() => handle),
+    };
+    const plugins = Object.assign(Object.create(PluginService.prototype), {
+      runtime,
+      sources: new Map([[owner, source]]),
+      presentationStarts: new WeakMap(),
+      demand,
+    }) as PluginService;
+    const cancelled = new AbortController();
+    await expect(
+      plugins.frontendServiceHandle(owner, "private"),
+    ).rejects.toThrow("declared data service");
+    expect(demand).not.toHaveBeenCalled();
+    const abandoned = plugins.frontendServiceHandle(owner, "records", {
+      signal: cancelled.signal,
+    });
+    const scope = { projectId: "other-project", sessionId: "session-1" };
+    const binding = {
+      provider: "example.provider",
+      service: "example.provider.records",
+    };
+    const selected = plugins.frontendServiceHandle(
+      owner,
+      "records",
+      scope,
+      binding,
+    );
+    const bound = plugins.frontendServiceHandle(owner, "records", scope);
+    expect(demand).toHaveBeenCalledOnce();
+    expect(runtime.selectService).not.toHaveBeenCalled();
+    expect(runtime.serviceHandle).not.toHaveBeenCalled();
+    cancelled.abort(new Error("view closed"));
+    await expect(abandoned).rejects.toThrow("view closed");
+    release();
+    await expect(selected).resolves.toBe(handle);
+    await expect(bound).resolves.toBe(handle);
+    expect(runtime.selectService).toHaveBeenCalledWith(
+      owner,
+      "records",
+      binding,
+      scope,
+    );
+    expect(runtime.serviceHandle).toHaveBeenCalledExactlyOnceWith(
+      owner,
+      "records",
+      scope.projectId,
+    );
+  });
   it("starts a selected optional provider through the shared frontend and native admission", async () => {
     const f = fixture({ autoBind: true, bindingMode: "dynamic" });
     const provider = f.addProvider("example.a");

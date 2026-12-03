@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
+import { parsePluginManifest, PluginRuntime, type PluginSource } from "@yomni/plugin-host";
+import type { PluginSlotRequest, PluginSlotSnapshot } from "@yomni/contracts";
 import type {
   PluginContext,
   PluginManifest,
@@ -24,6 +25,7 @@ function harness(enabled: (id: string) => boolean = () => true) {
     id: string,
     manifest: Partial<PluginManifest> = {},
     module: PluginModule = { activate: async () => {} },
+    assets?: Pick<PluginSource, "readFrontend" | "verify">,
   ) => {
     const load = vi.fn(async () => module);
     runtime.add({
@@ -38,6 +40,7 @@ function harness(enabled: (id: string) => boolean = () => true) {
         ...manifest,
       }),
       load,
+      ...assets,
     });
     return load;
   };
@@ -341,6 +344,219 @@ it("starts the declared window first, admits mounted contributions, then finishe
   expect(loadRecords).toHaveBeenCalledOnce();
   expect(loadBackground).toHaveBeenCalledOnce();
   expect(loadDemand).not.toHaveBeenCalled();
+  await f.runtime.close();
+});
+
+function presentationFixture(verify = vi.fn(async () => {})) {
+  const allowed = new Set([
+    "example.window",
+    "example.view",
+    "example.provider",
+  ]);
+  const f = harness((id) => allowed.has(id));
+  const kind = {
+    id: "example.window.component",
+    version: 1,
+    mode: "ui" as const,
+    contextSchema: { type: "object" },
+    contentSchema: {
+      type: "object",
+      properties: { component: { type: "object" } },
+      required: ["component"],
+    },
+  };
+  const main = {
+    id: "example.window.main",
+    version: 1,
+    kind: { id: kind.id, version: 1 },
+  };
+  const nested = { ...main, id: "example.view.panel" };
+  const dataKind = { ...kind, id: "example.window.data", mode: "data" as const };
+  const dataSlot = {
+    ...main, id: "example.view.data", kind: { id: dataKind.id, version: 1 },
+  };
+  const command = {
+    id: "example.view.open",
+    title: "Open",
+    requiredPermissions: [],
+    readOnly: true,
+    inputSchema: { type: "object" },
+  };
+  const component = {
+    id: "example.view.widget",
+    target: { slot: main.id, version: 1 },
+    content: { component: { module: "widget", export: "default" } },
+    commands: [command.id],
+  };
+  f.add(
+    "example.window",
+    {
+      contributions: ["slots", "kinds"],
+      declarations: { provides: { slots: [main], kinds: [kind, dataKind] } },
+    },
+    { activate: async () => ({ slots: [main], kinds: [kind, dataKind] }) },
+  );
+  const provider = f.add("example.provider"),
+    entered = gate(),
+    release = gate();
+  const run = vi.fn(async () => "opened");
+  const view = f.add(
+    "example.view",
+    {
+      declarativeUi: true,
+      hostRenderers: { widget: { root: "dist", entry: "widget.js" } },
+      dependencies: [{ id: "example.provider", version: "1.0.0" }],
+      contributions: ["slots", "slotContributions", "commands"],
+      declarations: {
+        provides: { slots: [nested, dataSlot], commands: [command] },
+        consumes: { slots: [component] },
+      },
+    },
+    {
+      activate: async () => {
+        entered.resolve();
+        await release.promise;
+        return {
+          slots: [nested, dataSlot],
+          slotContributions: [component],
+          commands: [{ ...command, run }],
+        };
+      },
+    },
+    {
+      verify,
+      readFrontend: async () => ({
+        body: new Uint8Array(),
+        mime: "text/javascript",
+      }),
+    },
+  );
+  const call = (request: PluginSlotRequest) =>
+    f.runtime.slotInstances.call(
+      {
+        key: "window",
+        owner: "example.window",
+        context: {
+          sessionId: "",
+          runId: "",
+          signal: new AbortController().signal,
+        },
+        request: { id: main.id, sessionId: "", locale: "en" },
+      },
+      request,
+      async () => "widget module",
+    );
+  const start = () =>
+    f.runtime.reconcile(
+      allowed,
+      undefined,
+      new Set(["example.window", "example.view"]),
+      main.id,
+    );
+  const mount = async () =>
+    (await call({ operation: "mount", slot: main.id, context: {} })) as {
+      id: string;
+      snapshot: PluginSlotSnapshot;
+    };
+  return {
+    ...f,
+    start,
+    call,
+    mount,
+    allowed,
+    main,
+    nested,
+    command,
+    view,
+    run,
+    provider,
+    entered,
+    release,
+  };
+}
+
+it("mounts and nests verified declarative UI before backend start, then keeps the same handle through the first command", async () => {
+  const f = presentationFixture();
+  await f.start();
+  const mounted = await f.mount();
+  const handle = mounted.snapshot.contributions[0]!.handle;
+  const target = { mount: mounted.id, handle };
+  expect(f.runtime.available("example.view")).toBe(false);
+  expect(() =>
+    f.runtime.slots.resolve("example.view", "example.view.data", {}, ""),
+  ).toThrow("Slot unavailable");
+  const lease = f.runtime.presentationSignal("example.view");
+  await expect(f.call({ operation: "module", ...target })).resolves.toEqual({
+    source: "widget module",
+    export: "default",
+  });
+  const nested = await f.call({
+    operation: "nested",
+    ...target,
+    request: { operation: "mount", slot: f.nested.id, context: {} },
+  });
+  expect(nested).toMatchObject({ snapshot: { mode: "ui" } });
+  expect(f.view).not.toHaveBeenCalled();
+  expect(f.provider).not.toHaveBeenCalled();
+  const firstClick = f.call({
+    operation: "invoke",
+    ...target,
+    command: f.command.id,
+    input: {},
+  });
+  await f.entered.promise;
+  expect(f.run).not.toHaveBeenCalled();
+  f.release.resolve();
+  await expect(firstClick).resolves.toBe("opened");
+  await f.runtime.finishStartup();
+  expect(f.run).toHaveBeenCalledOnce();
+  expect(f.view).toHaveBeenCalledOnce();
+  expect(f.provider).toHaveBeenCalledOnce();
+  expect(lease.aborted).toBe(false);
+  expect(f.runtime.slots.resolve("example.view", "example.view.data", {}, "").mode).toBe("data");
+  expect(await f.call({ operation: "snapshot", mount: mounted.id })).toEqual(
+    mounted.snapshot,
+  );
+  f.allowed.delete("example.view");
+  expect(f.runtime.presentationAvailable("example.view")).toBe(false);
+  await f.runtime.reconcile(f.allowed);
+  expect(lease.aborted).toBe(true);
+  await expect(f.call({ operation: "module", ...target })).rejects.toThrow();
+  await f.runtime.close();
+});
+
+it("withdraws unstarted presentation when a required provider loses authorization", async () => {
+  const f = presentationFixture();
+  await f.start();
+  const mount = await f.mount();
+  const lease = f.runtime.presentationSignal("example.view");
+  f.allowed.delete("example.provider");
+  expect(f.runtime.presentationAvailable("example.view")).toBe(false);
+  await f.runtime.reconcile(f.allowed);
+  expect(lease.aborted).toBe(true);
+  expect(f.view).not.toHaveBeenCalled();
+  await expect(
+    f.call({
+      operation: "module",
+      mount: mount.id,
+      handle: mount.snapshot.contributions[0]!.handle,
+    }),
+  ).rejects.toThrow();
+  await f.runtime.close();
+});
+
+it("keeps a failed presentation resource check closed during startup and on demand", async () => {
+  const verify = vi.fn(async () => { throw new Error("Package revision changed"); });
+  const f = presentationFixture(verify);
+  await f.start();
+  expect((await f.mount()).snapshot.contributions).toEqual([]);
+  await f.runtime.finishStartup();
+  expect(f.runtime.presentationAvailable("example.view")).toBe(false);
+  expect(verify).toHaveBeenCalledOnce();
+  await expect(f.runtime.demand("example.view")).rejects.toThrow("Package revision changed");
+  expect(verify).toHaveBeenCalledTimes(2);
+  expect(f.provider).not.toHaveBeenCalled();
+  expect(f.view).not.toHaveBeenCalled();
   await f.runtime.close();
 });
 
