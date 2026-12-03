@@ -4,6 +4,7 @@
   box-sizing: border-box;
   padding-inline: 6px;
   min-width: 0;
+  min-block-size: 0;
   border-block-start: 1px solid var(--yomni-line, var(--border));
   background: var(--yomni-page, var(--surface));
   color: var(--yomni-muted, var(--text-secondary));

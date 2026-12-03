@@ -1,26 +1,198 @@
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { useApplicationContributions } from "@yomni/ui-runtime";
 import { useTranslation } from "react-i18next";
 import type { ChatComposerProps } from "@yomni/plugin-sdk/composer-ui";
 import { domainProjectId } from "../../app/project-scope";
-export function useChatComposer(
+
+export interface ComposerPreparation {
+  prepare(
+    projectId: string,
+    sessionId: string,
+    signal?: AbortSignal,
+  ): Promise<boolean> | undefined;
+}
+function useChatComposer(
   project: ChatComposerProps["projectId"],
   sessionId: ChatComposerProps["sessionId"],
-  accountKey: string,
+  accountKey = "",
 ) {
   const { i18n } = useTranslation();
   const projectId = domainProjectId(project);
   return useApplicationContributions({
     slot: "yomni.app-conversations.composer",
     context: {
-      ...(projectId ? { projectId } : {}), ...(sessionId ? { sessionId } : {}),
-      locale: i18n.language, accountKey,
+      ...(projectId ? { projectId } : {}),
+      ...(sessionId ? { sessionId } : {}),
+      locale: i18n.language,
+      accountKey,
     },
     preload: true,
   });
 }
 
-export function ChatComposer({ contribution, ...props }: ChatComposerProps & {
-  contribution: ReturnType<typeof useChatComposer>;
+function ComposerScope({
+  active,
+  editorKey,
+  onPrepared,
+  props,
+}: {
+  active: boolean;
+  editorKey: string;
+  onPrepared(id: string, ready: boolean, failed?: boolean): void;
+  props: ChatComposerProps;
 }) {
-  return contribution.render(contribution.items, props as Readonly<Record<string, unknown>>);
+  const contribution = useChatComposer(
+    props.projectId,
+    props.sessionId,
+    props.accountKey,
+  );
+  const id = props.sessionId;
+  const { ready, error, prepare } = contribution;
+  const handles = JSON.stringify(contribution.items.map((item) => item.handle));
+  const items = useRef(contribution.items);
+  items.current = contribution.items;
+  useEffect(() => {
+    if (!id || (!ready && !error)) return;
+    let current = true;
+    void (
+      error
+        ? Promise.reject(error)
+        : (prepare?.(items.current) ?? Promise.resolve())
+    ).then(
+      () => {
+        if (current) onPrepared(id, true);
+      },
+      () => {
+        if (current) onPrepared(id, false, true);
+      },
+    );
+    return () => {
+      current = false;
+      onPrepared(id, false);
+    };
+  }, [id, ready, error, prepare, handles, onPrepared]);
+  if (!active) return null;
+  if (contribution.error || (contribution.ready && !contribution.items.length))
+    return <span hidden data-composer-unavailable="" />;
+  return (
+    <Fragment key={editorKey}>
+      {contribution.render(contribution.items, { ...props })}
+    </Fragment>
+  );
+}
+
+/** Keep the last editor capabilities warm. Only the selected scope owns a live editor. */
+export function ChatComposer({
+  editorKey,
+  preparationRef,
+  retainScopes,
+  ...props
+}: ChatComposerProps & {
+  editorKey: string;
+  preparationRef?: Ref<ComposerPreparation> | undefined;
+  retainScopes: boolean;
+}) {
+  const scope = JSON.stringify([
+    props.accountKey,
+    domainProjectId(props.projectId),
+  ]);
+  const prepared = useRef(new Set<string>());
+  const pending = useRef<
+    { id: string; finish(ready: boolean): void } | undefined
+  >(undefined);
+  const [requested, setRequested] = useState<{ scope: string; id: string }>();
+  const recent = useRef<
+    | {
+        scope: string;
+        sessions: readonly string[];
+      }
+    | undefined
+  >(undefined);
+  const sessionId = props.sessionId;
+  const onPrepared = useCallback(
+    (id: string, ready: boolean, failed?: boolean) => {
+      if (ready) prepared.current.add(id);
+      else prepared.current.delete(id);
+      if ((ready || failed) && pending.current?.id === id)
+        pending.current.finish(ready);
+    },
+    [],
+  );
+  useLayoutEffect(
+    () => () => {
+      pending.current?.finish(false);
+      prepared.current.clear();
+    },
+    [scope, retainScopes],
+  );
+  useImperativeHandle(
+    preparationRef,
+    () => ({
+      prepare(projectId, id, signal) {
+        if (
+          !retainScopes ||
+          signal?.aborted ||
+          projectId !== props.projectId ||
+          prepared.current.has(id) ||
+          id === sessionId
+        )
+          return;
+        pending.current?.finish(false);
+        setRequested({ scope, id });
+        return new Promise<boolean>((resolve) => {
+          const cancel = () => finish(false);
+          const finish = (ready: boolean) => {
+            clearTimeout(deadline);
+            signal?.removeEventListener("abort", cancel);
+            if (pending.current?.finish === finish) pending.current = undefined;
+            resolve(ready);
+          };
+          const deadline = setTimeout(cancel, 2000);
+          pending.current = { id, finish };
+          signal?.addEventListener("abort", cancel, { once: true });
+        });
+      },
+    }),
+    [props.projectId, retainScopes, scope, sessionId],
+  );
+  useLayoutEffect(() => {
+    if (!retainScopes || !sessionId) return;
+    const sessions =
+      recent.current?.scope === scope ? recent.current.sessions : [];
+    if (sessions[0] !== sessionId)
+      recent.current = {
+        scope,
+        sessions: [
+          sessionId,
+          ...sessions.filter((id) => id !== sessionId),
+        ].slice(0, 3),
+      };
+  }, [retainScopes, scope, sessionId]);
+  const candidates =
+    retainScopes && recent.current?.scope === scope
+      ? recent.current.sessions
+      : [];
+  const next =
+    retainScopes && requested?.scope === scope ? requested.id : undefined;
+  const sessions = [
+    ...new Set([sessionId, ...(next ? [next] : []), ...candidates]),
+  ].slice(0, 3);
+  return sessions.map((id) => (
+    <ComposerScope
+      key={JSON.stringify([scope, id])}
+      active={id === sessionId}
+      editorKey={editorKey}
+      onPrepared={onPrepared}
+      props={id === sessionId ? props : { ...props, sessionId: id }}
+    />
+  ));
 }

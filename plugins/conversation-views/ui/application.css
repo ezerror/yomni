@@ -175,7 +175,7 @@
 .native-records-inline {
   display: contents;
 }
-.conversation-composer-reserved:not(:has(.composer)) {
+.conversation-composer-reserved:not(:has(.composer, [data-composer-unavailable])) {
   min-block-size: var(--conversation-composer-height, 0px);
 }
 

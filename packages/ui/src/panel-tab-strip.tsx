@@ -32,8 +32,10 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
   const trailing = useRef<HTMLDivElement>(null);
   const keyboardClose = useRef<HTMLButtonElement>(null);
   const [hasOverflow, setHasOverflow] = useState(false);
+  const selectedId = useRef(activeId);
   const count = Children.count(children);
   const preferredWidth = Math.max(0, count * 204 - 4);
+  const hasTrailingAction = !!trailingAction;
   function rememberKeyboardClose(event: MouseEvent<HTMLDivElement>) {
     const button = (event.target as Element).closest<HTMLButtonElement>("[data-panel-tab-close]");
     const scope = event.currentTarget.getRootNode() as Document | ShadowRoot;
@@ -79,24 +81,44 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
       // without the menu's own width so adding the menu cannot undo the decision.
       const minimumContentWidth =
         tabs * Math.min(tabMinimum, available) + Math.max(0, tabs - 1) * tabGap;
-      setHasOverflow(
-        tabs > 0 && Math.max(minimumContentWidth, node.scrollWidth) > available + 1,
-      );
-
-      const selected = Array.from(node.children).find(child => (child as HTMLElement).dataset.panelTabId === activeId) as HTMLElement | undefined;
-      if (!selected) return;
-      const bounds = selected.getBoundingClientRect(), area = node.getBoundingClientRect();
-      if (bounds.left < area.left) node.scrollLeft -= area.left - bounds.left;
-      else if (bounds.right > area.right) node.scrollLeft += bounds.right - area.right;
+      const overflow = tabs > 0 && Math.max(minimumContentWidth, node.scrollWidth) > available + 1;
+      setHasOverflow(overflow);
+      if (overflow || node.scrollLeft) revealSelectedTab(node, selectedId.current);
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(strip);
     observer.observe(node);
     if (action) observer.observe(action);
-    for (const child of node.children) observer.observe(child);
-    return () => observer.disconnect();
-  }, [activeId, children, hasOverflow, trailingAction]);
+    const tabs = new Set<Element>();
+    const observeTabs = () => {
+      for (const child of tabs) {
+        if (child.parentElement === node) continue;
+        observer.unobserve(child);
+        tabs.delete(child);
+      }
+      for (const child of node.children) {
+        if (tabs.has(child)) continue;
+        tabs.add(child);
+        observer.observe(child);
+      }
+    };
+    observeTabs();
+    const mutations = new MutationObserver(() => {
+      observeTabs();
+      update();
+    });
+    mutations.observe(node, { childList: true });
+    return () => {
+      mutations.disconnect();
+      observer.disconnect();
+    };
+  }, [hasTrailingAction]);
+  useLayoutEffect(() => {
+    selectedId.current = activeId;
+    const node = viewport.current;
+    if (node && (hasOverflow || node.scrollLeft)) revealSelectedTab(node, activeId);
+  }, [activeId, hasOverflow]);
   return <div ref={root} className="yomni-panel-tab-strip" data-compressed={hasOverflow || undefined}>
     {hasOverflow && <Tooltip content={listLabel}><button type="button" className="yomni-panel-dock-action" aria-label={listLabel} aria-haspopup="dialog" onClick={event => onOpenList(event.currentTarget)}><ChevronDown size={15} /></button></Tooltip>}
     <div ref={viewport} style={{ flexBasis: preferredWidth }} className="yomni-panel-tab-viewport" role="tablist" aria-label={listLabel} onKeyDown={moveTabFocus} onClickCapture={rememberKeyboardClose}>
@@ -104,6 +126,17 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
     </div>
     {trailingAction && <div ref={trailing} className="yomni-panel-tab-trailing">{trailingAction}</div>}
   </div>;
+}
+
+function revealSelectedTab(viewport: HTMLElement, activeId: string) {
+  if (viewport.querySelector('[data-dragging="true"]')) return;
+  const selected = Array.from(viewport.children)
+    .find((child) => (child as HTMLElement).dataset.panelTabId === activeId);
+  if (!selected) return;
+  const bounds = selected.getBoundingClientRect();
+  const area = viewport.getBoundingClientRect();
+  if (bounds.left < area.left) viewport.scrollLeft -= area.left - bounds.left;
+  else if (bounds.right > area.right) viewport.scrollLeft += bounds.right - area.right;
 }
 
 export interface PanelTabListItem { id: string; label: string; icon?: ReactNode }

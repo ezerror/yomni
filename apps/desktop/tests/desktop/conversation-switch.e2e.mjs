@@ -5,7 +5,12 @@ import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "@playwright/test";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
-import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
+import {
+  nativeContributionCall,
+  nativeServiceCall,
+  workbenchPage,
+} from "./native-services.mjs";
+import { resizeNativeWorkbench } from "./native-window.mjs";
 
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const results =
@@ -49,6 +54,11 @@ try {
   await expect(
     page.getByRole("textbox", { name: /^(Message|消息)$/ }),
   ).toBeEditable({ timeout: 45000 });
+  if (process.env.YOMNI_SWITCH_DARK === "1") {
+    await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await resizeNativeWorkbench(app, page, 860, 720);
+  }
   await call("projectOperations", "importDirectory", {
     path: projectPath,
     displayName: "Switch benchmark",
@@ -58,21 +68,26 @@ try {
   );
   assert.ok(project);
   const conversations = [];
+  const multipleTurns = process.env.YOMNI_SWITCH_MULTITURN === "1";
   for (const title of ["Switch Alpha", "Switch Beta"]) {
     const conversation = await write("create", project.id);
     const marker = crypto.randomUUID();
     await write("update", conversation.id, { title });
     for (let index = 0; index < 24; index++) {
-      await write("appendUiMessage", conversation.id, project.id, {
+      const message = {
         id: index === 23 ? marker : crypto.randomUUID(),
-        role: "assistant",
+        role: multipleTurns && index % 2 === 0 ? "user" : "assistant",
         content:
           index === 23
             ? `${title} visible reply`
             : `### ${title} — turn ${index}\n\nAn example with **Markdown**.\n\n\`\`\`ts\nconst value = ${index};\n\`\`\``,
         createdAt: new Date().toISOString(),
-      });
+      };
+      if (multipleTurns)
+        await write("appendMessage", conversation.id, message, project.id);
+      else await write("appendUiMessage", conversation.id, project.id, message);
     }
+    if (multipleTurns) await write("update", conversation.id, { title });
     conversations.push({ id: conversation.id, marker, title });
   }
   const sidebar = (id) =>
@@ -86,12 +101,21 @@ try {
   const [alpha, beta] = conversations;
   await sidebar(alpha.id).click();
   await expect(message(alpha.marker)).toBeVisible();
+  await expect(page.locator(".workbench-chat .composer").first()).toBeVisible();
   const samples = [];
+  const cpu =
+    process.env.YOMNI_SWITCH_CPU === "1"
+      ? await page.context().newCDPSession(page)
+      : undefined;
+  if (cpu) {
+    await cpu.send("Profiler.enable");
+    await cpu.send("Profiler.start");
+  }
   for (let index = 0; index < 13; index++) {
     const [from, to] = index % 2 === 0 ? [alpha, beta] : [beta, alpha];
     const via = index < 7 ? "sidebar" : "tab";
     await page.evaluate(
-      ({ from, to }) => {
+      ({ from, to, debug }) => {
         window.conversationSwitchSample = new Promise((resolve) => {
           document.addEventListener(
             "click",
@@ -106,6 +130,7 @@ try {
               let minHeight = originalHeight;
               let maxHeight = originalHeight;
               const layoutChanges = [];
+              let missingEditorFrames = 0;
               let previousLayout = "";
               let first;
               let commit;
@@ -133,18 +158,40 @@ try {
                   ".workbench-chat .composer-with-accessory",
                 );
                 const editor = dock?.querySelector(".composer");
-                const layout = JSON.stringify([
-                  Math.round(height),
-                  dock?.offsetHeight,
-                  dock && getComputedStyle(dock).minBlockSize,
-                  dock?.style.getPropertyValue(
-                    "--conversation-composer-height",
-                  ),
-                  Boolean(editor),
-                ]);
-                if (layout !== previousLayout)
-                  layoutChanges.push([Math.round(elapsed), JSON.parse(layout)]);
-                previousLayout = layout;
+                if (!editor) missingEditorFrames++;
+                if (debug) {
+                  const layout = JSON.stringify([
+                    Math.round(height),
+                    dock?.offsetHeight,
+                    dock && getComputedStyle(dock).minBlockSize,
+                    dock?.style.getPropertyValue(
+                      "--conversation-composer-height",
+                    ),
+                    Boolean(editor),
+                    Array.from(
+                      document
+                        .querySelector(".conversation-scroller")
+                        ?.closest(".workspace")?.children ?? [],
+                    ).map((node) => [
+                      node.className,
+                      Math.round(node.getBoundingClientRect().height),
+                    ]),
+                    Array.from(dock?.children ?? []).map((node) => [
+                      node.className,
+                      Math.round(node.getBoundingClientRect().height),
+                      getComputedStyle(node).marginBlockEnd,
+                    ]),
+                    document
+                      .querySelector(".yomni-status-bar")
+                      ?.getBoundingClientRect().height,
+                  ]);
+                  if (layout !== previousLayout)
+                    layoutChanges.push([
+                      Math.round(elapsed),
+                      JSON.parse(layout),
+                    ]);
+                  previousLayout = layout;
+                }
                 minHeight = Math.min(minHeight, height);
                 maxHeight = Math.max(maxHeight, height);
                 const old = rect(from);
@@ -164,8 +211,9 @@ try {
                     ms: first,
                     commitMs: commit,
                     frames: totalFrames,
+                    missingEditorFrames,
                     blankFrames: frames,
-                    heightRangePx: Math.round(maxHeight - minHeight),
+                    heightRangePx: Number((maxHeight - minHeight).toFixed(2)),
                     layoutChanges,
                     lastVerticalMovementMs: firstMovement,
                   });
@@ -179,7 +227,11 @@ try {
           );
         });
       },
-      { from: from.marker, to: to.marker },
+      {
+        from: from.marker,
+        to: to.marker,
+        debug: process.env.YOMNI_SWITCH_TRACE_LAYOUT === "1",
+      },
     );
     if (via === "sidebar") await sidebar(to.id).click();
     else await tabs.getByRole("tab", { name: to.title, exact: true }).click();
@@ -192,14 +244,32 @@ try {
     );
     console.log(samples.at(-1));
   }
+  if (cpu) {
+    const { profile } = await cpu.send("Profiler.stop");
+    await writeFile(
+      join(artifacts, "switch.cpuprofile"),
+      JSON.stringify(profile),
+    );
+    await cpu.detach();
+  }
   if (process.env.YOMNI_SWITCH_OBSERVE_ONLY !== "1") {
     assert.ok(
       samples.every(({ blankFrames }) => !blankFrames.length),
       "A switch must not paint a frame without either conversation",
     );
     assert.ok(
-      samples.every(({ heightRangePx }) => heightRangePx <= 32),
-      "Rebinding the composer must not collapse the message viewport",
+      samples.every(({ missingEditorFrames }) => missingEditorFrames === 0),
+      "The outgoing editor must remain visible until the incoming editor can mount",
+    );
+    assert.ok(
+      samples.every(({ heightRangePx }) => heightRangePx <= 0.5),
+      "Switching between comparable transcripts must preserve the message viewport",
+    );
+    assert.ok(
+      samples.every(
+        ({ lastVerticalMovementMs }) => lastVerticalMovementMs === undefined,
+      ),
+      "The target reply must stay in place once it is visible",
     );
   }
   await page.screenshot({ path: join(artifacts, "conversation.png") });

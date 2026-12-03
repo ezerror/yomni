@@ -165,6 +165,13 @@ export function OverflowActionBar({
   const groupKey = combined && items.length && !expanded ? preferenceKey : undefined;
   const overflow = available.filter((item) => visible && !visible.has(item.id));
   const showMore = items.length > 0 && (editable || overflow.length > 0);
+  const measurementInputs = available.map((item) => ({
+    id: item.id,
+    minInlineSize: item.minInlineSize,
+    priority: (item.grow ? 2 : 0) + (placementOf(item.id) === "pinned" ? 1 : 0),
+  }));
+  const measurementKey = JSON.stringify(measurementInputs);
+  const expandedId = expanded?.id;
 
   const register = useCallback((id: string, node: HTMLDivElement | null) => {
     if (node) nodes.current.set(id, node);
@@ -203,19 +210,20 @@ export function OverflowActionBar({
     }
   });
 
+  // Element sizes are observed. A new React element with the same layout inputs
+  // doesn't require another synchronous measurement or a new observer.
   useLayoutEffect(() => {
     const container = bar.current;
-    if (!container || !row.current || expanded) return;
+    if (!container || !row.current || expandedId) return;
     const measure = () => {
-      const candidates = available.map((item) => {
+      const candidates = measurementInputs.map((item) => {
         const node = nodes.current.get(item.id);
         return {
           id: item.id,
           size: Math.ceil(
             vertical || stacked ? node?.offsetHeight ?? 0 : item.minInlineSize ?? node?.offsetWidth ?? 0,
           ),
-          priority:
-            (item.grow ? 2 : 0) + (placementOf(item.id) === "pinned" ? 1 : 0),
+          priority: item.priority,
         };
       });
       const empty = stacked || collapseEmpty
@@ -262,13 +270,13 @@ export function OverflowActionBar({
       ? null
       : new ResizeObserver(measure);
     observer?.observe(container);
-    for (const item of available) {
+    for (const item of measurementInputs) {
       const node = nodes.current.get(item.id);
       if (node) observer?.observe(node);
     }
     measure();
     return () => observer?.disconnect();
-  });
+  }, [measurementKey, vertical, stacked, collapseEmpty, widthBudget, stackLimit, editable, expandedId]);
 
   useLayoutEffect(() => {
     if (open && !editable && overflow.length === 0) setOpen(false);

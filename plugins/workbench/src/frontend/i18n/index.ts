@@ -12,13 +12,21 @@ export const LANGUAGE_OPTIONS = [
   { value: "en", label: "English" },
 ];
 
+const fallbacks = new Map<string | undefined, string[]>();
+function fallbackLanguages(locale: string | undefined): string[] {
+  const cached = fallbacks.get(locale);
+  if (cached) return cached;
+  const normalized = normalizeLocale(locale);
+  const result = localeFallbacks(normalized).filter((value) => value !== normalized);
+  if (fallbacks.size >= 16) fallbacks.delete(fallbacks.keys().next().value);
+  fallbacks.set(locale, result);
+  return result;
+}
+
 void i18n.use(initReactI18next).init({
   lng: normalizeLocale(readPreference("locale") ?? undefined) ?? DEFAULT_LOCALE,
   load: "currentOnly",
-  fallbackLng: (locale) =>
-    localeFallbacks(locale).filter(
-      (value) => value !== normalizeLocale(locale),
-    ),
+  fallbackLng: fallbackLanguages,
   defaultNS: "core",
   interpolation: { escapeValue: false },
   react: { bindI18nStore: "added removed" },

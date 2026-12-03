@@ -38,12 +38,29 @@ export interface ConversationModeScope {
   readonly createConversation?: (() => Promise<string>) | undefined;
 }
 
+/** Cached navigation can paint before starting a full transcript revalidation. */
+function letSelectionPaint(): Promise<void> {
+  if (typeof requestAnimationFrame !== "function" || document.hidden)
+    return Promise.resolve();
+  return new Promise((resolve) => {
+    const deadline = setTimeout(() => {
+      cancelAnimationFrame(frame);
+      resolve();
+    }, 100);
+    const frame = requestAnimationFrame(() => {
+      clearTimeout(deadline);
+      setTimeout(resolve, 0);
+    });
+  });
+}
+
 /** Owns selection and draft lifecycle; persistence remains behind the desktop bridge. */
 export function useConversations(
   projectId: string,
   listProjectIds?: readonly string[],
   mode?: ConversationModeScope,
   account = "",
+  prepareSelection?: (id: SessionId, signal?: AbortSignal) => Promise<boolean> | undefined,
 ) {
   const { t } = useTranslation("core");
   const services = useApplicationServices();
@@ -371,6 +388,7 @@ export function useConversations(
     setSelectionError("");
     failedSelectionId.current = undefined;
     if (!retrying && activeRef.current?.id === id) {
+      selectionVersion.current += 1;
       setRestoring(false);
       setSelectionGeneration((value) => value + 1);
       return true;
@@ -378,68 +396,91 @@ export function useConversations(
     const version = ++selectionVersion.current;
     refreshVersion.current += 1;
     const cached = cache.current.get(id);
+    const preparation = prepareSelection?.(id, signal);
+    const showCached = !!cached && !preparation;
     setRestoring(!cached && !activeRef.current);
-    if (cached) {
+    if (showCached) {
       activeRef.current = cached;
       setActive(cached);
       setSelectionGeneration((value) => value + 1);
     }
-    try {
-      let [conversation] = await Promise.all([
-        loaded?.id === id
-          ? loaded
-          : signal ? conversationApi.get(id, signal) : conversationApi.get(id),
-        prepareConversationMessages(),
-      ]);
-      if (
-        signal?.aborted ||
-        version !== selectionVersion.current ||
-        scopeRef.current !== selectionKey
-      )
+    const completeSelection = async () => {
+      try {
+        if (showCached && loaded?.id !== id) {
+          await letSelectionPaint();
+          if (
+            signal?.aborted ||
+            version !== selectionVersion.current ||
+            scopeRef.current !== selectionKey
+          )
+            return false;
+        }
+        let [conversation, , prepared] = await Promise.all([
+          loaded?.id === id
+            ? loaded
+            : signal
+              ? conversationApi.get(id, signal)
+              : conversationApi.get(id),
+          prepareConversationMessages(),
+          preparation,
+        ]);
+        if (
+          signal?.aborted ||
+          version !== selectionVersion.current ||
+          scopeRef.current !== selectionKey
+        )
+          return false;
+        if (prepared === false)
+          throw new Error("Conversation editor could not be prepared");
+        if (!conversation) {
+          cache.current.delete(id);
+          throw new Error("Conversation unavailable");
+        }
+        conversation = {
+          ...conversation,
+          messages: reconcileMessages(
+            activeRef.current?.id === conversation.id
+              ? activeRef.current.messages
+              : [],
+            conversation.messages,
+          ),
+        };
+        remember(conversation);
+        if (adoptDraft && !activeRef.current) adoptedDraft.current = id;
+        activeRef.current = conversation;
+        setActive((current) =>
+          current?.updatedAt === conversation.updatedAt &&
+          current.id === conversation.id
+            ? current
+            : conversation,
+        );
+        setError("");
+        if (!showCached) setSelectionGeneration((value) => value + 1);
+        return true;
+      } catch (cause) {
+        if (
+          signal?.aborted ||
+          version !== selectionVersion.current ||
+          scopeRef.current !== selectionKey
+        )
+          return false;
+        console.warn("Conversation selection failed", cause);
+        failedSelectionId.current = id;
+        setSelectionError(t("conversation.refreshFailed"));
         return false;
-      if (!conversation) {
-        cache.current.delete(id);
-        throw new Error("Conversation unavailable");
+      } finally {
+        if (
+          version === selectionVersion.current &&
+          scopeRef.current === selectionKey
+        )
+          setRestoring(false);
       }
-      conversation = {
-        ...conversation,
-        messages: reconcileMessages(
-          activeRef.current?.id === conversation.id
-            ? activeRef.current.messages
-            : [],
-          conversation.messages,
-        ),
-      };
-      remember(conversation);
-      if (adoptDraft && !activeRef.current) adoptedDraft.current = id;
-      activeRef.current = conversation;
-      setActive((current) =>
-        current?.updatedAt === conversation.updatedAt &&
-        current.id === conversation.id
-          ? current
-          : conversation,
-      );
-      setError("");
-      if (!cached) setSelectionGeneration((value) => value + 1);
+    };
+    if (showCached && !signal && !loaded) {
+      void completeSelection();
       return true;
-    } catch (cause) {
-      if (
-        signal?.aborted ||
-        version !== selectionVersion.current ||
-        scopeRef.current !== selectionKey
-      )
-        return false;
-      console.warn("Conversation selection failed", cause);
-      failedSelectionId.current = id;
-      setSelectionError(t("conversation.refreshFailed"));
-      return false;
-    } finally {
-      if (
-        version === selectionVersion.current &&
-        scopeRef.current === selectionKey
-      )
-        setRestoring(false);
     }
+    return completeSelection();
   }
   async function createDraft(
     hidden = false,

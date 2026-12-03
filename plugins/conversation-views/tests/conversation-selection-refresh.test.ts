@@ -103,6 +103,9 @@ vi.mock("@yomni/plugin-sdk/composer-ui", async (original) => ({
     readComposerDraft: () => ({ input: "", attachments: [] }),
   }),
 }));
+vi.mock("../ui/features/chat/deferred-chat-content", () => ({
+  prepareConversationMessages: async () => {},
+}));
 import { useConversations } from "../ui/features/chat/useConversations";
 
 const row = (id: string) =>
@@ -124,6 +127,7 @@ const render = (
   key = "mode-b",
   createConversation?: () => Promise<string>,
   projectId = "independent",
+  prepare?: (id: SessionId) => Promise<boolean> | undefined,
 ) => {
   state.cursor = 0;
   state.effects = [];
@@ -132,6 +136,7 @@ const render = (
     undefined,
     { key, createConversation },
     "account",
+    prepare,
   );
   for (const effect of state.effects) effect();
   return value;
@@ -165,6 +170,30 @@ it("uses the conversation already loaded for routing when selecting it", async (
   expect(await hook.select(projected.id, undefined, false, projected)).toBe(true);
   expect(state.get).not.toHaveBeenCalled();
   expect(render().active?.id).toBe(projected.id);
+});
+
+it("keeps the displayed conversation until the new editor is prepared", async () => {
+  const pending = deferred<boolean>();
+  const prepare = (id: SessionId) => id === "target" ? pending.promise : undefined;
+  const current = () => render("mode-b", undefined, "independent", prepare);
+  await current().select("old" as SessionId);
+  const selection = current().select("target" as SessionId);
+  expect(current().active?.id).toBe("old");
+  pending.resolve(true);
+  expect(await selection).toBe(true);
+  expect(current().active?.id).toBe("target");
+});
+
+it("cancels a pending switch when the current conversation is explicitly reselected", async () => {
+  const pending = deferred<boolean>();
+  const prepare = (id: SessionId) => id === "target" ? pending.promise : undefined;
+  const current = () => render("mode-b", undefined, "independent", prepare);
+  await current().select("old" as SessionId);
+  const selection = current().select("target" as SessionId);
+  await current().select("old" as SessionId);
+  pending.resolve(true);
+  expect(await selection).toBe(false);
+  expect(current().active?.id).toBe("old");
 });
 
 it("refreshes the list for a background save without reading the active history", async () => {

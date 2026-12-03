@@ -1,4 +1,5 @@
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
+import type { ComposerPreparation } from "../features/chat/ChatComposer";
 import { NativeConversationList } from "../features/conversations/NativeConversationList";
 import { supportsConversationExecutor } from "../features/chat/conversation-model";
 import { useProjectScopeRestore } from "./use-project-scope-restore";
@@ -907,6 +908,7 @@ function ProjectApp({
     : rememberedModeContext;
   const contextRestoring = !liveContext && !!rememberedModeContext;
   const customMode = !!modeContext;
+  const composerPreparation = useRef<ComposerPreparation>(null);
   const conversations = useConversations(
     projectId,
     listProjects,
@@ -918,6 +920,7 @@ function ProjectApp({
         }
       : undefined,
     accountKey,
+    (id, signal) => composerPreparation.current?.prepare(projectId, id, signal),
   );
   const completedNavigation = useRef<number | undefined>(undefined);
   const [issuedNavigation, setIssuedNavigation] = useState(0);
@@ -1119,6 +1122,20 @@ function ProjectApp({
     }
     return newDraft(tab.projectId, true);
   }
+  function selectSidebarConversation(id: import("@yomni/contracts").SessionId) {
+    const item = conversations.items.find((entry) => entry.id === id);
+    const tab = showConversationTabs && !tabsPending && !tabTransitionLock.current &&
+      conversationTabs.find((entry) => entry.sessionId === id && entry.projectId === projectId);
+    if (tab && item && !item.deletedAt && !item.archived && !item.hidden) {
+      void activateConversationTab(tab);
+    } else {
+      setSourceTarget(undefined);
+      setAttentionTarget(undefined);
+      void onOpenConversation(item ?? { id });
+    }
+    setWorkbench("home");
+    setSettings(null);
+  }
   const changeConversationTabs = useStableEvent(
     async (
       action: "new" | "select" | "close",
@@ -1128,14 +1145,17 @@ function ProjectApp({
       launchAgentId?: string,
     ) => {
       if (tabsPending || tabTransitionLock.current) return;
+      if (action === "select" && (!tab || tab.id === activeTabId)) return;
+      const showTransition =
+        action !== "select" || !tab?.sessionId || tab.projectId !== projectId;
       tabTransitionLock.current = true;
-      setTabTransition(true);
+      if (showTransition) setTabTransition(true);
       try {
         if (action === "new") {
           setSourceTarget(undefined);
           setAttentionTarget(undefined);
           await conversations.openTabDraft(executor, model, launchAgentId);
-        } else if (tab && action === "select" && tab.id !== activeTabId) {
+        } else if (tab && action === "select") {
           await activateConversationTab(tab);
         } else if (tab && action === "close") {
           if (tab.id === activeTabId) {
@@ -1154,7 +1174,7 @@ function ProjectApp({
         setWorkbenchError(t(launchAgentId ? "conversation.tabs.agentLaunchFailed" : "conversation.refreshFailed"));
       } finally {
         tabTransitionLock.current = false;
-        setTabTransition(false);
+        if (showTransition) setTabTransition(false);
       }
     },
   );
@@ -2084,6 +2104,7 @@ function ProjectApp({
           <PanelDock>
             <div className="workbench-chat">
               <StreamingChatWorkspace
+                composerPreparation={composerPreparation}
                 accountKey={accountKey}
                 composerEdge={<PluginComposerEdgeSlot />}
                 conversationPending={
@@ -2526,12 +2547,7 @@ function ProjectApp({
                     }
                     archived={false}
                     onArchiveView={() => {}}
-                    onSelect={(selectedId) => {
-                      const item = conversations.items.find(
-                        (item) => item.id === selectedId,
-                      );
-                      if (item) onOpenConversation(item);
-                    }}
+                    onSelect={selectSidebarConversation}
                     onUpdate={conversations.update}
                     onDelete={conversations.remove}
                   />
@@ -2572,15 +2588,7 @@ function ProjectApp({
           onSearch={() =>
             window.dispatchEvent(new Event("yomni.open-command-palette"))
           }
-          onSelect={(id) => {
-            setSourceTarget(undefined);
-            setAttentionTarget(undefined);
-            const item = conversations.items.find((item) => item.id === id);
-            if (item) void onOpenConversation(item);
-            else void onOpenConversation({ id });
-            setWorkbench("home");
-            setSettings(null);
-          }}
+          onSelect={selectSidebarConversation}
           onSettings={() => setSettings("general")}
         />
       ),

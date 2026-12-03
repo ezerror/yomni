@@ -349,6 +349,15 @@ export function useSlots({
     contributions: snapshot?.contributions ?? [],
     diagnostics: snapshot?.diagnostics ?? [],
     error,
+    prepare: React.useMemo(
+      () => async (items: readonly PluginSlotItem[]) => {
+        if (!mount) return;
+        await Promise.all(
+          items.map((item) => prepareComponent(mount, item, resources).promise),
+        );
+      },
+      [mount, resources],
+    ),
     invoke: async (
       item: PluginSlotItem,
       input: { command: string; input: unknown },

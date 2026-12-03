@@ -85,6 +85,13 @@ function Application() {
     });
     return () => cancelAnimationFrame(frame);
   }, [contentReady, effectsReady]);
+  useEffect(() => {
+    if (!effectsReady) return;
+    const idle = window.requestIdleCallback(() => {
+      void platform.panelMenu.prepare("menu", "eager").catch(console.warn);
+    });
+    return () => window.cancelIdleCallback(idle);
+  }, [effectsReady]);
   const [notificationClientId] = useState(() => crypto.randomUUID());
   const workspace = (
     <WorkspacePresence onChange={setWorkspaceAvailable}>

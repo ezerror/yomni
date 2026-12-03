@@ -129,6 +129,7 @@ export function PluginComposerDockSlot() {
   return (
     <ChatComposerAccessoryDock>
       <OverflowActionBar
+        collapseEmpty
         labels={labels}
         placement="above-end"
         preferenceKey="yomni.slot-layout.composer-dock.v1"

@@ -86,7 +86,7 @@ import type {
 } from "@yomni/contracts";
 import { localizeMetadata, unwrapHostResult } from "@yomni/contracts";
 import { modelEfforts } from "@yomni/model-catalog";
-import { ChatComposer, useChatComposer } from "./ChatComposer";
+import { ChatComposer, type ComposerPreparation } from "./ChatComposer";
 import { WorkbenchExecutionSettings } from "./WorkbenchExecutionSettings";
 import { WorkbenchSessionPicker } from "./WorkbenchSessionPicker";
 import { useWorkbenchDetailLayout } from "./useWorkbenchDetailLayout";
@@ -147,6 +147,7 @@ import {
 } from "@yomni/plugin-sdk/composer-ui";
 
 interface Props {
+  readonly composerPreparation?: React.Ref<ComposerPreparation> | undefined;
   readonly sidePanel?: { readonly active: boolean };
   readonly presentation?:
     | NativeConversationPresentation<React.ReactNode>
@@ -223,6 +224,7 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  composerPreparation,
   sidePanel,
   accountKey = "",
   composerEdge,
@@ -780,15 +782,10 @@ export function ChatWorkspace({
               : {}),
         }
       : undefined;
-  // Resolve the editor in parallel with project and saved-conversation restoration.
-  // Draft reads and input stay in the final project/session's mounted component.
-  const composer = useChatComposer(projectId, activeComposerDraft ? undefined : conversation?.id, accountKey);
   const reserveComposerSpace =
     !immersive &&
     !workbenchView &&
-    !activeComposerDraft &&
-    !composer.error &&
-    (!composer.ready || composer.items.length > 0);
+    !activeComposerDraft;
   const {
     input,
     setInput,
@@ -3707,7 +3704,8 @@ export function ChatWorkspace({
                 </div>
               )}
             <ChatComposer
-              contribution={composer}
+              preparationRef={composerPreparation}
+              retainScopes={reserveComposerSpace && !sidePanel}
               modeSettings={
                 modeSettingsProject &&
                 !activeComposerDraft &&
@@ -3738,7 +3736,7 @@ export function ChatWorkspace({
               projectId={projectId}
               sessionId={activeComposerDraft ? undefined : conversation?.id}
               inputHistory={inputHistory}
-              key={
+              editorKey={
                 activeComposerDraft?.draftId ??
                 `${conversation?.id ?? "draft"}:${draftGeneration}`
               }

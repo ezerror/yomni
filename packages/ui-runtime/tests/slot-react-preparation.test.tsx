@@ -245,6 +245,24 @@ it("prepares a requested component before rendering without mounting it or loadi
   expect(f.load).toHaveBeenCalledOnce();
 });
 
+it("awaits the selected modules and reuses their already prepared resources on commit", async () => {
+  const f = fixture(), loaded = deferred<() => null>();
+  f.load.mockReturnValue(loaded.promise);
+  f.read();
+  await flush();
+  const state = f.read();
+  const first = state.prepare(state.contributions);
+  const second = state.prepare(state.contributions);
+  await flush();
+  expect(f.load).toHaveBeenCalledOnce();
+  const view = vi.fn(() => null);
+  loaded.resolve(view);
+  await Promise.all([first, second]);
+  expect(view).not.toHaveBeenCalled();
+  expect(children(f.draw(f.read()))[0]!.props.component).toBe(view);
+  expect(f.load).toHaveBeenCalledOnce();
+});
+
 it("updates the context if it changes while the mount is opening", async () => {
   const f = fixture();
   f.read("a");

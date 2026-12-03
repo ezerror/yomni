@@ -1,4 +1,5 @@
 import type { ApplicationLayoutRegions } from "@yomni/contracts/application-ui";
+import { useLayoutEffect, useRef } from "react";
 import { localizeMetadata, type MetadataLocales } from "@yomni/contracts";
 import { StatusBar } from "@yomni/ui";
 import {
@@ -18,6 +19,27 @@ type Scope = NonNullable<ApplicationLayoutRegions["statusBar"]>;
 
 export function WorkspaceStatusBar(props: Scope) {
   const { t } = useTranslation();
+  const recent = useRef<
+    { projectId: Scope["projectId"]; sessions: string[] } | undefined
+  >(undefined);
+  const { projectId, sessionId } = props;
+  useLayoutEffect(() => {
+    const previous =
+      recent.current?.projectId === projectId
+        ? (recent.current?.sessions ?? [])
+        : [];
+    recent.current = {
+      projectId,
+      sessions: sessionId
+        ? [sessionId, ...previous.filter((id) => id !== sessionId)].slice(0, 2)
+        : previous,
+    };
+  }, [projectId, sessionId]);
+  const previous =
+    recent.current?.projectId === projectId
+      ? (recent.current?.sessions ?? [])
+      : [];
+  const sessions = [...new Set([sessionId, ...previous])].slice(0, 2);
   return (
     <ActionBarLayoutProvider
       labels={{
@@ -26,19 +48,27 @@ export function WorkspaceStatusBar(props: Scope) {
         done: t("actionBar.done"),
       }}
     >
-      <WorkspaceStatusBarItems {...props} />
+      {sessions.map((id) => (
+        <WorkspaceStatusBarItems
+          key={JSON.stringify([projectId, id])}
+          {...props}
+          sessionId={id}
+          active={id === sessionId}
+        />
+      ))}
     </ActionBarLayoutProvider>
   );
 }
 
 function WorkspaceStatusBarItems({
+  active,
   projectId,
   sessionId,
   profileId,
   remoteWorkspace,
   onOpenSettings,
   onOpenConversation,
-}: Scope) {
+}: Scope & { active: boolean }) {
   const { i18n, t } = useTranslation();
   const layout = useActionBarLayoutMenu();
   const labels = {
@@ -55,11 +85,14 @@ function WorkspaceStatusBarItems({
   const start = useApplicationContributions({
     slot: "yomni.app-shell.status-bar.start",
     context,
+    preload: true,
   });
   const end = useApplicationContributions({
     slot: "yomni.app-shell.status-bar.end",
     context,
+    preload: true,
   });
+  if (!active) return null;
   const ownerProps = {
     locale: i18n.language,
     projectId,
@@ -128,7 +161,8 @@ function WorkspaceStatusBarItems({
       }}
     />
   );
-  if (!start.items.length && !end.items.length) return null;
+  // The bar is window chrome; changing session-scoped contributions must not
+  // change the size or border of the conversation above it.
   return (
     <StatusBar
       label={t("statusBar.label")}

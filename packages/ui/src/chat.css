@@ -90,7 +90,11 @@
 }
 
 .yomni-overflow-action-bar[data-empty],
-.yomni-chat-composer-accessory-dock:has(> .yomni-overflow-action-bar[data-empty]) {
+.yomni-chat-composer-accessory-dock:has(> .yomni-overflow-action-bar[data-empty]),
+.yomni-chat-composer-accessory-dock:has(> .yomni-overflow-action-bar[data-collapse-empty]):not(:has(
+  .yomni-overflow-action-row > .yomni-overflow-action:not([data-empty-content]),
+  .yomni-overflow-action-more:not([hidden])
+)) {
   display: none;
 }
 
