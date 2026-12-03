@@ -481,10 +481,11 @@ export function ApplicationWorkspace({
           messageId === undefined
         )
           throw new ConversationRoutingError(options.link ? "message-unavailable" : "unavailable");
-        const descriptors = await scopedPlugins(
-          conversation.projectId,
-          conversation.id,
-        ).ui();
+        const descriptors =
+          conversation.scheduledSource &&
+          conversation.scheduledSource.conversationMode !== "native"
+            ? await scopedPlugins(conversation.projectId, conversation.id).ui()
+            : [];
         request.signal.throwIfAborted();
         const route = await resolveConversationRoute(
           conversation,

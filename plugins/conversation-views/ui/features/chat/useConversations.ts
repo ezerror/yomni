@@ -10,6 +10,7 @@ import type {
 import { coalescedRefresh } from "./coalesced-refresh";
 import { useTranslation } from "react-i18next";
 import { reconcileMessages } from "./stable-messages";
+import { prepareConversationMessages } from "./deferred-chat-content";
 import { saveConversationModel } from "./conversation-model";
 import {
   useCallback,
@@ -150,9 +151,11 @@ export function useConversations(
     setRestoring(Boolean(saved && !restored));
     restoration.current = undefined;
     if (saved) {
-      const request = conversationApi
-        .get(saved as SessionId)
-        .then((conversation) => {
+      const request = Promise.all([
+        conversationApi.get(saved as SessionId),
+        prepareConversationMessages(),
+      ])
+        .then(([conversation]) => {
           if (!alive || version !== selectionVersion.current) return;
           if (
             !conversation ||
@@ -379,12 +382,15 @@ export function useConversations(
     if (cached) {
       activeRef.current = cached;
       setActive(cached);
+      setSelectionGeneration((value) => value + 1);
     }
     try {
-      let conversation =
+      let [conversation] = await Promise.all([
         loaded?.id === id
           ? loaded
-          : await (signal ? conversationApi.get(id, signal) : conversationApi.get(id));
+          : signal ? conversationApi.get(id, signal) : conversationApi.get(id),
+        prepareConversationMessages(),
+      ]);
       if (
         signal?.aborted ||
         version !== selectionVersion.current ||
@@ -414,7 +420,7 @@ export function useConversations(
           : conversation,
       );
       setError("");
-      setSelectionGeneration((value) => value + 1);
+      if (!cached) setSelectionGeneration((value) => value + 1);
       return true;
     } catch (cause) {
       if (

@@ -193,6 +193,7 @@ export class ProjectService {
   select(id: string, signal?: AbortSignal): Promise<void> {
     return this.update((state) => {
       this.get(id);
+      if (state.activeId === id) return state;
       return { ...state, activeId: id };
     }, signal);
   }
@@ -316,8 +317,9 @@ export class ProjectService {
       return Promise.reject(new Error("Project catalog is closed"));
     const result = this.queue.then(async () => {
       signal?.throwIfAborted();
-      const previous = this.snapshot();
       const next = change(this.state);
+      if (next === this.state) return;
+      const previous = this.snapshot();
       await this.repository.save(next);
       this.state = next;
       if (JSON.stringify(previous) !== JSON.stringify(this.snapshot())) {

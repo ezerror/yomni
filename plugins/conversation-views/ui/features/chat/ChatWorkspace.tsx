@@ -708,6 +708,33 @@ export function ChatWorkspace({
   const [stageModal, setStageModal] = useState(false);
   const [composerHeight, setComposerHeight] = useState(150);
   const composerRef = useRef<HTMLDivElement>(null);
+  const composerDockHeight = useRef(0);
+  const composerResize = useRef<ResizeObserver | undefined>(undefined);
+  const mountComposerDock = useCallback((element: HTMLDivElement | null) => {
+    composerResize.current?.disconnect();
+    composerResize.current = undefined;
+    composerRef.current = element;
+    if (!element) return;
+    const applyHeight = () => element.style.setProperty(
+      "--conversation-composer-height",
+      `${composerDockHeight.current}px`,
+    );
+    applyHeight();
+    const observer = new ResizeObserver(() => {
+      const height = element.offsetHeight;
+      if (
+        height > 0 &&
+        element.classList.contains("conversation-composer-reserved") &&
+        element.querySelector(".composer")
+      ) {
+        composerDockHeight.current = height;
+        applyHeight();
+      }
+      setComposerHeight(height + 28);
+    });
+    observer.observe(element);
+    composerResize.current = observer;
+  }, []);
   const setPlacement = (value: "immersive" | "sidebar") => {
     if (value === "sidebar" && stagePanel) {
       panels.open(
@@ -724,15 +751,6 @@ export function ChatWorkspace({
       localStorage.setItem("yomni.conversation-stage", "on");
     }
   };
-  useEffect(() => {
-    const element = composerRef.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() =>
-      setComposerHeight(element.offsetHeight + 28),
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
   const [focusedNativeMessage, setFocusedNativeMessage] = useState("");
   const pendingFocus = useRef<
     { sessionId: string; messageId: string } | undefined
@@ -765,6 +783,12 @@ export function ChatWorkspace({
   // Resolve the editor in parallel with project and saved-conversation restoration.
   // Draft reads and input stay in the final project/session's mounted component.
   const composer = useChatComposer(projectId, activeComposerDraft ? undefined : conversation?.id, accountKey);
+  const reserveComposerSpace =
+    !immersive &&
+    !workbenchView &&
+    !activeComposerDraft &&
+    !composer.error &&
+    (!composer.ready || composer.items.length > 0);
   const {
     input,
     setInput,
@@ -1443,18 +1467,20 @@ export function ChatWorkspace({
     }
     return actions;
   }, [scopedDetail?.messages, optimisticMessages, i18n.language, panels.open]);
-  useEffect(() => {
-    setError("");
-    setComposerCollapsed(false);
+  useLayoutEffect(() => {
     stickToBottom.current = !readingPosition;
     readingHistory.current = !!readingPosition;
   }, [conversation?.id, draftGeneration, selectionGeneration, readingPosition]);
   useEffect(() => {
+    setError("");
+    setComposerCollapsed(false);
+  }, [conversation?.id, draftGeneration, selectionGeneration, readingPosition]);
+  useLayoutEffect(() => {
     const viewport = messagesRef.current;
     if (viewport && readingPosition)
       return restoreConversationReadingPosition(viewport, readingPosition);
   }, [conversation?.id, selectionGeneration, readingPosition]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = messagesRef.current;
     const content = element?.querySelector(".standard-conversation");
     if (!element || !content) return;
@@ -3277,8 +3303,8 @@ export function ChatWorkspace({
           }
         >
           <ChatComposerDock
-            className={`composer-with-accessory${immersive && composerCollapsed ? " composer-collapsed" : ""}${presentation.showMetrics !== false && !activeComposerDraft && running && liveMetrics ? " composer-run-panel-open" : ""}`}
-            ref={composerRef}
+            className={`composer-with-accessory${reserveComposerSpace ? " conversation-composer-reserved" : ""}${immersive && composerCollapsed ? " composer-collapsed" : ""}${presentation.showMetrics !== false && !activeComposerDraft && running && liveMetrics ? " composer-run-panel-open" : ""}`}
+            ref={mountComposerDock}
           >
             {immersive && (
               <div className="stage-composer-handle">

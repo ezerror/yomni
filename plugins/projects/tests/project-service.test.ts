@@ -80,7 +80,7 @@ describe("project catalog persistence boundaries", () => {
     expect(workspaces.allocate).not.toHaveBeenCalled();
     expect(workspaces.resolve).not.toHaveBeenCalled();
     expect(service.pendingPluginCleanupIds()).toEqual(["removed"]);
-    expect(save).toHaveBeenCalledOnce(); // Explicit select only; bootstrap does not rewrite data.
+    expect(save).not.toHaveBeenCalled(); // Bootstrap and reselecting the active project leave storage alone.
     expect(() => service.get("independent")).toThrow();
   });
 

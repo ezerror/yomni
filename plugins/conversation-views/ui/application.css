@@ -175,6 +175,10 @@
 .native-records-inline {
   display: contents;
 }
+.conversation-composer-reserved:not(:has(.composer)) {
+  min-block-size: var(--conversation-composer-height, 0px);
+}
+
 .native-conversation-view > .composer-with-accessory {
   grid-column: 2;
   grid-row: 3;

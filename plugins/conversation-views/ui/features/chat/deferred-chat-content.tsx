@@ -1,10 +1,22 @@
-import { lazy, Suspense, type ComponentProps } from "react";
+import { lazy, Suspense, use, type ComponentProps } from "react";
 
-const Messages = lazy(() =>
-  import("./ConversationMessages").then((module) => ({
-    default: module.ConversationMessages,
-  })),
-);
+let preparedMessages: typeof import("./ConversationMessages").ConversationMessages | undefined;
+let messagesRequest: Promise<void> | undefined;
+
+export function prepareConversationMessages(): Promise<void> {
+  return (messagesRequest ??= import("./ConversationMessages").then((module) => {
+    preparedMessages = module.ConversationMessages;
+  }));
+}
+
+function Messages(
+  props: ComponentProps<typeof import("./ConversationMessages").ConversationMessages>,
+) {
+  const PreparedMessages = preparedMessages;
+  if (!PreparedMessages) use(prepareConversationMessages());
+  const Transcript = preparedMessages!;
+  return <Transcript {...props} />;
+}
 const Stage = lazy(() =>
   import("./ConversationStage").then((module) => ({
     default: module.ConversationStage,
