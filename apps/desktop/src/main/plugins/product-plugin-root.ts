@@ -3,7 +3,10 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import { readBundledPluginLock } from "./bundled-plugin-packages";
 import { inspectPluginPackage } from "./packages/inspect-package";
-import { minimumHostVersion } from "@yomni/contracts";
+import {
+  minimumHostVersion,
+  type ValidatedPluginPackage,
+} from "@yomni/contracts";
 
 const layoutSchema = z
   .object({ format: z.literal(1), archived: z.array(z.string()) })
@@ -12,6 +15,7 @@ const layoutSchema = z
 export interface ShippedPluginLocation {
   readonly directory: string;
   readonly archive: boolean;
+  readonly inspected: ValidatedPluginPackage;
 }
 
 export function parseBundledPluginLayout(
@@ -53,9 +57,12 @@ export async function productPluginRoot(
         );
   const archiveRoot = join(dirname(root), "plugins.asar");
   const locations = new Map<string, ShippedPluginLocation>();
-  for (const item of [...lock.plugins].sort((a, b) =>
+  const entries = [...lock.plugins].sort((a, b) =>
     a.directory.localeCompare(b.directory),
-  )) {
+  );
+  async function inspect(
+    item: (typeof entries)[number],
+  ): Promise<ShippedPluginLocation> {
     if (
       item.platform !== process.platform ||
       item.arch !== process.arch ||
@@ -83,7 +90,13 @@ export async function productPluginRoot(
       inspected.package.name !== item.packageName
     )
       throw new Error(`Bundled plugin identity mismatch: ${item.id}`);
-    locations.set(item.id, { directory: packageRoot, archive });
+    return { directory: packageRoot, archive, inspected };
+  }
+  // Overlap independent package reads, preserving the lock's discovery order.
+  for (let offset = 0; offset < entries.length; offset += 8) {
+    const batch = entries.slice(offset, offset + 8);
+    const checked = await Promise.all(batch.map(inspect));
+    batch.forEach((item, index) => locations.set(item.id, checked[index]!));
   }
   return locations;
 }

@@ -77,4 +77,5 @@ export * from "./use-public-tasks";
 export * from "./media/AttachmentThumbnail";
 export * from "./media/AttachmentImagePreview";
 export * from "./media/ImagePreview";
+export * from "./media/MermaidDiagram";
 export * from "./media/attachment-images";

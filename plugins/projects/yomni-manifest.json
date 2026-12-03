@@ -716,7 +716,7 @@
           },
           "content": {
             "component": {
-              "module": "projects",
+              "module": "project-state",
               "export": "ProjectState"
             },
             "props": {}
@@ -896,6 +896,10 @@
     "yomni.fs.write"
   ],
   "hostRenderers": {
+    "project-state": {
+      "root": "dist/ui",
+      "entry": "project-state.js"
+    },
     "projects": {
       "root": "dist/ui",
       "entry": "projects.js"

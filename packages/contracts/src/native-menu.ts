@@ -33,7 +33,7 @@ export interface PanelMenuRequest {
 
 /** Native popup placement and a caller-declared menu frontend. */
 export interface NativeMenuApi {
-  prepare(frontend?: string): Promise<void>;
+  prepare(frontend?: string, loading?: "eager" | "on-demand"): Promise<void>;
   state(): Promise<{ id: number; request: PanelMenuRequest | null }>;
   onChanged(
     listener: (state: { id: number; request: PanelMenuRequest | null }) => void,

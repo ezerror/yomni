@@ -16,9 +16,11 @@ import { WorkspaceStatusBar } from "./WorkspaceStatusBar";
 export default function WorkspaceRoot({
   accountKey,
   notificationClientId,
+  onLayoutMounted,
 }: {
   accountKey: string;
   notificationClientId: string;
+  onLayoutMounted?: (() => void) | undefined;
 }) {
   const { i18n } = useTranslation();
   const platform = useApplicationPlatform();
@@ -37,6 +39,7 @@ export default function WorkspaceRoot({
             renderLayout: (regions: ApplicationLayoutRegions<ReactNode>) => (
               <Layout
                 {...regions}
+                onMounted={onLayoutMounted}
                 renderStatusBar={(scope) => (
                   <ApplicationPlatformProvider platform={platform}>
                     <WorkspaceStatusBar {...scope} />

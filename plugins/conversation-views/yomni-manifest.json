@@ -122,7 +122,7 @@
   "contributions": ["permissions", "services", "kinds", "slots"],
   "consumes": {
     "scheduledMessages": {
-      "contract": "yomni.scheduled-chat-messages", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic"
+      "contract": "yomni.scheduled-chat-messages", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic", "activation": "on-demand"
     },
     "schedulerAutomations": {
       "contract": "yomni.scheduler.automations.overview",
@@ -130,7 +130,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "workflowAutomations": {
       "contract": "yomni.workflow.automations.overview",
@@ -138,7 +139,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "conversationCatalog": {
       "contract": "yomni.conversations.catalog",
@@ -146,7 +148,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "runQuery": {
       "contract": "yomni.runs.query",
@@ -209,7 +212,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "composerDrafts": {
       "contract": "yomni.composer.drafts",
@@ -217,7 +221,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "skills": {
       "contract": "yomni.skills.catalog",
@@ -225,7 +230,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "skillManagement": {
       "contract": "yomni.skills.management",
@@ -233,7 +239,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "updateQuery": {
       "contract": "yomni.updates.query",
@@ -241,7 +248,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "updateOperations": {
       "contract": "yomni.updates.operations",
@@ -249,7 +257,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "pluginCatalog": {
       "contract": "yomni.plugins.catalog",
@@ -257,7 +266,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "pluginConfiguration": {
       "contract": "yomni.plugins.configuration",
@@ -265,7 +275,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "pluginManagement": {
       "contract": "yomni.plugins.management",
@@ -273,7 +284,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "pluginAssets": {
       "contract": "yomni.plugins.assets",
@@ -281,7 +293,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "platformInteractions": {
       "contract": "yomni.platform.interactions",
@@ -289,7 +302,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "platformTasks": {
       "contract": "yomni.platform.tasks",
@@ -297,7 +311,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "userSession": {
       "contract": "yomni.user-accounts.session",
@@ -305,7 +320,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "userAuthentication": {
       "contract": "yomni.user-accounts.authentication",
@@ -313,7 +329,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "executors": {
       "contract": "yomni.conversations.executors",
@@ -321,7 +338,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "projectOperations": {
       "contract": "yomni.projects.operations",
@@ -329,7 +347,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "runsQuery": {
       "contract": "yomni.runs.query",
@@ -337,7 +356,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "runsCommands": {
       "contract": "yomni.runs.commands",
@@ -345,7 +365,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "runsControl": {
       "contract": "yomni.runs.control",
@@ -353,7 +374,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "runsManagement": {
       "contract": "yomni.runs.management",
@@ -361,7 +383,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "history": {
       "contract": "yomni.conversations.search",
@@ -369,7 +392,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "localCatalog": {
       "contract": "yomni.models.local-embeddings.catalog",
@@ -377,7 +401,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "localOperations": {
       "contract": "yomni.models.local-embeddings.operations",
@@ -385,7 +410,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "profiles": {
       "contract": "yomni.models.profiles",
@@ -393,7 +419,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "modelOperations": {
       "contract": "yomni.models.operations",
@@ -401,7 +428,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "modelCatalog": {
       "contract": "yomni.models.catalog",
@@ -409,7 +437,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "modelSelection": {
       "contract": "yomni.models.selection",
@@ -417,7 +446,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "modelEndpoints": {
       "contract": "yomni.models.endpoints",
@@ -425,7 +455,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "modelEndpointProvider": {
       "contract": "yomni.models.endpoint",
@@ -433,7 +464,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "accounts": {
       "contract": "yomni.models.accounts",
@@ -441,7 +473,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "accountOperations": {
       "contract": "yomni.models.account-operations",
@@ -449,7 +482,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "accountLogin": {
       "contract": "yomni.models.account-login",
@@ -457,7 +491,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "connections": {
       "contract": "yomni.models.cli-catalog",
@@ -465,7 +500,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "connectionOperations": {
       "contract": "yomni.models.cli-operations",
@@ -473,7 +509,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "attachments": {
       "contract": "yomni.attachments.content",
@@ -481,7 +518,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "attachmentCatalog": {
       "contract": "yomni.attachments.catalog",
@@ -489,7 +527,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "attachmentUploads": {
       "contract": "yomni.attachments.uploads",
@@ -497,7 +536,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "attachmentImports": {
       "contract": "yomni.attachments.imports",
@@ -505,7 +545,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "materialsRead": {
       "contract": "yomni.attachments.materials.read",
@@ -513,7 +554,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "materialsWrite": {
       "contract": "yomni.attachments.materials.write",
@@ -521,7 +563,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "toolsCatalog": {
       "contract": "yomni.agent-tools.catalog",
@@ -529,7 +572,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "toolsManagement": {
       "contract": "yomni.agent-tools.management",
@@ -537,7 +581,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "connectors": {
       "contract": "yomni.connectors.catalog",
@@ -545,7 +590,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "connectorOperations": {
       "contract": "yomni.connectors.operations",
@@ -553,7 +599,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "connectorOauth": {
       "contract": "yomni.connectors.oauth",
@@ -561,7 +608,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "connectorConfigurationRead": {
       "contract": "yomni.connectors.configuration.read",
@@ -569,7 +617,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "notificationsQuery": {
       "contract": "yomni.notifications.query",
@@ -577,7 +626,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "notificationsManagement": {
       "contract": "yomni.notifications.management",
@@ -585,7 +635,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "appearance": {
       "contract": "yomni.app-shell.appearance",
@@ -593,7 +644,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "commandsQuery": {
       "contract": "yomni.commands.query",
@@ -601,7 +653,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "commandsInvocations": {
       "contract": "yomni.commands.invocations",
@@ -609,7 +662,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "networkQuery": {
       "contract": "yomni.network-proxy.query",
@@ -617,7 +671,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "networkManagement": {
       "contract": "yomni.network-proxy.management",
@@ -625,7 +680,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "linkPreview": {
       "contract": "yomni.link-preview.metadata",
@@ -633,7 +689,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "storageUsage": {
       "contract": "yomni.storage-usage.query",
@@ -641,7 +698,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "sshCatalog": {
       "contract": "yomni.ssh.catalog",
@@ -649,7 +707,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "sshManagement": {
       "contract": "yomni.ssh.management",
@@ -657,7 +716,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "sshOperations": {
       "contract": "yomni.ssh.operations",
@@ -665,7 +725,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "filesystemBytes": {
       "contract": "yomni.filesystem.bytes",
@@ -673,7 +734,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "composerQuery": {
       "contract": "yomni.composer.query",
@@ -681,7 +743,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "composerOperations": {
       "contract": "yomni.composer.operations",
@@ -689,7 +752,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "browserAnnotations": {
       "contract": "yomni.browser.annotations",
@@ -697,7 +761,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     }
   },
   "declarations": {
@@ -1776,6 +1841,7 @@
     }
   },
   "requiresHost": {
+    "yomni.services.dynamicBindings": 2,
     "yomni.ui.named-slots": 1,
     "yomni.plugin.slots": 2,
     "yomni.ui.workbench.hostRenderer": 2

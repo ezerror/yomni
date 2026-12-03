@@ -450,6 +450,9 @@ export interface PluginServiceRequirement {
    * for each operation; a previously obtained handle remains pinned to its provider.
    * Requires optional=true and autoBind=true. Omitted aliases keep activation-time binding. */
   readonly bindingMode?: "dynamic";
+  /** This alias alone need not start its provider when the consumer activates.
+   * Frontend service calls and explicit service selection admit it on first use. */
+  readonly activation?: "on-demand";
 }
 
 export interface PluginContributions extends AgentPluginContributions {

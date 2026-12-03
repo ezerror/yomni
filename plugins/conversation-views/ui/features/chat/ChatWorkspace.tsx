@@ -86,7 +86,7 @@ import type {
 } from "@yomni/contracts";
 import { localizeMetadata, unwrapHostResult } from "@yomni/contracts";
 import { modelEfforts } from "@yomni/model-catalog";
-import { ChatComposer } from "./ChatComposer";
+import { ChatComposer, useChatComposer } from "./ChatComposer";
 import { WorkbenchExecutionSettings } from "./WorkbenchExecutionSettings";
 import { WorkbenchSessionPicker } from "./WorkbenchSessionPicker";
 import { useWorkbenchDetailLayout } from "./useWorkbenchDetailLayout";
@@ -762,6 +762,9 @@ export function ChatWorkspace({
               : {}),
         }
       : undefined;
+  // Resolve the editor in parallel with project and saved-conversation restoration.
+  // Draft reads and input stay in the final project/session's mounted component.
+  const composer = useChatComposer(projectId, activeComposerDraft ? undefined : conversation?.id, accountKey);
   const {
     input,
     setInput,
@@ -3678,6 +3681,7 @@ export function ChatWorkspace({
                 </div>
               )}
             <ChatComposer
+              contribution={composer}
               modeSettings={
                 modeSettingsProject &&
                 !activeComposerDraft &&

@@ -1,4 +1,4 @@
-import { parseFileReference, type FileLocation } from "@yomni/ui/files";
+import { parseFileReference, type FileLocation } from "@yomni/ui";
 import { panelFileKey } from "@yomni/ui-runtime";
 
 const windowsAbsolute = /^(?:[a-z]:[\\/]|\\\\)/i;

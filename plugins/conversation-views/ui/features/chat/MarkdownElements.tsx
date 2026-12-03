@@ -5,7 +5,7 @@ import {
   codeText,
 } from "@yomni/ui/markdown";
 import { useTranslation } from "react-i18next";
-import { MermaidDiagram } from "./MermaidDiagram";
+import { MermaidDiagram } from "@yomni/ui-runtime";
 
 export { MarkdownTable, codeText };
 

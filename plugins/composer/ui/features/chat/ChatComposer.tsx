@@ -3,7 +3,7 @@ import { CodeReviewAnnotations } from "@yomni/ui-runtime";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { domainProjectId } from "../../app/project-scope";
 import { useStableEvent } from "./useStableEvent";
-import { FileTypeIcon } from "@yomni/ui/files";
+import { FileTypeIcon } from "@yomni/ui";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
   ChatAttachments,
@@ -623,7 +623,14 @@ export function ChatComposer({
   useEffect(() => {
     if (!autoFocus) return;
     const frame = requestAnimationFrame(() => {
-      textarea.current?.focus({ preventScroll: true });
+      const editor = textarea.current;
+      if (!editor) return;
+      const doc = editor.ownerDocument;
+      const active = doc.activeElement;
+      if (active !== editor && active?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
+      const dialog = doc.querySelector('dialog[open], [role="dialog"][data-state="open"]');
+      if (dialog && !dialog.contains(editor)) return;
+      editor.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
   }, [autoFocus, focusRequest]);

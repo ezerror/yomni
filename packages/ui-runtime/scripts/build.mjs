@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);
 await mkdir(join(root, "dist"), { recursive: true });
+await cp(join(root, "src/theme/backgrounds"), join(root, "dist/backgrounds"), { recursive: true });
 const result = await build({
   absWorkingDir: root,
   entryPoints: [
@@ -25,7 +26,6 @@ const result = await build({
   splitting: true,
   packages: "external",
   metafile: true,
-  loader: { ".webp": "dataurl" },
   plugins: [
     {
       name: "inline-styles",

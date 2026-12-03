@@ -177,6 +177,173 @@ it("starts declared startup roots without eagerly activating the remaining selec
   await f.runtime.close();
 });
 
+it("starts the declared window first, admits mounted contributions, then finishes background roots once", async () => {
+  const f = harness();
+  const kind = {
+    id: "example.window.view",
+    version: 1,
+    mode: "data" as const,
+    contextSchema: { type: "object" },
+    contentSchema: { type: "object" },
+  };
+  const ref = { id: kind.id, version: 1 };
+  const main = { id: "example.window.main", version: 1, kind: ref };
+  const nested = { id: "example.front.panel", version: 1, kind: ref };
+  const view = {
+    id: "example.front.view",
+    target: { slot: main.id, version: 1 },
+    content: {},
+  };
+  const panel = {
+    id: "example.panel.view",
+    target: { slot: nested.id, version: 1 },
+    content: {},
+  };
+  const loadRoot = f.add(
+    "example.window",
+    {
+      contributions: ["kinds", "slots"],
+      declarations: { provides: { kinds: [kind], slots: [main] } },
+    },
+    { activate: async () => ({ kinds: [kind], slots: [main] }) },
+  );
+  const base = f.add("example.base");
+  const getRecords = vi.fn(async () => ({}));
+  const loadRecords = f.add(
+    "example.records-provider",
+    { provides: { "example.records-provider.read": records } },
+    {
+      activate: async () => ({
+        services: {
+          "example.records-provider.read": {
+            ...records,
+            methods: { read: { call: getRecords } },
+          },
+        },
+      }),
+    },
+  );
+  const loadSuggestions = f.add(
+    "example.suggestions-provider",
+    { provides: { "example.suggestions-provider.list": suggestions } },
+    {
+      activate: async () => ({
+        services: {
+          "example.suggestions-provider.list": {
+            ...suggestions,
+            methods: { list: { call: async () => [] } },
+          },
+        },
+      }),
+    },
+  );
+  const loadFront = f.add(
+    "example.front",
+    {
+      dependencies: [{ id: "example.base", version: "1.0.0" }],
+      consumes: {
+        records: {
+          ...records,
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+          activation: "on-demand",
+        },
+        suggestions: {
+          ...suggestions,
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
+      },
+      contributions: ["slots", "slotContributions"],
+      declarations: {
+        provides: { slots: [nested] },
+        consumes: { slots: [view] },
+      },
+    },
+    { activate: async () => ({ slots: [nested], slotContributions: [view] }) },
+  );
+  const panelStarting = gate(),
+    releasePanel = gate();
+  const loadPanel = f.add(
+    "example.panel",
+    {
+      contributions: ["slotContributions"],
+      declarations: { consumes: { slots: [panel] } },
+    },
+    {
+      activate: async () => {
+        panelStarting.resolve();
+        await releasePanel.promise;
+        return { slotContributions: [panel] };
+      },
+    },
+  );
+  const loadBackground = f.add("example.background");
+  const loadDemand = f.add("example.on-demand");
+  const startup = new Set([
+    "example.window",
+    "example.front",
+    "example.panel",
+    "example.background",
+    "example.records-provider",
+    "example.suggestions-provider",
+  ]);
+  await f.runtime.reconcile(
+    new Set([...startup, "example.base", "example.on-demand"]),
+    undefined,
+    startup,
+    main.id,
+  );
+  expect(loadRoot).toHaveBeenCalledOnce();
+  expect(loadFront).toHaveBeenCalledOnce();
+  expect(base).toHaveBeenCalledOnce();
+  expect(loadSuggestions).toHaveBeenCalledOnce();
+  expect(loadRecords).not.toHaveBeenCalled();
+  expect(loadPanel).not.toHaveBeenCalled();
+  expect(loadBackground).not.toHaveBeenCalled();
+  const mountPanel = (signal: AbortSignal) =>
+    f.runtime.slotInstances.call(
+      {
+        key: "front",
+        owner: "example.front",
+        context: {
+          sessionId: "",
+          runId: "",
+          signal,
+        },
+        request: { id: nested.id, sessionId: "", locale: "en" },
+      },
+      { operation: "mount", slot: nested.id, context: {} },
+      async () => "",
+    );
+  const mounting = mountPanel(new AbortController().signal);
+  await panelStarting.promise;
+  const unmounted = new AbortController();
+  const cancelled = mountPanel(unmounted.signal);
+  unmounted.abort(new Error("Window closed"));
+  await expect(cancelled).rejects.toThrow("Window closed");
+  const simultaneous = mountPanel(new AbortController().signal);
+  releasePanel.resolve();
+  for (const mounted of await Promise.all([mounting, simultaneous]))
+    expect(mounted).toMatchObject({
+      snapshot: { contributions: [{ owner: "example.panel" }] },
+    });
+  const selected = await f.runtime.selectService("example.front", "records", {
+    provider: "example.records-provider",
+    service: "example.records-provider.read",
+  });
+  await selected.call("read", {});
+  expect(getRecords).toHaveBeenCalledOnce();
+  await Promise.all([f.runtime.finishStartup(), f.runtime.finishStartup()]);
+  expect(loadPanel).toHaveBeenCalledOnce();
+  expect(loadRecords).toHaveBeenCalledOnce();
+  expect(loadBackground).toHaveBeenCalledOnce();
+  expect(loadDemand).not.toHaveBeenCalled();
+  await f.runtime.close();
+});
+
 it("serializes concurrent demands so one selected revision loads and activates once", async () => {
   const f = harness();
   const entered = gate();

@@ -52,6 +52,8 @@ export interface PlatformWindowState {
 
 /** Native window operations are bound to the page's real window by its preload. */
 export interface PlatformWindowApi {
+  /** The primary application content has painted and background startup may proceed. */
+  contentReady?(): void;
   onDelivery(listener: (message: PlatformWindowDelivery) => void): () => void;
   respondDelivery(id: string, result: unknown): Promise<void>;
   input(): Promise<unknown>;

@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as ReactDom from "react-dom";
 import * as ReactI18next from "react-i18next";
@@ -29,7 +29,7 @@ configurePluginModules({
   },
 });
 Theme.initializeTheme(platform);
-void platform.panelMenu.prepare("menu").catch(console.warn);
+void platform.panelMenu.prepare("menu", "on-demand").catch(console.warn);
 const root = document.getElementById("root");
 if (!root) throw new Error("Renderer root element is missing");
 const focusStyle = document.createElement("style");
@@ -59,7 +59,32 @@ function WorkspacePresence({
 
 function Application() {
   const [workspaceAvailable, setWorkspaceAvailable] = useState(false);
+  const [accountReady, setAccountReady] = useState(false);
+  const [layoutReady, setLayoutReady] = useState(false);
+  const [effectsReady, setEffectsReady] = useState(false);
   const [accountKey, setAccountKey] = useState("");
+  const accountChanged = useCallback((key: string) => {
+    setAccountKey(key);
+    setAccountReady(true);
+  }, []);
+  const layoutMounted = useCallback(() => setLayoutReady(true), []);
+  const contentReady = workspaceAvailable ? layoutReady : accountReady;
+  useEffect(() => {
+    if (effectsReady) return;
+    const ready = () => {
+      platform.window.contentReady?.();
+      setEffectsReady(true);
+    };
+    // Custom gates and workspaces can render independently of these callbacks.
+    if (!contentReady) {
+      const timer = setTimeout(ready, 2000);
+      return () => clearTimeout(timer);
+    }
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(ready);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [contentReady, effectsReady]);
   const [notificationClientId] = useState(() => crypto.randomUUID());
   const workspace = (
     <WorkspacePresence onChange={setWorkspaceAvailable}>
@@ -68,6 +93,7 @@ function Application() {
           key={accountKey}
           accountKey={accountKey}
           notificationClientId={notificationClientId}
+          onLayoutMounted={layoutMounted}
         />
       </ApplicationPlatformProvider>
     </WorkspacePresence>
@@ -76,16 +102,20 @@ function Application() {
     <>
       <ApplicationContribution
         slot="yomni.app-shell.account-gate"
-        ownerProps={{ children: workspace, onAccountChange: setAccountKey }}
+        ownerProps={{ children: workspace, onAccountChange: accountChanged }}
         fallback={workspace}
       />
       <DesktopAppearanceProvider overlay>
         <WindowCaptionControls />
-        <ApplicationContribution
-          slot="yomni.app-shell.effects"
-          ownerProps={{ workspaceAvailable }}
-        />
-        <ApplicationContribution slot="yomni.app-shell.public-interactions" />
+        {effectsReady && (
+          <ApplicationContribution
+            slot="yomni.app-shell.effects"
+            ownerProps={{ workspaceAvailable }}
+          />
+        )}
+        {effectsReady && (
+          <ApplicationContribution slot="yomni.app-shell.public-interactions" />
+        )}
       </DesktopAppearanceProvider>
     </>
   );

@@ -17,7 +17,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.conversations.executors": 1,
   "yomni.conversations.runs": 1,
   "yomni.conversations.interactions": 1,
-  "yomni.services.dynamicBindings": 1,
+  "yomni.services.dynamicBindings": 2,
   "yomni.context.selectService": 1,
   "yomni.context.catalog": 1,
   "yomni.context.catalog.revision": 1,
@@ -243,12 +243,14 @@ export function requiredHostCapabilities(
   if (manifest.promptSections?.length)
     result["yomni.plugin.promptSections"] = 1;
   if (manifest.connectors?.length) result["yomni.plugin.connectors"] = 1;
-  if (
-    Object.values(manifest.consumes ?? {}).some(
-      (requirement) => requirement.bindingMode === "dynamic",
-    )
-  )
+  for (const requirement of Object.values(manifest.consumes ?? {})) {
+    if (requirement.bindingMode !== "dynamic") continue;
     result["yomni.services.dynamicBindings"] = 1;
+    if (requirement.activation === "on-demand") {
+      result["yomni.services.dynamicBindings"] = 2;
+      break;
+    }
+  }
   if (manifest.lightweight) result["yomni.plugin.lightweight"] = 1;
   if (manifest.frontends && manifest.consumes)
     result["yomni.frontend.services"] = 1;

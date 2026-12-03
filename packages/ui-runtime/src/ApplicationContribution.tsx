@@ -53,6 +53,7 @@ export interface ApplicationContributionProps {
   ownerProps?: Readonly<Record<string, unknown>> | undefined;
   fallback?: React.ReactNode;
   active?: boolean;
+  preload?: boolean;
 }
 export function useApplicationContributions({
   slot,
@@ -60,6 +61,7 @@ export function useApplicationContributions({
   contributionId,
   select,
   active = true,
+  preload = false,
 }: ApplicationContributionProps) {
   const platform = useApplicationPlatform();
   const { i18n } = useTranslation();
@@ -85,7 +87,7 @@ export function useApplicationContributions({
     }),
     [platform, slot, projectId, sessionId, i18n.language],
   );
-  const state = useSlots({ api, slot, context, active });
+  const state = useSlots({ api, slot, context, active, preload });
   usePagePreparation(active && !state.ready, state.error || undefined);
   const items = state.contributions.filter(
     (item) =>

@@ -411,6 +411,7 @@ const manifestSchema = z.object({
           transport: z.enum(["clone", "reference"]).optional(),
           autoBind: z.boolean().optional(),
           bindingMode: z.literal("dynamic").optional(),
+          activation: z.literal("on-demand").optional(),
         })
         .strict()
         .refine(
@@ -420,6 +421,13 @@ const manifestSchema = z.object({
           {
             message: "Dynamic services require optional automatic binding",
             path: ["bindingMode"],
+          },
+        )
+        .refine(
+          (value) => !value.activation || value.bindingMode === "dynamic",
+          {
+            message: "On-demand service activation requires dynamic binding",
+            path: ["activation"],
           },
         ),
     )

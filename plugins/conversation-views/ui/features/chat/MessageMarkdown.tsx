@@ -8,14 +8,12 @@ import {
   useRef,
   type ReactElement,
 } from "react";
-import { MarkdownView, type MarkdownComponents } from "@yomni/ui/markdown";
-import { defaultUrlTransform } from "react-markdown";
+import { MarkdownView, defaultUrlTransform, type MarkdownComponents } from "@yomni/ui/markdown";
 import remarkBreaks from "remark-breaks";
-import "katex/dist/katex.min.css";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
 import { PreviewLink } from "@yomni/ui-runtime";
 import { InlineFileCode } from "./InlineFileCode";
-import { parseFileReference } from "@yomni/ui/files";
+import { parseFileReference } from "@yomni/ui";
 import { parseConversationLink } from "@yomni/contracts/application-ui";
 import { openConversationLinkEvent } from "../../app/conversation-link-event";
 // Match Codex's tighter spacing marker for adjacent paragraphs containing Han text.

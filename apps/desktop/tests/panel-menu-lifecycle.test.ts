@@ -66,13 +66,15 @@ import { registerPanelMenu } from "../src/main/plugin-surfaces/panel-menu";
 
 it("accepts large ordinary menus, companion actions, theme values and image data", async () => {
   const parent = new BrowserWindow();
-  registerPanelMenu({ preload: () => "application.cjs", load: async () => {} });
+  const load = vi.fn(async () => {});
+  registerPanelMenu({ preload: () => "application.cjs", load });
   const event = {
     sender: parent.webContents,
     senderFrame: parent.webContents.mainFrame,
   };
-  await state.handlers.get("panel-menu:prepare")!(event, "declared-menu");
-  const popup = state.windows.at(-1);
+  await state.handlers.get("panel-menu:prepare")!(event, "declared-menu", "on-demand");
+  expect(load).not.toHaveBeenCalled();
+  expect(state.windows.at(-1)).toBe(parent);
   const label = "menu".repeat(600);
   const image = "data:image/png;base64," + "A".repeat(210000);
   const items = Array.from({ length: 10001 }, (_, i) => ({
@@ -103,6 +105,8 @@ it("accepts large ordinary menus, companion actions, theme values and image data
     ),
     items,
   });
+  const popup = state.windows.at(-1);
+  expect(load).toHaveBeenCalledWith(parent, popup, "declared-menu");
   const popupEvent = {
     sender: popup.webContents,
     senderFrame: popup.webContents.mainFrame,

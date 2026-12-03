@@ -36,26 +36,35 @@ async function importPluginModule(
   source: string,
   shared: SharedModules,
 ): Promise<Record<string, unknown>> {
+  const imports = source.startsWith("// yomni-shared-imports-v1 ")
+    ? source.slice(0, source.indexOf("\n"))
+    : source;
   const references = [
-    ...source.matchAll(
+    ...imports.matchAll(
       /__yomniTrustedRenderer\.uiFull(?:\.([A-Za-z_$][\w$]*))?/g,
     ),
   ];
-  if (references.length) {
-    const components = references.every((match) => match[1])
-      ? await loadUiComponents([
-          ...new Set(references.map((match) => match[1]!)),
-        ])
-      : await import("./index.js");
-    // Concurrent component requests accumulate in the same public namespace.
-    shared.uiFull = { ...shared.uiFull, ...components };
-  }
-  if (/__yomniTrustedRenderer\.uiToolExecution/.test(source))
-    shared.uiToolExecution = await import("./tool-execution.js");
-  if (/__yomniTrustedRenderer\.uiMarkdown\b/.test(source))
-    shared.uiMarkdown = await import("./markdown.js");
-  if (/__yomniTrustedRenderer\.uiMarkdownCss/.test(source))
-    shared.uiMarkdownCss = (await import("./markdown.css?raw")).default;
+  const markdown = /__yomniTrustedRenderer\.uiMarkdown\b/.test(imports);
+  const [components, tools, markdownModule, markdownCss] = await Promise.all([
+    !references.length
+      ? undefined
+      : references.every((match) => match[1])
+        ? loadUiComponents([...new Set(references.map((match) => match[1]!))])
+        : import("./index.js"),
+    /__yomniTrustedRenderer\.uiToolExecution/.test(imports)
+      ? import("./tool-execution.js")
+      : undefined,
+    markdown ? import("./markdown.js") : undefined,
+    /__yomniTrustedRenderer\.uiMarkdownCss/.test(imports)
+      ? import("./markdown.css?raw")
+      : undefined,
+    markdown ? import("katex/dist/katex.min.css") : undefined,
+  ]);
+  // Concurrent component requests accumulate in the same public namespace.
+  if (components) shared.uiFull = { ...shared.uiFull, ...components };
+  if (tools) shared.uiToolExecution = tools;
+  if (markdownModule) shared.uiMarkdown = markdownModule;
+  if (markdownCss) shared.uiMarkdownCss = markdownCss.default;
   const url = URL.createObjectURL(
     new Blob([source], { type: "text/javascript" }),
   );
@@ -89,7 +98,8 @@ export async function loadPluginComponent(
     typeof module.createYomniFrontendModule === "function"
       ? module.createYomniFrontendModule(
           platform ??
-            (globalThis as { yomniPlatform?: ApplicationPlatform }).yomniPlatform,
+            (globalThis as { yomniPlatform?: ApplicationPlatform })
+              .yomniPlatform,
         )
       : module;
   const component = exports[name];

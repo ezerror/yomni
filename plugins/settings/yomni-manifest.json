@@ -43,6 +43,10 @@
     }
   },
   "hostRenderers": {
+    "status": {
+      "root": "dist/ui",
+      "entry": "WorkPowerStatusItem.js"
+    },
     "settings": {
       "root": "dist/ui",
       "entry": "settings.js"
@@ -159,7 +163,7 @@
             },
             "order": 10,
             "component": {
-              "module": "settings",
+              "module": "status",
               "export": "WorkPowerStatusItem"
             },
             "props": {}

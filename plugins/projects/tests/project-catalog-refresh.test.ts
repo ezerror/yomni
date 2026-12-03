@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   projectListeners: new Set<(event: { snapshot: ProjectSnapshot }) => void>(),
   catalog: vi.fn(),
   projects: vi.fn(),
+  snapshot: vi.fn(),
   changes: vi.fn(),
   stopProjects: vi.fn(),
 }));
@@ -37,7 +38,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", async () => ({
   >("../../../packages/plugin-sdk/src/application-clients")),
   useApplicationServices: () => ({
     plugins: { list: state.catalog },
-    projects: { list: state.projects, changes: state.changes },
+    projects: { list: state.projects, snapshot: state.snapshot, changes: state.changes },
   }),
   observePluginChanges(listener: (event: PluginUiChange) => void) {
     state.pluginListeners.add(listener);
@@ -89,14 +90,15 @@ beforeEach(() => {
   state.setters = [];
   state.catalog.mockResolvedValue(catalog("provider"));
   state.projects.mockResolvedValue(initial);
+  state.snapshot.mockResolvedValue({ revision: 1, snapshot: initial });
 });
 afterEach(() => {
   for (const stop of state.stops) stop();
   expect(state.pluginListeners.size).toBe(0);
   expect(state.projectListeners.size).toBe(0);
 });
-const mount = async () => {
-  const view = useProjects();
+const mount = async (resolveInitialScope = false) => {
+  const view = useProjects({ resolveInitialScope });
   for (const effect of state.effects) {
     const stop = effect();
     if (stop) state.stops.push(stop);
@@ -104,6 +106,17 @@ const mount = async () => {
   await flush();
   return view;
 };
+
+it("resolves the workspace's initial draft scope before plugin management data arrives", async () => {
+  let catalogReady!: (value: unknown) => void;
+  state.catalog.mockImplementationOnce(() => new Promise((resolve) => { catalogReady = resolve; }));
+  await mount(true);
+  expect(state.setters[0]).toHaveBeenLastCalledWith(initial);
+  expect(state.changes).not.toHaveBeenCalled();
+  catalogReady(catalog("provider"));
+  await flush();
+  expect(state.changes).toHaveBeenCalledOnce();
+});
 
 it("keeps project updates live without rereading the management catalog for content events", async () => {
   await mount();

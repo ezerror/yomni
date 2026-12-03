@@ -71,15 +71,12 @@ export async function inspectPluginPackageFiles(
   const declarationInput = await readJson(pkg.yomni.manifest);
   const inspected = parsePluginPackage(packageInput, declarationInput);
   if (options.validateResources === false) return inspected;
-  if (pkg.yomni.runtime === "node")
-    await requireFile(parsePluginPackagePath(inspected.manifest.main));
-  for (const frontend of Object.values(inspected.manifest.frontends ?? {}))
-    await requireFile(
-      parsePluginPackagePath("./" + frontend.root + "/" + frontend.entry),
-    );
-  for (const renderer of Object.values(inspected.manifest.hostRenderers ?? {}))
-    await requireFile(
-      parsePluginPackagePath("./" + renderer.root + "/" + renderer.entry),
-    );
+  const paths = new Set<string>();
+  if (pkg.yomni.runtime === "node") paths.add(inspected.manifest.main);
+  for (const entry of [
+    ...Object.values(inspected.manifest.frontends ?? {}),
+    ...Object.values(inspected.manifest.hostRenderers ?? {}),
+  ]) paths.add("./" + entry.root + "/" + entry.entry);
+  await Promise.all([...paths].map((path) => requireFile(parsePluginPackagePath(path))));
   return inspected;
 }

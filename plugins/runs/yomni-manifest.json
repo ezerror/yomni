@@ -93,7 +93,8 @@
       "transport": "clone",
       "optional": true,
       "autoBind": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "cliRuntime": {
       "contract": "yomni.models.cli-runtime",
@@ -101,7 +102,8 @@
       "transport": "clone",
       "optional": true,
       "autoBind": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "toolsExecution": {
       "contract": "yomni.agent-tools.execution",
@@ -1762,6 +1764,7 @@
     "yomni.plugins.presentation.read"
   ],
   "requiresHost": {
+    "yomni.services.dynamicBindings": 2,
     "yomni.context.catalog": 1,
     "yomni.context.selectService": 1,
     "yomni.context.lifetime": 2

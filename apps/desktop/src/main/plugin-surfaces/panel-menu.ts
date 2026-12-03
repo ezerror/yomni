@@ -126,10 +126,9 @@ export function registerPanelMenu(frontends?: PanelMenuFrontends): void {
     }
     finish?.(value);
   };
-  const ensure = (parent: BrowserWindow, frontend?: string): Entry => {
+  const ensure = (parent: BrowserWindow): Entry => {
     if (quitting) throw new Error("The application is closing");
-    if (frontend) preparedFrontends.set(parent, frontend);
-    frontend ??= preparedFrontends.get(parent);
+    const frontend = preparedFrontends.get(parent);
     const existing = entries.get(parent);
     if (existing) return existing;
     const preload = frontend && frontends?.preload(parent);
@@ -208,8 +207,13 @@ export function registerPanelMenu(frontends?: PanelMenuFrontends): void {
   };
   ipcMain.handle(
     "panel-menu:prepare",
-    (event, frontend: unknown) =>
-      ensure(host(event), z.string().min(1).optional().parse(frontend)).loaded,
+    (event, rawFrontend: unknown, rawLoading: unknown) => {
+      const parent = host(event);
+      const frontend = z.string().min(1).optional().parse(rawFrontend);
+      const loading = z.enum(["eager", "on-demand"]).optional().parse(rawLoading);
+      if (frontend) preparedFrontends.set(parent, frontend);
+      if (loading !== "on-demand") return ensure(parent).loaded;
+    },
   );
   ipcMain.handle("panel-menu:dismiss", (event, raw: unknown) => {
     const entry = entries.get(host(event));

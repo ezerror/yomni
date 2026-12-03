@@ -116,6 +116,8 @@ it("admits dynamic aliases only when optional automatic discovery is explicit", 
     { ...contract, bindingMode: "dynamic" },
     { ...contract, bindingMode: "dynamic", optional: true },
     { ...contract, bindingMode: "dynamic", autoBind: true },
+    { ...contract, optional: true, autoBind: true, activation: "on-demand" },
+    { ...contract, bindingMode: "dynamic", activation: "on-demand" },
   ])
     expect(() =>
       parsePluginManifest({ ...manifest, consumes: { text: requirement } }),

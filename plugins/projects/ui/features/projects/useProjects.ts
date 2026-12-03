@@ -17,7 +17,7 @@ const independentSnapshot: ProjectSnapshot = {
 };
 
 /** Project availability changes the project controls, never the workbench's lifetime. */
-export function useProjects() {
+export function useProjects({ resolveInitialScope = false } = {}) {
   const services = useApplicationServices();
   const platform = useApplicationPlatform();
   const [snapshot, setSnapshot] = useState<ProjectSnapshot | null>(null);
@@ -31,6 +31,14 @@ export function useProjects() {
     let stopProjects: (() => void) | undefined;
     const latest = createLatestRefresh(async (isCurrent) => {
       const request = ++version;
+      let resolved = false;
+      if (resolveInitialScope && request === 1) {
+        // Resolve the initial draft scope directly from its authorized provider.
+        // Binding inspection below still owns subscription changes and missing providers.
+        void services.projects.snapshot().then((event) => {
+          if (!resolved && !stopProjects && isCurrent()) setSnapshot(event.snapshot);
+        }).catch(() => {});
+      }
       try {
         const catalog = await services.plugins.list();
         if (!alive || request !== version || !isCurrent()) return;
@@ -69,6 +77,8 @@ export function useProjects() {
         console.warn("Project view refresh failed", cause);
         setSnapshot(independentSnapshot);
         setError("unavailable");
+      } finally {
+        resolved = true;
       }
     });
     refresh.current = latest.refresh;
@@ -90,7 +100,7 @@ export function useProjects() {
       stopPlugins();
       stopProjects?.();
     };
-  }, [services, platform]);
+  }, [services, platform, resolveInitialScope]);
   async function perform(
     action: () => Promise<void>,
     projectId?: string,

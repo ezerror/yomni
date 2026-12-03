@@ -24,6 +24,7 @@ const api: ApplicationPlatform = {
       .then(unwrapHostResult),
   ),
   window: {
+    contentReady: () => ipcRenderer.send("yomni.application.content-ready"),
     onDelivery(listener) {
       const receive = (
         _event: Electron.IpcRendererEvent,
@@ -78,7 +79,10 @@ const api: ApplicationPlatform = {
     zoom: () =>
       ipcRenderer.invoke("yomni.application.zoom", { operation: "read" }),
     setZoom: (value) =>
-      ipcRenderer.invoke("yomni.application.zoom", { operation: "write", value }),
+      ipcRenderer.invoke("yomni.application.zoom", {
+        operation: "write",
+        value,
+      }),
     setAppearance: (input) =>
       ipcRenderer.invoke("yomni.application.appearance", input),
     onChanged(listener) {
@@ -156,7 +160,10 @@ const api: ApplicationPlatform = {
         input,
       }),
     close: (id) =>
-      ipcRenderer.invoke("yomni.application.overlay", { operation: "close", id }),
+      ipcRenderer.invoke("yomni.application.overlay", {
+        operation: "close",
+        id,
+      }),
     onOutsidePointer(listener) {
       const receive = (
         _event: Electron.IpcRendererEvent,
@@ -164,7 +171,10 @@ const api: ApplicationPlatform = {
       ) => listener(value);
       ipcRenderer.on("yomni.application.overlay.outside", receive);
       return () =>
-        ipcRenderer.removeListener("yomni.application.overlay.outside", receive);
+        ipcRenderer.removeListener(
+          "yomni.application.overlay.outside",
+          receive,
+        );
     },
     onClosed(listener) {
       const changed = (

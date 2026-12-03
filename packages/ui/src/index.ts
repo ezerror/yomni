@@ -106,4 +106,6 @@ export * from "./sidebar-overflow-title.js";
 export * from "./identity-badge.js";
 export * from "./inbox.js";
 export * from "./model-controls.js";
+export { FileTypeIcon } from "./lazy-file-icon.js";
+export { parseFileReference, type FileLocation } from "./file-location.js";
 export * from "./account-usage.js";

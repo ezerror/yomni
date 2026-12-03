@@ -1,11 +1,9 @@
-import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
-
-const cache = new Map<string, number>();
+const cache = new Map();
 let cachedCharacters = 0;
 const maxCachedCharacters = 4_000_000;
 
 /** Same o200k probe as Snow; provider usage and context errors remain authoritative. */
-export function countTextTokens(text: string): number {
+exports.countTextTokens = function countTextTokens(text) {
   if (!text) return 0;
   const existing = cache.get(text);
   if (existing !== undefined) {
@@ -13,13 +11,15 @@ export function countTextTokens(text: string): number {
     cache.set(text, existing);
     return existing;
   }
+  // Keep the synchronous API while loading the vocabulary on its first use.
+  const { countTokens } = require("gpt-tokenizer/encoding/o200k_base");
   const count = countTokens(text, { disallowedSpecial: new Set() });
   if (text.length <= maxCachedCharacters) {
     while (
       cache.size >= 256 ||
       cachedCharacters + text.length > maxCachedCharacters
     ) {
-      const oldest = cache.keys().next().value!;
+      const oldest = cache.keys().next().value;
       cache.delete(oldest);
       cachedCharacters -= oldest.length;
     }
@@ -27,4 +27,4 @@ export function countTextTokens(text: string): number {
     cachedCharacters += text.length;
   }
   return count;
-}
+};

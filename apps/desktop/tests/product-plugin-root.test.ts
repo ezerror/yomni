@@ -132,7 +132,7 @@ it.runIf(Boolean(process.versions.electron))(
         plugins,
         external,
       );
-      expect(shipped).toEqual([
+      expect(shipped).toMatchObject([
         ["test.archived", { directory: archivedPath, archive: true }],
         ["test.physical", { directory: physicalPath, archive: false }],
       ]);
@@ -157,7 +157,7 @@ it("keeps loading the loose lock without a layout manifest", async () => {
       join(plugins, "lock.json"),
       JSON.stringify({ format: 2, plugins: [lockEntry("physical")] }),
     );
-    expect([...(await productPluginRoot(plugins, "0.1.0"))]).toEqual([
+    expect([...(await productPluginRoot(plugins, "0.1.0"))]).toMatchObject([
       ["test.physical", { directory: physicalPath, archive: false }],
     ]);
   });

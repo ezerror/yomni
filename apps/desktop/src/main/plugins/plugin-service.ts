@@ -276,9 +276,11 @@ export class PluginService {
     try {
       return this.runtime.serviceHandle(owner, alias, scope?.projectId);
     } catch (error) {
-      const connection = this.runtime
-        .serviceConnections(owner)
-        .find((item) => item.alias === alias && !item.selection);
+      const readBinding = () =>
+        this.runtime
+          .serviceConnections(owner, undefined, undefined, alias)
+          .find((item) => !item.selection);
+      const connection = readBinding();
       if (connection?.state !== "provider-deferred" || !connection.binding)
         throw error;
       const lifetime = this.runtime.lifetime(owner).signal;
@@ -289,9 +291,7 @@ export class PluginService {
       return cancellable(this.demand(binding.provider), signal).then(() => {
         lifetime.throwIfAborted();
         scope?.signal?.throwIfAborted();
-        const current = this.runtime
-          .serviceConnections(owner)
-          .find((item) => item.alias === alias && !item.selection);
+        const current = readBinding();
         if (
           current?.binding?.provider !== binding.provider ||
           current.binding.service !== binding.service
@@ -1348,7 +1348,10 @@ export class PluginService {
     );
     this.publicCapabilities = new PublicCapabilityService(this.runtime);
   }
-  async initialize(beforeActivate?: () => Promise<void>): Promise<void> {
+  async initialize(
+    beforeActivate?: () => Promise<void>,
+    initialSlot?: string,
+  ): Promise<void> {
     this.fileCommands = new FileCommandService(
       join(dirname(this.file), "plugin-file-grants.json"),
       (owner) => {
@@ -1580,8 +1583,21 @@ export class PluginService {
     await profileStartup("plugins.composition", () => this.refresh());
     await this.adoptBundleSelections();
     await profileStartup("plugins.before-activate", () => beforeActivate?.());
-    await profileStartup("plugins.activation", () => this.reconcile());
+    await profileStartup("plugins.activation", () =>
+      this.reconcile(true, initialSlot),
+    );
     this.activationReady = true;
+  }
+  private startupCompletion: Promise<void> | undefined;
+  finishStartup(): Promise<void> {
+    return (this.startupCompletion ??= profileStartup(
+      "plugins.background-activation",
+      async () => {
+        await this.runtime.finishStartup((batch) => this.serialize(batch));
+        this.dependentCatalog = undefined;
+        this.notify();
+      },
+    ));
   }
   private register(
     source: PluginSource,
@@ -3409,7 +3425,7 @@ export class PluginService {
       this.isGranted(id, source)
     );
   }
-  private async reconcile(notify = true): Promise<void> {
+  private async reconcile(notify = true, initialSlot?: string): Promise<void> {
     const wanted = new Set<string>();
     const application = this.snapshot.get(null);
     if (application)
@@ -3420,6 +3436,7 @@ export class PluginService {
       wanted,
       this.resolved()?.serviceBindings ?? {},
       application ? startupPlugins(application) : new Set(),
+      initialSlot,
     );
     this.dependentCatalog = undefined;
     await this.configurationReady?.();

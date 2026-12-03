@@ -292,17 +292,19 @@ function createWindow(): BrowserWindow {
     return { action: "deny" };
   });
 
-  applicationWindows!.attach(window, PLATFORM_MAIN_WINDOW_SLOT, {
-    nativeTitleBarOverlay,
-  });
-  applicationWindows!.setInput(window, pendingApplicationInput);
   return window;
 }
 
 /** Window visibility is native policy; sign-in content is chosen by the frontend. */
-function showMainWindow(): BrowserWindow {
-  const window =
-    [...mainWindows].find((window) => !window.isDestroyed()) ?? createWindow();
+function showMainWindow(prepared?: BrowserWindow): BrowserWindow {
+  const existing = [...mainWindows].find((window) => !window.isDestroyed());
+  const window = existing ?? createWindow();
+  if (!existing || window === prepared) {
+    applicationWindows!.setInput(window, pendingApplicationInput);
+    applicationWindows!.attach(window, PLATFORM_MAIN_WINDOW_SLOT, {
+      nativeTitleBarOverlay: process.platform === "linux",
+    });
+  }
   const reveal = () => {
     if (window.isDestroyed()) return;
     if (window.isMinimized()) window.restore();
@@ -350,13 +352,17 @@ app.whenReady().then(async () => {
     process.env.YOMNI_TRUSTED_CORE_PLUGINS_DIR;
   const configurationOverride = process.env.YOMNI_CONFIG;
   const developmentBridgeDirectory = process.env.YOMNI_DEV_BRIDGE_DIR;
-  const lockedShippedPaths =
+  const shippedPreparation =
     releaseRuntime || !selectedPluginRoot
-      ? await productPluginRoot(
+      ? productPluginRoot(
           shippedPlugins,
           releaseRuntime ? app.getVersion() : product.version,
         )
       : undefined;
+  // Start Chromium's hidden renderer alongside package I/O. The declared
+  // frontend is attached when its providers and IPC handlers are ready.
+  const preparedWindow = createWindow();
+  const lockedShippedPaths = await shippedPreparation;
   const sandboxDocuments = new SandboxDocuments();
   startupMark("bundled-prepared");
   // Install the native Chromium transport; the ordinary network owner loads and applies its own preferences.
@@ -611,9 +617,9 @@ app.whenReady().then(async () => {
         process.env.YOMNI_DEFAULT_CONFIG ??
           process.env.YOMNI_DEFAULT_CONFIG ??
           bundledConfig,
-        releaseRuntime ? null : lockedShippedPaths ? shippedPlugins : undefined,
+        lockedShippedPaths ? null : undefined,
       ),
-      ...(releaseRuntime && lockedShippedPaths
+      ...(lockedShippedPaths
         ? { shippedPluginDirectories: lockedShippedPaths }
         : {}),
       ...(!releaseRuntime
@@ -678,21 +684,11 @@ app.whenReady().then(async () => {
     },
   );
   await market.initialize();
-  await plugins.initialize(() => market.applyPending());
-  const activationIssues = plugins
-    .list(null)
-    .plugins.filter(
-      (item) => item.enabled && (item.error || item.issues.length),
-    )
-    .map((item) => ({
-      id: item.manifest.id,
-      error: item.error,
-      issues: item.issues,
-    }));
-  if (activationIssues.length)
-    console.warn("Plugin activation issues", activationIssues);
-  await plugins.refresh();
-  startupMark("plugins-initialized");
+  await plugins.initialize(
+    () => market.applyPending(),
+    PLATFORM_MAIN_WINDOW_SLOT,
+  );
+  startupMark("window-plugins-initialized");
   applicationWindows = new PluginWindowHost({
     delivery: windowDelivery,
     preload: join(__dirname, "../preload/application.cjs"),
@@ -880,7 +876,35 @@ app.whenReady().then(async () => {
   if (process.env.YOMNI_STARTUP_PROFILE === "1")
     console.info("[yomni.startup]", JSON.stringify(startupStages));
   applicationReady = true;
-  showMainWindow();
+  const primaryWindow = showMainWindow(preparedWindow);
+  const finishStartup = () => {
+    clearTimeout(paintDeadline);
+    if (!primaryWindow.isDestroyed())
+      primaryWindow.webContents.ipc.off(
+        "yomni.application.content-ready",
+        finishStartup,
+      );
+    if (closing) return;
+    void plugins
+      .finishStartup()
+      .then(() => {
+        const issues = plugins
+          .list(null)
+          .plugins.filter((item) => item.enabled && (item.error || item.issues.length))
+          .map(({ manifest, error, issues }) => ({ id: manifest.id, error, issues }));
+        if (issues.length) console.warn("Plugin activation issues", issues);
+        if (process.env.YOMNI_STARTUP_PROFILE === "1")
+          console.info("[yomni.startup.background]", Math.round(process.uptime() * 1000));
+      })
+      .catch((error) => console.error("Background plugin startup failed", error));
+  };
+  // A disabled window contribution or failed document must still allow the
+  // application's automatic background services to start.
+  const paintDeadline = setTimeout(finishStartup, 2000);
+  primaryWindow.webContents.ipc.once(
+    "yomni.application.content-ready",
+    finishStartup,
+  );
   if (!releaseRuntime && developmentBridgeDirectory) {
     const closeBridge = await startDevelopmentBridge({
       directory: developmentBridgeDirectory,

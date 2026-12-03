@@ -61,6 +61,9 @@ export class SlotInstanceService {
       import("../ui-registry").UiRegistry,
       "request" | "unmount" | "actionChangesState"
     >,
+    private readonly prepareContributions?: (
+      slot: string,
+    ) => Promise<void> | undefined,
   ) {}
   private releaseViews(entry: Instance) {
     for (const request of entry.views.values())
@@ -200,6 +203,13 @@ export class SlotInstanceService {
           ]),
         },
       };
+      if (this.registry.owner(input.slot) === source.owner) {
+        const preparing = this.prepareContributions?.(input.slot);
+        if (preparing) {
+          await cancellable(preparing, source.context.signal);
+          source.context.signal.throwIfAborted();
+        }
+      }
       const id = randomUUID();
       const entry: Instance = {
         source,

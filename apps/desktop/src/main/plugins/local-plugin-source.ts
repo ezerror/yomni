@@ -2,7 +2,10 @@ import { profileStartup } from "../infrastructure/startup-profile";
 import { realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
 import { lightweightModule, type PluginSource } from "@yomni/plugin-host";
-import { hostCompatibilityIssues } from "@yomni/contracts";
+import {
+  hostCompatibilityIssues,
+  type ValidatedPluginPackage,
+} from "@yomni/contracts";
 import { frontendAssets } from "./frontend-assets";
 import { loadNodePlugin } from "./packages/node-module";
 import { inspectPluginPackage } from "./packages/inspect-package";
@@ -23,6 +26,7 @@ export interface LocalPluginSourceOptions {
 export async function localPluginSource(
   directory: string,
   verification: LocalPluginSourceOptions = {},
+  inspectedAtStartup?: ValidatedPluginPackage,
 ): Promise<PluginSource> {
   const root = await realpath(directory);
   let boundary:
@@ -46,23 +50,36 @@ export async function localPluginSource(
   const metadataOnly = verification.discovery === "metadata";
   const archive = verification.archive ?? false;
   if (!metadataOnly) await verify();
-  const inspected = await profileStartup("plugin.declaration", () =>
-    inspectPluginPackage(root, { validateResources: !metadataOnly, archive }),
-  );
+  const inspected =
+    inspectedAtStartup ??
+    (await profileStartup("plugin.declaration", () =>
+      inspectPluginPackage(root, { validateResources: !metadataOnly, archive }),
+    ));
   const { manifest } = inspected;
+  const declaration = JSON.stringify(inspected);
+  const readAsset = frontendAssets(root, manifest, archive);
+  let archiveReadCheck: Promise<void> | undefined;
   const readFrontend: NonNullable<PluginSource["readFrontend"]> = async (
     name,
     path,
   ) => {
     // A managed installation discovered as metadata has not yet been verified.
     // Recheck every demand so a prior asset read cannot hide subsequent tampering.
-    await validate();
-    return frontendAssets(root, manifest, archive)(name, path);
+    if (archive && inspectedAtStartup) {
+      // The parallel imports of one locked archive share an in-flight check.
+      // Discard it on settlement so subsequent requests verify again.
+      await (archiveReadCheck ??= validate().finally(() => {
+        archiveReadCheck = undefined;
+      }));
+    } else {
+      await validate();
+    }
+    return readAsset(name, path);
   };
   const unchanged = async () => {
     if (
       JSON.stringify(await inspectPluginPackage(root, { archive })) !==
-      JSON.stringify(inspected)
+      declaration
     )
       throw new Error("Plugin declaration changed; import the package again");
   };

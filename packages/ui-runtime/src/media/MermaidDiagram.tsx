@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import DOMPurify from "dompurify";
 
 let sequence = 0;
 let pending: Promise<unknown> = Promise.resolve();
@@ -37,7 +36,10 @@ export function MermaidDiagram({
       .catch(() => {})
       .then(async () => {
         if (!active || source.length > 50_000) return;
-        const { default: mermaid } = await import("mermaid");
+        const [{ default: mermaid }, { default: DOMPurify }] = await Promise.all([
+          import("mermaid"),
+          import("dompurify"),
+        ]);
         if (!active) return;
         mermaid.initialize({
           startOnLoad: false,

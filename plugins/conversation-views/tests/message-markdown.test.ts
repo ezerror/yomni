@@ -8,6 +8,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "zh" } }),
 }));
 vi.mock("@yomni/ui-runtime", () => ({
+  MermaidDiagram: ({ children }: { children: React.ReactNode }) => children,
   PreviewLink: ({
     children,
     href,

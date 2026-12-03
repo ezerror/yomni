@@ -6,6 +6,7 @@
   "license": "MIT",
   "files": [
     "yomni-manifest.json",
+    "resources/catalog.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",

@@ -74,7 +74,11 @@ export const activate: PluginModule["activate"] = async (host) => {
       join(host.storagePath, "profiles.json"),
       secrets(() => host.services?.secureStorage),
     ),
-    new ModelCatalog(join(host.storagePath, "catalog.json"), host.signal),
+    new ModelCatalog(
+      join(host.storagePath, "catalog.json"),
+      host.signal,
+      host.resourcePath && join(host.resourcePath, "resources/catalog.json"),
+    ),
     join(host.storagePath, "selection.json"),
     () => availableHarnesses(host),
   );

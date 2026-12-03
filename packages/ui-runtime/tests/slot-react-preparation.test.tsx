@@ -169,9 +169,9 @@ function fixture() {
   const api = {
     slots: { mount: vi.fn(async () => mount) },
   } as unknown as Parameters<typeof useSlots>[0]["api"];
-  const read = (scope = "a", active = true) =>
+  const read = (scope = "a", active = true, preload = false) =>
     render(hook, () =>
-      useSlots({ api, slot: "fixture.body", context: { scope }, active }),
+      useSlots({ api, slot: "fixture.body", context: { scope }, active, preload }),
     );
   const preparation = vi.fn();
   const draw = (state: ReturnType<typeof useSlots>) =>
@@ -214,6 +214,7 @@ it("waits past the snapshot, shares one load per mount/handle, and commits an al
   await flush();
   const state = f.read();
   expect(state.ready).toBe(true);
+  expect(f.mount.snapshot).not.toHaveBeenCalled();
   expect(children(f.draw(state))).toEqual([]);
   expect(f.preparation).toHaveBeenLastCalledWith(true, undefined);
   f.draw(f.read());
@@ -228,6 +229,32 @@ it("waits past the snapshot, shares one load per mount/handle, and commits an al
   const boundary = component(rendered[0]!, store());
   expect(boundary.props.children.type).toBe(View);
   expect(f.load).toHaveBeenCalledTimes(1);
+});
+
+it("prepares a requested component before rendering without mounting it or loading it twice", async () => {
+  const f = fixture(), view = vi.fn(() => null);
+  f.load.mockResolvedValue(view);
+  f.read("a", true, true);
+  await flush();
+  f.read("a", true, true);
+  await flush();
+  expect(f.load).toHaveBeenCalledOnce();
+  expect(view).not.toHaveBeenCalled();
+  expect(children(f.draw(f.read("a", true, true)))[0]!.props.component).toBe(view);
+  await flush();
+  expect(f.load).toHaveBeenCalledOnce();
+});
+
+it("updates the context if it changes while the mount is opening", async () => {
+  const f = fixture();
+  f.read("a");
+  expect(f.read("b").ready).toBe(false);
+  await flush();
+  expect(f.read("b").ready).toBe(false);
+  await flush();
+  expect(f.read("b").context).toEqual({ scope: "b" });
+  expect(f.read("b").ready).toBe(true);
+  expect(f.mount.update).toHaveBeenCalledTimes(1);
 });
 
 it("keeps successful same-scope content during a replacement and a refresh failure", async () => {

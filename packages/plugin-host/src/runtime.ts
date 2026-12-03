@@ -593,6 +593,13 @@ export class PluginRuntime {
   private bindings: import("@yomni/contracts").ServiceBindings = {};
   private wanted: ReadonlySet<string> = new Set();
   private startup: ReadonlySet<string> | undefined;
+  private deferredStartup:
+    | {
+        pending: Set<string>;
+        mounts: Map<string, Promise<void>>;
+        completion?: Promise<void>;
+      }
+    | undefined;
   private plan: PluginDependencyPlan | undefined;
   dependencyPlan(): PluginDependencyPlan {
     return structuredClone(this.plan ?? this.resolvePlan(this.wanted));
@@ -1158,6 +1165,7 @@ export class PluginRuntime {
         this.executionSignal(context),
       ]),
     () => this.ui,
+    (slot) => this.prepareStartupSlot(slot),
   );
   readonly openers: OpenerRegistry;
   readonly services: ServiceRegistry;
@@ -1628,6 +1636,7 @@ export class PluginRuntime {
     id: string,
     projectId?: string,
     granted: (owner: string) => boolean = () => true,
+    requestedAlias?: string,
   ): readonly PluginServiceConnection[] {
     const entry = this.entries.get(id);
     if (!entry) return [];
@@ -1645,6 +1654,8 @@ export class PluginRuntime {
     return structuredClone(
       Object.entries(entry.source.manifest.consumes ?? {}).flatMap(
         ([alias, requirement]) => {
+          if (requestedAlias !== undefined && alias !== requestedAlias)
+            return [];
           const selected = [
             ...(entry.selectedServices?.get(alias) ?? []),
           ].filter((value) => !value.signal.aborted);
@@ -1866,11 +1877,14 @@ export class PluginRuntime {
     wanted: ReadonlySet<string>,
     bindings: import("@yomni/contracts").ServiceBindings = this.bindings,
     startup?: ReadonlySet<string>,
+    initialSlot?: string,
   ): Promise<void> {
     const desired = new Set(wanted);
     const connections = structuredClone(bindings);
     const roots = startup === undefined ? undefined : new Set(startup);
-    return this.mutate(() => this.apply(desired, connections, roots));
+    return this.mutate(() =>
+      this.apply(desired, connections, roots, initialSlot),
+    );
   }
   /** Activate an already selected plugin and its required providers on first demand. */
   demand(id: string): Promise<void> {
@@ -1879,9 +1893,13 @@ export class PluginRuntime {
     return this.mutate(async () => {
       if (!this.wanted.has(id) || !this.enabled(id))
         throw new Error("Plugin is not enabled: " + id);
-      const selected = new Set(
+      const permitted = new Set(
         [...this.wanted].filter((owner) => this.enabled(owner)),
       );
+      // Reuse the plan below throughout recursive provider activation when the
+      // live enablement check retained the whole published composition.
+      const selected =
+        permitted.size === this.wanted.size ? this.wanted : permitted;
       const plan = this.resolvePlan(selected);
       this.plan = plan;
       const issue = plan.issues.find((item) => item.pluginId === id);
@@ -1895,6 +1913,7 @@ export class PluginRuntime {
     wanted: ReadonlySet<string>,
     bindings: import("@yomni/contracts").ServiceBindings,
     startup: ReadonlySet<string> | undefined,
+    initialSlot?: string,
   ): Promise<void> {
     const previousBindings = this.bindings;
     wanted = new Set([...wanted].filter((id) => this.enabled(id)));
@@ -1902,6 +1921,7 @@ export class PluginRuntime {
     wanted = this.wanted;
     this.bindings = structuredClone(bindings);
     this.startup = startup;
+    this.deferredStartup = undefined;
     this.plan = this.resolvePlan(wanted);
     const stopping: PluginRuntimeEntry[] = [];
     for (const [id, entry] of this.entries) {
@@ -1974,13 +1994,29 @@ export class PluginRuntime {
           "Plugin dependency unavailable";
       }
     }
-    for (const id of this.plan.order) {
-      if (startup && !startup.has(id)) continue;
-      try {
-        await this.start(id, wanted, new Set());
-      } catch {
-        /* per-plugin status retains the error */
+    const roots = this.plan.order.filter((id) => !startup || startup.has(id));
+    const windowOwners =
+      initialSlot &&
+      roots.filter((id) =>
+        this.entries
+          .get(id)
+          ?.source.manifest.declarations?.provides?.slots?.some(
+            (slot) => slot.id === initialSlot,
+          ),
+      );
+    if (initialSlot && windowOwners?.length) {
+      const pending = new Set(roots);
+      this.deferredStartup = { pending, mounts: new Map() };
+      for (const id of windowOwners) await this.startRoot(id, pending);
+      const contributors = this.startupSlotContributors(initialSlot, roots);
+      for (const id of contributors) await this.startRoot(id, pending);
+      // Legacy runtime-only contributions cannot be selected from metadata.
+      if (!contributors.length) {
+        this.deferredStartup = undefined;
+        for (const id of pending) await this.startRoot(id);
       }
+    } else {
+      for (const id of roots) await this.startRoot(id);
     }
     for (const [id, entry] of this.entries) {
       if (!this.available(id))
@@ -1988,6 +2024,70 @@ export class PluginRuntime {
           call.controller.abort(new Error("PLUGIN_DISABLED"));
     }
     this.ui.reconcile();
+  }
+  private async startRoot(id: string, pending?: Set<string>): Promise<void> {
+    if (pending && !pending.has(id)) return;
+    try {
+      await this.start(id, this.wanted, new Set());
+    } catch {
+      /* per-plugin status retains the error */
+    } finally {
+      pending?.delete(id);
+    }
+  }
+  private startupSlotContributors(
+    slot: string,
+    roots: Iterable<string>,
+  ): string[] {
+    return [...roots].filter((id) =>
+      this.entries
+        .get(id)
+        ?.source.manifest.declarations?.consumes?.slots?.some((item) =>
+          this.slots.matchesTarget(slot, item.target),
+        ),
+    );
+  }
+  private prepareStartupSlot(slot: string): Promise<void> | undefined {
+    const deferred = this.deferredStartup;
+    if (!deferred || this.mutationContext.getStore()?.active) return;
+    const { mounts, pending } = deferred;
+    const preparing = mounts.get(slot);
+    if (preparing) return preparing;
+    const owners = this.startupSlotContributors(slot, pending);
+    if (!owners.length) return;
+    const operation = this.mutate(async () => {
+      if (this.deferredStartup !== deferred) return;
+      for (const id of owners) await this.startRoot(id, pending);
+      this.ui.reconcile();
+    }).finally(() => mounts.delete(slot));
+    mounts.set(slot, operation);
+    return operation;
+  }
+  /** Give foreground service calls and slot mounts a turn between startup batches. */
+  finishStartup(
+    schedule: (batch: () => Promise<void>) => Promise<void> = (batch) =>
+      batch(),
+  ): Promise<void> {
+    const deferred = this.deferredStartup;
+    if (!deferred) return Promise.resolve();
+    const { pending } = deferred;
+    return (deferred.completion ??= (async () => {
+      while (this.deferredStartup === deferred && pending.size) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+        await schedule(() =>
+          this.mutate(async () => {
+            if (this.deferredStartup !== deferred) return;
+            const started = performance.now();
+            for (const id of pending) {
+              await this.startRoot(id, pending);
+              if (performance.now() - started >= 16) break;
+            }
+            this.ui.reconcile();
+          }),
+        );
+      }
+      if (this.deferredStartup === deferred) this.deferredStartup = undefined;
+    })());
   }
   protected withToolContext<T>(_context: ToolContext, operation: () => T): T {
     return operation();
@@ -2030,6 +2130,7 @@ export class PluginRuntime {
       );
     if (this.closePromise) return this.closePromise;
     const pending = this.mutate(async () => {
+      this.deferredStartup = undefined;
       this.wanted = new Set();
       this.plan = this.resolvePlan(this.wanted);
       await this.stopAll([...this.entries.values()]);
@@ -2203,6 +2304,7 @@ export class PluginRuntime {
         entry.source.manifest.consumes ?? {},
       )) {
         const owner = entry.serviceBindings[name]?.provider;
+        if (requirement.activation === "on-demand") continue;
         if (
           requirement.optional &&
           this.startup !== undefined &&

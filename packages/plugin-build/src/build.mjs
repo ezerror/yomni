@@ -564,9 +564,15 @@ async function buildFrontend(
       if (hostModule) {
         for (const output of compiled.outputFiles) {
           await mkdir(dirname(output.path), { recursive: true });
-          await writeFile(output.path, output.path === outfile
-            ? `export function createYomniFrontendModule(__yomniModulePlatform) {\nconst __yomniModuleStyles = [];\n${output.text}\nreturn { ...__yomniFrontendExports, __yomniModuleStyles };\n}\n`
-            : output.contents);
+          if (output.path !== outfile) {
+            await writeFile(output.path, output.contents);
+            continue;
+          }
+          const source = output.text;
+          // The emitted bundle includes only the public imports left after tree shaking.
+          const imports = new Set(source.match(/__yomniTrustedRenderer\.[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?/g));
+          await writeFile(output.path,
+            `// yomni-shared-imports-v1 ${[...imports].join(" ")}\nexport function createYomniFrontendModule(__yomniModulePlatform) {\nconst __yomniModuleStyles = [];\n${source}\nreturn { ...__yomniFrontendExports, __yomniModuleStyles };\n}\n`);
         }
       }
       written.push(outfile);

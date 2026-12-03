@@ -13,7 +13,8 @@ export function createNativeMenuApi(): NativeMenuApi {
       ipcRenderer.on("panel-menu:action", handler);
       return () => ipcRenderer.removeListener("panel-menu:action", handler);
     },
-    prepare: (frontend) => ipcRenderer.invoke("panel-menu:prepare", frontend),
+    prepare: (frontend, loading) =>
+      ipcRenderer.invoke("panel-menu:prepare", frontend, loading),
     state: () => ipcRenderer.invoke("panel-menu:state"),
     onChanged: (listener) => {
       const handler = (

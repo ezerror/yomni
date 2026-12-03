@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { ApplicationLayoutRegions } from "@yomni/contracts/application-ui";
 import { ChatApp } from "@yomni/ui/chat";
 import { Sidebar } from "./frontend/app/Sidebar";
 
 export type ApplicationLayoutProps = ApplicationLayoutRegions<ReactNode> & {
+  onMounted?: (() => void) | undefined;
   renderStatusBar: (
     scope: NonNullable<ApplicationLayoutRegions["statusBar"]>,
   ) => ReactNode;
@@ -11,6 +12,7 @@ export type ApplicationLayoutProps = ApplicationLayoutRegions<ReactNode> & {
 
 /** Window geometry and regions only; each contribution owns the content it supplies. */
 export function Layout({
+  onMounted,
   sidebar,
   main,
   navigation,
@@ -25,6 +27,9 @@ export function Layout({
   navigationMerged,
   navigationDocked,
 }: ApplicationLayoutProps) {
+  useEffect(() => {
+    onMounted?.();
+  }, [onMounted]);
   return (
     <div className="application-frame">
       <div

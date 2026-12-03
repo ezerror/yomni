@@ -1,26 +1,14 @@
 import { SidebarSection } from "./app/SidebarSection";
-import { useEffect, type ReactNode } from "react";
-import type { ProjectSnapshot } from "@yomni/contracts";
+import type { ReactNode } from "react";
 import type { ConversationWorkflowSummary } from "@yomni/contracts/conversation-workflow";
 import { useProjects } from "./features/projects/useProjects";
 import { ProjectPicker } from "./features/projects/ProjectPicker";
 import { ComposerProjectPicker } from "./features/projects/ComposerProjectPicker";
 import { projectApi } from "./app/project-api";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
-import {
-  OPERATION_ERROR_EVENT,
-  type OperationFailure,
-} from "./features/errors/operation-error-events";
-
-export interface ProjectUiState {
-  readonly snapshot: ProjectSnapshot | null;
-  readonly busy: boolean;
-  readonly error: string;
-}
+export { ProjectState, type ProjectUiState } from "./project-state";
 
 interface ProjectUiProps {
-  readonly onError?: (cause: unknown, projectId?: string) => void;
-  readonly onSnapshot?: (state: ProjectUiState) => void;
   readonly onSelectProject?: (id: string) => void | Promise<boolean>;
   readonly onProjectAdded?: (id: string) => void;
   readonly onNew?: (id: string) => void;
@@ -37,27 +25,6 @@ interface ProjectUiProps {
     id: string,
     request?: { action: "archive" | "hidden" | "select"; key: number },
   ) => ReactNode;
-}
-
-/** A plain projection: the receiving workspace never receives Projects' service clients. */
-export function ProjectState({ onSnapshot, onError }: ProjectUiProps) {
-  const state = useProjects();
-  useEffect(() => {
-    const listener = (event: Event) => {
-      const failure = (event as CustomEvent<OperationFailure>).detail;
-      onError?.(failure.cause, failure.projectId);
-    };
-    window.addEventListener(OPERATION_ERROR_EVENT, listener);
-    return () => window.removeEventListener(OPERATION_ERROR_EVENT, listener);
-  }, [onError]);
-  useEffect(() => {
-    onSnapshot?.({
-      snapshot: state.snapshot,
-      busy: state.busy,
-      error: state.error,
-    });
-  }, [onSnapshot, state.snapshot, state.busy, state.error]);
-  return null;
 }
 
 export function ProjectNavigation(props: ProjectUiProps) {

@@ -214,11 +214,14 @@ export function useSlots({
   slot,
   context,
   active = true,
+  preload = false,
 }: {
   api: { slots: PluginSlotsApi };
   slot: string;
   context: Readonly<Record<string, unknown>>;
   active?: boolean;
+  /** Prepare UI modules under this mount's capabilities before its owner renders them. */
+  preload?: boolean;
 }) {
   const [received, setSnapshot] = React.useState<{
     mount: PluginSlotMount;
@@ -260,6 +263,11 @@ export function useSlots({
     [mount, contextKey],
   );
   React.useEffect(() => {
+    if (!preload || !mount || snapshot?.mode !== "ui") return;
+    for (const item of snapshot.contributions)
+      void prepareComponent(mount, item, resources).promise.catch(() => {});
+  }, [preload, mount, snapshot, resources]);
+  React.useEffect(() => {
     let alive = true,
       entry: PluginSlotMount | undefined,
       stop: (() => void) | undefined;
@@ -275,16 +283,9 @@ export function useSlots({
             await value.dispose();
             return;
           }
-          if (
-            JSON.stringify((await value.snapshot()).context) !==
-            JSON.stringify(current.current)
-          )
-            await value.update({ context: current.current });
-          if (!alive) {
-            await value.dispose();
-            return;
-          }
           setMount({ api, slot, mount: value });
+          // Subscribe delivers the mount response immediately and refreshes it
+          // after installing invalidation listeners. Context changes use update below.
           stop = value.subscribe(
             (next) => {
               if (

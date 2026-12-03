@@ -2,15 +2,8 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-  type CallToolResult,
-  type Tool,
-} from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type {
   AgentEvent,
   AgentToolExecutor,
@@ -43,6 +36,12 @@ type GatewayEvent =
   | { native: IteratorResult<AgentEvent> }
   | { checkpoint: AgentEvent; persist(): void };
 
+const loadMcp = () => Promise.all([
+  import("@modelcontextprotocol/sdk/server/index.js"),
+  import("@modelcontextprotocol/sdk/server/streamableHttp.js"),
+  import("@modelcontextprotocol/sdk/types.js"),
+]);
+
 export interface HostToolEndpoint {
   url: string;
   token: string;
@@ -50,6 +49,7 @@ export interface HostToolEndpoint {
 
 /** An MCP server and event stream scoped to one host-authorized run. */
 export class HostToolGateway {
+  private mcp?: Awaited<ReturnType<typeof loadMcp>>;
   private readonly token = randomUUID();
   private readonly events = new EventQueue<GatewayEvent>();
   private readonly controller = new AbortController();
@@ -107,6 +107,8 @@ export class HostToolGateway {
 
   async open(): Promise<HostToolEndpoint> {
     this.context.signal.throwIfAborted();
+    this.mcp = await loadMcp();
+    this.context.signal.throwIfAborted();
     const listening = once(this.server, "listening");
     this.server.listen(0, "127.0.0.1");
     await listening;
@@ -148,6 +150,7 @@ export class HostToolGateway {
     req: import("node:http").IncomingMessage,
     res: import("node:http").ServerResponse,
   ) {
+    const [{ Server }, { StreamableHTTPServerTransport }, { CallToolRequestSchema, ListToolsRequestSchema }] = this.mcp!;
     const transport = new StreamableHTTPServerTransport({
       enableJsonResponse: true,
     });

@@ -52,6 +52,19 @@ export class SlotRegistry {
   owner(slot: string): string | undefined {
     return this.definitions.get(slot)?.owner;
   }
+  matchesTarget(
+    slot: string,
+    target: PluginSlotContribution["target"],
+    definition = this.definitions.get(slot)?.definition,
+  ): boolean {
+    if (!definition) return false;
+    return "slot" in target
+      ? this.contributionSlot(target.slot) === slot &&
+          target.version === definition.version
+      : this.kinds
+          .resolve(definition.kind)
+          ?.ancestors.has(`${target.kind}@${target.version}`) === true;
+  }
   watchRenderer(
     target: { slot: string; version: number },
     bind: (
@@ -368,11 +381,7 @@ export class SlotRegistry {
     const matches = [...this.contributions.values()]
       .filter((item) => {
         const target = item.contribution.target;
-        const matching =
-          "slot" in target
-            ? this.contributionSlot(target.slot) === slot &&
-              target.version === entry.definition.version
-            : kind.ancestors.has(`${target.kind}@${target.version}`);
+        const matching = this.matchesTarget(slot, target, entry.definition);
         const legacyKind =
           item.presentation?.legacy &&
           kind.ancestors.has(item.presentation.role + "@1");

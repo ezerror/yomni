@@ -461,7 +461,8 @@ it.each(["@yomni/ui", "@yomni/ui/primitives"])(
       await writeFile(join(ui, file), "export const dummy = true;");
     await buildPlugin(root);
     const source = await readFile(join(root, "dist/ui/main.js"), "utf8");
-    expect(source).toContain("__yomniTrustedRenderer.uiFull.Button");
+    expect(source.split("\n", 1)[0]).toContain("__yomniTrustedRenderer.uiFull.Button");
+    expect(source.split("\n", 1)[0]).not.toContain("UnusedHeavyEditor");
     expect(source).not.toContain("UnusedHeavyEditor");
     const button = () => "same host component";
     const previous = globalThis.__yomniTrustedRenderer;

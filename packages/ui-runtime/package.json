@@ -38,6 +38,10 @@
     "@yomni/plugin-sdk": "0.1.0",
     "@yomni/ui": "0.1.0"
   },
+  "devDependencies": {
+    "dompurify": "^3.4.16",
+    "mermaid": "^12.1.0"
+  },
   "peerDependencies": {
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

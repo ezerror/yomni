@@ -24,6 +24,7 @@
     "yomni.browser.control"
   ],
   "requiresHost": {
+    "yomni.services.dynamicBindings": 2,
     "yomni.ui.named-slots": 1,
     "yomni.services.callerAuthority": 1,
     "yomni.context.lifetime": 2,
@@ -65,14 +66,16 @@
       "apiVersion": 1,
       "optional": true,
       "autoBind": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "sshCatalog": {
       "contract": "yomni.ssh.catalog",
       "apiVersion": 1,
       "optional": true,
       "autoBind": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "uiFrames": {
       "contract": "yomni.platform.ui-frames",
@@ -190,7 +193,8 @@
       "transport": "clone",
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     }
   },
   "declarations": {

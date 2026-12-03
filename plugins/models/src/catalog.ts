@@ -1,32 +1,37 @@
 import type { ModelCatalogSnapshot } from "@yomni/contracts/model-profiles";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   parseModelCatalog,
   validCatalogSnapshot,
   MODEL_CATALOG_URL,
 } from "@yomni/model-catalog";
-import bundled from "../resources/catalog.json";
 import { readJson, writeJson } from "./atomic-json";
 
 /** The model owner owns both its offline seed and refreshed catalog cache. */
 export class ModelCatalog {
-  private snapshot: ModelCatalogSnapshot = bundled;
-  private loaded: Promise<void> | undefined;
+  private snapshot: ModelCatalogSnapshot | undefined;
+  private loaded: Promise<ModelCatalogSnapshot> | undefined;
   private pending: Promise<ModelCatalogSnapshot> | undefined;
   constructor(
     private readonly path: string,
     private readonly signal: AbortSignal,
+    private readonly seed = join(__dirname, "../resources/catalog.json"),
   ) {}
 
   async list(): Promise<ModelCatalogSnapshot> {
-    await (this.loaded ??= (async () => {
+    if (this.snapshot) return this.snapshot;
+    return (this.loaded ??= (async () => {
+      let snapshot: ModelCatalogSnapshot | undefined;
       try {
         const cached = await readJson<unknown>(this.path, null);
-        if (validCatalogSnapshot(cached)) this.snapshot = cached;
+        if (validCatalogSnapshot(cached)) snapshot = cached;
       } catch {
         // Catalog cache corruption must preserve offline profile configuration.
       }
+      snapshot ??= JSON.parse(await readFile(this.seed, "utf8")) as ModelCatalogSnapshot;
+      return (this.snapshot ??= snapshot);
     })());
-    return this.snapshot;
   }
   refresh(): Promise<ModelCatalogSnapshot> {
     return (this.pending ??= this.fetch().finally(() => {

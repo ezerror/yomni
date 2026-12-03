@@ -6,11 +6,11 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import ssh2, {
-  type Client,
-  type ClientChannel,
-  type ConnectConfig,
-  type ExecOptions,
+import type {
+  Client,
+  ClientChannel,
+  ConnectConfig,
+  ExecOptions,
 } from "ssh2";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import type { SshProfile, SshProfileInput } from "@yomni/contracts/ssh";
@@ -49,7 +49,7 @@ const expandHome = (path: string): string =>
   path.startsWith("~/") || path.startsWith("~\\")
     ? join(homedir(), path.slice(2))
     : path;
-const { Client: SshClient } = ssh2;
+let sshClient: typeof Client | undefined;
 
 export class SshService implements RemoteWorkspaceTransport {
   private readonly listeners = new Set<() => void>();
@@ -423,6 +423,8 @@ export class SshService implements RemoteWorkspaceTransport {
     signal?: AbortSignal,
   ): Promise<Client> {
     const base = await this.options(profile);
+    const SshClient = (sshClient ??= (await import("ssh2")).default.Client);
+    signal?.throwIfAborted();
     const address = `[${profile.host}]:${profile.port}`;
     let candidate: string | undefined;
     let closed = false;

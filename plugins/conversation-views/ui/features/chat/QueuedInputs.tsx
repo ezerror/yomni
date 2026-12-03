@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
 import { Menu } from "@yomni/ui/menu";
 import { CornerDownRight, Trash2 } from "@yomni/ui/icons";
-import { FileTypeIcon } from "@yomni/ui/files";
+import { FileTypeIcon } from "@yomni/ui";
 import {
   unwrapHostResult,
   type ChatMessage,

@@ -36,10 +36,14 @@ export async function scanPluginDirectories(
     locked?: ShippedPluginLocation,
   ) => {
     try {
-      const source = await localPluginSource(directory, {
-        ...options,
-        ...(locked?.archive ? { archive: true } : {}),
-      });
+      const source = await localPluginSource(
+        directory,
+        {
+          ...options,
+          ...(locked?.archive ? { archive: true } : {}),
+        },
+        locked?.inspected,
+      );
       if (
         locked &&
         (source.manifest.id !== errorId || source.resourcePath !== directory)

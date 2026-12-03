@@ -104,7 +104,6 @@ export function WorkspaceModePicker({
 
 export function WorkspaceModeRenderer({
   entry,
-  entries,
   props,
   renderSharedLayout,
 }: {
@@ -171,44 +170,42 @@ export function WorkspaceModeRenderer({
   React.useEffect(() => {
     let alive = true;
     setFailed("");
-    for (const candidate of entries ?? (entry ? [entry] : [])) {
-      let request = pending.current.get(candidate.item.handle);
-      if (!request || request.mount !== candidate.mount) {
-        request = {
-          mount: candidate.mount,
-          promise: candidate.mount.loadComponent!(candidate.item),
-        };
-        pending.current.set(candidate.item.handle, request);
-      }
-      void request.promise
-        .then((value) => {
-          if (alive)
-            setLoaded((previous) => {
-              if (
-                previous.get(candidate.item.handle)?.component === value &&
-                previous.get(candidate.item.handle)?.mount === candidate.mount
-              )
-                return previous;
-              return new Map(previous).set(candidate.item.handle, {
-                mount: candidate.mount,
-                component: value as React.ComponentType<
-                  PluginWorkspaceModeProps<React.ReactNode>
-                >,
-              });
-            });
-        })
-        .catch((error) => {
-          if (!alive) return;
-          console.warn("Workspace mode component unavailable", error);
-          if (candidate.item.handle === entry?.item.handle)
-            setFailed(candidate.item.handle);
-        });
+    if (!entry) return;
+    const { item, mount } = entry;
+    let request = pending.current.get(item.handle);
+    if (!request || request.mount !== mount) {
+      request = { mount, promise: mount.loadComponent!(item) };
+      pending.current.set(item.handle, request);
     }
+    void request.promise
+      .then((value) => {
+        if (alive)
+          setLoaded((previous) => {
+            const cached = previous.get(item.handle);
+            if (cached?.component === value && cached?.mount === mount) return previous;
+            return new Map(previous).set(item.handle, {
+              mount,
+              component: value as React.ComponentType<PluginWorkspaceModeProps<React.ReactNode>>,
+            });
+          });
+      })
+      .catch((error) => {
+        if (!alive) return;
+        console.warn("Workspace mode component unavailable", error);
+        setFailed(item.handle);
+      });
     return () => {
       alive = false;
     };
-  }, [entry?.mount, entry?.item.handle, entries, attempt]);
-  if (!entry) return <>{props.defaultLayout}</>;
+  }, [entry?.mount, entry?.item.handle, attempt]);
+  if (!entry) {
+    // Keep the initial shell mounted when the default shared mode is discovered.
+    return renderSharedLayout ? (
+      <WorkspaceModeLayoutFrame renderLayout={renderSharedLayout}>
+        {() => null}
+      </WorkspaceModeLayoutFrame>
+    ) : <>{props.defaultLayout}</>;
+  }
   const Component =
     loaded.get(entry.item.handle)?.mount === entry.mount
       ? loaded.get(entry.item.handle)!.component

@@ -807,7 +807,7 @@
             },
             "order": 10,
             "component": {
-              "module": "settings",
+              "module": "status",
               "export": "ModelQuotaStatus"
             },
             "props": {}
@@ -827,7 +827,7 @@
             },
             "order": 11,
             "component": {
-              "module": "settings",
+              "module": "status",
               "export": "ModelApiUsageStatus"
             },
             "props": {}
@@ -1080,6 +1080,10 @@
     "yomni.plugins.manage"
   ],
   "hostRenderers": {
+    "status": {
+      "root": "dist/ui",
+      "entry": "ModelQuotaStatus.js"
+    },
     "settings": {
       "root": "dist/ui",
       "entry": "settings.js"
