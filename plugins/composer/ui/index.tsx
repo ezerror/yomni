@@ -1,7 +1,12 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useApplicationServices, observeServiceEvents } from "@yomni/plugin-sdk/application-clients";
-import { getComposerDraftController, publishComposerDraftController, type ChatComposerProps, type ComposerDraftController } from "@yomni/plugin-sdk/composer-ui";
+import {
+  getComposerDraftController,
+  publishComposerDraftController,
+  useComposerDrafts,
+  type ChatComposerProps,
+} from "@yomni/plugin-sdk/composer-ui";
 import { PluginBeforeComposerSlot } from "@yomni/ui-runtime";
 import { createComposerDraftStore } from "./app/composer-draft-store";
 import { mountComposerAttachments } from "./app/composer-attachments";
@@ -15,7 +20,7 @@ export default function ComposerView(props: ChatComposerProps) {
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
   const accountKey = props.accountKey ?? "";
-  const [controller, setController] = useState<ComposerDraftController>();
+  const controller = useComposerDrafts(accountKey);
   useLayoutEffect(() => {
     let selected = getComposerDraftController(accountKey);
     if (!selected) {
@@ -27,12 +32,16 @@ export default function ComposerView(props: ChatComposerProps) {
       publishComposerDraftController(accountKey, selected);
     }
     const release = selected.retain();
-    setController(selected);
     props.onDrafts?.(selected);
-    return () => { props.onDrafts?.(undefined); release(); };
+    return () => {
+      props.onDrafts?.(undefined);
+      // A session handoff removes the old editor before mounting the new one.
+      // Let the incoming editor retain its account's draft owner in this commit.
+      queueMicrotask(release);
+    };
   }, [accountKey, platform]);
   useLayoutEffect(() => {
-    if (!controller || controller.signal.aborted) return;
+    if (controller.signal.aborted) return;
     let active = true;
     let known: ReadonlySet<string> | undefined;
     const accept = (event: import("@yomni/contracts").ProjectCatalogEvent) => {
@@ -45,7 +54,7 @@ export default function ComposerView(props: ChatComposerProps) {
     void services.projects.snapshot().then(accept).catch(() => {});
     return () => { active = false; stop(); };
   }, [controller, services]);
-  const pending = props.pending || !controller || controller.signal.aborted;
+  const pending = props.pending || controller.signal.aborted;
   return (
     <>
       <PluginComposerSlot selection={props.selection} disabled={props.running || pending} />

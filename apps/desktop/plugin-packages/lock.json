@@ -77,17 +77,17 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-39ce4c19c00f.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-8a3ffb5924a7.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "736a4209aef7eac481ce71553f3d78092a188b33b528f6793eb7d2a974e43a6c",
-      "generation": "39ce4c19c00f96661ff4d3cb43debe0b19d12a78d06ae7e6972fbb00958efb4a",
+      "sha256": "b3def2ea1459c95db6921dd90b2b807d1d7a27f41b8d50cc3482a3c7b87b1d4c",
+      "generation": "8a3ffb5924a75928f7e311e1e25a022553da18b04ef904a20fa8d98a5bd6c914",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "11d980434835c0c1ff445d013dbf98558d21ba66",
+        "commit": "30a2c36e2394126101676766e1265440516d802a",
         "dirty": true
       }
     },
@@ -239,17 +239,17 @@
       "id": "yomni.composer",
       "version": "1.0.0",
       "directory": "composer",
-      "package": "yomni.composer-1.0.0-win32-x64-149-53d18dddd0ac.yomni.tgz",
+      "package": "yomni.composer-1.0.0-win32-x64-149-6caeb5103db5.yomni.tgz",
       "packageName": "@yomni/plugin-composer",
-      "sha256": "a733b94a213514f50c8c8c04b45b1536408a912546815e060475ddd985cfe2a8",
-      "generation": "53d18dddd0ac3487354795cd445039f6e37c280253871d37d36a5bba2ecc926b",
+      "sha256": "f4719276aa51d87ec5c19777be5376c45e196f7591158c026f2f81dd56b7199d",
+      "generation": "6caeb5103db55f74ddd596ef801ae620e22b41969f555b32d9f7e62e4d38a543",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/composer",
-        "commit": "11d980434835c0c1ff445d013dbf98558d21ba66",
+        "commit": "30a2c36e2394126101676766e1265440516d802a",
         "dirty": true
       }
     },

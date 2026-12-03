@@ -947,23 +947,34 @@ function ProjectApp({
   const streamStore = useRunStreamStore(conversations.refresh);
   const runningSessions = useRunningSessions(streamStore);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
-  const statusScope = JSON.stringify([projectId, uiSessionId, conversations.draftGeneration]);
-  const [statusSelection, setStatusSelection] = useState<{
-    scope: string;
-    profileId: string;
-    remoteWorkspace: boolean | undefined;
-  }>();
+  const statusScope = JSON.stringify([
+    accountKey,
+    projectId,
+    uiSessionId,
+    conversations.draftGeneration,
+  ]);
+  const [statusSelections, setStatusSelections] = useState(
+    () => new Map<string, { profileId: string; remoteWorkspace: boolean | undefined }>(),
+  );
+  const statusSelection = statusSelections.get(statusScope);
   const updateStatusSelection = useCallback(
     (profileId: string, remoteWorkspace: boolean | undefined) => {
-      setStatusSelection((previous) =>
-        previous?.scope === statusScope &&
-        previous.profileId === profileId &&
-        previous.remoteWorkspace === remoteWorkspace
-          ? previous
-          : { scope: statusScope, profileId, remoteWorkspace },
-      );
+      if (
+        statusSelection?.profileId === profileId &&
+        statusSelection.remoteWorkspace === remoteWorkspace
+      ) return;
+      setStatusSelections((previous) => {
+        const next = new Map(previous);
+        next.delete(statusScope);
+        next.set(statusScope, { profileId, remoteWorkspace });
+        if (next.size > 6) {
+          const oldest = next.keys().next();
+          if (!oldest.done) next.delete(oldest.value);
+        }
+        return next;
+      });
     },
-    [statusScope],
+    [statusScope, statusSelection],
   );
   const [settingsPage, setSettingsPage] = useState("");
   const { t, i18n } = useTranslation("core");
@@ -2378,14 +2389,9 @@ function ProjectApp({
       statusBar: {
         projectId: domainProjectId(projectId),
         sessionId: uiSessionId || undefined,
-        profileId:
-          statusSelection?.scope === statusScope
-            ? statusSelection.profileId
-            : uiSessionId
-              ? undefined
-              : selection.profileId,
+        profileId: statusSelection?.profileId ?? (uiSessionId ? undefined : selection.profileId),
         remoteWorkspace:
-          (statusSelection?.scope === statusScope ? statusSelection.remoteWorkspace : undefined) ??
+          statusSelection?.remoteWorkspace ??
           (conversations.active?.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://"),
         onOpenSettings: setSettings,
         onOpenConversation: (targetSessionId, targetProjectId) =>

@@ -1,6 +1,7 @@
 {
   "title": "Composer",
   "category": "system",
+  "declarativeUi": true,
   "permissions": [
     "yomni.composer.read",
     "yomni.composer.write",
@@ -24,6 +25,7 @@
     "yomni.browser.control"
   ],
   "requiresHost": {
+    "yomni.ui.declarativeMount": 1,
     "yomni.services.dynamicBindings": 2,
     "yomni.ui.named-slots": 1,
     "yomni.services.callerAuthority": 1,

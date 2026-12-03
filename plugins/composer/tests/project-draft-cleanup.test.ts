@@ -3,17 +3,16 @@ import { afterEach, expect, it, vi } from "vitest";
 import { RemoteHostError } from "@yomni/contracts";
 import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { createComposerDraftStore } from "../ui/app/composer-draft-store";
-import { composerDraftKey, publishComposerDraftController, type ChatComposerProps, type ComposerDraftController } from "@yomni/plugin-sdk/composer-ui";
+import { composerDraftKey, publishComposerDraftController, type ChatComposerProps } from "@yomni/plugin-sdk/composer-ui";
 import ComposerView from "../ui/index";
 
 const state = vi.hoisted(() => ({
-  drafts: undefined as ComposerDraftController | undefined,
   accept: undefined as ((event: ReturnType<typeof projectEvent>) => void) | undefined,
   cleanups: [] as (() => void)[],
 }));
 vi.mock("react", async original => ({
   ...await original<typeof import("react")>(),
-  useState: () => [state.drafts, () => {}],
+  useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
   useLayoutEffect: (effect: () => void | (() => void)) => { const close = effect(); if (close) state.cleanups.push(close); },
 }));
 vi.mock("@yomni/plugin-sdk/application-react-context", () => ({ useApplicationPlatform: () => ({ window: { onDelivery: () => () => {} } }) }));
@@ -35,9 +34,10 @@ function projectEvent(ids: string[]) {
   return { snapshot: { items: ids.map(id => ({ id })) } };
 }
 
-afterEach(() => {
+afterEach(async () => {
   for (const close of state.cleanups.splice(0).reverse()) close();
-  closeStore?.(); closeStore = undefined; state.drafts = undefined;
+  closeStore?.(); closeStore = undefined;
+  await Promise.resolve();
   vi.unstubAllGlobals();
 });
 
@@ -128,7 +128,6 @@ it("discards only the removed project's composer drafts after host confirmation"
     return { ok: true, value: undefined };
   });
   publishComposerDraftController("fixture", drafts);
-  state.drafts = drafts;
   ComposerView({ accountKey: "fixture" } as ChatComposerProps);
   state.accept?.(projectEvent(["removed", "removed-other"]));
   await applicationServices().projects.remove("removed");

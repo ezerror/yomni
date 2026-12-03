@@ -102,6 +102,10 @@ try {
   await sidebar(alpha.id).click();
   await expect(message(alpha.marker)).toBeVisible();
   await expect(page.locator(".workbench-chat .composer").first()).toBeVisible();
+  const draftOwner = await page.evaluateHandle(() => {
+    const links = globalThis.__yomniTrustedRenderer?.composerDraftLinks;
+    return [...(links?.values() ?? [])].find((link) => link.current)?.current;
+  });
   const samples = [];
   const cpu =
     process.env.YOMNI_SWITCH_CPU === "1"
@@ -254,6 +258,10 @@ try {
   }
   if (process.env.YOMNI_SWITCH_OBSERVE_ONLY !== "1") {
     assert.ok(
+      await draftOwner.evaluate((owner) => owner && !owner.signal.aborted),
+      "Switching sessions in one account must retain the draft owner",
+    );
+    assert.ok(
       samples.every(({ blankFrames }) => !blankFrames.length),
       "A switch must not paint a frame without either conversation",
     );
@@ -272,6 +280,7 @@ try {
       "The target reply must stay in place once it is visible",
     );
   }
+  await draftOwner.dispose();
   await page.screenshot({ path: join(artifacts, "conversation.png") });
 } finally {
   await app.close();
