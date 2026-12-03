@@ -86,7 +86,11 @@ import type {
 } from "@yomni/contracts";
 import { localizeMetadata, unwrapHostResult } from "@yomni/contracts";
 import { modelEfforts } from "@yomni/model-catalog";
-import { ChatComposer, type ComposerPreparation } from "./ChatComposer";
+import {
+  ChatComposer,
+  useChatComposer,
+  type ComposerPreparation,
+} from "./ChatComposer";
 import { WorkbenchExecutionSettings } from "./WorkbenchExecutionSettings";
 import { WorkbenchSessionPicker } from "./WorkbenchSessionPicker";
 import { useWorkbenchDetailLayout } from "./useWorkbenchDetailLayout";
@@ -148,6 +152,7 @@ import {
 
 interface Props {
   readonly composerPreparation?: React.Ref<ComposerPreparation> | undefined;
+  readonly restoredSessionId?: string | undefined;
   readonly sidePanel?: { readonly active: boolean };
   readonly presentation?:
     | NativeConversationPresentation<React.ReactNode>
@@ -225,6 +230,7 @@ interface Props {
 
 export function ChatWorkspace({
   composerPreparation,
+  restoredSessionId,
   sidePanel,
   accountKey = "",
   composerEdge,
@@ -259,6 +265,13 @@ export function ChatWorkspace({
   const { t, i18n } = useTranslation("core");
   const services = useApplicationServices();
   const platform = useApplicationPlatform();
+  // Reuse this scope when the restored conversation becomes visible.
+  const restoredComposer = useChatComposer(
+    projectId,
+    restoredSessionId,
+    accountKey,
+    Boolean(restoredSessionId),
+  );
   const scopedComposer = (projectId?: string, sessionId?: string) =>
     scopedComposerForPlatform(projectId, sessionId, platform);
 
@@ -3713,6 +3726,7 @@ export function ChatWorkspace({
               )}
             <ChatComposer
               preparationRef={composerPreparation}
+              restored={{ sessionId: restoredSessionId, contribution: restoredComposer }}
               retainScopes={reserveComposerSpace && !sidePanel}
               modeSettings={
                 modeSettingsProject &&

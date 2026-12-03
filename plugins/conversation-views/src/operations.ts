@@ -77,7 +77,6 @@ export function conversationOperations(
             control: activation.services.runControl,
           })
         : undefined;
-    const search = new SearchClient(activation.services!.historySearch!);
     // Pin project service handles to this activation; old calls cannot use a reloaded provider.
     const projectService = () => {
       const projects = activation.services?.projects;
@@ -196,11 +195,19 @@ export function conversationOperations(
           ),
         );
         const signal = AbortSignal.any([context.signal, activation.signal]);
+        let index: Promise<SearchClient | undefined> | undefined;
         return searchConversations(
           conversations.withScope({ signal }),
           {
-            search: (projectId, query, offset) =>
-              search.search(projectId, query, offset, { signal }),
+            async search(projectId, query, offset) {
+              index ??= (async () => {
+                const handle =
+                  activation.services?.historySearch ??
+                  (await activation.selectService?.("historySearch", undefined, { signal }));
+                return handle ? new SearchClient(handle) : undefined;
+              })();
+              return (await index)?.search(projectId, query, offset, { signal }) ?? null;
+            },
           },
           selected,
           value.query,

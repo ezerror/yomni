@@ -77,17 +77,17 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-4f4bb26713c7.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-a7456544aa51.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "ad3b3f4b6aef372265de03fe6d868819b081bd908712180e0bf1ee1c8a275b90",
-      "generation": "4f4bb26713c7f621fe0bd1b5cdad2ff88613bc32af340fae14225328a2418e75",
+      "sha256": "4065639ea20d3e5fefb8cc7084b04dc59da987fe6e18ea156811bc44238efd2d",
+      "generation": "a7456544aa5191dd635136e690547d98604157099efa414a523b077bd2fef25b",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "6715e75f3f9fa0b34dbc585eefea80363d4d92d9",
+        "commit": "7459b8fd808b1a832ea1afadbd7f8978e7c917fb",
         "dirty": true
       }
     },

@@ -170,8 +170,9 @@ export function CommandPalette({
     };
   }, [open, query, projectIdsKey]);
   const all = useMemo(
-    () =>
-      collectCommands({
+    () => {
+      if (!open) return [];
+      return collectCommands({
         builtins: commands,
         pluginCommands,
         workbenches,
@@ -187,8 +188,10 @@ export function CommandPalette({
           onWorkbench("home");
           panels.open(id, title);
         },
-      }),
+      });
+    },
     [
+      open,
       commands,
       pluginCommands,
       workbenches,
@@ -202,7 +205,7 @@ export function CommandPalette({
   );
   const zh = i18n.language.startsWith("zh");
   const items = useMemo<CommandMenuItem[]>(
-    () => [
+    () => open ? [
       {
         id: "quick-open-files",
         label: zh ? "快速打开文件" : "Quick open file",
@@ -256,8 +259,8 @@ export function CommandPalette({
         keywords: command.keywords,
         kind: command.kind,
       })),
-    ],
-    [all, conversations, projectLabels, query, t, zh],
+    ] : [],
+    [open, all, conversations, projectLabels, query, t, zh],
   );
   const tabs = useMemo(
     () => [

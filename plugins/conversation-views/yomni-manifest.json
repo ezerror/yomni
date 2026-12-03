@@ -200,7 +200,10 @@
     "historySearch": {
       "contract": "yomni.conversations.search",
       "apiVersion": 1,
-      "autoBind": true
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic",
+      "activation": "on-demand"
     },
     "workspaceBindings": {
       "contract": "yomni.conversations.workspaces",
@@ -1842,6 +1845,7 @@
     }
   },
   "requiresHost": {
+    "yomni.context.selectService": 2,
     "yomni.ui.declarativeMount": 1,
     "yomni.services.dynamicBindings": 2,
     "yomni.ui.named-slots": 1,

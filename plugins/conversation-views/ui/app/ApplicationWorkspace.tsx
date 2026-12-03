@@ -2144,6 +2144,7 @@ function ProjectApp({
                 return (
               <StreamingChatWorkspace
                 composerPreparation={composerPreparation}
+                restoredSessionId={conversations.restoredSessionId}
                 accountKey={accountKey}
                 composerEdge={<PluginComposerEdgeSlot />}
                 conversationPending={
@@ -2735,6 +2736,7 @@ function ProjectApp({
       ),
     });
   const defaultLayout = renderWorkspaceLayout();
+  const navigationTarget = navigation?.target;
   return (
     <ConversationActivityProvider>
       <ConversationRegion view={conversations.view} render={({ active }, children) => (
@@ -2929,16 +2931,16 @@ function ProjectApp({
           />
           )} />
           {sideConversationClose.dialog}
-          <ConversationRegion view={conversations.view} render={({ active }) =>
-            navigation &&
-            navigation.target.type !== "settings" &&
-            active?.id === navigation.target.sessionId &&
-            !navigation.signal?.aborted && (
-              <ConversationSourceSurface
-                request={navigation.key}
-                surface={navigation.route?.surface}
-              />
-            )} />
+          {navigation && navigationTarget && navigationTarget.type !== "settings" && (
+            <ConversationRegion view={conversations.view} render={({ active }) =>
+              active?.id === navigationTarget.sessionId &&
+              !navigation.signal?.aborted && (
+                <ConversationSourceSurface
+                  request={navigation.key}
+                  surface={navigation.route?.surface}
+                />
+              )} />
+          )}
           <div
             ref={shellRef}
             className="workspace-mode-viewport"

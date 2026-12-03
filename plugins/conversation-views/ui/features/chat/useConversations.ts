@@ -104,6 +104,10 @@ export function useConversations(
       return false;
     }
   });
+  const [restoreTarget, setRestoreTarget] = useState<{
+    key: string;
+    id: SessionId;
+  }>();
   const restoration = useRef<Promise<void> | undefined>(undefined);
   const [draftGeneration, setDraftGeneration] = useState(0);
   const [error, setError] = useState("");
@@ -174,6 +178,7 @@ export function useConversations(
     activeRef.current = restored;
     setActive(restored);
     setRestoring(Boolean(saved && !restored));
+    setRestoreTarget(saved ? { key: selectionKey, id: saved as SessionId } : undefined);
     restoration.current = undefined;
     if (saved) {
       const request = Promise.all([
@@ -189,6 +194,7 @@ export function useConversations(
             conversation.projectId !== domainProjectId(projectId)
           ) {
             cache.current.delete(saved!);
+            setRestoreTarget(undefined);
             activeRef.current = null;
             setActive(null);
             return;
@@ -208,6 +214,7 @@ export function useConversations(
         })
         .catch(() => {
           if (!alive || version !== selectionVersion.current) return;
+          setRestoreTarget(undefined);
           failedSelectionId.current = saved as SessionId;
           setSelectionError(t("conversation.refreshFailed"));
         })
@@ -833,6 +840,8 @@ export function useConversations(
     active,
     view,
     restoring: restoring || activeScope.current !== selectionKey,
+    restoredSessionId:
+      restoreTarget?.key === selectionKey ? restoreTarget.id : undefined,
     adoptedDraftSessionId:
       active?.id === adoptedDraft.current ? active?.id : undefined,
     draftGeneration,

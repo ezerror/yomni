@@ -20,10 +20,11 @@ export interface ComposerPreparation {
     signal?: AbortSignal,
   ): Promise<boolean> | undefined;
 }
-function useChatComposer(
+export function useChatComposer(
   project: ChatComposerProps["projectId"],
   sessionId: ChatComposerProps["sessionId"],
   accountKey = "",
+  active = true,
 ) {
   const { i18n } = useTranslation();
   const projectId = domainProjectId(project);
@@ -35,26 +36,35 @@ function useChatComposer(
       locale: i18n.language,
       accountKey,
     },
+    active,
     preload: true,
   });
 }
+export type RestoredComposer = Readonly<{
+  sessionId: string | undefined;
+  contribution: ReturnType<typeof useChatComposer>;
+}>;
 
 function ComposerScope({
   active,
   editorKey,
   onPrepared,
   props,
+  restored,
 }: {
   active: boolean;
   editorKey: string;
   onPrepared(id: string, ready: boolean, failed?: boolean): void;
   props: ChatComposerProps;
+  restored?: RestoredComposer | undefined;
 }) {
-  const contribution = useChatComposer(
+  const current = useChatComposer(
     props.projectId,
     props.sessionId,
     props.accountKey,
+    !restored,
   );
+  const contribution = restored?.contribution ?? current;
   const id = props.sessionId;
   const { ready, error, prepare } = contribution;
   const handles = JSON.stringify(contribution.items.map((item) => item.handle));
@@ -95,11 +105,13 @@ export function ChatComposer({
   editorKey,
   preparationRef,
   retainScopes,
+  restored,
   ...props
 }: ChatComposerProps & {
   editorKey: string;
   preparationRef?: Ref<ComposerPreparation> | undefined;
   retainScopes: boolean;
+  restored?: RestoredComposer | undefined;
 }) {
   const scope = JSON.stringify([
     props.accountKey,
@@ -192,6 +204,7 @@ export function ChatComposer({
       active={id === sessionId}
       editorKey={editorKey}
       onPrepared={onPrepared}
+      restored={id && id === restored?.sessionId ? restored : undefined}
       props={id === sessionId ? props : { ...props, sessionId: id }}
     />
   ));
