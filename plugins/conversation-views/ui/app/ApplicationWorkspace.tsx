@@ -14,6 +14,7 @@ import { Blocks, Gauge, Plug } from "@yomni/ui/icons";
 import type {
   ApplicationLayoutRegions,
   ApplicationLaunchInput,
+  StatusBarConversationScope,
   WorkspaceModes,
 } from "@yomni/contracts/application-ui";
 import { parseConversationLink } from "@yomni/contracts/application-ui";
@@ -108,6 +109,7 @@ import { CommandPalette } from "./CommandPalette";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { HostInjections } from "./HostInjections";
 import { useConversations } from "../features/chat/useConversations";
+import { ConversationRegion } from "../features/chat/conversation-view";
 import { conversationApi } from "./conversation-api";
 import { useModelProfiles } from "./useModelProfiles";
 import { readSettingsPresentation } from "./settings-presentation";
@@ -947,26 +949,26 @@ function ProjectApp({
   const streamStore = useRunStreamStore(conversations.refresh);
   const runningSessions = useRunningSessions(streamStore);
   const [selection, setSelection] = useGlobalModel(api.enabledProfiles);
-  const statusScope = JSON.stringify([
-    accountKey,
-    projectId,
-    uiSessionId,
-    conversations.draftGeneration,
-  ]);
+  const statusScope = (sessionId: string) =>
+    JSON.stringify([accountKey, projectId, sessionId, conversations.draftGeneration]);
   const [statusSelections, setStatusSelections] = useState(
     () => new Map<string, { profileId: string; remoteWorkspace: boolean | undefined }>(),
   );
-  const statusSelection = statusSelections.get(statusScope);
-  const updateStatusSelection = useCallback(
-    (profileId: string, remoteWorkspace: boolean | undefined) => {
-      if (
-        statusSelection?.profileId === profileId &&
-        statusSelection.remoteWorkspace === remoteWorkspace
-      ) return;
+  const updateStatusSelection = useStableEvent(
+    (sessionId: string, profileId: string, remoteWorkspace: boolean | undefined) => {
+      const scope = statusScope(sessionId);
+      const cached = statusSelections.get(scope);
+      if (cached?.profileId === profileId && cached.remoteWorkspace === remoteWorkspace)
+        return;
       setStatusSelections((previous) => {
+        const current = previous.get(scope);
+        if (
+          current?.profileId === profileId &&
+          current.remoteWorkspace === remoteWorkspace
+        ) return previous;
         const next = new Map(previous);
-        next.delete(statusScope);
-        next.set(statusScope, { profileId, remoteWorkspace });
+        next.delete(scope);
+        next.set(scope, { profileId, remoteWorkspace });
         if (next.size > 6) {
           const oldest = next.keys().next();
           if (!oldest.done) next.delete(oldest.value);
@@ -974,7 +976,6 @@ function ProjectApp({
         return next;
       });
     },
-    [statusScope, statusSelection],
   );
   const [settingsPage, setSettingsPage] = useState("");
   const { t, i18n } = useTranslation("core");
@@ -1125,10 +1126,27 @@ function ProjectApp({
     );
   }, [conversationTabs, conversations.items, activeTabId]);
   async function activateConversationTab(tab: ConversationTab): Promise<boolean> {
-    setSourceTarget(undefined);
-    setAttentionTarget(undefined);
+    if (sourceTarget) setSourceTarget(undefined);
+    if (attentionTarget) setAttentionTarget(undefined);
     if (tab.sessionId) {
-      if (tab.projectId === projectId) return conversations.select(tab.sessionId);
+      if (tab.projectId === projectId) {
+        // Retained native tabs only update conversation regions. Custom modes
+        // and navigation to another surface still update the entire workspace.
+        const keepWorkspace =
+          !modes.active &&
+          !customMode &&
+          workbench === "home" &&
+          settings === null &&
+          !sourceTarget &&
+          !attentionTarget;
+        return conversations.select(
+          tab.sessionId,
+          undefined,
+          false,
+          undefined,
+          keepWorkspace,
+        );
+      }
       return onOpenConversation({ id: tab.sessionId });
     }
     return newDraft(tab.projectId, true);
@@ -1144,8 +1162,8 @@ function ProjectApp({
       setAttentionTarget(undefined);
       void onOpenConversation(item ?? { id });
     }
-    setWorkbench("home");
-    setSettings(null);
+    if (workbench !== "home") setWorkbench("home");
+    if (settings !== null) setSettings(null);
   }
   const changeConversationTabs = useStableEvent(
     async (
@@ -1156,6 +1174,8 @@ function ProjectApp({
       launchAgentId?: string,
     ) => {
       if (tabsPending || tabTransitionLock.current) return;
+      const activeTabId = conversations.view.getSnapshot().active?.id ??
+        newConversationTab(projectId).id;
       if (action === "select" && (!tab || tab.id === activeTabId)) return;
       const showTransition =
         action !== "select" || !tab?.sessionId || tab.projectId !== projectId;
@@ -1406,13 +1426,12 @@ function ProjectApp({
     index: -1,
   });
   const crossProjectReplay = useRef<Route | undefined>(undefined);
-  const route: Route = {
+  const route: Omit<Route, "sessionId"> = {
     projectId,
     workbench,
     resource: workbenchResource,
     resourceProjectId,
     settings,
-    sessionId: conversations.active?.id,
   };
   const routeKey = JSON.stringify(route);
   useEffect(() => {
@@ -1446,26 +1465,33 @@ function ProjectApp({
     });
   }, [projectId, workbenches]);
   useEffect(() => {
-    const state = history.current;
-    if (state.replay) {
-      if (JSON.stringify(state.replay) !== routeKey) return;
-      delete state.replay;
-    } else if (JSON.stringify(state.entries[state.index]) !== routeKey) {
-      state.entries = [...state.entries.slice(0, state.index + 1), route].slice(
-        -100,
+    const recordRoute = () => {
+      const next: Route = {
+        ...route,
+        sessionId: conversations.view.getSnapshot().active?.id,
+      };
+      const key = JSON.stringify(next);
+      const state = history.current;
+      if (state.replay) {
+        if (JSON.stringify(state.replay) !== key) return;
+        delete state.replay;
+      } else if (JSON.stringify(state.entries[state.index]) !== key) {
+        state.entries = [...state.entries.slice(0, state.index + 1), next].slice(-100);
+        state.index = state.entries.length - 1;
+      }
+      window.dispatchEvent(
+        new CustomEvent("yomni.navigation-state", {
+          detail: {
+            back: state.index > 0,
+            forward: state.index < state.entries.length - 1,
+            sidebar: !pageSettings,
+          },
+        }),
       );
-      state.index = state.entries.length - 1;
-    }
-    window.dispatchEvent(
-      new CustomEvent("yomni.navigation-state", {
-        detail: {
-          back: state.index > 0,
-          forward: state.index < state.entries.length - 1,
-          sidebar: !pageSettings,
-        },
-      }),
-    );
-  }, [routeKey, pageSettings]);
+    };
+    recordRoute();
+    return conversations.view.subscribeScoped(recordRoute);
+  }, [routeKey, pageSettings, conversations.active?.id]);
   useEffect(() => {
     const move = (delta: number) => {
       const state = history.current,
@@ -1731,13 +1757,11 @@ function ProjectApp({
         .some((part) => part === ".." || part.toLowerCase() === ".git")
     )
       throw new Error("Expected a workspace-relative path");
-    const workspace = await conversationWorkspace(
-      projectId,
-      conversations.active?.id,
-    );
+    const sessionId = conversations.view.getSnapshot().active?.id;
+    const workspace = await conversationWorkspace(projectId, sessionId);
     const result = await scopedCommands(
       projectId,
-      conversations.active?.id,
+      sessionId,
     ).execute({
       id: "yomni.files.open",
       input: { path },
@@ -2114,6 +2138,10 @@ function ProjectApp({
         >
           <PanelDock>
             <div className="workbench-chat">
+              <ConversationRegion view={conversations.view} render={({ active, generation }) => {
+                const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", active);
+                const selectedTabId = active?.id ?? newConversationTab(projectId).id;
+                return (
               <StreamingChatWorkspace
                 composerPreparation={composerPreparation}
                 accountKey={accountKey}
@@ -2130,7 +2158,7 @@ function ProjectApp({
                   showConversationTabs && !presentation.contextKey
                     ? (submissionPending, composerSelection) => (
                         <ConversationTabs
-                          activeId={activeTabId}
+                          activeId={selectedTabId}
                           tabs={tabsWithTitles}
                           projectIds={listProjects}
                           profiles={api.enabledProfiles}
@@ -2139,7 +2167,7 @@ function ProjectApp({
                           onAgentSettings={() => setSettings("agent-launch")}
                           onAgentLaunchError={() => setWorkbenchError(t("conversation.tabs.agentLaunchFailed"))}
                           localAgentLaunch={
-                            !(conversations.active?.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://")
+                            !(active?.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://")
                           }
                           disabled={
                             tabsPending || tabTransition || submissionPending
@@ -2185,7 +2213,7 @@ function ProjectApp({
                 projectName={
                   Object.fromEntries(
                     projectItems.map((item) => [item.id, item.name]),
-                  )[conversations.active?.projectId ?? ""]
+                  )[active?.projectId ?? ""]
                 }
                 workbenchView={
                   activeWorkbench?.conversationView?.placement === "workbench"
@@ -2266,16 +2294,18 @@ function ProjectApp({
                   !rememberedModeContext &&
                   modes.active?.item.content.conversationSource !== "project"
                     ? null
-                    : uiSessionId
-                      ? conversations.active
+                    : sessionId
+                      ? active
                       : null
                 }
                 draftGeneration={conversations.draftGeneration}
-                selectionGeneration={conversations.selectionGeneration}
+                selectionGeneration={generation}
                 profiles={api.enabledProfiles}
                 selection={selection}
                 onSelection={setSelection}
-                onStatusModelChange={updateStatusSelection}
+                onStatusModelChange={(profile, remote) =>
+                  updateStatusSelection(sessionId, profile, remote)
+                }
                 onSend={(
                   content,
                   model,
@@ -2308,6 +2338,8 @@ function ProjectApp({
                 }
                 onOpenSettings={() => setSettings("models")}
               />
+                );
+              }} />
             </div>
           </PanelDock>
         </WorkbenchPages>
@@ -2382,17 +2414,35 @@ function ProjectApp({
     }),
     [services, drafts],
   );
+  let statusView: ReturnType<typeof conversations.view.getSnapshot> | undefined;
+  let statusSnapshot: StatusBarConversationScope;
+  const getStatusScope = (): StatusBarConversationScope => {
+    const current = conversations.view.getSnapshot();
+    if (current !== statusView) {
+      statusView = current;
+      const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", current.active);
+      const model = statusSelections.get(statusScope(sessionId));
+      statusSnapshot = {
+        sessionId: sessionId || undefined,
+        profileId: model?.profileId ?? (sessionId ? undefined : selection.profileId),
+        remoteWorkspace:
+          model?.remoteWorkspace ??
+          (current.active?.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://"),
+      };
+    }
+    return statusSnapshot;
+  };
   const renderWorkspaceLayout = (
     content?: import("@yomni/contracts").WorkspaceModeLayout<React.ReactNode>,
   ) =>
     renderLayout({
       statusBar: {
         projectId: domainProjectId(projectId),
-        sessionId: uiSessionId || undefined,
-        profileId: statusSelection?.profileId ?? (uiSessionId ? undefined : selection.profileId),
-        remoteWorkspace:
-          statusSelection?.remoteWorkspace ??
-          (conversations.active?.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://"),
+        ...getStatusScope(),
+        conversationScope: {
+          subscribe: conversations.view.subscribe,
+          getSnapshot: getStatusScope,
+        },
         onOpenSettings: setSettings,
         onOpenConversation: (targetSessionId, targetProjectId) =>
           onOpenConversation(
@@ -2411,13 +2461,15 @@ function ProjectApp({
           {showActivityBar && (
             <ActivityBar
               footer={
+                <ConversationRegion view={conversations.view} render={({ active }) => (
                 <SidebarFooter
                   openConversation={openFooterConversation}
                   expanded={false}
                   projectId={domainProjectId(projectId)}
-                  sessionId={uiSessionId}
+                  sessionId={scopedUiSession(domainProjectId(projectId) ?? "", active)}
                   onSettings={setSettings}
                 />
+                )} />
               }
               hasUnread={unreadCount > 0}
               showNotifications={!sidebarVisible}
@@ -2491,8 +2543,7 @@ function ProjectApp({
               locale={i18n.language}
             />
           }
-          projectId={projectId}
-          sessionId={conversations.active?.id ?? ""}
+          conversationView={conversations.view}
           notificationClientId={notificationClientId}
           showNotifications={sidebarVisible}
           navigation={renderNavigation("top")}
@@ -2500,12 +2551,14 @@ function ProjectApp({
           footer={
             sidebarVisible ? (
               <div className="app-sidebar-navigation-footer">
+                <ConversationRegion view={conversations.view} render={({ active }) => (
                 <SidebarFooter
                   openConversation={openFooterConversation}
                   projectId={domainProjectId(projectId)}
-                  sessionId={uiSessionId}
+                  sessionId={scopedUiSession(domainProjectId(projectId) ?? "", active)}
                   onSettings={setSettings}
                 />
+                )} />
               </div>
             ) : undefined
           }
@@ -2548,9 +2601,8 @@ function ProjectApp({
                         !item.archived &&
                         !item.deletedAt,
                     )}
-                    activeId={
-                      settings !== null ? undefined : conversations.active?.id
-                    }
+                    activeId={undefined}
+                    conversationView={settings === null ? conversations.view : undefined}
                     archived={false}
                     onArchiveView={() => {}}
                     onSelect={selectSidebarConversation}
@@ -2570,7 +2622,6 @@ function ProjectApp({
             )
           }
           items={conversations.items}
-          activeId={conversations.active?.id}
           settingsOpen={settings !== null || workbench !== "home"}
           archived={conversations.archived}
           onArchiveView={conversations.setArchived}
@@ -2669,14 +2720,16 @@ function ProjectApp({
                 }}
               />
             )}
+          <ConversationRegion view={conversations.view} render={({ active }) => (
           <HostInjections
             projectId={projectId}
             sessionId={
               !pageSettings && workbench === "home"
-                ? (conversations.active?.id ?? "")
+                ? (active?.id ?? "")
                 : ""
             }
           />
+          )} />
           {content ? content.main : renderNativeConversation()}
         </>
       ),
@@ -2684,11 +2737,12 @@ function ProjectApp({
   const defaultLayout = renderWorkspaceLayout();
   return (
     <ConversationActivityProvider>
+      <ConversationRegion view={conversations.view} render={({ active }, children) => (
       <PluginUiProvider
         accountKey={accountKey}
         projectId={projectId}
         resolveProjectId={domainProjectId}
-        sessionId={uiSessionId}
+        sessionId={scopedUiSession(domainProjectId(projectId) ?? "", active)}
         actions={pluginUiActions}
         openConversation={async (id, messageId) => {
           return onOpenConversation(
@@ -2699,31 +2753,38 @@ function ProjectApp({
             true,
           );
         }}
-      >
+      >{children}</PluginUiProvider>
+      )}>
+        <ConversationRegion view={conversations.view} render={({ active }) => {
+          const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", active);
+          return (
         <ApplicationContribution
           slot="yomni.app-conversations.notification-presenter"
           context={{
             ...(domainProjectId(projectId)
               ? { projectId: domainProjectId(projectId) }
               : {}),
-            ...(uiSessionId ? { sessionId: uiSessionId } : {}),
+            ...(sessionId ? { sessionId } : {}),
           }}
           ownerProps={{
             clientId: notificationClientId,
             projectId: domainProjectId(projectId),
             sessionId:
               settings === null && !activeWorkbench && !builtinWorkbenchPage
-                ? conversations.active?.id
+                ? active?.id
                 : undefined,
             onNavigate: onNotificationNavigate,
           }}
         />
+          );
+        }} />
+        <ConversationRegion view={conversations.view} render={({ generation }, children) => (
         <PanelProvider
           accountKey={accountKey}
           mainPanelsEnabled={showConversationTabs}
           mainPanelResetKey={JSON.stringify([
             navigation?.key,
-            conversations.selectionGeneration,
+            generation,
             conversations.draftGeneration,
           ])}
           navigateToPanelOrigin={({ projectId, sessionId }) =>
@@ -2742,8 +2803,10 @@ function ProjectApp({
             <SideConversationPanel tab={tab} active={active} accountKey={accountKey}
               profiles={api.enabledProfiles} selection={selection} onOpenSettings={() => setSettings("models")} />
           ) : null}
-        >
+        >{children}</PanelProvider>
+        )}>
           <ApplicationPlatformProvider platform={platform}>
+        <ConversationRegion view={conversations.view} render={({ active }) => (
         <CommandPalette
           projectIds={[...projectItems.map((item) => item.id), "independent"]}
           projectLabels={Object.fromEntries(
@@ -2753,7 +2816,7 @@ function ProjectApp({
             void onOpenConversation(item, undefined, item.matchedMessageId)
           }
           projectId={projectId}
-          sessionId={conversations.active?.id ?? ""}
+          sessionId={active?.id ?? ""}
           workbenches={workbenches}
           onWorkbench={(id) => {
             setWorkbenchResource(undefined);
@@ -2854,24 +2917,28 @@ function ProjectApp({
             })),
           ]}
         />
+        )} />
           </ApplicationPlatformProvider>
+          <ConversationRegion view={conversations.view} render={({ active }) => (
           <ConversationReadTracking
             sessionId={
               !settings && !activeWorkbench && !builtinWorkbenchPage
-                ? conversations.active?.id
+                ? active?.id
                 : undefined
             }
           />
+          )} />
           {sideConversationClose.dialog}
-          {navigation &&
+          <ConversationRegion view={conversations.view} render={({ active }) =>
+            navigation &&
             navigation.target.type !== "settings" &&
-            conversations.active?.id === navigation.target.sessionId &&
+            active?.id === navigation.target.sessionId &&
             !navigation.signal?.aborted && (
               <ConversationSourceSurface
                 request={navigation.key}
                 surface={navigation.route?.surface}
               />
-            )}
+            )} />
           <div
             ref={shellRef}
             className="workspace-mode-viewport"
@@ -2897,8 +2964,8 @@ function ProjectApp({
               props={modeProps(defaultLayout, renderNativeConversation)}
             />
           </div>
-        </PanelProvider>
-      </PluginUiProvider>
+        </ConversationRegion>
+      </ConversationRegion>
     </ConversationActivityProvider>
   );
 }

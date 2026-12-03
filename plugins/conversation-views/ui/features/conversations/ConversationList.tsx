@@ -19,7 +19,7 @@ import { SidebarReveal } from "@yomni/ui/animated-sidebar";
 import { useConversationActivity } from "./useConversationActivity";
 import { conversationStatusIds } from "./conversation-status";
 import { useBackgroundTasks } from "./BackgroundTasks";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { ConversationPatch, SessionId } from "@yomni/contracts";
 import { ChatSidebarSection } from "@yomni/ui/chat";
@@ -30,6 +30,7 @@ import {
   ConversationListToolbar,
   type BatchAction,
 } from "./ConversationListToolbar";
+import { useConversationViewSelection, type ConversationViewStore } from "../chat/conversation-view";
 import "./conversations.css";
 
 export interface ConversationListProps {
@@ -40,7 +41,7 @@ export interface ConversationListProps {
   readonly showProjectChats?: boolean | undefined;
   readonly onShowProjectChats?: (() => void) | undefined;
   readonly flat?: boolean | undefined;
-  readonly scrollActive?: boolean | undefined;
+  readonly scrollActive?: boolean | ((id: SessionId) => boolean) | undefined;
   readonly onAttention?: ((id: SessionId) => void) | undefined;
   readonly managementRequest?:
     | { action: "archive" | "hidden" | "select" | "active"; key: number }
@@ -56,6 +57,7 @@ export interface ConversationListProps {
   readonly scopeLabel?: string | undefined;
   readonly items: readonly ConversationSummary[];
   readonly activeId: SessionId | undefined;
+  readonly conversationView?: ConversationViewStore | undefined;
   readonly archived: boolean;
   readonly onArchiveView: (archived: boolean) => void;
   readonly onSelect: (id: SessionId) => void;
@@ -64,6 +66,51 @@ export interface ConversationListProps {
     id: SessionId,
     forgetDerivedData?: boolean,
   ) => Promise<void>;
+}
+
+function RevealConversationSelection({
+  activeId: previousId,
+  view,
+  orderedIds,
+  visibleIds,
+  listRef,
+  scopeKey,
+  resetKey,
+  scrollActive,
+  revealBeyondLimit,
+  initialLimit,
+  setLimit,
+}: {
+  activeId: SessionId | undefined;
+  view: ConversationViewStore | undefined;
+  orderedIds: readonly SessionId[];
+  visibleIds: readonly SessionId[];
+  listRef: RefObject<HTMLElement | null>;
+  scopeKey: string | undefined;
+  resetKey: number | undefined;
+  scrollActive: NonNullable<ConversationListProps["scrollActive"]>;
+  revealBeyondLimit: boolean;
+  initialLimit: number;
+  setLimit: (update: (previous: number) => number) => void;
+}) {
+  const activeId = useConversationViewSelection(view, (item) => item?.id, previousId);
+  const activePosition = activeId ? orderedIds.indexOf(activeId) : -1;
+  const shouldScroll = !!activeId && visibleIds.includes(activeId) &&
+    (typeof scrollActive === "function" ? scrollActive(activeId) : scrollActive);
+  useEffect(() => {
+    if (revealBeyondLimit && activePosition >= initialLimit)
+      setLimit((value) => Math.max(value, activePosition + 1));
+  }, [activePosition, activeId, scopeKey, resetKey, initialLimit, revealBeyondLimit, setLimit]);
+  useEffect(() => {
+    if (!shouldScroll) return;
+    const frame = window.requestAnimationFrame(() => {
+      listRef.current
+        ?.querySelector<HTMLElement>("[aria-current='page']")
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeId, listRef, scopeKey, shouldScroll]);
+  return null;
 }
 
 export function ConversationList({
@@ -88,6 +135,7 @@ export function ConversationList({
   scopeLabel,
   items,
   activeId,
+  conversationView,
   archived: archivedView,
   onArchiveView: onArchiveViewChange,
   onSelect,
@@ -241,14 +289,10 @@ export function ConversationList({
           },
         ]
       : calendarGroups;
-  const activePosition = groups
+  const orderedIds = groups
     .filter((group) => group.key !== "pinned")
     .flatMap((group) => group.items)
-    .findIndex((item) => item.id === activeId);
-  useEffect(() => {
-    if (!compact && activePosition >= initialLimit)
-      setLimit((value) => Math.max(value, activePosition + 1));
-  }, [activePosition, activeId, scopeKey, resetKey, initialLimit, compact]);
+    .map((item) => item.id);
   let remaining = limit;
   const displayedGroups = groups
     .map((group) => {
@@ -302,16 +346,6 @@ export function ConversationList({
         !item.deletedAt,
     ),
   );
-  const activeVisible = !!activeId && visibleIds.includes(activeId);
-  useEffect(() => {
-    if (!activeId || !scrollActive) return;
-    const frame = window.requestAnimationFrame(() => {
-      listRef.current
-        ?.querySelector<HTMLElement>("[aria-current='page']")
-        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [activeId, activeVisible, scopeKey, scrollActive]);
   function toggle(ids: readonly SessionId[]): void {
     if (locked.current) return;
     setSelected((previous) => {
@@ -399,6 +433,19 @@ export function ConversationList({
   }
   return (
     <>
+      <RevealConversationSelection
+        activeId={activeId}
+        view={conversationView}
+        orderedIds={orderedIds}
+        visibleIds={visibleIds}
+        listRef={listRef}
+        scopeKey={scopeKey}
+        resetKey={resetKey}
+        scrollActive={scrollActive}
+        revealBeyondLimit={!compact}
+        initialLimit={initialLimit}
+        setLimit={setLimit}
+      />
       <ChatSidebarSection
         className={compact ? "conversation-tree-list" : undefined}
       >
@@ -604,6 +651,7 @@ export function ConversationList({
                       )}
                       onDismissBackgroundFailure={background.dismiss}
                       active={activeId === item.id}
+                      conversationView={conversationView}
                       busy={busy}
                       unread={unread.has(item.id)}
                       selecting={selecting}
@@ -648,7 +696,10 @@ export function ConversationList({
                           const idAnchor = rangeButtons.findIndex(
                             (button) =>
                               button.dataset.sidebarSession ===
-                              (conversationSelectionAnchor ?? activeId),
+                              (conversationSelectionAnchor ??
+                                (conversationView
+                                  ? conversationView.getSnapshot().active?.id
+                                  : activeId)),
                           );
                           const anchor =
                             elementAnchor >= 0

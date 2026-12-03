@@ -117,7 +117,9 @@ export function PanelTabStrip({ activeId, children, listLabel, onOpenList, trail
   useLayoutEffect(() => {
     selectedId.current = activeId;
     const node = viewport.current;
-    if (node && (hasOverflow || node.scrollLeft)) revealSelectedTab(node, activeId);
+    // The resize observer handles transitions into and out of overflow.
+    // A selection change among fitting tabs doesn't need to read layout.
+    if (node && hasOverflow) revealSelectedTab(node, activeId);
   }, [activeId, hasOverflow]);
   return <div ref={root} className="yomni-panel-tab-strip" data-compressed={hasOverflow || undefined}>
     {hasOverflow && <Tooltip content={listLabel}><button type="button" className="yomni-panel-dock-action" aria-label={listLabel} aria-haspopup="dialog" onClick={event => onOpenList(event.currentTarget)}><ChevronDown size={15} /></button></Tooltip>}

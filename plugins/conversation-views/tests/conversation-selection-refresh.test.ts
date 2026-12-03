@@ -172,6 +172,33 @@ it("uses the conversation already loaded for routing when selecting it", async (
   expect(render().active?.id).toBe(projected.id);
 });
 
+it("reuses a settled open tab until the catalog invalidates its transcript", async () => {
+  const first = { ...row("first"), recordRevision: 1 };
+  const second = { ...row("second"), recordRevision: 1 };
+  state.list.mockResolvedValue([first, second]);
+  state.get.mockImplementation(async (id) => id === first.id ? first : second);
+  await render().refresh();
+  await render().select(first.id);
+  await render().select(second.id);
+  state.get.mockClear();
+
+  const hook = render();
+  const changes = vi.fn();
+  const stop = hook.view.subscribeScoped(changes);
+  await hook.select(first.id, undefined, false, undefined, true);
+  expect(hook.view.getSnapshot().active?.id).toBe(first.id);
+  expect(state.get).not.toHaveBeenCalled();
+  expect(changes).toHaveBeenCalledTimes(1);
+  stop();
+  await render().select(second.id, undefined, false, undefined, true);
+  for (const listener of state.changes) listener({ sessionId: first.id });
+  state.get.mockResolvedValueOnce({ ...first, recordRevision: 2 });
+
+  await render().select(first.id, undefined, false, undefined, true);
+  expect(state.get).toHaveBeenCalledOnce();
+  expect(render().active?.recordRevision).toBe(2);
+});
+
 it("keeps the displayed conversation until the new editor is prepared", async () => {
   const pending = deferred<boolean>();
   const prepare = (id: SessionId) => id === "target" ? pending.promise : undefined;

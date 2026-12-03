@@ -19,6 +19,8 @@ await mkdir(results, { recursive: true });
 const artifacts = await mkdtemp(join(results, "switch-"));
 const profile = join(artifacts, "profile");
 const configPath = join(artifacts, "config.yml");
+const matched = process.env.YOMNI_SWITCH_MATCH_T3 === "1";
+const timingOnly = process.env.YOMNI_SWITCH_TIMING_ONLY === "1";
 const projectPath = join(artifacts, "project");
 await mkdir(projectPath);
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
@@ -59,6 +61,7 @@ try {
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await resizeNativeWorkbench(app, page, 860, 720);
   }
+  if (matched) await resizeNativeWorkbench(app, page, 1100, 782);
   await call("projectOperations", "importDirectory", {
     path: projectPath,
     displayName: "Switch benchmark",
@@ -68,7 +71,7 @@ try {
   );
   assert.ok(project);
   const conversations = [];
-  const multipleTurns = process.env.YOMNI_SWITCH_MULTITURN === "1";
+  const multipleTurns = matched || process.env.YOMNI_SWITCH_MULTITURN === "1";
   for (const title of ["Switch Alpha", "Switch Beta"]) {
     const conversation = await write("create", project.id);
     const marker = crypto.randomUUID();
@@ -117,24 +120,48 @@ try {
   }
   for (let index = 0; index < 13; index++) {
     const [from, to] = index % 2 === 0 ? [alpha, beta] : [beta, alpha];
-    const via = index < 7 ? "sidebar" : "tab";
+    const via = matched || index < 7 ? "sidebar" : "tab";
     await page.evaluate(
-      ({ from, to, debug }) => {
+      ({ from, to, timingOnly, debug, index }) => {
         window.conversationSwitchSample = new Promise((resolve) => {
           document.addEventListener(
             "click",
             () => {
               const start = performance.now();
+              const rect = (id) =>
+                document
+                  .querySelector(
+                    `.conversation-scroller [data-message-id="${id}"]`,
+                  )
+                  ?.getBoundingClientRect();
+              performance.mark(`switch-start-${index}`);
+              if (timingOnly) {
+                const sample = () => {
+                  if (rect(to)?.height) {
+                    performance.mark(`switch-visible-${index}`);
+                    resolve({ ms: performance.now() - start });
+                  } else if (performance.now() - start < 8000)
+                    requestAnimationFrame(sample);
+                  else resolve({});
+                };
+                requestAnimationFrame(sample);
+                return;
+              }
               const frames = [];
-              const transcriptHeight = () =>
+              const transcriptRect = () =>
                 document
                   .querySelector(".conversation-scroller .messages")
-                  ?.getBoundingClientRect().height ?? 0;
-              const originalHeight = transcriptHeight();
+                  ?.getBoundingClientRect();
+              const originalHeight = transcriptRect()?.height ?? 0;
               let minHeight = originalHeight;
               let maxHeight = originalHeight;
               const layoutChanges = [];
               let missingEditorFrames = 0;
+              const composerRect = () =>
+                document.querySelector(".workbench-chat .composer-with-accessory")
+                  ?.getBoundingClientRect();
+              const initialComposer = composerRect();
+              let composerMovementPx = 0;
               let previousLayout = "";
               let first;
               let commit;
@@ -148,21 +175,28 @@ try {
                 attributes: true,
               });
               let last;
-              const rect = (id) =>
-                document
-                  .querySelector(
-                    `.conversation-scroller [data-message-id="${id}"]`,
-                  )
-                  ?.getBoundingClientRect();
               const sample = () => {
                 totalFrames++;
                 const elapsed = performance.now() - start;
-                const height = transcriptHeight();
+                const viewport = transcriptRect();
+                const height = viewport?.height ?? 0;
                 const dock = document.querySelector(
                   ".workbench-chat .composer-with-accessory",
                 );
-                const editor = dock?.querySelector(".composer");
-                if (!editor) missingEditorFrames++;
+                const editors = [...(dock?.querySelectorAll(".composer") ?? [])].filter(
+                  (editor) => editor.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+                    editor.getBoundingClientRect().height,
+                );
+                const editor = editors[0];
+                if (editors.length !== 1)
+                  missingEditorFrames++;
+                const composer = composerRect();
+                if (initialComposer && composer)
+                  composerMovementPx = Math.max(
+                    composerMovementPx,
+                    Math.abs(initialComposer.y - composer.y),
+                    Math.abs(initialComposer.height - composer.height),
+                  );
                 if (debug) {
                   const layout = JSON.stringify([
                     Math.round(height),
@@ -200,8 +234,10 @@ try {
                 maxHeight = Math.max(maxHeight, height);
                 const old = rect(from);
                 const next = rect(to);
-                if (!old?.height && !next?.height) frames.push(elapsed);
-                if (next?.height) {
+                const visible = (item) => viewport && item?.height &&
+                  item.bottom > viewport.top && item.top < viewport.bottom;
+                if (!visible(old) && !visible(next)) frames.push(elapsed);
+                if (visible(next)) {
                   first ??= elapsed;
                   last ??= next.y;
                   if (Math.abs(last - next.y) > 1) {
@@ -216,6 +252,7 @@ try {
                     commitMs: commit,
                     frames: totalFrames,
                     missingEditorFrames,
+                    composerMovementPx,
                     blankFrames: frames,
                     heightRangePx: Number((maxHeight - minHeight).toFixed(2)),
                     layoutChanges,
@@ -234,7 +271,9 @@ try {
       {
         from: from.marker,
         to: to.marker,
+        timingOnly,
         debug: process.env.YOMNI_SWITCH_TRACE_LAYOUT === "1",
+        index,
       },
     );
     if (via === "sidebar") await sidebar(to.id).click();
@@ -256,7 +295,17 @@ try {
     );
     await cpu.detach();
   }
-  if (process.env.YOMNI_SWITCH_OBSERVE_ONLY !== "1") {
+  const warm = samples.filter(({ firstVisit }) => !firstVisit)
+    .map(({ ms }) => ms)
+    .sort((a, b) => a - b);
+  const middle = Math.floor(warm.length / 2);
+  const median = warm.length % 2
+    ? warm[middle]
+    : (warm[middle - 1] + warm[middle]) / 2;
+  console.log({ artifacts, median });
+  if (timingOnly && matched && process.env.YOMNI_SWITCH_OBSERVE_ONLY !== "1")
+    assert.ok(median <= 31, `Expected a warm median at most 31 ms, got ${median} ms`);
+  if (!timingOnly && process.env.YOMNI_SWITCH_OBSERVE_ONLY !== "1") {
     assert.ok(
       await draftOwner.evaluate((owner) => owner && !owner.signal.aborted),
       "Switching sessions in one account must retain the draft owner",
@@ -272,6 +321,10 @@ try {
     assert.ok(
       samples.every(({ heightRangePx }) => heightRangePx <= 0.5),
       "Switching between comparable transcripts must preserve the message viewport",
+    );
+    assert.ok(
+      samples.every(({ composerMovementPx }) => composerMovementPx <= 0.5),
+      "Switching between comparable transcripts must preserve the composer position and height",
     );
     assert.ok(
       samples.every(

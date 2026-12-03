@@ -683,11 +683,11 @@ app.whenReady().then(async () => {
       request: marketFetch,
     },
   );
-  await market.initialize();
-  await plugins.initialize(
-    () => market.applyPending(),
-    PLATFORM_MAIN_WINDOW_SLOT,
-  );
+  const marketReady = market.initialize();
+  await plugins.initialize(async () => {
+    await marketReady;
+    await market.applyPending();
+  }, PLATFORM_MAIN_WINDOW_SLOT);
   startupMark("window-plugins-initialized");
   applicationWindows = new PluginWindowHost({
     delivery: windowDelivery,

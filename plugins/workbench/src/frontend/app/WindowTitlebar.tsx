@@ -30,8 +30,16 @@ export function WindowTitlebar(): React.JSX.Element {
     return () => window.removeEventListener("keydown", key);
   }, [navigation.sidebar]);
   useEffect(() => {
-    const update = (event: Event) =>
-      setNavigation((event as CustomEvent<typeof navigation>).detail);
+    const update = (event: Event) => {
+      const next = (event as CustomEvent<typeof navigation>).detail;
+      setNavigation((previous) =>
+        previous.back === next.back &&
+        previous.forward === next.forward &&
+        previous.sidebar === next.sidebar
+          ? previous
+          : next,
+      );
+    };
     window.addEventListener("yomni.navigation-state", update);
     return () => window.removeEventListener("yomni.navigation-state", update);
   }, []);

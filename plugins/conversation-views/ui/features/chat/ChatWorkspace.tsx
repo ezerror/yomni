@@ -1481,10 +1481,18 @@ export function ChatWorkspace({
     const element = messagesRef.current;
     const content = element?.querySelector(".standard-conversation");
     if (!element || !content) return;
-    scrollToPending();
+    // Wait for the other workbench regions in this commit to finish their DOM
+    // writes. The scroll still settles before Chromium presents the frame.
+    let current = true;
+    queueMicrotask(() => {
+      if (current) scrollToPending();
+    });
     const observer = new ResizeObserver(scrollToPending);
     observer.observe(content);
-    return () => observer.disconnect();
+    return () => {
+      current = false;
+      observer.disconnect();
+    };
   }, [conversation?.id, scrollToPending, running]);
   useEffect(() => {
     const viewport = messagesRef.current;
@@ -2937,7 +2945,7 @@ export function ChatWorkspace({
           </header>
         )}
         <MessageScroller
-          key={conversation?.id ?? "draft"}
+          transcriptId={conversation?.id}
           className="conversation-scroller"
           navigation={!stageActive && !immersive ? "rail" : undefined}
           navigationActions={changeActions}

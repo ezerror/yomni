@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { reconcileMessages } from "./stable-messages";
 import { prepareConversationMessages } from "./deferred-chat-content";
 import { saveConversationModel } from "./conversation-model";
+import { createConversationView } from "./conversation-view";
 import {
   useCallback,
   useEffect,
@@ -87,7 +88,15 @@ export function useConversations(
     : `yomni:last-conversation:${JSON.stringify([account, projectId])}`;
   const draftScope = modeKey ? `mode:${modeKey}` : projectId;
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
-  const [active, setActive] = useState<Conversation | null>(null);
+  const [view] = useState(createConversationView);
+  const [, updateWorkspace] = useState(0);
+  const { active, generation: selectionGeneration } = view.getSnapshot();
+  const publishView = (conversation: Conversation | null, bump = false, scoped = false) => {
+    if (view.publish(conversation, bump, scoped) && !scoped)
+      updateWorkspace((revision) => revision + 1);
+  };
+  const setActive = (conversation: Conversation | null) =>
+    publishView(conversation);
   const [restoring, setRestoring] = useState(() => {
     try {
       return !!localStorage.getItem(selectionKey);
@@ -97,7 +106,6 @@ export function useConversations(
   });
   const restoration = useRef<Promise<void> | undefined>(undefined);
   const [draftGeneration, setDraftGeneration] = useState(0);
-  const [selectionGeneration, setSelectionGeneration] = useState(0);
   const [error, setError] = useState("");
   const [selectionError, setSelectionError] = useState("");
   const failedSelectionId = useRef<SessionId | undefined>(undefined);
@@ -215,17 +223,29 @@ export function useConversations(
     };
   }, [projectId, selectionKey, modeKey]);
   useEffect(() => {
-    if (
-      !active ||
-      activeRef.current?.id !== active.id ||
-      active.projectId !== domainProjectId(projectId) ||
-      !active.messages.length
-    )
-      return;
-    try {
-      localStorage.setItem(selectionKey, active.id);
-    } catch {}
-  }, [projectId, selectionKey, modeKey, active?.id, active?.messages.length]);
+    let savedId: string | undefined;
+    let live = true;
+    const persist = () => {
+      const { active } = view.getSnapshot();
+      if (
+        !live ||
+        !active?.messages.length ||
+        savedId === active.id ||
+        scopeRef.current !== selectionKey ||
+        active.projectId !== domainProjectId(projectId)
+      ) return;
+      try {
+        localStorage.setItem(selectionKey, active.id);
+        savedId = active.id;
+      } catch {}
+    };
+    persist();
+    const stop = view.subscribe(() => queueMicrotask(persist));
+    return () => {
+      live = false;
+      stop();
+    };
+  }, [projectId, selectionKey, view]);
   const refreshOnce = useCallback(async (readActive: boolean) => {
     const request = ++refreshVersion.current;
     const id = readActive ? activeRef.current?.id : undefined;
@@ -382,15 +402,16 @@ export function useConversations(
     signal?: AbortSignal,
     adoptDraft = false,
     loaded?: Conversation,
+    keepWorkspace = false,
   ): Promise<boolean> {
     if (signal?.aborted) return false;
     const retrying = failedSelectionId.current === id;
-    setSelectionError("");
+    if (selectionError) setSelectionError("");
     failedSelectionId.current = undefined;
     if (!retrying && activeRef.current?.id === id) {
       selectionVersion.current += 1;
-      setRestoring(false);
-      setSelectionGeneration((value) => value + 1);
+      if (restoring) setRestoring(false);
+      publishView(activeRef.current, true, keepWorkspace);
       return true;
     }
     const version = ++selectionVersion.current;
@@ -398,11 +419,31 @@ export function useConversations(
     const cached = cache.current.get(id);
     const preparation = prepareSelection?.(id, signal);
     const showCached = !!cached && !preparation;
-    setRestoring(!cached && !activeRef.current);
+    const showRestore = !cached && !activeRef.current;
+    const scoped = keepWorkspace && showCached && !restoring;
+    if (!scoped) setRestoring(showRestore);
     if (showCached) {
       activeRef.current = cached;
-      setActive(cached);
-      setSelectionGeneration((value) => value + 1);
+      publishView(cached, true, scoped);
+      // Catalog changes invalidate the retained transcript, including writes
+      // from background runs. A matching settled tab can reuse its snapshot.
+      const summary = scoped && items.find((item) => item.id === id);
+      const run = cached.run;
+      if (
+        summary &&
+        !retrying &&
+        !signal &&
+        !loaded &&
+        cached.recordRevision !== undefined &&
+        (!run || ["completed", "failed", "cancelled"].includes(run.status)) &&
+        run?.runId === summary.run?.runId &&
+        run?.updatedAt === summary.run?.updatedAt &&
+        cached.projectId === summary.projectId &&
+        cached.updatedAt === summary.updatedAt &&
+        !summary.deletedAt &&
+        !summary.archived &&
+        !summary.hidden
+      ) return true;
     }
     const completeSelection = async () => {
       try {
@@ -448,14 +489,15 @@ export function useConversations(
         remember(conversation);
         if (adoptDraft && !activeRef.current) adoptedDraft.current = id;
         activeRef.current = conversation;
-        setActive((current) =>
-          current?.updatedAt === conversation.updatedAt &&
-          current.id === conversation.id
-            ? current
-            : conversation,
-        );
-        setError("");
-        if (!showCached) setSelectionGeneration((value) => value + 1);
+        const current = view.getSnapshot().active;
+        if (
+          !showCached ||
+          current?.updatedAt !== conversation.updatedAt ||
+          current.recordRevision !== conversation.recordRevision ||
+          current.runRevision !== conversation.runRevision ||
+          current.id !== conversation.id
+        ) publishView(conversation, !showCached);
+        if (!scoped || error) setError("");
         return true;
       } catch (cause) {
         if (
@@ -470,6 +512,7 @@ export function useConversations(
         return false;
       } finally {
         if (
+          !scoped &&
           version === selectionVersion.current &&
           scopeRef.current === selectionKey
         )
@@ -788,6 +831,7 @@ export function useConversations(
     update,
     remove,
     active,
+    view,
     restoring: restoring || activeScope.current !== selectionKey,
     adoptedDraftSessionId:
       active?.id === adoptedDraft.current ? active?.id : undefined,

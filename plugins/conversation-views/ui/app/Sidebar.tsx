@@ -16,6 +16,7 @@ import { conversationStatusIds } from "../features/conversations/conversation-st
 import { useBackgroundTasks } from "../features/conversations/BackgroundTasks";
 import { useConversationActivity } from "../features/conversations/useConversationActivity";
 import { useConversationUnread } from "../features/conversations/conversation-read-state";
+import type { ConversationViewStore } from "../features/chat/conversation-view";
 const NotificationEntry = (props: Record<string, unknown>) => (
   <ApplicationContribution
     slot="yomni.app-conversations.notification-entry"
@@ -34,11 +35,10 @@ export interface SidebarProjectPresentation {
   readonly before: React.ReactNode;
   readonly after: React.ReactNode;
 }
-interface Props extends ConversationListProps {
+interface Props extends Omit<ConversationListProps, "activeId"> {
   readonly modeControl?: React.ReactNode;
   readonly workspaceContent?: React.ReactNode;
-  readonly projectId: string;
-  readonly sessionId: string;
+  readonly conversationView: ConversationViewStore;
   readonly notificationClientId: string;
   readonly showNotifications?: boolean;
   readonly navigation?: React.ReactNode;
@@ -61,8 +61,7 @@ interface Props extends ConversationListProps {
 export function Sidebar({
   modeControl,
   workspaceContent,
-  projectId,
-  sessionId,
+  conversationView,
   notificationClientId,
   showNotifications = true,
   navigation,
@@ -73,7 +72,6 @@ export function Sidebar({
   projects,
   projectLabels,
   items,
-  activeId,
   settingsOpen,
   onNew,
   newProjectLabel,
@@ -103,7 +101,8 @@ export function Sidebar({
   const shared = {
     allItems: items,
     projectLabels,
-    activeId: settingsOpen ? undefined : activeId,
+    activeId: undefined,
+    conversationView: settingsOpen ? undefined : conversationView,
     onSelect,
     onAttention,
     onUpdate,
@@ -186,9 +185,8 @@ export function Sidebar({
                         {...shared}
                         flat
                         scopeLabel={t("navigation.recentWork")}
-                        scrollActive={
-                          items.find((item) => item.id === activeId)
-                            ?.projectId === "independent"
+                        scrollActive={(id) =>
+                          items.find((item) => item.id === id)?.projectId === "independent"
                         }
                         onNew={onNewIndependent}
                         layout={layout}

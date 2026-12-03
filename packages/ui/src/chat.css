@@ -285,6 +285,14 @@
 .yomni-prompt-input:focus-within{border-color:color-mix(in srgb,var(--yomni-ink) 25%,var(--yomni-line))}
 .yomni-prompt-input textarea{display:block;width:100%;min-height:48px;max-height:160px;overflow-y:auto;resize:none;padding:0;border:0;outline:0;background:transparent;color:var(--yomni-ink);font:inherit;font-size:var(--yomni-ui-size,14px);line-height:1.55}
 .yomni-prompt-input textarea::placeholder{color:var(--yomni-muted)}
+@supports (field-sizing: content) {
+  .yomni-prompt-textarea {
+    field-sizing: content;
+    min-height: 48px;
+    max-height: 160px;
+  }
+  .yomni-prompt-textarea:placeholder-shown { height: 48px; }
+}
 .yomni-prompt-input-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:6px}
 .yomni-prompt-input-attachments,.yomni-prompt-input-options{display:flex;align-items:center;gap:5px;min-width:0}
 .yomni-prompt-input-attachments{margin-left:auto}

@@ -95,7 +95,9 @@ export function useConversationSelection() {
           previous: ReadonlySet<import("@yomni/contracts").SessionId>,
         ) => ReadonlySet<import("@yomni/contracts").SessionId>),
   ) => {
-    selection = typeof value === "function" ? value(selection) : value;
+    const next = typeof value === "function" ? value(selection) : value;
+    if (next === selection || (next.size === 0 && selection.size === 0)) return;
+    selection = next;
     selectionListeners.forEach((listener) => listener());
   };
   return [selected, setSelected] as const;

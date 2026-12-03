@@ -236,40 +236,57 @@ export class ConversationRecordStore {
       });
       await rm(this.path(sessionId), { force: true });
     }
-    for (const file of files.filter((name) => name.endsWith(".jsonl"))) {
-      const sessionId = id.parse(file.slice(0, -6));
-      if (this.entries.has(sessionId)) continue;
-      const path = this.path(sessionId);
-      let entry: Entry | undefined;
-      const pending: Buffer[] = [];
-      let sealedBytes = 0;
-      for await (const chunk of createReadStream(path)) {
-        let start = 0;
-        for (let end = chunk.indexOf(0x0a); end !== -1; end = chunk.indexOf(0x0a, start)) {
-          const part = chunk.subarray(start, end);
-          const line = pending.length ? Buffer.concat([...pending, part]) : part;
-          if (line.length)
-            entry = this.apply(sessionId, entry, logged.parse(JSON.parse(line.toString("utf8"))));
-          pending.length = 0;
-          sealedBytes += line.length + 1;
-          start = end + 1;
-        }
-        if (start < chunk.length) pending.push(chunk.subarray(start));
+    const sessions = files
+      .filter((name) => name.endsWith(".jsonl"))
+      .map((name) => id.parse(name.slice(0, -6)))
+      .filter((sessionId) => !this.entries.has(sessionId));
+    const parallelReads = 8;
+    for (let offset = 0; offset < sessions.length; offset += parallelReads) {
+      const batch = sessions.slice(offset, offset + parallelReads);
+      // Drain independent readers before reporting corruption. In particular,
+      // tail repair must never continue after initialization has failed.
+      const results = await Promise.allSettled(
+        batch.map((sessionId) => this.replayRecord(sessionId)),
+      );
+      for (const result of results) {
+        if (result.status === "rejected") throw result.reason;
+        if (result.value)
+          this.entries.set(result.value.snapshot.id, result.value);
       }
-      // A newline seals a commit. Repair only the final unsealed append.
-      if (!sealedBytes) {
-        await rm(path, { force: true });
-        continue;
-      }
-      if (pending.length) await truncate(path, sealedBytes);
-      if (!entry)
-        throw new ConversationRecordError(
-          "CORRUPT",
-          "Conversation history has no creation record",
-        );
-      this.entries.set(sessionId, entry);
     }
     this.initialized = true;
+  }
+
+  private async replayRecord(sessionId: string): Promise<Entry | undefined> {
+    const path = this.path(sessionId);
+    let entry: Entry | undefined;
+    const pending: Buffer[] = [];
+    let sealedBytes = 0;
+    for await (const chunk of createReadStream(path)) {
+      let start = 0;
+      for (let end = chunk.indexOf(0x0a); end !== -1; end = chunk.indexOf(0x0a, start)) {
+        const part = chunk.subarray(start, end);
+        const line = pending.length ? Buffer.concat([...pending, part]) : part;
+        if (line.length)
+          entry = this.apply(sessionId, entry, logged.parse(JSON.parse(line.toString("utf8"))));
+        pending.length = 0;
+        sealedBytes += line.length + 1;
+        start = end + 1;
+      }
+      if (start < chunk.length) pending.push(chunk.subarray(start));
+    }
+    // A newline seals a commit. Repair only the final unsealed append.
+    if (!sealedBytes) {
+      await rm(path, { force: true });
+      return;
+    }
+    if (pending.length) await truncate(path, sealedBytes);
+    if (!entry)
+      throw new ConversationRecordError(
+        "CORRUPT",
+        "Conversation history has no creation record",
+      );
+    return entry;
   }
 
   subscribe(listener: (event: ConversationRecordChange) => void): () => void {

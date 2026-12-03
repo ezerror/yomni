@@ -62,6 +62,12 @@ export interface WorkspaceModes {
   select(id: string): void;
 }
 
+export interface StatusBarConversationScope {
+  readonly sessionId?: string | undefined;
+  readonly profileId?: string | undefined;
+  readonly remoteWorkspace?: boolean | undefined;
+}
+
 export interface ApplicationLayoutRegions<Node = unknown> {
   readonly sidebar: Node;
   readonly main: Node;
@@ -70,11 +76,12 @@ export interface ApplicationLayoutRegions<Node = unknown> {
   readonly right?: Node;
   readonly bottom?: Node;
   readonly overlay?: Node;
-  readonly statusBar?: {
+  readonly statusBar?: StatusBarConversationScope & {
     readonly projectId?: string | undefined;
-    readonly sessionId?: string | undefined;
-    readonly profileId?: string | undefined;
-    readonly remoteWorkspace?: boolean | undefined;
+    readonly conversationScope?: {
+      readonly subscribe: (listener: () => void) => () => void;
+      readonly getSnapshot: () => StatusBarConversationScope;
+    } | undefined;
     readonly onOpenSettings: (section: string) => void;
     readonly onOpenConversation?: (
       sessionId: string,

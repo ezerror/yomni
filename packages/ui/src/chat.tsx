@@ -550,6 +550,9 @@ export function PromptInputSurface({
 }: HTMLAttributes<HTMLDivElement>) {
   return <div {...props} className={cx("yomni-prompt-input", className)} />;
 }
+const nativeTextareaSizing =
+  typeof CSS !== "undefined" && CSS.supports("field-sizing", "content");
+
 export const PromptInputTextarea = forwardRef<
   HTMLTextAreaElement,
   TextareaHTMLAttributes<HTMLTextAreaElement>
@@ -557,6 +560,7 @@ export const PromptInputTextarea = forwardRef<
   const textarea = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => textarea.current!, []);
   const resize = () => {
+    if (nativeTextareaSizing) return;
     const node = textarea.current;
     if (!node) return;
     node.style.height = "0px";
@@ -566,6 +570,7 @@ export const PromptInputTextarea = forwardRef<
   return (
     <textarea
       {...props}
+      className={cx("yomni-prompt-textarea", props.className)}
       value={value}
       ref={textarea}
       onInput={(event) => {

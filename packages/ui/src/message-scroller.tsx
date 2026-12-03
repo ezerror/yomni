@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type Ref } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type Ref } from "react";
 import { cx, useUi } from "./provider.js";
 import { ArrowDown } from "./icons.js";
 import { Tooltip } from "./tooltip.js";
@@ -14,6 +14,8 @@ export interface MessageScrollerProps extends HTMLAttributes<HTMLDivElement> {
   onFollowChange?: (following: boolean) => void;
   label?: string;
   busy?: boolean;
+  /** Reset navigation and scroll gestures when this viewport shows another transcript. */
+  transcriptId?: string | undefined;
   viewportRef?: Ref<HTMLDivElement>;
   /** Reserve symmetric scrollbar gutters and publish the usable width on the nearest matching container. */
   viewportWidthScope?: string | undefined;
@@ -81,7 +83,7 @@ export const MESSAGE_SCROLLER_RAIL_LIMIT = 64;
 const LATEST_LAYOUT_WINDOW_MS = 600;
 
 /** Transcript viewport with live-edge following and message preview navigation. */
-export function MessageScroller({ children, navigation, navigationActions, followOutput = true, followThreshold = 56, onFollowChange, label, busy, viewportRef, viewportWidthScope, viewportClassName, contentClassName, viewportProps, className, ...props }: MessageScrollerProps) {
+export function MessageScroller({ children, navigation, navigationActions, followOutput = true, followThreshold = 56, onFollowChange, label, busy, transcriptId, viewportRef, viewportWidthScope, viewportClassName, contentClassName, viewportProps, className, ...props }: MessageScrollerProps) {
   const { locale } = useUi();
   const zh = locale !== "en";
   const viewport = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null), rail = useRef<HTMLDivElement>(null);
@@ -116,6 +118,18 @@ export function MessageScroller({ children, navigation, navigationActions, follo
     following.current = next; onFollowChange?.(next);
   }, [onFollowChange]);
   const navigationCache = useRef<{ entries: Entry[]; rows: NavigationRow[]; rebuild: boolean; dirty: Set<HTMLElement> }>({ entries: [], rows: [], rebuild: true, dirty: new Set() });
+  useLayoutEffect(() => {
+    window.clearTimeout(timer.current);
+    latestInput.current?.abort();
+    latestInput.current = null;
+    scrolling.current = null;
+    readingAnchor.current = null;
+    railFollowing.current = true;
+    following.current = true;
+    viewport.current?.style.removeProperty("overflow-anchor");
+    navigationCache.current = { entries: [], rows: [], rebuild: true, dirty: new Set() };
+    setPreview(null);
+  }, [transcriptId]);
   const measure = useCallback(() => {
     const view = viewport.current, body = content.current;
     if (!view || !body) return;
@@ -242,7 +256,7 @@ export function MessageScroller({ children, navigation, navigationActions, follo
   const scheduleMeasure = () => { if (!scrollFrame.current) scrollFrame.current = requestAnimationFrame(() => { scrollFrame.current = 0; measure(); }); };
   useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
   const jump = (entry: Entry) => {
-    const view = viewport.current; if (!view) return;
+    const view = viewport.current; if (!view?.contains(entry.target)) return;
     cancelLatest();
     changeFollow(false); scrolling.current = "message"; setActive(entry.id); setPreview(entry.id);
     const rect = entry.target.getBoundingClientRect();
@@ -280,7 +294,7 @@ export function MessageScroller({ children, navigation, navigationActions, follo
   const railEntries = entries;
   const hoveredIndex = railEntries.findIndex(entry => entry.id === preview);
   const showPreview = (entry: Entry, button: HTMLButtonElement) => {
-    const view = viewport.current; if (!view) return;
+    const view = viewport.current; if (!view?.contains(entry.target)) return;
     const bounds = button.getBoundingClientRect(), viewportBounds = view.getBoundingClientRect();
     setPreviewOffset(bounds.top + bounds.height / 2 - viewportBounds.top - viewportBounds.height / 2);
     setPreview(entry.id);

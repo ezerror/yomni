@@ -197,8 +197,10 @@ export function PopoverMorph({
     };
   }, [anchor, onOpenChange, open, interactionBoundary, ownsInteraction]);
   if (typeof document === "undefined") return null;
+  // A closed popup only needs its portal host so any exit animation can finish.
+  // Reading its trigger's geometry here would force layout on unrelated updates.
   const bounds =
-    anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null;
+    open && anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : null;
   const pointer = anchor && !(anchor instanceof HTMLElement) ? anchor : null;
   const startsAtAnchor =
     align !== "end" &&
@@ -229,15 +231,15 @@ export function PopoverMorph({
   const collapsedClip =
     placement === "right-end"
       ? opensLeft
-        ? "inset(92% 0 0 92% round 12px)"
-        : "inset(92% 92% 0 0 round 12px)"
+        ? "inset(92% 0% 0% 92% round 12px)"
+        : "inset(92% 92% 0% 0% round 12px)"
       : placement
         ? placement === "above-end"
-          ? "inset(92% 0 0 92% round 12px)"
-          : "inset(92% 92% 0 0 round 12px)"
+          ? "inset(92% 0% 0% 92% round 12px)"
+          : "inset(92% 92% 0% 0% round 12px)"
         : startsAtAnchor
-          ? "inset(0 92% 92% 0 round 12px)"
-          : "inset(0 0 92% 92% round 12px)";
+          ? "inset(0% 92% 92% 0% round 12px)"
+          : "inset(0% 0% 92% 92% round 12px)";
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -273,7 +275,7 @@ export function PopoverMorph({
           animate={{
             opacity: 1,
             scale: 1,
-            clipPath: "inset(0 0 0 0 round 12px)",
+            clipPath: "inset(0% 0% 0% 0% round 12px)",
             transitionEnd: { clipPath: "none" },
           }}
           exit={

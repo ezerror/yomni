@@ -28,6 +28,7 @@ import { useTranslation } from "react-i18next";
 import { InlineConversationTitle } from "./InlineConversationTitle";
 import { BackgroundTasks } from "./BackgroundTasks";
 import type { TaskSnapshot } from "@yomni/contracts";
+import { useConversationViewSelection, type ConversationViewStore } from "../chat/conversation-view";
 
 export type ConversationAction =
   | "pin"
@@ -49,6 +50,7 @@ interface Props {
   readonly activity?: "running" | "waiting" | "failed" | "approval" | undefined;
   readonly item: ConversationSummary;
   readonly active: boolean;
+  readonly conversationView?: ConversationViewStore | undefined;
   readonly busy: boolean;
   readonly selecting: boolean;
   readonly selected: boolean;
@@ -91,7 +93,8 @@ export function ConversationRow({
   background = [],
   backgroundFailures,
   onDismissBackgroundFailure,
-  active,
+  active: initiallyActive,
+  conversationView,
   busy,
   selecting,
   selected,
@@ -101,6 +104,11 @@ export function ConversationRow({
   onSelect,
   onAction,
 }: Props): React.JSX.Element {
+  const active = useConversationViewSelection(
+    conversationView,
+    (conversation) => conversation?.id === item.id,
+    initiallyActive,
+  );
   const { t, i18n } = useTranslation("core");
   const [menuOpen, setMenuOpen] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState<"copied" | "failed">();

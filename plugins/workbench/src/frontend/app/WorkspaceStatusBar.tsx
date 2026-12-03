@@ -1,5 +1,5 @@
 import type { ApplicationLayoutRegions } from "@yomni/contracts/application-ui";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { localizeMetadata, type MetadataLocales } from "@yomni/contracts";
 import { StatusBar } from "@yomni/ui";
 import {
@@ -17,29 +17,61 @@ import { useTranslation } from "react-i18next";
 
 type Scope = NonNullable<ApplicationLayoutRegions["statusBar"]>;
 
+const noSubscription = () => () => {};
+type Session = { id: Scope["sessionId"] };
+
+function useStatusContributions(
+  projectId: Scope["projectId"],
+  session: Session | undefined,
+) {
+  const { i18n } = useTranslation();
+  const context = {
+    projectId,
+    sessionId: session?.id || undefined,
+    locale: i18n.language,
+  };
+  const start = useApplicationContributions({
+    slot: "yomni.app-shell.status-bar.start",
+    context,
+    active: !!session,
+    preload: true,
+  });
+  const end = useApplicationContributions({
+    slot: "yomni.app-shell.status-bar.end",
+    context,
+    active: !!session,
+    preload: true,
+  });
+  return { start, end };
+}
+
 export function WorkspaceStatusBar(props: Scope) {
+  const scope = useSyncExternalStore(
+    props.conversationScope?.subscribe ?? noSubscription,
+    props.conversationScope?.getSnapshot ?? (() => props),
+  );
   const { t } = useTranslation();
-  const recent = useRef<
-    { projectId: Scope["projectId"]; sessions: string[] } | undefined
-  >(undefined);
-  const { projectId, sessionId } = props;
-  useLayoutEffect(() => {
-    const previous =
-      recent.current?.projectId === projectId
-        ? (recent.current?.sessions ?? [])
-        : [];
-    recent.current = {
-      projectId,
-      sessions: sessionId
-        ? [sessionId, ...previous.filter((id) => id !== sessionId)].slice(0, 2)
-        : previous,
-    };
-  }, [projectId, sessionId]);
+  const recent = useRef<{
+    projectId: Scope["projectId"];
+    sessions: readonly (Session | undefined)[];
+    active: number;
+  } | undefined>(undefined);
+  const { projectId } = props;
+  const { sessionId } = scope;
+  // Keep the current and previous slot mounts warm, with one visible bar.
   const previous =
-    recent.current?.projectId === projectId
-      ? (recent.current?.sessions ?? [])
-      : [];
-  const sessions = [...new Set([sessionId, ...previous])].slice(0, 2);
+    recent.current?.projectId === projectId ? recent.current : undefined;
+  const sessions = [...(previous?.sessions ?? [])];
+  const current = sessions.findIndex(
+    (session) => session && session.id === sessionId,
+  );
+  const active = current >= 0 ? current : previous?.active === 0 ? 1 : 0;
+  sessions[active] = { id: sessionId };
+  const first = useStatusContributions(projectId, sessions[0]);
+  const second = useStatusContributions(projectId, sessions[1]);
+  useLayoutEffect(() => {
+    recent.current = { projectId, sessions, active };
+  }, [projectId, sessionId]);
   return (
     <ActionBarLayoutProvider
       labels={{
@@ -48,27 +80,24 @@ export function WorkspaceStatusBar(props: Scope) {
         done: t("actionBar.done"),
       }}
     >
-      {sessions.map((id) => (
-        <WorkspaceStatusBarItems
-          key={JSON.stringify([projectId, id])}
-          {...props}
-          sessionId={id}
-          active={id === sessionId}
-        />
-      ))}
+      <WorkspaceStatusBarItems
+        {...props}
+        {...scope}
+        slots={active === 0 ? first : second}
+      />
     </ActionBarLayoutProvider>
   );
 }
 
 function WorkspaceStatusBarItems({
-  active,
   projectId,
   sessionId,
   profileId,
   remoteWorkspace,
   onOpenSettings,
   onOpenConversation,
-}: Scope & { active: boolean }) {
+  slots: { start, end },
+}: Scope & { slots: ReturnType<typeof useStatusContributions> }) {
   const { i18n, t } = useTranslation();
   const layout = useActionBarLayoutMenu();
   const labels = {
@@ -77,22 +106,6 @@ function WorkspaceStatusBarItems({
     edit: t("statusBar.edit"),
   };
   const panels = usePanels();
-  const context = {
-    ...(projectId ? { projectId } : {}),
-    ...(sessionId ? { sessionId } : {}),
-    locale: i18n.language,
-  };
-  const start = useApplicationContributions({
-    slot: "yomni.app-shell.status-bar.start",
-    context,
-    preload: true,
-  });
-  const end = useApplicationContributions({
-    slot: "yomni.app-shell.status-bar.end",
-    context,
-    preload: true,
-  });
-  if (!active) return null;
   const ownerProps = {
     locale: i18n.language,
     projectId,

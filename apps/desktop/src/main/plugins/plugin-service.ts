@@ -1491,8 +1491,13 @@ export class PluginService {
       },
     );
     this.processCommands.register();
-    await profileStartup("plugins.config", () => this.config.initialize());
-    await profileStartup("plugins.grants", () => this.grants.initialize());
+    // Composition needs both stores, but each reads its own profile files.
+    const stores = await Promise.allSettled([
+      profileStartup("plugins.config", () => this.config.initialize()),
+      profileStartup("plugins.grants", () => this.grants.initialize()),
+    ]);
+    for (const store of stores)
+      if (store.status === "rejected") throw store.reason;
     this.prefs = await readJson(this.file, { installed: [] });
     for (const id of this.prefs.pendingCompositionDisable ?? []) {
       try {

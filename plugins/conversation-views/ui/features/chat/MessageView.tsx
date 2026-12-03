@@ -40,6 +40,33 @@ import { MessageLinkContext } from "./message-link-context";
 import { conversationApi } from "../../app/conversation-api";
 
 const previewMarkdown = unified().use(remarkParse);
+const messageTimeFormats = new Map<string, {
+  full: Intl.DateTimeFormat;
+  short: Intl.DateTimeFormat;
+}>();
+
+function formatMessageTime(date: Date, locale: string) {
+  let formats = messageTimeFormats.get(locale);
+  if (!formats) {
+    formats = {
+      full: new Intl.DateTimeFormat(locale, {
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+        second: "numeric",
+      }),
+      short: new Intl.DateTimeFormat(locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }),
+    };
+    messageTimeFormats.set(locale, formats);
+  }
+  return { title: formats.full.format(date), text: formats.short.format(date) };
+}
 
 function previewText(node: Nodes): string {
   if (node.type === "html" || node.type === "definition") return "";
@@ -123,8 +150,6 @@ export const MessageView = memo(function MessageView({
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
   const displayContent = displayMessageContent(message);
-  const messageDate = new Date(message.createdAt);
-  const validMessageDate = Number.isFinite(messageDate.getTime());
   const thinkingActive = live && !message.content;
   const [copied, setCopied] = useState<"content" | "link">();
   const link = useContext(MessageLinkContext)?.(message.id);
@@ -171,6 +196,13 @@ export const MessageView = memo(function MessageView({
   if (message.delegationReport) return <SubagentReport message={message} />;
   if (message.role === "tool")
     return <UnpairedToolMessage message={message} sessionId={sessionId} />;
+  const showActions = !editing && !live && !intermediate &&
+    (!!message.content || !!message.attachments?.length) &&
+    !message.toolCalls?.length;
+  const messageDate = showActions ? new Date(message.createdAt) : undefined;
+  const timestamp = messageDate && Number.isFinite(messageDate.getTime())
+    ? formatMessageTime(messageDate, i18n.language)
+    : undefined;
   return (
     <ChatMessageSurface
       role={message.role === "user" ? "user" : "assistant"}
@@ -327,23 +359,15 @@ export const MessageView = memo(function MessageView({
       {Children.count(after) > 0 && (
         <div className="message-after">{after}</div>
       )}
-      {!editing &&
-        !live &&
-        !intermediate &&
-        (message.content || !!message.attachments?.length) &&
-        !message.toolCalls?.length && (
+      {showActions && (
           <div className="message-actions">
-            {validMessageDate && (
+            {timestamp && (
               <time
                 className="message-time"
                 dateTime={message.createdAt}
-                title={messageDate.toLocaleString(i18n.language)}
+                title={timestamp.title}
               >
-                {messageDate.toLocaleTimeString(i18n.language, {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hour12: false,
-                })}
+                {timestamp.text}
               </time>
             )}
             <Tooltip

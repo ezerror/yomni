@@ -199,7 +199,21 @@ async function measure(mode, index, profile) {
       const palette = page.getByRole("combobox", {
         name: /搜索对话或运行命令|Search chats or run a command/i,
       });
-      await palette.press("x");
+      await page.waitForFunction(
+        () => !!document.querySelector(".workbench-chat .composer textarea")
+          ?.getClientRects().length,
+      );
+      await page.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(done)),
+          ),
+      );
+      assert.ok(
+        await palette.evaluate((input) => input.ownerDocument.activeElement === input),
+        "The command palette must keep keyboard focus when the composer appears",
+      );
+      await page.keyboard.press("x");
       assert.equal(await palette.inputValue(), "x");
       sample.navigationActionConfirmedMs = elapsed();
       await page.screenshot({ path: join(output, "search-action.png") });
