@@ -1321,7 +1321,7 @@ export class PluginRuntime {
     consumer: PluginRuntimeEntry,
     controller: AbortController,
     alias: string,
-    requested: import("@yomni/contracts").ServiceBinding,
+    requested: import("@yomni/contracts").ServiceBinding | undefined,
     scope?: import("@yomni/contracts").ServiceCallScope,
   ): Promise<import("@yomni/contracts").ServiceHandle> {
     const id = consumer.source.manifest.id;
@@ -1348,9 +1348,12 @@ export class PluginRuntime {
       throw new Error(
         "Explicit selection requires a declared optional dynamic service alias",
       );
+    const configured = () => consumer.serviceBindings?.[alias];
+    const targetBinding = requested ?? configured();
+    if (!targetBinding) throw new Error("No service binding configured: " + alias);
     const binding = {
-      provider: requested.provider,
-      service: requested.service,
+      provider: targetBinding.provider,
+      service: targetBinding.service,
     };
     const target = this.entries.get(binding.provider);
     const offered = target?.source.manifest.provides?.[binding.service];
@@ -1371,6 +1374,13 @@ export class PluginRuntime {
     ]);
     await cancellable(this.demand(binding.provider), admissionSignal);
     check();
+    const currentBinding = configured();
+    if (
+      !requested &&
+      (currentBinding?.provider !== binding.provider ||
+        currentBinding.service !== binding.service)
+    )
+      throw new Error("Service binding changed during selection");
     if (
       this.entries.get(binding.provider) !== target ||
       target.generation !== generation ||

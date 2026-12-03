@@ -19,7 +19,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.conversations.runs": 1,
   "yomni.conversations.interactions": 1,
   "yomni.services.dynamicBindings": 2,
-  "yomni.context.selectService": 1,
+    "yomni.context.selectService": 2,
   "yomni.context.catalog": 1,
   "yomni.context.catalog.revision": 1,
   "yomni.context.withCallPolicy": 1,

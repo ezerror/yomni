@@ -716,10 +716,10 @@ export interface PluginContext {
    * — so treat every handle as optional and degrade.
    */
   readonly services?: Readonly<Record<string, ServiceHandle>>;
-  /** Select an enabled provider for an optional dynamic alias; no permissions or enablement are granted. */
+  /** Open an optional dynamic alias. An undefined selection uses its configured binding. */
   readonly selectService?: (
     alias: string,
-    binding: ServiceBinding,
+    binding: ServiceBinding | undefined,
     scope?: ServiceCallScope,
   ) => Promise<ServiceHandle>;
   /** A provider can skip optional event preparation when no scoped consumer is listening. */

@@ -76,13 +76,18 @@ export const activate: PluginModule["activate"] = async (host) => {
     }),
     cleanup,
     resolveLaunchApproval: async (agentId, projectId) => {
-      const handle = host.services?.modelCliCatalog;
-      if (!handle)
-        throw new Error("Enable an agent launch provider and try again.");
+      const scope = {
+        signal: scopes.getStore()?.signal ?? host.signal,
+        ...(projectId ? { projectId } : {}),
+      };
+      const handle =
+        host.services?.modelCliCatalog ??
+        (await host.selectService?.("modelCliCatalog", undefined, scope));
+      if (!handle) throw new Error("Enable an agent launch provider and try again.");
       const result = (await scoped(handle).call(
         "resolveLaunch",
         { agentId, surface: "chat" },
-        projectId ? { projectId } : undefined,
+        scope,
       )) as AgentLaunchResolution;
       if (result?.surface !== "chat" || result.agentId !== agentId)
         throw new Error("Choose an available chat agent and try again.");

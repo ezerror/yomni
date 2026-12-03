@@ -47,6 +47,80 @@ function harness(enabled: (id: string) => boolean = () => true) {
   return { runtime, storage, add };
 }
 
+it("starts only the configured provider when a backend opens an on-demand alias", async () => {
+  const { runtime, add } = harness();
+  const binding = (provider: string) => ({
+    provider,
+    service: provider + ".records",
+  });
+  const provider = (id: string) => {
+    const { service } = binding(id);
+    return add(
+      id,
+      { provides: { [service]: records } },
+      {
+        activate: async () => ({
+          services: {
+            [service]: {
+              ...records,
+              methods: { read: { call: async () => id } },
+            },
+          },
+        }),
+      },
+    );
+  };
+  const preferred = "example.preferred";
+  const alternate = "example.alternate";
+  const consumer = "example.consumer";
+  const preferredLoad = provider(preferred);
+  const alternateLoad = provider(alternate);
+  let open: PluginContext["selectService"];
+  add(
+    consumer,
+    {
+      consumes: {
+        records: {
+          ...records,
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+          activation: "on-demand",
+        },
+      },
+    },
+    {
+      activate: async (host) => {
+        open = host.selectService;
+      },
+    },
+  );
+  const configured = { [consumer]: { records: binding(preferred) } };
+  const startup = new Set([consumer]);
+  try {
+    await runtime.reconcile(
+      new Set([consumer, preferred, alternate]),
+      configured,
+      startup,
+    );
+    expect(preferredLoad).not.toHaveBeenCalled();
+    expect(alternateLoad).not.toHaveBeenCalled();
+    await expect(
+      open!("records", undefined, { signal: AbortSignal.abort() }),
+    ).rejects.toThrow();
+    expect(preferredLoad).not.toHaveBeenCalled();
+    const first = await open!("records", undefined);
+    expect(await first.call("read", {})).toBe(preferred);
+    expect(alternateLoad).not.toHaveBeenCalled();
+    await runtime.reconcile(new Set([consumer, alternate]), configured, startup);
+    await expect(first.call("read", {})).rejects.toThrow();
+    await expect(open!("records", undefined)).rejects.toThrow();
+    expect(alternateLoad).not.toHaveBeenCalled();
+  } finally {
+    await runtime.close();
+  }
+});
+
 it("keeps selected plugin metadata available without loading code or opening storage for an empty startup", async () => {
   const f = harness();
   const load = f.add("example.page");

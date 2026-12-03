@@ -210,16 +210,16 @@ async function harness(
       },
     }),
   });
-  await runtime.reconcile(
-    new Set([
-      "yomni.conversations",
-      "yomni.run-state",
-      "yomni.conversation-workflow",
-      "example.workflow-consumer",
-      ...(withQueuedAttachment ? [attachmentOwner] : []),
-      ...(resolveLaunch ? [launchOwner] : []),
-    ]),
-  );
+  const startup = new Set([
+    "yomni.conversations",
+    "yomni.run-state",
+    "yomni.conversation-workflow",
+    "example.workflow-consumer",
+    ...(withQueuedAttachment ? [attachmentOwner] : []),
+  ]);
+  const enabled = new Set(startup);
+  if (resolveLaunch) enabled.add(launchOwner);
+  await runtime.reconcile(enabled, undefined, startup);
   expect(
     runtime.list().map((entry) => ({
       id: entry.manifest.id,
@@ -250,7 +250,13 @@ it("captures the agent's chat approval mode and preserves it after reopening", a
     approvalMode: "ask",
   }));
   const first = await harness("", undefined, false, resolveLaunch);
+  const launchProvider = () =>
+    first.runtime.list().find(({ manifest }) => manifest.id === "example.agent-launch");
+  expect(launchProvider()?.state).toBe("inactive");
+  expect(await first.workflow.list()).toEqual([]);
+  expect(launchProvider()?.state).toBe("inactive");
   const draft = await first.workflow.create(undefined, { launchAgentId: "agent" });
+  expect(launchProvider()?.state).toBe("active");
   expect(draft.launchApproval).toEqual({ adapterId: "codex", mode: "ask" });
   expect(await first.records.get({ id: draft.id })).toBeNull();
   await first.workflow.appendMessage(draft.id, message("first"));
