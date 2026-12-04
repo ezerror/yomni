@@ -1,4 +1,5 @@
 .turn-changes {
+  --turn-changes-inset: 12px;
   margin: 12px 0 8px;
   border: 1px solid var(--yomni-line);
   border-radius: 8px;
@@ -10,12 +11,12 @@
 }
 .turn-changes-header {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 10px var(--turn-changes-inset);
   border-bottom: 1px solid var(--yomni-line);
-  background: color-mix(in srgb, var(--yomni-ink) 4%, var(--yomni-page));
+  background: color-mix(in srgb, var(--yomni-ink) 2%, var(--yomni-page));
 }
 .turn-changes:not(:has(.turn-changes-files)) .turn-changes-header {
   border-bottom: 0;
@@ -23,9 +24,9 @@
 .turn-changes-icon {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
   background: var(--yomni-soft);
   color: var(--yomni-muted);
 }
@@ -84,15 +85,24 @@
 .yomni-scope[data-theme="dark"] .turn-changes .removed {
   color: #ec8990;
 }
-.turn-changes-files .turn-changes-file {
+.turn-changes :is(.turn-changes-file, .turn-changes-toggle).yomni-button.yomni-control-button[type] {
+  --button-height: 30px;
+  --button-ink: var(--turn-changes-row-ink, var(--yomni-ink));
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   min-width: 0;
   width: 100%;
-  min-height: 36px;
-  padding: 5px 12px;
-  text-align: left;
+  padding: 4px var(--turn-changes-inset);
+  border-radius: 0;
+  text-align: start;
+}
+.turn-changes .turn-changes-toggle {
+  --turn-changes-row-ink: var(--yomni-muted);
+}
+.turn-changes-toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
 }
 .turn-changes-path {
   display: flex;
@@ -117,36 +127,20 @@
   text-overflow: ellipsis;
   font-weight: 400;
 }
-.turn-changes > footer {
-  display: flex;
-  padding: 6px 12px 10px;
-  color: var(--yomni-muted);
-}
-.turn-changes > footer button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px;
-  border-radius: 4px;
-}
 .turn-changes-note {
   margin: 0;
-  padding: 5px 16px;
+  padding: 5px var(--turn-changes-inset);
   color: var(--yomni-muted);
   font-size: 11px;
 }
 
 .turn-changes-header:has(.turn-changes-open:is(:hover, :focus-visible)) {
-  background: color-mix(in srgb, var(--yomni-ink) 6%, var(--yomni-page));
+  background: color-mix(in srgb, var(--yomni-ink) 4%, var(--yomni-page));
 }
 
-.turn-changes-files .turn-changes-file {
-  width: 100%;
-  justify-content: space-between;
-}
 @container turn-changes (max-width: 360px) {
   .turn-changes-header:has(.turn-changes-actions > :nth-child(2)) {
-    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr);
     row-gap: 8px;
   }
   .turn-changes-actions:has(> :nth-child(2)) {
@@ -155,16 +149,8 @@
   }
 }
 
-.turn-changes .turn-changes-files .turn-changes-file:hover:not(:disabled) {
-  background: var(--yomni-soft);
-}
-
 .turn-changes-preview-trigger {
   display: contents;
-}
-.turn-changes-files .turn-changes-file {
-  border-radius: 0;
-  font-size: 13px;
 }
 .turn-changes-preview-popover.yomni-popover-morph {
   width: min(670px, calc(100vw - 16px));

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Button } from "@yomni/ui";
 import {
   ChevronDown,
@@ -36,6 +36,7 @@ export function TurnChangesCard({
   };
   const { controller, panels } = useReviewController(summary.reviewScope);
   const t = reviewTranslator(snapshot.locale);
+  const filesId = useId();
   const [all, setAll] = useState(false);
   const open = async (path?: string, view?: "preview") => {
     try {
@@ -119,7 +120,7 @@ export function TurnChangesCard({
         </header>
       </TurnChangePreview>
       {!single && (
-        <div className="turn-changes-files">
+        <div className="turn-changes-files" id={filesId}>
           {(all ? summary.files : summary.files.slice(0, 3)).map((file) => (
             <TurnChangePreview
               disabled={panels > 0}
@@ -167,8 +168,10 @@ export function TurnChangesCard({
           <Button
             variant="ghost"
             size="small"
-            onClick={() => setAll(!all)}
+            className="turn-changes-toggle"
+            onClick={() => setAll((expanded) => !expanded)}
             aria-expanded={all}
+            aria-controls={filesId}
           >
             {all
               ? t("review.summary.collapse")
@@ -177,10 +180,7 @@ export function TurnChangesCard({
                     ? "review.summary.more_one"
                     : "review.summary.more_other",
                 ).replace("$", String(summary.files.length - 3))}
-            <ChevronDown
-              size={13}
-              style={{ transform: all ? "rotate(180deg)" : undefined }}
-            />
+            <ChevronDown size={13} aria-hidden="true" />
           </Button>
         </footer>
       )}

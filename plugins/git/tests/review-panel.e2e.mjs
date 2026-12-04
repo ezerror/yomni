@@ -262,6 +262,66 @@ try {
     id: "yomni.git.review.open",
     input: { runId: "todo-run" },
   });
+  for (const { width, mode } of [
+    { width: 670, mode: "light" },
+    { width: 320, mode: "dark" },
+  ]) {
+    await page.evaluate(({ width, mode }) => {
+      document.getElementById("panel").style.width = `${width}px`;
+      const paths = [
+        "apps/desktop/plugin-packages/lock.json",
+        "apps/desktop/tests/desktop/api-harness-roundtrip.e2e.mjs",
+        "packages/contracts/src/model-profiles.ts",
+      ];
+      const files = Array.from({ length: 30 }, (_, index) => ({
+        path: paths[index] ?? `src/changes/file-${index}.ts`,
+        added: 12 + index,
+        removed: index,
+      }));
+      window.mountTurnCard({
+        runId: "multi-file-run",
+        reviewScope: "multi-file-card",
+        files,
+        added: 795,
+        removed: 435,
+      }, mode);
+    }, { width, mode });
+    const rows = card.locator(".turn-changes-file");
+    const toggle = card.getByRole("button", { name: "再显示 27 个文件" });
+    await expect(page.locator("#panel .yomni-scope")).toHaveAttribute("data-theme", mode);
+    await expect(rows).toHaveCount(3);
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const layout = await card.evaluate((node) => {
+      const bounds = node.getBoundingClientRect();
+      const files = Array.from(node.querySelectorAll(".turn-changes-file"));
+      const button = node.querySelector("footer button");
+      const label = document.createRange();
+      label.selectNode(button.firstChild);
+      return {
+        labelLeft: label.getBoundingClientRect().left,
+        pathsLeft: files.map((file) => file.querySelector(".turn-changes-path").getBoundingClientRect().left),
+        countsRight: files.map((file) => file.querySelector(".turn-changes-counts").getBoundingClientRect().right),
+        reviewRight: node.querySelector(".turn-changes-actions button").getBoundingClientRect().right,
+        cardRight: bounds.right,
+      };
+    });
+    await card.screenshot({ path: join(artifacts, `turn-card-multiple-${mode}.png`) });
+    assert.ok(layout.pathsLeft.every((left) => Math.abs(left - layout.labelLeft) <= 1), JSON.stringify(layout));
+    assert.ok(layout.countsRight.every((right) => Math.abs(right - layout.reviewRight) <= 1), JSON.stringify(layout));
+    assert.ok(layout.reviewRight < layout.cardRight, JSON.stringify(layout));
+    await toggle.click();
+    await expect(rows).toHaveCount(30);
+    const collapse = card.locator("footer button");
+    await expect(collapse).toHaveAttribute("aria-expanded", "true");
+    await collapse.press("Enter");
+    await expect(rows).toHaveCount(3);
+    await expect(toggle).toBeFocused();
+    await viewChanges.click();
+    await expect.poll(() => page.evaluate(() => window.commandCalls.at(-1))).toEqual({
+      id: "yomni.git.review.open",
+      input: { runId: "multi-file-run" },
+    });
+  }
   await page.evaluate(() => document.getElementById("panel").style.removeProperty("width"));
   const diffMode = page.getByRole("button", { name: "对比模式", exact: true });
   const chooseMode = async (mode) => {
