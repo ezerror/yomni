@@ -473,17 +473,17 @@
       "id": "yomni.git",
       "version": "0.1.2",
       "directory": "git",
-      "package": "yomni.git-0.1.2-win32-x64-149-ee0aaf0b11ce.yomni.tgz",
+      "package": "yomni.git-0.1.2-win32-x64-149-9baef5cc9d8a.yomni.tgz",
       "packageName": "@yomni/plugin-git",
-      "sha256": "d1337120574d5d4991a321e3f0f5aae41e2c2d3a1b4c4f07d0103729542bca84",
-      "generation": "ee0aaf0b11ced5b963bfa9296bf7eedfd4707b522f7558ebde4b0a1b54b5a1ed",
+      "sha256": "7953d7d5ed46bf843103df4ff4473af1c77f5be1bb90dd5bbd3ccee78b1f07df",
+      "generation": "9baef5cc9d8acb135d23fbe9359ac64ae41d162f14ad73d55d49ab419a42693c",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/git",
-        "commit": "e253c44f5b4ca834cf0311047d99b31e83c50d65",
+        "commit": "91a51b7a61ec24ae3d110bef2fe549f2bb2c4e3c",
         "dirty": true
       }
     },
