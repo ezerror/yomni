@@ -100,11 +100,11 @@ try {
       .last();
   const tabs = page.locator(".conversation-tabs");
   const message = (id) =>
-    page.locator(`.conversation-scroller [data-message-id="${id}"]`).first();
+    page.locator(`.conversation-scroller [data-message-id="${id}"]:visible`).first();
   const [alpha, beta] = conversations;
   await sidebar(alpha.id).click();
   await expect(message(alpha.marker)).toBeVisible();
-  await expect(page.locator(".workbench-chat .composer").first()).toBeVisible();
+  await expect(page.locator(".workbench-chat .composer:visible").first()).toBeVisible();
   const draftOwner = await page.evaluateHandle(() => {
     const links = globalThis.__yomniTrustedRenderer?.composerDraftLinks;
     return [...(links?.values() ?? [])].find((link) => link.current)?.current;
@@ -119,38 +119,24 @@ try {
     await cpu.send("Profiler.start");
   }
   for (let index = 0; index < 13; index++) {
-    const [from, to] = index % 2 === 0 ? [alpha, beta] : [beta, alpha];
+    const to = index % 2 === 0 ? beta : alpha;
     const via = matched || index < 7 ? "sidebar" : "tab";
     await page.evaluate(
-      ({ from, to, timingOnly, debug, index }) => {
+        ({ to, debug, index }) => {
         window.conversationSwitchSample = new Promise((resolve) => {
           document.addEventListener(
             "pointerdown",
             () => {
               const start = performance.now();
-              const rect = (id) =>
-                document
-                  .querySelector(
-                    `.conversation-scroller [data-message-id="${id}"]`,
-                  )
-                  ?.getBoundingClientRect();
+              const activeTranscript = ".conversation-scroller:not([data-conversation-visible=false] *, [data-presented=false] *)";
+              const rect = (id) => document
+                .querySelector(`${activeTranscript} [data-message-id="${id}"]`)
+                ?.getBoundingClientRect();
               performance.mark(`switch-start-${index}`);
-              if (timingOnly) {
-                const sample = () => {
-                  if (rect(to)?.height) {
-                    performance.mark(`switch-visible-${index}`);
-                    resolve({ ms: performance.now() - start });
-                  } else if (performance.now() - start < 8000)
-                    requestAnimationFrame(sample);
-                  else resolve({});
-                };
-                requestAnimationFrame(sample);
-                return;
-              }
               const frames = [];
               const transcriptRect = () =>
                 document
-                  .querySelector(".conversation-scroller .messages")
+                  .querySelector(`${activeTranscript} .messages`)
                   ?.getBoundingClientRect();
               const originalHeight = transcriptRect()?.height ?? 0;
               let minHeight = originalHeight;
@@ -158,11 +144,13 @@ try {
               const layoutChanges = [];
               let missingEditorFrames = 0;
               const composerRect = () =>
-                document.querySelector(".workbench-chat .composer-with-accessory")
+                document.querySelector(".workbench-chat .composer-with-accessory:not([data-conversation-visible=false] *)")
                   ?.getBoundingClientRect();
               const initialComposer = composerRect();
               let composerMovementPx = 0;
               let previousLayout = "";
+              let previousFrame = "";
+              let stable;
               let first;
               let commit;
               const observer = new MutationObserver(() => {
@@ -181,7 +169,7 @@ try {
                 const viewport = transcriptRect();
                 const height = viewport?.height ?? 0;
                 const dock = document.querySelector(
-                  ".workbench-chat .composer-with-accessory",
+                  ".workbench-chat .composer-with-accessory:not([data-conversation-visible=false] *)",
                 );
                 const editors = [...(dock?.querySelectorAll(".composer") ?? [])].filter(
                   (editor) => editor.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
@@ -232,11 +220,26 @@ try {
                 }
                 minHeight = Math.min(minHeight, height);
                 maxHeight = Math.max(maxHeight, height);
-                const old = rect(from);
                 const next = rect(to);
                 const visible = (item) => viewport && item?.height &&
                   item.bottom > viewport.top && item.top < viewport.bottom;
-                if (!visible(old) && !visible(next)) frames.push(elapsed);
+                const status = document.querySelector(".yomni-status-bar:not([data-status-active=false] *)");
+                const controls = (node) => [...(node?.querySelectorAll("button") ?? [])]
+                  .filter(button => button.checkVisibility({ visibilityProperty: true }))
+                  .map(button => [button.getAttribute("aria-label"), button.disabled, button.textContent]);
+                const blanks = [...document.querySelectorAll(
+                  `${activeTranscript} .virtual-turn-body[data-rendered=false]`,
+                )].filter(item => visible(item.getBoundingClientRect())).length;
+                const frame = JSON.stringify([
+                  visible(next), next?.y, height, composer?.y, composer?.height,
+                  controls(editor), controls(status), blanks,
+                ]);
+                if (frame !== previousFrame) stable = elapsed;
+                previousFrame = frame;
+                const hasVisibleMessage = [...document.querySelectorAll(
+                  `${activeTranscript} [data-message-id]`,
+                )].some(item => visible(item.getBoundingClientRect()));
+                if (!hasVisibleMessage || blanks) frames.push(elapsed);
                 if (visible(next)) {
                   first ??= elapsed;
                   last ??= next.y;
@@ -245,10 +248,12 @@ try {
                     firstMovement = elapsed;
                   }
                 }
-                if (elapsed > (first === undefined ? 8000 : first + 250)) {
+                if (elapsed > 8000 ||
+                    (first !== undefined && elapsed > Math.max(first + 600, (stable ?? 0) + 250))) {
                   observer.disconnect();
                   resolve({
-                    ms: first,
+                    ms: first === undefined ? undefined : stable,
+                    firstTargetMs: first,
                     commitMs: commit,
                     frames: totalFrames,
                     missingEditorFrames,
@@ -269,9 +274,7 @@ try {
         });
       },
       {
-        from: from.marker,
         to: to.marker,
-        timingOnly,
         debug: process.env.YOMNI_SWITCH_TRACE_LAYOUT === "1",
         index,
       },
@@ -279,6 +282,38 @@ try {
     if (via === "sidebar") await sidebar(to.id).click();
     else await tabs.getByRole("tab", { name: to.title, exact: true }).click();
     const sample = await page.evaluate(() => window.conversationSwitchSample);
+    if (sample.ms === undefined) {
+      const state = await page.evaluate((marker) => ({
+        panes: [...document.querySelectorAll(".conversation-pane")].map(pane => {
+          const viewport = pane.querySelector(".messages");
+          const bounds = viewport?.getBoundingClientRect();
+          const target = pane.querySelector(`[data-message-id="${marker}"]`)?.getBoundingClientRect();
+          const placeholders = [...(viewport?.querySelectorAll(".virtual-turn-body[data-rendered=false]") ?? [])];
+          return {
+            visible: pane.getAttribute("data-conversation-visible"),
+            prepared: pane.getAttribute("data-conversation-prepared"),
+            geometry: pane.getAttribute("data-conversation-geometry"),
+            rows: pane.querySelectorAll("[data-message-id]").length,
+            editors: pane.querySelectorAll(".composer").length,
+            height: bounds?.height,
+            scroll: viewport?.scrollTop,
+            scrollHeight: viewport?.scrollHeight,
+            targetOffset: target && bounds ? target.top - bounds.top : undefined,
+            placeholders: placeholders.filter(item => {
+              const rect = item.getBoundingClientRect();
+              return bounds && rect.bottom > bounds.top && rect.top < bounds.bottom;
+            }).length,
+          };
+        }),
+        footers: [...document.querySelectorAll(".workspace-status-bar-view")].map(footer => ({
+          visible: footer.getAttribute("data-status-active"),
+          controls: footer.querySelectorAll("button").length,
+          prepared: footer.querySelector("[data-status-prepared]")?.getAttribute("data-status-prepared"),
+        })),
+      }), to.marker);
+      await writeFile(join(artifacts, "incomplete-switch.json"), JSON.stringify({ sample, state }, null, 2));
+      console.log(artifacts, JSON.stringify(state));
+    }
     assert.ok(sample.ms !== undefined, "The target reply must render");
     samples.push({ via, firstVisit: index === 0, ...sample });
     await writeFile(

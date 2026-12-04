@@ -3,6 +3,10 @@ import type { PluginUiDescriptor, PluginUiRequest } from "@yomni/contracts";
 import { domainProjectId } from "../ui/app/project-scope";
 import { composerDraftKey } from "@yomni/plugin-sdk/composer-ui";
 
+vi.mock("../../../packages/ui-runtime/src/page-transition", () => ({
+  usePagePreparation: vi.fn(),
+}));
+
 // Execute the real provider and request effects without opening a browser.
 const hooks = vi.hoisted(() => ({
   cursor: 0,

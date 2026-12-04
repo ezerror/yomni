@@ -28,6 +28,41 @@ function PendingPage() {
   return null;
 }
 
+/** Collect readiness from a surface and its nested plugin contributions. */
+export function SurfacePreparation({
+  onReady,
+  onError,
+  children,
+  visible = true,
+}: {
+  onReady(): void;
+  onError(error: unknown): void;
+  children: React.ReactNode;
+  visible?: boolean;
+}) {
+  const callbacks = React.useRef({ onReady, onError });
+  callbacks.current = { onReady, onError };
+  const [preparation] = React.useState(
+    () => new PagePreparation(
+      () => callbacks.current.onReady(),
+      (error) => callbacks.current.onError(error),
+    ),
+  );
+  React.useLayoutEffect(() => {
+    preparation.commit();
+    return () => preparation.detach();
+  }, [preparation]);
+  return (
+    <PreparationContext.Provider value={preparation}>
+      <VisibilityContext.Provider value={visible}>
+        <PageErrorBoundary onError={(error) => preparation.update(preparation, false, error)}>
+          <React.Suspense fallback={<PendingPage />}>{children}</React.Suspense>
+        </PageErrorBoundary>
+      </VisibilityContext.Provider>
+    </PreparationContext.Provider>
+  );
+}
+
 class PageErrorBoundary extends React.Component<
   { children: React.ReactNode; onError: (error: unknown) => void },
   { failed: boolean }

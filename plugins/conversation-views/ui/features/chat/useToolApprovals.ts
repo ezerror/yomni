@@ -1,5 +1,5 @@
 import { applicationServices } from "@yomni/plugin-sdk/application-clients";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ToolApprovalRequest } from "@yomni/contracts";
 export function useToolApprovals() {
   const [requests, setRequests] = useState<readonly ToolApprovalRequest[]>([]);
@@ -32,11 +32,11 @@ export function useToolApprovals() {
       clearTimeout(timer);
     };
   }, []);
-  async function resolve(
+  const resolve = useCallback(async (
     id: string,
     allow: boolean,
     remember = false,
-  ): Promise<void> {
+  ): Promise<void> => {
     setBusy(true);
     setError("");
     try {
@@ -48,6 +48,6 @@ export function useToolApprovals() {
     } finally {
       setBusy(false);
     }
-  }
-  return { requests, error, busy, resolve };
+  }, []);
+  return useMemo(() => ({ requests, error, busy, resolve }), [requests, error, busy, resolve]);
 }

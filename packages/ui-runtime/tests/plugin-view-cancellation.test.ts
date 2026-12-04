@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+vi.mock("../src/page-transition", () => ({ usePagePreparation: vi.fn() }));
 import { RemoteHostError } from "@yomni/contracts";
 const hooks = vi.hoisted(() => ({
   cursor: 0,

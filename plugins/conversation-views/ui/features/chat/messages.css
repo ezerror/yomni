@@ -3,6 +3,29 @@
   min-height: 0;
   height: auto;
 }
+
+.conversation-transcript-stack,
+.conversation-transcript-view {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.conversation-transcript-stack {
+  position: relative;
+}
+
+.conversation-transcript-view {
+  position: absolute;
+  inset: 0;
+}
+
+.conversation-transcript-view[data-presented="false"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .workspace.new-conversation > .conversation-scroller {
   display: none;
 }

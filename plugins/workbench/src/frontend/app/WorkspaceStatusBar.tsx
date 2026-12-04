@@ -1,5 +1,5 @@
 import type { ApplicationLayoutRegions } from "@yomni/contracts/application-ui";
-import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { memo, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { localizeMetadata, type MetadataLocales } from "@yomni/contracts";
 import { StatusBar } from "@yomni/ui";
 import {
@@ -12,34 +12,31 @@ import {
   useActionBarLabels,
   useApplicationContributions,
   usePanels,
+  SurfacePreparation,
 } from "@yomni/ui-runtime";
 import { useTranslation } from "react-i18next";
 
 type Scope = NonNullable<ApplicationLayoutRegions["statusBar"]>;
 
 const noSubscription = () => () => {};
-type Session = { id: Scope["sessionId"] };
+const noPreparation = () => undefined;
+type Preparation = NonNullable<NonNullable<Scope["conversationScope"]>["preparation"]>;
 
-function useStatusContributions(
-  projectId: Scope["projectId"],
-  session: Session | undefined,
-) {
+function useStatusContributions({ projectId, sessionId }: Scope) {
   const { i18n } = useTranslation();
   const context = {
     projectId,
-    sessionId: session?.id || undefined,
+    sessionId: sessionId || undefined,
     locale: i18n.language,
   };
   const start = useApplicationContributions({
     slot: "yomni.app-shell.status-bar.start",
     context,
-    active: !!session,
     preload: true,
   });
   const end = useApplicationContributions({
     slot: "yomni.app-shell.status-bar.end",
     context,
-    active: !!session,
     preload: true,
   });
   return { start, end };
@@ -50,28 +47,82 @@ export function WorkspaceStatusBar(props: Scope) {
     props.conversationScope?.subscribe ?? noSubscription,
     props.conversationScope?.getSnapshot ?? (() => props),
   );
-  const { t } = useTranslation();
+  const preparation = props.conversationScope?.preparation;
+  const staged = useSyncExternalStore(
+    preparation?.subscribe ?? noSubscription,
+    preparation?.getSnapshot ?? noPreparation,
+  );
   const recent = useRef<{
     projectId: Scope["projectId"];
-    sessions: readonly (Session | undefined)[];
-    active: number;
+    sessions: readonly Scope[];
   } | undefined>(undefined);
   const { projectId } = props;
-  const { sessionId } = scope;
-  // Keep the current and previous slot mounts warm, with one visible bar.
-  const previous =
-    recent.current?.projectId === projectId ? recent.current : undefined;
-  const sessions = [...(previous?.sessions ?? [])];
-  const current = sessions.findIndex(
-    (session) => session && session.id === sessionId,
-  );
-  const active = current >= 0 ? current : previous?.active === 0 ? 1 : 0;
-  sessions[active] = { id: sessionId };
-  const first = useStatusContributions(projectId, sessions[0]);
-  const second = useStatusContributions(projectId, sessions[1]);
+  const cached = recent.current;
+  const previous = cached && cached.projectId === projectId ? cached.sessions : [];
+  const keep = (selection: typeof scope): Scope => {
+    const saved = previous.find((session) => session.sessionId === selection.sessionId);
+    if (saved && saved.profileId === selection.profileId &&
+        saved.remoteWorkspace === selection.remoteWorkspace &&
+        saved.onOpenSettings === props.onOpenSettings &&
+        saved.onOpenConversation === props.onOpenConversation) return saved;
+    return { ...props, ...selection };
+  };
+  const active = keep(scope);
+  const pending = staged && staged.sessionId !== active.sessionId ? keep(staged) : undefined;
+  const inactive = previous.find((session) =>
+    session.sessionId !== active.sessionId && (!pending || session.sessionId !== pending.sessionId));
+  const sessions = [active, pending, inactive].filter((session) => session !== undefined);
   useLayoutEffect(() => {
-    recent.current = { projectId, sessions, active };
-  }, [projectId, sessionId]);
+    recent.current = { projectId, sessions };
+  });
+  return (
+    <div className="workspace-status-bars">
+      {[...sessions].sort((a, b) => (a.sessionId ?? "").localeCompare(b.sessionId ?? "")).map((session) => (
+        <div
+          key={JSON.stringify([projectId, session.sessionId])}
+          className="workspace-status-bar-view"
+          data-status-active={session === active}
+        >
+          <PreparedStatusBar
+            scope={session}
+            settle={preparation?.settle}
+            release={preparation?.release}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const PreparedStatusBar = memo(function PreparedStatusBar({ scope, settle, release }: {
+  scope: Scope;
+  settle?: Preparation["settle"] | undefined;
+  release?: Preparation["release"] | undefined;
+}) {
+  const { sessionId } = scope;
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => () => {
+    if (sessionId) release?.(sessionId);
+  }, [sessionId, release]);
+  if (!sessionId || !settle) return <ScopedStatusBar scope={scope} />;
+  return (
+    <div className="workspace-status-preparation" data-status-prepared={ready}>
+      <SurfacePreparation
+        onReady={() => {
+          setReady(true);
+          settle(sessionId);
+        }}
+        onError={(error) => settle(sessionId, error)}
+      >
+        <ScopedStatusBar scope={scope} />
+      </SurfacePreparation>
+    </div>
+  );
+});
+
+const ScopedStatusBar = memo(function ScopedStatusBar({ scope }: { scope: Scope }) {
+  const { t } = useTranslation();
+  const slots = useStatusContributions(scope);
   return (
     <ActionBarLayoutProvider
       labels={{
@@ -80,14 +131,10 @@ export function WorkspaceStatusBar(props: Scope) {
         done: t("actionBar.done"),
       }}
     >
-      <WorkspaceStatusBarItems
-        {...props}
-        {...scope}
-        slots={active === 0 ? first : second}
-      />
+      <WorkspaceStatusBarItems {...scope} slots={slots} />
     </ActionBarLayoutProvider>
   );
-}
+});
 
 function WorkspaceStatusBarItems({
   projectId,

@@ -12,6 +12,7 @@ import {
   ProviderUsageCard,
 } from "@yomni/ui/account-usage";
 import { ModelBrandIcon, PopoverMorph, StatusBarButton } from "@yomni/ui";
+import { usePagePreparation } from "@yomni/ui-runtime";
 import { RefreshCw } from "@yomni/ui/icons";
 import {
   selectCodexQuotaConnection,
@@ -96,6 +97,9 @@ function QuotaForProfile({
   const [now, setNow] = useState(Date.now);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
+  const targetKey = JSON.stringify([kind, profileId, remoteWorkspace]);
+  const [settledTarget, setSettledTarget] = useState<string>();
+  usePagePreparation(settledTarget !== targetKey);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -223,7 +227,10 @@ function QuotaForProfile({
         }
       } finally {
         reading = false;
-        if (!controller.signal.aborted) setBusy(false);
+        if (!controller.signal.aborted) {
+          setBusy(false);
+          setSettledTarget(targetKey);
+        }
       }
     }
     void read();
@@ -242,7 +249,7 @@ function QuotaForProfile({
       stopObservingAccounts?.();
       window.clearInterval(timer);
     };
-  }, [kind, profileId, refresh, remoteWorkspace, services]);
+  }, [kind, profileId, refresh, remoteWorkspace, services, targetKey]);
 
   useEffect(() => {
     if (!source) return;

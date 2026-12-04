@@ -74,6 +74,8 @@ import {
   ChatToolbarButton,
 } from "@yomni/ui/chat";
 import { MessageScroller } from "@yomni/ui/message-scroller";
+import { RetainedTranscript } from "./RetainedTranscript";
+import { useConversationPaneVisible } from "./ConversationPanes";
 import { groupTurns } from "./processProjection";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { createPortal } from "react-dom";
@@ -262,6 +264,7 @@ export function ChatWorkspace({
   profiles,
   onOpenSettings,
 }: Props): React.JSX.Element {
+  const paneVisible = useConversationPaneVisible();
   const { t, i18n } = useTranslation("core");
   const services = useApplicationServices();
   const platform = useApplicationPlatform();
@@ -740,7 +743,7 @@ export function ChatWorkspace({
       if (
         height > 0 &&
         element.classList.contains("conversation-composer-reserved") &&
-        element.querySelector(".composer")
+        element.querySelector('.composer:not([data-editor-active="false"] *)')
       ) {
         composerDockHeight.current = height;
         applyHeight();
@@ -1083,6 +1086,8 @@ export function ChatWorkspace({
     }
   }
   const messagesRef = useRef<HTMLDivElement>(null);
+  const restoredViewports = useRef(new WeakSet<HTMLDivElement>());
+  const retainedReading = useRef(false);
   const stickToBottom = useRef(true);
   const readingHistory = useRef(false);
   const readingScope =
@@ -1206,8 +1211,29 @@ export function ChatWorkspace({
     )
       element.scrollTop = element.scrollHeight;
   }, []);
+  const isCurrentTranscript = useStableEvent(
+    (sessionId: string | undefined) => sessionId === conversation?.id,
+  );
+  const onTranscriptWaitingChange = useCallback((waiting: boolean) => {
+    if (isCurrentTranscript(conversation?.id)) setStageWaiting(waiting);
+  }, [conversation?.id, isCurrentTranscript]);
+  const onTranscriptPendingChange = useCallback(() => {
+    if (isCurrentTranscript(conversation?.id)) scrollToPending();
+  }, [conversation?.id, isCurrentTranscript, scrollToPending]);
   const stream = streams[conversation?.id ?? ""] ?? emptyStream;
-  const terminalOutputs = useMemo(() => new ConversationTerminalOutputStore(), [conversation?.id]);
+  const terminalOutputsBySession = useMemo(
+    () => new Map<string | undefined, ConversationTerminalOutputStore>(),
+    [accountKey, projectId, draftGeneration],
+  );
+  const terminalOutputs = useMemo(() => {
+    const id = conversation?.id;
+    const store = terminalOutputsBySession.get(id) ?? new ConversationTerminalOutputStore();
+    terminalOutputsBySession.delete(id);
+    terminalOutputsBySession.set(id, store);
+    if (terminalOutputsBySession.size > 2)
+      terminalOutputsBySession.delete(terminalOutputsBySession.keys().next().value);
+    return store;
+  }, [conversation?.id, terminalOutputsBySession]);
   const runError = error || stream.error;
   const connectionError = modelRunError(runError);
   const displayedRunError = connectionError
@@ -1487,13 +1513,22 @@ export function ChatWorkspace({
   }, [conversation?.id, draftGeneration, selectionGeneration, readingPosition]);
   useLayoutEffect(() => {
     const viewport = messagesRef.current;
-    if (viewport && readingPosition)
-      return restoreConversationReadingPosition(viewport, readingPosition);
+    if (!viewport) return;
+    retainedReading.current = false;
+    if (viewport.closest(".conversation-transcript-view")) {
+      if (restoredViewports.current.has(viewport)) {
+        retainedReading.current = true;
+        return;
+      }
+      restoredViewports.current.add(viewport);
+    }
+    if (readingPosition) return restoreConversationReadingPosition(viewport, readingPosition);
   }, [conversation?.id, selectionGeneration, readingPosition]);
   useLayoutEffect(() => {
     const element = messagesRef.current;
     const content = element?.querySelector(".standard-conversation");
     if (!element || !content) return;
+    if (retainedReading.current && !running) return;
     // Wait for the other workbench regions in this commit to finish their DOM
     // writes. The scroll still settles before Chromium presents the frame.
     let current = true;
@@ -1527,7 +1562,7 @@ export function ChatWorkspace({
     if (!root) return;
     const focusPending = () => {
       const target = root.querySelector<HTMLElement>(
-        ".yomni-agent-tool-approval, .yomni-question-interaction[data-status='waiting']",
+        ".yomni-agent-tool-approval:not([data-presented=false] *), .yomni-question-interaction[data-status='waiting']:not([data-presented=false] *)",
       );
       if (!target) return false;
       readingHistory.current = true;
@@ -1747,9 +1782,9 @@ export function ChatWorkspace({
   useEffect(
     () =>
       applicationPlatform().surfaces.onConversationRequest((request) => {
-        void nativeRequestHandler.current(request);
+        if (!paneVisible || paneVisible()) void nativeRequestHandler.current(request);
       }),
-    [],
+    [paneVisible],
   );
   async function send(
     override?: string,
@@ -2034,7 +2069,8 @@ export function ChatWorkspace({
     }
   }
   const submitPanelDraft = useStableEvent(async () => {
-    if (conversationPending) throw new Error(t("conversation.refreshFailed"));
+    if (conversationPending || (paneVisible && !paneVisible()))
+      throw new Error(t("conversation.refreshFailed"));
     if (
       pendingRef.current ||
       (workbenchView && !activeComposerDraft && (running || workbenchBusy)) ||
@@ -2201,7 +2237,7 @@ export function ChatWorkspace({
       });
     setComposerCollapsed(false);
     requestAnimationFrame(() =>
-      composerRef.current?.querySelector("textarea")?.focus(),
+      composerRef.current?.querySelector<HTMLTextAreaElement>("textarea:not([data-editor-active=false] *)")?.focus(),
     );
   });
   const bookmark = useStableEvent(
@@ -2773,7 +2809,7 @@ export function ChatWorkspace({
                   setDetailOpen(true);
                   requestAnimationFrame(() =>
                     composerRef.current
-                      ?.querySelector<HTMLTextAreaElement>("textarea")
+                      ?.querySelector<HTMLTextAreaElement>("textarea:not([data-editor-active=false] *)")
                       ?.focus(),
                   );
                 }}
@@ -2957,6 +2993,17 @@ export function ChatWorkspace({
             </ChatToolbarButton>
           </header>
         )}
+        <RetainedTranscript
+          scope={JSON.stringify([accountKey, projectId, draftGeneration])}
+          sessionId={
+            !paneVisible && !sidePanel && !activeConversationView && !workbenchView &&
+            !stageActive && !immersive && !centered ? conversation?.id : undefined
+          }
+          viewport={messagesRef}
+          hasMessages={optimisticMessages.length > 0}
+          terminalOutputs={terminalOutputs}
+          liveCalls={stream.toolCalls}
+        >
         <MessageScroller
           transcriptId={conversation?.id}
           className="conversation-scroller"
@@ -2964,7 +3011,9 @@ export function ChatWorkspace({
           navigationActions={changeActions}
           followOutput={false}
           busy={running}
+          data-prepare-follow-latest={paneVisible && !readingPosition ? "" : undefined}
           onFollowChange={(following) => {
+            if (paneVisible && !paneVisible()) return;
             readingHistory.current = !following;
             stickToBottom.current = following;
           }}
@@ -2997,9 +3046,9 @@ export function ChatWorkspace({
               )
                 readingHistory.current = false;
             },
-            onScroll: () => {
-              const element = messagesRef.current;
-              if (element) {
+            onScroll: (event) => {
+              const element = event.currentTarget;
+              if (element === messagesRef.current && (!paneVisible || paneVisible())) {
                 stickToBottom.current =
                   element.scrollHeight -
                     element.scrollTop -
@@ -3169,9 +3218,9 @@ export function ChatWorkspace({
                   </MessageLinkContext.Provider>
                 </MessageFollowUp.Provider>
                 <ToolApprovals
-                  onWaitingChange={setStageWaiting}
+                  onWaitingChange={onTranscriptWaitingChange}
                   {...(conversation ? { sessionId: conversation.id } : {})}
-                  onPendingChange={scrollToPending}
+                  onPendingChange={onTranscriptPendingChange}
                 />
                 {detailRunning &&
                   !stream.content &&
@@ -3190,7 +3239,7 @@ export function ChatWorkspace({
                     {t("conversation.error")}：{displayedRunError}
                     {connectionError === "MODEL_CONNECTION_RETIRED" && (
                       <Button size="small" variant="quiet" onClick={() =>
-                        composerRef.current?.querySelector<HTMLButtonElement>(".yomni-model-trigger")?.click()
+                        composerRef.current?.querySelector<HTMLButtonElement>(".yomni-model-trigger:not([data-editor-active=false] *)")?.click()
                       }>
                         {t("conversation.changeRetiredModel")}
                       </Button>
@@ -3225,6 +3274,7 @@ export function ChatWorkspace({
             />
           )}
         </MessageScroller>
+        </RetainedTranscript>
         {workbenchView && (
           <footer className="native-detail-footer">
             <div
@@ -3727,7 +3777,7 @@ export function ChatWorkspace({
             <ChatComposer
               preparationRef={composerPreparation}
               restored={{ sessionId: restoredSessionId, contribution: restoredComposer }}
-              retainScopes={reserveComposerSpace && !sidePanel}
+              retainScopes={reserveComposerSpace && !sidePanel && !paneVisible}
               modeSettings={
                 modeSettingsProject &&
                 !activeComposerDraft &&

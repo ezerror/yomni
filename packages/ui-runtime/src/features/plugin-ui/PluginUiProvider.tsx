@@ -23,6 +23,7 @@ import type {
 } from "@yomni/contracts";
 import { legacyUiSlotId } from "@yomni/contracts";
 import { useApplicationContributions } from "../../ApplicationContribution";
+import { usePagePreparation } from "../../page-transition";
 import { createCatalogRefresh } from "./catalog-refresh";
 const emptyDescriptors: readonly PluginUiDescriptor[] = [];
 
@@ -39,9 +40,10 @@ export function useUiSlotDirectory(
   const active = scope?.active ?? true;
   const key = JSON.stringify([projectId, sessionId, slot]);
   const [state, setState] = useState<{
-    key: string;
+    key?: string;
     descriptors: readonly PluginUiDescriptor[];
-  }>({ key, descriptors: [] });
+  }>({ descriptors: [] });
+  usePagePreparation(active && state.key !== key);
   useEffect(() => {
     let alive = true,
       revision = 0;
@@ -60,6 +62,8 @@ export function useUiSlotDirectory(
         if (alive && revision === request) setState({ key, descriptors });
       } catch {
         /* The existing catalog error UI owns retry feedback; other positions stay usable. */
+        if (alive && revision === request)
+          setState((previous) => previous.key === key ? previous : { key, descriptors: [] });
       }
     };
     void refresh();
@@ -207,6 +211,7 @@ export function PluginUiProvider({
   const scope = JSON.stringify([projectId, sessionId]);
   const [catalogSnapshot, setCatalogSnapshot] = useState<{
     projectId: string;
+    scope?: string;
     items: readonly PluginUiDescriptor[];
   }>({ projectId, items: [] });
   const descriptors =
@@ -229,6 +234,7 @@ export function PluginUiProvider({
   const currentTools = toolSnapshot?.scope === scope ? toolSnapshot : undefined;
   const tools = useMemo(() => currentTools?.tools ?? [], [currentTools]);
   const toolsReady = !!currentTools;
+  usePagePreparation((catalogSnapshot.scope !== scope && !catalogError) || !toolsReady);
   const sessionRef = useRef(sessionId);
   sessionRef.current = sessionId;
   const previousProject = useRef(projectId);
@@ -292,7 +298,7 @@ export function PluginUiProvider({
         return [...definitions.values()];
       },
       ui: (items) => {
-        setCatalogSnapshot({ projectId, items });
+        setCatalogSnapshot({ projectId, scope, items });
         setUiStatus({ scope, error: "" });
       },
       tools: (snapshot) =>

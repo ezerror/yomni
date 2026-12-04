@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import { runApi } from "../../app/run-api";
 const key = "yomni.conversations.unread";
 let unread: ReadonlySet<string> = new Set<string>();
@@ -13,13 +13,12 @@ try {
 }
 const listeners = new Set<() => void>();
 export function setConversationUnread(ids: readonly string[], value: boolean) {
+  if (ids.every((id) => unread.has(id) === value)) return;
   const next = new Set(unread);
   for (const id of ids) {
     if (value) next.add(id);
     else next.delete(id);
   }
-  if (next.size === unread.size && [...next].every((id) => unread.has(id)))
-    return;
   unread = next;
   localStorage.setItem(key, JSON.stringify([...next]));
   listeners.forEach((listener) => listener());
@@ -36,35 +35,27 @@ export function useConversationUnread() {
   );
 }
 export function useConversationReadTracking(visibleId: string | undefined) {
+  const isReading = useEffectEvent((id: string) =>
+    id === visibleId && document.visibilityState === "visible" && document.hasFocus(),
+  );
+  const markVisible = useEffectEvent(() => {
+    if (visibleId && isReading(visibleId)) setConversationUnread([visibleId], false);
+  });
+  useEffect(() => markVisible(), [visibleId]);
   useEffect(() => {
-    const read = () => {
-      if (
-        visibleId &&
-        document.visibilityState === "visible" &&
-        document.hasFocus()
-      )
-        setConversationUnread([visibleId], false);
-    };
-    read();
+    const read = () => markVisible();
     window.addEventListener("focus", read);
     document.addEventListener("visibilitychange", read);
     const off = runApi.onEvent((event) => {
       if (event.type !== "run.completed") return;
-      setConversationUnread(
-        [event.sessionId],
-        !(
-          event.sessionId === visibleId &&
-          document.visibilityState === "visible" &&
-          document.hasFocus()
-        ),
-      );
+      setConversationUnread([event.sessionId], !isReading(event.sessionId));
     });
     return () => {
       off();
       window.removeEventListener("focus", read);
       document.removeEventListener("visibilitychange", read);
     };
-  }, [visibleId]);
+  }, []);
 }
 
 let selection: ReadonlySet<import("@yomni/contracts").SessionId> = new Set();

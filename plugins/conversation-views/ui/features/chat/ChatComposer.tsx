@@ -8,7 +8,11 @@ import {
   useState,
   type Ref,
 } from "react";
-import { useApplicationContributions } from "@yomni/ui-runtime";
+import {
+  PluginUiProvider,
+  useApplicationContributions,
+  usePluginUi,
+} from "@yomni/ui-runtime";
 import { useTranslation } from "react-i18next";
 import type { ChatComposerProps } from "@yomni/plugin-sdk/composer-ui";
 import { domainProjectId } from "../../app/project-scope";
@@ -51,13 +55,16 @@ function ComposerScope({
   onPrepared,
   props,
   restored,
+  rendered,
 }: {
   active: boolean;
   editorKey: string;
   onPrepared(id: string, ready: boolean, failed?: boolean): void;
   props: ChatComposerProps;
   restored?: RestoredComposer | undefined;
+  rendered: boolean;
 }) {
+  const ui = usePluginUi();
   const current = useChatComposer(
     props.projectId,
     props.sessionId,
@@ -90,17 +97,27 @@ function ComposerScope({
       onPrepared(id, false);
     };
   }, [id, ready, error, prepare, handles, onPrepared]);
-  if (!active) return null;
+  if (!rendered) return null;
   if (contribution.error || (contribution.ready && !contribution.items.length))
-    return <span hidden data-composer-unavailable="" />;
+    return active ? <span hidden data-composer-unavailable="" /> : null;
   return (
-    <Fragment key={editorKey}>
-      {contribution.render(contribution.items, { ...props })}
-    </Fragment>
+    <div className="conversation-editor-view" data-editor-active={active}>
+      <PluginUiProvider
+        accountKey={props.accountKey ?? ""}
+        projectId={props.projectId}
+        sessionId={id ?? ui.sessionId}
+        actions={ui.actions}
+        openConversation={ui.openConversation}
+      >
+        <Fragment key={editorKey}>
+          {contribution.render(contribution.items, active ? { ...props } : { ...props, autoFocus: false })}
+        </Fragment>
+      </PluginUiProvider>
+    </div>
   );
 }
 
-/** Keep the last editor capabilities warm. Only the selected scope owns a live editor. */
+/** Keep recent editor controls mounted in their own session scopes. */
 export function ChatComposer({
   editorKey,
   preparationRef,
@@ -125,7 +142,7 @@ export function ChatComposer({
   const recent = useRef<
     | {
         scope: string;
-        sessions: readonly string[];
+      editors: ReadonlyMap<string, { editorKey: string; props: ChatComposerProps; restored?: RestoredComposer | undefined }>;
       }
     | undefined
   >(undefined);
@@ -177,35 +194,38 @@ export function ChatComposer({
     [props.projectId, retainScopes, scope, sessionId],
   );
   useLayoutEffect(() => {
-    if (!retainScopes || !sessionId) return;
-    const sessions =
-      recent.current?.scope === scope ? recent.current.sessions : [];
-    if (sessions[0] !== sessionId)
-      recent.current = {
-        scope,
-        sessions: [
-          sessionId,
-          ...sessions.filter((id) => id !== sessionId),
-        ].slice(0, 3),
-      };
-  }, [retainScopes, scope, sessionId]);
-  const candidates =
+    if (!retainScopes || !sessionId) {
+      recent.current = undefined;
+      return;
+    }
+    const editors = new Map(recent.current?.scope === scope ? recent.current.editors : undefined);
+    editors.delete(sessionId);
+    editors.set(sessionId, { editorKey, props, restored: restored?.sessionId === sessionId ? restored : undefined });
+    if (editors.size > 2) editors.delete(editors.keys().next().value!);
+    recent.current = { scope, editors };
+  });
+  const savedEditors =
     retainScopes && recent.current?.scope === scope
-      ? recent.current.sessions
-      : [];
+      ? recent.current.editors
+      : undefined;
   const next =
     retainScopes && requested?.scope === scope ? requested.id : undefined;
   const sessions = [
-    ...new Set([sessionId, ...(next ? [next] : []), ...candidates]),
-  ].slice(0, 3);
-  return sessions.map((id) => (
-    <ComposerScope
-      key={JSON.stringify([scope, id])}
-      active={id === sessionId}
-      editorKey={editorKey}
-      onPrepared={onPrepared}
-      restored={id && id === restored?.sessionId ? restored : undefined}
-      props={id === sessionId ? props : { ...props, sessionId: id }}
-    />
-  ));
+    ...new Set([sessionId, ...(next ? [next] : []), ...[...savedEditors?.keys() ?? []].reverse()]),
+  ].slice(0, 3).sort();
+  return sessions.map((id) => {
+    const isActive = id === sessionId;
+    const saved = id && !isActive && savedEditors?.get(id);
+    return (
+      <ComposerScope
+        key={JSON.stringify([scope, id])}
+        active={isActive}
+        rendered={isActive || !!saved}
+        editorKey={saved ? saved.editorKey : editorKey}
+        onPrepared={onPrepared}
+        restored={saved ? saved.restored : id && id === restored?.sessionId ? restored : undefined}
+        props={isActive ? props : saved ? saved.props : { ...props, sessionId: id }}
+      />
+    );
+  });
 }

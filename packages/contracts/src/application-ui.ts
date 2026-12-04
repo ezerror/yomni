@@ -81,6 +81,12 @@ export interface ApplicationLayoutRegions<Node = unknown> {
     readonly conversationScope?: {
       readonly subscribe: (listener: () => void) => () => void;
       readonly getSnapshot: () => StatusBarConversationScope;
+      readonly preparation?: {
+        readonly subscribe: (listener: () => void) => () => void;
+        readonly getSnapshot: () => StatusBarConversationScope | undefined;
+        readonly settle: (sessionId: string, error?: unknown) => void;
+        readonly release: (sessionId: string) => void;
+      } | undefined;
     } | undefined;
     readonly onOpenSettings: (section: string) => void;
     readonly onOpenConversation?: (

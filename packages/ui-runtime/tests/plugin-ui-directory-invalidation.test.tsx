@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PluginUiChange, ToolDefinition } from "@yomni/contracts";
 
+vi.mock("../src/page-transition", () => ({ usePagePreparation: vi.fn() }));
+
 const hooks = vi.hoisted(() => ({
   cursor: 0,
   values: [] as any[],

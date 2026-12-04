@@ -172,11 +172,54 @@
   grid-column: 2;
   grid-row: 2;
 }
+.conversation-panes {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.conversation-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.conversation-pane > .workspace {
+  flex: 1;
+  width: 100%;
+}
+
+.conversation-pane[data-conversation-visible="false"] {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .native-records-inline {
   display: contents;
 }
-.conversation-composer-reserved:not(:has(.composer, [data-composer-unavailable])) {
+.conversation-composer-reserved:not(:has(.composer:not([data-editor-active="false"] *), [data-composer-unavailable])) {
   min-block-size: var(--conversation-composer-height, 0px);
+}
+
+.conversation-editor-view {
+  display: contents;
+}
+
+.composer-with-accessory:has(.conversation-editor-view[data-editor-active="false"]) {
+  position: relative;
+}
+
+.conversation-editor-view[data-editor-active="false"] {
+  display: block;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .native-conversation-view > .composer-with-accessory {

@@ -9,19 +9,35 @@ export const ToolApprovalContext = createContext<{
 } | undefined>(undefined);
 
 const PendingToolCalls = createContext<ReadonlySet<string> | undefined>(undefined);
+const ToolApprovalRequests = createContext<ReturnType<typeof useToolApprovals> | undefined>(undefined);
 
-export function ToolApprovalScope({ sessionId, liveCalls, children }: {
+type ScopeProps = {
   sessionId: string | undefined;
   liveCalls: readonly ToolCall[];
   children: ReactNode;
-}) {
+};
+
+export function ToolApprovalScope(props: ScopeProps) {
   const approvals = useToolApprovals();
-  const pendingCallIds = useMemo(() => new Set(approvals.requests
+  return (
+    <ToolApprovalRequests.Provider value={approvals}>
+      <ToolApprovalSessionScope {...props} />
+    </ToolApprovalRequests.Provider>
+  );
+}
+
+export function ToolApprovalSessionScope({ sessionId, liveCalls, children }: ScopeProps) {
+  const approvals = useContext(ToolApprovalRequests);
+  const pendingCallIds = useMemo(() => new Set(approvals?.requests
     .filter((request) => request.sessionId === sessionId)
-    .map((request) => request.call.id)), [approvals.requests, sessionId]);
+    .map((request) => request.call.id)), [approvals?.requests, sessionId]);
+  const scope = useMemo(
+    () => approvals ? { sessionId, approvals, liveCalls } : undefined,
+    [sessionId, approvals, liveCalls],
+  );
 
   return (
-    <ToolApprovalContext.Provider value={{ sessionId, approvals, liveCalls }}>
+    <ToolApprovalContext.Provider value={scope}>
       <PendingToolCalls.Provider value={pendingCallIds}>
         {children}
       </PendingToolCalls.Provider>

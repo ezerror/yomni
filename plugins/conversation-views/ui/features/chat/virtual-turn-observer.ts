@@ -24,8 +24,7 @@ function schedule(group: Group) {
   if (group.frame || !group.pending.size) return;
   group.frame = requestAnimationFrame(() => {
     group.frame = 0;
-    // At most one new subtree per frame, with visible rows ahead of preloads.
-    // React can yield this work to wheel/keyboard events between components.
+    // Only offscreen preloads are spread across frames.
     let selected: Element | undefined,
       distance = Infinity;
     for (const [element, priority] of group.pending) {
@@ -70,7 +69,13 @@ function observerGroup(root: Element): Group {
                   0,
                 )
               : 0;
-            if (!entry.shown) group.pending.set(record.target, distance);
+            if (!entry.shown && distance === 0) {
+              group.pending.delete(record.target);
+              entry.shown = true;
+              entry.visible(true);
+            } else if (!entry.shown) {
+              group.pending.set(record.target, distance);
+            }
           } else group.pending.delete(record.target);
         }
         schedule(group);

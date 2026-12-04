@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PluginUiRequest, PluginUiView } from "@yomni/contracts";
 import { usePluginUi } from "./PluginUiProvider";
+import { usePagePreparation } from "../../page-transition";
 
 function cancelled(cause: unknown): boolean {
   return (
@@ -52,6 +53,7 @@ export function usePluginView(
   const mountRef = useRef<string | undefined>(undefined);
   const available =
     sessionOverride !== undefined || descriptors.some((item) => item.id === id);
+  usePagePreparation(enabled && available && (!!sessionId || projectComposer) && !view && !error);
   useEffect(() => {
     if (!enabled || !available || (!sessionId && !projectComposer)) return;
     const mountId = crypto.randomUUID();

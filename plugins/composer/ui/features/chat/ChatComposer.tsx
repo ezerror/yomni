@@ -624,7 +624,7 @@ export function ChatComposer({
     if (!autoFocus) return;
     const frame = requestAnimationFrame(() => {
       const editor = textarea.current;
-      if (!editor) return;
+      if (!editor?.checkVisibility({ visibilityProperty: true })) return;
       const doc = editor.ownerDocument;
       const active = doc.activeElement;
       if (active !== editor && active?.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return;
@@ -672,7 +672,9 @@ export function ChatComposer({
       sourcePath: string;
       attachment: import("@yomni/contracts").Attachment;
     }) => {
+      const editor = textarea.current;
       if (
+        (editor && !editor.checkVisibility({ visibilityProperty: true })) ||
         value.projectId !== domainProjectId(projectId) ||
         (value.sessionId && value.sessionId !== sessionId)
       )

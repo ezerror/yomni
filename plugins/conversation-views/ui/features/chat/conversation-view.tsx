@@ -1,34 +1,127 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation-workflow";
 
-type ConversationView = {
+export type ConversationView = {
   active: ConversationWorkflowSnapshot | null;
   generation: number;
 };
 
 export function createConversationView() {
   let snapshot: ConversationView = { active: null, generation: 0 };
+  let background = snapshot;
+  let stage: ConversationView | undefined;
+  let preparation: { finish(error?: unknown): void } | undefined;
+  let surfaceOwners = 0;
+  let backgroundPending = false;
   const listeners = new Set<() => void>();
   const scopedListeners = new Set<() => void>();
+  const backgroundListeners = new Set<() => void>();
+  const stageListeners = new Set<() => void>();
+  const chatReadiness = new Map<string, ConversationWorkflowSnapshot>();
+  const statusReadiness = new Set<string>();
+  const subscribe = (set: Set<() => void>, listener: () => void) => {
+    set.add(listener);
+    return () => { set.delete(listener); };
+  };
+  const notify = (set: Set<() => void>) => { for (const listener of set) listener(); };
+  const ready = (active: ConversationWorkflowSnapshot) =>
+    chatReadiness.get(active.id) === active && statusReadiness.has(active.id);
+  function settleIfReady() {
+    if (stage?.active && ready(stage.active)) preparation?.finish();
+  }
+  function flushBackground() {
+    backgroundPending = false;
+    if (background === snapshot) return;
+    background = snapshot;
+    notify(backgroundListeners);
+  }
+  function clearStage() {
+    preparation?.finish(new Error("Conversation preparation cancelled"));
+    if (!stage) return;
+    stage = undefined;
+    notify(stageListeners);
+  }
   return {
     getSnapshot: () => snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
+    subscribe: (listener: () => void) => subscribe(listeners, listener),
+    getBackground: () => background,
+    subscribeBackground: (listener: () => void) => subscribe(backgroundListeners, listener),
+    getStage: () => stage,
+    subscribeStage: (listener: () => void) => subscribe(stageListeners, listener),
+    attachSurface() {
+      surfaceOwners++;
       return () => {
-        listeners.delete(listener);
+        if (--surfaceOwners === 0) {
+          clearStage();
+          chatReadiness.clear();
+          statusReadiness.clear();
+        }
       };
     },
-    subscribeScoped(listener: () => void) {
-      scopedListeners.add(listener);
-      return () => {
-        scopedListeners.delete(listener);
-      };
+    canPrepare: () => surfaceOwners > 0,
+    isReady: ready,
+    getPreparedChat: (id: string) => chatReadiness.get(id),
+    cancelPreparation: clearStage,
+    forgetChat(active: ConversationWorkflowSnapshot) {
+      if (chatReadiness.get(active.id) === active) chatReadiness.delete(active.id);
     },
+    settleChat(active: ConversationWorkflowSnapshot, error?: unknown) {
+      if (error != null) {
+        if (stage?.active === active) preparation?.finish(error);
+        return;
+      }
+      chatReadiness.set(active.id, active);
+      settleIfReady();
+    },
+    forgetStatus(sessionId: string) {
+      statusReadiness.delete(sessionId);
+    },
+    settleStatus(sessionId: string, error?: unknown) {
+      if (error != null) {
+        if (stage?.active?.id === sessionId) preparation?.finish(error);
+        return;
+      }
+      statusReadiness.add(sessionId);
+      settleIfReady();
+    },
+    prepare(active: ConversationWorkflowSnapshot, signal?: AbortSignal) {
+      if (signal?.aborted) return Promise.reject(signal.reason);
+      clearStage();
+      if (ready(active)) return Promise.resolve();
+      stage = { active, generation: snapshot.generation + 1 };
+      return new Promise<void>((resolve, reject) => {
+        const abort = () => finish(signal?.reason);
+        const timeout = setTimeout(() => finish(new Error("Conversation preparation timed out")), 12000);
+        function finish(error?: unknown) {
+          clearTimeout(timeout);
+          signal?.removeEventListener("abort", abort);
+          preparation = undefined;
+          if (error != null) {
+            stage = undefined;
+            notify(stageListeners);
+            reject(error);
+          } else resolve();
+        }
+        preparation = { finish };
+        signal?.addEventListener("abort", abort, { once: true });
+        notify(stageListeners);
+      });
+    },
+    subscribeScoped: (listener: () => void) => subscribe(scopedListeners, listener),
     publish(active: ConversationView["active"], bump: boolean, scoped: boolean) {
       if (snapshot.active === active && !bump) return false;
       snapshot = { active, generation: snapshot.generation + Number(bump) };
-      for (const listener of listeners) listener();
-      if (scoped) for (const listener of scopedListeners) listener();
+      const committedStage = stage?.active === active;
+      if (committedStage) stage = undefined;
+      notify(listeners);
+      if (committedStage) notify(stageListeners);
+      if (scoped && typeof requestAnimationFrame === "function" && !document.hidden) {
+        if (!backgroundPending) {
+          backgroundPending = true;
+          requestAnimationFrame(() => setTimeout(flushBackground, 0));
+        }
+      } else flushBackground();
+      if (scoped) notify(scopedListeners);
       return true;
     },
   };
@@ -53,10 +146,15 @@ export function ConversationRegion({
   view,
   children,
   render,
+  background = false,
 }: {
   view: ConversationViewStore;
   children?: ReactNode;
   render: (snapshot: ConversationView, children: ReactNode) => ReactNode;
+  background?: boolean;
 }) {
-  return render(useSyncExternalStore(view.subscribe, view.getSnapshot), children);
+  return render(useSyncExternalStore(
+    background ? view.subscribeBackground : view.subscribe,
+    background ? view.getBackground : view.getSnapshot,
+  ), children);
 }
