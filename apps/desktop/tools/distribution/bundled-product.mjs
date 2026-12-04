@@ -64,6 +64,7 @@ export async function stageBundledPlugins(
   hostVersion,
   cache,
   skillsDirectory = resolve(packageRoot, "../skills"),
+  matchesHostZod,
 ) {
   const { readBundledPluginLock } = await packageApi();
   const lock = await readBundledPluginLock(packageRoot);
@@ -84,6 +85,7 @@ export async function stageBundledPlugins(
       join(prepared, item.directory),
       join(destination, item.directory),
       join(cache, "installations", item.generation),
+      matchesHostZod,
     );
   await writeFile(
     join(destination, "lock.json"),

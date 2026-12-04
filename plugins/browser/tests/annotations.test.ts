@@ -92,9 +92,9 @@ async function fixture() {
     id: string,
     permissions: string[],
     services: Record<string, PluginService>,
+    providedPermissions = permissions.filter((permission) => permission.startsWith(id + ".")),
   ): PluginSource {
-    const definitions = permissions
-      .filter((p) => p.startsWith(id + "."))
+    const definitions = providedPermissions
       .map((id) => ({
         id,
         title: id,
@@ -122,6 +122,7 @@ async function fixture() {
       }),
     };
   }
+  runtime.add(source("yomni.native-browser", ["yomni.browser.control"], {}, ["yomni.browser.control"]));
   runtime.add(
     source("yomni.platform-electron", [], {
       "yomni.platform-electron.window-delivery": {

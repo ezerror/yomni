@@ -26,6 +26,9 @@ test("runtime pruning preserves current native files and directories, licenses a
     "node-pty/third_party/compiler.cpp",
     "node-pty/lib/index.js.map",
     "node-pty/lib/index.d.ts",
+    ...(process.platform === "win32"
+      ? [`node-pty/prebuilds/${target}/conpty.pdb`]
+      : []),
   ];
   try {
     for (const file of [...kept, ...removed]) {

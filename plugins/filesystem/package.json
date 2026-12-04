@@ -6,7 +6,8 @@
   "files": [
     "yomni-manifest.json",
     "dist",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "scripts": {
     "test": "node tools/test.mjs",
@@ -28,6 +29,8 @@
     "@yomni/plugin-sdk": "0.1.0",
     "@yomni/ui": "0.1.0",
     "@types/react": "^19.2.17",
+    "jimp": "1.6.1",
+    "mammoth": "1.13.0",
     "react": "^19.1.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "vitest": "^3.2.7",
@@ -42,9 +45,7 @@
     "iconv-lite": "0.7.3",
     "ignore": "7.0.5",
     "image-size": "2.0.2",
-    "jimp": "1.6.1",
     "jszip": "3.10.1",
-    "mammoth": "1.13.0",
     "prettier": "3.6.2",
     "supports-color": "8.1.1",
     "word-extractor": "1.0.4"

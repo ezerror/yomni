@@ -1,3 +1,4 @@
+import { extractAttachmentText } from "../src/attachment-text";
 import { expect, it, vi } from "vitest";
 import { appendFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,7 +8,7 @@ import { AttachmentService } from "../src/attachment-service";
 it("reads a managed model image through a bounded handle", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-image-read-"));
   try {
-    const attachments = new AttachmentService(root);
+    const attachments = new AttachmentService(root, extractAttachmentText);
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
     const item = await attachments.upload("image.png", bytes);
     expect(await attachments.image(item.id)).toEqual({
@@ -26,7 +27,7 @@ it("reads a managed model image through a bounded handle", async () => {
 it("rejects an image changed after metadata validation rather than reading arbitrary new bytes", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-image-race-"));
   try {
-    const attachments = new AttachmentService(root);
+    const attachments = new AttachmentService(root, extractAttachmentText);
     const item = await attachments.upload(
       "image.png",
       Buffer.from([0x89, 0x50]),

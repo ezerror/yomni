@@ -13,7 +13,10 @@ import {
 import { join, relative, resolve, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
-import { materializePackage } from "../tools/distribution/materialize-package.mjs";
+import {
+  materializePackage,
+  sharedBundledZod,
+} from "../tools/distribution/materialize-package.mjs";
 
 async function fixturePackage(
   directory,
@@ -43,6 +46,53 @@ async function withInstallation(run) {
     await rm(root, { recursive: true, force: true });
   }
 }
+
+it.each([
+  "identical",
+  "local build",
+  "different version",
+  "missing host",
+  "standalone install",
+])("resolves the correct Zod package for a %s", async (scenario) => {
+  await withInstallation(
+    async ({ root, installation, source, destination }) => {
+      const modules = join(root, "node_modules");
+      const shared = join(modules, "zod");
+      const original = join(installation, "node_modules/zod");
+      await fixturePackage(source, "app", { dependencies: { zod: "*" } });
+      await fixturePackage(original, "zod");
+      await writeFile(join(original, "schema.json"), "private");
+      if (scenario !== "missing host") {
+        await fixturePackage(shared, "zod", {
+          version: scenario === "different version" ? "2.0.0" : "1.0.0",
+        });
+        await writeFile(
+          join(shared, "schema.json"),
+          scenario === "local build" ? "changed" : "private",
+        );
+      }
+      const matches =
+        scenario === "standalone install"
+          ? undefined
+          : await sharedBundledZod(modules);
+      await materializePackage(source, destination, installation, matches);
+      const resolved = createRequire(join(destination, "package.json")).resolve(
+        "zod/package.json",
+      );
+      const expected =
+        scenario === "identical"
+          ? shared
+          : join(destination, "node_modules/zod");
+      expect(resolved).toBe(join(expected, "package.json"));
+      expect(await readFile(join(expected, "schema.json"), "utf8")).toBe(
+        "private",
+      );
+      expect(await readFile(join(original, "schema.json"), "utf8")).toBe(
+        "private",
+      );
+    },
+  );
+});
 
 const optionalManifest = (kind) =>
   kind === "dependency"

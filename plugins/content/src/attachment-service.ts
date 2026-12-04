@@ -8,10 +8,7 @@ import type {
   CodeReviewAnnotation,
   ToolImage,
 } from "@yomni/contracts";
-import {
-  attachmentTextRevision,
-  extractAttachmentText,
-} from "./attachment-text";
+import { attachmentTextRevision } from "./attachment-text";
 import { readJson, writeJson } from "./atomic-json";
 import { readExactFile } from "./read-exact-file";
 import { detectAttachmentMime } from "./attachment-format";
@@ -38,11 +35,7 @@ export class AttachmentService {
   }
   constructor(
     private readonly root: string,
-    private readonly extractor: (
-      metadata: Attachment,
-      bytes: Buffer,
-      signal?: AbortSignal,
-    ) => Promise<AttachmentExtraction> = extractAttachmentText,
+    private readonly extractor: AttachmentExtractor,
   ) {}
   async uploadMany(
     files: readonly AttachmentUpload[],

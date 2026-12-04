@@ -1,7 +1,10 @@
 import { inspectInstaller } from "../apps/desktop/tools/distribution/installer-inventory.mjs";
-import { selectBundledPlugins } from "../apps/desktop/tools/distribution/bundled-product.mjs";
+import {
+  assertBundledSubset,
+  selectBundledPlugins,
+} from "../apps/desktop/tools/distribution/bundled-product.mjs";
 import { bundledSkillCatalog } from "./bundled-plugins.mjs";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
 import {
   readFile,
@@ -84,19 +87,29 @@ export async function releaseApi() {
     ...require(join(host, "artifacts/app-release-api/host-capabilities.cjs")),
   };
 }
-export async function createReleaseMetadata({
-  installer,
-  version,
-  notes,
-  expectedLock,
-  publishedAt = new Date().toISOString(),
-}) {
+async function releaseMetadata(
+  {
+    installer,
+    version,
+    notes,
+    expectedLock,
+    publishedAt = new Date().toISOString(),
+  },
+  inspection,
+) {
   const filename = `${productBrand.installerPrefix}-${version}-x64.exe`;
   if (basename(installer) !== filename)
     throw new Error("Installer filename/version mismatch");
-  const bytes = await readFile(installer);
   if (!expectedLock) throw new Error("Expected bundled product lock required");
-  const actual = await inspectInstaller(bytes, expectedLock);
+  if (!inspection) {
+    const bytes = await readFile(installer);
+    inspection = {
+      inventory: await inspectInstaller(bytes, expectedLock),
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      bytes: bytes.length,
+    };
+  }
+  const actual = inspection.inventory;
   if (actual.version !== version)
     throw new Error("Installer application version mismatch");
   if (actual.platform !== "win32" || actual.arch !== "x64")
@@ -116,11 +129,15 @@ export async function createReleaseMetadata({
         platform: "win32-x64",
         filename,
         url: `https://github.com/ezerror/yomni/releases/download/v${version}/${filename}`,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
-        bytes: bytes.length,
+        sha256: inspection.sha256,
+        bytes: inspection.bytes,
       },
     ],
   });
+}
+
+export function createReleaseMetadata(options) {
+  return releaseMetadata(options);
 }
 
 /** Write the current Yomni installer and release feed. */
@@ -223,9 +240,12 @@ export async function buildReleaseInstaller(output, version, runCommand = run) {
     throw new Error("Packaged application version mismatch");
 
   const installerOutput = join(output, "installer");
+  // Accept the inspection only from this invocation of the installer builder.
+  const verificationKey = randomBytes(32).toString("hex");
   await runCommand(host, ["run", "package:installer", "--", product], {
     ...process.env,
     YOMNI_PACKAGE_OUTPUT: installerOutput,
+    YOMNI_RELEASE_VERIFICATION_KEY: verificationKey,
   });
   const installer = join(
     installerOutput,
@@ -234,9 +254,19 @@ export async function buildReleaseInstaller(output, version, runCommand = run) {
   const integrity = JSON.parse(
     await readFile(join(installerOutput, "integrity.json"), "utf8"),
   );
-  if (integrity.passed !== true || integrity.installer !== installer)
+  const { inspection, authentication } = integrity;
+  if (
+    integrity.passed !== true ||
+    integrity.installer !== installer ||
+    inspection?.installer !== installer ||
+    authentication !==
+      createHmac("sha256", verificationKey)
+        .update(JSON.stringify(inspection))
+        .digest("hex")
+  )
     throw new Error("Installer verification result does not match this build");
-  return { installer, expectedLock: result.bundledLock };
+  assertBundledSubset(inspection.inventory.lock, result.bundledLock);
+  return { installer, expectedLock: result.bundledLock, inspection };
 }
 
 export async function releaseApplication(args = process.argv.slice(2)) {
@@ -346,6 +376,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
   }
   let installer = value("--installer");
   let expectedLock;
+  let inspection;
   const releaseRoot = join(host, "release");
   await mkdir(releaseRoot, { recursive: true });
   const output = await mkdtemp(
@@ -357,7 +388,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
         "Release checks skipped by explicit --skip-checks; building and verifying release assets.",
       );
     else await run(root, ["run", "check:release"]);
-    ({ installer, expectedLock } = await buildReleaseInstaller(
+    ({ installer, expectedLock, inspection } = await buildReleaseInstaller(
       output,
       version,
     ));
@@ -378,12 +409,15 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     );
   }
   const selected = expectedLock.plugins;
-  const metadata = await createReleaseMetadata({
-    installer,
-    version,
-    notes,
-    expectedLock,
-  });
+  const metadata = await releaseMetadata(
+    {
+      installer,
+      version,
+      notes,
+      expectedLock,
+    },
+    inspection,
+  );
   const releaseAssets = await writeReleaseAssets(output, installer, metadata);
   await writeFile(join(output, "release-notes.md"), notes);
   await writeFile(

@@ -3,6 +3,7 @@ import { verifyBundledProduct } from "./bundled-product.mjs";
 import { createPackageOutput } from "./package-output.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { createHash, createHmac } from "node:crypto";
 import { writeFile, readFile, access, open } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, resolve, join } from "node:path";
@@ -10,8 +11,36 @@ import { fileURLToPath } from "node:url";
 import { readInstallerPayload } from "./installer-integrity.mjs";
 import { productBrand } from "../../../../tools/product-brand.mjs";
 const product = resolve(process.argv[2] ?? "");
-if (!process.argv[2])
-  throw new Error("Pass the packaged Windows product directory");
+const options = process.argv.slice(3);
+const configured =
+  process.env.ELECTRON_BUILDER_COMPRESSION_LEVEL !== undefined ||
+  process.env.ELECTRON_BUILDER_7Z_FILTER !== undefined;
+const profile = options[0] ?? (configured ? undefined : "--balanced");
+const compressionLevel =
+  new Map([
+    ["--fast", "3"],
+    ["--balanced", "5"],
+    ["--compact", "9"],
+  ]).get(profile) ?? /^--level=([0-9])$/.exec(profile ?? "")?.[1];
+if (
+  !process.argv[2] ||
+  options.length > 1 ||
+  (options.length && compressionLevel === undefined)
+)
+  throw new Error(
+    "Pass the packaged Windows product directory, optionally followed by --balanced, --compact, --fast or --level=0..9",
+  );
+const verificationKey = process.env.YOMNI_RELEASE_VERIFICATION_KEY;
+delete process.env.YOMNI_RELEASE_VERIFICATION_KEY;
+const builderEnv = {
+  ...process.env,
+  YOMNI_BALANCED_INSTALLER: profile === "--balanced" ? "1" : "0",
+};
+if (compressionLevel) {
+  builderEnv.ELECTRON_BUILDER_COMPRESSION_LEVEL = compressionLevel;
+  if (profile === "--compact") delete builderEnv.ELECTRON_BUILDER_7Z_FILTER;
+  else builderEnv.ELECTRON_BUILDER_7Z_FILTER = "BCJ";
+}
 await access(join(product, productBrand.executable));
 await access(join(product, "resources/yomni.ico"));
 const output = await createPackageOutput(resolve("release"), "installer");
@@ -89,7 +118,11 @@ try {
       "--publish",
       "never",
     ],
-    { stdio: ["ignore", log.fd, log.fd], windowsHide: true },
+    {
+      stdio: ["ignore", log.fd, log.fd],
+      windowsHide: true,
+      env: builderEnv,
+    },
   );
   const [code, signal] = await once(child, "close").catch((cause) => {
     throw new Error(`Could not start the installer builder. See ${buildLog}`, {
@@ -113,12 +146,21 @@ const payload = readInstallerPayload(installerBytes);
 const packaged = await inspectInstaller(installerBytes, actual.lock);
 if (packaged.version !== version)
   throw new Error("Installer product version mismatch");
+const integrity = { installer, payloadBytes: payload.length, passed: true };
+if (verificationKey) {
+  const inspection = {
+    installer,
+    sha256: createHash("sha256").update(installerBytes).digest("hex"),
+    bytes: installerBytes.length,
+    inventory: packaged,
+  };
+  integrity.inspection = inspection;
+  integrity.authentication = createHmac("sha256", verificationKey)
+    .update(JSON.stringify(inspection))
+    .digest("hex");
+}
 await writeFile(
   join(output, "integrity.json"),
-  JSON.stringify(
-    { installer, payloadBytes: payload.length, passed: true },
-    null,
-    2,
-  ),
+  JSON.stringify(integrity, null, 2),
 );
 console.log(`Installer: ${output}`);

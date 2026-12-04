@@ -171,6 +171,9 @@ export async function pruneRuntime(root) {
       const target = join(path, entry.name);
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) {
+        // Built-in packages can resolve this exact, byte-matched distribution
+        // from the common runtime, including its source and types exports.
+        if (path === root && entry.name === "zod") continue;
         if (
           ["test", "tests", "__tests__", "typings", ".github"].includes(
             entry.name,
@@ -199,5 +202,21 @@ export async function pruneRuntime(root) {
         ].includes(directory)
       )
         await remove(join(prebuilds, directory));
+  }
+  if (process.platform === "win32") {
+    const binaries = join(
+      root,
+      "node-pty",
+      "prebuilds",
+      `win32-${process.arch}`,
+    );
+    for (const entry of await readdir(binaries, { withFileTypes: true }).catch(
+      (error) => {
+        if (error.code === "ENOENT") return [];
+        throw error;
+      },
+    ))
+      if (entry.isFile() && entry.name.endsWith(".pdb"))
+        await unlink(join(binaries, entry.name));
   }
 }

@@ -4,6 +4,7 @@ import type { PluginContext } from "@yomni/contracts/plugin";
 import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models";
 
 import { join } from "node:path";
+import { existsSync } from "node:fs";
 import type { PluginModule } from "@yomni/contracts";
 import { AssistantService } from "./assistant-service";
 import { AssistantMemoryService } from "./assistant-memory-service";
@@ -35,8 +36,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       },
       { signal: host.signal },
     );
+    const shippedRuntime = join(host.resourcePath, "dist", "runtime");
     const memory = new AssistantMemoryService(join(directory, "memory"), {
-      runtimeDirectory: join(host.resourcePath, "runtime"),
+      runtimeDirectory: existsSync(shippedRuntime)
+        ? shippedRuntime
+        : join(host.resourcePath, "runtime"),
       workspace: (id) => service.get(id).workspacePath,
       model: (id, request, settings, signal) =>
         completeMemoryModel(

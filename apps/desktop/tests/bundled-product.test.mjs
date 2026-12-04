@@ -137,16 +137,26 @@ it("refuses corrupt source packages before producing a product lock", () =>
     await expect(readFile(join(f.root, "staged/lock.json"))).rejects.toThrow();
   }));
 
-it("writes live installer logs and preserves them when the builder fails", () =>
-  withFixture(async (f) => {
-    await writeFile(join(f.product, productBrand.executable), "");
-    await writeFile(join(f.product, "resources/yomni.ico"), "");
-    const builder = join(f.root, "builder.cjs");
-    const preload = join(f.root, "resolve-builder.mjs");
-    const finish = join(f.root, "finish-builder");
-    await writeFile(
-      preload,
-      `
+it.each([
+  { args: [], settings: "7/BCJ2", customEnvironment: true },
+  { args: [], settings: "5/BCJ/8MiB" },
+  { args: ["--compact"], settings: "9/auto" },
+  { args: ["--level=4"], settings: "4/BCJ" },
+  { args: ["--level=5"], settings: "5/BCJ" },
+  { args: ["--balanced"], settings: "5/BCJ/8MiB" },
+  { args: ["--fast"], settings: "3/BCJ" },
+])(
+  "passes the $settings compression settings and retains the builder log on failure",
+  ({ args, settings, customEnvironment }) =>
+    withFixture(async (f) => {
+      await writeFile(join(f.product, productBrand.executable), "");
+      await writeFile(join(f.product, "resources/yomni.ico"), "");
+      const builder = join(f.root, "builder.cjs");
+      const preload = join(f.root, "resolve-builder.mjs");
+      const finish = join(f.root, "finish-builder");
+      await writeFile(
+        preload,
+        `
 import { registerHooks } from "node:module";
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -157,12 +167,14 @@ registerHooks({
   },
 });
 `,
-    );
-    await writeFile(
-      builder,
-      `
+      );
+      await writeFile(
+        builder,
+        `
 const { existsSync } = require("node:fs");
 console.log("compressing product");
+const dictionary = process.env.YOMNI_BALANCED_INSTALLER === "1" ? "/8MiB" : "";
+console.log(process.env.ELECTRON_BUILDER_COMPRESSION_LEVEL + "/" + (process.env.ELECTRON_BUILDER_7Z_FILTER ?? "auto") + dictionary);
 console.error("builder diagnostic");
 const wait = setInterval(() => {
   if (!existsSync(process.env.YOMNI_TEST_FINISH_BUILDER)) return;
@@ -171,60 +183,68 @@ const wait = setInterval(() => {
   process.exitCode = 37;
 }, 20);
 `,
-    );
-    const script = fileURLToPath(
-      new URL("../tools/distribution/package-installer.mjs", import.meta.url),
-    );
-    const child = spawn(
-      process.execPath,
-      ["--import", pathToFileURL(preload).href, script, f.product],
-      {
-        cwd: f.root,
-        env: {
-          ...Object.fromEntries(
-            Object.entries(process.env).filter(
-              ([key]) => key.toLowerCase() !== "npm_execpath",
+      );
+      const script = fileURLToPath(
+        new URL("../tools/distribution/package-installer.mjs", import.meta.url),
+      );
+      const child = spawn(
+        process.execPath,
+        ["--import", pathToFileURL(preload).href, script, f.product, ...args],
+        {
+          cwd: f.root,
+          env: {
+            ...Object.fromEntries(
+              Object.entries(process.env).filter(
+                ([key]) => key.toLowerCase() !== "npm_execpath",
+              ),
             ),
-          ),
-          YOMNI_TEST_FINISH_BUILDER: finish,
-        },
-        windowsHide: true,
-      },
-    );
-    const done = once(child, "close");
-    let stdout = "";
-    let stderr = "";
-    child.stdout.on("data", (chunk) => {
-      stdout += chunk;
-    });
-    child.stderr.on("data", (chunk) => {
-      stderr += chunk;
-    });
-    let logPath;
-    try {
-      await expect
-        .poll(
-          async () => {
-            logPath = /^Installer build log: (.*)$/m.exec(stdout)?.[1];
-            return logPath ? readFile(logPath, "utf8") : "";
+            YOMNI_TEST_FINISH_BUILDER: finish,
+            ELECTRON_BUILDER_COMPRESSION_LEVEL:
+              customEnvironment || args.length ? "7" : undefined,
+            ELECTRON_BUILDER_7Z_FILTER:
+              customEnvironment || args.length ? "BCJ2" : undefined,
           },
-          { timeout: 3000 },
-        )
-        .toContain("builder diagnostic");
-      expect(await readFile(logPath, "utf8")).toContain("compressing product");
-      expect(child.exitCode).toBeNull();
-    } finally {
-      await writeFile(finish, "");
-      await done;
-    }
-    expect(child.exitCode).not.toBe(0);
-    expect(stderr).toContain("Installer build failed (exit code 37)");
-    expect(stderr).toContain(logPath);
-    expect(await readFile(logPath, "utf8")).toContain("compression failed");
-    await expect(
-      readFile(join(dirname(logPath), "integrity.json")),
-    ).rejects.toMatchObject({ code: "ENOENT" });
-  }));
+          windowsHide: true,
+        },
+      );
+      const done = once(child, "close");
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (chunk) => {
+        stdout += chunk;
+      });
+      child.stderr.on("data", (chunk) => {
+        stderr += chunk;
+      });
+      let logPath;
+      try {
+        await expect
+          .poll(
+            async () => {
+              logPath = /^Installer build log: (.*)$/m.exec(stdout)?.[1];
+              return logPath ? readFile(logPath, "utf8") : "";
+            },
+            { timeout: 10_000 },
+          )
+          .toContain("builder diagnostic");
+        const lines = (await readFile(logPath, "utf8")).split(/\r?\n/);
+        expect(lines).toContain("compressing product");
+        expect(lines).toContain(settings);
+        expect(child.exitCode).toBeNull();
+      } finally {
+        await writeFile(finish, "");
+        await done;
+      }
+      expect(child.exitCode).not.toBe(0);
+      expect(stderr).toContain("Installer build failed (exit code 37)");
+      expect(stderr).toContain(logPath);
+      expect(await readFile(logPath, "utf8")).toContain("compression failed");
+      await expect(
+        readFile(join(dirname(logPath), "integrity.json")),
+      ).rejects.toMatchObject({ code: "ENOENT" });
+    }),
+  20_000,
+);
 
 it.runIf(process.platform === "win32")(
   "verifies actual installer archives and rejects duplicate members and altered package bytes",

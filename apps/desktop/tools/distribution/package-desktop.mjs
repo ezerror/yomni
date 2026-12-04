@@ -1,5 +1,6 @@
 import { buildWindowsUpdateHelper } from "./build-update-helper.mjs";
 import { pruneBundledPluginRuntime, pruneRuntime } from "./prune-runtime.mjs";
+import { compactPiRuntime } from "./pi-runtime.mjs";
 import { createPackageOutput } from "./package-output.mjs";
 import { prepareWindowsConsoleNode } from "./console-node.mjs";
 import { existsSync } from "node:fs";
@@ -22,6 +23,7 @@ import { dirname, join, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
 import { productBrand } from "../../../../tools/product-brand.mjs";
+import { sharedBundledZod } from "./materialize-package.mjs";
 
 import { HOST_CAPABILITIES } from "../../../../packages/contracts/dist/index.js";
 import { bundledSkillCatalog } from "../../../../tools/bundled-plugins.mjs";
@@ -80,7 +82,12 @@ await writeFile(
     2,
   ),
 );
-await cp(join(root, "out"), join(appDir, "out"), { recursive: true });
+// Electron Vite emits these two targets. Window frontends ship in their plugins.
+for (const target of ["main", "preload"]) {
+  await cp(join(root, "out", target), join(appDir, "out", target), {
+    recursive: true,
+  });
+}
 await cp(join(root, "config"), join(resources, "config"), {
   recursive: true,
 });
@@ -104,28 +111,6 @@ if (process.env.YOMNI_CONFIG || process.env.YOMNI_DEFAULT_CONFIG)
 const composition = parse(
   await readFile(join(resources, "config/default.yml"), "utf8"),
 );
-const selected = await stageBundledPlugins(
-  join(root, "plugin-packages"),
-  composition,
-  join(resources, "plugins"),
-  pkg.version,
-  join(root, "artifacts/bundled-plugins"),
-);
-await pruneBundledPluginRuntime(
-  join(resources, "plugins"),
-  `${process.platform}-${process.arch}`,
-);
-const pluginArchive = await archiveBundledPlugins(resources, selected);
-const bundledIds = new Set([
-  ...(await bundledSkillCatalog(join(resources, "skills"))).map(
-    (skill) => skill.id,
-  ),
-  ...selected.plugins.map((item) => item.id),
-]);
-for (const profile of Object.values(composition.profiles))
-  for (const id of Object.keys(profile.plugins ?? {}))
-    if (!bundledIds.has(id)) delete profile.plugins[id];
-await writeFile(join(resources, "config/default.yml"), stringify(composition));
 const hasNotices = await access(join(root, "third-party")).then(
   () => true,
   () => false,
@@ -190,6 +175,33 @@ try {
   await writeFile(
     join(run, "runtime-patches.txt"),
     patched.stdout + patched.stderr,
+  );
+  const skillsDirectory = join(resources, "skills");
+  const selected = await stageBundledPlugins(
+    join(root, "plugin-packages"),
+    composition,
+    join(resources, "plugins"),
+    pkg.version,
+    join(root, "artifacts/bundled-plugins"),
+    skillsDirectory,
+    await sharedBundledZod(join(appDir, "node_modules")),
+  );
+  await pruneBundledPluginRuntime(
+    join(resources, "plugins"),
+    `${process.platform}-${process.arch}`,
+  );
+  await compactPiRuntime(join(resources, "plugins", "pi-agent"));
+  const pluginArchive = await archiveBundledPlugins(resources, selected);
+  const bundledIds = new Set([
+    ...(await bundledSkillCatalog(skillsDirectory)).map((skill) => skill.id),
+    ...selected.plugins.map((item) => item.id),
+  ]);
+  for (const profile of Object.values(composition.profiles))
+    for (const id of Object.keys(profile.plugins ?? {}))
+      if (!bundledIds.has(id)) delete profile.plugins[id];
+  await writeFile(
+    join(resources, "config/default.yml"),
+    stringify(composition),
   );
   const installedPackage = JSON.parse(
     await readFile(join(appDir, "package.json"), "utf8"),
@@ -271,6 +283,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     arch: process.arch,
     electronVersion,
     out: join(run, "product"),
+    tmpdir: false,
     asar: false,
     prune: false,
     ...(process.env.YOMNI_ELECTRON_ZIP_DIR
@@ -282,22 +295,25 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
         }
       : {}),
     icon: join(root, "assets/yomni.ico"),
-    extraResource: [
-      join(root, "assets/yomni.ico"),
-      ...(hasNotices ? [join(resources, "third-party")] : []),
-      join(resources, "plugins"),
-      ...(pluginArchive ? [pluginArchive] : []),
-      join(resources, "skills"),
-      join(resources, "config"),
-      join(resources, "market-source.json"),
-      join(resources, "plugin-build"),
-      join(resources, "host-runtime.json"),
-      join(resources, "update-helper"),
-      consoleNode.directory,
-    ],
+    extraResource: [join(root, "assets/yomni.ico"), consoleNode.directory],
   });
-  for (const product of paths) {
-    await verifyBundledProduct(product, selected);
+  if (paths.length !== 1 || dirname(resolve(paths[0])) !== join(run, "product"))
+    throw new Error("Unexpected packaged Windows output directory");
+  // This staging tree belongs to this one product. Move it on the same volume
+  // instead of asking Electron Packager to copy each dependency a second time.
+  const shippedResources = join(paths[0], "resources");
+  for (const name of [
+    "plugins",
+    ...(pluginArchive ? ["plugins.asar"] : []),
+    "skills",
+    "config",
+    "market-source.json",
+    "plugin-build",
+    "host-runtime.json",
+    "update-helper",
+    ...(hasNotices ? ["third-party"] : []),
+  ]) {
+    await rename(join(resources, name), join(shippedResources, name));
   }
   // Both app and plugin CJS/ESM/worker imports resolve through this common ancestor.
   for (const product of paths) {
@@ -313,6 +329,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     for (const file of await readdir(localeRoot))
       if (!["en-US.pak", "zh-CN.pak"].includes(file))
         await rm(join(localeRoot, file));
+    await verifyBundledProduct(product, selected);
   }
   const result = {
     format: "portable-directory",

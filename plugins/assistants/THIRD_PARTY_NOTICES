@@ -8,7 +8,7 @@ PAL's worker.py is a separate transport and lifecycle adapter.
 CPython 3.13.18 (python-build-standalone release 20261026)
 https://github.com/astral-sh/python-build-standalone
 The pinned Windows x64 runtime and its included libraries are distributed
-with their original licenses in runtime/python/python/LICENSE.txt and the runtime
-library directories. runtime-lock.json records the release and SHA-256.
+with their original licenses in dist/runtime/python/python/LICENSE.txt and the
+bundled libraries. dist/runtime/runtime-lock.json records the source release and SHA-256.
 The runtime is downloaded only during development/build preparation and
 copied into the bundled plugin package. Installed PAL does not download it.

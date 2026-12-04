@@ -48,6 +48,11 @@ it("copies the ordinary plugin resource tree and runs its Python/SQLite/engine w
     await readFile(join(resources, "runtime-lock.json"), "utf8"),
   );
   const target = lock.python.targets[`${process.platform}-${process.arch}`];
+  expect(
+    await readFile(join(resources, "python/python/python313.zip")).then(
+      (bytes) => bytes.subarray(0, 2).toString(),
+    ),
+  ).toBe("PK");
   expect(await readFile(join(resources, "vendor/LICENSE"), "utf8")).toContain(
     "Permission is hereby granted",
   );

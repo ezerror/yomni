@@ -6,7 +6,8 @@
   "license": "MIT",
   "files": [
     "yomni-manifest.json",
-    "dist"
+    "dist",
+    "NOTICE"
   ],
   "exports": "./dist/index.cjs",
   "scripts": {
@@ -17,8 +18,7 @@
   },
   "dependencies": {
     "zod": "^3.24.1",
-    "yauzl": "^3.4.0",
-    "mammoth": "1.13.0"
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@yomni/contracts": "0.1.0",
@@ -29,7 +29,8 @@
     "@types/yauzl": "^3.4.0",
     "typescript": "^5.9.2",
     "vitest": "^3.2.7",
-    "jszip": "3.10.1"
+    "jszip": "3.10.1",
+    "mammoth": "1.13.0"
   },
   "yomni": {
     "id": "yomni.content",

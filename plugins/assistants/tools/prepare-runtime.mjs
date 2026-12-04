@@ -50,8 +50,36 @@ export async function prepareMemoryRuntime(destination) {
       windowsHide: true,
     });
   }
+  let verifiedExecutable = executable;
+  if (destination) {
+    const shipped = resolve(destination);
+    const python = join(shipped, "python", dirname(target.executable));
+    await mkdir(python, { recursive: true });
+    for (const name of [
+      "worker.py",
+      "runtime-lock.json",
+      "THIRD_PARTY_NOTICES",
+      "vendor",
+    ])
+      await cp(join(source, name), join(shipped, name), {
+        recursive: true,
+        filter: (path) =>
+          !path.endsWith("__pycache__") && !path.endsWith(".pyc"),
+      });
+    await exec(
+      toNamespacedPath(executable),
+      [
+        "-I",
+        "-B",
+        join(source, "../tools/package-memory-python.py"),
+        toNamespacedPath(python),
+      ],
+      { windowsHide: true },
+    );
+    verifiedExecutable = join(shipped, "python", target.executable);
+  }
   const probe = await exec(
-    toNamespacedPath(executable),
+    toNamespacedPath(verifiedExecutable),
     [
       "-I",
       "-B",
@@ -62,11 +90,6 @@ export async function prepareMemoryRuntime(destination) {
   );
   if (probe.stdout.trim() !== lock.python.version)
     throw new Error("Bundled Python version mismatch");
-  if (destination)
-    await cp(source, destination, {
-      recursive: true,
-      filter: (path) => !path.includes("__pycache__"),
-    });
   return {
     executable,
     version: lock.python.version,

@@ -13,19 +13,16 @@ const { lstat, readdir, realpath, rm, writeFile } = physicalFiles;
 // filesystem, including external commands, native loaders and asset delivery.
 const physicalPlugins = new Set([
   "app-assistants",
-  "browser",
   "content",
   "filesystem",
   "history-search",
   "knowledge",
-  "local-embeddings",
   "memory",
   "model-cli",
   "pdf-text",
   "pets",
   "pi-agent",
   "search",
-  "skills",
   "ssh",
   "visualize",
 ]);

@@ -7,14 +7,13 @@
   "files": [
     "yomni-manifest.json",
     "dist",
-    "runtime",
     "LICENSE",
     "THIRD_PARTY_NOTICES"
   ],
   "exports": "./dist/index.cjs",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
-    "build": "node tools/prepare-runtime.mjs && yomni-plugin-build .",
+    "build": "yomni-plugin-build . && node tools/prepare-runtime.mjs dist/runtime",
     "pack": "yomni-plugin pack .",
     "test": "vitest run",
     "dev": "node ../../tools/workspace.mjs dev --plugin assistants",

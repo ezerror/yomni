@@ -3,7 +3,7 @@ import {
   installerFixture,
 } from "./fixtures/bundled-product.mjs";
 import { expect, it } from "vitest";
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
@@ -103,7 +103,7 @@ it("passes each release's own portable build to its installer", async () => {
       format: 2,
       plugins: [{ id: "yomni.fixture", generation: String(index) }],
     }));
-    const builds = outputs.map((output, index) =>
+    const build = (output, index, tamper) =>
       buildReleaseInstaller(output, version, async (_cwd, args, env) => {
         const destination = env.YOMNI_PACKAGE_OUTPUT;
         const product = join(output, "portable", "product");
@@ -128,17 +128,44 @@ it("passes each release's own portable build to its installer", async () => {
         expect(destination).toBe(join(output, "installer"));
         await mkdir(destination);
         const installer = join(destination, `Yomni-Setup-${version}-x64.exe`);
+        const inspection = {
+          installer,
+          sha256: createHash("sha256").update("fixture").digest("hex"),
+          bytes: 7,
+          inventory: {
+            lock: tamper === "lock" ? locks[1 - index] : locks[index],
+          },
+        };
+        const authentication = createHmac(
+          "sha256",
+          env.YOMNI_RELEASE_VERIFICATION_KEY,
+        )
+          .update(JSON.stringify(inspection))
+          .digest("hex");
+        if (tamper === "report") inspection.bytes++;
         await writeFile(
           join(destination, "integrity.json"),
-          JSON.stringify({ passed: true, installer }),
+          JSON.stringify({
+            passed: true,
+            installer,
+            inspection,
+            authentication,
+          }),
         );
-      }),
-    );
-    expect(await Promise.all(builds)).toEqual(
+      });
+    expect(
+      await Promise.all(outputs.map((output, index) => build(output, index))),
+    ).toMatchObject(
       outputs.map((output, index) => ({
         installer: join(output, "installer", "Yomni-Setup-0.1.0-x64.exe"),
         expectedLock: locks[index],
       })),
+    );
+    await expect(build(join(root, "modified"), 0, "report")).rejects.toThrow(
+      "verification result does not match this build",
+    );
+    await expect(build(join(root, "wrong-lock"), 0, "lock")).rejects.toThrow(
+      "entry differs from source lock",
     );
     await expect(
       buildReleaseInstaller(
@@ -213,6 +240,15 @@ it.runIf(process.platform === "win32")(
         await readFile(installer),
       );
       await writeFile(installer, "interrupted");
+      // An externally supplied installer may come alongside old builder evidence.
+      await writeFile(
+        join(dirname(installer), "integrity.json"),
+        JSON.stringify({
+          passed: true,
+          installer,
+          sha256: result.assets[0].sha256,
+        }),
+      );
       await expect(
         createReleaseMetadata({
           installer,

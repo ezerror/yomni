@@ -1,4 +1,5 @@
-import { cp, readFile, realpath } from "node:fs/promises";
+import { cp, readFile, readdir, realpath } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { createRequire, isBuiltin } from "node:module";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -77,8 +78,75 @@ async function preparedPackages(root, boundary) {
   return { packages, shared };
 }
 
+// Include every file in the comparison, including export conditions, licenses,
+// declarations and data. Links and special entries keep their private package.
+async function packageDigest(directory) {
+  const entries = await readdir(directory, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  if (entries.some((entry) => !entry.isFile() && !entry.isDirectory())) return;
+  const directories = entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => relative(directory, join(entry.parentPath, entry.name)))
+    .sort();
+  const files = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(directory, join(entry.parentPath, entry.name)))
+    .sort();
+  const digest = createHash("sha256").update(JSON.stringify(directories));
+  for (let start = 0; start < files.length; start += 24) {
+    const group = files.slice(start, start + 24);
+    const hashes = await Promise.all(
+      group.map(async (file) =>
+        createHash("sha256")
+          .update(await readFile(join(directory, file)))
+          .digest("hex"),
+      ),
+    );
+    for (let index = 0; index < group.length; index++)
+      digest.update(JSON.stringify([group[index], hashes[index]]));
+  }
+  return digest.digest("hex");
+}
+
+/** Only the packaged host supplies this dependency. Ordinary plugin installs remain self-contained. */
+export async function sharedBundledZod(hostModules) {
+  const host = join(hostModules, "zod");
+  let manifest;
+  try {
+    if (relative(host, await realpath(host))) return;
+    manifest = JSON.parse(await readFile(join(host, "package.json"), "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  if (
+    manifest.name !== "zod" ||
+    Object.keys({
+      ...manifest.dependencies,
+      ...manifest.optionalDependencies,
+      ...manifest.peerDependencies,
+    }).length
+  )
+    return;
+  const hostDigest = await packageDigest(host);
+  if (!hostDigest) return;
+  const known = new Map();
+  return async (directory) => {
+    if (!known.has(directory))
+      known.set(directory, await packageDigest(directory));
+    return known.get(directory) === hostDigest;
+  };
+}
+
 /** Turn a prepared pnpm package into an ordinary, relocatable Node package. */
-export async function materializePackage(source, destination, installation) {
+export async function materializePackage(
+  source,
+  destination,
+  installation,
+  matchesHostZod,
+) {
   const boundary = await realpath(installation);
   const root = await realpath(source);
   const { packages, shared } = await preparedPackages(root, boundary);
@@ -101,6 +169,11 @@ export async function materializePackage(source, destination, installation) {
     }
   }
   for (const [output, directory] of copies) {
+    if (
+      output === join(outputRoot, "node_modules", "zod") &&
+      (await matchesHostZod?.(directory))
+    )
+      continue;
     await cp(directory, output, {
       recursive: true,
       dereference: true,

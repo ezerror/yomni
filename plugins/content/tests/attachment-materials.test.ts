@@ -1,3 +1,4 @@
+import { extractAttachmentText } from "../src/attachment-text";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,7 +9,7 @@ async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "yomni-materials-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const scope = { owner: "plugin.canvas", projectId: "project" };
-  return { root, scope, service: new AttachmentService(root) };
+  return { root, scope, service: new AttachmentService(root, extractAttachmentText) };
 }
 
 test("independent materials retain host provenance across restart without a native message", async () => {
@@ -16,7 +17,7 @@ test("independent materials retain host provenance across restart without a nati
   const [material] = await f.service.uploadMaterials(f.scope, [
     { name: "source.txt", bytes: Buffer.from("Independent evidence") },
   ]);
-  const restored = new AttachmentService(f.root);
+  const restored = new AttachmentService(f.root, extractAttachmentText);
   expect(await restored.resolveMaterials(f.scope, [material!.id])).toEqual([
     material,
   ]);
@@ -79,7 +80,7 @@ test("materials without a project retain their owner and resolve after restart",
     owner: scope.owner,
     projectId: null,
   });
-  const restored = new AttachmentService(f.root);
+  const restored = new AttachmentService(f.root, extractAttachmentText);
   expect(await restored.resolveMaterials(scope, [material!.id])).toEqual([
     material,
   ]);

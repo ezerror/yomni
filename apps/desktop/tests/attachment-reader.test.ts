@@ -329,7 +329,7 @@ test("both PDF readers use the shared parser and attachment reading survives dis
       1,
       { attachmentId: pdf.id, name: pdf.name, mimeType: pdf.mimeType },
       h.context,
-      { id: "attachment-reader", locale: "en" },
+      { id: "attachment-reader", sessionId: h.context.sessionId, locale: "en" },
       [ATTACHMENT_DOCUMENT_CAPABILITY],
     ),
   ).toMatchObject({

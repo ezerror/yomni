@@ -48,7 +48,7 @@ test("native reads pass cancellation to extraction and cancelled results never p
 test("native attachment text has provenance and does not expose a file path", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-extracted-"));
   try {
-    const service = new AttachmentService(root);
+    const service = new AttachmentService(root, extractAttachmentText);
     const attachment = await service.upload(
       "Evidence.txt",
       Buffer.from("Verified evidence"),
@@ -144,7 +144,7 @@ test("text extraction preserves large text, decodes BOM text and rejects binary 
 test("paged reads preserve Unicode boundaries and extraction cache cannot be mutated by callers", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-extracted-unicode-"));
   try {
-    const service = new AttachmentService(root);
+    const service = new AttachmentService(root, extractAttachmentText);
     const text = "x".repeat(15999) + String.fromCodePoint(0x1f600) + "tail";
     const attachment = await service.upload("Evidence.txt", Buffer.from(text));
     const result = await service.extract(attachment.id);

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { build } from "esbuild";
 import { afterAll, beforeAll, expect, test } from "vitest";
@@ -10,14 +10,23 @@ beforeAll(async () => {
   directory = await mkdtemp(resolve("artifacts/attachment-text-worker-"));
   worker = join(directory, "attachment-text.worker.cjs");
   probe = join(directory, "probe.worker.cjs");
-  await build({
+  const manifest = JSON.parse(
+    await readFile(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  const result = await build({
     entryPoints: [resolve("src/attachment-text.worker.ts")],
     outfile: worker,
     bundle: true,
     platform: "node",
     format: "cjs",
-    packages: "external",
+    external: Object.keys(manifest.dependencies),
+    metafile: true,
   });
+  const imports = Object.values(result.metafile.outputs).flatMap((output) =>
+    output.imports.map((item) => item.path),
+  );
+  expect(imports).not.toContain("mammoth");
+  expect(imports).toContain("yauzl");
   await build({
     entryPoints: [resolve("tests/fixtures/attachment-text-probe.worker.ts")],
     outfile: probe,

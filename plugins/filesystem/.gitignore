@@ -4,6 +4,7 @@
 /dist/
 
 /release/
+!/NOTICE
 
 .env
 

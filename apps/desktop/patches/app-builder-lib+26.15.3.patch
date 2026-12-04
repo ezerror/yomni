@@ -33,3 +33,16 @@ diff --git a/node_modules/app-builder-lib/templates/nsis/include/installer.nsh b
        ${if} $installMode == "all"
          SetShellVarContext all
        ${endif}
+diff --git a/node_modules/app-builder-lib/out/targets/nsis/NsisTarget.js b/node_modules/app-builder-lib/out/targets/nsis/NsisTarget.js
+--- a/node_modules/app-builder-lib/out/targets/nsis/NsisTarget.js
++++ b/node_modules/app-builder-lib/out/targets/nsis/NsisTarget.js
+@@ -83,6 +83,9 @@
+             compression: packager.compression,
+             excluded: preCompressedFileExtensions == null ? null : preCompressedFileExtensions.map(it => `*${it}`),
+         };
++        if (process.env.YOMNI_BALANCED_INSTALLER === "1") {
++            archiveOptions.dictSize = 8;
++        }
+         const timer = (0, timer_1.time)(`nsis package, ${builder_util_1.Arch[arch]}`);
+         await (0, archive_1.archive)(format, archiveFile, appOutDir, isBuildDifferentialAware ? (0, differentialUpdateInfoBuilder_1.configureDifferentialAwareArchiveOptions)(archiveOptions) : archiveOptions);
+         timer.end();
