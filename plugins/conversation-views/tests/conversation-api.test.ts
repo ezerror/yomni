@@ -53,7 +53,7 @@ it("unwraps session reads and preserves expected project errors", async () => {
         };
       case "create":
         return { ok: true, value: { id: "draft" } };
-      case "get":
+      case "getForDisplay":
         return { ok: true, value: null };
       default:
         throw new Error("Unexpected service method");

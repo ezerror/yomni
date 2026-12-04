@@ -125,7 +125,7 @@ try {
       ({ from, to, timingOnly, debug, index }) => {
         window.conversationSwitchSample = new Promise((resolve) => {
           document.addEventListener(
-            "click",
+            "pointerdown",
             () => {
               const start = performance.now();
               const rect = (id) =>
@@ -332,6 +332,40 @@ try {
       ),
       "The target reply must stay in place once it is visible",
     );
+    const editor = page.getByRole("textbox", { name: /^(Message|消息)$/ });
+    const viewport = page.locator(".conversation-scroller .messages:visible");
+    const scrollTop = () => viewport.evaluate((element) => element.scrollTop);
+    await editor.fill("Draft for Beta");
+    if (multipleTurns) {
+      await viewport.evaluate((element) => {
+        element.scrollTop = 120;
+      });
+      await expect.poll(scrollTop).toBe(120);
+      // Let the scroll event save the reading position before switching.
+      await page.evaluate(() => new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }));
+    }
+    await sidebar(alpha.id).click();
+    await expect(message(alpha.marker)).toBeVisible();
+    await expect(editor).toHaveValue("");
+    await editor.fill("Draft for Alpha");
+    await sidebar(beta.id).click();
+    await expect(editor).toHaveValue("Draft for Beta");
+    if (multipleTurns) await expect.poll(scrollTop).toBeCloseTo(120, 0);
+    await sidebar(alpha.id).click();
+    await expect(editor).toHaveValue("Draft for Alpha");
+    await page.getByRole("button", { name: /^(Search chats|搜索对话)$/i }).click();
+    const search = page.getByRole("combobox", {
+      name: /搜索对话或运行命令|Search chats or run a command/i,
+    });
+    await expect(search).toBeFocused();
+    await page.keyboard.type("Switch Beta");
+    await expect(search).toHaveValue("Switch Beta");
+    await expect(page.getByRole("option", { name: /Switch Beta/ }).first()).toBeVisible();
+    await page.screenshot({ path: join(artifacts, "search.png") });
+    await page.keyboard.press("Escape");
+    await expect(search).toBeHidden();
   }
   await draftOwner.dispose();
   await page.screenshot({ path: join(artifacts, "conversation.png") });

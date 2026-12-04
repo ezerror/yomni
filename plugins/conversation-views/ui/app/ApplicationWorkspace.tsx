@@ -17,6 +17,7 @@ import type {
   StatusBarConversationScope,
   WorkspaceModes,
 } from "@yomni/contracts/application-ui";
+import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation-workflow";
 import { parseConversationLink } from "@yomni/contracts/application-ui";
 import { claimConversationLinkLaunch, openConversationLinkEvent } from "./conversation-link-event";
 import { PluginComposerEdgeSlot, PluginWorkbench } from "@yomni/ui-runtime";
@@ -578,7 +579,7 @@ export function ApplicationWorkspace({
       }
     },
   );
-  async function changeMode(id: string) {
+  const changeMode = useStableEvent(async (id: string) => {
     const request = routing.current.begin();
     modeProjectRequest.current = request.id;
     setRoutingBusy(false);
@@ -620,7 +621,7 @@ export function ApplicationWorkspace({
     } finally {
       if (modeProjectRequest.current === request.id) setModeProject(undefined);
     }
-  }
+  });
   useEffect(
     () =>
       platform.surfaces.onOpenConversation((value) => {
@@ -722,9 +723,7 @@ export function ApplicationWorkspace({
         notificationClientId={notificationClientId}
         onNotificationNavigate={onNotificationNavigate}
         modes={modes}
-        onModeChange={(id) => {
-          void changeMode(id);
-        }}
+        onModeChange={changeMode}
         projectId={projects.snapshot.activeId}
         independentProjectId={independentProjectId.current}
         projectBusy={!projectsReady || projects.busy}
@@ -1130,11 +1129,14 @@ function ProjectApp({
     if (attentionTarget) setAttentionTarget(undefined);
     if (tab.sessionId) {
       if (tab.projectId === projectId) {
-        // Retained native tabs only update conversation regions. Custom modes
-        // and navigation to another surface still update the entire workspace.
+        // A shared project mode receives the live session through its own region.
+        // Modes with a custom context still route through the whole workspace.
         const keepWorkspace =
-          !modes.active &&
+          (!modes.active ||
+            (modes.active.item.content.layout === "shared" &&
+              modes.active.item.content.conversationSource === "project")) &&
           !customMode &&
+          !conversationNavigationPending &&
           workbench === "home" &&
           settings === null &&
           !sourceTarget &&
@@ -1956,13 +1958,23 @@ function ProjectApp({
       ),
     [api.enabledProfiles],
   );
+  const modeSwitcher = useMemo(
+    () => (
+      <WorkspaceModePicker
+        entries={modes.entries}
+        active={modes.active}
+        onSelect={onModeChange}
+        locale={i18n.language}
+      />
+    ),
+    [modes.entries, modes.active, onModeChange, i18n.language],
+  );
   // UI supplied to another plugin keeps its owner's translation namespace.
   const nativeContent = (children: React.ReactNode) => (
     <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
   );
   const modeProps = (
-    defaultLayout: React.ReactNode,
-    renderNativeConversation: PluginWorkspaceModeProps<React.ReactNode>["renderNativeConversation"],
+    active: ConversationWorkflowSnapshot | null,
   ): PluginWorkspaceModeProps<React.ReactNode> => ({
     api: workspaceApi,
     snapshot: {
@@ -1976,20 +1988,18 @@ function ProjectApp({
       ...(domainProjectId(projectId)
         ? { projectId: domainProjectId(projectId) }
         : {}),
-      sessionId: conversations.active?.id,
+      sessionId: active?.id,
       locale: i18n.language,
       selection,
       models: publicProfiles,
-      conversation: conversations.active
+      conversation: active
         ? {
-            id: conversations.active.id,
-            ...(conversations.active.projectId
-              ? { projectId: conversations.active.projectId }
-              : {}),
-            title: conversations.active.title,
-            updatedAt: conversations.active.updatedAt,
-            ...(conversations.active.workspaceBinding
-              ? { workspaceBinding: conversations.active.workspaceBinding }
+            id: active.id,
+            ...(active.projectId ? { projectId: active.projectId } : {}),
+            title: active.title,
+            updatedAt: active.updatedAt,
+            ...(active.workspaceBinding
+              ? { workspaceBinding: active.workspaceBinding }
               : {}),
           }
         : undefined,
@@ -2009,37 +2019,21 @@ function ProjectApp({
             }
           : undefined,
     },
-    modeSwitcher: (
-      <WorkspaceModePicker
-        entries={modes.entries}
-        active={modes.active}
-        onSelect={onModeChange}
-        locale={i18n.language}
-      />
-    ),
+    modeSwitcher,
     accountFooter: nativeContent(
       <ApplicationPlatformProvider platform={platform}>
         <div className="app-sidebar-navigation-footer">
           <SidebarFooter
             openConversation={openFooterConversation}
             projectId={domainProjectId(projectId)}
-            sessionId={uiSessionId}
+            sessionId={scopedUiSession(domainProjectId(projectId) ?? "", active)}
             onSettings={setSettings}
           />
         </div>
       </ApplicationPlatformProvider>,
     ),
-    defaultLayout: nativeContent(
-      <ApplicationPlatformProvider platform={platform}>
-        {defaultLayout}
-      </ApplicationPlatformProvider>,
-    ),
-    renderLayout: (content) =>
-      nativeContent(
-        <ApplicationPlatformProvider platform={platform}>
-          {renderWorkspaceLayout(content)}
-        </ApplicationPlatformProvider>,
-      ),
+    defaultLayout,
+    renderLayout: renderSharedLayout,
     renderNativeConversation,
     renderConversationList: (options) =>
       nativeContent(
@@ -2536,14 +2530,7 @@ function ProjectApp({
       sidebar: (
         <Sidebar
           workspaceContent={content?.sidebar}
-          modeControl={
-            <WorkspaceModePicker
-              entries={modes.entries}
-              active={modes.active}
-              onSelect={onModeChange}
-              locale={i18n.language}
-            />
-          }
+          modeControl={modeSwitcher}
           conversationView={conversations.view}
           notificationClientId={notificationClientId}
           showNotifications={sidebarVisible}
@@ -2735,7 +2722,21 @@ function ProjectApp({
         </>
       ),
     });
-  const defaultLayout = renderWorkspaceLayout();
+  const defaultLayout = nativeContent(
+    <ApplicationPlatformProvider platform={platform}>
+      {renderWorkspaceLayout()}
+    </ApplicationPlatformProvider>,
+  );
+  const renderSharedLayout = (
+    content?: import("@yomni/contracts").WorkspaceModeLayout<React.ReactNode>,
+  ) => {
+    if (content === undefined) return defaultLayout;
+    return nativeContent(
+      <ApplicationPlatformProvider platform={platform}>
+        {renderWorkspaceLayout(content)}
+      </ApplicationPlatformProvider>,
+    );
+  };
   const navigationTarget = navigation?.target;
   return (
     <ConversationActivityProvider>
@@ -2953,18 +2954,14 @@ function ProjectApp({
               } as React.CSSProperties
             }
           >
-            <WorkspaceModeRenderer
-              entry={modes.active}
-              entries={modes.entries}
-              renderSharedLayout={(content) =>
-                nativeContent(
-                  <ApplicationPlatformProvider platform={platform}>
-                    {renderWorkspaceLayout(content)}
-                  </ApplicationPlatformProvider>,
-                )
-              }
-              props={modeProps(defaultLayout, renderNativeConversation)}
-            />
+            <ConversationRegion view={conversations.view} render={({ active }) => (
+              <WorkspaceModeRenderer
+                entry={modes.active}
+                entries={modes.entries}
+                renderSharedLayout={renderSharedLayout}
+                props={modeProps(active)}
+              />
+            )} />
           </div>
         </ConversationRegion>
       </ConversationRegion>
