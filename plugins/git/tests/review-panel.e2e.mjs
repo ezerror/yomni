@@ -291,6 +291,7 @@ try {
     await expect(page.locator("#panel .yomni-scope")).toHaveAttribute("data-theme", mode);
     await expect(rows).toHaveCount(3);
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await page.mouse.move(2, 2);
     const layout = await card.evaluate((node) => {
       const bounds = node.getBoundingClientRect();
       const files = Array.from(node.querySelectorAll(".turn-changes-file"));
@@ -298,6 +299,10 @@ try {
       const label = document.createRange();
       label.selectNode(button.firstChild);
       return {
+        rowHeight: files[0].getBoundingClientRect().height,
+        rowFont: getComputedStyle(files[0]).fontSize,
+        toggleFont: getComputedStyle(button).fontSize,
+        actionFont: getComputedStyle(node.querySelector(".turn-changes-actions button")).fontSize,
         labelLeft: label.getBoundingClientRect().left,
         pathsLeft: files.map((file) => file.querySelector(".turn-changes-path").getBoundingClientRect().left),
         countsRight: files.map((file) => file.querySelector(".turn-changes-counts").getBoundingClientRect().right),
@@ -309,6 +314,30 @@ try {
     assert.ok(layout.pathsLeft.every((left) => Math.abs(left - layout.labelLeft) <= 1), JSON.stringify(layout));
     assert.ok(layout.countsRight.every((right) => Math.abs(right - layout.reviewRight) <= 1), JSON.stringify(layout));
     assert.ok(layout.reviewRight < layout.cardRight, JSON.stringify(layout));
+    assert.ok(layout.rowHeight >= 36 && Number.parseFloat(layout.rowFont) >= 14, JSON.stringify(layout));
+    assert.equal(layout.rowFont, layout.toggleFont);
+    assert.equal(layout.actionFont, "13px");
+
+    const row = rows.first();
+    const rowFace = (button) => scrollStyle(button, "::before", "backgroundColor");
+    const rest = await rowFace(rows.nth(1));
+    await expect.poll(() => rowFace(row)).toBe(rest);
+    await row.hover();
+    await expect.poll(() => rowFace(row)).not.toBe(rest);
+    assert.equal(await rowFace(rows.nth(1)), rest);
+    assert.equal((await row.boundingBox()).height, layout.rowHeight);
+    await page.keyboard.press("Escape");
+    await page.mouse.move(2, 2);
+    await expect.poll(() => rowFace(row)).toBe(rest);
+
+    await card.locator(".turn-changes-open").focus();
+    await page.keyboard.press("Tab");
+    await expect(viewChanges).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(row).toBeFocused();
+    await expect.poll(() => rowFace(row)).not.toBe(rest);
+    await page.keyboard.press("Escape");
+
     await toggle.click();
     await expect(rows).toHaveCount(30);
     const collapse = card.locator("footer button");

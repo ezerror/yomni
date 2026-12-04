@@ -64,61 +64,58 @@ export function TurnChangesCard({
   const ChangeIcon = presentation?.icon ?? FileDiff;
   return (
     <section className="turn-changes" aria-label={t("review.summary.label")}>
-      <TurnChangePreview
-        disabled={panels > 0}
-        api={api}
-        snapshot={snapshot}
-        runId={summary.runId}
-        path={single?.path}
-      >
-        <header className="turn-changes-header">
-          <span className="turn-changes-icon">
-            <ChangeIcon size={16} aria-hidden="true" />
-          </span>
+      <header className="turn-changes-header">
+        <TurnChangePreview
+          disabled={panels > 0}
+          api={api}
+          snapshot={snapshot}
+          runId={summary.runId}
+          path={single?.path}
+        >
           <Button
             variant="ghost"
             size="small"
             className="turn-changes-open"
             onClick={() => void open(single?.path)}
           >
-            <strong>
-              {single && presentation
-                ? t(presentation.title).replace(
-                    "$",
-                    single.path.split(/[\\/]/).at(-1) ?? single.path,
-                  )
-                : t("review.summary.changed_other").replace(
-                    "$",
-                    String(summary.files.length),
-                  )}
-            </strong>
-
-            <span className="turn-changes-counts">
-              <span className="added">+{summary.added}</span>
-              <span className="removed">−{summary.removed}</span>
+            <span className="turn-changes-icon">
+              <ChangeIcon size={17} aria-hidden="true" />
+            </span>
+            <span className="turn-changes-summary">
+              <strong>
+                {single && presentation
+                  ? t(presentation.title).replace(
+                      "$",
+                      single.path.split(/[\\/]/).at(-1) ?? single.path,
+                    )
+                  : t("review.summary.changed_other").replace(
+                      "$",
+                      String(summary.files.length),
+                    )}
+              </strong>
+              <span className="turn-changes-counts">
+                <span className="added">+{summary.added}</span>
+                <span className="removed">−{summary.removed}</span>
+              </span>
             </span>
           </Button>
-          <div className="turn-changes-actions">
-            {summary.artifact && (
-              <Button
-                variant="outline"
-                size="small"
-                onClick={() => void open(summary.artifact, "preview")}
-              >
-                <Globe size={14} aria-hidden="true" />
-                <span>{t("review.summary.openPage")}</span>
-              </Button>
-            )}
+        </TurnChangePreview>
+        <div className="turn-changes-actions">
+          {summary.artifact && (
             <Button
               variant="outline"
               size="small"
-              onClick={() => void open()}
+              onClick={() => void open(summary.artifact, "preview")}
             >
-              {t("review.summary.view")}
+              <Globe size={14} aria-hidden="true" />
+              <span>{t("review.summary.openPage")}</span>
             </Button>
-          </div>
-        </header>
-      </TurnChangePreview>
+          )}
+          <Button variant="outline" size="small" onClick={() => void open()}>
+            {t("review.summary.view")}
+          </Button>
+        </div>
+      </header>
       {!single && (
         <div className="turn-changes-files" id={filesId}>
           {(all ? summary.files : summary.files.slice(0, 3)).map((file) => (
