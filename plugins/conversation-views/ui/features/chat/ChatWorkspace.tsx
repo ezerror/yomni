@@ -126,7 +126,7 @@ import {
   Plus,
   X,
   Target,
-  ArrowRight,
+  Pause,
 } from "@yomni/ui/icons";
 import { GoalElapsed } from "./GoalElapsed";
 import { usePanels } from "@yomni/ui-runtime";
@@ -1338,6 +1338,7 @@ export function ChatWorkspace({
     ["interrupted", "cancelled", "failed"].includes(conversation.run.status)
     ? conversation.toolExecution
     : undefined;
+  const retainedToolResults = interruptedTools?.results.length ?? 0;
   const interruptedModel =
     !interruptedTools &&
     !conversation?.delegationSource &&
@@ -3286,43 +3287,47 @@ export function ChatWorkspace({
       </div>
       {(interruptedTools ||
         (interruptedModel && (!scopedDetail || scopedDetail.latest))) && !taskSource && !running && (
-        <div className="execution-recovery" role="status">
-          <Clock
-            size={16}
-            className="execution-recovery-icon"
-            aria-hidden="true"
-          />
-          <div className="execution-recovery-copy">
-            <strong>{t("conversation.recoveryTitle")}</strong>
-            <p>
-              {interruptedTools
-                ? t("conversation.recoveryHelp", {
-                    saved: interruptedTools.results.length,
-                    total: interruptedTools.assistant.toolCalls?.length ?? 0,
-                  })
-                : t("conversation.recoveryModelHelp")}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={pending || !selection.profileId || !selection.model}
-            onClick={() =>
-              void send(
-                t(
-                  interruptedTools
-                    ? "conversation.recoveryInstruction"
-                    : "conversation.recoveryModelInstruction",
-                ),
-              )
-            }
-          >
-            {t(
-              interruptedTools
-                ? "conversation.recoveryContinue"
-                : "conversation.recoveryModelContinue",
+        <div className="execution-recovery">
+          <div className="execution-recovery-status" role="status">
+            <Pause size={14} aria-hidden="true" />
+            <span>{t("conversation.recoveryTitle")}</span>
+            {retainedToolResults > 0 && (
+              <span className="execution-recovery-count">
+                {t("conversation.recoveryRetained", { count: retainedToolResults })}
+              </span>
             )}
-            <ArrowRight size={14} aria-hidden="true" />
-          </button>
+          </div>
+          <div className="execution-recovery-action">
+            <span aria-hidden="true">·</span>
+            <Tooltip
+              content={t(
+                interruptedTools
+                  ? "conversation.recoveryHelp"
+                  : "conversation.recoveryModelHelp",
+              )}
+            >
+              <Button
+                variant="quiet"
+                size="small"
+                disabled={pending || !selection.profileId || !selection.model}
+                onClick={() =>
+                  void send(
+                    t(
+                      interruptedTools
+                        ? "conversation.recoveryInstruction"
+                        : "conversation.recoveryModelInstruction",
+                    ),
+                  )
+                }
+              >
+                {t(
+                  interruptedTools
+                    ? "conversation.recoveryContinue"
+                    : "conversation.recoveryModelContinue",
+                )}
+              </Button>
+            </Tooltip>
+          </div>
         </div>
       )}
       {taskSource && !activeComposerDraft ? (

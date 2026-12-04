@@ -193,6 +193,35 @@
   width: 100%;
 }
 
+.execution-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  box-sizing: border-box;
+  width: min(
+    var(--conversation-width),
+    calc(100% - 2 * var(--yomni-conversation-padding, 20px))
+  );
+  margin-inline: auto;
+  padding-inline: 12px;
+  color: var(--yomni-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.execution-recovery-status,
+.execution-recovery-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.execution-recovery-status > svg {
+  flex: none;
+}
+.execution-recovery-count {
+  margin-inline-start: 2px;
+}
+
 .conversation-pane[data-conversation-visible="false"] {
   visibility: hidden;
   pointer-events: none;

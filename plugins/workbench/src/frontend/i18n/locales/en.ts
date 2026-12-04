@@ -409,8 +409,10 @@ export const en: Record<keyof typeof zhCN, string> &
   "settings.contextWindowHelp":
     "Use the provider-documented combined input/output window and set an output limit. Input and summary requests reserve output plus 5% (at least 1024) for protocol overhead, leaving at least 10000 input units. Conservative estimates cannot guarantee every model stays within its window.",
   "conversation.recoveryTitle": "Task interrupted",
+  "conversation.recoveryRetained_one": "{{count}} result kept",
+  "conversation.recoveryRetained": "{{count}} results kept",
   "conversation.recoveryHelp":
-    "{{saved}} / {{total}} results retained. Unresolved operations will be checked before continuing.",
+    "Check operations whose outcome is uncertain before continuing.",
   "conversation.recoveryContinue": "Check and continue",
   "conversation.recoveryInstruction":
     "Continue the interrupted task. First verify operations whose outcome is uncertain, retain completed results, and do not blindly repeat mutations. Ask me if the outcome cannot be verified.",

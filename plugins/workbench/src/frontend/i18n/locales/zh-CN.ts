@@ -382,8 +382,9 @@ export const zhCN = {
   "settings.contextWindowHelp":
     "按供应商文档填写输入与输出的总窗口，并同时设置输出上限。输入和摘要请求会预留输出及 5%（至少 1024）的协议余量，剩余输入预算至少 10000。使用保守估算，不能保证所有模型均不会超限。",
   "conversation.recoveryTitle": "任务已中断",
+  "conversation.recoveryRetained": "已保留 {{count}} 项结果",
   "conversation.recoveryHelp":
-    "已保留 {{saved}} / {{total}} 项结果，继续前会核实未完成的操作。",
+    "继续前会核实结果尚未确认的操作。",
   "conversation.recoveryContinue": "检查并继续",
   "conversation.recoveryInstruction":
     "继续上次中断的任务。先核实执行结果不确定的操作，保留已完成结果，不要盲目重复修改；无法确认时请询问我。",

@@ -64,7 +64,6 @@
   z-index: 2;
   position: relative;
   width: min(var(--stage-composer-width, 800px), calc(100% - 100px));
-  margin: 0 auto 10px;
 }
 .immersive-stage > .composer-with-accessory {
   width: min(var(--stage-composer-width, 800px), calc(100% - 100px));
