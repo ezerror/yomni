@@ -111,7 +111,8 @@ export default function WorkflowWorkbench({
   const [editor, setEditor] = useState<Editor>();
   const [dirty, setDirty] = useState(false);
   const [selectedRun, setSelectedRun] = useState<string>();
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<string>();
+  const busy = busyAction !== undefined;
   const working = useRef(false);
   const [error, setError] = useState("");
   const [remove, setRemove] = useState<WorkflowDefinition>();
@@ -190,7 +191,7 @@ export default function WorkflowWorkbench({
   ): Promise<PluginSurfaceSnapshot | undefined> => {
     if (working.current) return;
     working.current = true;
-    setBusy(true);
+    setBusyAction(id);
     setError("");
     try {
       const next = await api.action(
@@ -204,7 +205,7 @@ export default function WorkflowWorkbench({
       return;
     } finally {
       working.current = false;
-      setBusy(false);
+      setBusyAction(undefined);
     }
   };
   const create = () => {
@@ -415,6 +416,7 @@ export default function WorkflowWorkbench({
                   variant="quiet"
                   aria-label={t("Refresh workflows", "刷新工作流")}
                   disabled={busy}
+                  aria-busy={busyAction === "refresh" || undefined}
                   onClick={() => void act("refresh")}
                 >
                   <RefreshCw size={15} />

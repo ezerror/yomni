@@ -43,6 +43,7 @@ export function AgentConnectionEditor({
   const descriptor = adapters.find((a) => a.id === form.adapterId);
   const [info, setInfo] = useState<ConnectionInspection | null>(null);
   const [busy, setBusy] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
     void services.connections
@@ -119,7 +120,14 @@ export function AgentConnectionEditor({
             adapters={adapters}
             onIdentityChange={() => setInfo(null)}
           />
-          <Button variant="outline" onClick={() => void perform(inspect)}>
+          <Button
+            variant="outline"
+            aria-busy={inspecting || undefined}
+            onClick={() => {
+              setInspecting(true);
+              void perform(inspect).finally(() => setInspecting(false));
+            }}
+          >
             <RefreshCw size={14} />
             {t(
               descriptor?.capabilities.modelDiscovery

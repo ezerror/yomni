@@ -861,6 +861,7 @@ function ManagedDetails({
   >(inspection?.status);
   const accountStatus = row.kind === "account" ? row.account.status : cliStatus;
   const [statusBusy, setStatusBusy] = useState(false);
+  const [refreshingModels, setRefreshingModels] = useState(false);
   const [resetOffer, setResetOffer] = useState<ConnectionInspection["resetOffer"]>();
   const [resetBusy, setResetBusy] = useState(false);
   const [upgradeBusy, setUpgradeBusy] = useState(false);
@@ -1086,14 +1087,16 @@ function ManagedDetails({
             size="icon"
             aria-label={zh ? "刷新模型" : "Refresh models"}
             title={zh ? "刷新模型" : "Refresh models"}
-            disabled={busy || !!editingModel}
-            onClick={() =>
+            disabled={busy || !!editingModel || refreshingModels}
+            aria-busy={refreshingModels || undefined}
+            onClick={() => {
+              setRefreshingModels(true);
               void onPerform(() =>
                 row.kind === "cli"
                   ? services.connections.inspect(row.connection.id)
                   : services.accounts.refresh(row.account.id),
-              )
-            }
+              ).finally(() => setRefreshingModels(false));
+            }}
           >
             <RefreshCw size={14} />
           </Button>

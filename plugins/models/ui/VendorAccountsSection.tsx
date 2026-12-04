@@ -34,7 +34,11 @@ export function VendorAccountsSection({
   const [picker, setPicker] = useState(false);
   const [login, setLogin] = useState<VendorAccountProvider>();
   const [expanded, setExpanded] = useState("");
-  const [busy, setBusy] = useState("");
+  const [operation, setOperation] = useState<{
+    id: string;
+    refreshing: boolean;
+  }>();
+  const busy = operation?.id;
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [removing, setRemoving] = useState<VendorAccount>();
@@ -67,8 +71,12 @@ export function VendorAccountsSection({
       active = false;
     };
   }, [reload, t]);
-  async function action(id: string, work: () => Promise<unknown>) {
-    setBusy(id);
+  async function action(
+    id: string,
+    work: () => Promise<unknown>,
+    refreshing = false,
+  ) {
+    setOperation({ id, refreshing });
     setError("");
     try {
       await work();
@@ -77,7 +85,7 @@ export function VendorAccountsSection({
       console.warn("Provider account update failed", cause);
       setError(t("modelAccounts.operationFailed"));
     } finally {
-      setBusy("");
+      setOperation(undefined);
     }
   }
   const accounts = vendors.flatMap((vendor) =>
@@ -140,9 +148,15 @@ export function VendorAccountsSection({
                     title={zh ? "刷新模型" : "Refresh models"}
                     aria-label={zh ? "刷新模型" : "Refresh models"}
                     disabled={busy === account.id}
+                    aria-busy={
+                      (operation?.id === account.id && operation.refreshing) ||
+                      undefined
+                    }
                     onClick={() =>
-                      void action(account.id, () =>
-                        services.accounts.refresh(account.id),
+                      void action(
+                        account.id,
+                        () => services.accounts.refresh(account.id),
+                        true,
                       )
                     }
                   >

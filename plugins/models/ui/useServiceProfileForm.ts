@@ -108,7 +108,8 @@ export function useServiceProfileForm(
           };
         })(),
   );
-  const [busy, setBusy] = useState(false);
+  const [operation, setOperation] = useState<"discover" | "edit">();
+  const busy = operation !== undefined;
   const lock = useRef(false);
   const revision = useRef(0);
   useEffect(
@@ -151,14 +152,17 @@ export function useServiceProfileForm(
     setStatus("");
     setError(false);
   }
-  async function perform(operation: () => Promise<void>): Promise<boolean> {
+  async function perform(
+    run: () => Promise<void>,
+    kind: "discover" | "edit" = "edit",
+  ): Promise<boolean> {
     if (lock.current) return false;
     lock.current = true;
-    setBusy(true);
+    setOperation(kind);
     setStatus("");
     setError(false);
     try {
-      await operation();
+      await run();
       return true;
     } catch (cause) {
       setError(true);
@@ -171,7 +175,7 @@ export function useServiceProfileForm(
       return false;
     } finally {
       lock.current = false;
-      setBusy(false);
+      setOperation(undefined);
     }
   }
   function validateConnection() {
@@ -231,7 +235,7 @@ export function useServiceProfileForm(
         ),
       );
       setStatus(t("settings.modelsFetched", { count: values.length }));
-    });
+    }, "discover");
   const autoFetch = useRef(fetchModels);
   autoFetch.current = fetchModels;
   useEffect(() => {
@@ -290,6 +294,7 @@ export function useServiceProfileForm(
     presetId: form.providerId,
     applyPreset,
     busy,
+    discovering: operation === "discover",
     status,
     error,
     save,

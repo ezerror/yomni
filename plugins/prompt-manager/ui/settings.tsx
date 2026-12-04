@@ -183,6 +183,7 @@ function PromptSettings() {
   const [activeKey, setActiveKey] = useState<string>();
   const [annotationTop, setAnnotationTop] = useState(24);
   const [busy, setBusy] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [showOriginal, setShowOriginal] = useState(false);
@@ -232,7 +233,8 @@ function PromptSettings() {
     if (annotationTop > maxTop) setAnnotationTop(maxTop);
   }, [activeKey, edits, showOriginal, annotationTop, preview]);
 
-  async function load(target = scope) {
+  async function load(target = scope, reload = false) {
+    setReloading(reload);
     const version = ++requestVersion.current;
     setBusy(true);
     setError("");
@@ -253,6 +255,7 @@ function PromptSettings() {
     } finally {
       if (version === requestVersion.current) {
         setBusy(false);
+        setReloading(false);
         void yomni.ready();
       }
     }
@@ -343,7 +346,7 @@ function PromptSettings() {
   function navigate(target: Scope | "reload") {
     if (busy || target === scope) return;
     if (dirty) setPending(target);
-    else void load(target === "reload" ? scope : target);
+    else void load(target === "reload" ? scope : target, target === "reload");
   }
 
   const annotationView = active && !preview && (
@@ -510,6 +513,7 @@ function PromptSettings() {
               size="icon"
               title={t("重新读取插件原文", "Reload source text")}
               aria-label={t("重新加载", "Reload")}
+              aria-busy={reloading || undefined}
               onClick={() => navigate("reload")}
             >
               <RefreshCw size={16} />
@@ -677,7 +681,7 @@ function PromptSettings() {
                   onClick={() => {
                     const target = pending;
                     setPending(undefined);
-                    void load(target === "reload" ? scope : target);
+                    void load(target === "reload" ? scope : target, target === "reload");
                   }}
                 >
                   {t("放弃修改", "Discard")}

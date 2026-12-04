@@ -100,6 +100,7 @@ function AgentSettings() {
   const [state, setState] = useState<State>();
   const [editing, setEditing] = useState<Editing>();
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [query, setQuery] = useState("");
@@ -117,6 +118,7 @@ function AgentSettings() {
       input,
     )) as unknown as State;
   async function load() {
+    setLoading(true);
     setBusy(true);
     setError("");
     try {
@@ -147,6 +149,7 @@ function AgentSettings() {
     } catch (e) {
       setError(messageOf(e, locale));
     } finally {
+      setLoading(false);
       setBusy(false);
     }
   }
@@ -807,6 +810,7 @@ function AgentSettings() {
                   variant="ghost"
                   size="icon"
                   aria-label={t("Refresh list")}
+                  aria-busy={loading || undefined}
                   disabled={busy}
                   onClick={() => void load()}
                 >

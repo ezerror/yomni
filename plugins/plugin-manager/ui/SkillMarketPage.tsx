@@ -300,6 +300,7 @@ export function SkillMarketPage({
               size="icon"
               aria-label={zh ? "刷新目录" : "Refresh catalog"}
               disabled={loading || loadingMore || busy}
+              aria-busy={loading || undefined}
               onClick={() => {
                 setFeaturedOnly(false);
                 setRevision((value) => value + 1);

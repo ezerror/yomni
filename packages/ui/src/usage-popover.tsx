@@ -185,6 +185,7 @@ export function UsagePopover({
             <Tooltip content={copy.refresh}>
               <IconButton
                 aria-label={copy.refresh}
+                aria-busy={busy || undefined}
                 aria-disabled={busy || undefined}
                 onClick={() => {
                   if (!busy) onRefresh();
@@ -192,10 +193,7 @@ export function UsagePopover({
                 size="icon"
                 variant={inStatusBar ? "ghost" : "secondary"}
               >
-                <RefreshCw
-                  size={inStatusBar ? 14 : 15}
-                  className={busy ? "yomni-spin" : undefined}
-                />
+                <RefreshCw size={inStatusBar ? 14 : 15} />
               </IconButton>
             </Tooltip>
           </header>

@@ -177,7 +177,7 @@ try {
     if (reducedMotion) {
       await expect(icon).toHaveCSS("animation-name", "none");
     } else {
-      await expect(icon).toHaveCSS("animation-name", "yomni-refresh-spin");
+      await expect(icon).toHaveCSS("animation-name", "yomni-control-spin");
       const readAngle = () =>
         icon.evaluate((element) => getComputedStyle(element).transform);
       const angle = await readAngle();
@@ -196,6 +196,9 @@ try {
     exact: true,
   });
   await expect(first).toBeVisible();
+  await expect(
+    bar.getByRole("button", { name: /^(Refresh quota|Refresh usage)$/ }),
+  ).toHaveCount(0);
   await expect(remote).toBeVisible();
   await expect(moreStatusItems).toHaveCount(0);
   await capture("light-status-bar");
@@ -228,8 +231,8 @@ try {
   await expect(first).toHaveCount(0);
   const second = bar.getByRole("button", { name: /Codex.*71%/ });
   await expect(second).toBeVisible();
-  const refreshQuota = bar.getByRole("button", { name: "Refresh quota" });
-  await checkRefresh(refreshQuota);
+  await second.press("Enter");
+  await checkRefresh(accountRefresh);
   await expect(second).toBeVisible();
   await expect
     .poll(
@@ -240,8 +243,10 @@ try {
     )
     .toBeGreaterThanOrEqual(2);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await checkRefresh(refreshQuota, { reducedMotion: true });
+  await checkRefresh(accountRefresh, { reducedMotion: true });
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".yomni-status-bar-popover")).toHaveCount(0);
   await workspaceCall("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 760, 700);
   await expect(terminalStatus).toHaveCount(0);

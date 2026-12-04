@@ -148,6 +148,7 @@ function UsageSettings() {
             variant="outline"
             size="small"
             disabled={loading}
+            aria-busy={loading || undefined}
             onClick={() => void refresh()}
           >
             <RefreshCw size={15} />

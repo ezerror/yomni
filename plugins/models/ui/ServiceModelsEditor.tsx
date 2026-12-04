@@ -211,7 +211,8 @@ export function ServiceModelsEditor({
               aria-label={t("models.fetch")}
               title={refined ? t("models.fetch") : undefined}
               className="service-fetch"
-              loading={editor.busy}
+              disabled={editor.busy}
+              aria-busy={editor.discovering || undefined}
               onClick={() => void editor.fetchModels()}
             >
               <RefreshCw size={14} />

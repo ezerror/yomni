@@ -249,6 +249,7 @@ export function AutomationOverview({
             size="icon"
             variant="quiet"
             disabled={loading}
+            aria-busy={pending || undefined}
             onClick={() => {
               setFailure(undefined);
               setRefresh((value) => value + 1);

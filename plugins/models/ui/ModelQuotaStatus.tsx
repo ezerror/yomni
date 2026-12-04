@@ -13,7 +13,6 @@ import {
 } from "@yomni/ui/account-usage";
 import { ModelBrandIcon, PopoverMorph, StatusBarButton } from "@yomni/ui";
 import { usePagePreparation } from "@yomni/ui-runtime";
-import { RefreshCw } from "@yomni/ui/icons";
 import {
   selectCodexQuotaConnection,
   selectQuotaAccount,
@@ -319,24 +318,6 @@ function QuotaForProfile({
         <ModelBrandIcon model={source === "api" ? title : "openai"} size={13} />
         {caption ?? `${title} ${busy ? "…" : "—"}`}
       </StatusBarButton>
-      {!(source === "cli" && remoteWorkspace) && (
-        <StatusBarButton
-          label={
-            source === "api"
-              ? zh
-                ? "刷新用量"
-                : "Refresh usage"
-              : zh
-                ? "刷新额度"
-                : "Refresh quota"
-          }
-          aria-busy={busy || undefined}
-          disabled={busy}
-          onClick={reload}
-        >
-          <RefreshCw size={12} className="yomni-refresh-icon" aria-hidden />
-        </StatusBarButton>
-      )}
       <PopoverMorph
         open={open}
         onOpenChange={setOpen}

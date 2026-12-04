@@ -32,10 +32,12 @@ export function MemoryPanel({
   snapshot,
   act,
   busy = false,
+  refreshing = false,
 }: {
   snapshot: PluginSurfaceSnapshot;
   act: Action;
   busy?: boolean;
+  refreshing?: boolean;
 }) {
   const data = snapshot.view.data as MemoryView | undefined;
   const [query, setQuery] = useState("");
@@ -116,6 +118,7 @@ export function MemoryPanel({
               size="icon"
               variant="quiet"
               aria-label="刷新记忆"
+              aria-busy={refreshing || undefined}
               disabled={busy}
               onClick={() => {
                 void act("refresh");
@@ -483,7 +486,8 @@ function ConnectionDialog({
 
 function App() {
   const [snapshot, setSnapshot] = useState<PluginSurfaceSnapshot>();
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<string>();
+  const busy = busyAction !== undefined;
   const [error, setError] = useState("");
   useEffect(() => {
     let alive = true,
@@ -527,7 +531,7 @@ function App() {
   }, []);
   const act: Action = async (id, value) => {
     if (busy) return false;
-    setBusy(true);
+    setBusyAction(id);
     try {
       setSnapshot(await yomni.action(id, value));
       setError("");
@@ -536,7 +540,7 @@ function App() {
       setError("操作未完成，请检查配置后重试。");
       return false;
     } finally {
-      setBusy(false);
+      setBusyAction(undefined);
     }
   };
   return (
@@ -547,7 +551,12 @@ function App() {
         </p>
       )}
       {snapshot ? (
-        <MemoryPanel snapshot={snapshot} act={act} busy={busy} />
+        <MemoryPanel
+          snapshot={snapshot}
+          act={act}
+          busy={busy}
+          refreshing={busyAction === "refresh"}
+        />
       ) : (
         <p>正在加载记忆…</p>
       )}

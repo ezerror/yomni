@@ -353,6 +353,8 @@ export function AssistantMemoryWorkspace({
             variant="quiet"
             size="small"
             aria-label={copy.refresh}
+            aria-busy={loading || undefined}
+            disabled={loading}
             onClick={refresh}
           >
             <RefreshCw size={14} />

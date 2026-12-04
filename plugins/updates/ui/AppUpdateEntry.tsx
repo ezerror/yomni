@@ -127,6 +127,7 @@ export function AppUpdateEntry() {
                   state.phase === "checking" ||
                   state.phase === "installing"
                 }
+                aria-busy={state.phase === "checking" || undefined}
                 onClick={() => void perform("check")}
               >
                 <RefreshCw size={14} />

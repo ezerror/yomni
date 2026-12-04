@@ -368,6 +368,7 @@ export function PluginMarketPage({
                 size={updates ? "default" : "icon"}
                 aria-label={zh ? "刷新目录" : "Refresh catalog"}
                 disabled={loading || busy}
+                aria-busy={loading || undefined}
                 onClick={() => void refresh(true)}
               >
                 <RefreshCw size={14} />

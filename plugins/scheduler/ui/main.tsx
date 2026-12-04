@@ -135,8 +135,9 @@ function Scheduler({
     ? errorText("snapshot", !snapshot.locale.startsWith("en"))
     : "";
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false),
+  const [busyAction, setBusyAction] = useState<string>(),
     working = useRef(false);
+  const busy = busyAction !== undefined;
   const [filter, setFilter] = useState("all"),
     [query, setQuery] = useState("");
   const [projectFilter, setProjectFilter] = useState("all");
@@ -217,7 +218,7 @@ function Scheduler({
   async function act(id: string, value?: string) {
     if (working.current) return false;
     working.current = true;
-    setBusy(true);
+    setBusyAction(id);
     setError("");
     try {
       accept(await api.action(id, value));
@@ -228,7 +229,7 @@ function Scheduler({
       return false;
     } finally {
       working.current = false;
-      setBusy(false);
+      setBusyAction(undefined);
     }
   }
   const style = Object.fromEntries(
@@ -298,6 +299,7 @@ function Scheduler({
                   variant="quiet"
                   aria-label={t("Refresh", "刷新")}
                   disabled={busy}
+                  aria-busy={busyAction === "refresh" || undefined}
                   onClick={() => void act("refresh")}
                 >
                   <RefreshCw size={15} />

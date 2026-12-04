@@ -116,10 +116,12 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
     [remove, setRemove] = useState<PublicAccount>();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const working = useRef(0);
   const act = async (id: string, value?: string): Promise<boolean> => {
     if (working.current && id !== "setup.cancel") return false;
     working.current++;
+    if (id === "refresh") setRefreshing(true);
     setBusy(true);
     setError("");
     try {
@@ -130,6 +132,7 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
       return false;
     } finally {
       working.current--;
+      if (id === "refresh") setRefreshing(false);
       setBusy(working.current > 0);
     }
   };
@@ -217,6 +220,7 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                     variant="quiet"
                     size="icon"
                     disabled={busy}
+                    aria-busy={refreshing || undefined}
                     onClick={() => void act("refresh")}
                   >
                     <ArrowsClockwiseIcon size={15} />

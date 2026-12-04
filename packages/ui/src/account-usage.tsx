@@ -239,7 +239,7 @@ export function AccountUsage({
           aria-busy={busy || undefined}
           onClick={onRefresh}
         >
-          <RefreshCw size={14} className="yomni-refresh-icon" aria-hidden />
+          <RefreshCw size={14} aria-hidden />
         </ModelButton>
       </header>
       {!!windows.length && (
@@ -443,7 +443,7 @@ export function ProviderUsageCard({
           title={zh ? "刷新用量" : "Refresh usage"}
           onClick={onRefresh}
         >
-          <RefreshCw size={14} className="yomni-refresh-icon" aria-hidden />
+          <RefreshCw size={14} aria-hidden />
         </ModelButton>
       </header>
       {value.state === "ready" &&

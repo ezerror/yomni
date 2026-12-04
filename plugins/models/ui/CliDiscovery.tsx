@@ -89,8 +89,13 @@ export function CliDiscovery({
   return (
     <div className="cli-discovery">
       {presetExecutable && (
-        <Button variant="outline" disabled={busy || !command} onClick={scan}>
-          <RefreshCw size={14} className={busy ? "spin" : ""} />
+        <Button
+          variant="outline"
+          disabled={busy || !command}
+          aria-busy={busy || undefined}
+          onClick={scan}
+        >
+          <RefreshCw size={14} />
           {t(busy ? "connections.scanning" : "connections.scan")}
         </Button>
       )}

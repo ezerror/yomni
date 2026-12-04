@@ -170,7 +170,8 @@ function detailBody(item: NotificationRecord) {
 export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
   const [snapshot, setSnapshot] = useState(props.snapshot);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<string>();
+  const busy = busyAction !== undefined;
   const [error, setError] = useState(false);
   const [tab, setTab] = useState<InboxTab>("now");
   const [query, setQuery] = useState("");
@@ -299,7 +300,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
     if (operation.current) return false;
     operation.current = true;
     if (id === "snooze" || id === "resume") moveFocusFrom.current = item?.id;
-    setBusy(true);
+    setBusyAction(id);
     setError(false);
     try {
       const next = await props.api.action(
@@ -320,7 +321,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
       return false;
     } finally {
       operation.current = false;
-      if (mounted.current) setBusy(false);
+      if (mounted.current) setBusyAction(undefined);
     }
   };
   const projects = [
@@ -530,6 +531,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                   variant="quiet"
                   aria-label={t.refresh}
                   disabled={busy}
+                  aria-busy={busyAction === "refresh" || undefined}
                   onClick={() => void act("refresh")}
                 >
                   <RefreshCw size={15} />

@@ -1,10 +1,42 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AgentContextUsage, ColorPicker, StatusBar, TaskCenter, UiProvider, VariableInput, Tooltip, IconButton } from "@yomni/ui";
+import { AgentContextUsage, ColorPicker, StatusBar, TaskCenter, UiProvider, UsagePopover, VariableInput, Tooltip, IconButton } from "@yomni/ui";
 import "@yomni/ui/styles.css";
 
+function UsageFixture() {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [requests, setRequests] = useState(0);
+  return (
+    <UsagePopover
+      placement="status-bar"
+      open={open}
+      onOpenChange={setOpen}
+      accounts={[]}
+      accountsLoading={loading}
+      accountsError={error}
+      todayLoading={false}
+      todayError={false}
+      onDetails={() => {}}
+      onRefresh={() => {
+        setLoading(true);
+        setError(false);
+        setRequests(requests + 1);
+        setTimeout(() => {
+          setLoading(false);
+          setError(requests === 0);
+        }, 5_000);
+      }}
+    />
+  );
+}
+
 function Fixture() {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const params = new URLSearchParams(location.search);
+  const [theme, setTheme] = useState<"light" | "dark">(
+    params.get("theme") === "dark" ? "dark" : "light",
+  );
   const [color, setColor] = useState("#3978F6");
   const [value, setValue] = useState("");
   const [clicks, setClicks] = useState(0);
@@ -32,7 +64,7 @@ function Fixture() {
     </div>
     <div style={{ position: "fixed", bottom: 0, insetInline: 0 }}>
       <UiProvider locale="en" inheritTheme>
-        <StatusBar label="Status bar" start={null} end={
+        <StatusBar label="Status bar" start={params.has("usage") ? <UsageFixture /> : null} end={
           <TaskCenter tasks={tasks} placement="status-bar" onCancel={() => setStatus("cancelled")} />
         } />
       </UiProvider>

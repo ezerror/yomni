@@ -1,5 +1,43 @@
 import { expect, test } from "@playwright/test";
 
+for (const theme of ["light", "dark"]) {
+  test(`${theme}: the status-bar usage card spins during refresh and allows retry`, async ({ page }, info) => {
+    await page.setViewportSize({ width: theme === "dark" ? 360 : 800, height: 600 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.clock.install();
+    await page.goto(`/tests/fixtures/popover-focus.html?usage=1&theme=${theme}`);
+    const trigger = page.getByRole("button", { name: "Model usage", exact: true });
+    await expect(page.getByRole("button", { name: "Refresh usage" })).toHaveCount(0);
+    await trigger.press("Enter");
+    const card = page.getByRole("dialog", { name: "Model usage" });
+    const refresh = card.getByRole("button", { name: "Refresh usage" });
+    const icon = refresh.locator("svg");
+    await expect(icon).toHaveCSS("animation-name", "none");
+    await refresh.press("Enter");
+    await expect(refresh).toBeDisabled();
+    await expect(refresh).toHaveAttribute("aria-busy", "true");
+    await expect(icon).toHaveCSS("animation-name", "yomni-control-spin");
+    await page.clock.fastForward(5_000);
+    await expect(card.getByText("Couldn't load subscription limits. Try refreshing.")).toBeVisible();
+    await expect(refresh).toBeEnabled();
+    await expect(icon).toHaveCSS("animation-name", "none");
+    const bounds = (await card.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(theme === "dark" ? 360 : 800);
+    await card.screenshot({ path: info.outputPath(`usage-refresh-${theme}.png`), animations: "disabled" });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await refresh.press("Enter");
+    await expect(refresh).toHaveAttribute("aria-busy", "true");
+    await expect(icon).toHaveCSS("animation-name", "none");
+    await page.clock.fastForward(5_000);
+    await expect(refresh).toBeEnabled();
+    await expect(card.getByText("Couldn't load subscription limits. Try refreshing.")).toHaveCount(0);
+    await refresh.press("Escape");
+    await expect(card).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+}
+
 test("a footer tooltip does not intercept clicks on its neighboring entry", async ({ page }) => {
   await page.goto("/tests/fixtures/popover-focus.html");
   const hint = page.getByRole("tooltip", { name: "Footer task hint" });
