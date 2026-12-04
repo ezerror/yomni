@@ -154,6 +154,50 @@ it("rejects cross-conversation access and ambiguous send input", async () => {
   controller.abort();
 });
 
+it("returns a scoped agent terminal after graceful exit and history cleanup", async () => {
+  const scope = new AbortController();
+  const pty = new FakePty();
+  const closePanel = vi.fn(async () => {});
+  const control = new TerminalControl({
+    ...processHost(() => scope.signal, () => pty),
+    pluginId: "yomni.terminal",
+    signal: scope.signal,
+    panels: { close: closePanel },
+  } as never);
+  const context = {
+    sessionId: "agent-chat",
+    runId: "run",
+    projectId: "project",
+    workspacePath: process.cwd(),
+    signal: scope.signal,
+  };
+  const agentPanel = JSON.stringify({ agentLaunchTicket: "a-redeemed-ticket" });
+  const requestFinish = vi.fn();
+  let finishCleanup!: () => void;
+  const cleanup = new Promise<void>((resolve) => { finishCleanup = resolve; });
+  const release = vi.fn(() => cleanup);
+  await control.open({}, context, false, agentPanel, {
+    name: "External agent",
+    executable: process.execPath,
+    args: [],
+    signal: scope.signal,
+    requestFinish,
+    release,
+  });
+  await expect(control.finishAgent(agentPanel, { ...context, sessionId: "other" }))
+    .rejects.toThrow("unavailable");
+  const returning = control.finishAgent(agentPanel, context);
+  expect(requestFinish).toHaveBeenCalledOnce();
+  expect(release).not.toHaveBeenCalled();
+  pty.exit?.({ exitCode: 0 });
+  await vi.waitFor(() => expect(release).toHaveBeenCalledOnce());
+  expect(closePanel).not.toHaveBeenCalled();
+  finishCleanup();
+  await expect(returning).resolves.toMatchObject({ ok: true });
+  expect(control.list(context).terminals).toHaveLength(0);
+  scope.abort();
+});
+
 it.each(["exit", "close", "revoke", "startup failure"] as const)(
   "releases a managed model lease exactly once on %s",
   async (outcome) => {

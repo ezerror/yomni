@@ -6,6 +6,9 @@
     "yomni.fs.read",
     "yomni.fs.write",
     "yomni.models.generate",
+    "yomni.model-cli.read",
+    "yomni.conversations.read",
+    "yomni.conversations.write",
     "yomni.models.read",
     "yomni.models.use",
     "yomni.process.spawn",
@@ -230,6 +233,27 @@
     }
   },
   "consumes": {
+    "connections": {
+      "contract": "yomni.models.cli-catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "recordsQuery": {
+      "contract": "yomni.conversations.records.query",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "recordsWrite": {
+      "contract": "yomni.conversations.records.write",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "approvals": {
       "contract": "yomni.agent-tools.approvals",
       "apiVersion": 1,

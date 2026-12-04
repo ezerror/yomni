@@ -2123,7 +2123,7 @@ function ProjectApp({
         }
         renderConversationTabs={
           showConversationTabs && !presentation.contextKey
-            ? (submissionPending, composerSelection) => (
+            ? (submissionPending, composerSelection, canHandoff) => (
                 <ConversationTabs
                   activeId={selectedTabId}
                   tabs={retained && active && !tabsWithTitles.some((tab) => tab.id === active.id)
@@ -2132,6 +2132,8 @@ function ProjectApp({
                   projectIds={listProjects}
                   profiles={api.enabledProfiles}
                   preferredModel={composerSelection}
+                  canHandoff={canHandoff}
+                  onHandoffError={() => setWorkbenchError(t("conversation.tabs.agentHandoffFailed"))}
                   onModelSettings={() => setSettings("models")}
                   onAgentSettings={() => setSettings("agent-launch")}
                   onAgentLaunchError={() => setWorkbenchError(t("conversation.tabs.agentLaunchFailed"))}

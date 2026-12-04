@@ -63,6 +63,7 @@ export const resolveAgentLaunchInput = z
   .object({
     agentId,
     surface: surface.optional(),
+    continueConversation: z.boolean().optional(),
     selection: runInput.shape.selection
       .extend({
         model: z.string().min(1).max(200),
@@ -133,6 +134,7 @@ interface AgentDefinition {
   executable: string;
   chatHarnessId?: string | undefined;
   terminalProvider?: ServiceBinding | undefined;
+  terminalHandoff?: boolean | undefined;
   args?: readonly string[] | undefined;
   adapter?: ConnectionAdapterDescriptor | undefined;
   connections?: readonly AgentConnection[] | undefined;
@@ -156,6 +158,7 @@ interface LaunchTicket {
   projectId: string | undefined;
   expires: number;
   selection?: ModelSelection | undefined;
+  sessionId?: string | undefined;
 }
 
 const ticketLifetimeMs = 30_000;
@@ -218,12 +221,20 @@ export class CliAgentLaunchService {
     input: ResolveAgentLaunchInput,
     scope: {
       projectId: string | undefined;
+      sessionId?: string | undefined;
       authorizeTerminal(): void;
     },
   ): Promise<AgentLaunchResolution> {
     const item = await this.item(input.agentId);
     const agent = item.catalog;
     const surface = input.surface ?? agent.surface;
+    if (
+      input.continueConversation &&
+      (surface !== "terminal" ||
+        !input.selection?.harness ||
+        !scope.sessionId ||
+        !agent.terminalHandoff)
+    ) throw new Error("This agent cannot continue the conversation in Terminal");
     if (input.selection && input.surface !== "terminal")
       throw new Error("Select Terminal to use a native terminal model");
     if (!agent.surfaces.includes(surface))
@@ -267,6 +278,7 @@ export class CliAgentLaunchService {
       projectId: scope.projectId,
       expires: now + ticketLifetimeMs,
       ...(input.selection ? { selection: input.selection } : {}),
+      ...(input.continueConversation ? { sessionId: scope.sessionId } : {}),
     });
     return { ...base, surface, ticket };
   }
@@ -278,11 +290,13 @@ export class CliAgentLaunchService {
       target: ManagedTerminalTarget,
       selection: ModelSelection,
     ) => Promise<ManagedTerminalAgentLaunch>,
+    sessionId?: string,
   ): Promise<TerminalAgentLaunch | ManagedTerminalAgentLaunch> {
     const launch = this.tickets.get(ticket);
     if (
       !launch ||
       launch.projectId !== projectId ||
+      (launch.sessionId !== undefined && launch.sessionId !== sessionId) ||
       launch.expires <= Date.now()
     )
       throw new Error("Agent launch has expired. Open the agent again.");
@@ -300,6 +314,7 @@ export class CliAgentLaunchService {
           executable: item.terminalExecutable,
           args: defaults,
           provider: item.terminalProvider,
+          continueConversation: launch.sessionId !== undefined,
         },
         launch.selection,
       );
@@ -460,7 +475,7 @@ export class CliAgentLaunchService {
       definition.chatHarnessId ?? (adapter && this.chatHarnessId?.(adapter.id));
     const terminalProvider = definition.terminalProvider;
     const terminalHarnessId =
-      ((terminalProvider && this.providerAvailable?.(terminalProvider)) ||
+      ((terminalExecutable && terminalProvider && this.providerAvailable?.(terminalProvider)) ||
         (adapter?.id === "codex" && terminalExecutable))
         ? chatHarnessId
         : undefined;
@@ -472,7 +487,8 @@ export class CliAgentLaunchService {
         entry.models[0] &&
         this.connections.findAgentExecutable(entry.executable),
     );
-    const chatReady = !!connection;
+    const harnessChat = Boolean(terminalProvider && terminalHarnessId);
+    const chatReady = !!connection || harnessChat;
     const installed =
       terminalReady ||
       !!detectedExecutable ||
@@ -482,7 +498,7 @@ export class CliAgentLaunchService {
       ) ||
       chatReady;
     const surfaces: AgentLaunchSurface[] = [];
-    if (adapter) surfaces.push("chat");
+    if (adapter || (definition.terminalHandoff && chatHarnessId)) surfaces.push("chat");
     if (!definition.chatOnly) surfaces.push("terminal");
     const preferred = override?.surface ?? preferences.defaultSurface;
     const surface =
@@ -541,6 +557,7 @@ export class CliAgentLaunchService {
         ...(chatHarnessId ? { chatHarnessId } : {}),
         terminalReady,
         ...(terminalHarnessId ? { terminalHarnessId, terminalDefaultReady } : {}),
+      ...(definition.terminalHandoff && terminalHarnessId ? { terminalHandoff: true } : {}),
         ...(terminalDefaultReady && adapter?.id === "codex"
           ? { terminalModelAdapterId: adapter.id }
           : {}),

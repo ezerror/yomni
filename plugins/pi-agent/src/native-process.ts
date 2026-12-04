@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { once } from "node:events";
+import { piProgram } from "./executable";
 
 export type RpcRecord = Record<string, any>;
 
@@ -30,9 +31,10 @@ export class NativePiProcess {
     private readonly onEvent: (event: RpcRecord) => Promise<void> | void,
     private readonly failed: (error: Error) => void,
   ) {
-    this.child = spawn(process.execPath, [entry, "--yomni-rpc", ...args], {
+    const program = piProgram(entry);
+    this.child = spawn(program.executable, [...program.args, "--mode", "rpc", ...args], {
       cwd,
-      env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+      env: { ...env, ...nodeEnvironment(program.env) },
       windowsHide: true,
       detached: process.platform !== "win32",
       stdio: ["pipe", "pipe", "pipe"],
@@ -167,11 +169,12 @@ export async function piCommand(
   signal: AbortSignal,
 ): Promise<string> {
   signal.throwIfAborted();
-  const child = spawn(process.execPath, [entry, ...args], {
+  const program = piProgram(entry);
+  const child = spawn(program.executable, [...program.args, ...args], {
     cwd: home,
     env: {
       ...process.env,
-      ELECTRON_RUN_AS_NODE: "1",
+      ...nodeEnvironment(program.env),
       PI_CODING_AGENT_DIR: home,
       NO_COLOR: "1",
       GIT_TERMINAL_PROMPT: "0",
@@ -219,4 +222,8 @@ export async function piCommand(
       "Pi could not manage this package. Check its source and retry.",
     );
   return output;
+}
+
+function nodeEnvironment(env: Readonly<Record<string, string | null>>) {
+  return Object.fromEntries(Object.entries(env).map(([key, value]) => [key, value ?? undefined]));
 }

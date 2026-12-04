@@ -118,8 +118,8 @@ function PiSettings() {
           title={t("Packages", "扩展包")}
           variant="preferences"
           help={t(
-            `Pi ${state?.version ?? "1.5.2"}. Install npm:, git:, or local Pi packages. Standard extension tools, hooks, commands and basic dialogs are supported. Terminal UI is unavailable. Packages run in Yomni's isolated Pi home.`,
-            `Pi ${state?.version ?? "1.5.2"}。支持 npm:、git: 或本地 Pi 扩展包，支持原生工具、钩子、命令和基础对话框，不提供终端 UI。扩展包保存在 Yomni 独立的 Pi 目录中。`,
+            "Install npm:, git:, or local Pi packages. Packages run in Yomni's isolated Pi home.",
+            "支持 npm:、git: 或本地 Pi 扩展包。扩展包在 Yomni 独立的 Pi 目录中运行。",
           )}
         >
           <Form

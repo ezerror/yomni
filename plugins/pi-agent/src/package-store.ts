@@ -1,13 +1,13 @@
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { piCommand } from "./native-process";
+import { piUnavailable } from "./executable";
 
 export interface PiPackage {
   source: string;
   enabled: boolean;
 }
 export interface PiPackageSnapshot {
-  version: string;
   packages: PiPackage[];
   activeRuns: number;
 }
@@ -24,8 +24,13 @@ export class PiPackageStore {
   private sessions = new Set<string>();
   constructor(
     readonly home: string,
-    readonly entry: string,
+    private readonly executable: (signal: AbortSignal) => Promise<string | undefined>,
   ) {}
+  async entry(signal: AbortSignal) {
+    const executable = await this.executable(signal);
+    if (!executable) throw new Error(piUnavailable);
+    return executable;
+  }
   private async json(file: string, fallback: any): Promise<any> {
     try {
       return JSON.parse(await readFile(join(this.home, file), "utf8"));
@@ -74,7 +79,6 @@ export class PiPackageStore {
       enabled: true,
     }));
     return {
-      version: "1.5.2",
       activeRuns: this.runs,
       packages: [
         ...enabled,
@@ -168,7 +172,7 @@ export class PiPackageStore {
           await this.save("settings.json", settings);
         }
         await piCommand(
-          this.entry,
+          await this.entry(signal),
           action === "update"
             ? ["update", "--extensions", "--no-approve"]
             : [action, source, "--no-approve"],

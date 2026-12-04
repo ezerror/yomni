@@ -35,7 +35,7 @@ describe("agent launch preferences", () => {
     const { agents } = await launcher.catalog();
     expect(agents.find(({ id }) => id === "pi")).toMatchObject({
       chatHarnessId: "yomni.pi-agent.runtime",
-      surfaces: ["terminal"],
+      surfaces: ["chat", "terminal"],
       chatReady: false,
     });
   });
@@ -389,21 +389,24 @@ describe("agent launch preferences", () => {
       .rejects.toThrow(/expired/);
   });
 
-  it("advertises bundled Pi for managed models even when standalone Pi is unavailable", async () => {
+  it("requires an installed Pi CLI and only redeems a handoff in its originating conversation", async () => {
     vi.spyOn(connections, "findAgentExecutable").mockReturnValue(undefined);
     launcher = new CliAgentLaunchService(connections, undefined, () => true);
     const { agents } = await launcher.catalog();
     expect(agents.find(({ id }) => id === "pi")).toMatchObject({
-      installed: true,
-      terminalReady: true,
-      terminalDefaultReady: false,
-      terminalHarnessId: "yomni.pi-agent.runtime",
+      installed: false,
+      terminalReady: false,
+      chatReady: false,
     });
     await expect(launcher.resolve({ agentId: "pi", surface: "terminal" }, scope))
-      .rejects.toThrow(/Choose a model/);
+      .rejects.toThrow(/Install the agent CLI/);
+    vi.mocked(connections.findAgentExecutable).mockImplementation(
+      (command) => command === "pi" ? process.execPath : undefined,
+    );
     const intent = {
       agentId: "pi",
       surface: "terminal",
+      continueConversation: true,
       selection: {
         profileId: "model-profile",
         model: "selected-model",
@@ -411,11 +414,17 @@ describe("agent launch preferences", () => {
         harness: "yomni.pi-agent.runtime",
       },
     } as const;
-    const launch = await launcher.resolve(intent, scope);
+    const launch = await launcher.resolve(intent, { ...scope, sessionId: "origin" });
     if (launch.surface !== "terminal")
       throw new Error("Expected terminal mode");
-    await expect(launcher.redeem(launch.ticket, project))
-      .rejects.toThrow(/managed terminal/);
+    const prepare = vi.fn(async () => ({ name: "Pi", executable: process.execPath, args: [], signal: new AbortController().signal, release: async () => {} }));
+    await expect(launcher.redeem(launch.ticket, project, prepare, "other"))
+      .rejects.toThrow(/expired/);
+    await launcher.redeem(launch.ticket, project, prepare, "origin");
+    expect(prepare).toHaveBeenCalledWith(
+      expect.objectContaining({ executable: process.execPath, continueConversation: true }),
+      intent.selection,
+    );
   });
 
   it("redeems a project-bound terminal ticket once and does not expose ambient variables", async () => {

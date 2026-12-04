@@ -2,6 +2,7 @@ import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import type { PluginContext } from "@yomni/contracts/plugin";
+import { MANAGED_TERMINAL_CONTROL_CONTRACT } from "@yomni/contracts";
 import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
@@ -124,6 +125,24 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     };
     return withWorkspaceEffects({
       ...registered,
+      services: {
+        ...(registered ? registered.services : undefined),
+        "yomni.terminal.agent-control": {
+          ...MANAGED_TERMINAL_CONTROL_CONTRACT,
+          methods: {
+            finish: {
+              requiredPermissions: ["yomni.process.spawn"],
+              timeoutMs: 0,
+              call(raw, context) {
+                const { panel } = (raw ?? {}) as { panel?: unknown };
+                if (typeof panel !== "string" || !panel || panel.length > 1024)
+                  throw new Error("Choose an agent terminal.");
+                return control.finishAgent(panel, context);
+              },
+            },
+          },
+        },
+      },
       settings: { commands: ["yomni.terminal.detect"] },
       promptSections: [
         {

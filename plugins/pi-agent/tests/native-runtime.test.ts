@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { NativePiRuntime, type NativePiOptions } from "../src/native-runtime";
 import { PiPackageStore } from "../src/package-store";
 import { PiOwner } from "../src/owner";
+import { externalPi } from "./native-fixture";
 import type {
   AgentEvent,
   AgentRuntimeDependencies,
@@ -18,7 +19,7 @@ async function fixture(
   const storage = await mkdtemp("D:/pals/pal-test-temp/pi-native-");
   const packages = new PiPackageStore(
     join(storage, "native"),
-    join(assets, "pi-cli.mjs"),
+    async () => externalPi,
   );
   await packages.initialize();
   return {
@@ -99,7 +100,7 @@ describe("full Pi Coding Agent RPC", () => {
           },
         };
       },
-    } as never);
+    } as never, async () => externalPi);
     const input = request([
       {
         id: "window",

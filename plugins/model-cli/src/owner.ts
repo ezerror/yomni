@@ -392,6 +392,7 @@ export class ModelCliOwner {
           this.host, this.connections, target, selection, context, lifetime,
         );
       },
+      context.sessionId,
     );
   }
   catalog(
@@ -410,6 +411,7 @@ export class ModelCliOwner {
       if (method === "resolveLaunch")
         return this.launcher.resolve(resolveAgentLaunchInput.parse(raw), {
           projectId: context.projectId,
+          sessionId: context.sessionId,
           authorizeTerminal: () => this.requireProcess(context),
         });
       if (method === "resolveTerminalLaunch")

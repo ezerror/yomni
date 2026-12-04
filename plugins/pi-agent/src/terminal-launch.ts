@@ -19,7 +19,9 @@ import type {
 import { MODEL_INFERENCE_CONTRACT } from "@yomni/contracts/model-inference";
 import type { ResolvedModelSelection } from "@yomni/contracts/model-profiles";
 import { modelInferenceAdapter } from "@yomni/plugin-sdk/model-inference";
-import { consoleNodeExecutable } from "@yomni/plugin-sdk/workspace-process";
+import { piProgram, piUnavailable } from "./executable";
+import type { PiPackageStore } from "./package-store";
+import { preparePiHandoff } from "./terminal-handoff";
 import {
   piModelMessages,
   piModelTools,
@@ -84,6 +86,7 @@ export async function preparePiTerminal(
   assets: string,
   raw: unknown,
   context: ServiceCallContext,
+  packages?: PiPackageStore,
 ): Promise<ManagedTerminalAgentLaunch> {
   const input = raw as Partial<ManagedTerminalProviderRequest> | undefined;
   if (
@@ -92,11 +95,8 @@ export async function preparePiTerminal(
     !input.selection.model
   )
     throw new Error(modelUnavailable);
-  const runtime = consoleNodeExecutable();
-  if (!runtime)
-    throw new Error(
-      "The bundled Node.js console runtime is unavailable. Repair Yomni and retry.",
-    );
+  if (!input.executable) throw new Error(piUnavailable);
+  const runtime = piProgram(input.executable, true);
   const selection = {
     profileId: input.selection.profileId,
     model: input.selection.model,
@@ -178,14 +178,25 @@ export async function preparePiTerminal(
     48000;
   const maxOutputTokens = budget?.maxOutputTokens;
   const token = randomBytes(32).toString("hex");
+  let handoff: Awaited<ReturnType<typeof preparePiHandoff>> | undefined;
+  let finishRequested = false;
 
   const serve = async (incoming: IncomingMessage, response: ServerResponse) => {
     if (
       incoming.method !== "POST" ||
-      incoming.url !== "/model" ||
+      (incoming.url !== "/model" && incoming.url !== "/handoff" && incoming.url !== "/handoff-status") ||
       incoming.headers.authorization !== `Bearer ${token}`
     ) {
       replyToBridge(response, { error: "Unavailable" }, 401);
+      return;
+    }
+    if (incoming.url !== "/model") {
+      if (!handoff) {
+        replyToBridge(response, { error: "Unavailable" }, 404);
+        return;
+      }
+      if (incoming.url === "/handoff") await handoff.sync();
+      replyToBridge(response, { finishRequested });
       return;
     }
     const connection = new AbortController();
@@ -235,20 +246,30 @@ export async function preparePiTerminal(
       );
       server.closeAllConnections();
       await closed;
-      if (home)
-        await rm(home, {
-          recursive: true,
-          force: true,
-          maxRetries: 4,
-          retryDelay: 75,
-        });
+      try {
+        await handoff?.sync();
+      } finally {
+        handoff?.release();
+        if (home)
+          await rm(home, {
+            recursive: true,
+            force: true,
+            maxRetries: 4,
+            retryDelay: 75,
+          });
+      }
     }));
   try {
+    if (input.continueConversation) {
+      if (!packages) throw new Error("The Pi session cannot be transferred.");
+      handoff = await preparePiHandoff(host, context, packages);
+    }
     const terminalDirectory = join(host.storagePath, "terminal");
+    await mkdir(terminalDirectory, { recursive: true, mode: 0o700 });
     const sessionsKey = createHash("sha256")
       .update(JSON.stringify([selection.profileId, selection.model]))
       .digest("hex");
-    const sessions = join(terminalDirectory, "sessions", sessionsKey);
+    const sessions = handoff?.directory ?? join(terminalDirectory, "sessions", sessionsKey);
     await mkdir(sessions, { recursive: true, mode: 0o700 });
     home = await mkdtemp(join(terminalDirectory, "run-"));
     const listening = once(server, "listening", { signal: preparing });
@@ -284,7 +305,7 @@ export async function preparePiTerminal(
       name: "Pi",
       executable: runtime.executable,
       args: [
-        join(assets, "pi-cli.mjs"),
+        ...runtime.args,
         "--provider",
         "yomni",
         "--model",
@@ -293,6 +314,7 @@ export async function preparePiTerminal(
         "yomni/**",
         "--session-dir",
         sessions,
+        ...(handoff ? ["--session", handoff.file] : []),
         "--no-approve",
         "--no-extensions",
         "--no-mcp",
@@ -315,9 +337,11 @@ export async function preparePiTerminal(
             selected.profile.modelConfigurations?.[selection.model]
               ?.supportsImages,
           nativeTerminal: true,
+          handoff: Boolean(handoff),
           tools: [],
         }),
       },
+      ...(handoff ? { requestFinish: () => { finishRequested = true; } } : {}),
       signal,
       release,
     };

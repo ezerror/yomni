@@ -1,7 +1,8 @@
-import type { ChatMessage, SessionId } from "@yomni/contracts";
+import type { SessionId } from "@yomni/contracts";
+import { restoreRecordMessages } from "@yomni/plugin-sdk/conversation-records";
+export { recordMessages } from "@yomni/plugin-sdk/conversation-records";
 import type {
   ConversationRecordJson,
-  ConversationRecordMessage,
   ConversationRecordPatch,
   ConversationRecordSnapshot,
   ConversationRecordSummary,
@@ -12,22 +13,6 @@ import type {
   RunSessionSnapshot,
 } from "@yomni/contracts/run-state";
 
-export function recordMessages(
-  messages: readonly ChatMessage[],
-): readonly ConversationRecordMessage[] {
-  return messages.map(({ id, role, content, createdAt, ...native }) => ({
-    id,
-    role,
-    content,
-    createdAt,
-    ...(native.attachments?.length
-      ? { attachmentRefs: native.attachments.map((file) => file.id) }
-      : {}),
-    ...(Object.keys(native).length
-      ? { metadata: { native: json(native) } }
-      : {}),
-  }));
-}
 export function recordFields(
   value: ConversationWorkflowSnapshot,
   previous: Pick<ConversationRecordSnapshot, "preferences">,
@@ -137,12 +122,7 @@ export function composeConversation(
   const { queuedStart: _queuedStart, ...execution } = state?.data ?? {};
   return {
     ...composeRecordHeader(record),
-    messages: record.messages.map(
-      ({ metadata, attachmentRefs: _refs, ...message }) => ({
-        ...((metadata?.native as Record<string, unknown>) ?? {}),
-        ...message,
-      }),
-    ),
+    messages: restoreRecordMessages(record.messages),
     ...execution,
     runRevision: state?.revision ?? 0,
   } as ConversationWorkflowSnapshot;

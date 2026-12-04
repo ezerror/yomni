@@ -42,7 +42,6 @@ import { conversationApi } from "../../app/conversation-api";
 import { useQuickOpenFileSearch } from "../../app/QuickOpenFiles";
 import { ModelMenu } from "./ModelMenu";
 import {
-  piChatHarness,
   tabChatOptions,
   tabLaunchRuntimes,
   tabStandaloneChatOptions,
@@ -359,7 +358,7 @@ export function TabLauncher({
   const catalogAgents = localAgentLaunch ? (agentCatalog?.agents ?? []) : [];
   const managedAgents = catalogAgents.flatMap<LauncherAgent>((agent) => {
     const chatOptions = tabChatOptions(agent, runtimes, preferredModel);
-    const canChat = agent.surfaces.includes("chat") || !!chatOptions.initialModel;
+    const canChat = agent.installed && (agent.surfaces.includes("chat") || !!chatOptions.initialModel);
     const canTerminal = !!terminal && agent.terminalReady;
     if (!agent.enabled || (!canTerminal && !(canChat && (agent.installed || chatOptions.initialModel))))
       return [];
@@ -377,7 +376,6 @@ export function TabLauncher({
       ...chatOptions,
     }];
   });
-  const piOptions = tabStandaloneChatOptions(piChatHarness, runtimes, preferredModel);
   const launchAgents: LauncherAgent[] = [
     {
       id: "yomni",
@@ -388,9 +386,6 @@ export function TabLauncher({
       ...tabStandaloneChatOptions(yomniChatHarness, runtimes, preferredModel),
     },
     ...managedAgents,
-    ...(localAgentLaunch && agentCatalog !== undefined && piOptions.initialModel && !catalogAgents.some(({ id }) => id === "pi")
-      ? [{ id: "pi", name: "Pi", canChat: true, canTerminal: false, surface: "chat" as const, ...piOptions }]
-      : []),
   ];
   const launch = async (entry: LauncherAgent, surface: AgentLaunchSurface, model?: ModelSelection) => {
     if (surface === "chat" && (!entry.catalog || model?.harness)) {

@@ -33,6 +33,50 @@ export default async function (pi) {
     totalTokens: 0,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
   });
+  if (config.handoff) {
+    let timer;
+    let stopped = false;
+    const schedule = (ctx) => {
+      if (stopped) return;
+      timer = setTimeout(async () => {
+        try {
+          if (ctx.isIdle()) {
+            const { finishRequested } = await call("/handoff-status", {});
+            if (finishRequested && ctx.isIdle()) {
+              await call("/handoff", {});
+              stopped = true;
+              ctx.shutdown();
+              return;
+            }
+          }
+        } catch {
+          // A temporary bridge failure can recover on the next idle check.
+        }
+        schedule(ctx);
+      }, 450);
+      timer.unref?.();
+    };
+    pi.on("session_start", (_event, ctx) => schedule(ctx));
+    const sync = async (_event, ctx) => {
+      try {
+        await call("/handoff", {});
+      } catch {
+        ctx.ui.notify("Could not save Pi updates to Yomni. Exit Terminal and reopen the conversation.", "warning");
+      }
+    };
+    pi.on("agent_settled", sync);
+    pi.on("session_shutdown", async (event, ctx) => {
+      stopped = true;
+      clearTimeout(timer);
+      await sync(event, ctx);
+    });
+    const keepSession = (_event, ctx) => {
+      ctx.ui.notify("Return to Yomni Chat before starting or opening a different Pi session.", "info");
+      return { cancel: true };
+    };
+    pi.on("session_before_switch", keepSession);
+    pi.on("session_before_fork", keepSession);
+  }
   let compacting = false;
   pi.on("session_before_compact", () => {
     compacting = true;

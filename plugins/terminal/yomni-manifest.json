@@ -969,6 +969,24 @@
           }
         },
         {
+          "id": "yomni.terminal.agent-control.finish",
+          "title": "Return an agent terminal to Chat",
+          "description": "Wait for the terminal agent to finish its turn and release its session.",
+          "effect": "execute",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.managed-terminal-control",
+            "operation": "finish"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "从智能体终端返回聊天",
+              "description": "等待终端中的智能体完成当前轮并交还会话。"
+            }
+          }
+        },
+        {
           "id": "yomni.terminal.tools.catalog",
           "title": "Read provided tools",
           "description": "Read provided tools",
@@ -1692,6 +1710,10 @@
     }
   },
   "provides": {
+    "yomni.terminal.agent-control": {
+      "contract": "yomni.models.managed-terminal-control",
+      "apiVersion": 1
+    },
     "yomni.terminal.tools": {
       "contract": "yomni.tools.provider",
       "apiVersion": 1,

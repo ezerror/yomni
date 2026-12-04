@@ -14,6 +14,7 @@ import {
 } from "@yomni/contracts/model-inference";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { preparePiTerminal } from "../src/terminal-launch";
+import { externalPi } from "./native-fixture";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -100,7 +101,7 @@ async function fixture(kind: "api" | "account" | "agent") {
       preparePiTerminal(
         host,
         join(storagePath, "assets"),
-        { selection, lifetime: terminal.signal },
+        { selection, lifetime: terminal.signal, executable: externalPi },
         context,
       ),
     operation,

@@ -31,6 +31,7 @@ import {
   type PiModelInput,
 } from "./model-bridge";
 import type { PiPackageStore } from "./package-store";
+import { PiSessionFile, piConversationDirectory, readPiChatBinding, savePiChatBinding } from "./session-file";
 
 export interface NativePiOptions {
   storage: string;
@@ -83,7 +84,7 @@ export class NativePiRuntime implements AgentRuntime {
       signal = request.signal;
     signal.throwIfAborted();
     const key = createHash("sha256").update(request.sessionId).digest("hex");
-    const sessionDir = join(options.storage, "sessions", key);
+    const sessionDir = piConversationDirectory(options.storage, request.sessionId);
     const cwd =
       request.workspacePath ?? join(options.storage, "workspaces", key);
     await mkdir(sessionDir, { recursive: true });
@@ -91,7 +92,6 @@ export class NativePiRuntime implements AgentRuntime {
     const runRoot = join(options.storage, "run-tmp");
     await mkdir(runRoot, { recursive: true });
     const runHome = await mkdtemp(join(runRoot, "pi-"));
-    const statePath = join(sessionDir, "yomni-state.json");
     const pendingPath = join(sessionDir, "yomni-pending.json");
     const token = randomBytes(32).toString("hex");
     let proc: NativePiProcess | undefined;
@@ -367,23 +367,9 @@ export class NativePiRuntime implements AgentRuntime {
     };
     signal.addEventListener("abort", abort, { once: true });
     try {
-      const sdk = await import("@earendil-works/pi-coding-agent");
+      const executable = await options.packages.entry(signal);
       signal.throwIfAborted();
-      let previous:
-        | {
-            file: string;
-            history: string;
-            cwd: string;
-            count?: number;
-            leaf?: string | null;
-            inputKey?: string;
-          }
-        | undefined;
-      try {
-        previous = JSON.parse(await readFile(statePath, "utf8"));
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      }
+      const previous = await readPiChatBinding(sessionDir);
       const latest =
         request.messages.at(-1)?.role === "user"
           ? request.messages.at(-1)!
@@ -432,33 +418,33 @@ export class NativePiRuntime implements AgentRuntime {
       ) {
         try {
           await readFile(previous.file);
-          const manager = sdk.SessionManager.open(previous.file);
+          const manager = PiSessionFile.open(previous.file);
           // An interrupted native turn may have advanced the file past Yomni's confirmed leaf.
           if (
             previous.leaf === undefined ||
-            manager.getLeafId() === previous.leaf
+            manager.leaf === previous.leaf
           ) {
             for (const message of prior.slice(priorCount))
-              manager.appendMessage(asNative(message));
+              manager.append("message", { message: asNative(message) });
             nativeSessionFile = previous.file;
           }
         } catch {}
       }
       if (!nativeSessionFile && prior.length) {
-        const manager = sdk.SessionManager.create(cwd, sessionDir);
-        manager.appendModelChange("yomni", "selected");
+        const manager = PiSessionFile.create(cwd, sessionDir);
+        manager.append("model_change", { provider: "yomni", modelId: "selected" });
         const checkpoint = request.contextCheckpoint;
         const through = checkpoint
           ? prior.findIndex((item) => item.id === checkpoint.throughMessageId)
           : -1;
         let firstKept: string | null = null;
         for (let index = 0; index < prior.length; index++) {
-          const id = manager.appendMessage(asNative(prior[index]!));
+          const id = manager.append("message", { message: asNative(prior[index]!) });
           if (index === through + 1) firstKept = id;
         }
-        if (checkpoint && through >= 0)
-          manager.appendCompaction(checkpoint.summary, firstKept, 0);
-        nativeSessionFile = manager.getSessionFile();
+        if (checkpoint && through >= 0 && firstKept)
+          manager.append("compaction", { summary: checkpoint.summary, firstKeptEntryId: firstKept, tokensBefore: 0 });
+        nativeSessionFile = manager.file;
       }
       const definitions = deps.executor?.definitions(request) ?? request.tools;
       const catalog = deps.executor?.catalog?.(request) ?? definitions;
@@ -567,9 +553,7 @@ export class NativePiRuntime implements AgentRuntime {
         else if (event.type === "compaction_end" && event.result?.summary) {
           const state = await proc!.call({ type: "get_state" });
           if (state.sessionFile) {
-            const entries = sdk.SessionManager.open(
-              state.sessionFile,
-            ).getBranch();
+            const entries = PiSessionFile.open(state.sessionFile).branch();
             const compaction = [...entries]
               .reverse()
               .find((item: any) => item.type === "compaction") as any;
@@ -608,7 +592,7 @@ export class NativePiRuntime implements AgentRuntime {
         } else if (event.type === "agent_settled") settle?.();
       };
       proc = new NativePiProcess(
-        options.packages.entry,
+        executable,
         [
           "--provider",
           "yomni",
@@ -721,23 +705,21 @@ export class NativePiRuntime implements AgentRuntime {
       }
       signal.throwIfAborted();
       const state = await proc.call({ type: "get_state" });
-      if (state.sessionFile) {
+      const savedFile = state.sessionFile && PiSessionFile.existing(state.sessionFile);
+      if (savedFile) {
         const savedHistory = [
           ...history,
           ...(pendingFinal ? [pendingFinal] : []),
         ];
         const snapshot = {
-          file: state.sessionFile,
+          file: savedFile.file,
           history: historyKey(savedHistory),
           count: savedHistory.length,
-          leaf: sdk.SessionManager.open(state.sessionFile).getLeafId(),
+          leaf: savedFile.leaf,
           inputKey,
           cwd,
         };
-        await writeFile(statePath + ".tmp", JSON.stringify(snapshot), {
-          mode: 0o600,
-        });
-        await rename(statePath + ".tmp", statePath);
+        await savePiChatBinding(sessionDir, snapshot);
       }
       await rm(pendingPath, { force: true });
       if (pendingFinal?.modelBlocks)

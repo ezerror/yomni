@@ -67,7 +67,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               "yomni.process.spawn",
             ],
             call: (input, context) =>
-              preparePiTerminal(host, owner.assets, input, context),
+              preparePiTerminal(host, owner.assets, input, context, owner.packages),
           },
         },
       },

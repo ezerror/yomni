@@ -35,6 +35,8 @@ interface ControlledTerminal {
   root: string;
   cleanup: () => void;
   panelResource?: string;
+  requestFinish?: (() => void) | undefined;
+  releaseProgram?: (() => Promise<void>) | undefined;
   projectId: string | undefined;
   process: HostPty;
   title: string;
@@ -169,12 +171,14 @@ export class TerminalControl {
     let released: Promise<void> | undefined;
     const release = () =>
       (released ??= Promise.resolve()
-        .then(() => managed?.release())
-        .catch((error) => console.warn("Terminal model lease cleanup failed", error)));
+        .then(() => managed?.release()));
+    const releaseInBackground = () => release().catch(
+      (error) => console.warn("Terminal model lease cleanup failed", error),
+    );
     try {
-      return await this.startTerminal(input, context, show, panelResource, program, managed, release);
+      return await this.startTerminal(input, context, show, panelResource, program, managed, release, releaseInBackground);
     } catch (error) {
-      await release();
+      await releaseInBackground();
       throw error;
     }
   }
@@ -186,6 +190,7 @@ export class TerminalControl {
     program: TerminalProgram | undefined,
     managed: ManagedTerminalAgentLaunch | undefined,
     release: () => Promise<void>,
+    releaseInBackground: () => Promise<void>,
   ) {
     context.signal.throwIfAborted();
     this.host.signal.throwIfAborted();
@@ -246,6 +251,8 @@ export class TerminalControl {
       root: context.workspacePath,
       cleanup: () => {},
       ...(panelResource ? { panelResource } : {}),
+      requestFinish: managed?.requestFinish,
+      releaseProgram: managed ? release : undefined,
       projectId: context.projectId,
       process: processHandle,
       title: launch.name,
@@ -265,7 +272,7 @@ export class TerminalControl {
     const stop = () => this.kill(item);
     const finishModel = () => {
       managed?.signal.removeEventListener("abort", stop);
-      if (managed) void release();
+      if (managed) void releaseInBackground();
     };
     resourceSignal.addEventListener("abort", stop, { once: true });
     managed?.signal.addEventListener("abort", stop, { once: true });
@@ -472,6 +479,33 @@ export class TerminalControl {
       lostOutput,
       timedOut: item.alive && Date.now() - started >= timeoutMs,
     };
+  }
+  async finishAgent(panel: string, context: { sessionId?: string | undefined; projectId?: string | undefined; signal: AbortSignal }) {
+    const item = [...this.sessions.values()].find(
+      (session) => session.panelResource === panel && session.ownerSession === context.sessionId && session.projectId === context.projectId,
+    );
+    if (!item?.requestFinish) throw new Error("The agent terminal is unavailable.");
+    if (item.alive) {
+      const signal = AbortSignal.any([context.signal, this.host.signal]);
+      await new Promise<void>((resolve, reject) => {
+        const done = () => {
+          item.listeners.delete(listener);
+          signal.removeEventListener("abort", canceled);
+        };
+        const listener = {
+          output: () => {},
+          exit: () => { done(); resolve(); },
+        };
+        const canceled = () => { done(); reject(signal.reason); };
+        item.listeners.add(listener);
+        signal.addEventListener("abort", canceled, { once: true });
+        if (signal.aborted) canceled();
+        else item.requestFinish!();
+      });
+    }
+    await item.releaseProgram?.();
+    this.kill(item);
+    return { ok: true };
   }
   async close(input: { tabId?: string }, context: ToolContext, hide = true) {
     const item = this.owned(context, input.tabId);

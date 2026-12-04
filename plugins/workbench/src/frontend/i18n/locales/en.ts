@@ -862,6 +862,9 @@ export const en: Record<keyof typeof zhCN, string> &
   "stats.speedHint":
     "Average speed = output tokens / total duration, including response latency.",
   "brand.name": "Yomni",
+  "conversation.tabs.agentHandoffFailed": "Could not switch modes. Finish the current turn, then try again.",
+  "conversation.tabs.continueAgentInTerminal": "Continue in Terminal",
+  "conversation.tabs.returnAgentToChat": "Return to Chat",
   "conversation.new": "New conversation",
   "conversation.tabs.add": "Add tab",
   "conversation.tabs.closeConfiguration": "Close configuration",

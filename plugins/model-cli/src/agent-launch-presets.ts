@@ -38,6 +38,7 @@ export const terminalAgentPresets = [
     executable: "pi",
     installUrl: "https://pi.dev/",
     chatHarnessId: "yomni.pi-agent.runtime",
+    terminalHandoff: true,
     terminalProvider: {
       provider: "yomni.pi-agent",
       service: "yomni.pi-agent.terminal-launch",

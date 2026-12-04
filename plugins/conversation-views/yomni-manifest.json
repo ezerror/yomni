@@ -507,6 +507,13 @@
       "bindingMode": "dynamic",
       "activation": "on-demand"
     },
+    "managedTerminalControl": {
+      "contract": "yomni.models.managed-terminal-control",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "connectionOperations": {
       "contract": "yomni.models.cli-operations",
       "apiVersion": 1,

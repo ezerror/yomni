@@ -1,5 +1,6 @@
 import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import { sliceToolOutputPage, toolOutputPreview, type ToolOutputPage } from "@yomni/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 import type {
   ConversationRecordChange,
   ConversationRecordCommit,
@@ -15,7 +16,30 @@ import type {
   ConversationRecordTarget,
   ConversationRecordHistoryBase,
   ConversationRecordMessage,
+  ConversationRecordJson,
 } from "@yomni/contracts/conversation-records";
+
+export function recordMessages(messages: readonly ChatMessage[]): readonly ConversationRecordMessage[] {
+  return messages.map(({ id, role, content, createdAt, ...native }) => ({
+    id,
+    role,
+    content,
+    createdAt,
+    ...(native.attachments?.length
+      ? { attachmentRefs: native.attachments.map((file) => file.id) }
+      : {}),
+    ...(Object.keys(native).length
+      ? { metadata: { native: JSON.parse(JSON.stringify(native)) as ConversationRecordJson } }
+      : {}),
+  }));
+}
+
+export function restoreRecordMessages(messages: readonly ConversationRecordMessage[]): ChatMessage[] {
+  return messages.map(({ metadata, attachmentRefs: _refs, ...message }) => ({
+    ...((metadata?.native as Record<string, unknown>) ?? {}),
+    ...message,
+  }));
+}
 
 export interface ConversationRecordsClient {
   list(

@@ -190,6 +190,7 @@ interface Props {
     submissionPending: boolean,
     selection: ModelSelection,
   ) => React.ReactNode;
+    canHandoff: boolean,
   readonly projectId: string;
   readonly onPrepareEnvironmentSession?:
     | (() => Promise<string | undefined>)
@@ -2622,7 +2623,9 @@ export function ChatWorkspace({
       {centered && <ConversationBackgroundMenu />}
       {!sidePanel && <ChatTopbar
         className={renderConversationTabs ? "topbar conversation-tab-topbar" : "topbar"}
-        titleContent={renderConversationTabs?.(pending, selection)}
+        titleContent={renderConversationTabs?.(pending, selection, Boolean(
+          conversation?.messages.some(({ role }) => role === "assistant") && !running,
+        ))}
         titleIcon={
           presentation.icon && !workbenchView ? (
             presentation.icon

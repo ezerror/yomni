@@ -113,6 +113,8 @@ export interface AgentLaunchCatalogItem {
   readonly terminalModelAdapterId?: string | undefined;
   /** A model selected for this harness can power a managed native terminal. */
   readonly terminalHarnessId?: string | undefined;
+  /** This managed terminal can take over the native session of an existing chat. */
+  readonly terminalHandoff?: boolean | undefined;
   readonly adapterId?: string | undefined;
   readonly installUrl?: string | undefined;
   readonly custom?: boolean | undefined;
@@ -127,6 +129,8 @@ export interface ResolveAgentLaunchInput {
   readonly surface?: AgentLaunchSurface | undefined;
   /** Applied only to an explicit terminal launch using a supported model connection. */
   readonly selection?: ModelSelection | undefined;
+  /** Bind the terminal launch to the conversation in the service call scope. */
+  readonly continueConversation?: boolean | undefined;
 }
 export type AgentLaunchResolution = {
   readonly agentId: string;
@@ -152,6 +156,8 @@ export interface TerminalAgentLaunch {
 /** Backend-only launch data, valid for the owning terminal's lifetime. */
 export interface ManagedTerminalAgentLaunch extends TerminalAgentLaunch {
   readonly signal: AbortSignal;
+  /** Ask a managed interactive agent to exit at its next safe boundary. */
+  requestFinish?(): void;
   release(): Promise<void>;
 }
 export const MANAGED_TERMINAL_PROVIDER_CONTRACT = {
@@ -159,9 +165,15 @@ export const MANAGED_TERMINAL_PROVIDER_CONTRACT = {
   apiVersion: 1,
   transport: "reference",
 } as const;
+export const MANAGED_TERMINAL_CONTROL_CONTRACT = {
+  contract: "yomni.models.managed-terminal-control",
+  apiVersion: 1,
+} as const;
 export interface ManagedTerminalProviderRequest {
   readonly selection: ModelSelection;
   readonly lifetime: AbortSignal;
+  readonly executable?: string | undefined;
+  readonly continueConversation?: boolean | undefined;
 }
 export interface CliDiscoveryInput {
   adapterId?: string | undefined;

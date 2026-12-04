@@ -29,6 +29,7 @@ export interface ManagedTerminalTarget {
   readonly executable?: string | undefined;
   readonly args: readonly string[];
   readonly provider?: ServiceBinding | undefined;
+  readonly continueConversation?: boolean | undefined;
 }
 
 export function terminalProviderAvailable(
@@ -70,7 +71,12 @@ export async function prepareManagedTerminal(
       target.provider,
       scope,
     );
-    const input: ManagedTerminalProviderRequest = { selection, lifetime };
+    const input: ManagedTerminalProviderRequest = {
+      selection,
+      lifetime,
+      ...(target.executable ? { executable: target.executable } : {}),
+      ...(target.continueConversation ? { continueConversation: true } : {}),
+    };
     return provider.call("prepare", input, scope) as Promise<ManagedTerminalAgentLaunch>;
   }
   const executable = target.executable;

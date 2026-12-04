@@ -10,17 +10,21 @@ import type {
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { NativePiRuntime } from "./native-runtime";
 import { PiPackageStore, type PackageAction } from "./package-store";
+import { findPi } from "./executable";
 
 export class PiOwner {
   readonly packages: PiPackageStore;
   readonly assets: string;
-  constructor(private readonly host: PluginContext) {
+  constructor(
+    private readonly host: PluginContext,
+    executable = (signal: AbortSignal) => findPi(host, { signal }),
+  ) {
     if (!host.resourcePath)
       throw new Error("Pi resources are unavailable. Reinstall the Pi plugin.");
     this.assets = join(host.resourcePath, "assets");
     this.packages = new PiPackageStore(
       join(host.storagePath, "native"),
-      join(this.assets, "pi-cli.mjs"),
+      executable,
     );
   }
   private scope(request: ModelRequest) {
