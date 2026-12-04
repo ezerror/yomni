@@ -214,9 +214,14 @@ try {
   await app.close();
   app = undefined;
   await launch();
-  expect(
-    (await list()).plugins.find((item) => item.manifest.id === id)?.state,
-  ).toBe("active");
+  // The workspace can accept input before persisted plugins finish starting.
+  await expect
+    .poll(
+      async () =>
+        (await list()).plugins.find((item) => item.manifest.id === id)?.state,
+      { timeout: 15_000 },
+    )
+    .toBe("active");
   await manage("remove", { id });
   expect((await list()).plugins.some((item) => item.manifest.id === id)).toBe(
     false,
