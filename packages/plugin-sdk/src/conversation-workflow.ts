@@ -6,6 +6,7 @@ import {
   CONVERSATION_WORKFLOW_WRITE_METHODS,
   CONVERSATION_WORKFLOW_EXECUTION_METHODS,
   CONVERSATION_WORKFLOW_QUEUE_METHODS,
+  conversationWorkspaceMetadata,
   type ConversationWorkflowOperations,
   type ConversationWorkflowChange,
   type ConversationWorkflowSnapshot,
@@ -79,6 +80,11 @@ export function conversationWorkflowClient(
   const get: ConversationWorkflowClient["get"] = result.get;
   result.getSummary = (id: Parameters<typeof get>[0]) =>
     query("getSummary", [id], () => get(id));
+  result.getWorkspaceMetadata = (id: Parameters<typeof get>[0]) =>
+    query("getWorkspaceMetadata", [id], async () => {
+      const value = await get(id);
+      return value && !value.deletedAt ? conversationWorkspaceMetadata(value) : null;
+    });
   result.getForDisplay = (id: Parameters<typeof get>[0]) =>
     query("getForDisplay", [id], async () => {
       const value = await get(id);

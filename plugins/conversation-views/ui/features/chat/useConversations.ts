@@ -55,6 +55,15 @@ function letSelectionPaint(): Promise<void> {
   });
 }
 
+function matchesSummary(conversation: Conversation, summary: ConversationSummary | undefined) {
+  const run = conversation.run;
+  return !!summary && conversation.recordRevision !== undefined &&
+    (!run || ["completed", "failed", "cancelled"].includes(run.status)) &&
+    run?.runId === summary.run?.runId && run?.updatedAt === summary.run?.updatedAt &&
+    conversation.projectId === summary.projectId && conversation.updatedAt === summary.updatedAt &&
+    !summary.deletedAt && !summary.archived && !summary.hidden;
+}
+
 /** Owns selection and draft lifecycle; persistence remains behind the desktop bridge. */
 export function useConversations(
   projectId: string,
@@ -115,6 +124,7 @@ export function useConversations(
   const failedSelectionId = useRef<SessionId | undefined>(undefined);
   const [archived, setArchived] = useState(false);
   const cache = useRef(new Map<string, { conversation: Conversation; large: boolean }>());
+  const openTabRead = useRef<{ id: SessionId } | undefined>(undefined);
   const environmentDraft = useRef<{
     version: number;
     request: Promise<Conversation | undefined>;
@@ -317,6 +327,7 @@ export function useConversations(
       )
         return;
       cache.current.delete(change.sessionId);
+      if (openTabRead.current?.id === change.sessionId) openTabRead.current = undefined;
       if (activeRef.current?.id === change.sessionId) {
         if (change.deleted) {
           activeRef.current = null;
@@ -414,6 +425,9 @@ export function useConversations(
     const cachedEntry = cache.current.get(id);
     const cached = cachedEntry?.conversation;
     const stageSelection = keepWorkspace && !!activeRef.current && view.canPrepare();
+    const summary = keepWorkspace ? items.find((item) => item.id === id) : undefined;
+    const reusable = !retrying && !signal && !loaded && cached && matchesSummary(cached, summary)
+      ? cached : undefined;
     const preparation = stageSelection ? undefined : prepareSelection?.(id, signal);
     const showCached = !!cached && !preparation && (!stageSelection || view.isReady(cached));
     const showRestore = !cached && !activeRef.current;
@@ -428,23 +442,7 @@ export function useConversations(
       publishView(cached, true, scoped);
       // Catalog changes invalidate the retained transcript, including writes
       // from background runs. A matching settled tab can reuse its snapshot.
-      const summary = scoped && items.find((item) => item.id === id);
-      const run = cached.run;
-      if (
-        summary &&
-        !retrying &&
-        !signal &&
-        !loaded &&
-        cached.recordRevision !== undefined &&
-        (!run || ["completed", "failed", "cancelled"].includes(run.status)) &&
-        run?.runId === summary.run?.runId &&
-        run?.updatedAt === summary.run?.updatedAt &&
-        cached.projectId === summary.projectId &&
-        cached.updatedAt === summary.updatedAt &&
-        !summary.deletedAt &&
-        !summary.archived &&
-        !summary.hidden
-      ) return true;
+      if (scoped && reusable) return true;
     }
     const completeSelection = async () => {
       try {
@@ -460,9 +458,7 @@ export function useConversations(
         let [conversation, , prepared] = await Promise.all([
           loaded?.id === id
             ? loaded
-            : signal
-              ? conversationApi.get(id, signal)
-              : conversationApi.get(id),
+            : reusable ?? conversationApi.get(id, signal),
           prepareConversationMessages(),
           preparation,
         ]);
@@ -528,6 +524,25 @@ export function useConversations(
       return true;
     }
     return completeSelection();
+  }
+  async function prefetchOpenTab(id: SessionId, signal: AbortSignal) {
+    const current = activeRef.current;
+    if (!current || current.id === id || !view.isReady(current) || view.getStage()) return;
+    const summary = items.find((item) => item.id === id);
+    if (!summary || summary.projectId !== current.projectId) return;
+    const version = selectionVersion.current;
+    const revision = refreshVersion.current;
+    const cached = cache.current.get(id)?.conversation;
+    if (cached && matchesSummary(cached, summary)) return;
+    const read = { id };
+    openTabRead.current = read;
+    const conversation = await conversationApi.get(id, signal);
+    if (openTabRead.current !== read) return;
+    openTabRead.current = undefined;
+    if (!conversation || !matchesSummary(conversation, summary) || signal.aborted ||
+        version !== selectionVersion.current || revision !== refreshVersion.current ||
+        scopeRef.current !== selectionKey || view.getStage()) return;
+    remember(conversation);
   }
   async function createDraft(
     hidden = false,
@@ -791,6 +806,7 @@ export function useConversations(
     setActive(draft);
   }
   return {
+    prefetchOpenTab,
     fork: async (
       messageId: string,
       selection: ModelSelection,

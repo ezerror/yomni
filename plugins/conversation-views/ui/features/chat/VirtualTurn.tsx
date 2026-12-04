@@ -38,6 +38,7 @@ export function VirtualTurn({
       root,
       (value) => {
         if (!value && pinnedRef.current) return;
+        if (!value && renderedRef.current) height.current = element.getBoundingClientRect().height;
         setVisible(value);
       },
       (value) => {

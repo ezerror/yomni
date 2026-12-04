@@ -189,6 +189,7 @@ export function PluginUiProvider({
   actions: suppliedActions,
   accountKey = "",
   resolveProjectId: suppliedResolveProjectId,
+  discoverTools = true,
 }: {
   projectId: string;
   sessionId: string;
@@ -196,6 +197,8 @@ export function PluginUiProvider({
   children: React.ReactNode;
   actions?: Partial<PluginUiActions> | undefined;
   accountKey?: string;
+  /** Passive history uses declared metadata without starting runtime discovery. */
+  discoverTools?: boolean;
   /** The location owner maps its local navigation scope to a domain project. */
   resolveProjectId?: ProjectScopeResolver | undefined;
 }): React.JSX.Element {
@@ -239,8 +242,12 @@ export function PluginUiProvider({
   sessionRef.current = sessionId;
   const previousProject = useRef(projectId);
   const [openId, open] = useState("");
+  const toolDiscovery = useRef(discoverTools);
+  toolDiscovery.current = discoverTools;
+  const lastDiscovery = useRef(discoverTools);
   const refreshRef = useRef(() => {});
   const refreshRunRef = useRef(() => {});
+  const refreshToolsRef = useRef(() => {});
   const refreshCatalog = useStableEvent(() => {
     setUiStatus({ scope, error: "" });
     refreshRef.current();
@@ -278,23 +285,21 @@ export function PluginUiProvider({
           platform,
         ).uiDirectory(),
       loadTools: async () => {
-        const definitions = new Map(await readStaticTools());
         // Dynamic providers may publish tools absent from their static manifests.
-        // Keep their public metadata for historical labels even when disabled.
-        try {
-          const registered = await services.tools.settings({
+        const registered = toolDiscovery.current
+          ? services.tools.settings({
             scope: {
               ...(resolveProjectId(projectId)
                 ? { projectId: resolveProjectId(projectId)! }
                 : {}),
               ...(sessionId ? { sessionId } : {}),
             },
-          });
-          for (const tool of registered.tools)
-            definitions.set(tool.definition.id, tool.definition);
-        } catch {
-          /* Plugin metadata remains usable if the registry read fails. */
-        }
+          }).catch(() => undefined)
+          : undefined;
+        const [declared, runtime] = await Promise.all([readStaticTools(), registered]);
+        const definitions = new Map(declared);
+        for (const tool of runtime?.tools ?? [])
+          definitions.set(tool.definition.id, tool.definition);
         return [...definitions.values()];
       },
       ui: (items) => {
@@ -320,10 +325,13 @@ export function PluginUiProvider({
       unsubscribeTools();
       unsubscribeTools = observeServiceEvents(
         (signal) => services.tools.changes(signal),
-        () => catalog.refreshTools(),
+        () => {
+          if (toolDiscovery.current) catalog.refreshTools();
+        },
       );
     };
     refreshRef.current = refresh;
+    refreshToolsRef.current = () => catalog.refreshTools();
     refreshRunRef.current = () => {
       catalog.refreshUi();
       catalog.ensureTools();
@@ -360,10 +368,15 @@ export function PluginUiProvider({
       catalog.dispose();
       refreshRef.current = () => {};
       refreshRunRef.current = () => {};
+      refreshToolsRef.current = () => {};
       unsubscribe();
       unsubscribeTools();
     };
   }, [projectId, sessionId, platform, services, resolveProjectId]);
+  useEffect(() => {
+    if (discoverTools && !lastDiscovery.current) refreshToolsRef.current();
+    lastDiscovery.current = discoverTools;
+  }, [discoverTools]);
   useEffect(
     () =>
       actions.observeRunEvents((event) => {

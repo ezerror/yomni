@@ -17,6 +17,7 @@ export function createConversationView() {
   const scopedListeners = new Set<() => void>();
   const backgroundListeners = new Set<() => void>();
   const stageListeners = new Set<() => void>();
+  const readyListeners = new Set<() => void>();
   const chatReadiness = new Map<string, ConversationWorkflowSnapshot>();
   const statusReadiness = new Set<string>();
   const subscribe = (set: Set<() => void>, listener: () => void) => {
@@ -48,6 +49,7 @@ export function createConversationView() {
     subscribeBackground: (listener: () => void) => subscribe(backgroundListeners, listener),
     getStage: () => stage,
     subscribeStage: (listener: () => void) => subscribe(stageListeners, listener),
+    subscribeReady: (listener: () => void) => subscribe(readyListeners, listener),
     attachSurface() {
       surfaceOwners++;
       return () => {
@@ -72,6 +74,7 @@ export function createConversationView() {
       }
       chatReadiness.set(active.id, active);
       settleIfReady();
+      if (active === snapshot.active && ready(active)) notify(readyListeners);
     },
     forgetStatus(sessionId: string) {
       statusReadiness.delete(sessionId);
@@ -83,6 +86,7 @@ export function createConversationView() {
       }
       statusReadiness.add(sessionId);
       settleIfReady();
+      if (snapshot.active?.id === sessionId && ready(snapshot.active)) notify(readyListeners);
     },
     prepare(active: ConversationWorkflowSnapshot, signal?: AbortSignal) {
       if (signal?.aborted) return Promise.reject(signal.reason);

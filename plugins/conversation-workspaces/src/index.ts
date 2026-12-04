@@ -95,11 +95,11 @@ export const activate: PluginModule["activate"] = async (host) => {
     sessionId?: string;
   }) => {
     const conversation = input.sessionId
-      ? await workflow.getForDisplay(
+      ? await workflow.getWorkspaceMetadata(
           input.sessionId as import("@yomni/contracts").SessionId,
         )
       : null;
-    if (input.sessionId && (!conversation || conversation.deletedAt))
+    if (input.sessionId && !conversation)
       throw new Error(
         "The conversation is unavailable. Refresh and try again.",
       );
@@ -111,11 +111,11 @@ export const activate: PluginModule["activate"] = async (host) => {
       throw new Error("Conversation scope changed. Open it again.");
     const projectId = conversation?.projectId ?? input.projectId;
     let binding = conversation?.workspaceBinding;
-    if (!binding && conversation?.delegationSource)
+    if (!binding && conversation?.parentSessionId)
       binding = (
-        await workflow.getSummary(conversation.delegationSource.parentSessionId)
+        await workflow.getWorkspaceMetadata(conversation.parentSessionId)
       )?.workspaceBinding;
-    const task = conversation?.scheduledSource?.workspace;
+    const task = conversation?.scheduledWorkspace;
     let path: string | undefined;
     if (task) path = task.released ? undefined : task.path;
     else if (binding)
@@ -147,6 +147,9 @@ export const activate: PluginModule["activate"] = async (host) => {
             : "session",
     };
   };
+  // Controls mounting together need the same workspace, but each makes its own UI request.
+  // Share only pending reads so subsequent requests still see binding and project changes.
+  const pendingContexts = new Map<string, ReturnType<typeof resolveContext>>();
   const permissions = manifest.declarations.provides
     .permissions as readonly PluginPermissionDefinition[];
   const services = {
@@ -200,10 +203,17 @@ export const activate: PluginModule["activate"] = async (host) => {
             })
             .strict()
             .parse(raw);
-          return resolveContext({
+          const key = JSON.stringify([input.projectId, input.sessionId]);
+          const pending = pendingContexts.get(key);
+          if (pending) return pending;
+          const resolution = resolveContext({
             ...(input.projectId ? { projectId: input.projectId } : {}),
             ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+          }).finally(() => {
+            pendingContexts.delete(key);
           });
+          pendingContexts.set(key, resolution);
+          return resolution;
         }),
         snapshot: method(READ, async (raw, context) => {
           const value = z

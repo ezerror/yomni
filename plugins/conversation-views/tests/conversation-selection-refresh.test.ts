@@ -199,6 +199,43 @@ it("reuses a settled open tab until the catalog invalidates its transcript", asy
   expect(render().active?.recordRevision).toBe(2);
 });
 
+it("prefetches history without mounting the tab and reuses it during selected-tab preparation", async () => {
+  const first = { ...row("first"), recordRevision: 1 };
+  const next = { ...row("next"), recordRevision: 1 };
+  state.list.mockResolvedValue([first, next]);
+  state.get.mockImplementation(async (id) => id === first.id ? first : next);
+  await render().refresh();
+  await render().select(first.id);
+
+  const { view, prefetchOpenTab, select } = render();
+  const detach = view.attachSurface();
+  const initial = view.getSnapshot().active!;
+  view.settleChat(initial);
+  view.settleStatus(first.id);
+  const opened = deferred<Conversation>();
+  const stop = view.subscribeStage(() => {
+    if (view.getStage()?.active) opened.resolve(view.getStage()!.active!);
+  });
+  const signal = new AbortController();
+  await prefetchOpenTab(next.id, signal.signal);
+  expect(view.getStage()).toBeUndefined();
+  expect(view.getSnapshot().active).toBe(initial);
+  state.get.mockClear();
+
+  const selection = select(next.id, undefined, false, undefined, true);
+  const staged = await opened.promise;
+  expect(staged.id).toBe(next.id);
+  expect(view.getSnapshot().active).toBe(initial);
+  view.settleChat(staged);
+  view.settleStatus(staged.id);
+  expect(await selection).toBe(true);
+  expect(view.getSnapshot().active).toBe(staged);
+  expect(state.get).not.toHaveBeenCalled();
+  signal.abort();
+  stop();
+  detach();
+});
+
 it("keeps the displayed conversation until the new editor is prepared", async () => {
   const pending = deferred<boolean>();
   const prepare = (id: SessionId) => id === "target" ? pending.promise : undefined;

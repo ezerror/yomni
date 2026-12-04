@@ -12,6 +12,7 @@ type Subscriber = {
 };
 type Group = {
   near: IntersectionObserver;
+  visible?: IntersectionObserver | undefined;
   retained: IntersectionObserver;
   size: ResizeObserver;
   entries: Map<Element, Subscriber>;
@@ -48,10 +49,22 @@ function schedule(group: Group) {
 function observerGroup(root: Element): Group {
   const cached = groups.get(root);
   if (cached) return cached;
+  const pane = root.closest(".conversation-pane");
+  const show = (target: Element) => {
+    const entry = group.entries.get(target);
+    if (!entry || entry.shown) return;
+    group.pending.delete(target);
+    entry.shown = true;
+    entry.visible(true);
+  };
   const group: Group = {
     entries: new Map(),
     pending: new Map(),
     frame: 0,
+    // Crossing the real viewport may leave the wider preload observer unchanged.
+    visible: pane ? new IntersectionObserver((records) => {
+      for (const record of records) if (record.isIntersecting) show(record.target);
+    }, { root, rootMargin: "64px 0px" }) : undefined,
     near: new IntersectionObserver(
       (records) => {
         for (const record of records) {
@@ -69,11 +82,11 @@ function observerGroup(root: Element): Group {
                   0,
                 )
               : 0;
-            if (!entry.shown && distance === 0) {
-              group.pending.delete(record.target);
-              entry.shown = true;
-              entry.visible(true);
-            } else if (!entry.shown) {
+            if (distance === 0) {
+              show(record.target);
+            } else if (!entry.shown && (!pane || pane.hasAttribute("data-conversation-reading"))) {
+              // Preparing a retained pane only needs its visible turns. Wait for
+              // scrolling before growing its offscreen history in the background.
               group.pending.set(record.target, distance);
             }
           } else group.pending.delete(record.target);
@@ -133,6 +146,7 @@ export function observeVirtualTurn(
     height,
   };
   group.entries.set(element, entry);
+  group.visible?.observe(element);
   group.near.observe(element);
   group.retained.observe(element);
   group.size.observe(element);
@@ -140,11 +154,13 @@ export function observeVirtualTurn(
     clearTimeout(entry.release);
     group.pending.delete(element);
     group.entries.delete(element);
+    group.visible?.unobserve(element);
     group.near.unobserve(element);
     group.retained.unobserve(element);
     group.size.unobserve(element);
     if (!group.entries.size) {
       cancelAnimationFrame(group.frame);
+      group.visible?.disconnect();
       group.near.disconnect();
       group.retained.disconnect();
       group.size.disconnect();

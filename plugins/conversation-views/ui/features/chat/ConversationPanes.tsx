@@ -116,22 +116,25 @@ const ConversationPane = memo(function ConversationPane({
   const pane = useRef<HTMLDivElement>(null);
   const reading = useRef(false);
   const [prepared, setPrepared] = useState(false);
+  const preparationReady = useRef(false);
   const [isVisible] = useState(() => () => pane.current?.dataset.conversationVisible === "true");
   const snapshot = entry.view.active;
   useLayoutEffect(() => {
-    if (!prepared || !snapshot) return;
+    if (!snapshot) return;
     let frame: number;
     let prior = "";
     let steadySince = 0;
+    const alignLatest = (viewport: HTMLElement) => {
+      if (reading.current || !viewport.closest("[data-prepare-follow-latest]")) return;
+      const end = viewport.scrollHeight - viewport.clientHeight;
+      if (Math.abs(end - viewport.scrollTop) > 1) viewport.scrollTop = end;
+    };
     const check = (now: number) => {
       const root = pane.current;
       const viewport = root?.querySelector<HTMLElement>(".conversation-scroller .messages");
       const composer = root?.querySelector<HTMLElement>(".composer");
       if (viewport && (composer || root?.querySelector("[data-composer-unavailable]"))) {
-        if (!reading.current && viewport.closest("[data-prepare-follow-latest]")) {
-          const end = viewport.scrollHeight - viewport.clientHeight;
-          if (end - viewport.scrollTop > 1) viewport.scrollTop = end;
-        }
+        alignLatest(viewport);
         const bounds = viewport.getBoundingClientRect();
         const missing = [...viewport.querySelectorAll('.virtual-turn-body[data-rendered="false"]')].some((element) => {
           const range = element.getBoundingClientRect();
@@ -145,7 +148,7 @@ const ConversationPane = memo(function ConversationPane({
         if (signature !== prior) {
           prior = signature;
           steadySince = now;
-        } else if (signature && now - steadySince >= 80) {
+        } else if (signature && preparationReady.current && now - steadySince >= 80) {
           if (root) root.dataset.conversationGeometry = "ready";
           view.settleChat(snapshot);
           return;
@@ -159,7 +162,7 @@ const ConversationPane = memo(function ConversationPane({
       if (pane.current) delete pane.current.dataset.conversationGeometry;
       view.forgetChat(snapshot);
     };
-  }, [prepared, snapshot, view]);
+  }, [snapshot, view]);
   useLayoutEffect(() => {
     if (!visible || !snapshot || !prepared) return;
     const node = pane.current;
@@ -179,6 +182,15 @@ const ConversationPane = memo(function ConversationPane({
       data-conversation-visible={visible}
       data-conversation-id={snapshot?.id}
       data-conversation-prepared={prepared}
+      onScrollCapture={(event) => {
+        const viewport = event.target;
+        if (pane.current?.dataset.conversationGeometry === "ready" && isVisible() &&
+            viewport instanceof HTMLElement && viewport.matches(".conversation-scroller .messages") &&
+            viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > 2) {
+          reading.current = true;
+          if (pane.current) pane.current.dataset.conversationReading = "true";
+        }
+      }}
       onPointerDownCapture={(event) => {
         if ((event.target as Element).closest(".messages")) reading.current = true;
       }}
@@ -193,7 +205,10 @@ const ConversationPane = memo(function ConversationPane({
       <PaneVisibility.Provider value={isVisible}>
         <SurfacePreparation
           visible={visible}
-          onReady={() => setPrepared(true)}
+          onReady={() => {
+            preparationReady.current = true;
+            setPrepared(true);
+          }}
           onError={(error) => { if (snapshot) view.settleChat(snapshot, error); }}
         >
           {entry.content}

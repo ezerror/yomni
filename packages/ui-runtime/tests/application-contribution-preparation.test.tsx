@@ -7,6 +7,8 @@ const runtime = vi.hoisted(() => ({
   preparation: undefined as any,
   reports: [] as { pending: boolean; error?: unknown }[],
   render: vi.fn(),
+  request: undefined as ((request: { operation: string }) => Promise<unknown>) | undefined,
+  call: vi.fn(),
 }));
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
@@ -23,7 +25,12 @@ vi.mock("react", async (original) => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" } }),
 }));
-vi.mock("@yomni/plugin-sdk/slots", () => ({ createSlotsApi: () => ({}) }));
+vi.mock("@yomni/plugin-sdk/slots", () => ({
+  createSlotsApi: (request: typeof runtime.request) => {
+    runtime.request = request;
+    return {};
+  },
+}));
 vi.mock("@yomni/plugin-sdk/slot-react", () => ({
   useSlots: () => runtime.state,
 }));
@@ -31,7 +38,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", () => ({
   observePluginChanges: () => () => {},
 }));
 vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
-  useApplicationPlatform: () => ({}),
+  useApplicationPlatform: () => ({ ui: { slotCall: runtime.call } }),
 }));
 vi.mock("../src/contribution-platform", () => ({
   loadContributionComponent: vi.fn(),
@@ -58,6 +65,7 @@ beforeEach(() => {
   runtime.preparation = undefined;
   runtime.reports = [];
   runtime.render.mockReset().mockReturnValue(null);
+  runtime.call.mockReset();
   runtime.state = {
     ready: true,
     contributions: [contribution("one")],
@@ -65,6 +73,29 @@ beforeEach(() => {
     error: "",
     render: runtime.render,
   };
+});
+
+it("retries a slot mount when the owner is temporarily unavailable", async () => {
+  vi.useFakeTimers();
+  try {
+    runtime.call.mockRejectedValueOnce(new Error("Slot unavailable")).mockResolvedValueOnce("mounted");
+    useApplicationContributions({ slot: "fixture.body" });
+    const mounted = runtime.request!({ operation: "mount" });
+    await vi.runAllTimersAsync();
+    expect(await mounted).toBe("mounted");
+    expect(runtime.call).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("reports a refused mount and does not retry a slot action", async () => {
+  useApplicationContributions({ slot: "fixture.body" });
+  runtime.call.mockRejectedValueOnce(new Error("Permission denied"));
+  await expect(runtime.request!({ operation: "mount" })).rejects.toThrow("Permission denied");
+  runtime.call.mockRejectedValueOnce(new Error("Slot unavailable"));
+  await expect(runtime.request!({ operation: "invoke" })).rejects.toThrow("Slot unavailable");
+  expect(runtime.call).toHaveBeenCalledTimes(2);
 });
 
 it("keeps the candidate pending after metadata arrives until the actual render commits preparation", () => {

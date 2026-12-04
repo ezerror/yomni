@@ -1020,10 +1020,15 @@ it("lists the global catalog without project owner dependencies while unbound li
 it("reads sidebar summaries and execution status without opening durable transcripts", async () => {
   const { workflow, records, runs } = await harness();
   const draft = await workflow.create(undefined);
+  const workspace = { path: "saved-workspace", resourceId: "assigned-resource" };
+  expect(await workflow.getWorkspaceMetadata(draft.id)).toEqual({});
   await records.create({
     id: draft.id,
     title: "Running conversation",
-    initial: { messages: [message("large-result", "tool", "x".repeat(256 * 1024))] },
+    initial: {
+      messages: [message("large-result", "tool", "x".repeat(256 * 1024))],
+      preferences: { references: { workflow: { workspaceBinding: workspace } } },
+    },
   });
   const other = await records.create({ projectId: "other-project" });
   const removed = await records.create({ title: "Tombstone" });
@@ -1044,6 +1049,7 @@ it("reads sidebar summaries and execution status without opening durable transcr
       }),
     ]);
     expect(await workflow.getSummary(draft.id)).not.toHaveProperty("run.content");
+    expect(await workflow.getWorkspaceMetadata(draft.id)).toEqual({ workspaceBinding: workspace });
     expect(await workflow.list("other-project")).toEqual([
       expect.objectContaining({ id: other.id }),
     ]);
@@ -1051,6 +1057,7 @@ it("reads sidebar summaries and execution status without opening durable transcr
       { ...lifecycle, sessionId: draft.id },
     ]);
     expect(await workflow.getSummary(removed.id as SessionId)).toBeNull();
+    expect(await workflow.getWorkspaceMetadata(removed.id as SessionId)).toBeNull();
     expect(transcriptRead).not.toHaveBeenCalled();
   } finally {
     transcriptRead.mockRestore();

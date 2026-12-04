@@ -72,14 +72,27 @@ export function useApplicationContributions({
   const api = React.useMemo(
     () => ({
       slots: createSlotsApi(
-        (request) =>
-          platform.ui.slotCall({
+        async (request) => {
+          const call = () => platform.ui.slotCall({
             slot,
             projectId,
             sessionId,
             locale: i18n.language,
             request,
-          }),
+          });
+          if (request.operation === "mount") {
+            // Startup may register the slot before its owner is available in this scope.
+            for (const delay of [80, 240, 480]) {
+              try {
+                return await call();
+              } catch (error) {
+                if (!/(?:^|:\s)(?:Plugin UI slot unavailable|Slot unavailable)$/i.test(String(error))) throw error;
+                await new Promise((resolve) => setTimeout(resolve, delay));
+              }
+            }
+          }
+          return call();
+        },
         (listener) => observePluginChanges(() => listener(), platform),
         (source, name, own) =>
           loadContributionComponent(source, name, platform, own),

@@ -100,19 +100,28 @@ function ComposerScope({
   if (!rendered) return null;
   if (contribution.error || (contribution.ready && !contribution.items.length))
     return active ? <span hidden data-composer-unavailable="" /> : null;
+  const sessionId = id ?? ui.sessionId;
+  const accountKey = props.accountKey ?? "";
+  const editor = (
+    <Fragment key={editorKey}>
+      {contribution.render(contribution.items, active ? { ...props } : { ...props, autoFocus: false })}
+    </Fragment>
+  );
   return (
     <div className="conversation-editor-view" data-editor-active={active}>
-      <PluginUiProvider
-        accountKey={props.accountKey ?? ""}
-        projectId={props.projectId}
-        sessionId={id ?? ui.sessionId}
-        actions={ui.actions}
-        openConversation={ui.openConversation}
-      >
-        <Fragment key={editorKey}>
-          {contribution.render(contribution.items, active ? { ...props } : { ...props, autoFocus: false })}
-        </Fragment>
-      </PluginUiProvider>
+      {ui.projectId === props.projectId && ui.sessionId === sessionId && ui.accountKey === accountKey
+        ? editor
+        : (
+          <PluginUiProvider
+            accountKey={accountKey}
+            projectId={props.projectId}
+            sessionId={sessionId}
+            actions={ui.actions}
+            openConversation={ui.openConversation}
+          >
+            {editor}
+          </PluginUiProvider>
+        )}
     </div>
   );
 }

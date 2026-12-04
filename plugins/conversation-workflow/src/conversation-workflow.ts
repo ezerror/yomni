@@ -6,7 +6,7 @@ import type {
   UnstartedRunReconciliation,
   ConversationWorkflowOperations,
 } from "@yomni/contracts/conversation-workflow";
-import { retractableCancelledInput } from "@yomni/contracts/conversation-workflow";
+import { conversationWorkspaceMetadata, retractableCancelledInput } from "@yomni/contracts/conversation-workflow";
 import type {
   ConversationRecordQuery,
   ConversationRecordSnapshot,
@@ -1190,12 +1190,16 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     return value?.deletedAt ? null : (value ?? null);
   }
 
-  async getSummary(id: SessionId): Promise<ConversationSummary | null> {
+  private recordSummary(id: SessionId) {
     const query = { id, includeDeleted: true };
-    const record = await (this.ports.records.getSummary?.(query) ??
+    return this.ports.records.getSummary?.(query) ??
       this.ports.records.list({ includeDeleted: true }).then((items) =>
         items.find((item) => item.id === id),
-      ));
+      );
+  }
+
+  async getSummary(id: SessionId): Promise<ConversationSummary | null> {
+    const record = await this.recordSummary(id);
     if (!record) {
       const draft = this.drafts.get(id);
       return draft ? summary(draft) : null;
@@ -1207,6 +1211,12 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       ...(state?.run ? { run: state.run } : {}),
       ...(state?.goal ? { goal: state.goal } : {}),
     });
+  }
+
+  async getWorkspaceMetadata(id: SessionId) {
+    const record = await this.recordSummary(id);
+    const value = record ? composeRecordHeader(record) : this.drafts.get(id);
+    return value && !value.deletedAt ? conversationWorkspaceMetadata(value) : null;
   }
 
   async getForDisplay(id: SessionId): Promise<Conversation | null> {

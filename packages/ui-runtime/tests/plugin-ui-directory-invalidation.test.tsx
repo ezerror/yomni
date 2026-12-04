@@ -121,12 +121,13 @@ const actions = {
     return () => hooks.runListeners.delete(listener);
   },
 };
-function render(projectId = "project", sessionId = "session") {
+function render(projectId = "project", sessionId = "session", discoverTools = true) {
   hooks.cursor = 0;
   hooks.pending = [];
   const element = PluginUiProvider({
     projectId,
     sessionId,
+    discoverTools,
     actions,
     resolveProjectId,
     children: null,
@@ -135,6 +136,13 @@ function render(projectId = "project", sessionId = "session") {
   for (const effect of hooks.pending) effect();
   return element.props.value;
 }
+it("loads declared tool labels for history without discovering providers", async () => {
+  render("project", "history", false);
+  await flush();
+  expect(render("project", "history", false).tools.map((value: ToolDefinition) => value.id))
+    .toEqual(["disabled.static"]);
+  expect(hooks.settings).not.toHaveBeenCalled();
+});
 function change(event: PluginUiChange) {
   for (const listener of hooks.listeners) listener(event);
 }

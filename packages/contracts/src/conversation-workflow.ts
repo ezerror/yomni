@@ -107,6 +107,24 @@ export type ConversationWorkflowSummary = Omit<
   ConversationSummary,
   "projectId"
 > & { readonly projectId?: string };
+export interface ConversationWorkspaceMetadata {
+  readonly projectId?: string;
+  readonly workspaceBinding?: NonNullable<Conversation["workspaceBinding"]>;
+  readonly parentSessionId?: SessionId;
+  readonly scheduledWorkspace?: NonNullable<Conversation["scheduledSource"]>["workspace"];
+}
+
+export function conversationWorkspaceMetadata(
+  value: Pick<ConversationWorkflowSnapshot, "projectId" | "workspaceBinding" | "delegationSource" | "scheduledSource">,
+): ConversationWorkspaceMetadata {
+  return {
+    ...(value.projectId ? { projectId: value.projectId } : {}),
+    ...(value.workspaceBinding ? { workspaceBinding: value.workspaceBinding } : {}),
+    ...(value.delegationSource ? { parentSessionId: value.delegationSource.parentSessionId } : {}),
+    ...(value.scheduledSource?.workspace ? { scheduledWorkspace: value.scheduledSource.workspace } : {}),
+  };
+}
+
 export type ConversationWorkflowRun = Omit<RunSnapshot, "projectId"> & {
   readonly projectId?: string;
 };
@@ -209,6 +227,7 @@ export interface ConversationWorkflowOperations {
   ): Promise<readonly ConversationWorkflowSummary[]>;
   get(id: SessionId): Promise<ConversationWorkflowSnapshot | null>;
   getSummary(id: SessionId): Promise<ConversationWorkflowSummary | null>;
+  getWorkspaceMetadata(id: SessionId): Promise<ConversationWorkspaceMetadata | null>;
   getForDisplay(id: SessionId): Promise<ConversationWorkflowSnapshot | null>;
   readToolOutput(
     id: SessionId,
@@ -383,6 +402,7 @@ export const CONVERSATION_WORKFLOW_QUERY_METHODS = [
   "listSideConversations",
   "get",
   "getSummary",
+  "getWorkspaceMetadata",
   "getForDisplay",
   "readToolOutput",
   "workspaceSession",

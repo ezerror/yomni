@@ -1563,6 +1563,30 @@ function ProjectApp({
     sessionId: string;
     key: number;
   }>();
+  const prefetchOpenTab = useStableEvent(conversations.prefetchOpenTab);
+  const nextOpenTab = retainProjectConversations() && showConversationTabs && !tabsPending && !tabTransition
+    ? conversationTabs.find((tab) => tab.projectId === projectId && tab.sessionId && tab.id !== activeTabId)?.sessionId
+    : undefined;
+  useEffect(() => {
+    if (!nextOpenTab) return;
+    const view = conversations.view;
+    const controller = new AbortController();
+    let idle: number | undefined;
+    const schedule = () => {
+      const active = view.getSnapshot().active;
+      if (!active || active.id !== activeTabId || !view.isReady(active) || idle !== undefined) return;
+      idle = window.requestIdleCallback(() => {
+        if (!document.hidden) void prefetchOpenTab(nextOpenTab, controller.signal).catch(() => {});
+      });
+    };
+    const stop = view.subscribeReady(schedule);
+    schedule();
+    return () => {
+      stop();
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+      controller.abort();
+    };
+  }, [conversations.view, activeTabId, nextOpenTab, prefetchOpenTab]);
   const [sidebarManuallyCollapsed, setSidebarManuallyCollapsed] =
     useState(false);
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
@@ -2210,6 +2234,7 @@ function ProjectApp({
         projectId={projectId}
         resolveProjectId={domainProjectId}
         sessionId={sessionId}
+        discoverTools={runningSessions.has(sessionId)}
         actions={pluginUiActions}
         openConversation={openScopedConversation}
       >
@@ -2735,6 +2760,7 @@ function ProjectApp({
         projectId={projectId}
         resolveProjectId={domainProjectId}
         sessionId={scopedUiSession(domainProjectId(projectId) ?? "", active)}
+        discoverTools={!retainProjectConversations() || !!active && runningSessions.has(active.id)}
         actions={pluginUiActions}
         openConversation={openScopedConversation}
       >{children}</PluginUiProvider>
