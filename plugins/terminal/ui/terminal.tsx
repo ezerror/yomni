@@ -72,13 +72,14 @@ export default function TerminalPanel({
       fontSize: Number(values.fontSize ?? 13),
       lineHeight: Number(values.lineHeight ?? 1.2),
       scrollback: Number(values.scrollback ?? 5000),
+      screenReaderMode: values.screenReaderMode === true,
       theme: terminalTheme(themeRef.current),
     });
     terminalRef.current = terminal;
     const fit = new FitAddon();
     terminal.loadAddon(fit);
     terminal.open(host);
-    const unbindComposition = terminal.textarea && bindTerminalComposition(host, terminal.textarea);
+    const unbindComposition = bindTerminalComposition(terminal);
     const paste = createTerminalPaste(terminal, shiftEnter, windowsInputRecords);
     if (values.gpuRendering !== false) {
       try {
@@ -328,12 +329,14 @@ export default function TerminalPanel({
       fontSize: Number(values.fontSize ?? 13),
       lineHeight: Number(values.lineHeight ?? 1.2),
       scrollback: Number(values.scrollback ?? 5000),
+      screenReaderMode: values.screenReaderMode === true,
     };
   }, [
     values.fontFamily,
     values.fontSize,
     values.lineHeight,
     values.scrollback,
+    values.screenReaderMode,
   ]);
   return (
     <main

@@ -221,6 +221,17 @@ function TerminalSettings() {
                     onCheckedChange={(next) => set("gpuRendering", next)}
                   />
                 </FormItem>
+                <FormItem
+                  variant="inline"
+                  span="full"
+                  label={t("读屏支持", "Screen reader support")}
+                >
+                  <Switch
+                    label={t("读屏支持", "Screen reader support")}
+                    checked={value("screenReaderMode") === true}
+                    onCheckedChange={(next) => set("screenReaderMode", next)}
+                  />
+                </FormItem>
               </Form>
             </SettingsPanel>
           </SettingsColumns>

@@ -24,6 +24,7 @@ import {
   commitChromiumImeCandidate,
   imeCases,
   replayIme,
+  standaloneImeBackspace,
 } from "./orca-terminal-ime.mjs";
 
 const requested = new Set(process.argv.slice(2));
@@ -536,25 +537,37 @@ try {
   });
 
   const imeName = "IME parity fixture";
-  if (imeCases.some(({ id, missing }) => !missing && selected(id))) {
+  if (imeCases.some(({ id }) => selected(id))) {
     await configureAgent({
       name: imeName,
       args: [imeWireLog, "--trace-input"],
     });
   }
+  const setScreenReader = async (enabled) => {
+    const id = "yomni.terminal";
+    const config = await call("pluginConfiguration", "read", { id });
+    await call("pluginConfiguration", "save", {
+      id,
+      revision: config.revision,
+      overrides: { ...config.overrides, screenReaderMode: enabled },
+    });
+  };
   for (const scenario of imeCases) {
     await run(scenario.id, async () => {
-      if (scenario.missing)
-        return { status: "blocked", missing: scenario.missing };
       const rawLog = `${imeWireLog}.raw`;
       await writeFile(rawLog, "");
-      await openAgent(imeName);
+      if (scenario.screenReader) await setScreenReader(true);
       const terminalTab = strip().getByRole("tab", {
         name: imeName,
         exact: true,
       });
       const received = () => readFile(rawLog, "utf8");
       try {
+        await openAgent(imeName);
+        if (scenario.screenReader)
+          await expect(
+            terminal().locator(".xterm-accessibility-tree"),
+          ).toBeAttached();
         const textarea = terminal().locator(".xterm-helper-textarea");
         await replayIme(textarea, scenario);
         if (scenario.dispose) await expect(terminalTab).toHaveCount(0);
@@ -562,7 +575,15 @@ try {
         await delay(120);
         assert.equal(await received(), scenario.expected);
         if (scenario.id === "terminal-ime-chinese-candidate") {
-          await commitChromiumImeCandidate(page, textarea);
+          await commitChromiumImeCandidate(page, textarea, async () => {
+            const preedit = terminal().locator(".composition-view.active");
+            await expect(preedit).toHaveText("nihao");
+            await expect(preedit).toBeVisible();
+            assert.equal(await received(), scenario.expected);
+            await page.screenshot({
+              path: join(output, "terminal-ime-chinese-preedit.png"),
+            });
+          });
           await expect.poll(received).toBe(scenario.expected + "你好");
           await delay(120);
           assert.equal(await received(), scenario.expected + "你好");
@@ -570,9 +591,14 @@ try {
             path: join(output, "terminal-ime-chinese-draft.png"),
           });
         }
+        if (scenario.id === "terminal-ime-no-stale-transaction") {
+          await replayIme(textarea, { events: standaloneImeBackspace });
+          await expect.poll(received).toBe(scenario.expected + "\x7f");
+        }
       } finally {
         await writeFile(join(output, `${scenario.id}.raw`), await received());
         if (await terminalTab.count()) await closePanel();
+        if (scenario.screenReader) await setScreenReader(false);
       }
     });
   }

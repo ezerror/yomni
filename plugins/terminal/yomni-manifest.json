@@ -92,6 +92,16 @@
       "title": "GPU rendering",
       "default": false
     },
+    "screenReaderMode": {
+      "type": "boolean",
+      "title": "Screen reader support",
+      "default": false,
+      "locales": {
+        "zh-CN": {
+          "title": "读屏支持"
+        }
+      }
+    },
     "scrollback": {
       "type": "number",
       "title": "Scrollback",

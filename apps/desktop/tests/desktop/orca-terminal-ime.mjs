@@ -38,6 +38,12 @@ const commitIbus = (prefix, text) => [
 ];
 const enter = down("Enter", "Enter", 13);
 
+export const standaloneImeBackspace = [
+  write("테", 1),
+  down("Process", "Backspace", 229),
+  write("", 0),
+];
+
 // Replay the original browser event sequences through the shipped terminal and a real PTY.
 export const imeCases = [
   {
@@ -86,7 +92,16 @@ export const imeCases = [
   {
     line: 186,
     id: "terminal-ime-screen-reader-caret",
-    missing: "The desktop terminal does not expose xterm screen-reader mode",
+    screenReader: true,
+    expected: "一",
+    events: [
+      write("一二", 1),
+      composition("compositionstart"),
+      composition("compositionupdate", "一"),
+      write("一一二", 2),
+      composition("compositionend", "一"),
+      input("一"),
+    ],
   },
   {
     line: 203,
@@ -208,7 +223,7 @@ export function replayIme(textarea, { events, dispose }) {
   );
 }
 
-export async function commitChromiumImeCandidate(page, textarea) {
+export async function commitChromiumImeCandidate(page, textarea, checkPreedit) {
   await textarea.evaluate((element) => {
     element.value = "";
   });
@@ -219,6 +234,7 @@ export async function commitChromiumImeCandidate(page, textarea) {
       selectionStart: 5,
       selectionEnd: 5,
     });
+    await checkPreedit();
     await cdp.send("Input.insertText", { text: "你好" });
   } finally {
     await cdp.detach();
