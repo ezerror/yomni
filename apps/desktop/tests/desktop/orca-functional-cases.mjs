@@ -166,8 +166,8 @@ export const worktreeCasesBySource = new Map([
   ]),
 ]);
 
-export const gitReviewCasesBySource = new Map(
-  [
+export const gitReviewCasesBySource = new Map([
+  ...[
     [
       14,
       "git-name-status-literal-paths",
@@ -192,7 +192,18 @@ export const gitReviewCasesBySource = new Map(
     `src/shared/git/diff/git-change-list.test.ts:${line}`,
     [{ id, testName: `ORCA Git change list ${name}`, migrated: true }],
   ]),
-);
+  [
+    "src/main/git/source-control/input-stamps/worktree-diff-stamp.test.ts:12",
+    [
+      {
+        id: "git-review-same-size-rewrite",
+        testName:
+          "ORCA Git change list re-reads a same-size rewrite with its mtime preserved",
+        migrated: true,
+      },
+    ],
+  ],
+]);
 
 export const terminalInputCasesBySource = new Map(
   [

@@ -6,7 +6,15 @@ vi.mock("../src/adapters/host", async () => ({
 }));
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  rename,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ReviewCommands } from "../src/commands/review";
@@ -105,6 +113,33 @@ it("ORCA Git change list reads root, commit and branch comparisons from real Git
   git("switch", "--detach", base);
   for (const { patch } of [movedPatch, copiedPatch])
     execFileSync("git", ["apply", "--check", "-"], { cwd: workspace, input: patch });
+});
+
+it("ORCA Git change list re-reads a same-size rewrite with its mtime preserved", async () => {
+  const review = new WorkspaceChangeReview(storage);
+  const commands = new ReviewCommands(review);
+  const execution = { context: context(), request: {} } as PluginCommandExecution;
+  const input = { scope: { kind: "uncommitted" as const }, path: "file.ts" };
+  const path = join(workspace, input.path);
+  const mtime = new Date("2000-01-01T00:00:00.000Z");
+
+  await writeFile(path, "const value = 2;\n");
+  await utimes(path, mtime, mtime);
+  const before = await stat(path);
+  expect((await commands.load(input, execution)).selected).toMatchObject({
+    before: "const value = 1;\n",
+    after: "const value = 2;\n",
+  });
+
+  await writeFile(path, "const value = 3;\n");
+  await utimes(path, mtime, mtime);
+  const after = await stat(path);
+  expect(after.size).toBe(before.size);
+  expect(after.mtimeMs).toBe(before.mtimeMs);
+  expect((await commands.load(input, execution)).selected).toMatchObject({
+    before: "const value = 1;\n",
+    after: "const value = 3;\n",
+  });
 });
 
 describe("per-turn Git changes", () => {
