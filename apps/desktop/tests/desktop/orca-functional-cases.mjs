@@ -244,9 +244,96 @@ export const fileGitStatusCasesBySource = new Map(
   ]),
 );
 
+const codexPatchSource =
+  "src/main/codex/structured/items/codex-file-change-diff.test.ts";
+
+export const codexPatchCardCasesBySource = new Map(
+  [
+    [
+      51,
+      [
+        {
+          id: "codex-patch-multiple-files",
+          testName: "names all four edited, added, deleted and moved files",
+        },
+      ],
+    ],
+    [
+      83,
+      [
+        {
+          id: "codex-patch-history-rename",
+          testName: "keeps the rename destination from keyed history",
+          missing:
+            "The saved keyed record is rendered directly. This test does not run an external Codex rollout import.",
+        },
+      ],
+    ],
+    [
+      103,
+      [
+        {
+          id: "codex-patch-document-embedded-diff",
+          testName: "does not label files using a diff embedded in a document",
+        },
+      ],
+    ],
+    [
+      121,
+      [
+        {
+          id: "codex-patch-equal-count-embedded-diff",
+          testName: "keeps an equally sized embedded patch as literal text",
+        },
+      ],
+    ],
+    [
+      152,
+      ["tab", "newline", "leading space", "trailing space"].map((label) => ({
+        id: `codex-patch-path-${label.replaceAll(" ", "-")}`,
+        testName: `preserves a path containing ${label}`,
+      })),
+    ],
+    [
+      204,
+      [
+        {
+          id: "codex-patch-large-output",
+          testName: "preserves every file in a large saved patch",
+          missing:
+            "Yomni pages the structured diff. ORCA tests fallback to a raw output item after truncation of its wire preview.",
+        },
+      ],
+    ],
+  ].map(([line, variants]) => [
+    `${codexPatchSource}:${line}`,
+    variants.map((variant) => ({
+      ...variant,
+      testName: `ORCA Codex patch ${variant.testName}`,
+      migrated: true,
+    })),
+  ]),
+);
+
+export const codexPatchPersistenceCasesBySource = new Map([
+  [
+    `${codexPatchSource}:176`,
+    [
+      {
+        id: "codex-patch-restored-metadata",
+        testName:
+          "ORCA Codex patch restores file metadata when the completed item omits changes",
+        migrated: true,
+      },
+    ],
+  ],
+]);
+
 export const backendCasesBySource = new Map([
   ...worktreeCasesBySource,
   ...gitReviewCasesBySource,
   ...terminalInputCasesBySource,
   ...fileGitStatusCasesBySource,
+  ...codexPatchCardCasesBySource,
+  ...codexPatchPersistenceCasesBySource,
 ]);

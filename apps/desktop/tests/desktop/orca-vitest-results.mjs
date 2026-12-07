@@ -42,22 +42,27 @@ export async function runOrcaVitest({ pluginName, cases, files, pattern }) {
       assertionResults.map((result) => [result.title, result]),
     ),
   );
-  const results = [...cases.values()].flat().map(({ id, testName }) => {
-    const result = executed.get(testName);
-    assert.ok(result, `Missing result: ${testName}`);
-    assert.ok(
-      ["passed", "failed"].includes(result.status),
-      `Test did not run: ${testName}`,
-    );
-    console.log(`${result.status.toUpperCase()} ${id}`);
-    return {
-      id,
-      status: result.status,
-      ...(result.failureMessages?.length
-        ? { error: result.failureMessages.join("\n") }
-        : {}),
-    };
-  });
+  const results = [...cases.values()]
+    .flat()
+    .map(({ id, testName, missing }) => {
+      const result = executed.get(testName);
+      assert.ok(result, `Missing result: ${testName}`);
+      assert.ok(
+        ["passed", "failed"].includes(result.status),
+        `Test did not run: ${testName}`,
+      );
+      const status =
+        result.status === "passed" && missing ? "partial" : result.status;
+      console.log(`${status.toUpperCase()} ${id}`);
+      return {
+        id,
+        status,
+        ...(missing ? { missing } : {}),
+        ...(result.failureMessages?.length
+          ? { error: result.failureMessages.join("\n") }
+          : {}),
+      };
+    });
   await writeFile(
     outputPath,
     JSON.stringify({ source: sourceCommit, results }, null, 2) + "\n",

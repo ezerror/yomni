@@ -108,7 +108,7 @@ export function ToolCard({
   const target =
     command?.split(/\r?\n/, 1)[0] ??
     (nativeFiles.length === 1
-      ? nativeFiles[0]?.path
+      ? (nativeFiles[0]?.movePath ?? nativeFiles[0]?.path)
       : nativeFiles.length > 1
         ? zh ? `${nativeFiles.length} 个文件` : `${nativeFiles.length} files`
         : undefined) ??
