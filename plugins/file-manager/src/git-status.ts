@@ -4,7 +4,14 @@ export type GitEntry = {
   path: string;
   status:
     "added" | "deleted" | "modified" | "renamed" | "untracked" | "ignored";
+  oldPath?: string;
+  conflicted?: true;
+  staged?: true;
+  unstaged?: true;
 };
+
+const unmergedCodes = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+
 export function parseGitStatus(output: string, prefix: string): GitEntry[] {
   const records = output.split("\0"),
     entries: GitEntry[] = [];
@@ -13,12 +20,21 @@ export function parseGitStatus(output: string, prefix: string): GitEntry[] {
     if (record.length < 4) continue;
     const code = record.slice(0, 2),
       path = record.slice(3);
-    if (/[RC]/.test(code)) i++; // -z rename records carry the old path separately.
+    // In porcelain v1 -z the destination precedes the source, as a separate record.
+    const previous = /[RC]/.test(code) ? records[++i] : undefined;
     if (!path.startsWith(prefix)) continue;
     const relative = path.slice(prefix.length);
     if (!relative) continue;
+    const conflicted = unmergedCodes.has(code);
+    const tracked = !conflicted && code !== "??" && code !== "!!";
     entries.push({
       path: relative,
+      ...(previous?.startsWith(prefix) && previous.length > prefix.length
+        ? { oldPath: previous.slice(prefix.length) }
+        : {}),
+      ...(conflicted ? { conflicted: true } : {}),
+      ...(tracked && code[0] !== " " ? { staged: true } : {}),
+      ...(tracked && code[1] !== " " ? { unstaged: true } : {}),
       status:
         code === "??"
           ? "untracked"
@@ -101,7 +117,7 @@ export async function gitStatus(
 ): Promise<GitEntry[]> {
   const prefix = (
     await git(root, ["rev-parse", "--show-prefix"], signal)
-  ).trim();
+  ).replace(/\r?\n$/, "");
   return parseGitStatus(
     await git(
       root,

@@ -212,8 +212,41 @@ export const terminalInputCasesBySource = new Map(
   ]),
 );
 
+export const fileGitStatusCasesBySource = new Map(
+  [
+    [5, "git-status-rename-paths", "retains both paths of a rename"],
+    [
+      14,
+      "git-status-split-output",
+      "assembles a record split across process reads",
+    ],
+    [
+      24,
+      "git-status-conflict-order",
+      "retains an unmerged record in stream order",
+    ],
+    [
+      49,
+      "git-status-untracked-directory-expansion",
+      "lists untracked descendants in place",
+      "Git expands untracked directories in order. Yomni limits the output size; ORCA also caps the number of entries.",
+    ],
+  ].map(([line, id, title, missing]) => [
+    `src/shared/git/status/git-status-porcelain-parser.test.ts:${line}`,
+    [
+      {
+        id,
+        testName: `ORCA Git status ${title}`,
+        migrated: true,
+        ...(missing ? { missing } : {}),
+      },
+    ],
+  ]),
+);
+
 export const backendCasesBySource = new Map([
   ...worktreeCasesBySource,
   ...gitReviewCasesBySource,
   ...terminalInputCasesBySource,
+  ...fileGitStatusCasesBySource,
 ]);

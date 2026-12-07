@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, readFile, mkdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import * as nodeFs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
@@ -62,8 +62,16 @@ test("quick searches can qualify the file name with a directory", () =>
     await mkdir(join(a, "todo"));
     await writeFile(join(a, "index.html"), "root");
     await writeFile(join(a, "todo", "index.html"), "todo");
-    const search = await run("search", { query: "todo\\index.html" }, a, lifetime.signal);
-    assert.deepEqual(search.result.entries.map(({ path }) => path), ["todo/index.html"]);
+    const search = await run(
+      "search",
+      { query: "todo\\index.html" },
+      a,
+      lifetime.signal,
+    );
+    assert.deepEqual(
+      search.result.entries.map(({ path }) => path),
+      ["todo/index.html"],
+    );
   }));
 
 test("file panel distinguishes an unselected workspace from an unreadable directory", () =>
@@ -131,7 +139,7 @@ test("directory references display and read the referenced directory instead of 
     );
   }));
 
-async function fixture(operation) {
+async function fixture(operation, { statusPageSize, orderStatus } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "yomni-file-commands-"));
   const a = join(directory, "a"),
     b = join(directory, "b");
@@ -149,6 +157,7 @@ async function fixture(operation) {
     contributions.commands.map((command) => [command.id, command]),
   );
   const processes = new Map();
+  let statusReads = 0;
   let releases = 0;
   const hostFile = async (id, input) => {
     if (id === "yomni.process.start") {
@@ -165,11 +174,31 @@ async function fixture(operation) {
           stderr: e.stderr ?? "",
         }),
       );
-      processes.set(key, pending);
+      processes.set(key, { pending, status: input.args.includes("status") });
       return { processId: key };
     }
     if (id === "yomni.process.read") {
-      const result = await processes.get(input.processId);
+      const process = processes.get(input.processId);
+      const result = await process.pending;
+      if (process.status) {
+        statusReads++;
+        const output = orderStatus ? orderStatus(result.stdout) : result.stdout;
+        const nextCursor = Math.min(
+          output.length,
+          input.cursor + (statusPageSize ?? input.maxChars),
+        );
+        const hasMore = nextCursor < output.length;
+        return {
+          status: "exited",
+          nextCursor,
+          hasMore,
+          exit: { code: result.code },
+          chunks: [
+            { stream: "stdout", data: output.slice(input.cursor, nextCursor) },
+            ...(hasMore ? [] : [{ stream: "stderr", data: result.stderr }]),
+          ],
+        };
+      }
       return {
         status: "exited",
         nextCursor: 1,
@@ -311,6 +340,7 @@ async function fixture(operation) {
       opened,
       textReads,
       processes,
+      statusReads: () => statusReads,
       releases: () => releases,
     });
   } finally {
@@ -492,6 +522,108 @@ test("Git status uses request processes, handles nested roots and releases failu
     assert.equal(releases(), failedReleases + 2);
   }));
 
+function statusRepository(root) {
+  const git = (...args) =>
+    execFileSync("git", args, {
+      cwd: root,
+      encoding: "utf8",
+      windowsHide: true,
+    });
+  git("init", "-qb", "main");
+  git("config", "user.name", "Git status fixture");
+  git("config", "user.email", "status@example.invalid");
+  git("config", "commit.gpgsign", "false");
+  git("config", "core.hooksPath", join(root, "no-hooks"));
+  return git;
+}
+
+test("ORCA Git status retains both paths of a rename", () =>
+  fixture(async ({ a, run }) => {
+    const git = statusRepository(a);
+    const directory = join(a, " scope");
+    await mkdir(directory);
+    await writeFile(join(directory, "old name.ts"), "unchanged\n");
+    git("add", ".");
+    git("commit", "-qm", "seed");
+    git("mv", " scope/old name.ts", " scope/new name.ts");
+    const result = await run("git-status", {}, directory);
+    assert.deepEqual(result.result.entries, [
+      {
+        path: "new name.ts",
+        oldPath: "old name.ts",
+        status: "renamed",
+        staged: true,
+      },
+    ]);
+  }));
+
+test("ORCA Git status assembles a record split across process reads", () =>
+  fixture(
+    async ({ a, run, statusReads }) => {
+      statusRepository(a);
+      const path = "partial-name with spaces — 회의.txt";
+      await writeFile(join(a, path), "untracked\n");
+      const result = await run("git-status", {});
+      assert.deepEqual(result.result.entries, [{ path, status: "untracked" }]);
+      assert.ok(statusReads() > 1);
+    },
+    { statusPageSize: 7 },
+  ));
+
+test("ORCA Git status retains an unmerged record in stream order", () =>
+  fixture(
+    async ({ a, run }) => {
+      const git = statusRepository(a);
+      const tracked = join(a, "conflict.ts");
+      await writeFile(tracked, "base\n");
+      git("add", "conflict.ts");
+      git("commit", "-qm", "seed");
+      git("branch", "other");
+      await writeFile(tracked, "main\n");
+      git("commit", "-qam", "main change");
+      git("switch", "-q", "other");
+      await writeFile(tracked, "other\n");
+      git("commit", "-qam", "other change");
+      assert.throws(() => git("merge", "main"), { status: 1 });
+      await writeFile(join(a, "before.ts"), "before\n");
+      await writeFile(join(a, "after.ts"), "after\n");
+      const result = await run("git-status", {});
+      assert.deepEqual(result.result.entries, [
+        { path: "before.ts", status: "untracked" },
+        { path: "conflict.ts", status: "modified", conflicted: true },
+        { path: "after.ts", status: "untracked" },
+      ]);
+    },
+    {
+      orderStatus(output) {
+        const records = output.split("\0").filter(Boolean);
+        const ordered = ["?? before.ts", "UU conflict.ts", "?? after.ts"];
+        assert.deepEqual(new Set(records), new Set(ordered));
+        return [...ordered, ""].join("\0");
+      },
+    },
+  ));
+
+test("ORCA Git status lists untracked descendants in place", () =>
+  fixture(async ({ a, run }) => {
+    const git = statusRepository(a);
+    const tracked = join(a, "tracked.ts");
+    await writeFile(tracked, "base\n");
+    git("add", "tracked.ts");
+    git("commit", "-qm", "seed");
+    await writeFile(tracked, "changed\n");
+    const paths = ["a/1", "a/x/2", "b.txt", "c/3", "c/4", "d.txt"];
+    for (const path of paths) {
+      await mkdir(dirname(join(a, path)), { recursive: true });
+      await writeFile(join(a, path), "untracked\n");
+    }
+    const result = await run("git-status", {});
+    assert.deepEqual(result.result.entries, [
+      { path: "tracked.ts", status: "modified", unstaged: true },
+      ...paths.map((path) => ({ path, status: "untracked" })),
+    ]);
+  }));
+
 test("media and documents use resource URLs instead of reading bytes as text", () =>
   fixture(async ({ a, run }) => {
     for (const name of [
@@ -586,24 +718,41 @@ test("seeks large UTF-8 previews by file line and reuses versioned offsets", () 
     assert.equal(first.textPage.startLine, 1);
     assert.equal(first.content.endsWith("\r\n"), true);
     const { result: located } = await run("read", {
-      path, line: target, version: first.version, identity: first.textPage.identity,
+      path,
+      line: target,
+      version: first.version,
+      identity: first.textPage.identity,
     });
     assert.equal(located.textPage.startLine, target);
-    assert.equal(located.textPage.offset, Buffer.byteLength(prefix) * (target - 1));
+    assert.equal(
+      located.textPage.offset,
+      Buffer.byteLength(prefix) * (target - 1),
+    );
     assert.equal(located.content, "第一个标记\r\n最后一行");
-    assert.ok(textReads.length > 2 && textReads.every(({ length }) => length <= 1024 * 1024));
+    assert.ok(
+      textReads.length > 2 &&
+        textReads.every(({ length }) => length <= 1024 * 1024),
+    );
 
     textReads.length = 0;
     const { result: repeated } = await run("read", {
-      path, line: target, version: first.version, identity: first.textPage.identity,
+      path,
+      line: target,
+      version: first.version,
+      identity: first.textPage.identity,
     });
     assert.equal(repeated.content, located.content);
-    assert.deepEqual(textReads, [{ offset: located.textPage.offset, length: 256 * 1024 }]);
+    assert.deepEqual(textReads, [
+      { offset: located.textPage.offset, length: 256 * 1024 },
+    ]);
     const { result: eof } = await run("read", { path, line: target + 100 });
     assert.equal(eof.textPage.startLine, target + 1);
     assert.equal(eof.content, "最后一行");
     await writeFile(join(a, path), "changed\n");
-    await assert.rejects(run("read", { path, line: target, version: first.version }), /changed/i);
+    await assert.rejects(
+      run("read", { path, line: target, version: first.version }),
+      /changed/i,
+    );
   }));
 
 test("defers large resource text outside the serialized initial view and shows binary as unsupported", () =>
