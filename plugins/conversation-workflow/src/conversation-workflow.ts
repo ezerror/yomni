@@ -46,6 +46,7 @@ import {
 } from "./message-deletion";
 import {
   archiveInterruptedOutput,
+  preserveRunInterruption,
   canArchiveInterruptedOutput,
   restoreInterruptedDraft,
 } from "./interrupted-output";
@@ -1566,6 +1567,8 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       if (stored && stored.projectId !== projectId)
         throw new Error("对话不属于该项目");
       if (stored?.deletedAt) throw new Error("对话已删除");
+      if (message.continuationOf && stored?.run?.runId !== message.continuationOf)
+        throw new Error("The interrupted run is no longer current");
       if (
         expectedWorkspaceResourceId !== undefined &&
         (stored?.workspaceBinding?.resourceId ?? null) !==
@@ -1617,7 +1620,10 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         : undefined;
       const { queueFailure: _queueFailure, ...messageWithoutQueueFailure } = savedMessage;
       const committedMessage = queuedStart ? messageWithoutQueueFailure : savedMessage;
-      const history = archiveInterruptedOutput(current);
+      const history = preserveRunInterruption(
+        current,
+        archiveInterruptedOutput(current),
+      );
       const existingInput = history.some((item) => item.id === message.id);
       const messages = existingInput
         ? queuedStart

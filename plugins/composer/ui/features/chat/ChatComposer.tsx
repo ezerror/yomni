@@ -20,6 +20,7 @@ import {
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   ArrowUp,
+  Play,
   Square,
   Paperclip,
   X,
@@ -207,6 +208,7 @@ export function ChatComposer({
   waitForCompletion = false,
   pending,
   onSend,
+  onResume,
   onScheduleMessage,
   onSideChat,
   onCommandMessage,
@@ -758,6 +760,15 @@ export function ChatComposer({
       onInput(original.slice(0, start) + text + original.slice(end));
     }
   }
+  const hasDraft = !!(input.trim() || attachments.length || references.length || skill);
+  const resume = !running && executionMode !== "goal" && !hasDraft ? onResume : undefined;
+  const submitLabel = t(
+    pending && !running ? "conversation.sending"
+      : running ? "conversation.stop"
+      : resume ? "conversation.resume"
+      : executionMode === "goal" ? "conversation.createGoal"
+      : "conversation.send",
+  );
   return (
     <ComposerRunPanel
       enabled={showMetrics}
@@ -1659,52 +1670,25 @@ export function ChatComposer({
                     ? t("conversation.scheduleMessage.missingInput") : ""}
               />
             )}
-            <PromptInputSubmit
-              className="send-button"
-              type="button"
-              title={
-                pending && !running
-                  ? i18n.language.startsWith("zh")
-                    ? "正在发送"
-                    : "Sending"
-                  : t(
-                      running
-                        ? "conversation.stop"
-                        : executionMode === "goal"
-                          ? "conversation.createGoal"
-                          : "conversation.send",
-                    )
-              }
-              aria-label={
-                pending && !running
-                  ? i18n.language.startsWith("zh")
-                    ? "正在发送"
-                    : "Sending"
-                  : t(
-                      running
-                        ? "conversation.stop"
-                        : executionMode === "goal"
-                          ? "conversation.createGoal"
-                          : "conversation.send",
-                    )
-              }
-              disabled={
-                !!voice ||
-                (!running &&
-                  (pending ||
-                    commandBusy ||
-                    pluginModes.busy ||
-                    uploading ||
-                    (!input.trim() &&
-                      !attachments.length &&
-                      !references.length &&
-                      !skill) ||
-                    !modelAvailable(profiles, selection)))
-              }
-              onClick={running ? onCancel : onSend}
-            >
-              {running ? <Square size={14} /> : <ArrowUp size={17} />}
-            </PromptInputSubmit>
+            <Tooltip content={submitLabel}>
+              <PromptInputSubmit
+                className="send-button"
+                aria-label={submitLabel}
+                disabled={
+                  !!voice ||
+                  (!running &&
+                    (pending ||
+                      commandBusy ||
+                      pluginModes.busy ||
+                      uploading ||
+                      (!hasDraft && !resume) ||
+                      !modelAvailable(profiles, selection)))
+                }
+                onClick={running ? onCancel : (resume ?? onSend)}
+              >
+                {running ? <Square size={14} /> : resume ? <Play size={15} /> : <ArrowUp size={17} />}
+              </PromptInputSubmit>
+            </Tooltip>
           </PromptInputActions>
         </PromptInputToolbar>
       </PromptInputSurface>

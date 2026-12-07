@@ -16,7 +16,8 @@ import { recordRunStartTiming } from "./run-start-timing";
 import { RunHookDeniedError } from "./run-hook-denied-error";
 import { HostError } from "./host-error";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
-import { launchedAgentApprovalMode } from "@yomni/contracts/conversation-workflow";
+import { launchedAgentApprovalMode, resumableRun } from "@yomni/contracts/conversation-workflow";
+import { runContinuationInstruction } from "./run-continuation";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
@@ -106,7 +107,7 @@ export class RunStartService {
     };
     signal?.throwIfAborted();
     authorize?.();
-    const content = input.content.trim();
+    const content = input.resumeRunId ? runContinuationInstruction : input.content.trim();
     let workspacePath =
       input.workspacePath ??
       (await this.workspacePath(
@@ -123,6 +124,16 @@ export class RunStartService {
     await this.checkpoints.reconcileTerminal(input.sessionId, input.projectId);
     stage("prepare.checkpoints");
     const current = await this.conversations.get(input.sessionId);
+    if (
+      input.resumeRunId &&
+      (resumableRun(current)?.runId !== input.resumeRunId ||
+        input.content.trim() ||
+        input.attachmentIds?.length ||
+        input.executionMode === "goal" ||
+        input.contextMode ||
+        queued)
+    )
+      throw new Error("The interrupted run can no longer be continued");
     if (current?.workspaceBinding)
       workspacePath = await this.workspacePath(
         input.projectId,
@@ -318,8 +329,9 @@ export class RunStartService {
         }
       : {
           id: randomUUID(),
-          role: "user",
-          content,
+          ...(input.resumeRunId
+            ? { role: "system", content: "", continuationOf: input.resumeRunId }
+            : { role: "user", content }),
           createdAt: now,
           ...(input.executionMode
             ? { executionMode: input.executionMode }

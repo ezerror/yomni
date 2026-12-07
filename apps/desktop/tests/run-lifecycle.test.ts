@@ -274,11 +274,12 @@ it("discovers durable content and archives its interrupted draft exactly once af
     { ...user, id: "next", content: "continue" },
     { ...lifecycle(), runId: "00000000-0000-0000-0000-000000000202" as RunId },
   );
-  expect(
-    (await restarted.conversations.get(id))?.messages.map(
-      (message) => message.content,
-    ),
-  ).toEqual(["task", "partial response", "continue"]);
+  expect((await restarted.conversations.get(id))?.messages).toMatchObject([
+    { role: "user", content: "task" },
+    { role: "assistant", content: "partial response" },
+    { role: "system", content: "", runInterruption: { status: "interrupted" } },
+    { role: "user", content: "continue" },
+  ]);
 });
 
 it("writes streaming drafts without rewriting record history, then archives only the current output boundary", async () => {

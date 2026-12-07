@@ -13,6 +13,8 @@ import { domainProjectId } from "../../app/project-scope";
 import { recordWorkbenchTiming } from "../../app/timing";
 import {
   launchedAgentApprovalMode,
+  resumableRun,
+  runInterruption,
   type ConversationWorkflowSnapshot as Conversation,
 } from "@yomni/contracts/conversation-workflow";
 import { applicationPlatform } from "@yomni/plugin-sdk/application";
@@ -126,7 +128,6 @@ import {
   Plus,
   X,
   Target,
-  Pause,
 } from "@yomni/ui/icons";
 import { GoalElapsed } from "./GoalElapsed";
 import { usePanels } from "@yomni/ui-runtime";
@@ -189,8 +190,8 @@ interface Props {
   readonly renderConversationTabs?: (
     submissionPending: boolean,
     selection: ModelSelection,
-  ) => React.ReactNode;
     canHandoff: boolean,
+  ) => React.ReactNode;
   readonly projectId: string;
   readonly onPrepareEnvironmentSession?:
     | (() => Promise<string | undefined>)
@@ -1236,7 +1237,9 @@ export function ChatWorkspace({
       terminalOutputsBySession.delete(terminalOutputsBySession.keys().next().value);
     return store;
   }, [conversation?.id, terminalOutputsBySession]);
-  const runError = error || stream.error;
+  const runError = error || (
+    conversation?.run?.status === "interrupted" ? "" : stream.error
+  );
   const connectionError = modelRunError(runError);
   const displayedRunError = connectionError
     ? t(`conversation.modelError.${connectionError}`)
@@ -1336,16 +1339,9 @@ export function ChatWorkspace({
         sentDraft.current = undefined;
     });
   });
-  const interruptedTools = conversation?.run &&
-    ["interrupted", "cancelled", "failed"].includes(conversation.run.status)
-    ? conversation.toolExecution
-    : undefined;
-  const retainedToolResults = interruptedTools?.results.length ?? 0;
-  const interruptedModel =
-    !interruptedTools &&
-    !conversation?.delegationSource &&
-    conversation?.run?.status === "interrupted" &&
-    conversation.run.phase === "model";
+  const resumable = resumableRun(conversation);
+  const currentInterruption = runInterruption(conversation?.run);
+  const interruptedTools = resumable ? conversation?.toolExecution : undefined;
   const restoredFollowupKey = followupStageKey(references);
   useEffect(() => {
     // Rehydrated mentions use the same staging path once; failures never auto-retry.
@@ -1388,12 +1384,17 @@ export function ChatWorkspace({
   const visibleMessages = useMemo(() => {
     const history = conversation?.messages ?? [];
     const saved = history.slice(conversation?.sideConversation?.inheritedMessageCount ?? 0);
-    const ids = new Set(history.map((m) => m.id));
-    return [
-      ...saved,
-      ...(stream.savedMessages ?? []).filter((m) => !ids.has(m.id)),
+    const additions = [
+      ...(stream.savedMessages ?? []),
+      ...(interruptedTools ? [interruptedTools.assistant, ...interruptedTools.results] : []),
     ];
-  }, [conversation?.messages, conversation?.sideConversation?.inheritedMessageCount, stream.savedMessages]);
+    const ids = new Set(history.map(({ id }) => id));
+    return [...saved, ...additions.filter(({ id }) => {
+      if (ids.has(id)) return false;
+      ids.add(id);
+      return true;
+    })];
+  }, [conversation?.messages, conversation?.sideConversation?.inheritedMessageCount, stream.savedMessages, interruptedTools]);
   const inputHistory = useMemo(
     () =>
       (activeComposerDraft ? [] : (conversation?.messages ?? []).slice(conversation?.sideConversation?.inheritedMessageCount ?? 0))
@@ -1492,6 +1493,9 @@ export function ChatWorkspace({
     ],
   );
   const detailRunning = running && (!scopedDetail || scopedDetail.latest);
+  const resumeAvailable = !!resumable && !running && !taskSource &&
+    !activeComposerDraft && !conversation?.delegationSource &&
+    (!scopedDetail || scopedDetail.latest);
   const changeActions = useMemo(() => {
     const actions = new Map<string, { label: string; onSelect: () => void }>();
     const label = i18n.language.startsWith("zh") ? "查看此轮变更" : "View changes for this turn";
@@ -2066,6 +2070,33 @@ export function ChatWorkspace({
         `${draft && startedComposerDrafts.current.has(draft.draftId) ? (i18n.language.startsWith("zh") ? "任务已启动，请勿重复发送。" : "Task started; do not resend. ") : ""}${cause instanceof Error ? cause.message : String(cause)}`,
       );
       if (throwOnFailure) throw cause;
+    } finally {
+      pendingRef.current = false;
+      setPending(false);
+    }
+  }
+  async function resumeInterruptedRun() {
+    if (
+      !resumeAvailable || !conversation || !resumable || conversationPending ||
+      workbenchBusy || pendingRef.current || !modelAvailable(profiles, selection)
+    )
+      return;
+    pendingRef.current = true;
+    setPending(true);
+    setError("");
+    try {
+      await runApi.start({
+        ...(conversation.projectId ? { projectId: conversation.projectId } : {}),
+        sessionId: conversation.id,
+        resumeRunId: resumable.runId,
+        executionMode: "default",
+        content: "",
+        selection,
+      });
+      await onRefresh();
+    } catch (error) {
+      console.warn("Could not continue the interrupted run", error);
+      setError(t("conversation.resumeFailed"));
     } finally {
       pendingRef.current = false;
       setPending(false);
@@ -2924,6 +2955,7 @@ export function ChatWorkspace({
               goal={conversation?.goal}
               live={liveMessage}
               stream={stream}
+              interruption={currentInterruption}
               waiting={stageWaiting || !!interactions.length}
               error={displayedRunError}
             />,
@@ -3078,6 +3110,7 @@ export function ChatWorkspace({
               goal={conversation?.goal}
               live={liveMessage}
               stream={stream}
+              interruption={currentInterruption}
               waiting={stageWaiting}
               error={displayedRunError}
               contextId={conversation?.id ?? "draft"}
@@ -3201,9 +3234,8 @@ export function ChatWorkspace({
                           ? stream.metrics
                           : conversation?.run?.metrics
                     }
-                    stopped={
-                      (!scopedDetail || scopedDetail.latest) &&
-                      conversation?.run?.status === "cancelled"
+                    interruption={
+                      !scopedDetail || scopedDetail.latest ? currentInterruption : undefined
                     }
                     failed={
                       (!scopedDetail || scopedDetail.latest) &&
@@ -3289,51 +3321,6 @@ export function ChatWorkspace({
           </footer>
         )}
       </div>
-      {(interruptedTools ||
-        (interruptedModel && (!scopedDetail || scopedDetail.latest))) && !taskSource && !running && (
-        <div className="execution-recovery">
-          <div className="execution-recovery-status" role="status">
-            <Pause size={14} aria-hidden="true" />
-            <span>{t("conversation.recoveryTitle")}</span>
-            {retainedToolResults > 0 && (
-              <span className="execution-recovery-count">
-                {t("conversation.recoveryRetained", { count: retainedToolResults })}
-              </span>
-            )}
-          </div>
-          <div className="execution-recovery-action">
-            <span aria-hidden="true">·</span>
-            <Tooltip
-              content={t(
-                interruptedTools
-                  ? "conversation.recoveryHelp"
-                  : "conversation.recoveryModelHelp",
-              )}
-            >
-              <Button
-                variant="quiet"
-                size="small"
-                disabled={pending || !selection.profileId || !selection.model}
-                onClick={() =>
-                  void send(
-                    t(
-                      interruptedTools
-                        ? "conversation.recoveryInstruction"
-                        : "conversation.recoveryModelInstruction",
-                    ),
-                  )
-                }
-              >
-                {t(
-                  interruptedTools
-                    ? "conversation.recoveryContinue"
-                    : "conversation.recoveryModelContinue",
-                )}
-              </Button>
-            </Tooltip>
-          </div>
-        </div>
-      )}
       {taskSource && !activeComposerDraft ? (
         <div className="child-conversation-controls">
           <button
@@ -3871,6 +3858,7 @@ export function ChatWorkspace({
               waitForCompletion={!!workbenchView || conversationPending}
               onSettings={onOpenSettings}
               onSend={() => void send()}
+              {...(resumeAvailable ? { onResume: () => void resumeInterruptedRun() } : {})}
               {...(canScheduleMessage ? { onScheduleMessage: scheduleMessage } : {})}
               {...(sideParent ? { onSideChat: (question: string, attachmentIds: readonly string[]) => sideChat.open({ question, attachmentIds }) } : {})}
               onCommandMessage={async (id) => {

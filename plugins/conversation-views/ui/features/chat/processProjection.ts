@@ -1,4 +1,4 @@
-import type { ChatMessage, ToolCall } from "@yomni/contracts";
+import type { ChatMessage, RunInterruption, ToolCall } from "@yomni/contracts";
 
 export type ProcessItem =
   | { kind: "message"; id: string; message: ChatMessage }
@@ -64,18 +64,34 @@ export function partitionProcessInteractions(
 }
 
 export function groupTurns(messages: readonly ChatMessage[]) {
-  const turns: { id: string; user?: ChatMessage; steps: ChatMessage[] }[] = [];
+  const turns: {
+    id: string;
+    user?: ChatMessage;
+    steps: ChatMessage[];
+    interruption?: RunInterruption["status"];
+  }[] = [];
+  const turnsById = new Map<string, (typeof turns)[number]>();
   for (const message of new Map(
     messages.map((message) => [message.id, message]),
   ).values()) {
+    if (message.runInterruption) {
+      const { startMessageId, status } = message.runInterruption;
+      const turn = (startMessageId && turnsById.get(startMessageId)) || turns.at(-1);
+      if (turn) turn.interruption = status;
+      continue;
+    }
     const user = message.role === "user" && !message.delegationReport;
-    if (user || !turns.length)
-      turns.push({
+    if (user || message.continuationOf || !turns.length) {
+      const turn = {
         id: message.id,
         ...(user ? { user: message } : {}),
         steps: [],
-      });
-    if (!user) turns[turns.length - 1]!.steps.push(message);
+      };
+      turns.push(turn);
+      turnsById.set(turn.id, turn);
+    }
+    if (!user && !message.continuationOf)
+      turns[turns.length - 1]!.steps.push(message);
   }
   return turns;
 }

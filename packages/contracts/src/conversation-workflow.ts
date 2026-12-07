@@ -5,6 +5,7 @@ import type {
   ChatMessage,
   ContextCheckpoint,
   RunLifecycle,
+  RunInterruption,
   RunId,
   SessionId,
 } from "./session";
@@ -68,6 +69,29 @@ export type ConversationWorkflowSnapshot = Omit<
     readonly fingerprint: string;
   };
 };
+
+export function runInterruption(
+  run: Pick<RunLifecycle, "status" | "startMessageId"> | undefined,
+): RunInterruption | undefined {
+  if (run?.status !== "interrupted" && run?.status !== "cancelled")
+    return undefined;
+  return {
+    status: run.status,
+    ...(run.startMessageId ? { startMessageId: run.startMessageId } : {}),
+  };
+}
+
+export function resumableRun(
+  conversation: Pick<ConversationWorkflowSnapshot, "run" | "toolExecution" | "goal"> | null | undefined,
+): RunLifecycle | undefined {
+  if (!conversation || (conversation.goal && conversation.goal.status !== "complete"))
+    return undefined;
+  const { run, toolExecution } = conversation;
+  if (run?.status === "interrupted" || run?.status === "cancelled" ||
+      (run?.status === "failed" && toolExecution?.runId === run.runId))
+    return run;
+  return undefined;
+}
 
 export function launchedAgentApprovalMode(
   binding: ConversationWorkflowSnapshot["launchApproval"],

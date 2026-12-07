@@ -414,11 +414,11 @@ export class RunExecutionService {
           : {}),
         ...(projection.phase ? { phase: projection.phase } : {}),
       };
-      const startMessage = [...messages]
-        .reverse()
-        .find(
-          (message) => message.role === "user" && !message.delegationReport,
-        );
+      const startMessage = input.resumeRunId
+        ? undefined
+        : [...messages].reverse().find(
+            (message) => message.role === "user" && !message.delegationReport,
+          );
       if (this.observations.enabled && profile.connection?.kind !== "agent") {
         if (startMessage)
           await this.observations

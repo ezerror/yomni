@@ -1,6 +1,6 @@
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { useEffect, useRef, useState } from "react";
-import type { ChatMessage, PluginUiDescriptor } from "@yomni/contracts";
+import type { ChatMessage, PluginUiDescriptor, RunInterruption } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import { PluginFrontend } from "@yomni/ui-runtime";
 import { ConversationMessages } from "./ConversationMessages";
@@ -18,6 +18,7 @@ export function ConversationStage({
   goal,
   live,
   stream,
+  interruption,
   waiting,
   error,
   contextId,
@@ -32,6 +33,7 @@ export function ConversationStage({
   goal?: Conversation["goal"];
   live: ChatMessage | undefined;
   stream: StreamState;
+  interruption?: RunInterruption | undefined;
   waiting: boolean;
   error: string;
   contextId: string;
@@ -134,6 +136,7 @@ export function ConversationStage({
             live={live}
             liveActivity={stream.activityMessages}
             liveResults={stream.toolResults}
+            interruption={interruption}
             stopped={stream.outcome === "cancelled"}
             failed={stream.outcome === "failed"}
             compaction={stream.compaction}

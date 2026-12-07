@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { ChatMessage } from "@yomni/contracts";
 import { cancellationReceiptId, selectRunContext } from "../src/run-context";
+import { runContinuationInstruction } from "../src/run-continuation";
 
 const message = (
   id: string,
@@ -47,4 +48,28 @@ test("a cancellation receipt is display-only while partial output stays in model
   const history = [input, activity, receipt, next];
   expect(selectRunContext(history).messages).toEqual([input, activity, next]);
   expect(history).toContain(receipt);
+});
+
+test("continuation uses the interrupted context without sending presentation records", () => {
+  const compiled = {
+    ...message("first", "user", "selected evidence"),
+    contextMode: "compiled" as const,
+  };
+  const partial = message("partial", "assistant", "work already done");
+  const interruption: ChatMessage = {
+    ...message("interruption", "system", ""),
+    runInterruption: { startMessageId: compiled.id, status: "interrupted" },
+  };
+  const continuation: ChatMessage = {
+    ...message("continue", "system", ""),
+    continuationOf: "original" as NonNullable<ChatMessage["continuationOf"]>,
+  };
+  expect(selectRunContext([
+    message("earlier", "user", "outside the compiled boundary"),
+    compiled, partial, interruption, continuation,
+  ])).toEqual({
+    compiled: true,
+    messages: [compiled, partial, message("continue", "user", runContinuationInstruction)],
+  });
+  expect(continuation.content).toBe("");
 });

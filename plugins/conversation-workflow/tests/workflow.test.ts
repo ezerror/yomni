@@ -641,6 +641,36 @@ it("archives a persisted streaming draft as interrupted on the next real owner a
   );
 });
 
+it("keeps an interruption and its hidden continuation after reopening the conversation", async () => {
+  const client = await harness();
+  const draft = await client.workflow.create(undefined);
+  const first = { ...run(), startMessageId: "input" };
+  await client.workflow.beginRun(draft.id, undefined, message("input"), first);
+  await client.workflow.updateRun(draft.id, first.runId, { status: "interrupted" });
+  const next = { ...run(), startMessageId: "continuation" };
+  const continuation = {
+    ...message("continuation", "system", ""),
+    continuationOf: first.runId,
+  };
+  await client.workflow.beginRun(draft.id, undefined, continuation, next);
+  await client.workflow.finishRun(
+    draft.id, undefined, next.runId, "completed", message("answer", "assistant", "Continued"),
+  );
+  await expect(client.workflow.beginRun(draft.id, undefined, continuation, next))
+    .rejects.toThrow("The interrupted run is no longer current");
+  await client.runtime.close();
+  const reopened = await harness(client.root);
+  expect(await reopened.workflow.getForDisplay(draft.id)).toMatchObject({
+    run: { runId: next.runId, status: "completed" },
+    messages: [
+      { id: "input", role: "user" },
+      { content: "", runInterruption: { startMessageId: "input", status: "interrupted" } },
+      { id: "continuation", role: "system", content: "", continuationOf: first.runId },
+      { id: "answer", content: "Continued" },
+    ],
+  });
+});
+
 it.each(["running", "interrupted"] as const)("restores a %s model draft from committed deltas beyond the last saved step", async (status) => {
   const client = await harness();
   const draft = await client.workflow.create(undefined);

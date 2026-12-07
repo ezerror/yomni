@@ -79,6 +79,29 @@ it("shows one tool card while persisted and live snapshots overlap", () => {
   ).toHaveLength(1);
 });
 
+it("keeps the interruption on its originating turn and hides the continuation input", () => {
+  const user = message("question", "original question", { role: "user" });
+  const partial = message("partial", "work already done");
+  const steer = message("steer", "follow-up", { role: "user" });
+  const result = message("result", "continued response");
+  expect(groupTurns([
+    user, partial, steer,
+    message("interruption", "", {
+      role: "system",
+      runInterruption: { startMessageId: user.id, status: "interrupted" },
+    }),
+    message("continuation", "", {
+      role: "system",
+      continuationOf: "original" as NonNullable<ChatMessage["continuationOf"]>,
+    }),
+    result,
+  ])).toEqual([
+    { id: "question", user, steps: [partial], interruption: "interrupted" },
+    { id: "steer", user: steer, steps: [] },
+    { id: "continuation", steps: [result] },
+  ]);
+});
+
 it("places ordered activity by start position even when archived in completion order", () => {
   const sourceRunId = "native-run" as ChatMessage["sourceRunId"];
   const { items, final } = projectProcess(

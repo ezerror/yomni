@@ -216,13 +216,11 @@
   margin: 0;
   padding: 0;
 }
-.process-stopped {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.process-interruption {
+  margin: 8px 0 16px;
+  color: var(--yomni-muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .process-step .thinking-block {

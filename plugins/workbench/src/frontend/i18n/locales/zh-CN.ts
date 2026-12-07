@@ -382,17 +382,9 @@ export const zhCN = {
   "settings.contextWindowHelp":
     "按供应商文档填写输入与输出的总窗口，并同时设置输出上限。输入和摘要请求会预留输出及 5%（至少 1024）的协议余量，剩余输入预算至少 10000。使用保守估算，不能保证所有模型均不会超限。",
   "conversation.recoveryTitle": "任务已中断",
-  "conversation.recoveryRetained": "已保留 {{count}} 项结果",
-  "conversation.recoveryHelp":
-    "继续前会核实结果尚未确认的操作。",
-  "conversation.recoveryContinue": "检查并继续",
-  "conversation.recoveryInstruction":
-    "继续上次中断的任务。先核实执行结果不确定的操作，保留已完成结果，不要盲目重复修改；无法确认时请询问我。",
-  "conversation.recoveryModelHelp":
-    "应用关闭时上一条答复尚未完成，可以从已保存的会话继续。",
-  "conversation.recoveryModelContinue": "继续答复",
-  "conversation.recoveryModelInstruction":
-    "从已保存的会话继续上次任务，沿用部分答复和已完成的工具结果。重复结果不确定的操作前，请先核实或询问我。",
+  "conversation.resume": "继续",
+  "conversation.resumeFailed": "无法继续中断的回合，请重新打开会话后重试。",
+  "conversation.sending": "正在发送",
   "settings.modelBudgets": "按模型调整预算",
   "settings.budgetModel": "模型",
   "settings.maxOutputTokens": "最大输出 token",
@@ -809,9 +801,6 @@ export const zhCN = {
   "stats.speedHint": "平均速度 = 输出 Token ÷ 总耗时（包含等待响应）。",
   "brand.name": "Yomni",
   "conversation.new": "新对话",
-  "conversation.tabs.agentHandoffFailed": "无法切换模式。请等当前一轮结束后重试。",
-  "conversation.tabs.continueAgentInTerminal": "在终端中继续",
-  "conversation.tabs.returnAgentToChat": "返回聊天",
   "conversation.tabs.add": "添加标签页",
   "conversation.tabs.closeConfiguration": "关闭配置",
   "conversation.tabs.runtimes": "运行方式",
@@ -829,6 +818,9 @@ export const zhCN = {
   "conversation.tabs.retryInstallAgent": "重试安装",
   "conversation.tabs.installInstructions": "官方安装说明",
   "conversation.tabs.agentTerminalNeedsProject": "打开智能体终端前，请先选择一个项目。",
+  "conversation.tabs.agentHandoffFailed": "无法切换模式。请等当前一轮结束后重试。",
+  "conversation.tabs.continueAgentInTerminal": "在终端中继续",
+  "conversation.tabs.returnAgentToChat": "返回聊天",
   "conversation.tabs.assistants": "智能体",
   "conversation.tabs.teams": "团队",
   "conversation.tabs.configureRuntime": "配置 {{name}}",

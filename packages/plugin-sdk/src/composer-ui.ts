@@ -296,6 +296,7 @@ export interface ChatComposerProps {
   readonly waitForCompletion?: boolean;
   readonly pending: boolean;
   readonly onSend: () => void;
+  readonly onResume?: () => void;
   readonly onScheduleMessage?: (input: { id: string; at: string }) => Promise<void>;
   readonly onSideChat?: (question: string, attachmentIds: readonly string[]) => Promise<boolean>;
   readonly onCommandMessage?: (sessionId: string) => void | Promise<void>;

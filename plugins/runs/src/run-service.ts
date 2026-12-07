@@ -36,6 +36,7 @@ import {
 import { RunQueueContinuation } from "./run-queue-continuation";
 import { RunQueuedInterruption } from "./run-queued-interruption";
 import { RunStartService } from "./run-start-service";
+import { runContinuationInstruction } from "./run-continuation";
 import { RunExecutionService } from "./run-execution-service";
 import { SessionInputQueue, type EnqueueInput } from "./session-input-queue";
 import { SessionSchedulingService } from "./session-scheduling-service";
@@ -209,7 +210,8 @@ export class RunService {
       const input: StartRunInput = {
         sessionId,
         selection,
-        content: start.content,
+        content: start.continuationOf ? runContinuationInstruction : start.content,
+        ...(start.continuationOf ? { resumeRunId: start.continuationOf } : {}),
         ...(projectId ? { projectId } : {}),
       };
       const { profile } = await this.runInputs.prepare(input);

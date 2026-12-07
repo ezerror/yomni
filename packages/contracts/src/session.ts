@@ -83,6 +83,10 @@ export interface AttachmentExtraction {
 }
 
 export interface ChatMessage {
+  /** Internal boundary for a run continued without a new user message. */
+  readonly continuationOf?: RunId;
+  /** Presentation receipt for a previous run, excluded from model input. */
+  readonly runInterruption?: RunInterruption;
   /** Previous saved user messages replaced by a successful edit in this conversation. */
   readonly previousLinkIds?: readonly string[];
   /** Host provenance used to avoid importing an engine's own output back into its thread. */
@@ -157,6 +161,11 @@ export interface ChatMessage {
     readonly durationMs?: number;
     readonly approvalDeclined?: true;
   };
+}
+
+export interface RunInterruption {
+  readonly startMessageId?: string;
+  readonly status: "interrupted" | "cancelled";
 }
 
 export interface ToolCall {

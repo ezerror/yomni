@@ -120,6 +120,7 @@ export const MessageView = memo(function MessageView({
   canEdit = false,
   live = false,
   intermediate = false,
+  showOutcome = true,
   sourceTarget = false,
   reasoningOpen,
   reasoningMatch,
@@ -135,6 +136,7 @@ export const MessageView = memo(function MessageView({
   readonly canEdit?: boolean;
   readonly live?: boolean;
   readonly intermediate?: boolean;
+  readonly showOutcome?: boolean;
   readonly sourceTarget?: boolean;
   readonly reasoningOpen?: boolean | undefined;
   readonly reasoningMatch?: ConversationFindMatch | undefined;
@@ -457,7 +459,7 @@ export const MessageView = memo(function MessageView({
           </div>
         )}
       {editError && <p role="alert">{editError}</p>}
-      {message.outcome && message.outcome !== "completed" && (
+      {showOutcome && message.outcome && message.outcome !== "completed" && (
         <p className="message-outcome">
           {t(`conversation.${message.outcome}`)}
         </p>

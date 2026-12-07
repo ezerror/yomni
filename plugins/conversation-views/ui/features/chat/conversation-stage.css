@@ -60,11 +60,6 @@
   max-height: 150px;
   overflow: auto;
 }
-.immersive-stage > .execution-recovery {
-  z-index: 2;
-  position: relative;
-  width: min(var(--stage-composer-width, 800px), calc(100% - 100px));
-}
 .immersive-stage > .composer-with-accessory {
   width: min(var(--stage-composer-width, 800px), calc(100% - 100px));
   z-index: 3;

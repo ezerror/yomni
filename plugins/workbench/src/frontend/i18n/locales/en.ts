@@ -409,18 +409,9 @@ export const en: Record<keyof typeof zhCN, string> &
   "settings.contextWindowHelp":
     "Use the provider-documented combined input/output window and set an output limit. Input and summary requests reserve output plus 5% (at least 1024) for protocol overhead, leaving at least 10000 input units. Conservative estimates cannot guarantee every model stays within its window.",
   "conversation.recoveryTitle": "Task interrupted",
-  "conversation.recoveryRetained_one": "{{count}} result kept",
-  "conversation.recoveryRetained": "{{count}} results kept",
-  "conversation.recoveryHelp":
-    "Check operations whose outcome is uncertain before continuing.",
-  "conversation.recoveryContinue": "Check and continue",
-  "conversation.recoveryInstruction":
-    "Continue the interrupted task. First verify operations whose outcome is uncertain, retain completed results, and do not blindly repeat mutations. Ask me if the outcome cannot be verified.",
-  "conversation.recoveryModelHelp":
-    "The app closed before the previous reply finished. Continue using the saved conversation.",
-  "conversation.recoveryModelContinue": "Continue reply",
-  "conversation.recoveryModelInstruction":
-    "Continue the previous task from the saved conversation. Reuse the partial reply and completed tool results. Before repeating any operation whose outcome is uncertain, verify it or ask me.",
+  "conversation.resume": "Resume",
+  "conversation.resumeFailed": "Couldn't resume the interrupted turn. Reopen the conversation and try again.",
+  "conversation.sending": "Sending",
   "settings.modelBudgets": "Per-model budgets",
   "settings.budgetModel": "Model",
   "settings.maxOutputTokens": "Maximum output tokens",
@@ -862,9 +853,6 @@ export const en: Record<keyof typeof zhCN, string> &
   "stats.speedHint":
     "Average speed = output tokens / total duration, including response latency.",
   "brand.name": "Yomni",
-  "conversation.tabs.agentHandoffFailed": "Could not switch modes. Finish the current turn, then try again.",
-  "conversation.tabs.continueAgentInTerminal": "Continue in Terminal",
-  "conversation.tabs.returnAgentToChat": "Return to Chat",
   "conversation.new": "New conversation",
   "conversation.tabs.add": "Add tab",
   "conversation.tabs.closeConfiguration": "Close configuration",
@@ -883,6 +871,9 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversation.tabs.retryInstallAgent": "Retry installation",
   "conversation.tabs.installInstructions": "Official instructions",
   "conversation.tabs.agentTerminalNeedsProject": "Select a project to launch this agent in Terminal.",
+  "conversation.tabs.agentHandoffFailed": "Could not switch modes. Finish the current turn, then try again.",
+  "conversation.tabs.continueAgentInTerminal": "Continue in Terminal",
+  "conversation.tabs.returnAgentToChat": "Return to Chat",
   "conversation.tabs.assistants": "Assistants",
   "conversation.tabs.teams": "Teams",
   "conversation.tabs.configureRuntime": "Configure {{name}}",

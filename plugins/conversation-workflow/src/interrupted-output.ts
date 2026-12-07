@@ -1,4 +1,5 @@
 import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
+import { runInterruption } from "@yomni/contracts/conversation-workflow";
 import type { ChatMessage, SessionEvent } from "@yomni/contracts";
 
 export function canArchiveInterruptedOutput(conversation: Conversation): boolean {
@@ -116,4 +117,22 @@ export function archiveInterruptedOutput(
       outcome: "failed",
     },
   ];
+}
+
+export function preserveRunInterruption(
+  conversation: Conversation,
+  history: readonly ChatMessage[],
+): readonly ChatMessage[] {
+  const run = conversation.run;
+  const interruption = runInterruption(run);
+  if (!run || !interruption) return history;
+  const id = `run-interruption-${run.runId}`;
+  if (history.some((message) => message.id === id)) return history;
+  return [...history, {
+    id,
+    role: "system",
+    content: "",
+    createdAt: run.updatedAt,
+    runInterruption: interruption,
+  }];
 }

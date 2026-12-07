@@ -53,6 +53,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   liveResults,
   compaction,
   definitions: suppliedDefinitions,
+  interruption,
   stopped: stoppedByHost = false,
   failed: failedByHost = false,
   runMetrics,
@@ -74,6 +75,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   sourceMessageId?: string | undefined;
   readingMessageId?: string | undefined;
   activityFindMatch?: ConversationFindMatch | undefined;
+  interruption?: import("@yomni/contracts").RunInterruption | undefined;
   stopped?: boolean;
   failed?: boolean;
   runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
@@ -99,6 +101,7 @@ export const ConversationMessages = memo(function ConversationMessages({
       const previous = old.get(turn.id);
       return previous &&
         previous.user === turn.user &&
+        previous.interruption === turn.interruption &&
         previous.steps.length === turn.steps.length &&
         previous.steps.every((message, index) => message === turn.steps[index])
         ? previous
@@ -107,6 +110,9 @@ export const ConversationMessages = memo(function ConversationMessages({
     previousTurns.current = next;
     return next;
   }, [messages]);
+  const interruptedTurn = interruption && (
+    turns.find((turn) => turn.id === interruption.startMessageId) ?? turns.at(-1)
+  );
   if (!turns.length && live)
     return (
       <ConversationDisclosureContext.Provider value={disclosure}>
@@ -177,6 +183,10 @@ export const ConversationMessages = memo(function ConversationMessages({
               onQuote={onQuote}
               definitions={definitions}
               runMetrics={index === turns.length - 1 ? runMetrics : undefined}
+              interruption={
+                (turn === interruptedTurn ? interruption?.status : undefined) ??
+                turn.interruption
+              }
               stopped={index === turns.length - 1 && stoppedByHost}
               failed={index === turns.length - 1 && failedByHost}
               steps={turn.steps}
@@ -338,6 +348,7 @@ const ProcessTurn = memo(function ProcessTurn({
   liveResults,
   compaction,
   definitions,
+  interruption,
   stopped: stoppedByHost = false,
   failed: failedByHost = false,
   runMetrics,
@@ -354,6 +365,7 @@ const ProcessTurn = memo(function ProcessTurn({
         mode?: "quote" | "restore" | "branch" | "edit" | "regenerate",
       ) => unknown | Promise<unknown>)
     | undefined;
+  interruption?: import("@yomni/contracts").RunInterruption["status"] | undefined;
   stopped?: boolean;
   failed?: boolean;
   runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
@@ -432,7 +444,7 @@ const ProcessTurn = memo(function ProcessTurn({
       item.message.thinking,
   );
   const stopped = !running && (
-    stoppedByHost || last?.outcome === "cancelled" ||
+    interruption !== undefined || stoppedByHost || last?.outcome === "cancelled" ||
     // Older native runs only saved the cancelled tool result.
     (!final && last?.sourceRunId !== undefined && steps.some(
       (step) => step.role === "tool" && step.outcome === "cancelled" &&
@@ -447,8 +459,8 @@ const ProcessTurn = memo(function ProcessTurn({
     running,
     zh,
   });
-  const failed = !running && (failedByHost || last?.outcome === "failed");
-  const activityLabel = i18n.t(failed ? "tools.activity.failed" : stopped ? "tools.activity.stopped" : "tools.activity.title", { ns: "core" });
+  const failed = !running && !stopped && (failedByHost || last?.outcome === "failed");
+  const activityLabel = i18n.t(failed ? "tools.activity.failed" : "tools.activity.title", { ns: "core" });
   const activityItems = (segment: readonly ProcessItem[]) =>
     segment.map((item, index) => {
       const matchingMessage =
@@ -550,7 +562,6 @@ const ProcessTurn = memo(function ProcessTurn({
         )}
       {(items.length > 0 ||
         running ||
-        stopped ||
         failed ||
         steps.some((message) => message.delegationReport)) && (
         <ToolExecutionFilePaths paths={filePaths}>
@@ -595,9 +606,6 @@ const ProcessTurn = memo(function ProcessTurn({
                 </small>
               </div>
             )}
-            {stopped && !final?.content && (
-              <p className="process-stopped" role="status">{activityLabel}</p>
-            )}
           </ProcessActivity>
         </ToolExecutionFilePaths>
       )}
@@ -609,6 +617,7 @@ const ProcessTurn = memo(function ProcessTurn({
           bookmarks={bookmarks}
           deletion={deletion}
           after={turnAttachments}
+          showOutcome={!stopped}
         />
       )}
       {live?.content && liveFinalAnswer && liveFinalView && (
@@ -621,6 +630,14 @@ const ProcessTurn = memo(function ProcessTurn({
       {!final?.content &&
         !(live?.content && liveFinalAnswer) &&
         turnAttachments}
+      {stopped && (
+        <p className="process-interruption" role="status">
+          {i18n.t(
+            interruption === "interrupted" ? "conversation.recoveryTitle" : "tools.activity.stopped",
+            { ns: "core" },
+          )}
+        </p>
+      )}
     </div>
   );
 });
