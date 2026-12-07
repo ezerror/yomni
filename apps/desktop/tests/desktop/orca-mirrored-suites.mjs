@@ -21,7 +21,7 @@ const sourceSuites = [
     source: "src/shared/file-access/cross-platform-path.test.ts",
     imports: {
       "./cross-platform-path":
-        "apps/desktop/tests/desktop/orca-source-suites/worktree-path-adapter.ts",
+        "plugins/worktrees/tests/orca-worktree-path-adapter.ts",
     },
   },
   {

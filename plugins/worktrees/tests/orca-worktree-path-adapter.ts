@@ -1,7 +1,7 @@
 import {
   relativeWorktreePath,
   sameWorktreePath,
-} from "../../../../../plugins/worktrees/src/git-paths";
+} from "../src/git-paths";
 
 const wslUnc = /^[\\/]{2}(?:wsl\.localhost|wsl\$)[\\/]/i;
 const sharedMount = /^\/mnt\/[a-z](?:\/|$)/i;
