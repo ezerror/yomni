@@ -20,6 +20,7 @@ export function mainWorkers(): Plugin {
       const preview = await build({
         entryPoints: [previewWorker],
         bundle: true,
+        external: ["esbuild"],
         write: false,
         platform: "node",
         format: "cjs",
