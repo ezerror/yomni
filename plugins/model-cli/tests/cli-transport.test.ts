@@ -2,7 +2,13 @@ import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it, vi } from "vitest";
+import type {
+  AgentConnection,
+  AgentEvent,
+  ModelRequest,
+} from "@yomni/contracts";
 import { CodexRpc } from "../src/adapters/codex-rpc";
+import { AcpAdapter } from "../src/adapters/acp-adapter";
 import { StdioRpc } from "../src/transport/stdio-rpc";
 import { workspaceUri } from "@yomni/plugin-sdk/workspace-path";
 import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
@@ -10,6 +16,116 @@ import { EventEmitter } from "node:events";
 import type { ChildProcess } from "node:child_process";
 import { spawnCli, resolveLaunch } from "../src/transport/launch";
 import { discoverClis, withCliVersion } from "../src/discovery";
+
+it("inspects and runs a real ACP subprocess with interleaved replies and client requests", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-acp-peer-"));
+  const entry = join(root, "peer.cjs");
+  try {
+    await writeFile(
+      entry,
+      `
+      const send = frame => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...frame }) + '\\n');
+      const session = { sessionId: 'fixture', models: { availableModels: [{ modelId: 'fixture-model', name: 'Fixture model' }] } };
+      let sessionRequest, promptRequest, clientActions;
+      require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+        const { id, method, params, result, error } = JSON.parse(line);
+        if (method === 'initialize') {
+          clientActions = params.clientCapabilities.terminal;
+          process.stdout.write('Preparing local test agent\\n');
+          send({ id: String(id), result: { protocolVersion: 99 } });
+          send({ id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: true } } } });
+        } else if (method === 'session/new') {
+          sessionRequest = id;
+          if (clientActions) send({ id, result: session });
+          else send({ id: null, method: 'session/request_permission', params: {} });
+        } else if (id === null && error?.code === -32601) {
+          send({ id: sessionRequest, result: session });
+        } else if (method === 'session/set_model') {
+          send({ id, result: {} });
+        } else if (method === 'session/prompt') {
+          if (params.prompt[0].text !== 'user: Check ACP') {
+            send({ id, error: { code: -32602, message: 'Unexpected conversation text' } });
+            return;
+          }
+          promptRequest = id;
+          send({ id: 'permission', method: 'session/request_permission', params: { sessionId: 'fixture', toolCall: { title: 'Update fixture' }, options: [{ optionId: 'reject', kind: 'reject_once' }] } });
+        } else if (id === 'permission' && result?.outcome?.optionId === 'reject') {
+          send({ method: 'session/update', params: { sessionId: 'fixture', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Fixture unchanged.' } } } });
+          send({ id: promptRequest, result: { stopReason: 'end_turn' } });
+        }
+      });
+    `,
+    );
+    const adapter = new AcpAdapter(
+      {
+        id: "custom-acp",
+        name: "Fixture ACP",
+        executable: process.execPath,
+        args: [],
+        providerId: "fixture",
+      },
+      root,
+    );
+    const connection: AgentConnection = {
+      id: "fixture",
+      adapterId: "custom-acp",
+      name: "Fixture ACP",
+      executable: process.execPath,
+      launchArgs: [entry],
+      authentication: "cli",
+      enabled: true,
+      models: ["fixture-model"],
+      updatedAt: "2026-01-01T00:00:00Z",
+    };
+    await expect(adapter.inspect(connection)).resolves.toMatchObject({
+      connected: true,
+      models: [{ id: "fixture-model", images: true }],
+    });
+    const sessionId = "acp-fixture-chat" as ModelRequest["sessionId"];
+    const signal = AbortSignal.timeout(3500);
+    const approve = vi.fn(async () => false);
+    const save = vi.fn(async () => {});
+    const runtime = adapter.runtime(
+      connection,
+      {
+        projectId: "fixture-project",
+        sessionId,
+        content: "Check ACP",
+        selection: {
+          profileId: "fixture",
+          model: "fixture-model",
+          reasoningEffort: "none",
+        },
+      },
+      { approve, save, load: async () => undefined },
+    );
+    const events: AgentEvent[] = [];
+    for await (const event of runtime.run({
+      sessionId,
+      runId: "acp-fixture-run" as ModelRequest["runId"],
+      workspacePath: root,
+      signal,
+      tools: [],
+      messages: [
+        {
+          id: "fixture-user",
+          role: "user",
+          content: "Check ACP",
+          createdAt: "",
+        },
+      ],
+    }))
+      events.push(event);
+    expect(approve).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(events).toEqual([
+      { type: "text-delta", text: "Fixture unchanged." },
+      { type: "completed" },
+    ]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 it("performs stdio RPC against a real child and rejects disconnected requests", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-rpc-"));

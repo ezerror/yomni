@@ -1,0 +1,105 @@
+import { spawnCli } from "./launch";
+import { terminateTree } from "./terminate-tree";
+import type { AgentRpc, RpcId, RpcMessage } from "./stdio-rpc";
+import { AcpRpcError } from "./acp/acp-errors";
+import { AcpJsonRpcPeer } from "./acp/acp-json-rpc-peer";
+
+/** Connect the ACP stream to the model CLI's event and approval interface. */
+export class AcpStdioRpc implements AgentRpc {
+  private readonly peer: AcpJsonRpcPeer;
+  private readonly replies = new Map<
+    RpcId,
+    { resolve(result: unknown): void; reject(error: Error): void }
+  >();
+  private readonly listeners = new Set<(message: RpcMessage) => void>();
+  private disconnected?: RpcMessage;
+
+  constructor(executable: string, args: readonly string[], cwd?: string) {
+    const child = spawnCli(executable, args, cwd === undefined ? {} : { cwd });
+    this.peer = new AcpJsonRpcPeer(child.stdout, child.stdin, {
+      onRequest: (method, params, { id }) => {
+        if (!this.listeners.size)
+          throw new AcpRpcError(-32601, "ACP client action is unavailable");
+        return new Promise((resolve, reject) => {
+          this.replies.set(id, { resolve, reject });
+          try {
+            this.publish({ id, method }, params);
+          } catch (error) {
+            this.replies.delete(id);
+            reject(error);
+          }
+        });
+      },
+      onNotification: (method, params) => this.publish({ method }, params),
+      onClose: (error) => {
+        for (const pending of this.replies.values()) pending.reject(error);
+        this.replies.clear();
+        this.disconnected = {
+          method: "connection/closed",
+          params: { message: error.message },
+        };
+        try {
+          this.publish(this.disconnected);
+        } finally {
+          this.listeners.clear();
+          terminateTree(child);
+        }
+      },
+    });
+    child.once("error", (error) =>
+      this.peer.close(new Error(`Cannot start CLI: ${error.message}`)),
+    );
+    child.once("close", () => this.peer.close());
+  }
+
+  request<T>(
+    method: string,
+    params: unknown = {},
+    timeoutMs = 30_000,
+  ): Promise<T> {
+    return this.peer.request<T>(method, params, {
+      timeoutMs,
+      settle: (response) => {
+        if ("error" in response) throw response.error;
+        return response.value as T;
+      },
+    });
+  }
+
+  notify(method: string, params: unknown = {}) {
+    void this.peer.notify(method, params).catch(() => {});
+  }
+
+  reply(id: RpcId, result: unknown) {
+    const request = this.replies.get(id);
+    this.replies.delete(id);
+    request?.resolve(result);
+  }
+
+  reject(id: RpcId, message: string) {
+    const request = this.replies.get(id);
+    this.replies.delete(id);
+    request?.reject(new AcpRpcError(-32601, message));
+  }
+
+  subscribe(listener: (message: RpcMessage) => void) {
+    if (this.disconnected) {
+      listener(this.disconnected);
+      return () => {};
+    }
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  close() {
+    this.peer.close();
+  }
+
+  private publish(message: RpcMessage, params?: unknown) {
+    const event =
+      params === undefined
+        ? message
+        : { ...message, params: params as NonNullable<RpcMessage["params"]> };
+    for (const listener of this.listeners) listener(event);
+  }
+}

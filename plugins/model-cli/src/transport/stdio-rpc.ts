@@ -3,8 +3,9 @@ import { spawnCli } from "./launch";
 import { terminateTree } from "./terminate-tree";
 import { createInterface } from "node:readline";
 
+export type RpcId = number | string | null;
 export interface RpcMessage {
-  id?: number | string;
+  id?: RpcId;
   method?: string;
   params?: Record<string, any>;
   result?: any;
@@ -17,8 +18,8 @@ export interface AgentRpc {
     timeoutMs?: number,
   ): Promise<T>;
   notify(method: string, params?: unknown): void;
-  reply(id: number | string, result: unknown): void;
-  reject(id: number | string, message: string): void;
+  reply(id: RpcId, result: unknown): void;
+  reject(id: RpcId, message: string): void;
   subscribe(listener: (message: RpcMessage) => void): () => void;
   close(): void;
   waitForExit?(): Promise<void>;
@@ -99,10 +100,10 @@ export class StdioRpc implements AgentRpc {
   notify(method: string, params: unknown = {}) {
     this.send({ method, params });
   }
-  reply(id: number | string, result: unknown) {
+  reply(id: RpcId, result: unknown) {
     this.send({ id, result });
   }
-  reject(id: number | string, message: string) {
+  reject(id: RpcId, message: string) {
     this.send({ id, error: { code: -32601, message } });
   }
   subscribe(listener: (message: RpcMessage) => void) {

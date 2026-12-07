@@ -24,6 +24,29 @@ const sourceSuites = [
         "apps/desktop/tests/desktop/orca-source-suites/worktree-path-adapter.ts",
     },
   },
+  {
+    key: "acp-json-rpc-peer",
+    source: "src/main/acp/transport/acp-json-rpc-peer.test.ts",
+    imports: {
+      "./acp-json-rpc-peer":
+        "plugins/model-cli/src/transport/acp/acp-json-rpc-peer.ts",
+      "./acp-peer-limits":
+        "plugins/model-cli/src/transport/acp/acp-peer-limits.ts",
+      "./acp-errors": "plugins/model-cli/src/transport/acp/acp-errors.ts",
+      "../process/testing/acp-scripted-agent.test-support":
+        "apps/desktop/tests/desktop/orca-source-suites/acp-scripted-agent.test-support.ts",
+      "../../native-chat/agent-session-wire/__fixtures__/startup-protocol-rejections.json":
+        "apps/desktop/tests/desktop/orca-source-suites/acp-startup-protocol-rejection.json",
+    },
+  },
+  {
+    key: "ndjson",
+    source: "src/main/daemon/transport/framing/testing/ndjson.test.ts",
+    imports: {
+      "../../../../../shared/json-stream/main-process-ndjson-framer":
+        "plugins/model-cli/src/transport/acp/main-process-ndjson-framer.ts",
+    },
+  },
 ];
 
 export async function readOrcaInventory(path) {

@@ -7,7 +7,8 @@
   "files": [
     "yomni-manifest.json",
     "dist",
-    "assets"
+    "assets",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "exports": "./dist/index.cjs",
   "scripts": {

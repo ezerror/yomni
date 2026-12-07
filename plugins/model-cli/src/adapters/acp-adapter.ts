@@ -8,7 +8,8 @@ import type {
   StartRunInput,
 } from "@yomni/contracts";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";
-import { StdioRpc, type AgentRpc } from "../transport/stdio-rpc";
+import type { AgentRpc } from "../transport/stdio-rpc";
+import { AcpStdioRpc } from "../transport/acp-stdio-rpc";
 import {
   initializeAcp,
   acpModels,
@@ -33,7 +34,7 @@ export class AcpAdapter implements ConnectionAdapter {
     private readonly transport = (
       executable: string,
       args: readonly string[],
-    ): AgentRpc => new StdioRpc(executable, args),
+    ): AgentRpc => new AcpStdioRpc(executable, args),
   ) {
     this.descriptor = {
       ...definition,
@@ -49,13 +50,12 @@ export class AcpAdapter implements ConnectionAdapter {
   }
   private connect(connection: AgentConnection, cwd?: string) {
     if (isRemotePath(cwd))
-      return new StdioRpc(
+      return new AcpStdioRpc(
         connection.executable,
         this.definition.id === "custom-acp"
           ? (connection.launchArgs ?? [])
           : this.definition.args,
-        true,
-        { cwd },
+        cwd,
       );
     return this.transport(
       connection.executable,

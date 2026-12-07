@@ -1,0 +1,38 @@
+{
+  "acp": {
+    "sourceFile": "acp-rpc.jsonl",
+    "sourceSha256": "c026e934ce19ac919b42f75f6b9f350022a00dbd5a70e8b34d1e3a490df52b24",
+    "command": [
+      "/opt/homebrew/bin/opencode",
+      "acp"
+    ],
+    "version": "opencode v2.0.21",
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "method": "session/load",
+      "params": {
+        "sessionId": "qa-missing-33045",
+        "cwd": "<capture-workspace>",
+        "mcpServers": []
+      }
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "error": {
+        "code": -32603,
+        "message": "Internal error: Internal service failure",
+        "data": {
+          "errorName": "InvalidRequestError"
+        }
+      }
+    },
+    "exit": {
+      "code": 0,
+      "signal": null,
+      "elapsedMs": 236,
+      "receivedFinal": true
+    }
+  }
+}

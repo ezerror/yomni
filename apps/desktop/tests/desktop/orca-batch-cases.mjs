@@ -271,6 +271,7 @@ export const firstBatch = {
     "src/shared/terminal/",
   ],
   codexChat: ["src/main/codex/", "src/renderer/src/components/native-chat/"],
+  cliTransport: ["src/main/acp/transport/", "src/main/daemon/transport/framing/"],
 };
 
 const partialEscapeSource =
