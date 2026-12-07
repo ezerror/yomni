@@ -1,3 +1,5 @@
+import { imeCases } from "./orca-terminal-ime.mjs";
+
 export const sourceCommit = "095b7fda52205d11ed7fe34f56f5fb04b26b0511";
 
 const golden = "tests/e2e/golden-journeys";
@@ -105,6 +107,13 @@ desktopCases.push([
   "src/renderer/src/components/terminal-pane/input/paste/terminal-bracketed-paste.test.ts:23",
   [{ id: "agent-clipboard-multiline", platform: "win32", migrated: true }],
 ]);
+
+desktopCases.push(
+  ...imeCases.map(({ line, id }) => [
+    `src/renderer/src/components/terminal-pane/input/ime/terminal-ime-xterm-composition-deduplication.test.ts:${line}`,
+    [{ id, migrated: true }],
+  ]),
+);
 
 export const desktopCasesBySource = new Map(desktopCases);
 

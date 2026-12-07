@@ -1,4 +1,5 @@
 import { usableTerminalLayout } from "./terminal-layout";
+import { bindTerminalComposition } from "./terminal-composition";
 import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -77,6 +78,7 @@ export default function TerminalPanel({
     const fit = new FitAddon();
     terminal.loadAddon(fit);
     terminal.open(host);
+    const unbindComposition = terminal.textarea && bindTerminalComposition(host, terminal.textarea);
     const paste = createTerminalPaste(terminal, shiftEnter, windowsInputRecords);
     if (values.gpuRendering !== false) {
       try {
@@ -108,6 +110,7 @@ export default function TerminalPanel({
           event.ctrlKey ||
           event.metaKey ||
           event.isComposing ||
+          event.keyCode === 229 ||
           event.type === "keyup"
         ) {
           return true;
@@ -294,6 +297,7 @@ export default function TerminalPanel({
       stopped = true;
       stopOutput();
       stopExit();
+      unbindComposition?.();
       host.removeEventListener("paste", clipboardPaste, true);
       // Surface disposal closes the PTY; navigation and renderer cleanup do not.
       observer.disconnect();

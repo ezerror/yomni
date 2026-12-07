@@ -20,6 +20,11 @@ import {
   checkWorktreeSwitch,
 } from "./orca-project-parity.mjs";
 import { shellMatrixLaunch } from "./orca-shell-matrix.mjs";
+import {
+  commitChromiumImeCandidate,
+  imeCases,
+  replayIme,
+} from "./orca-terminal-ime.mjs";
 
 const requested = new Set(process.argv.slice(2));
 const migratedCases = new Set(
@@ -46,6 +51,7 @@ const fixture = fileURLToPath(
 );
 const wireLog = join(output, "agent-input.log");
 const pasteWireLog = join(output, "agent-paste-input.log");
+const imeWireLog = join(output, "agent-ime-input.log");
 const configPath = join(output, "config.yml");
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
 config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
@@ -528,6 +534,48 @@ try {
       ],
     };
   });
+
+  const imeName = "IME parity fixture";
+  if (imeCases.some(({ id, missing }) => !missing && selected(id))) {
+    await configureAgent({
+      name: imeName,
+      args: [imeWireLog, "--trace-input"],
+    });
+  }
+  for (const scenario of imeCases) {
+    await run(scenario.id, async () => {
+      if (scenario.missing)
+        return { status: "blocked", missing: scenario.missing };
+      const rawLog = `${imeWireLog}.raw`;
+      await writeFile(rawLog, "");
+      await openAgent(imeName);
+      const terminalTab = strip().getByRole("tab", {
+        name: imeName,
+        exact: true,
+      });
+      const received = () => readFile(rawLog, "utf8");
+      try {
+        const textarea = terminal().locator(".xterm-helper-textarea");
+        await replayIme(textarea, scenario);
+        if (scenario.dispose) await expect(terminalTab).toHaveCount(0);
+        await expect.poll(received, { timeout: 3_000 }).toBe(scenario.expected);
+        await delay(120);
+        assert.equal(await received(), scenario.expected);
+        if (scenario.id === "terminal-ime-chinese-candidate") {
+          await commitChromiumImeCandidate(page, textarea);
+          await expect.poll(received).toBe(scenario.expected + "你好");
+          await delay(120);
+          assert.equal(await received(), scenario.expected + "你好");
+          await page.screenshot({
+            path: join(output, "terminal-ime-chinese-draft.png"),
+          });
+        }
+      } finally {
+        await writeFile(join(output, `${scenario.id}.raw`), await received());
+        if (await terminalTab.count()) await closePanel();
+      }
+    });
+  }
 
   await run("file-open-edit-save", async () => {
     const openFileManager = async () => {

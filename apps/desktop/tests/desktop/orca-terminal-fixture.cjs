@@ -6,7 +6,8 @@ if (process.argv.includes("--version")) {
   console.log("terminal parity fixture");
   process.exit(0);
 }
-if (process.argv[3])
+const traceInput = process.argv[3] === "--trace-input";
+if (process.argv[3] && !traceInput)
   appendFileSync(
     log,
     JSON.stringify({ shell: process.argv[3], cwd: process.cwd() }) + "\n",
@@ -34,6 +35,7 @@ function finish() {
 process.stdin.setRawMode(true);
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk) => {
+  if (traceInput) appendFileSync(`${log}.raw`, chunk);
   pending += chunk;
   while (pending) {
     const newline = shiftedEnter.find((sequence) =>
