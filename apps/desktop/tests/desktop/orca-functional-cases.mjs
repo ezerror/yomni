@@ -48,6 +48,8 @@ const desktopCases = [
     ["powershell", "cmd", "git-bash"].map((shell) => ({
       id: `tab-bar-agent-launch-${shell}`,
       platform: "win32",
+      migrated: true,
+      decision: "default-shell-and-agent-launch",
     })),
   ],
   [

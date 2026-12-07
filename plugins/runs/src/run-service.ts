@@ -985,23 +985,20 @@ export class RunService {
     if (!token)
       throw new HostError("CONFLICT", "run", "当前对话已有任务正在启动", true);
     try {
-      // Capture the requested root before configuration/storage awaits can change it.
-      let workspacePath =
-        input.workspacePath ??
-        (await this.workspacePath(
-          input.projectId,
-          input.sessionId,
-          input.workspaceResource,
-        ));
+      // Resolving the default workspace can persist a binding for an unbound draft.
+      // Read the conversation first so that binding does not skip preparation.
       const current =
         this.workspacePreparation || input.workspacePath
           ? await this.conversations.get(input.sessionId)
           : null;
-      if (current?.workspaceBinding)
-        workspacePath = await this.workspacePath(
-          input.projectId,
-          input.sessionId,
-        );
+      const workspacePath =
+        input.workspacePath && !current?.workspaceBinding
+          ? input.workspacePath
+          : await this.workspacePath(
+              input.projectId,
+              input.sessionId,
+              current?.workspaceBinding ? undefined : input.workspaceResource,
+            );
       if (
         this.workspacePreparation &&
         current &&
@@ -1012,13 +1009,14 @@ export class RunService {
         !current.workspaceBinding &&
         input.executionMode === "default" &&
         !input.workspacePath &&
+        !input.workspaceResource &&
         !input.contextMode &&
         !input.workspaceGuard
       ) {
         const context: import("./domain").ToolContext = {
           ...(input.projectId ? { projectId: input.projectId } : {}),
           sessionId: input.sessionId,
-          runId: "workspace-setup",
+          runId: randomUUID(),
           signal: new AbortController().signal,
           ...(workspacePath ? { workspacePath } : {}),
         };
@@ -1055,7 +1053,8 @@ export class RunService {
     context: import("./domain").ToolContext,
   ): Promise<StartedRun> {
     const { attachments } = await this.runInputs.prepare(input);
-    const runId = randomUUID() as RunId;
+    // The workspace provider grants preparation for the same run that planned it.
+    const runId = context.runId as RunId;
     const message: ChatMessage = {
       id: randomUUID(),
       role: "user",

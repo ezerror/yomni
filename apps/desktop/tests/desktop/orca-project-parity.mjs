@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { basename, isAbsolute, join, relative } from "node:path";
 
 export async function checkProjectCommit({
   page,
@@ -78,14 +78,21 @@ export async function checkWorktreeSwitch({
   marker,
   focusTerminal,
   samePath,
-  parentSession,
+  selectParent,
 }) {
+  const worktrees = () =>
+    git("worktree", "list", "--porcelain")
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("worktree "))
+      .map((line) => line.slice(9));
+  let worktreeCountAtRequest;
   const server = createServer((request, response) => {
     if (request.method !== "POST" || request.url !== "/v1/chat/completions") {
       response.writeHead(404).end();
       return;
     }
     request.on("end", () => {
+      worktreeCountAtRequest = worktrees().length;
       const delta = {
         choices: [
           {
@@ -129,11 +136,6 @@ export async function checkWorktreeSwitch({
         posix: "pwd",
       }),
     );
-  const worktrees = () =>
-    git("worktree", "list", "--porcelain")
-      .split(/\r?\n/)
-      .filter((line) => line.startsWith("worktree "))
-      .map((line) => line.slice(9));
   const pathsBefore = worktrees();
   assert.equal(
     pathsBefore.length,
@@ -150,7 +152,7 @@ export async function checkWorktreeSwitch({
       defaultModel: "fixture",
       enabled: true,
     });
-    await parentSession.click();
+    await selectParent();
     await openShell();
     const parentShell = await readyShell();
     samePath(await directory(parentShell), workspace);
@@ -174,43 +176,19 @@ export async function checkWorktreeSwitch({
       .getByText(/^(New worktree|新建工作树)$/)
       .filter({ visible: true });
     await newWorktree.first().click();
+    const prompt = "Create and switch worktree fixture";
     const composer = page.locator(".composer textarea:visible");
-    await composer.fill("Create and switch worktree fixture");
+    await composer.fill(prompt);
     await composer.press("Enter");
     await expect(
       page.getByText("Fixture worktree ready.", { exact: true }),
     ).toBeVisible({ timeout: 35_000 });
-    const createdFromComposer = await expect
-      .poll(worktrees, { timeout: 5000 })
-      .toHaveLength(2)
-      .then(
-        () => true,
-        () => false,
-      );
-    if (!createdFromComposer) {
-      // Exercise the independent switch assertions with a known registered Git fixture.
-      const childPath = join(profile, "workspaces", "parity-child");
-      await mkdir(dirname(childPath), { recursive: true });
-      git("worktree", "add", "--detach", childPath, "HEAD");
-      const projectActions = page
-        .locator(".plugin-header-slot")
-        .getByRole("button", { name: "Project actions", exact: true });
-      await projectActions.click();
-      await page
-        .getByRole("button", { name: "Select workspace", exact: true })
-        .click();
-      const existing = page
-        .getByText(/^parity-child(?: · .*)?$/)
-        .filter({ visible: true });
-      await existing.first().click();
-      // Rebinding the conversation can remount its header, closing the menu.
-      const workspaceChooser = page.getByRole("button", {
-        name: "Select workspace",
-        exact: true,
-      });
-      if (await workspaceChooser.isVisible())
-        await page.keyboard.press("Escape");
-    }
+    await expect.poll(worktrees).toHaveLength(2);
+    assert.equal(
+      worktreeCountAtRequest,
+      2,
+      "Git worktree must exist before the model request",
+    );
     const child = worktrees().find((path) => !pathsBefore.includes(path));
     assert.ok(child);
     const profileRelative = relative(profile, child);
@@ -227,31 +205,47 @@ export async function checkWorktreeSwitch({
     assert.notEqual(childPid, parentPid);
     samePath(await directory(childShell), child);
     await marker("PARITY_CHILD", childShell);
-    await parentSession.click();
-    const parentTab = strip()
-      .getByRole("tab", { name: "Terminal", exact: true })
-      .and(strip().locator(`[id=${JSON.stringify(parentTabId)}]`));
-    await parentTab.click();
-    await focusTerminal();
-    assert.equal(await processId(parentShell), parentPid);
-    samePath(await directory(parentShell), workspace);
-    await marker("PARITY_PARENT_RESTORED", parentShell);
+    const childConversation = strip().getByRole("tab", {
+      name: /^Create and switch worktree/,
+    });
+    await childConversation.click();
+    await expect(
+      page.getByText("Fixture worktree ready.", { exact: true }),
+    ).toBeVisible();
+    const checks = [
+      "created a registered Git worktree before the first model request",
+      "child terminal used the worktree path and a distinct shell PID",
+    ];
+    const environment = { parentPid, childPid };
+    try {
+      await selectParent();
+      const parentTab = strip()
+        .getByRole("tab", { name: "Terminal", exact: true })
+        .and(strip().locator(`[id=${JSON.stringify(parentTabId)}]`));
+      await parentTab.click();
+      await focusTerminal();
+      assert.equal(await processId(parentShell), parentPid);
+      samePath(await directory(parentShell), workspace);
+      await marker("PARITY_PARENT_RESTORED", parentShell);
+    } catch (error) {
+      return {
+        status: "failed",
+        missing:
+          "Return to the original conversation and restore its terminal.",
+        error: String(error),
+        checks,
+        environment,
+      };
+    }
     return {
-      ...(!createdFromComposer
-        ? {
-            status: "partial",
-            missing:
-              "Starting a new conversation after turning on New worktree did not create a Git worktree. A registered Git fixture exercised the remaining terminal assertions.",
-          }
-        : {}),
+      status: "partial",
+      missing:
+        "ORCA creates a named workspace and switches directly from its terminal in the sidebar. This path returns to the child conversation before selecting the original conversation.",
       checks: [
-        createdFromComposer
-          ? "created a registered Git worktree from the new conversation"
-          : "bound a registered Git worktree through Project actions",
-        "child terminal used the worktree path and a distinct shell PID",
+        ...checks,
         "returning to the original conversation retained the original shell PID",
       ],
-      environment: { parentPid, childPid },
+      environment,
     };
   } finally {
     server.closeAllConnections();

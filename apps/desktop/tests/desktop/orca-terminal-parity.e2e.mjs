@@ -19,6 +19,7 @@ import {
   checkProjectCommit,
   checkWorktreeSwitch,
 } from "./orca-project-parity.mjs";
+import { shellMatrixLaunch } from "./orca-shell-matrix.mjs";
 
 const requested = new Set(process.argv.slice(2));
 const migratedCases = new Set(
@@ -199,9 +200,13 @@ async function readyShell() {
   await expect
     .poll(async () => {
       const rows = await visibleRows();
-      if (rows.some((row) => /^PS .+>$/i.test(row))) shell = "powershell";
-      else if (rows.some((row) => /^[a-z]:.*>$/i.test(row))) shell = "cmd";
-      else if (rows.some((row) => /[$#%]$/.test(row))) shell = "posix";
+      const last = rows.findLast(Boolean);
+      // A worktree path can wrap onto another row before the prompt ends.
+      if (last?.endsWith(">") && rows.some((row) => /^PS /i.test(row)))
+        shell = "powershell";
+      else if (last?.endsWith(">") && rows.some((row) => /^[a-z]:/i.test(row)))
+        shell = "cmd";
+      else if (last && /[$#%]$/.test(last)) shell = "posix";
       return shell;
     })
     .toBeTruthy();
@@ -237,7 +242,11 @@ function samePath(actual, expected) {
   assert.equal(path(actual), path(expected));
 }
 
-async function configureAgent() {
+async function configureAgent({
+  name = "Parity fixture",
+  executable = fixture,
+  args = [wireLog],
+} = {}) {
   await openLauncher();
   await launcher()
     .getByRole("button", { name: "CLI launch settings", exact: true })
@@ -249,23 +258,21 @@ async function configureAgent() {
   const editor = page.getByRole("dialog").filter({
     has: page.getByRole("textbox", { name: "Executable", exact: true }),
   });
-  await editor
-    .getByRole("textbox", { name: "Name", exact: true })
-    .fill("Parity fixture");
+  await editor.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await editor
     .getByRole("textbox", { name: "Executable", exact: true })
-    .fill(fixture);
+    .fill(executable);
   await editor
     .getByRole("textbox", { name: "Terminal arguments", exact: true })
-    .fill(wireLog);
+    .fill(args.join("\n"));
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Back", exact: true }).click();
 }
 
-async function openAgent() {
+async function openAgent(name = "Parity fixture") {
   await openLauncher();
   await launcher()
-    .getByRole("option", { name: /^Parity fixture\s+Terminal$/ })
+    .getByRole("option", { name: `${name} Terminal`, exact: true })
     .click();
   await expect.poll(visibleRows).toContain("PARITY_AGENT_READY");
   await focusTerminal();
@@ -316,6 +323,10 @@ try {
       { timeout: 45_000 },
     )
     .toBe(true);
+  page.on("console", (message) => {
+    if (message.type() === "warning" || message.type() === "error")
+      log += `\nRenderer [${message.type()}] ${message.text()}\n`;
+  });
   await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
   await page.reload();
   page.setDefaultTimeout(12_000);
@@ -372,7 +383,20 @@ try {
     if ((await projectRow.getAttribute("aria-expanded")) === "false")
       await projectRow.click();
   }
-  await session.last().click();
+  const selectParent = async () => {
+    await session.last().click();
+    await expect(
+      strip().getByRole("tab", {
+        name: "Parity project session",
+        exact: true,
+        selected: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Fixture session", { exact: true }),
+    ).toBeVisible();
+  };
+  await selectParent();
 
   await run("seeded-shell-command", async () => {
     await openShell();
@@ -559,6 +583,41 @@ try {
   await run("source-control-commit", () =>
     checkProjectCommit({ page, expect, git, output, trackedFile }),
   );
+  for (const shell of ["powershell", "cmd", "git-bash"]) {
+    await run(`tab-bar-agent-launch-${shell}`, async () => {
+      if (process.platform !== "win32") {
+        return { status: "blocked", missing: "Windows host required." };
+      }
+      await selectParent();
+      const launch = await shellMatrixLaunch(shell, output, fixture);
+      if (launch.blocked) return { status: "blocked", missing: launch.blocked };
+      const name = `Parity ${shell}`;
+      await configureAgent({ name, ...launch });
+      await openAgent(name);
+      const input = () =>
+        readFile(launch.log, "utf8").catch((error) => {
+          if (error.code === "ENOENT") return "";
+          throw error;
+        });
+      await expect.poll(input).toContain(`"shell":"${shell}"`);
+      const started = JSON.parse((await input()).split("\n")[0]);
+      samePath(started.cwd, workspace);
+      await typeCommand("exit");
+      await expect.poll(input).toMatch(/(?:^|\n)exit\n$/);
+      await expect.poll(visibleRows).toContain("PARITY_AGENT_EXITED");
+      await closePanel();
+      return {
+        status: "partial",
+        checks: [
+          `launched the agent through ${shell} from the tab bar`,
+          "kept the project directory and paths containing spaces",
+          "agent accepted keyboard input and exited",
+        ],
+        missing:
+          "The preferred integrated shell does not select the agent runtime. The shell in this test was set explicitly as the CLI executable.",
+      };
+    });
+  }
   await run("worktree-create-switch", () =>
     checkWorktreeSwitch({
       page,
@@ -576,7 +635,7 @@ try {
       marker,
       focusTerminal,
       samePath,
-      parentSession: session.last(),
+      selectParent,
     }),
   );
 } catch (error) {

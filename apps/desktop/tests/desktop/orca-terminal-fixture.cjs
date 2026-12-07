@@ -6,6 +6,11 @@ if (process.argv.includes("--version")) {
   console.log("terminal parity fixture");
   process.exit(0);
 }
+if (process.argv[3])
+  appendFileSync(
+    log,
+    JSON.stringify({ shell: process.argv[3], cwd: process.cwd() }) + "\n",
+  );
 
 const shiftedEnter = ["\x1b[13;2u", "\x1b[13;2~", "\x1b\r"];
 let draft = "";
