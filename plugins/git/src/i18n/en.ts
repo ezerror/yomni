@@ -79,6 +79,8 @@ export const en = {
   "review.state.empty": "No changes",
   "review.state.showTestFiles": "Show test files",
   "review.file.open": "Open file",
+  "review.file.renamedFrom": "Renamed from",
+  "review.file.copiedFrom": "Copied from",
   "review.error.open": "Couldn’t open file. Check your file viewer.",
   "review.file.before": "Before",
   "review.file.after": "After",

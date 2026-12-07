@@ -2,6 +2,7 @@ import { parseDiffFromFile } from "@pierre/diffs";
 
 export interface ReviewDiffFile {
   path: string;
+  oldPath?: string;
   status: string;
   before?: string;
   after?: string;
@@ -30,7 +31,7 @@ export function createReviewDiff(
   const metadata = parseDiffFromFile(
     file.status === "added"
       ? null
-      : { name: file.path, contents: compare(before) },
+      : { name: file.oldPath ?? file.path, contents: compare(before) },
     file.status === "deleted"
       ? null
       : { name: file.path, contents: compare(after) },

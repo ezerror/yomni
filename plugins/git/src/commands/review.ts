@@ -6,7 +6,7 @@ import {
   type ChangeReview,
   type ChangedFile,
 } from "../run-changes";
-import { repository } from "../git-backend";
+import { git, repository } from "../git-backend";
 import { reviewOptions, type ReviewScope } from "../review-scopes";
 export interface ReviewInput {
   scope?: ReviewScope;
@@ -66,7 +66,10 @@ export class ReviewCommands {
     }
     return { preview: true, selected };
   }
-  load(input: ReviewInput, execution: PluginCommandExecution) {
+  async load(input: ReviewInput, execution: PluginCommandExecution) {
+    return (await this.loadWithReview(input, execution)).data;
+  }
+  private loadWithReview(input: ReviewInput, execution: PluginCommandExecution) {
     return withCommands(execution.command, async () => {
       const context = execution.context;
       const resource = execution.request.resource
@@ -180,7 +183,7 @@ export class ReviewCommands {
         this.changes.history(context),
       ]);
       context.signal.throwIfAborted();
-      return {
+      const data = {
         mode: review.runId ? "turn" : "workspace",
         ...(resourcePath
           ? { navigation: { path: resourcePath, ...(resource.view ? { view: resource.view } : {}) } }
@@ -204,19 +207,35 @@ export class ReviewCommands {
         incomplete: review.incomplete,
         ...(selected ? { selected } : {}),
       };
+      return { data, review, root };
     });
   }
   async patch(input: ReviewInput, execution: PluginCommandExecution) {
-    const review = await this.load(input, execution);
-    const file = review.selected;
+    const { data, review, root } = await this.loadWithReview(input, execution);
+    const file = data.selected;
     if (!file || file.path !== input.path || file.unavailable)
       throw new Error("No patch available for this file");
-    const patch = createTwoFilesPatch(
-      file.status === "added" ? "/dev/null" : `a/${file.path}`,
-      file.status === "deleted" ? "/dev/null" : `b/${file.path}`,
-      file.before ?? "",
-      file.after ?? "",
-    );
+    const oldPath = file.oldPath;
+    const base = review.baseHead;
+    const target = review.targetRef;
+    const patch = root && oldPath
+      ? await withCommands(execution.command, () =>
+          git(root, [
+            "diff", "--binary", "--no-ext-diff", "--no-textconv",
+            "--find-renames", "--find-copies", "--diff-filter=CR",
+            ...(target === "INDEX" ? ["--cached"] : []),
+            ...(base && base !== "INDEX" ? [base] : []),
+            ...(target && target !== "INDEX" ? [target] : []),
+            "--", oldPath, file.path,
+          ], execution.context.signal),
+        )
+      : createTwoFilesPatch(
+          file.status === "added" ? "/dev/null" : `a/${file.path}`,
+          file.status === "deleted" ? "/dev/null" : `b/${file.path}`,
+          file.before ?? "",
+          file.after ?? "",
+        );
+    if (!patch) throw new Error("No patch available for this file");
     if (Buffer.byteLength(patch) > 1024 * 1024)
       throw new Error("Patch is too large to copy");
     execution.context.signal.throwIfAborted();

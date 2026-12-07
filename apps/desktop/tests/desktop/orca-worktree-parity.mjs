@@ -3,13 +3,13 @@ import { writeFile } from "node:fs/promises";
 import { run } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
-  backendCasesBySource,
+  worktreeCasesBySource,
   sourceCommit,
 } from "./orca-functional-cases.mjs";
 
 const [output] = process.argv.slice(2);
 assert.ok(output, "Usage: node orca-worktree-parity.mjs <results.json>");
-const variants = [...backendCasesBySource.values()].flat();
+const variants = [...worktreeCasesBySource.values()].flat();
 const idsByName = new Map(variants.map(({ id, testName }) => [testName, id]));
 const results = [];
 const tests = run({

@@ -6,7 +6,7 @@ vi.mock("../src/adapters/host", async () => ({
 }));
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ReviewCommands } from "../src/commands/review";
@@ -46,6 +46,67 @@ beforeEach(async () => {
 afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
+
+it("ORCA Git change list reads root, commit and branch comparisons from real Git", async () => {
+  const review = new WorkspaceChangeReview(storage);
+  const oldPath = "Résumé [old] file.txt";
+  const renamed = process.platform === "win32" ? "新 [name].txt" : '新\t[name]\n"file".txt';
+  await writeFile(join(workspace, oldPath), "distinct rename contents\n");
+  await writeFile(join(workspace, "source.txt"), "first line\nsecond line\n");
+  await writeFile(join(workspace, "deleted.txt"), "remove this\n");
+  await writeFile(join(workspace, "binary.dat"), Buffer.from([0, 1]));
+  git("add", ".");
+  git("commit", "--amend", "--no-edit");
+  const base = git("rev-parse", "HEAD").trim();
+  git("branch", "review-base");
+
+  const initial = await review.current(context(), { kind: "commit", ref: base });
+  expect(initial.files).toHaveLength(6);
+  expect(initial.files.every(({ status }) => status === "added")).toBe(true);
+  expect(initial.files).toEqual(expect.arrayContaining([
+    expect.objectContaining({ path: "binary.dat", unavailable: "binary" }),
+    expect.objectContaining({ path: "source.txt", added: 2, removed: 0 }),
+  ]));
+  await rename(join(workspace, oldPath), join(workspace, renamed));
+  await rm(join(workspace, "deleted.txt"));
+  await writeFile(join(workspace, "copy.txt"), "first line\nsecond line\n");
+  await writeFile(join(workspace, "source.txt"), "first line\nsecond line\nthird line\n");
+  await writeFile(join(workspace, "binary.dat"), Buffer.from([0, 2]));
+  await writeFile(join(workspace, "empty.txt"), "");
+  git("add", ".");
+  git("commit", "-qm", "Review changes");
+  const head = git("rev-parse", "HEAD").trim();
+
+  const result = await review.current(context(), { kind: "commit", ref: head });
+  expect(result.files).toHaveLength(6);
+  expect(result.files).toEqual(expect.arrayContaining([
+    { path: "binary.dat", status: "modified", added: 0, removed: 0, unavailable: "binary" },
+    { path: "copy.txt", oldPath: "source.txt", pathChange: "copied", status: "modified", added: 0, removed: 0 },
+    { path: "deleted.txt", status: "deleted", added: 0, removed: 1 },
+    { path: "empty.txt", status: "added", added: 0, removed: 0 },
+    { path: renamed, oldPath, pathChange: "renamed", status: "modified", added: 0, removed: 0 },
+    { path: "source.txt", status: "modified", added: 1, removed: 0 },
+  ]));
+  const branch = await review.current(context(), { kind: "branch", ref: "refs/heads/review-base" });
+  expect(branch.files).toEqual(result.files);
+  expect((await review.current(context(), { kind: "branch", ref: `refs/heads/${git("branch", "--show-current").trim()}` })).files).toEqual([]);
+  expect(await review.currentFile(context(), result, renamed)).toMatchObject({
+    oldPath, before: "distinct rename contents\n", after: "distinct rename contents\n",
+  });
+  expect(await review.currentFile(context(), result, "copy.txt")).toMatchObject({
+    oldPath: "source.txt", before: "first line\nsecond line\n", after: "first line\nsecond line\n",
+  });
+  const commands = new ReviewCommands(review);
+  const execution = { context: context(), request: {} } as PluginCommandExecution;
+  const movedPatch = await commands.patch({ scope: { kind: "commit", ref: head }, path: renamed }, execution);
+  const copiedPatch = await commands.patch({ scope: { kind: "commit", ref: head }, path: "copy.txt" }, execution);
+  expect(movedPatch.patch).toContain("rename from");
+  expect(copiedPatch.patch).toContain("copy from source.txt");
+  git("switch", "--detach", base);
+  for (const { patch } of [movedPatch, copiedPatch])
+    execFileSync("git", ["apply", "--check", "-"], { cwd: workspace, input: patch });
+});
+
 describe("per-turn Git changes", () => {
   it("captures shell writes from the turn baseline and merges explicit file events", async () => {
     const changes = new WorkspaceChangeReview(storage);

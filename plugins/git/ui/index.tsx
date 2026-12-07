@@ -47,6 +47,7 @@ import type {
   PluginSurfaceSnapshot,
 } from "@yomni/contracts";
 import type { RunChangedFile } from "@yomni/plugin-sdk/agent";
+import type { ChangedFile as FileChange } from "../src/run-changes";
 import { NavigationResize } from "./NavigationResize";
 import { RenderedPreview, supportsPreview } from "./RenderedPreview";
 import { ReviewNavigation } from "./ReviewNavigation";
@@ -54,12 +55,6 @@ import { filterReviewFiles } from "./review-file-filter";
 import { useReviewController } from "./use-review-controller";
 import { useReviewAnnotations } from "./use-review-annotations";
 
-type FileChange = RunChangedFile & {
-  before?: string;
-  after?: string;
-  beforeImage?: string;
-  afterImage?: string;
-};
 const ReviewTheme = createContext<"light" | "dark">("light");
 function ReviewButton({
   capsule = false,
@@ -1057,6 +1052,14 @@ export default function App({
                             : ""}
                         </span>
                         {file.path.split("/").at(-1)}
+                        {file.oldPath && (
+                          <span className="review-path-directory" data-path-change={file.pathChange}>
+                            {" · "}
+                            {t(file.pathChange === "copied" ? "review.file.copiedFrom" : "review.file.renamedFrom")}
+                            {" "}
+                            <bdi>{file.oldPath}</bdi>
+                          </span>
+                        )}
                       </span>
                       {data?.overview && (
                         <ReviewButton

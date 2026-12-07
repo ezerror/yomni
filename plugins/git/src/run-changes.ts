@@ -24,6 +24,7 @@ import type {
 } from "@yomni/plugin-sdk/agent";
 import type { ServiceHandle } from "@yomni/plugin-sdk";
 import { git, gitBytes, repository, selectedPaths } from "./git-backend";
+import { parseGitChangeList } from "./git-change-list";
 import { workspaceChangePath } from "./workspace-change-path";
 import {
   reviewOptions,
@@ -46,6 +47,8 @@ type Content = {
   image?: string;
 };
 export type ChangedFile = RunChangedFile & {
+  oldPath?: string;
+  pathChange?: "renamed" | "copied";
   before?: string;
   after?: string;
   beforeImage?: string;
@@ -177,8 +180,10 @@ function changed(
   path: string,
   before: Content | null,
   after: Content | null,
+  includeUnchanged = false,
 ): ChangedFile | undefined {
-  if (before?.hash === after?.hash || (!before && !after)) return undefined;
+  if ((!before && !after) || (!includeUnchanged && before?.hash === after?.hash))
+    return undefined;
   const status = !before ? "added" : !after ? "deleted" : "modified";
   const unavailable = before?.unavailable ?? after?.unavailable;
   const left = before?.text ?? "",
@@ -789,17 +794,18 @@ export class WorkspaceChangeReview {
             ...(head && head !== "INDEX" ? [head] : []),
             ...(targetRef && targetRef !== "INDEX" ? [targetRef] : []),
           ];
-    const command = (format: string) => [
+    const command = [
       ...comparison,
-      format,
+      "--raw",
+      "--numstat",
       "-z",
-      "--no-renames",
+      "--find-renames",
+      "--find-copies",
       ...revisions,
       "--",
     ];
-    const [numbers, statusOutput, untracked] = await Promise.all([
-      git(root, command("--numstat"), context.signal),
-      git(root, command("--name-status"), context.signal),
+    const [output, untracked] = await Promise.all([
+      git(root, command, context.signal),
       !targetRef
         ? git(
             root,
@@ -808,39 +814,24 @@ export class WorkspaceChangeReview {
           )
         : "",
     ]);
-    const statuses = statusOutput.split("\0");
-    const kinds = new Map<string, string>();
-    for (let i = 0; i < statuses.length - 1; i += 2)
-      kinds.set(statuses[i + 1]!, statuses[i]!);
+    const changes = new Map(parseGitChangeList(output).map((entry) => [entry.path, entry]));
     const paths = [
-      ...new Set([...kinds.keys(), ...untracked.split("\0").filter(Boolean)]),
+      ...new Set([...changes.keys(), ...untracked.split("\0").filter(Boolean)]),
     ];
     const files: ChangedFile[] = [];
-    const stats = new Map(
-      numbers
-        .split("\0")
-        .filter(Boolean)
-        .map((record) => {
-          const [added, removed, ...path] = record.split("\t");
-          return [path.join("\t"), { added, removed }] as const;
-        }),
-    );
     for (const path of paths.slice(0, 2000)) {
-      const stat = stats.get(path);
-      if (stat && (head || targetRef))
+      const entry = changes.get(path);
+      if (entry && (entry.binary || entry.added !== undefined) && (head || targetRef)) {
+        const { status, oldPath, binary, added = 0, removed = 0 } = entry;
         files.push({
           path,
-          status:
-            kinds.get(path) === "D"
-              ? "deleted"
-              : kinds.get(path) === "A"
-                ? "added"
-                : "modified",
-          added: Number(stat.added) || 0,
-          removed: Number(stat.removed) || 0,
-          ...(stat.added === "-" ? { unavailable: "binary" } : {}),
+          status: status === "added" || status === "deleted" ? status : "modified",
+          added,
+          removed,
+          ...(binary ? { unavailable: "binary" } : {}),
+          ...(status === "renamed" || status === "copied" ? { oldPath, pathChange: status } : {}),
         });
-      else {
+      } else {
         const file = changed(path, null, await workingFile(root, path));
         if (file) {
           delete file.before;
@@ -876,14 +867,17 @@ export class WorkspaceChangeReview {
     const [before, after] = await Promise.all([
       file.status === "added"
         ? null
-        : headFile(root, review.baseHead, path, context.signal, true),
+        : headFile(root, review.baseHead, file.oldPath ?? path, context.signal, true),
       file.status === "deleted"
         ? null
         : review.targetRef
           ? headFile(root, review.targetRef, path, context.signal, true)
           : workingFile(root, path),
     ]);
-    return changed(path, before, after);
+    const detail = changed(path, before, after, !!file.oldPath);
+    return detail && file.oldPath
+      ? { ...detail, oldPath: file.oldPath, pathChange: file.pathChange }
+      : detail;
   }
   async latest(context: ToolContext): Promise<ChangeReview | undefined> {
     const index = await readFile(

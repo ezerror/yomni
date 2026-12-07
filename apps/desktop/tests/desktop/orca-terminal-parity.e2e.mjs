@@ -568,6 +568,29 @@ try {
         .filter({ hasText: "edited parity fixture" })
         .first(),
     ).toBeVisible();
+
+    const renamedFile = "新 [name].txt";
+    git("mv", "--", "tracked.txt", renamedFile);
+    try {
+      await scope.click();
+      await page
+        .getByText("Staged", { exact: true })
+        .filter({ visible: true })
+        .click();
+      const renamedHeading = active
+        .locator(".review-file-heading")
+        .filter({ hasText: renamedFile });
+      await expect(renamedHeading).toBeVisible();
+      await expect(
+        renamedHeading.locator('[data-path-change="renamed"]'),
+      ).toContainText("tracked.txt");
+      await expect(active.locator('[data-file="tracked.txt"]')).toHaveCount(0);
+      await page.screenshot({
+        path: join(output, "source-control-renamed-file.png"),
+      });
+    } finally {
+      git("mv", "--", renamedFile, "tracked.txt");
+    }
   });
   if (selected("source-control-open-diff")) {
     const drawer = page.getByRole("complementary", {

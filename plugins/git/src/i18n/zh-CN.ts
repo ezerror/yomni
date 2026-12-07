@@ -77,6 +77,8 @@ export const zhCN: ReviewMessages = {
   "review.state.empty": "暂无变更",
   "review.state.showTestFiles": "显示测试文件",
   "review.file.open": "打开文件",
+  "review.file.renamedFrom": "重命名前",
+  "review.file.copiedFrom": "复制自",
   "review.error.open": "无法打开文件，请检查文件查看器",
   "review.file.before": "修改前",
   "review.file.after": "修改后",

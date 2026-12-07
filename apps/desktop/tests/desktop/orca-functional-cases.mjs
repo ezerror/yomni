@@ -103,7 +103,7 @@ for (const [state, line] of [
 
 export const desktopCasesBySource = new Map(desktopCases);
 
-export const backendCasesBySource = new Map([
+export const worktreeCasesBySource = new Map([
   [
     "src/main/git/worktrees/catalog/created-worktree-path-identity.test.ts:33",
     [false, true].map((relative) => ({
@@ -150,4 +150,37 @@ export const backendCasesBySource = new Map([
       },
     ],
   ]),
+]);
+
+export const gitReviewCasesBySource = new Map(
+  [
+    [
+      14,
+      "git-name-status-literal-paths",
+      "keeps literal filenames and rename/copy pairs in name-status output",
+    ],
+    [
+      29,
+      "git-raw-diff-path-delimiters",
+      "associates raw statistics without breaking path delimiters",
+    ],
+    [
+      47,
+      "git-raw-diff-truncation",
+      "rejects malformed or truncated raw records",
+    ],
+    [
+      54,
+      "git-review-revision-comparison",
+      "reads root, commit and branch comparisons from real Git",
+    ],
+  ].map(([line, id, name]) => [
+    `src/shared/git/diff/git-change-list.test.ts:${line}`,
+    [{ id, testName: `ORCA Git change list ${name}`, migrated: true }],
+  ]),
+);
+
+export const backendCasesBySource = new Map([
+  ...worktreeCasesBySource,
+  ...gitReviewCasesBySource,
 ]);
