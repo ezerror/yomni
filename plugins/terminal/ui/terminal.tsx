@@ -50,9 +50,10 @@ export default function TerminalPanel({
   const themeRef = useRef(snapshot.theme);
   themeRef.current = snapshot.theme;
   const startup = snapshot?.view.data as
-    | { startupError?: string; newLaunchRequired?: boolean }
+    | { startupError?: string; newLaunchRequired?: boolean; shiftEnter?: "escape-return" | "csi-u" }
     | undefined;
   const startupError = startup?.startupError;
+  const shiftEnter = startup?.shiftEnter;
   const values =
     (snapshot?.view.data as { config?: Record<string, unknown> } | undefined)
       ?.config ?? {};
@@ -92,6 +93,27 @@ export default function TerminalPanel({
     let cursor = 0;
     let stopped = false;
     let exited = false;
+    if (shiftEnter) {
+      terminal.attachCustomKeyEventHandler((event) => {
+        if (
+          !id ||
+          exited ||
+          event.key !== "Enter" ||
+          !event.shiftKey ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.isComposing ||
+          event.type === "keyup"
+        ) {
+          return true;
+        }
+        event.preventDefault();
+        if (event.type === "keydown")
+          terminal.input(shiftEnter === "csi-u" ? "\x1b[13;2u" : "\x1b\r");
+        return false;
+      });
+    }
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
     let sizeRevision = 0;
     let sentRevision = 0;
@@ -263,7 +285,7 @@ export default function TerminalPanel({
       terminal.dispose();
       if (terminalRef.current === terminal) terminalRef.current = null;
     };
-  }, [api, startupError, retry]);
+  }, [api, startupError, shiftEnter, retry]);
   useEffect(() => {
     if (terminalRef.current)
       terminalRef.current.options.theme = terminalTheme(snapshot.theme);

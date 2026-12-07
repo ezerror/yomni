@@ -689,17 +689,17 @@
       "id": "yomni.model-cli",
       "version": "1.0.0",
       "directory": "model-cli",
-      "package": "yomni.model-cli-1.0.0-win32-x64-149-f168dc1ccb43.yomni.tgz",
+      "package": "yomni.model-cli-1.0.0-win32-x64-149-41cfc899e1bd.yomni.tgz",
       "packageName": "@yomni/plugin-model-cli",
-      "sha256": "d611fc1fb27637f916b578c81a7234abe6a408a46c45f56b6843665fa5f8a645",
-      "generation": "f168dc1ccb43898b52180dbb7c43acc3a91764b266a15f9506de999ef410883b",
+      "sha256": "78e87a0402a8c1ed4976f8bbd1aeaedf65158d42c74bf98fdb38910ae35783cf",
+      "generation": "41cfc899e1bdf2d8df8b0b789b4de54843f06740b7f3fc63744e1a4bf6cf410a",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/model-cli",
-        "commit": "5e484c92fbfc48c0fbfe8912498ca89cd3c74209",
+        "commit": "5c99a0f8ca22d1b7c893629900299265ffaafd65",
         "dirty": true
       }
     },
@@ -1031,17 +1031,17 @@
       "id": "yomni.terminal",
       "version": "0.8.3",
       "directory": "terminal",
-      "package": "yomni.terminal-0.8.3-win32-x64-149-feb59f38cce1.yomni.tgz",
+      "package": "yomni.terminal-0.8.3-win32-x64-149-9316d392acab.yomni.tgz",
       "packageName": "@yomni/plugin-terminal",
-      "sha256": "bc158e128fa849dbc97be74b9d43d8238b708c38098ca2e3481eca937b7ea256",
-      "generation": "feb59f38cce1262129bb1023b3d7d9852b57a21c617bd51e707335d159139740",
+      "sha256": "30eac7bc6e10e7c343ba5d7bfdb6e92be2fecca04a1551899e6ed7b3a025c93c",
+      "generation": "9316d392acabe42f5e93d6bc456b5d9da397f9d2cb520f40d0544dc1fdd298c9",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/terminal",
-        "commit": "5e484c92fbfc48c0fbfe8912498ca89cd3c74209",
+        "commit": "5c99a0f8ca22d1b7c893629900299265ffaafd65",
         "dirty": true
       }
     },

@@ -337,6 +337,7 @@ export class CliAgentLaunchService {
     return {
       name: catalog.name,
       executable: native.executable,
+      ...(catalog.adapterId === "pi" ? { shiftEnter: "csi-u" as const } : {}),
       args: [
         ...native.args,
         ...(selected

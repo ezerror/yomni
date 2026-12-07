@@ -1,0 +1,80 @@
+export const sourceCommit = "095b7fda52205d11ed7fe34f56f5fb04b26b0511";
+
+const golden = "tests/e2e/golden-journeys";
+const desktopCases = [
+  ["agent-tui-launch", 18, [{ id: "agent-multiline", migrated: true }]],
+  ["file-open-edit-save", 14, [{ id: "file-open-edit-save", migrated: true }]],
+  [
+    "fresh-profile-terminal",
+    31,
+    [{ id: "fresh-profile-terminal", migrated: true }],
+  ],
+  [
+    "posix-profile-index-fsync",
+    9,
+    [{ id: "posix-profile-index-fsync", platform: "posix" }],
+  ],
+  [
+    "shell-after-agent-exit",
+    29,
+    [{ id: "shell-after-agent-exit", migrated: true }],
+  ],
+  ["shell-command", 20, [{ id: "seeded-shell-command", migrated: true }]],
+  ["source-control-commit", 18, [{ id: "source-control-commit" }]],
+  [
+    "source-control-open-diff",
+    16,
+    [{ id: "source-control-open-diff", migrated: true }],
+  ],
+  [
+    "tab-bar-agent-launch",
+    46,
+    ["powershell", "cmd", "git-bash"].map((shell) => ({
+      id: `tab-bar-agent-launch-${shell}`,
+      platform: "win32",
+    })),
+  ],
+  [
+    "tab-bar-agent-launch",
+    58,
+    [
+      {
+        id: "tab-bar-agent-launch-wsl",
+        platform: "win32",
+        prerequisite: "WSL distro",
+      },
+    ],
+  ],
+  [
+    "worktree-create-switch",
+    32,
+    [{ id: "worktree-create-switch", candidate: "worktree-mode.e2e.mjs" }],
+  ],
+].map(([name, line, variants]) => [
+  `${golden}/golden-${name}.spec.ts:${line}`,
+  variants,
+]);
+
+for (const [layout, line] of [
+  ["narrow", 179],
+  ["widens", 189],
+]) {
+  const variants = ["save", "cancel", "escape"].map((action) => ({
+    id: `quick-command-focus-${layout}-${action}`,
+  }));
+  desktopCases.push([
+    `tests/e2e/layout/window-tabs/pane-actions-quick-command-focus.spec.ts:${line}`,
+    variants,
+  ]);
+}
+for (const [state, line] of [
+  ["active", 28],
+  ["sleeping", 33],
+]) {
+  desktopCases.push([
+    `tests/e2e/workspaces/sidebar/card-title-rename.spec.ts:${line}`,
+    [{ id: `card-title-rename-${state}` }],
+  ]);
+}
+
+export const desktopCasesBySource = new Map(desktopCases);

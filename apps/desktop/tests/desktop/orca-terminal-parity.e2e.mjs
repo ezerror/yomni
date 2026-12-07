@@ -1,0 +1,542 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join, normalize, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { chromium, expect as baseExpect } from "@playwright/test";
+import electron from "electron";
+import { parse, stringify } from "yaml";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { nativeContributionCall } from "./native-services.mjs";
+import { sourceCommit } from "./orca-functional-cases.mjs";
+
+const host = fileURLToPath(new URL("../..", import.meta.url));
+const artifacts = resolve(
+  process.env.YOMNI_E2E_ARTIFACTS ?? join(host, "artifacts/desktop"),
+);
+await mkdir(artifacts, { recursive: true });
+const output = await mkdtemp(join(artifacts, "orca-terminal-parity-"));
+console.log(output);
+const profile = join(output, "profile");
+const workspace = join(output, "project");
+const fixture = fileURLToPath(
+  new URL("./orca-terminal-fixture.cjs", import.meta.url),
+);
+const wireLog = join(output, "agent-input.log");
+const configPath = join(output, "config.yml");
+const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
+config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
+await mkdir(workspace);
+const trackedFile = join(workspace, "tracked.txt");
+const git = (...args) =>
+  execFileSync("git", ["-C", workspace, ...args], {
+    encoding: "utf8",
+    windowsHide: true,
+  });
+git("init", "-b", "main");
+git("config", "user.name", "Parity fixture");
+git("config", "user.email", "parity@fixture.invalid");
+git("config", "core.hooksPath", join(output, "hooks"));
+git("config", "commit.gpgsign", "false");
+await writeFile(trackedFile, "original fixture");
+git("add", "tracked.txt");
+git("commit", "-m", "Seed parity fixture");
+await writeFile(configPath, stringify(config));
+const plugins =
+  process.env.YOMNI_E2E_PLUGINS ?? (await prepareBundledPlugins());
+const env = {
+  ...process.env,
+  YOMNI_DATA_DIR: profile,
+  YOMNI_TEST_DATA: profile,
+  YOMNI_DEFAULT_CONFIG: configPath,
+  YOMNI_PLUGINS_DIR: plugins,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
+  ELECTRON_RENDERER_URL: "",
+};
+for (const key of [
+  "ELECTRON_RUN_AS_NODE",
+  "YOMNI_CONFIG",
+  "YOMNI_DEV_BRIDGE_DIR",
+  "YOMNI_DEV_BRIDGE_ENABLED",
+])
+  delete env[key];
+
+const app = spawn(
+  electron,
+  [
+    "--disable-gpu",
+    "--remote-debugging-address=127.0.0.1",
+    "--remote-debugging-port=0",
+    join(host, "tests/desktop/bootstrap.mjs"),
+  ],
+  { cwd: host, env, windowsHide: true, stdio: ["ignore", "ignore", "pipe"] },
+);
+let log = "";
+app.stderr.setEncoding("utf8");
+app.stderr.on("data", (chunk) => {
+  log += chunk;
+});
+const stopped = once(app, "exit").catch(() => {});
+const expect = baseExpect.configure({ timeout: 12_000 });
+const results = [];
+let browser, cdp, page;
+
+async function run(id, test) {
+  try {
+    await test();
+    results.push({ id, status: "passed" });
+    console.log(`PASS ${id}`);
+  } catch (error) {
+    results.push({ id, status: "failed", error: String(error) });
+    console.error(`FAIL ${id}`, error);
+  }
+  await page
+    .screenshot({ path: join(output, `${id}.png`), timeout: 3000 })
+    .catch(() => {});
+}
+
+const strip = () => page.locator(".conversation-tabs");
+const launcher = () =>
+  page.getByRole("dialog", { name: "Add tab", exact: true });
+const terminal = () => page.locator(".panel-main-content .xterm:visible");
+const visibleRows = () =>
+  terminal()
+    .locator(".xterm-rows > div")
+    .evaluateAll((rows) => rows.map((row) => row.textContent.trim()));
+const call = (alias, method, input) =>
+  nativeContributionCall(
+    page,
+    ["yomni.app-shell.workspace"],
+    alias,
+    method,
+    input,
+  );
+const workflow = (method, ...args) => call("workflowWrite", method, { args });
+const inputEvents = () =>
+  readFile(wireLog, "utf8").catch((error) => {
+    if (error.code === "ENOENT") return "";
+    throw error;
+  });
+
+async function openLauncher() {
+  await strip().getByRole("button", { name: "Add tab", exact: true }).click();
+  await expect(launcher().getByRole("combobox")).toBeFocused();
+}
+
+async function focusTerminal() {
+  const input = terminal().locator(".xterm-helper-textarea");
+  await input.focus();
+  await expect(input).toBeFocused();
+}
+
+async function openShell() {
+  await openLauncher();
+  await launcher()
+    .getByRole("button", { name: "Terminal", exact: true })
+    .click();
+  await expect(terminal()).toHaveCount(1);
+  await focusTerminal();
+}
+
+async function closePanel() {
+  const closeButtons = strip().getByRole("button", {
+    name: "Close panel tab",
+    exact: true,
+  });
+  const count = await closeButtons.count();
+  await strip()
+    .locator(".yomni-panel-dock-tab.is-active")
+    .getByRole("button", { name: "Close panel tab", exact: true })
+    .click();
+  await expect(closeButtons).toHaveCount(count - 1);
+}
+
+async function typeCommand(command) {
+  await page.keyboard.insertText(command);
+  await page.keyboard.press("Enter");
+}
+
+function markerExpression(prefix, suffix, shell) {
+  return shell === "powershell"
+    ? `Write-Output ('${prefix}' + '${suffix}')`
+    : shell === "cmd"
+      ? `set "PARITY_SUFFIX=${suffix}"\necho ${prefix}%PARITY_SUFFIX%`
+      : `printf '%s%s\\n' '${prefix}' '${suffix}'`;
+}
+
+async function marker(prefix, shell) {
+  const suffix = `-${Date.now().toString(36)}`;
+  for (const line of markerExpression(prefix, suffix, shell).split("\n"))
+    await typeCommand(line);
+  // The command text never contains this complete line.
+  await expect.poll(visibleRows).toContain(prefix + suffix);
+}
+
+async function readyShell() {
+  let shell;
+  await expect
+    .poll(async () => {
+      const rows = await visibleRows();
+      if (rows.some((row) => /^PS .+>$/i.test(row))) shell = "powershell";
+      else if (rows.some((row) => /^[a-z]:.*>$/i.test(row))) shell = "cmd";
+      else if (rows.some((row) => /[$#%]$/.test(row))) shell = "posix";
+      return shell;
+    })
+    .toBeTruthy();
+  return shell;
+}
+
+async function outputBetween(command) {
+  await typeCommand(command);
+  let value;
+  await expect
+    .poll(async () => {
+      const text = await visibleRows();
+      const first = text.lastIndexOf("PARITY_BEGIN");
+      const last = text.lastIndexOf("PARITY_END");
+      if (first >= 0 && last > first)
+        value = text.slice(first + 1, last).join("");
+      return value;
+    })
+    .toBeTruthy();
+  return value;
+}
+
+function samePath(actual, expected) {
+  const path = (value) =>
+    process.platform === "win32"
+      ? normalize(value).toLowerCase()
+      : normalize(value);
+  assert.equal(path(actual), path(expected));
+}
+
+async function configureAgent() {
+  await openLauncher();
+  await launcher()
+    .getByRole("button", { name: "CLI launch settings", exact: true })
+    .click();
+  await page.getByRole("radio", { name: "Terminal", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Add CLI agent", exact: true })
+    .click();
+  const editor = page.getByRole("dialog").filter({
+    has: page.getByRole("textbox", { name: "Executable", exact: true }),
+  });
+  await editor
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("Parity fixture");
+  await editor
+    .getByRole("textbox", { name: "Executable", exact: true })
+    .fill(fixture);
+  await editor
+    .getByRole("textbox", { name: "Terminal arguments", exact: true })
+    .fill(wireLog);
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+}
+
+async function openAgent() {
+  await openLauncher();
+  await launcher()
+    .getByRole("option", { name: /^Parity fixture\s+Terminal$/ })
+    .click();
+  await expect.poll(visibleRows).toContain("PARITY_AGENT_READY");
+  await focusTerminal();
+}
+
+try {
+  let ws;
+  await expect
+    .poll(() => {
+      if (app.exitCode !== null)
+        throw Error(`Electron exited with ${app.exitCode}`);
+      ws = log.match(
+        /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\s]+)/,
+      )?.[1];
+      return ws;
+    })
+    .toBeTruthy();
+  const endpoint = `http://${new URL(ws).host}`;
+  const isWorkbench = (url) =>
+    url.startsWith("yomni-application:") &&
+    new URL(url).pathname.endsWith("/index.html");
+  await expect
+    .poll(
+      async () => {
+        const targets = await fetch(`${endpoint}/json/list`, {
+          signal: AbortSignal.timeout(2000),
+        })
+          .then((response) => response.json())
+          .catch(() => []);
+        return targets.some(
+          ({ type, url }) => type === "page" && isWorkbench(url),
+        );
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
+  browser = await chromium.connectOverCDP(endpoint);
+  cdp = await browser.newBrowserCDPSession();
+  await expect
+    .poll(
+      () => {
+        page = browser
+          .contexts()
+          .flatMap((context) => context.pages())
+          .find((candidate) => isWorkbench(candidate.url()));
+        return Boolean(page);
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
+  await page.reload();
+  page.setDefaultTimeout(12_000);
+  await expect(
+    strip().getByRole("button", { name: "Add tab", exact: true }),
+  ).toBeVisible();
+
+  await run("fresh-profile-terminal", async () => {
+    await openShell();
+    const shell = await readyShell();
+    await marker("PARITY_HOME", shell);
+    const cwd = await outputBetween(
+      shell === "powershell"
+        ? "Write-Output PARITY_BEGIN; (Get-Location).Path; Write-Output PARITY_END"
+        : shell === "cmd"
+          ? "echo PARITY_BEGIN & cd & echo PARITY_END"
+          : "printf 'PARITY_BEGIN\\n'; pwd; printf 'PARITY_END\\n'",
+    );
+    samePath(cwd, homedir());
+  });
+  if (
+    await strip()
+      .getByRole("button", { name: "Close panel tab", exact: true })
+      .count()
+  ) {
+    await closePanel();
+  }
+
+  await call("projectOperations", "importDirectory", {
+    path: workspace,
+    displayName: "Parity project",
+  });
+  const project = (await call("projects", "list")).items.find(
+    ({ path }) => path === workspace,
+  );
+  assert.ok(project, "fixture project was imported");
+  const conversation = await workflow("create", project.id);
+  await workflow("update", conversation.id, {
+    title: "Parity project session",
+  });
+  await workflow("appendUiMessage", conversation.id, project.id, {
+    id: crypto.randomUUID(),
+    role: "assistant",
+    content: "Fixture session",
+    createdAt: new Date().toISOString(),
+  });
+  const session = page
+    .locator(`.app-sidebar [data-sidebar-session="${conversation.id}"]`)
+    .filter({ visible: true });
+  if (!(await session.count())) {
+    const projectRow = page
+      .getByRole("button", { name: "Parity project", exact: true })
+      .first();
+    if ((await projectRow.getAttribute("aria-expanded")) === "false")
+      await projectRow.click();
+  }
+  await session.last().click();
+
+  await run("seeded-shell-command", async () => {
+    await openShell();
+    const shell = await readyShell();
+    assert.doesNotMatch((await visibleRows()).join("\n"), /997;[12]n/);
+    await marker("PARITY_SEEDED", shell);
+    const cwd = await outputBetween(
+      shell === "powershell"
+        ? "Write-Output PARITY_BEGIN; (Get-Location).Path; Write-Output PARITY_END"
+        : shell === "cmd"
+          ? "echo PARITY_BEGIN & cd & echo PARITY_END"
+          : "printf 'PARITY_BEGIN\\n'; pwd; printf 'PARITY_END\\n'",
+    );
+    samePath(cwd, workspace);
+    if (process.platform === "win32") {
+      const local = await outputBetween(
+        shell === "powershell"
+          ? "Write-Output PARITY_BEGIN; $env:LOCALAPPDATA; Write-Output PARITY_END"
+          : shell === "cmd"
+            ? "echo PARITY_BEGIN & echo %LOCALAPPDATA% & echo PARITY_END"
+            : "printf 'PARITY_BEGIN\\n%s\\nPARITY_END\\n' \"$LOCALAPPDATA\"",
+      );
+      assert.match(local, /^(?:[A-Za-z]:[\\/]|\\\\)/);
+    }
+    assert.doesNotMatch((await visibleRows()).join("\n"), /997;[12]n/);
+  });
+  if (await terminal().count()) await closePanel();
+
+  await run("agent-multiline", async () => {
+    await configureAgent();
+    await openAgent();
+    await page.keyboard.insertText("draft first");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.insertText("draft second");
+    await expect
+      .poll(visibleRows)
+      .toEqual(expect.arrayContaining(["> draft first", "| draft second"]));
+    assert.equal(
+      await inputEvents(),
+      "",
+      "Shift+Enter must not submit either line",
+    );
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(inputEvents)
+      .toBe(JSON.stringify("draft first\ndraft second") + "\n");
+  });
+  if (await terminal().count()) await closePanel();
+
+  await run("shell-after-agent-exit", async () => {
+    await openAgent();
+    await typeCommand("exit");
+    await expect.poll(inputEvents).toMatch(/(?:^|\n)exit\n$/);
+    await expect.poll(visibleRows).toContain("PARITY_AGENT_EXITED");
+    const panes = strip().getByRole("tab");
+    const count = await panes.count();
+    await openShell();
+    await expect(panes).toHaveCount(count + 1);
+    const shell = await readyShell();
+    assert.ok(!(await visibleRows()).includes("PARITY_AGENT_READY"));
+    await marker("PARITY_AFTER_EXIT", shell);
+    await page.keyboard.press("Shift+Enter");
+    await marker("PARITY_AFTER_SHIFT_ENTER", shell);
+  });
+  if (await terminal().count()) await closePanel();
+  const exitedAgent = strip().getByRole("tab", {
+    name: "Parity fixture",
+    exact: true,
+  });
+  if (await exitedAgent.count()) {
+    await exitedAgent.click();
+    await closePanel();
+  }
+
+  await run("file-open-edit-save", async () => {
+    const openFileManager = async () => {
+      await openLauncher();
+      await launcher()
+        .getByRole("button", { name: "File Manager", exact: true })
+        .click();
+    };
+    const file = page
+      .getByRole("treeitem", { name: "tracked.txt", exact: true })
+      .filter({ visible: true });
+    const editor = page
+      .locator(".file-pane:not([inert]) .editor-host:visible")
+      .getByRole("textbox");
+    await openFileManager();
+    await file.click();
+    await expect(editor).toHaveText("original fixture");
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.insertText("edited parity fixture");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect
+      .poll(() => readFile(trackedFile, "utf8"))
+      .toBe("edited parity fixture");
+    await closePanel();
+    await expect(editor).toHaveCount(0);
+    await openFileManager();
+    await file.click();
+    await expect(editor).toHaveText("edited parity fixture");
+  });
+  const fileManager = strip().getByRole("tab", {
+    name: "File Manager",
+    exact: true,
+  });
+  if (await fileManager.count()) {
+    await fileManager.click();
+    await closePanel();
+  }
+
+  await run("source-control-open-diff", async () => {
+    await writeFile(trackedFile, "edited parity fixture");
+    assert.equal(git("diff", "--cached", "--name-only").trim(), "");
+    assert.equal(git("diff", "--name-only").trim(), "tracked.txt");
+    await page
+      .getByRole("button", { name: "Toggle terminal drawer", exact: true })
+      .click();
+    const drawer = page.getByRole("complementary", {
+      name: "bottom panel group",
+      exact: true,
+    });
+    await drawer
+      .getByRole("button", { name: "New panel", exact: true })
+      .click();
+    const menu = browser
+      .contexts()
+      .flatMap((context) => context.pages())
+      .find((candidate) =>
+        new URL(candidate.url()).pathname.endsWith("/menu.html"),
+      );
+    assert.ok(menu, "the native panel menu is available");
+    await menu
+      .getByRole("menuitem", { name: "Change Review", exact: true })
+      .click();
+    const review = page.locator("[data-host-plugin-panel]:visible").filter({
+      has: page.getByRole("button", { name: "Review scope", exact: true }),
+    });
+    const scope = review.getByRole("button", {
+      name: "Review scope",
+      exact: true,
+    });
+    await scope.click();
+    await page
+      .getByText("Unstaged", { exact: true })
+      .filter({ visible: true })
+      .click();
+    await expect(scope).toContainText("Unstaged");
+    const active = review.locator(".review-retained:not([inert])");
+    await expect(
+      active
+        .locator(".review-file-heading")
+        .filter({ hasText: "tracked.txt", visible: true })
+        .first(),
+    ).toBeVisible();
+    const diff = active.locator("diffs-container [data-content]");
+    await expect(
+      diff
+        .locator('[data-line-type="change-deletion"]')
+        .filter({ hasText: "original fixture" })
+        .first(),
+    ).toBeVisible();
+    await expect(
+      diff
+        .locator('[data-line-type="change-addition"]')
+        .filter({ hasText: "edited parity fixture" })
+        .first(),
+    ).toBeVisible();
+  });
+} catch (error) {
+  results.push({ id: "desktop-setup", status: "failed", error: String(error) });
+  console.error(error);
+  await page
+    ?.screenshot({ path: join(output, "desktop-setup.png"), timeout: 2000 })
+    .catch(() => {});
+} finally {
+  await Promise.race([cdp?.send("Browser.close").catch(() => {}), delay(1500)]);
+  await Promise.race([browser?.close().catch(() => {}), delay(1500)]);
+  if (app.exitCode === null) {
+    await Promise.race([stopped, delay(3500)]);
+    if (app.exitCode === null) app.kill();
+  }
+  await writeFile(join(output, "electron.stderr.log"), log);
+  await writeFile(
+    join(output, "results.json"),
+    JSON.stringify({ source: sourceCommit, results }, null, 2) + "\n",
+  );
+}
+
+if (results.some(({ status }) => status !== "passed")) process.exitCode = 1;

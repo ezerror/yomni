@@ -150,6 +150,7 @@ describe("managed Pi terminal", () => {
       vi.stubEnv("PI_CODING_AGENT_DIR", "user-pi-directory");
       const runtime = await fixture(kind);
       const launch = await runtime.launch();
+      expect(launch.shiftEnter).toBe("csi-u");
       const bridge = client(launch.env);
       try {
         runtime.operation.abort(); // A finished prepare operation does not own the PTY.

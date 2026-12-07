@@ -41,6 +41,7 @@ interface ControlledTerminal {
   process: HostPty;
   title: string;
   shell: string;
+  shiftEnter?: "escape-return" | "csi-u";
   cwd: string;
   cols: number;
   rows: number;
@@ -115,6 +116,7 @@ export class TerminalControl {
       projectId: item.projectId,
       sessionId: item.ownerSession,
       shellPath: item.shell,
+      shiftEnter: item.shiftEnter,
       cols: item.cols,
       rows: item.rows,
       active: this.focused.get(this.scope(context)) === item.id,
@@ -257,6 +259,7 @@ export class TerminalControl {
       process: processHandle,
       title: launch.name,
       shell: launch.executable,
+      ...(program ? { shiftEnter: program.shiftEnter ?? "escape-return" } : {}),
       cwd,
       cols,
       rows,

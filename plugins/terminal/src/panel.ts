@@ -282,6 +282,7 @@ export function registerTerminalPanel(
             tabId,
             binding,
             cwd: terminal.cwd,
+            shiftEnter: terminal.shiftEnter,
             config,
           },
           children: [],

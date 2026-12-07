@@ -305,6 +305,7 @@ export async function preparePiTerminal(
     return {
       name: "Pi",
       executable: runtime.executable,
+      shiftEnter: "csi-u",
       args: [
         ...runtime.args,
         "--provider",
