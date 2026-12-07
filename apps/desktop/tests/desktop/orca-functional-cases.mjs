@@ -7,7 +7,13 @@ const desktopCases = [
   [
     "fresh-profile-terminal",
     31,
-    [{ id: "fresh-profile-terminal", migrated: true }],
+    [
+      {
+        id: "fresh-profile-terminal",
+        migrated: true,
+        decision: "home-terminal-without-project",
+      },
+    ],
   ],
   [
     "posix-profile-index-fsync",
@@ -20,7 +26,17 @@ const desktopCases = [
     [{ id: "shell-after-agent-exit", migrated: true }],
   ],
   ["shell-command", 20, [{ id: "seeded-shell-command", migrated: true }]],
-  ["source-control-commit", 18, [{ id: "source-control-commit" }]],
+  [
+    "source-control-commit",
+    18,
+    [
+      {
+        id: "source-control-commit",
+        migrated: true,
+        decision: "source-control-stage-file",
+      },
+    ],
+  ],
   [
     "source-control-open-diff",
     16,
@@ -48,7 +64,13 @@ const desktopCases = [
   [
     "worktree-create-switch",
     32,
-    [{ id: "worktree-create-switch", candidate: "worktree-mode.e2e.mjs" }],
+    [
+      {
+        id: "worktree-create-switch",
+        migrated: true,
+        decision: "worktree-identity-and-navigation",
+      },
+    ],
   ],
 ].map(([name, line, variants]) => [
   `${golden}/golden-${name}.spec.ts:${line}`,

@@ -11,7 +11,25 @@ import electron from "electron";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { nativeContributionCall } from "./native-services.mjs";
-import { sourceCommit } from "./orca-functional-cases.mjs";
+import {
+  desktopCasesBySource,
+  sourceCommit,
+} from "./orca-functional-cases.mjs";
+import {
+  checkProjectCommit,
+  checkWorktreeSwitch,
+} from "./orca-project-parity.mjs";
+
+const requested = new Set(process.argv.slice(2));
+const migratedCases = new Set(
+  [...desktopCasesBySource.values()]
+    .flat()
+    .filter(({ migrated }) => migrated)
+    .map(({ id }) => id),
+);
+for (const id of requested)
+  assert.ok(migratedCases.has(id), `Unknown migrated desktop case: ${id}`);
+const selected = (id) => !requested.size || requested.has(id);
 
 const host = fileURLToPath(new URL("../..", import.meta.url));
 const artifacts = resolve(
@@ -85,10 +103,11 @@ const results = [];
 let browser, cdp, page;
 
 async function run(id, test) {
+  if (!selected(id)) return;
   try {
-    await test();
-    results.push({ id, status: "passed" });
-    console.log(`PASS ${id}`);
+    const result = { id, status: "passed", ...(await test()) };
+    results.push(result);
+    console.log(`${result.status.toUpperCase()} ${id}`);
   } catch (error) {
     results.push({ id, status: "failed", error: String(error) });
     console.error(`FAIL ${id}`, error);
@@ -190,13 +209,18 @@ async function readyShell() {
 }
 
 async function outputBetween(command) {
-  await typeCommand(command);
+  const id = crypto.randomUUID().slice(0, 8);
+  const begin = `PARITY_BEGIN_${id}`;
+  const end = `PARITY_END_${id}`;
+  await typeCommand(
+    command.replaceAll("PARITY_BEGIN", begin).replaceAll("PARITY_END", end),
+  );
   let value;
   await expect
     .poll(async () => {
       const text = await visibleRows();
-      const first = text.lastIndexOf("PARITY_BEGIN");
-      const last = text.lastIndexOf("PARITY_END");
+      const first = text.lastIndexOf(begin);
+      const last = text.lastIndexOf(end);
       if (first >= 0 && last > first)
         value = text.slice(first + 1, last).join("");
       return value;
@@ -377,8 +401,10 @@ try {
   });
   if (await terminal().count()) await closePanel();
 
-  await run("agent-multiline", async () => {
+  if (selected("agent-multiline") || selected("shell-after-agent-exit")) {
     await configureAgent();
+  }
+  await run("agent-multiline", async () => {
     await openAgent();
     await page.keyboard.insertText("draft first");
     await page.keyboard.press("Shift+Enter");
@@ -519,6 +545,40 @@ try {
         .first(),
     ).toBeVisible();
   });
+  if (selected("source-control-open-diff")) {
+    const drawer = page.getByRole("complementary", {
+      name: "bottom panel group",
+      exact: true,
+    });
+    if (await drawer.isVisible()) {
+      await page
+        .getByRole("button", { name: "Toggle terminal drawer", exact: true })
+        .click();
+    }
+  }
+  await run("source-control-commit", () =>
+    checkProjectCommit({ page, expect, git, output, trackedFile }),
+  );
+  await run("worktree-create-switch", () =>
+    checkWorktreeSwitch({
+      page,
+      expect,
+      call,
+      strip,
+      git,
+      profile,
+      workspace,
+      openLauncher,
+      launcher,
+      openShell,
+      readyShell,
+      outputBetween,
+      marker,
+      focusTerminal,
+      samePath,
+      parentSession: session.last(),
+    }),
+  );
 } catch (error) {
   results.push({ id: "desktop-setup", status: "failed", error: String(error) });
   console.error(error);

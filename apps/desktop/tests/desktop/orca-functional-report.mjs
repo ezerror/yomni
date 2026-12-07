@@ -34,7 +34,7 @@ for (const path of runPaths) {
       `Unknown migrated test: ${result.id}`,
     );
     assert.ok(
-      ["passed", "failed", "blocked"].includes(result.status),
+      ["passed", "failed", "blocked", "partial"].includes(result.status),
       `Unknown test result: ${result.status}`,
     );
     evidence.set(result.id, { ...result, evidence: path });
