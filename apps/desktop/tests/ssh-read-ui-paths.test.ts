@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { registerHostCommandStubs } from "./host-command-stubs";
 import { expect, it, vi } from "vitest";
 vi.mock("electron", () => ({
-  ipcMain: { handle: vi.fn() },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
   BrowserWindow: { getAllWindows: () => [] },
 }));
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";

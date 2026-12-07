@@ -7,7 +7,7 @@ import type { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 type ToolPresentationClient = Pick<AgentToolsClient, "view">;
 
 vi.mock("electron", () => ({
-  ipcMain: { handle: vi.fn() },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
   BrowserWindow: { getAllWindows: () => [] },
 }));
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";

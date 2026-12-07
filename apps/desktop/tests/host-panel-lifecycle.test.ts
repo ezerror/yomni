@@ -2,8 +2,15 @@ import { nativeWorkspaceFixture } from "./fixtures/native-workspace";
 import { EventEmitter } from "node:events";
 import { expect, it, vi } from "vitest";
 vi.mock("electron", () => ({
-  ipcMain: { handle: vi.fn() },
-  BrowserWindow: { getAllWindows: () => [], fromWebContents: () => ({}) },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
+  BrowserWindow: {
+    getAllWindows: () => [],
+    fromWebContents: () => ({
+      on: vi.fn(),
+      isVisible: () => true,
+      isMinimized: () => false,
+    }),
+  },
 }));
 import { ipcMain } from "electron";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";

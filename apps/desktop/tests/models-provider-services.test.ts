@@ -14,6 +14,7 @@ it("connects the built Models settings owner to CLI and account providers across
   );
   const selected = new Set([
     "yomni.models",
+    "yomni.conversations",
     "yomni.model-cli",
     "yomni.model-accounts",
   ]);
@@ -28,6 +29,7 @@ it("connects the built Models settings owner to CLI and account providers across
       })),
     ).toEqual([
       { id: "yomni.models", state: "active", error: undefined },
+      { id: "yomni.conversations", state: "active", error: undefined },
       { id: "yomni.model-cli", state: "active", error: undefined },
       { id: "yomni.model-accounts", state: "active", error: undefined },
     ]);

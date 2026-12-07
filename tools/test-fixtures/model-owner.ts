@@ -292,6 +292,7 @@ export async function modelOwnerFixture(
   };
   await reconcile();
   const enableCli = async () => {
+    runtime.add(await builtSource("conversations"));
     runtime.add(await builtSource("model-cli"));
     runtime.add({
       manifest: parsePluginManifest({
@@ -318,6 +319,7 @@ export async function modelOwnerFixture(
         },
       }),
     });
+    enabled.add("yomni.conversations");
     enabled.add("yomni.model-cli");
     enabled.add(CLI_CONSUMER);
     await reconcile();

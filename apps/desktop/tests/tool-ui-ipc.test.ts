@@ -3,8 +3,15 @@ import { it, expect, vi } from "vitest";
 import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
 import { unwrapHostResult } from "@yomni/contracts";
 vi.mock("electron", () => ({
-  ipcMain: { handle: vi.fn() },
-  BrowserWindow: { getAllWindows: () => [], fromWebContents: () => ({}) },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
+  BrowserWindow: {
+    getAllWindows: () => [],
+    fromWebContents: () => ({
+      on: vi.fn(),
+      isVisible: () => true,
+      isMinimized: () => false,
+    }),
+  },
 }));
 import { ipcMain } from "electron";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";

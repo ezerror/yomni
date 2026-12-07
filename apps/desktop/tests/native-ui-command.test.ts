@@ -1,7 +1,7 @@
 import { nativeWorkspaceFixture } from "./fixtures/native-workspace";
 import { expect, it, vi } from "vitest";
 vi.mock("electron", () => ({
-  ipcMain: { handle: vi.fn() },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
   BrowserWindow: { getAllWindows: () => [], fromWebContents: () => ({}) },
 }));
 import { ipcMain } from "electron";

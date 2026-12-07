@@ -3,7 +3,7 @@ import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 
 vi.mock("electron", () => ({
   BrowserWindow: { getAllWindows: () => [] },
-  ipcMain: { handle: vi.fn() },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
 }));
 
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";

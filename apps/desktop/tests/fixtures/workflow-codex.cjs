@@ -14,6 +14,8 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   let result = {};
   if (value.method === "account/read")
     result = { account: { type: "chatgpt" }, requiresOpenaiAuth: false };
+  if (value.method === "windowsSandbox/readiness")
+    result = { status: "ready" };
   if (value.method === "model/list")
     result = {
       data: [

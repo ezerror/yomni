@@ -1,7 +1,7 @@
 import { readPluginManifest } from "./fixtures/plugin-package";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { expect, it } from "vitest";
-import { readdir, readFile } from "node:fs/promises";
+import { access, readdir, readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import {
   HOST_CAPABILITIES,
@@ -21,18 +21,29 @@ import { scanPluginDirectories } from "../src/main/plugins/plugin-directory";
 
 it("keeps every current first-party extension declaration in Yomni with resolvable command references", async () => {
   const root = resolve("../../plugins");
-  const directories = await readdir(root).catch((error) => {
+  const entries = await readdir(root, { withFileTypes: true }).catch((error) => {
     if (error.code === "ENOENT") return [];
     throw error;
   });
-  const manifests = directories.length
-    ? await Promise.all(
-        directories
-          .filter((name) => !name.startsWith("."))
-          .map(async (name) =>
-            parsePluginManifest(readPluginManifest(join(root, name))),
-          ),
-      )
+  const directories = await Promise.all(
+    entries
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+      .map(async (entry) => {
+        const directory = join(root, entry.name);
+        try {
+          await access(join(directory, "package.json"));
+          return directory;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+          throw error;
+        }
+      }),
+  );
+  const sourceManifests = directories.flatMap((directory) =>
+    directory ? [parsePluginManifest(readPluginManifest(directory))] : [],
+  );
+  const manifests = sourceManifests.length
+    ? sourceManifests
     : (
         await scanPluginDirectories([await prepareBundledPlugins()])
       ).sources.map((source) => source.manifest);

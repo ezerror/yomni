@@ -8,7 +8,7 @@ import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-regis
 import { SlotInstanceService } from "../../../packages/plugin-host/src/slots/slot-instance-service";
 
 vi.mock("electron", () => ({
-  ipcMain: { handle: vi.fn() },
+  ipcMain: { handle: vi.fn(), on: vi.fn() },
   BrowserWindow: { getAllWindows: () => [], fromWebContents: () => ({}) },
 }));
 import { ipcMain } from "electron";

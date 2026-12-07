@@ -669,6 +669,7 @@ describe("host delegation", () => {
   it("exposes bounded settings choices without model secrets or privileged delegation tools", async () => {
     const h = await harness();
     const options = await h.api.options!("project");
+    const efforts = REASONING_EFFORTS.filter((effort) => effort !== "ultra");
     expect(options).toEqual({
       tools: [
         { id: "read", title: undefined },
@@ -679,7 +680,7 @@ describe("host delegation", () => {
           profileId: "api",
           name: "API",
           models: ["test", "other"],
-          efforts: { test: REASONING_EFFORTS, other: REASONING_EFFORTS },
+          efforts: { test: efforts, other: efforts },
           defaultEfforts: { test: "none", other: "none" },
         },
       ],
