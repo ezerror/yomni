@@ -1,4 +1,5 @@
 import { usableTerminalLayout } from "./terminal-layout";
+import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
@@ -50,15 +51,17 @@ export default function TerminalPanel({
   const themeRef = useRef(snapshot.theme);
   themeRef.current = snapshot.theme;
   const startup = snapshot?.view.data as
-    | { startupError?: string; newLaunchRequired?: boolean; shiftEnter?: "escape-return" | "csi-u" }
+    | { startupError?: string; newLaunchRequired?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean }
     | undefined;
   const startupError = startup?.startupError;
   const shiftEnter = startup?.shiftEnter;
+  const windowsInputRecords = startup?.windowsInputRecords === true;
   const values =
     (snapshot?.view.data as { config?: Record<string, unknown> } | undefined)
       ?.config ?? {};
   useEffect(() => {
-    if (!element.current || !snapshot) return;
+    const host = element.current;
+    if (!host || !snapshot) return;
     const terminal = new Terminal({
       cursorBlink: true,
       convertEol: false,
@@ -73,7 +76,8 @@ export default function TerminalPanel({
     terminalRef.current = terminal;
     const fit = new FitAddon();
     terminal.loadAddon(fit);
-    terminal.open(element.current);
+    terminal.open(host);
+    const paste = createTerminalPaste(terminal, shiftEnter, windowsInputRecords);
     if (values.gpuRendering !== false) {
       try {
         terminal.loadAddon(new WebglAddon());
@@ -110,10 +114,18 @@ export default function TerminalPanel({
         }
         event.preventDefault();
         if (event.type === "keydown")
-          terminal.input(shiftEnter === "csi-u" ? "\x1b[13;2u" : "\x1b\r");
+          terminal.input(shiftEnterInput(shiftEnter));
         return false;
       });
     }
+    const clipboardPaste = (event: ClipboardEvent) => {
+      const text = event.clipboardData?.getData("text/plain");
+      if (!text || event.defaultPrevented || !id || exited) return;
+      event.preventDefault();
+      event.stopPropagation();
+      paste.paste(text);
+    };
+    host.addEventListener("paste", clipboardPaste, true);
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
     let sizeRevision = 0;
     let sentRevision = 0;
@@ -212,7 +224,11 @@ export default function TerminalPanel({
       if (event.id !== id) return;
       const offset = event.offset ?? cursor;
       const skip = Math.max(0, cursor - offset);
-      if (skip < event.data.length) terminal.write(event.data.slice(skip));
+      if (skip < event.data.length) {
+        const data = event.data.slice(skip);
+        paste.output(data);
+        terminal.write(data);
+      }
       cursor = Math.max(cursor, offset + event.data.length);
     };
     const exit = (event: TerminalExitEvent) => {
@@ -248,6 +264,7 @@ export default function TerminalPanel({
         }
       });
     const input = terminal.onData((data) => {
+      paste.input(data);
       if (id && !exited)
         void commands
           .execute("yomni.terminal.input", { tabId: id, data })
@@ -271,12 +288,13 @@ export default function TerminalPanel({
       }
     });
     const terminalResize = terminal.onResize(resizePty);
-    observer.observe(element.current);
+    observer.observe(host);
     terminal.focus();
     return () => {
       stopped = true;
       stopOutput();
       stopExit();
+      host.removeEventListener("paste", clipboardPaste, true);
       // Surface disposal closes the PTY; navigation and renderer cleanup do not.
       observer.disconnect();
       if (resizeTimer) clearTimeout(resizeTimer);
@@ -285,7 +303,7 @@ export default function TerminalPanel({
       terminal.dispose();
       if (terminalRef.current === terminal) terminalRef.current = null;
     };
-  }, [api, startupError, shiftEnter, retry]);
+  }, [api, startupError, shiftEnter, windowsInputRecords, retry]);
   useEffect(() => {
     if (terminalRef.current)
       terminalRef.current.options.theme = terminalTheme(snapshot.theme);

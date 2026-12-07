@@ -45,6 +45,7 @@ const fixture = fileURLToPath(
   new URL("./orca-terminal-fixture.cjs", import.meta.url),
 );
 const wireLog = join(output, "agent-input.log");
+const pasteWireLog = join(output, "agent-paste-input.log");
 const configPath = join(output, "config.yml");
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
 config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
@@ -472,6 +473,61 @@ try {
     await exitedAgent.click();
     await closePanel();
   }
+
+  await run("agent-clipboard-multiline", async () => {
+    if (process.platform !== "win32")
+      return {
+        status: "blocked",
+        missing: "Windows ConPTY input records are required",
+      };
+    await configureAgent({
+      name: "Clipboard parity fixture",
+      args: [pasteWireLog],
+    });
+    await openAgent("Clipboard parity fixture");
+    await terminal()
+      .locator(".xterm-helper-textarea")
+      .evaluate((target) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", "first\r\nsecond \x1b[201~");
+        target.dispatchEvent(
+          new ClipboardEvent("paste", {
+            bubbles: true,
+            cancelable: true,
+            clipboardData,
+          }),
+        );
+      });
+    const submissions = () =>
+      readFile(pasteWireLog, "utf8").catch((error) => {
+        if (error.code === "ENOENT") return "";
+        throw error;
+      });
+    await expect
+      .poll(visibleRows)
+      .toEqual(expect.arrayContaining(["> first", "| second ␛[201~"]));
+    assert.equal(
+      await submissions(),
+      "",
+      "Clipboard paste must not submit the draft",
+    );
+    await page.screenshot({ path: join(output, "agent-clipboard-draft.png") });
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(submissions)
+      .toBe(JSON.stringify("first\nsecond ␛[201~") + "\n");
+    await typeCommand("exit");
+    await expect.poll(visibleRows).toContain("PARITY_AGENT_EXITED");
+    await closePanel();
+    return {
+      status: "passed",
+      checks: [
+        "ConPTY agent retained both clipboard lines without submitting",
+        "embedded escape was displayed as printable text",
+        "one explicit Enter submitted the complete draft once",
+      ],
+    };
+  });
 
   await run("file-open-edit-save", async () => {
     const openFileManager = async () => {

@@ -9,7 +9,7 @@ import {
 import type { ModelCliTerminalLaunchRequest } from "@yomni/contracts/model-cli";
 import type { PluginRegistration, PluginUiRequest } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
-import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import { basename, isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import type { TerminalControl, TerminalProgram } from "./control";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
@@ -283,6 +283,10 @@ export function registerTerminalPanel(
             binding,
             cwd: terminal.cwd,
             shiftEnter: terminal.shiftEnter,
+            windowsInputRecords:
+              process.platform === "win32" &&
+              !!terminal.shiftEnter &&
+              !/^wsl(?:\.exe)?$/i.test(basename(terminal.shellPath)),
             config,
           },
           children: [],

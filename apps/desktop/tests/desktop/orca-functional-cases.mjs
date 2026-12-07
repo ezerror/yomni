@@ -101,6 +101,11 @@ for (const [state, line] of [
   ]);
 }
 
+desktopCases.push([
+  "src/renderer/src/components/terminal-pane/input/paste/terminal-bracketed-paste.test.ts:23",
+  [{ id: "agent-clipboard-multiline", platform: "win32", migrated: true }],
+]);
+
 export const desktopCasesBySource = new Map(desktopCases);
 
 export const worktreeCasesBySource = new Map([
@@ -180,7 +185,26 @@ export const gitReviewCasesBySource = new Map(
   ]),
 );
 
+export const terminalInputCasesBySource = new Map(
+  [
+    [
+      34,
+      "terminal-paste-partial-mode-before-interrupt",
+      "ignores a partial mode announcement from before Ctrl+C",
+    ],
+    [
+      49,
+      "terminal-paste-compound-mode-after-interrupt",
+      "resumes framing after a split compound mode announcement",
+    ],
+  ].map(([line, id, name]) => [
+    `src/renderer/src/components/terminal-pane/input/paste/terminal-bracketed-paste.test.ts:${line}`,
+    [{ id, testName: `ORCA terminal paste ${name}`, migrated: true }],
+  ]),
+);
+
 export const backendCasesBySource = new Map([
   ...worktreeCasesBySource,
   ...gitReviewCasesBySource,
+  ...terminalInputCasesBySource,
 ]);
