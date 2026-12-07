@@ -257,6 +257,18 @@ it("resolves npm wrappers without executing a shell", async () => {
     const launch = resolveLaunch(shim);
     expect(launch.args).toEqual([script]);
     expect(launch.env.ELECTRON_RUN_AS_NODE).toBe("1");
+    const extensionless = join(root, "entry");
+    await writeFile(extensionless, "#!/usr/bin/env node\n");
+    await writeFile(shim, '@"node" "%dp0%\\entry" %*');
+    expect(resolveLaunch(shim).args).toEqual([extensionless]);
+    if (process.platform === "win32") {
+      const bin = join(root, "node_modules", "example-cli", "bin");
+      const native = join(bin, "entry.exe");
+      await mkdir(bin, { recursive: true });
+      await writeFile(native, "");
+      await writeFile(shim, '@"%dp0%\\node_modules\\example-cli\\bin\\entry.exe" %*');
+      expect(resolveLaunch(shim)).toMatchObject({ executable: native, args: [] });
+    }
     await writeFile(shim, "@echo unexpected wrapper");
     expect(() => resolveLaunch(shim)).toThrow("Unsupported CLI wrapper");
   } finally {

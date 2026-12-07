@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import type { CliVersionMaintenanceDefinition } from "./cli-maintenance";
 import { resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
 
-const registry = "https://registry.npmjs.org";
+export const npmRegistry = "https://registry.npmjs.org";
 
 async function packageManifest(path: string): Promise<{
   name?: string;
@@ -13,7 +13,7 @@ async function packageManifest(path: string): Promise<{
   return JSON.parse(await readFile(join(path, "package.json"), "utf8"));
 }
 
-async function npmInstaller(env: NodeJS.ProcessEnv) {
+export async function npmInstaller(env: NodeJS.ProcessEnv) {
   for (const path of resolveLaunchCandidates("npm", env)) {
     try {
       const script = await realpath(
@@ -45,7 +45,7 @@ export function npmCliMaintenance({
     releasesUrl,
     async latestVersion(signal) {
       const response = await fetch(
-        `${registry}/${encodeURIComponent(npmPackage)}/latest`,
+        `${npmRegistry}/${encodeURIComponent(npmPackage)}/latest`,
         { signal, redirect: "error" },
       );
       if (!response.ok) return;
@@ -92,7 +92,7 @@ export function npmCliMaintenance({
             "--prefix",
             prefix,
             "--registry",
-            registry,
+            npmRegistry,
             "--no-fund",
             "--no-audit",
             `${npmPackage}@${latestVersion}`,

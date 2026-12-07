@@ -90,12 +90,13 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.operations`]: {
         ...MODEL_CLI_OPERATIONS_CONTRACT,
         methods: Object.fromEntries(
-          ["save", "inspect", "login", "logout", "cancelLogin", "remove", "redeemResetCredit", "upgrade", "saveLaunchPreferences"].map(
+          ["save", "inspect", "login", "logout", "cancelLogin", "remove", "redeemResetCredit", "upgrade", "saveLaunchPreferences", "installAgent"].map(
             (method) => [
               method,
               {
                 requiredPermissions: ["yomni.model-cli.write"],
                 ...(method === "upgrade" ? { timeoutMs: 195_000 } : {}),
+                ...(method === "installAgent" ? { timeoutMs: 240_000 } : {}),
                 ...(method === "redeemResetCredit" ? { timeoutMs: 65_000 } : {}),
                 call: (
                   input: unknown,

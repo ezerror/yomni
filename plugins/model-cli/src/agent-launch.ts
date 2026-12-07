@@ -577,6 +577,8 @@ export class CliAgentLaunchService {
         ...(!definition.chatOnly ? { terminalLaunchArgs } : {}),
         ...(windowsSandboxConfigurable ? { windowsSandboxConfigurable } : {}),
         installed,
+        ...(!installed && !definition.custom && !override?.executable &&
+            this.connections.installer.supports(definition.id) ? { canInstall: true } : {}),
         enabled: override?.enabled !== false,
         surfaces,
         surface,

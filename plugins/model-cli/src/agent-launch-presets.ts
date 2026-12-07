@@ -4,7 +4,7 @@ import { piHarnessId, piTerminalService } from "./pi/identity";
 export const nativeAgentInstallUrls: Readonly<Record<string, string>> = {
   codex: "https://developers.openai.com/codex/cli/",
   claude: "https://code.claude.com/docs/en/setup",
-  opencode: "https://opencode.ai/docs/",
+  opencode: "https://opencode.ai/v1/docs/",
   "trae-cli": "https://docs.trae.cn/cli_get-started-with-trae-cli",
   reasonix: "https://github.com/esengine/DeepSeek-Reasonix",
   kimi: "https://www.kimi.com/code/docs/en/kimi-code-cli/getting-started.html",

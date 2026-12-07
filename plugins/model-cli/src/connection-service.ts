@@ -25,6 +25,7 @@ import { isDeepStrictEqual } from "node:util";
 import { prepareRemoteCli } from "./transport/remote-cli";
 import { currentCliProcessScope } from "./transport/process-scope";
 import { CliMaintenance } from "./cli-maintenance";
+import { AgentInstallation } from "./agent-installation";
 import { resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
 import { CodexRpc } from "./adapters/codex-rpc";
 import type { CodexSandboxSetup } from "./adapters/codex-sandbox-setup";
@@ -41,6 +42,7 @@ export class ConnectionService {
   private readonly maintenance = new CliMaintenance();
   private installations: readonly CliInstallation[] = [];
   private discoveryEnv = process.env;
+  readonly installer: AgentInstallation;
   image: RuntimePorts["image"];
   file: RuntimePorts["file"];
   mcpServers: RuntimePorts["mcpServers"];
@@ -51,11 +53,12 @@ export class ConnectionService {
     openUrl: (url: string) => Promise<void>,
     adapters?: readonly ConnectionAdapter[],
   ) {
+    this.installer = new AgentInstallation(store.root);
     for (const adapter of adapters ?? createAdapters(store.root, openUrl))
       this.register(adapter);
   }
   async refreshInstallations(): Promise<boolean> {
-    this.discoveryEnv = await discoveryEnvironment();
+    this.discoveryEnv = this.installer.discoveryEnvironment(await discoveryEnvironment());
     const next = discoverClis(this.adapters(), this.discoveryEnv);
     if (isDeepStrictEqual(next, this.installations)) return false;
     this.installations = next;
@@ -86,6 +89,9 @@ export class ConnectionService {
   }
   findAgentExecutable(command: string): string | undefined {
     return findCli("", command, this.discoveryEnv).executable;
+  }
+  installAgent(id: string, executable: string, signal: AbortSignal) {
+    return this.installer.install(id, executable, this.discoveryEnv, signal);
   }
   resolveAgentExecutable(executable: string) {
     const launch = resolveLaunch(executable, this.discoveryEnv);

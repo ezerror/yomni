@@ -548,7 +548,7 @@ export class ModelCliOwner {
     raw: unknown,
     context: ServiceCallContext,
   ): Promise<unknown> {
-    if (["login", "inspect", "logout", "redeemResetCredit", "upgrade"].includes(method))
+    if (["login", "inspect", "logout", "redeemResetCredit", "upgrade", "installAgent"].includes(method))
       this.requireProcess(context);
     if (method === "login")
       return this.beginLogin(
@@ -565,6 +565,19 @@ export class ModelCliOwner {
         this.connections.upgrade(id, expected, this.current().context.signal), id);
     }
     return this.invoke(context, async () => {
+      if (method === "installAgent") {
+        const { agentId } = resolveAgentLaunchInput.parse(raw);
+        await this.refreshDiscovery();
+        const agent = (await this.launcher.catalog()).agents.find((item) => item.id === agentId);
+        if (!agent?.enabled || (!agent.installed && !agent.canInstall))
+          throw new Error("This agent does not support automatic installation");
+        if (!agent.installed) {
+          await this.connections.installAgent(agentId, agent.defaultExecutable, this.current().context.signal);
+          await this.refreshDiscovery();
+          this.notifyDiscoveryChanged();
+        }
+        return this.launcher.catalog();
+      }
       if (method === "saveLaunchPreferences") {
         const catalog = await this.launcher.save(raw);
         this.notifyDiscoveryChanged();

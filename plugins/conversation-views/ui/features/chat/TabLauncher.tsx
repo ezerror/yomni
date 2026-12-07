@@ -189,6 +189,7 @@ export function TabLauncher({
   onModelSettings,
   onAgentSettings,
   onLaunchAgent,
+  onInstallAgent,
   localAgentLaunch,
   onClose,
   onEscape,
@@ -208,6 +209,7 @@ export function TabLauncher({
     model?: ModelSelection,
     surface?: AgentLaunchSurface,
   ): Promise<void>;
+  onInstallAgent(agent: AgentLaunchCatalogItem): void;
   localAgentLaunch: boolean;
   onClose(): void;
   onEscape(): void;
@@ -360,7 +362,7 @@ export function TabLauncher({
     const chatOptions = tabChatOptions(agent, runtimes, preferredModel);
     const canChat = agent.installed && (agent.surfaces.includes("chat") || !!chatOptions.initialModel);
     const canTerminal = !!terminal && agent.terminalReady;
-    if (!agent.enabled || (!canTerminal && !(canChat && (agent.installed || chatOptions.initialModel))))
+    if (!agent.enabled || (!canTerminal && !canChat && !agent.installUrl && !agent.canInstall))
       return [];
     // An in-process harness can add Chat to a preset that only described a terminal.
     const preferred = canChat && !agent.surfaces.includes("chat")
@@ -408,11 +410,12 @@ export function TabLauncher({
       const description = needsConnection
         ? (chatSurface ? "connectForChat" : "connectForTerminal")
         : (chatSurface ? "chatSurface" : "terminalSurface");
+      const needsInstallation = !!agent && !agent.installed;
       return {
         id,
         label: name,
         ...(agent ? { keywords: [agent.name] } : {}),
-        description: t(`conversation.tabs.${description}`),
+        description: t(`conversation.tabs.${needsInstallation ? "needsInstallation" : description}`),
         icon:
           entry.id === "yomni" ? (
             <YomniLogo width={16} height={16} />
@@ -424,7 +427,9 @@ export function TabLauncher({
               size={16}
             />
           ),
-        run: needsConnection
+        run: needsInstallation
+          ? () => onInstallAgent(agent)
+          : needsConnection
           ? onModelSettings
           : () => launch(entry, surface, surface === "chat" ? initialModel : terminalSelection),
         ...(canChat && (initialModel || agent?.chatReady || canTerminal)

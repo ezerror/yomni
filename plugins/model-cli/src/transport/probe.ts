@@ -14,9 +14,13 @@ export function runCli(
   args: readonly string[],
   env: NodeJS.ProcessEnv | undefined,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     const child = spawnCli(executable, args, env ? { env } : {});
+    const abort = () => terminateTree(child);
+    signal?.addEventListener("abort", abort, { once: true });
     let stdout = "";
     const timer = setTimeout(() => {
       terminateTree(child);
@@ -31,11 +35,14 @@ export function runCli(
       }
     });
     child.on("error", (error) => {
+      signal?.removeEventListener("abort", abort);
       clearTimeout(timer);
       reject(error);
     });
     child.on("close", (code) => {
+      signal?.removeEventListener("abort", abort);
       clearTimeout(timer);
+      if (signal?.aborted) return reject(signal.reason);
       resolve({ code, stdout });
     });
     child.stdin.on("error", () => {});

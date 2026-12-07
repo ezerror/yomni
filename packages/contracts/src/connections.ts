@@ -117,6 +117,7 @@ export interface AgentLaunchCatalogItem {
   readonly terminalHandoff?: boolean | undefined;
   readonly adapterId?: string | undefined;
   readonly installUrl?: string | undefined;
+  readonly canInstall?: boolean | undefined;
   readonly custom?: boolean | undefined;
 }
 export interface AgentLaunchCatalog {

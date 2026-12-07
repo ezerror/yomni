@@ -159,3 +159,35 @@
 .workspace[data-main-panel-active="true"] > .panel-main-content {
   background: var(--yomni-page);
 }
+.agent-install-view {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  overflow: auto;
+  text-align: center;
+}
+
+.agent-install-view h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.agent-install-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 12px;
+  background: var(--yomni-surface);
+}
+
+.agent-install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

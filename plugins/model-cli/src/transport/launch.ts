@@ -1,7 +1,7 @@
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { spawn as spawnWorkspace } from "@yomni/plugin-sdk/workspace-process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync, readdirSync, statSync } from "node:fs";
 import {
   basename,
   dirname,
@@ -18,6 +18,24 @@ import { toolchainDirs } from "./toolchain-dirs";
 function file(path: string) {
   try {
     return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function nodeEntrypoint(path: string) {
+  const extension = extname(path);
+  if (/^\.(cjs|mjs|js)$/i.test(extension)) return file(path);
+  if (extension) return false;
+  try {
+    const descriptor = openSync(path, "r");
+    try {
+      const bytes = Buffer.alloc(128);
+      const size = readSync(descriptor, bytes);
+      return /^#![^\r\n]*\bnode(?:\s|$)/.test(bytes.toString("utf8", 0, size));
+    } finally {
+      closeSync(descriptor);
+    }
   } catch {
     return false;
   }
@@ -70,16 +88,20 @@ export function resolveLaunch(
   if (!path) throw new Error(`CLI executable not found: ${executable}`);
   if (/\.(cmd|bat)$/i.test(path)) {
     const source = readFileSync(path, "utf8");
-    const entry = source.match(
-      /"%(?:dp0|~dp0)%?\\([^"\r\n]+\.(?:js|cjs|mjs))"/i,
-    )?.[1];
-    if (!entry)
+    const entries = [...source.matchAll(/"%(?:dp0|~dp0)%?\\([^"\r\n]+)"/gi)]
+      .map(([, entry]) => entry!);
+    const script = entries.map((entry) => resolve(dirname(path), entry)).find(nodeEntrypoint);
+    if (!script) {
+      const native = entries.find((entry) =>
+        /^node_modules\\(?:[\w@.-]+\\)+[\w.-]+\.exe$/i.test(entry) &&
+        !entry.split("\\").includes("..") && file(resolve(dirname(path), entry)),
+      );
+      if (native) return { executable: resolve(dirname(path), native), args: [] as string[], env };
+    }
+    if (!script)
       throw new Error(
         "Unsupported CLI wrapper; select the native executable or Node entrypoint",
       );
-    const script = resolve(dirname(path), entry);
-    if (!existsSync(script))
-      throw new Error("CLI wrapper entrypoint is missing");
     const localNode = join(dirname(path), "node.exe");
     return {
       executable: file(localNode) ? localNode : process.execPath,
@@ -87,7 +109,7 @@ export function resolveLaunch(
       env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
     };
   }
-  if (/\.(cjs|mjs|js)$/i.test(path))
+  if (nodeEntrypoint(path))
     return {
       executable: process.execPath,
       args: [path],

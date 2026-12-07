@@ -62,8 +62,10 @@ export function ConversationTabs({
   onPrepareAgentConversation,
   onHandoffError,
   onNew,
+  onInstallAgent,
   agentTerminalDraft,
   onAgentTerminalDraftConsumed,
+  onReplaceSetupTab,
   onNewAgentTerminal,
   onModelSettings,
   onAgentSettings,
@@ -89,8 +91,10 @@ export function ConversationTabs({
     model?: ModelSelection,
     launchAgentId?: string,
   ): void;
-  agentTerminalDraft: { sessionId: SessionId; agentId: string; model: ModelSelection } | undefined;
+  onInstallAgent(agent: AgentLaunchCatalogItem): void;
+  agentTerminalDraft: { sessionId: SessionId; agentId: string; model?: ModelSelection } | undefined;
   onAgentTerminalDraftConsumed(sessionId: SessionId): void;
+  onReplaceSetupTab(sessionId: SessionId): void;
   onNewAgentTerminal(agentId: string, model: ModelSelection): void;
   onModelSettings(): void;
   onAgentSettings(): void;
@@ -138,6 +142,7 @@ export function ConversationTabs({
     model?: ModelSelection,
     surface?: AgentLaunchSurface,
     sessionId?: SessionId,
+    replaceSetup?: SessionId,
   ) => {
     inFlight.current?.abort();
     if (surface !== "terminal" && model?.harness) {
@@ -178,6 +183,7 @@ export function ConversationTabs({
           undefined,
           { transient: true },
         );
+        if (replaceSetup) onReplaceSetupTab(replaceSetup);
       } else {
         const selection = model ?? result.selection;
         if (!selection) {
@@ -202,7 +208,14 @@ export function ConversationTabs({
         startingTerminal.current === activeSession) return;
     startingTerminal.current = activeSession;
     onAgentTerminalDraftConsumed(activeSession);
-    void launchAgent(agentTerminalDraft.agentId, agentTerminalDraft.model, "terminal", activeSession);
+    const model = agentTerminalDraft.model;
+    void launchAgent(
+      agentTerminalDraft.agentId,
+      model,
+      "terminal",
+      model ? activeSession : undefined,
+      model ? undefined : activeSession,
+    );
   }, [activeSession, agentTerminalDraft, disabled, launchAgent, onAgentTerminalDraftConsumed, terminal]);
   const changeSurface = async () => {
     if (!activeSession || changingSurface) return false;
@@ -265,7 +278,7 @@ export function ConversationTabs({
       void changeSurface().then((switched) => { if (switched) onClose(tab); });
     } else onClose(tab);
   };
-  const canClose = (tab: ConversationTab) => !!tab.sessionId || tabs.length > 1;
+  const canClose = () => !disabled;
   const toolTabs = panels.mainPanels.filter(({ tab }) =>
     tab.id !== terminal?.id || !terminalSession(tab.resource)).map(({ id, tab }) => ({
     id,
@@ -359,7 +372,7 @@ export function ConversationTabs({
               title={label(tab)}
               closeLabel={closeLabel}
               onSelect={() => select(tab)}
-              onClose={canClose(tab) ? () => close(tab) : undefined}
+              onClose={() => close(tab)}
             >
               {label(tab)}
             </PanelDockTab>
@@ -412,6 +425,7 @@ export function ConversationTabs({
             preferredModel={preferredModel}
             onModelSettings={onModelSettings}
             onAgentSettings={onAgentSettings}
+            onInstallAgent={onInstallAgent}
             onLaunchAgent={async (agent, model, surface) => {
               if (surface === "terminal" && agent.terminalHandoff && model &&
                   (!agent.terminalModelAdapterId || !model.harness)) {
@@ -464,7 +478,7 @@ export function ConversationTabs({
           }}
           onClose={(id) => {
             const tab = tabs.find((item) => item.id === id);
-            if (tab && canClose(tab)) close(tab);
+            if (tab && canClose()) close(tab);
             else if (!tab) panels.closeMainPanel(id);
           }}
         />

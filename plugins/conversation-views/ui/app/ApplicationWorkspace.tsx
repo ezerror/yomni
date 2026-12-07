@@ -83,6 +83,8 @@ import {
   type RunStreamStore,
 } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
+import { AgentInstallView } from "../features/chat/AgentInstallView";
+import { saveConversationModel } from "../features/chat/conversation-model";
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { PanelProvider, usePanels } from "@yomni/ui-runtime";
@@ -248,10 +250,6 @@ interface ApplicationNavigation {
   readonly resolving?: boolean | undefined;
   readonly takeConversation?: () =>
     Awaited<ReturnType<typeof conversationApi.get>> | undefined;
-}
-
-function newConversationTab(projectId: string): ConversationTab {
-  return { id: `new:${projectId}`, projectId };
 }
 
 function ConversationReadTracking({
@@ -1000,10 +998,7 @@ function ProjectApp({
     if (navigation) completedNavigation.current = navigation.key;
     if (projectId !== draftProject && !(await onScopeChange(targetProject)))
       return false;
-    const draftOpen = conversationTabs.some(
-      ({ id }) => id === newConversationTab(draftProject).id,
-    );
-    conversations.newDraft(draftProject, preserveInput || (!customMode && draftOpen));
+    conversations.newDraft(draftProject, preserveInput);
     window.dispatchEvent(new Event("yomni.conversation-created-draft"));
     return true;
   }
@@ -1053,8 +1048,16 @@ function ProjectApp({
   const [agentTerminalDraft, setAgentTerminalDraft] = useState<{
     sessionId: import("@yomni/contracts").SessionId;
     agentId: string;
-    model: import("@yomni/contracts").ModelSelection;
+    model?: import("@yomni/contracts").ModelSelection;
   }>();
+  const [agentSetups, setAgentSetups] = useState<ReadonlyMap<string, import("@yomni/contracts").AgentLaunchCatalogItem>>(() => new Map());
+  const [terminalSetupSessions, setTerminalSetupSessions] = useState<ReadonlySet<string>>(() => new Set());
+  const clearAgentSetup = (id: string) => setAgentSetups((current) => {
+    if (!current.has(id)) return current;
+    const next = new Map(current);
+    next.delete(id);
+    return next;
+  });
   const tabTransitionLock = useRef(false);
   const tabsPending =
     routingBusy ||
@@ -1063,7 +1066,7 @@ function ProjectApp({
     conversations.restoring ||
     contextRestoring;
   const activeConversation = conversations.active;
-  const activeTabId = activeConversation?.id ?? newConversationTab(projectId).id;
+  const activeTabId = activeConversation?.id;
   const activeTabTitle =
     activeConversation?.recordRevision === undefined &&
     activeConversation?.messages.length === 0
@@ -1071,32 +1074,27 @@ function ProjectApp({
       : activeConversation?.title;
   const activeTabProject = activeConversation?.projectId;
   const activeTabSession = activeConversation?.id;
-  const adoptedTab = conversations.adoptedDraftSessionId;
-  useLayoutEffect(() => setConversationTabs([]), [accountKey]);
+  useLayoutEffect(() => {
+    setConversationTabs([]);
+    setAgentSetups(new Map());
+    setTerminalSetupSessions(new Set());
+  }, [accountKey]);
   useLayoutEffect(() => {
     if (!showConversationTabs || tabsPending || tabTransition) return;
-    if (activeTabSession && activeTabProject !== domainProjectId(projectId)) return;
-    const tab: ConversationTab = activeTabSession
-      ? {
-          id: activeTabSession,
-          sessionId: activeTabSession,
-          projectId,
-          title: activeTabTitle,
-        }
-      : newConversationTab(projectId);
+    if (!activeTabSession || terminalSetupSessions.has(activeTabSession) ||
+        activeTabProject !== domainProjectId(projectId)) return;
+    const tab: ConversationTab = {
+      id: activeTabSession,
+      sessionId: activeTabSession,
+      projectId,
+      title: agentSetups.get(activeTabSession)?.name ?? activeTabTitle,
+    };
     setConversationTabs((current) => {
       const index = current.findIndex(({ id }) => id === tab.id);
       if (index >= 0)
         return current[index]?.title === tab.title
           ? current
           : current.map((item, position) => (position === index ? tab : item));
-      const draftId = newConversationTab(projectId).id;
-      if (
-        tab.sessionId &&
-        adoptedTab === tab.sessionId &&
-        current.some(({ id }) => id === draftId)
-      )
-        return current.map((item) => (item.id === draftId ? tab : item));
       return [...current, tab];
     });
   }, [
@@ -1108,7 +1106,8 @@ function ProjectApp({
     activeTabProject,
     projectId,
     activeTabTitle,
-    adoptedTab,
+    agentSetups,
+    terminalSetupSessions,
   ]);
   useEffect(
     () =>
@@ -1184,10 +1183,10 @@ function ProjectApp({
       model?: import("@yomni/contracts").ModelSelection,
       launchAgentId?: string,
       startInTerminal = false,
+      installAgent?: import("@yomni/contracts").AgentLaunchCatalogItem,
     ) => {
       if (tabsPending || tabTransitionLock.current) return;
-      const activeTabId = conversations.view.getSnapshot().active?.id ??
-        newConversationTab(projectId).id;
+      const activeTabId = conversations.view.getSnapshot().active?.id;
       if (action === "select" && (!tab ||
           (tab.id === activeTabId && !conversations.view.getStage()))) return;
       if (action === "select" && tab?.sessionId && tab.projectId === projectId &&
@@ -1204,6 +1203,8 @@ function ProjectApp({
           setSourceTarget(undefined);
           setAttentionTarget(undefined);
           const draft = await conversations.openTabDraft(executor, model, launchAgentId);
+          if (draft && installAgent)
+            setAgentSetups((current) => new Map(current).set(draft.id, installAgent));
           if (draft && startInTerminal && launchAgentId && model)
             setAgentTerminalDraft({ sessionId: draft.id, agentId: launchAgentId, model });
         } else if (tab && action === "select") {
@@ -1213,12 +1214,11 @@ function ProjectApp({
             const index = conversationTabs.findIndex(({ id }) => id === tab.id);
             const next =
               conversationTabs[index + 1] ?? conversationTabs[index - 1];
-            if (
-              !(await activateConversationTab(next ?? newConversationTab(projectId)))
-            )
-              return;
+            const opened = next ? await activateConversationTab(next) : await newDraft(projectId, true);
+            if (!opened) return;
           }
           setConversationTabs((current) => current.filter(({ id }) => id !== tab.id));
+          clearAgentSetup(tab.id);
         }
       } catch (error) {
         console.warn("Conversation tab navigation failed", error);
@@ -2118,23 +2118,12 @@ function ProjectApp({
     retained = false,
   ) => {
     const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", active);
-    const selectedTabId = active?.id ?? newConversationTab(projectId).id;
-    const pane = (
-      <StreamingChatWorkspace
-        composerPreparation={retained ? undefined : composerPreparation}
-        restoredSessionId={retained ? undefined : conversations.restoredSessionId}
-        accountKey={accountKey}
-        composerEdge={<PluginComposerEdgeSlot />}
-        conversationPending={
-          routingBusy || projectBusy || conversationNavigationPending ||
-          conversations.restoring || contextRestoring || !!presentation.pending
-        }
-        renderConversationTabs={
-          showConversationTabs && !presentation.contextKey
-            ? (submissionPending, composerSelection, canHandoff) => (
+    const selectedTabId = active?.id ?? "";
+    const renderTabs = showConversationTabs && !presentation.contextKey
+      ? (submissionPending: boolean, composerSelection: import("@yomni/contracts").ModelSelection, canHandoff: boolean) => (
                 <ConversationTabs
                   activeId={selectedTabId}
-                  tabs={retained && active && !tabsWithTitles.some((tab) => tab.id === active.id)
+                  tabs={retained && active && !terminalSetupSessions.has(active.id) && !tabsWithTitles.some((tab) => tab.id === active.id)
                     ? [...tabsWithTitles, { id: active.id, sessionId: active.id, projectId, title: active.title }]
                     : tabsWithTitles}
                   projectIds={listProjects}
@@ -2158,9 +2147,16 @@ function ProjectApp({
                   onNew={(executor, model, launchAgentId) =>
                     void changeConversationTabs("new", undefined, executor, model, launchAgentId)
                   }
+                  onInstallAgent={(agent) =>
+                    void changeConversationTabs("new", undefined, undefined, undefined, agent.id, false, agent)
+                  }
                   agentTerminalDraft={agentTerminalDraft}
                   onAgentTerminalDraftConsumed={(sessionId) => setAgentTerminalDraft((draft) =>
                     draft?.sessionId === sessionId ? undefined : draft)}
+                  onReplaceSetupTab={(sessionId) => {
+                    setTerminalSetupSessions((current) => new Set(current).add(sessionId));
+                    setConversationTabs((current) => current.filter(({ id }) => id !== sessionId));
+                  }}
                   onNewAgentTerminal={(agentId, model) => {
                     void changeConversationTabs("new", undefined, undefined, model, agentId, true);
                   }}
@@ -2179,9 +2175,39 @@ function ProjectApp({
                     });
                   }}
                 />
-              )
-            : undefined
+        ) : undefined;
+    const setup = active && agentSetups.get(active.id);
+    const pane = setup && active && renderTabs ? (
+        <div className="workspace">
+          <div className="topbar conversation-tab-topbar">{renderTabs(false, selection, false)}</div>
+          <AgentInstallView
+            key={active.id}
+            agent={setup}
+            profiles={api.enabledProfiles}
+            preferredModel={selection}
+            terminalAvailable={!!domainProjectId(projectId)}
+            onChat={(model) => {
+              saveConversationModel(active, model);
+              clearAgentSetup(active.id);
+            }}
+            onTerminal={(agentId) => {
+              setAgentTerminalDraft({ sessionId: active.id, agentId });
+              clearAgentSetup(active.id);
+            }}
+            onSettings={() => setSettings("agent-launch")}
+          />
+        </div>
+    ) : (
+      <StreamingChatWorkspace
+        composerPreparation={retained ? undefined : composerPreparation}
+        restoredSessionId={retained ? undefined : conversations.restoredSessionId}
+        accountKey={accountKey}
+        composerEdge={<PluginComposerEdgeSlot />}
+        conversationPending={
+          routingBusy || projectBusy || conversationNavigationPending ||
+          conversations.restoring || contextRestoring || !!presentation.pending
         }
+        renderConversationTabs={renderTabs}
         presentation={{
           ...presentation,
           showSourceBadge: presentation.showSourceBadge ?? true,
