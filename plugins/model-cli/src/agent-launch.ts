@@ -416,6 +416,20 @@ export class CliAgentLaunchService {
     return item;
   }
 
+  async managedTerminalExecutables(): Promise<ReadonlyMap<string, string>> {
+    const preferences = await this.connections.store.agentLaunchPreferences(
+      defaultLaunchPreferences,
+    );
+    const executables = new Map<string, string>();
+    for (const preset of terminalAgentPresets) {
+      if (!("terminalProvider" in preset)) continue;
+      const { catalog, terminalExecutable } = this.entry(preset, preferences);
+      if (catalog.enabled && terminalExecutable)
+        executables.set(catalog.id, terminalExecutable);
+    }
+    return executables;
+  }
+
   private async snapshot() {
     const preferences = await this.connections.store.agentLaunchPreferences(
       defaultLaunchPreferences,

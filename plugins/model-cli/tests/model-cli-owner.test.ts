@@ -26,7 +26,7 @@ import {
   ModelConnectionTasksClient,
 } from "@yomni/plugin-sdk/model-cli";
 import { ModelProfilesClient } from "@yomni/plugin-sdk/model-profiles";
-import { AGENT_RUNTIME_CONTRACT, type AgentRunInvocation } from "@yomni/contracts";
+import { AGENT_HARNESS_CONTRACT, AGENT_RUNTIME_CONTRACT, type AgentRunInvocation } from "@yomni/contracts";
 import {
   MODEL_CLI_CATALOG_CONTRACT,
   MODEL_CLI_OPERATIONS_CONTRACT,
@@ -299,6 +299,12 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
           autoBind: true,
           bindingMode: "dynamic",
         },
+        harnessMetadata: {
+          ...AGENT_HARNESS_CONTRACT,
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
         profiles: {
           contract: "yomni.models.profiles",
           apiVersion: 1,
@@ -445,6 +451,39 @@ async function drain(stream: AsyncIterable<unknown>) {
   return events;
 }
 describe("native CLI owner", () => {
+  it("advertises the Pi engine only while its external executable is available", async () => {
+    const f = await fixture();
+    const absent = join(f.root, "pi-external.cjs");
+    const { preferences } = await f.client.launchCatalog({ refresh: true });
+    await f.client.saveLaunchPreferences({
+      ...preferences,
+      overrides: { pi: { executable: absent } },
+    });
+    const metadata = await f.consumer.selectService!("harnessMetadata", {
+      provider: "yomni.model-cli",
+      service: "yomni.model-cli.pi-harness",
+    });
+    const describePi = () => metadata.call("describe", {});
+    await expect(describePi()).resolves.toMatchObject({ name: "Pi", available: false });
+
+    const events = f.client.discoveryChanges({ signal: AbortSignal.timeout(8000) });
+    try {
+      const added = events.next();
+      await writeFile(absent, "process.exit(0);\n");
+      await f.client.launchCatalog({ refresh: true });
+      await expect(added).resolves.toMatchObject({ done: false });
+      await expect(describePi()).resolves.toMatchObject({ name: "Pi", available: true });
+
+      const removed = events.next();
+      await rm(absent);
+      await f.client.launchCatalog({ refresh: true });
+      await expect(removed).resolves.toMatchObject({ done: false });
+      await expect(describePi()).resolves.toMatchObject({ name: "Pi", available: false });
+    } finally {
+      await events.return?.();
+    }
+  });
+
   it("lets the model settings contributor discover CLIs and inspect their models", async () => {
     const f = await fixture();
     const settings = new ModelCliClient({

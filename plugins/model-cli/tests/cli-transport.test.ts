@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it, vi } from "vitest";
 import type {
@@ -15,7 +15,32 @@ import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-tra
 import { EventEmitter } from "node:events";
 import type { ChildProcess } from "node:child_process";
 import { spawnCli, resolveLaunch } from "../src/transport/launch";
-import { discoverClis, withCliVersion } from "../src/discovery";
+import { discoverClis, discoveryEnvironment, findCli, withCliVersion } from "../src/discovery";
+
+it("ignores npm-script dependency bins when discovering an installed CLI", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-discovery-"));
+  const dependencyBin = join(root, "node_modules", ".bin");
+  const externalBin = join(root, "installed");
+  const command = "yomni-discovery-fixture";
+  const dependency = join(dependencyBin, command);
+  const installed = join(externalBin, command);
+  try {
+    await mkdir(dependencyBin, { recursive: true });
+    await mkdir(externalBin);
+    await writeFile(dependency, "");
+    await writeFile(installed, "");
+    const env = await discoveryEnvironment({
+      PATH: [dependencyBin, externalBin].join(delimiter),
+      npm_lifecycle_event: "dev",
+    });
+    expect(findCli("fixture", command, env).executable).toBe(installed);
+    expect(findCli("fixture", dependency, env).executable).toBe(dependency);
+    await rm(installed);
+    expect(findCli("fixture", command, env).executable).toBeUndefined();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 it("inspects and runs a real ACP subprocess with interleaved replies and client requests", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-acp-peer-"));

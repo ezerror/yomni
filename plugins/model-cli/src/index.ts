@@ -30,7 +30,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   const owner = new ModelCliOwner(host);
   const pi = piContributions(host, new PiOwner(
     host,
-    (signal) => owner.findAgentExecutable("pi", signal),
+    (signal) => owner.findManagedTerminalExecutable("pi", signal),
     await piStoragePath(host.storagePath),
   ));
   owner.registerTerminalProvider(piTerminalService, pi.services[piTerminalService].methods.prepare.call);

@@ -3,6 +3,7 @@ import { AGENT_RUNTIME_CONTRACT, type AgentRunInvocation } from "@yomni/contract
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import type {
   PluginContext,
   ServiceCallContext,
@@ -70,6 +71,7 @@ export class ModelCliOwner {
   private readonly connections: ConnectionService;
   private publication: Promise<unknown> = Promise.resolve();
   private discovery: Promise<void> | undefined;
+  private managedTerminalExecutables: ReadonlyMap<string, string> = new Map();
   private discoveryTimer?: ReturnType<typeof setInterval>;
   private readonly discoveryListeners = new Set<(value: unknown) => void>();
   private readonly terminalProviders = new Map<string, ManagedTerminalProvider>();
@@ -273,13 +275,19 @@ export class ModelCliOwner {
     this.discoveryListeners.add(emit);
     return () => this.discoveryListeners.delete(emit);
   }
+  private notifyDiscoveryChanged() {
+    if (!this.host.signal.aborted)
+      for (const emit of this.discoveryListeners) emit({});
+  }
   private refreshDiscovery(): Promise<void> {
     if (this.discovery) return this.discovery;
     this.discovery = (async () => {
       if (this.host.signal.aborted) return;
       const changed = await this.connections.refreshInstallations();
-      if (changed && !this.host.signal.aborted)
-        for (const emit of this.discoveryListeners) emit({});
+      const managed = await this.launcher.managedTerminalExecutables();
+      const managedChanged = !isDeepStrictEqual(managed, this.managedTerminalExecutables);
+      this.managedTerminalExecutables = managed;
+      if (changed || managedChanged) this.notifyDiscoveryChanged();
     })().finally(() => {
       this.discovery = undefined;
     });
@@ -388,13 +396,10 @@ export class ModelCliOwner {
     for (const value of this.active.get(id) ?? [])
       value.abort(new Error("The CLI connection is disabled or removed"));
   }
-  async findAgentExecutable(id: string, signal: AbortSignal) {
+  async findManagedTerminalExecutable(id: string, signal: AbortSignal) {
     await this.refreshDiscovery();
     signal.throwIfAborted();
-    const agent = (await this.launcher.catalog()).agents.find(
-      (entry) => entry.id === id && entry.enabled,
-    );
-    return agent && this.connections.findAgentExecutable(agent.executable);
+    return this.managedTerminalExecutables.get(id);
   }
   registerTerminalProvider(id: string, prepare: ManagedTerminalProvider) {
     this.terminalProviders.set(id, prepare);
@@ -560,7 +565,11 @@ export class ModelCliOwner {
         this.connections.upgrade(id, expected, this.current().context.signal), id);
     }
     return this.invoke(context, async () => {
-      if (method === "saveLaunchPreferences") return this.launcher.save(raw);
+      if (method === "saveLaunchPreferences") {
+        const catalog = await this.launcher.save(raw);
+        this.notifyDiscoveryChanged();
+        return catalog;
+      }
       if (method === "save") {
         const input = connectionInput.parse(raw) as AgentConnectionInput;
         const result = await this.connections.save(input);

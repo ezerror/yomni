@@ -10,14 +10,21 @@ import { probeCli } from "./transport/probe";
 
 const exec = promisify(execFile);
 
-/** Windows GUI processes can retain an old PATH after an installer updates it. */
 export async function discoveryEnvironment(env = process.env) {
-  if (process.platform !== "win32") return env;
-  const reg = join(env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe");
+  if (process.platform !== "win32" && !env.npm_lifecycle_event) return env;
   const values = new Map(
     Object.entries(env).map(([key, value]) => [key.toLowerCase(), value]),
   );
-  const paths = await Promise.all(
+  let inheritedPath = values.get("path");
+  if (inheritedPath && env.npm_lifecycle_event) {
+    // npm run adds dependency launchers, including test fixtures, to PATH.
+    inheritedPath = inheritedPath.split(delimiter)
+      .filter((directory) => !/(?:^|[\\/])node_modules[\\/]\.bin[\\/]*$/i.test(directory))
+      .join(delimiter);
+  }
+  // A Windows GUI process can retain a stale PATH after an installer updates it.
+  const reg = join(env.SystemRoot ?? "C:\\Windows", "System32", "reg.exe");
+  const paths = process.platform === "win32" ? await Promise.all(
     [
       "HKCU\\Environment",
       "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment",
@@ -38,11 +45,11 @@ export async function discoveryEnvironment(env = process.env) {
         return undefined;
       }
     }),
-  );
+  ) : [];
   const result = { ...env };
   for (const key of Object.keys(result))
     if (key.toLowerCase() === "path") delete result[key];
-  result.PATH = [values.get("path"), ...paths].filter(Boolean).join(delimiter);
+  result.PATH = [inheritedPath, ...paths].filter(Boolean).join(delimiter);
   return result;
 }
 

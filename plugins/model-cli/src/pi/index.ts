@@ -17,7 +17,12 @@ export function piContributions(host: PluginContext, owner: PiOwner) {
         ...AGENT_HARNESS_CONTRACT,
         methods: {
           describe: {
-            call: async () => ({ id: piHarnessId, runtimeId: piRuntimeService, name: "Pi" }),
+            call: async (_input, { signal }) => ({
+              id: piHarnessId,
+              runtimeId: piRuntimeService,
+              name: "Pi",
+              available: await owner.packages.available(signal),
+            }),
           },
         },
       },

@@ -10,6 +10,10 @@ export class PiPackageStore {
     private readonly cliHome = nativePiHome,
   ) {}
 
+  async available(signal: AbortSignal) {
+    return Boolean(await this.executable(signal));
+  }
+
   async entry(signal: AbortSignal) {
     const executable = await this.executable(signal);
     if (!executable) throw new Error(piUnavailable);
