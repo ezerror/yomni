@@ -1,4 +1,9 @@
 import { imeCases } from "./orca-terminal-ime.mjs";
+import {
+  codexTransportCases,
+  terminalLinkCases,
+  worktreeRemovalBatch,
+} from "./orca-batch-cases.mjs";
 
 export const sourceCommit = "095b7fda52205d11ed7fe34f56f5fb04b26b0511";
 
@@ -118,6 +123,7 @@ desktopCases.push(
 export const desktopCasesBySource = new Map(desktopCases);
 
 export const worktreeCasesBySource = new Map([
+  ...worktreeRemovalBatch,
   [
     "src/main/git/worktrees/creation/git-dir-branch-state.test.ts:54",
     [
@@ -351,6 +357,8 @@ export const codexPatchPersistenceCasesBySource = new Map([
 ]);
 
 export const backendCasesBySource = new Map([
+  ...codexTransportCases,
+  ...terminalLinkCases,
   ...worktreeCasesBySource,
   ...gitReviewCasesBySource,
   ...terminalInputCasesBySource,

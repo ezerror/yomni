@@ -31,6 +31,47 @@ it("performs stdio RPC against a real child and rejects disconnected requests", 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it("decodes a multibyte path across separate JSONL writes", async () => {
+  const code = `
+    require('node:readline').createInterface({ input: process.stdin }).once('line', line => {
+      const { id } = JSON.parse(line);
+      const data = Buffer.from(JSON.stringify({ id, result: 'C:/rené/钩子.json' }) + '\\n');
+      const split = data.indexOf(0xc3) + 1;
+      process.stdout.write(data.subarray(0, split), () => {
+        setTimeout(() => process.stdout.write(data.subarray(split)), 30);
+      });
+    });
+  `;
+  const rpc = new StdioRpc(process.execPath, ["-e", code]);
+  try {
+    await expect(rpc.request("test/hookPath")).resolves.toBe("C:/rené/钩子.json");
+  } finally {
+    rpc.close();
+    await rpc.waitForExit();
+  }
+});
+
+it("rejects a hung request at its deadline and closes its child on disposal", async () => {
+  const code = `
+    require('node:readline').createInterface({ input: process.stdin }).on('line', line => {
+      const { id, method } = JSON.parse(line);
+      if (method === 'test/pid') process.stdout.write(JSON.stringify({ id, result: process.pid }) + '\\n');
+    });
+  `;
+  const rpc = new StdioRpc(process.execPath, ["-e", code]);
+  let pid: number;
+  try {
+    pid = await rpc.request<number>("test/pid");
+    await expect(rpc.request("test/hang", {}, 100)).rejects.toThrow(
+      "CLI request timed out: test/hang",
+    );
+  } finally {
+    rpc.close();
+    await rpc.waitForExit();
+  }
+  expect(() => process.kill(pid, 0)).toThrow();
+});
 it("keeps the Windows desktop launch marker out of the independent Codex server", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-codex-env-"));
   const marker = "Codex_Windows_Registered_Core";

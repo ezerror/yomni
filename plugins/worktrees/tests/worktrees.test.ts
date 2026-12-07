@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -185,6 +186,100 @@ for (const nested of [false, true]) {
     assert.equal(await readFile(join(other, "app", "main.txt"), "utf8"), "base\n");
   });
 }
+
+test("ORCA removal handles a squash-merged checkout and makes branch retention explicit", async (t) => {
+  const { repo, git, manager } = await fixture(t);
+  const created = await manager.create(repo, {
+    name: "Squash merge", ref: "HEAD", branch: "feature", mode: "full",
+  });
+  const checkout = simpleGit(created.path);
+  await writeFile(join(created.path, "app", "main.txt"), "feature\n");
+  await checkout.raw(["commit", "-qam", "Apply feature"]);
+  const head = await checkout.revparse(["HEAD"]);
+  await git.raw(["merge", "--squash", "feature"]);
+  await git.raw(["commit", "-qm", "Squash feature"]);
+  assert.equal(await git.raw(["diff", "HEAD", head, "--"]), "");
+
+  assert.deepEqual(await manager.remove(repo, created.id), { removed: true, branchRetained: true });
+  await assert.rejects(readdir(created.path), { code: "ENOENT" });
+  assert.equal(await git.revparse(["refs/heads/feature"]), head);
+});
+
+test("ORCA removal preserves a clean checkout with a submodule-only commit", async (t) => {
+  const { root, repo, git, manager } = await fixture(t);
+  const origin = join(root, "vendor-source");
+  await mkdir(origin);
+  const upstream = simpleGit(origin);
+  await upstream.init();
+  await upstream.raw(["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-qm", "Upstream"]);
+  execFileSync("git", ["-c", "protocol.file.allow=always", "submodule", "add", "-q", origin, "vendor"], { cwd: repo, windowsHide: true });
+  await git.raw(["commit", "-qm", "Add vendor"]);
+  const created = await manager.create(repo, {
+    name: "With vendor", ref: "HEAD", branch: "with-vendor", mode: "full",
+  });
+  const checkout = simpleGit(created.path);
+  execFileSync("git", ["-c", "protocol.file.allow=always", "submodule", "update", "--init", "-q"], { cwd: created.path, windowsHide: true });
+  const vendor = simpleGit(join(created.path, "vendor"));
+  await vendor.raw(["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-qm", "Local only"]);
+  const head = await vendor.revparse(["HEAD"]);
+  await checkout.raw(["commit", "-qam", "Record vendor commit"]);
+  assert.equal(await checkout.raw(["status", "--porcelain"]), "");
+
+  await assert.rejects(manager.remove(repo, created.id), /submodule/i);
+  assert.ok((await manager.list(repo)).entries.some(({ id }) => id === created.id));
+  assert.equal(await vendor.revparse(["HEAD"]), head);
+  assert.equal((await vendor.raw(["cat-file", "-t", head])).trim(), "commit");
+});
+
+test("ORCA removal refuses a dirty checkout with a gitlink beyond ten MiB of index records", async (t) => {
+  const { repo, manager } = await fixture(t);
+  const created = await manager.create(repo, {
+    name: "Large index", ref: "HEAD", branch: "large-index", mode: "full",
+  });
+  const checkout = simpleGit(created.path);
+  const blob = await checkout.revparse(["HEAD:app/main.txt"]);
+  const head = await checkout.revparse(["HEAD"]);
+  const entries = Array.from({ length: 48_000 }, (_, index) =>
+    `100644 ${blob}\t${"nested-directory/".repeat(12)}file-${index}.txt\n`,
+  );
+  entries.push(`160000 ${head}\tzz-vendor\n`);
+  execFileSync("git", ["update-index", "--index-info"], {
+    cwd: created.path, input: entries.join(""), windowsHide: true,
+  });
+  const vendorPath = join(created.path, "zz-vendor");
+  await mkdir(vendorPath);
+  const vendor = simpleGit(vendorPath);
+  await vendor.init();
+  await vendor.raw(["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-qm", "Vendor"]);
+  const indexed = await checkout.raw(["ls-files", "--stage", "-z"]);
+  assert.ok(Buffer.byteLength(indexed) > 10 * 1024 * 1024);
+  assert.ok(indexed.endsWith(`160000 ${head} 0\tzz-vendor\0`));
+
+  await assert.rejects(manager.remove(repo, created.id), /工作树中有改动/);
+  assert.ok((await manager.list(repo)).entries.some(({ id }) => id === created.id));
+  assert.equal(await readFile(join(created.path, "app", "main.txt"), "utf8"), "base\n");
+  assert.equal(await checkout.revparse(["HEAD"]), head);
+});
+
+test("ORCA removal retains files and branch when Git's registration has a malformed backlink", async (t) => {
+  const { repo, git, manager } = await fixture(t);
+  const created = await manager.create(repo, {
+    name: "Malformed registration", ref: "HEAD", branch: "invalid-registration", mode: "full",
+  });
+  const checkout = simpleGit(created.path);
+  const head = await checkout.revparse(["HEAD"]);
+  const admin = await checkout.revparse(["--absolute-git-dir"]);
+  const marker = join(created.path, ".git");
+  const original = await readFile(marker, "utf8");
+  await writeFile(join(admin, "gitdir"), `${marker.replaceAll("\\", "/")}/.git\n`);
+  await writeFile(join(created.path, "untracked.txt"), "keep this work\n");
+
+  await assert.rejects(manager.remove(repo, created.id));
+  assert.equal(await readFile(marker, "utf8"), original);
+  assert.equal(await readFile(join(created.path, "untracked.txt"), "utf8"), "keep this work\n");
+  assert.equal(await git.revparse(["refs/heads/invalid-registration"]), head);
+  assert.ok((await readdir(admin)).includes("gitdir"));
+});
 
 test("first conversation can create an orphan worktree before the repository's first commit", async t => {
   const root = await mkdtemp(join(tmpdir(), "yomni-worktrees-unborn-"));

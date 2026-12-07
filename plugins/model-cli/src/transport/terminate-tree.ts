@@ -20,6 +20,10 @@ export function terminateTree(child: ChildProcess) {
       stdio: "ignore",
     });
     helper.on("error", () => child.kill());
+    helper.once("exit", (code) => {
+      if (code !== 0 && child.exitCode === null && child.signalCode === null)
+        child.kill();
+    });
     helper.unref();
   } else {
     try {

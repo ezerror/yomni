@@ -17,6 +17,7 @@
     "test:watch": "node tools/test-host.mjs --watch",
     "test:desktop": "npm run build:product && node tests/desktop/chat.e2e.mjs",
     "test:orca:functional": "node tests/desktop/orca-terminal-parity.e2e.mjs",
+    "test:orca:batch": "node tests/desktop/orca-functional-batch.mjs",
     "test:all-tools": "node tests/desktop/all-tools.e2e.mjs",
     "test:git-panel": "node tests/desktop/git-panel-mount.e2e.mjs",
     "test:git-panel-host": "node tests/desktop/git-panel-host.e2e.mjs",

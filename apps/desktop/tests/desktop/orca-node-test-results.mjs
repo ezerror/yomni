@@ -5,8 +5,12 @@ import { run } from "node:test";
 import { fileURLToPath } from "node:url";
 import { sourceCommit } from "./orca-functional-cases.mjs";
 
-export async function runOrcaNodeTests(cases, testFile, execArgv = []) {
-  const [output] = process.argv.slice(2);
+export async function runOrcaNodeTests(
+  cases,
+  testFile,
+  execArgv = [],
+  output = process.argv[2],
+) {
   assert.ok(output, `Usage: node ${basename(process.argv[1])} <results.json>`);
   const variants = [...cases.values()].flat();
   const byName = new Map(
@@ -54,4 +58,5 @@ export async function runOrcaNodeTests(cases, testFile, execArgv = []) {
     JSON.stringify({ source: sourceCommit, results }, null, 2) + "\n",
   );
   if (results.some(({ status }) => status === "failed")) process.exitCode = 1;
+  return results;
 }

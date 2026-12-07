@@ -6,8 +6,14 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sourceCommit } from "./orca-functional-cases.mjs";
 
-export async function runOrcaVitest({ pluginName, cases, files, pattern }) {
-  const [output] = process.argv.slice(2);
+export async function runOrcaVitest({
+  pluginName,
+  cases,
+  files,
+  pattern,
+  config,
+  output = process.argv[2],
+}) {
   assert.ok(output, `Usage: node ${basename(process.argv[1])} <results.json>`);
   const outputPath = resolve(output);
   const evidence = `${outputPath}.vitest.json`;
@@ -26,6 +32,7 @@ export async function runOrcaVitest({ pluginName, cases, files, pattern }) {
       vitest,
       "run",
       ...files,
+      ...(config ? ["--config", config] : []),
       "--testNamePattern",
       pattern,
       "--reporter=json",
@@ -37,16 +44,23 @@ export async function runOrcaVitest({ pluginName, cases, files, pattern }) {
   if (child.error) throw child.error;
   assert.equal(child.signal, null, "Vitest was interrupted");
   const reporter = JSON.parse(await readFile(evidence, "utf8"));
-  const executed = new Map(
-    reporter.testResults.flatMap(({ assertionResults }) =>
-      assertionResults.map((result) => [result.title, result]),
-    ),
+  const executed = reporter.testResults.flatMap(({ name, assertionResults }) =>
+    assertionResults.map((result) => ({ file: resolve(name), ...result })),
   );
   const results = [...cases.values()]
     .flat()
-    .map(({ id, testName, missing }) => {
-      const result = executed.get(testName);
-      assert.ok(result, `Missing result: ${testName}`);
+    .map(({ id, testName, testFile, missing }) => {
+      const matching = executed.filter(
+        ({ title, file }) =>
+          title === testName &&
+          (!testFile || file === resolve(plugin, testFile)),
+      );
+      assert.equal(
+        matching.length,
+        1,
+        `Expected one run for ${id}: ${testName}`,
+      );
+      const [result] = matching;
       assert.ok(
         ["passed", "failed"].includes(result.status),
         `Test did not run: ${testName}`,
@@ -69,4 +83,5 @@ export async function runOrcaVitest({ pluginName, cases, files, pattern }) {
   );
   if (child.status || results.some(({ status }) => status === "failed"))
     process.exitCode = 1;
+  return results;
 }

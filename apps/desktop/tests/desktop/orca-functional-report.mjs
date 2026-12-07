@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
+import { firstBatch } from "./orca-batch-cases.mjs";
 import {
   backendCasesBySource,
   desktopCasesBySource,
@@ -85,12 +86,42 @@ const totals = {};
 for (const row of rows)
   for (const { status } of row.variants)
     totals[status] = (totals[status] ?? 0) + 1;
+const executed = new Set(["passed", "partial", "failed"]);
+const batch = Object.fromEntries(
+  Object.entries(firstBatch).map(([group, prefixes]) => {
+    const scope = rows.filter(
+      ({ source, scope }) =>
+        scope === "functional" &&
+        prefixes.some((prefix) => source.startsWith(prefix)),
+    );
+    const passed = scope.filter(({ variants }) =>
+      variants.every(({ status }) => status === "passed"),
+    );
+    const run = scope.filter(({ variants }) =>
+      variants.some(({ status }) => executed.has(status)),
+    );
+    return [
+      group,
+      {
+        sourceDefinitions: scope.length,
+        executed: run.length,
+        fullyPassed: passed.length,
+      },
+    ];
+  }),
+);
 await writeFile(
   reportPath,
   JSON.stringify(
-    { source: sourceCommit, sourceDefinitions: rows.length, totals, rows },
+    {
+      source: sourceCommit,
+      sourceDefinitions: rows.length,
+      totals,
+      batch,
+      rows,
+    },
     null,
     2,
   ) + "\n",
 );
-console.log(JSON.stringify({ sourceDefinitions: rows.length, totals }));
+console.log(JSON.stringify({ sourceDefinitions: rows.length, totals, batch }));
