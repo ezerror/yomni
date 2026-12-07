@@ -1,6 +1,10 @@
 import { mkdir, realpath, rmdir } from "node:fs/promises";
 import { join } from "node:path";
-import { spawn, type ChildProcess } from "@yomni/plugin-sdk/workspace-process";
+import {
+  sanitizeCommandDiagnostic,
+  spawn,
+  type ChildProcess,
+} from "@yomni/plugin-sdk/workspace-process";
 import type { PluginContext, TaskHandle } from "@yomni/contracts";
 import type {
   ProjectCloneInput,
@@ -68,6 +72,7 @@ export async function runCloneGit(
         env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
       },
     );
+    let diagnosticClipped = false;
     let diagnostic = "",
       pending = "",
       failure: Error | undefined;
@@ -77,9 +82,12 @@ export async function runCloneGit(
     };
     signal.addEventListener("abort", abort, { once: true });
     if (signal.aborted) abort();
-    const output = (chunk: Buffer) => {
-      const text = chunk.toString("utf8");
-      diagnostic = (diagnostic + text).slice(-8192);
+    const output = (text: string) => {
+      diagnostic += text;
+      if (diagnostic.length > 8192) {
+        diagnosticClipped = true;
+        diagnostic = diagnostic.slice(-8192);
+      }
       pending += text;
       const lines = pending.split(/[\r\n]+/);
       pending = (lines.pop() ?? "").slice(-8192);
@@ -100,8 +108,8 @@ export async function runCloneGit(
           });
       }
     };
-    child.stdout?.on("data", output);
-    child.stderr?.on("data", output);
+    child.stdout?.setEncoding("utf8").on("data", output);
+    child.stderr?.setEncoding("utf8").on("data", output);
     child.once("error", (cause) => {
       failure = cause;
     });
@@ -124,15 +132,16 @@ export async function runCloneGit(
         resolve();
         return;
       }
-      console.warn("Git clone failed", diagnostic);
+      const detail = sanitizeCommandDiagnostic(diagnostic, diagnosticClipped);
+      console.warn("Git clone failed", detail);
       reject(
         new CloneError(
           /authentication failed|permission denied|could not read username|terminal prompts disabled/i.test(
-            diagnostic,
+            detail,
           )
             ? "authenticationFailed"
             : /repository.*not found|does not exist|not a git repository|could not resolve|unable to access|could not read from remote/i.test(
-                  diagnostic,
+                  detail,
                 )
               ? "repositoryUnavailable"
               : "cloneFailed",
@@ -227,7 +236,12 @@ export class ProjectClones {
           );
           return { path };
         } catch (cause) {
-          console.warn("Project clone task failed", cause);
+          console.warn(
+            "Project clone task failed",
+            cause instanceof Error
+              ? sanitizeCommandDiagnostic(cause.message)
+              : "Clone failed",
+          );
           entry.error =
             cause instanceof CloneError ? cause.code : "cloneFailed";
           throw cause;

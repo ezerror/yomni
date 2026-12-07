@@ -4,6 +4,7 @@ import { isAbsolute } from "node:path";
 import { promisify } from "node:util";
 import { isRemotePath, remotePath, workspaceUri } from "./workspace-path";
 import { remoteTransport } from "./workspace-transport";
+export { sanitizeCommandDiagnostic } from "./process-diagnostic";
 
 /** Local JavaScript process runner that supports an interactive terminal. */
 export function consoleNodeExecutable():

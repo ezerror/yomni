@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
   codexTransportCases,
+  gitProcessBytesCases,
+  gitRemoteErrorCases,
   savedCloneCases,
   terminalEscapeCases,
   terminalLinkCases,
@@ -53,6 +55,18 @@ if (directory) {
 console.log("ORCA batch results:", directory);
 const outputFile = (owner) => join(directory, `${owner}-results.json`);
 const nodeSuites = [
+  [
+    "git-process-bytes",
+    gitProcessBytesCases,
+    "plugins/project-actions/tests/orca-git-process-bytes.test.ts",
+    ["--import", "tsx"],
+  ],
+  [
+    "project-git-remotes",
+    gitRemoteErrorCases,
+    "plugins/project-actions/tests/orca-git-remote-error.test.ts",
+    ["--import", "tsx"],
+  ],
   [
     "worktrees",
     worktreeCasesBySource,

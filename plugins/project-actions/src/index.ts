@@ -13,6 +13,7 @@ import {
   processOutput,
   readGit,
   switchBranch,
+  syncGit,
   type GitState,
 } from "./git";
 import { ScriptStore, type ProjectScript } from "./scripts";
@@ -196,13 +197,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                         input.push,
                       );
                     } else if (action.id === "push" || action.id === "pull") {
-                      if (!(await readGit(git)).upstream)
-                        throw new ActionError(
-                          "请先在终端为当前分支设置远程上游。",
-                        );
-                      await git(
-                        action.id === "pull" ? ["pull", "--ff-only"] : ["push"],
-                      );
+                      await syncGit(git, action.id);
                     } else if (action.id === "save-script")
                       await store.update(
                         project,

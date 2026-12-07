@@ -3,6 +3,8 @@ import type {
   ProcessSnapshot,
   ProcessReadResult,
 } from "@yomni/plugin-sdk/desktop";
+import { sanitizeCommandDiagnostic } from "@yomni/plugin-sdk/workspace-process";
+import { gitPushDiagnostic, isNoUpstreamError } from "./git-remote-errors";
 
 export type Commands = PluginCommandExecution["command"];
 export class ActionError extends Error {}
@@ -59,6 +61,7 @@ export async function processOutput(
   let cursor = 0,
     stdout = "",
     stderr = "";
+  let stderrClipped = false;
   try {
     for (;;) {
       signal.throwIfAborted();
@@ -73,13 +76,24 @@ export async function processOutput(
         throw new ActionError("输出过多，请在终端中查看结果。");
       for (const chunk of next.chunks) {
         if (chunk.stream === "stdout") stdout += chunk.data;
-        else stderr = (stderr + chunk.data).slice(-8192);
+        else {
+          stderr += chunk.data;
+          if (stderr.length > 8192) {
+            stderrClipped = true;
+            stderr = stderr.slice(-8192);
+          }
+        }
       }
       if (stdout.length > 2097152)
         throw new ActionError("输出过多，请在终端中查看结果。");
       if (next.status !== "exited" || next.hasMore) continue;
-      if (!successCodes.includes(next.exit?.code ?? -1))
-        throw new Error(stderr || `Process exited: ${next.exit?.code}`);
+      if (!successCodes.includes(next.exit?.code ?? -1)) {
+        const detail =
+          executable === "git"
+            ? sanitizeCommandDiagnostic(stderr, stderrClipped)
+            : stderr;
+        throw new Error(detail || `Process exited: ${next.exit?.code}`);
+      }
       return stdout;
     }
   } finally {
@@ -93,14 +107,26 @@ export function gitRunner(
   cwd: string,
   signal: AbortSignal,
 ): GitRunner {
-  return (args) =>
-    processOutput(
-      commands,
-      cwd,
-      "git",
-      ["--no-pager", "--literal-pathspecs", ...args],
-      signal,
-    );
+  return async (args) => {
+    try {
+      return await processOutput(
+        commands,
+        cwd,
+        "git",
+        ["--no-pager", "--literal-pathspecs", ...args],
+        signal,
+      );
+    } catch (error) {
+      if (signal.aborted || error instanceof ActionError) throw error;
+      const message =
+        error instanceof Error ? error.message : "Git command failed.";
+      const diagnostic =
+        args[0] === "push"
+          ? gitPushDiagnostic(message)
+          : sanitizeCommandDiagnostic(message);
+      throw new Error(diagnostic || "Git command failed.");
+    }
+  };
 }
 export function parseStatus(
   raw: string,
@@ -164,7 +190,10 @@ export async function readGit(git: GitRunner): Promise<GitState> {
     "--abbrev-ref",
     "--symbolic-full-name",
     "@{upstream}",
-  ]).catch(() => "");
+  ]).catch((error) => {
+    if (isNoUpstreamError(error)) return "";
+    throw error;
+  });
   return {
     repository: true,
     branch: branch.trim(),
@@ -183,6 +212,11 @@ export async function switchBranch(git: GitRunner, branch: string) {
       "工作区有未提交改动，请先提交或在终端中贮藏改动后再切换。",
     );
   await git(["switch", "--", branch]);
+}
+export async function syncGit(git: GitRunner, operation: "push" | "pull") {
+  if (!(await readGit(git)).upstream)
+    throw new ActionError("请先在终端为当前分支设置远程上游。");
+  await git(operation === "pull" ? ["pull", "--ff-only"] : ["push"]);
 }
 export async function commit(
   git: GitRunner,

@@ -95,17 +95,17 @@
       "id": "yomni.app-projects",
       "version": "1.0.0",
       "directory": "app-projects",
-      "package": "yomni.app-projects-1.0.0-win32-x64-149-2dd9de97899a.yomni.tgz",
+      "package": "yomni.app-projects-1.0.0-win32-x64-149-7dd781fe8cc8.yomni.tgz",
       "packageName": "@yomni/plugin-projects",
-      "sha256": "d645d2649a150d5b0b49894e2e188290bfb6a849e0e3cc2ef8b7012b30b93899",
-      "generation": "2dd9de97899ad46fa66d6710a2c4f96f242a2beed95fda70d4570770ccf961e2",
+      "sha256": "c994d07e699491df387935a1137b02fd7f29be25ec1b31b7fcebace024134b45",
+      "generation": "7dd781fe8cc8f2443b9ae5d9eac388fdc76ace421810e12082b39f73fe15781f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/projects",
-        "commit": "a215b1dae06224cae74b0c74d53a2cf88a162a8a",
+        "commit": "3585ab484496fbc3dbac4dd8f57ada5f90cbb79c",
         "dirty": true
       }
     },
@@ -833,17 +833,17 @@
       "id": "yomni.project-actions",
       "version": "0.3.0",
       "directory": "project-actions",
-      "package": "yomni.project-actions-0.3.0-win32-x64-149-43208315ac81.yomni.tgz",
+      "package": "yomni.project-actions-0.3.0-win32-x64-149-e34e6657479d.yomni.tgz",
       "packageName": "@yomni/plugin-project-actions",
-      "sha256": "55c6599d41b25ee18bd59d38d89a4c04a1eb43c1f8da5680526ce8af9101d33d",
-      "generation": "43208315ac818befc8225020d3fc458b356a16df9d68e74c438df1d4890d46e4",
+      "sha256": "222ab9495fc82ddbc603c6809fa1b063e9b5a1b5aded328685a6256039c9ab88",
+      "generation": "e34e6657479d4fc854777c8699883d26760758fcd9c87409ae6fb0daa4fe4d98",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/project-actions",
-        "commit": "98fecb600a6b52e93bdfe12fc48054ca320af7e3",
+        "commit": "3585ab484496fbc3dbac4dd8f57ada5f90cbb79c",
         "dirty": true
       }
     },

@@ -1,6 +1,8 @@
 import { imeCases } from "./orca-terminal-ime.mjs";
 import {
   codexTransportCases,
+  gitProcessBytesCases,
+  gitRemoteErrorCases,
   orphanRemovalCases,
   savedCloneCases,
   terminalEscapeCases,
@@ -372,6 +374,8 @@ export const codexPatchPersistenceCasesBySource = new Map([
 
 export const backendCasesBySource = new Map([
   ...codexTransportCases,
+  ...gitProcessBytesCases,
+  ...gitRemoteErrorCases,
   ...savedCloneCases,
   ...terminalEscapeCases,
   ...terminalLinkCases,

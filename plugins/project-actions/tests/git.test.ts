@@ -9,6 +9,7 @@ import {
   commit,
   readGit,
   switchBranch,
+  syncGit,
   parseStatus,
   parseNumstat,
   processOutput,
@@ -132,6 +133,39 @@ test("non-repositories are supported but missing Git is an error", async () => {
       throw new Error("spawn git ENOENT");
     }),
     /ENOENT/,
+  );
+});
+test("ORCA Git verifies the fast-forward-only policy against a real divergent remote", async (t) => {
+  const { root, git } = await repository(t);
+  const remote = join(root, "remote.git");
+  await exec("git", ["init", "--bare", remote], { windowsHide: true });
+  await git(["commit", "--allow-empty", "-m", "Base"]);
+  await git(["remote", "add", "origin", remote]);
+  await git(["push", "-u", "origin", "main"]);
+  const second = join(root, "second");
+  await exec("git", ["clone", "-b", "main", remote, second], {
+    windowsHide: true,
+  });
+  const remoteGit = (args: string[]) =>
+    exec("git", args, { cwd: second, windowsHide: true });
+  await remoteGit([
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=fixture@example.invalid",
+    "commit",
+    "--allow-empty",
+    "-m",
+    "Remote only",
+  ]);
+  await remoteGit(["push"]);
+  await git(["commit", "--allow-empty", "-m", "Local only"]);
+  const head = await git(["rev-parse", "HEAD"]);
+  await assert.rejects(syncGit(git, "pull"), /Not possible to fast-forward/i);
+  assert.equal(await git(["rev-parse", "HEAD"]), head);
+  assert.match(
+    await git(["rev-list", "--left-right", "--count", "HEAD...@{upstream}"]),
+    /^1\s+1/,
   );
 });
 test("process resources release even when output is lost", async () => {

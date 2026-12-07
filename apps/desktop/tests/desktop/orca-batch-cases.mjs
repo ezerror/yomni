@@ -5,6 +5,55 @@ const test = (id, testName, missing) => ({
   ...(missing ? { missing } : {}),
 });
 
+const remoteErrorSource = "src/shared/git/remotes/git-remote-error.test.ts";
+export const gitRemoteErrorCases = new Map([
+  ...[
+    [15, 20, "redacts URL user-info example"],
+    [45, 2, "redacts ANSI-bearing stale lease URL example"],
+    [73, 2, "ignores unrelated stale info example"],
+    [122, 2, "redacts submodule push failure example"],
+  ].map(([line, count, label]) => [
+    `${remoteErrorSource}:${line}`,
+    Array.from({ length: count }, (_, index) =>
+      test(`git-remote-${line}-${index + 1}`, `ORCA Git ${label} ${index + 1}`),
+    ),
+  ]),
+  ...[
+    [66, "requires the stale lease rejection on one line"],
+    [83, "keeps redacted local pre-push hook diagnostics"],
+    [105, "leaves a remote pre-receive rejection classified as remote"],
+    [133, "propagates a fatal ambiguous ref unrelated to the upstream"],
+    [
+      149,
+      "checks a divergent pull with a known upstream",
+      "ORCA can retry an implicit pull using merge. Project Actions explicitly requests fast-forward only.",
+    ],
+    [164, "respects an explicit fast-forward-only pull"],
+    [174, "does not retry a pull after an unrelated failure"],
+  ].map(([line, title, missing]) => [
+    `${remoteErrorSource}:${line}`,
+    [test(`git-remote-${line}`, `ORCA Git ${title}`, missing)],
+  ]),
+]);
+
+const gitProcessBytesSource =
+  "src/main/git/command-runner/process-capture/exec-file-capture-bytes.test.ts";
+export const gitProcessBytesCases = new Map(
+  [
+    [21, "preserves arbitrary bytes on both streams"],
+    [30, "preserves bytes and the nonzero exit status"],
+    [
+      39,
+      "rejects overflow and retains the clipped stdout bytes",
+      "Node returns the clipped overflowing stream. ORCA also guarantees both clipped streams and the Git exit code.",
+    ],
+    [54, "strips a WSL process-group marker"],
+  ].map(([line, title, missing]) => [
+    `${gitProcessBytesSource}:${line}`,
+    [test(`git-process-bytes-${line}`, `ORCA Git process ${title}`, missing)],
+  ]),
+);
+
 const savedCloneSource =
   "src/main/git/repositories/cloning/saved-clone-target.test.ts";
 const requiresReuse =

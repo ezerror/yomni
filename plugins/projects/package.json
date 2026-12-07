@@ -6,7 +6,8 @@
   "license": "MIT",
   "files": [
     "yomni-manifest.json",
-    "dist"
+    "dist",
+    "THIRD_PARTY_NOTICES.txt"
   ],
   "exports": "./dist/index.cjs",
   "scripts": {
