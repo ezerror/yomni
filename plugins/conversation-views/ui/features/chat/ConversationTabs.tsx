@@ -48,6 +48,7 @@ export function ConversationTabs({
   profiles,
   preferredModel,
   canHandoff,
+  onAgentReturned,
   onHandoffError,
   onNew,
   onModelSettings,
@@ -66,6 +67,7 @@ export function ConversationTabs({
   profiles: readonly ModelProfile[];
   preferredModel: ModelSelection;
   canHandoff: boolean;
+  onAgentReturned(): Promise<void>;
   onHandoffError(): void;
   onNew(
     executor?: ConversationExecutorRef,
@@ -192,6 +194,7 @@ export function ConversationTabs({
           { scope: { projectId: domainProjectId(projectId), sessionId: activeSession } },
         );
         panels.closeMainPanel(terminalHandoff.id);
+        await onAgentReturned();
       } else if (handoffAgent) {
         await launchAgent(handoffAgent.id, preferredModel, "terminal", activeSession);
       }

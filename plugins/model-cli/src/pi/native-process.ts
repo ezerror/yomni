@@ -112,7 +112,7 @@ export class NativePiProcess {
               reject(new Error("Pi did not respond. Retry the operation."));
             }, timeoutMs)
           : undefined;
-      this.pending.set(id, { resolve, reject, timer });
+      this.pending.set(id, { resolve, reject, ...(timer ? { timer } : {}) });
       void this.send({ ...record, id }).catch((error) => {
         clearTimeout(timer);
         this.pending.delete(id);
@@ -177,6 +177,7 @@ export async function piCommand(
       ...nodeEnvironment(program.env),
       PI_CODING_AGENT_DIR: home,
       NO_COLOR: "1",
+      FORCE_COLOR: "0",
       GIT_TERMINAL_PROMPT: "0",
     },
     windowsHide: true,
@@ -219,7 +220,7 @@ export async function piCommand(
   signal.throwIfAborted();
   if (code !== 0)
     throw new Error(
-      "Pi could not manage this package. Check its source and retry.",
+      "Could not read installed Pi packages. Check your Pi CLI and retry.",
     );
   return output;
 }

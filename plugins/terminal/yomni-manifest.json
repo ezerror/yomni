@@ -972,6 +972,13 @@
           "id": "yomni.terminal.agent-control.finish",
           "title": "Return an agent terminal to Chat",
           "description": "Wait for the terminal agent to finish its turn and release its session.",
+          "group": {
+            "id": "yomni.terminal",
+            "title": "Terminal",
+            "locales": {
+              "zh-CN": { "title": "终端" }
+            }
+          },
           "effect": "execute",
           "scope": "conversation",
           "target": {

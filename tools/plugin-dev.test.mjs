@@ -174,7 +174,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
   const root = await mkdtemp(join(tmpdir(), "yomni-dev-all-"));
   try {
     const host = root;
-    for (const name of ["pets", "pi-agent", "filesystem"]) {
+    for (const name of ["pets", "model-cli", "filesystem"]) {
       const directory = join(root, "plugins", `plugin-${name}`);
       await mkdir(directory, { recursive: true });
       await writePluginPackage(directory, { id: `yomni.${name}` });
@@ -193,7 +193,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
     );
     assert.deepEqual(
       result.plugins.map((item) => item.id),
-      ["yomni.filesystem", "yomni.pets", "yomni.pi-agent"],
+      ["yomni.filesystem", "yomni.model-cli", "yomni.pets"],
     );
     const config = {
       profiles: {

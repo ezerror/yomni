@@ -1,7 +1,7 @@
 /** Rendezvous preserves the host's persist-before-execute backpressure. */
 export class RuntimeChannel<T> {
   private pending: { value: T; accept: () => void }[] = [];
-  private wake?: () => void;
+  private wake: (() => void) | undefined;
   private stopped = false;
   private failure?: unknown;
 

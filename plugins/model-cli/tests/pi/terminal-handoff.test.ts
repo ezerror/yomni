@@ -1,19 +1,27 @@
-import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentEvent, ChatMessage, ModelRequest, PluginContext, ServiceCallContext } from "@yomni/contracts";
 import type { ConversationRecordMessage } from "@yomni/contracts/conversation-records";
 import { recordMessages, restoreRecordMessages } from "@yomni/plugin-sdk/conversation-records";
 import { expect, it } from "vitest";
-import { toNative, historyKey } from "../src/native-messages";
-import { NativePiRuntime } from "../src/native-runtime";
-import { PiPackageStore } from "../src/package-store";
-import { PiSessionFile, piConversationDirectory, readPiChatBinding, savePiChatBinding } from "../src/session-file";
-import { preparePiHandoff } from "../src/terminal-handoff";
+import { toNative, historyKey } from "../../src/pi/native-messages";
+import { NativePiRuntime } from "../../src/pi/native-runtime";
+import { PiPackageStore } from "../../src/pi/package-store";
+import { PiSessionFile, piConversationDirectory, readPiChatBinding, savePiChatBinding } from "../../src/pi/session-file";
+import { preparePiHandoff } from "../../src/pi/terminal-handoff";
+import { piStoragePath } from "../../src/pi/storage";
 import { externalPi } from "./native-fixture";
 
-it("returns Terminal turns to the same conversation and resumes them through external Pi RPC", async () => {
+it("adopts previous Pi data and resumes its original session across Terminal and external Pi RPC", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-pi-handoff-"));
+  const pluginStorage = join(root, "yomni.model-cli");
+  const legacyStorage = join(root, "yomni.pi-agent");
+  expect(await piStoragePath(pluginStorage)).toBe(join(pluginStorage, "pi"));
+  await mkdir(join(legacyStorage, "native"), { recursive: true });
+  await writeFile(join(legacyStorage, "native", "settings.json"), '{"packages":["npm:existing-extension"]}');
+  const storage = await piStoragePath(pluginStorage);
+  expect(storage).toBe(legacyStorage);
   const signal = new AbortController().signal;
   const sessionId = "test-conversation" as ModelRequest["sessionId"];
   const messages = (id: string, role: ChatMessage["role"], content: string): ChatMessage => ({
@@ -27,7 +35,7 @@ it("returns Terminal turns to the same conversation and resumes them through ext
   let revision = 1;
   const record = () => ({ id: sessionId, revision, messages: transcript });
   const host = {
-    storagePath: root,
+    storagePath: pluginStorage,
     signal,
     services: {
       recordsQuery: { call: async () => record() },
@@ -41,8 +49,9 @@ it("returns Terminal turns to the same conversation and resumes them through ext
       },
     },
   } as unknown as PluginContext;
-  const packages = new PiPackageStore(join(root, "native"), async () => externalPi);
-  const directory = piConversationDirectory(root, sessionId);
+  const packages = new PiPackageStore(join(storage, "native"), async () => externalPi, () => join(root, "cli-home"));
+  await writeFile(join(storage, "native", "settings.json"), '{"packages":[]}');
+  const directory = piConversationDirectory(storage, sessionId);
   const workspacePath = join(root, "project");
   await mkdir(directory, { recursive: true });
   await mkdir(workspacePath);
@@ -57,7 +66,8 @@ it("returns Terminal turns to the same conversation and resumes them through ext
       history: historyKey(chat),
     });
 
-    const terminal = await preparePiHandoff(host, { signal, sessionId } as ServiceCallContext, packages);
+    const context: ServiceCallContext = { caller: "yomni.model-cli", depth: 0, signal, sessionId };
+    const terminal = await preparePiHandoff(host, context, packages, storage);
     try {
       expect(terminal.file).toBe(file.file);
       await expect(packages.acquire(sessionId)).rejects.toThrow(/finish/);
@@ -83,8 +93,8 @@ it("returns Terminal turns to the same conversation and resumes them through ext
         },
       },
     }, {
-      storage: root,
-      assets: resolve("assets"),
+      storage,
+      assets: resolve("assets/pi"),
       packages,
       approve: async () => false,
       interaction: async () => undefined,

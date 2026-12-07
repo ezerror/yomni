@@ -17,7 +17,10 @@
     "yomni.process.spawn",
     "yomni.network.fetch",
     "yomni.connectors.configurations.read",
-    "yomni.app-workspaces.read"
+    "yomni.app-workspaces.read",
+    "yomni.conversations.read",
+    "yomni.conversations.write",
+    "yomni.notifications.show"
   ],
   "provides": {
     "yomni.model-cli.claude-harness": {
@@ -68,6 +71,20 @@
     "yomni.model-cli.image-tasks": {
       "contract": "yomni.models.connection-tasks",
       "apiVersion": 1
+    },
+    "yomni.model-cli.pi-runtime": {
+      "contract": "yomni.agent.runtime",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.model-cli.pi-harness": {
+      "contract": "yomni.agent.harness",
+      "apiVersion": 1
+    },
+    "yomni.model-cli.pi-terminal-launch": {
+      "contract": "yomni.models.managed-terminal-provider",
+      "apiVersion": 1,
+      "transport": "reference"
     }
   },
   "consumes": {
@@ -157,6 +174,34 @@
       "autoBind": true,
       "optional": true,
       "bindingMode": "dynamic"
+    },
+    "recordsQuery": {
+      "contract": "yomni.conversations.records.query",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "recordsWrite": {
+      "contract": "yomni.conversations.records.write",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelProfiles": {
+      "contract": "yomni.models.profiles",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true
+    },
+    "modelInference": {
+      "contract": "yomni.models.inference",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
   "declarations": {
@@ -223,6 +268,33 @@
             "zh": {
               "title": "读取原生 CLI 进程",
               "description": "读取运行中的托管进程及其工作区归属。"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.pi-terminal-launch.prepare",
+          "title": "Open Pi in a terminal",
+          "description": "Start Pi with the selected model connection in an interactive terminal.",
+          "scope": "global",
+          "effect": "execute",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.managed-terminal-provider",
+            "operation": "prepare"
+          },
+          "locales": {
+            "zh": {
+              "title": "在终端中打开 Pi",
+              "description": "使用所选模型连接，在交互式终端中启动 Pi。"
             }
           },
           "group": {
@@ -529,7 +601,10 @@
               }
             }
           },
-          "effects": ["read", "execute"]
+          "effects": [
+            "read",
+            "execute"
+          ]
         },
         {
           "id": "yomni.model-cli.list",
@@ -611,7 +686,10 @@
               }
             }
           },
-          "effects": ["read", "execute"]
+          "effects": [
+            "read",
+            "execute"
+          ]
         },
         {
           "id": "yomni.model-cli.check-version",
@@ -762,7 +840,10 @@
               }
             }
           },
-          "effects": ["read", "execute"]
+          "effects": [
+            "read",
+            "execute"
+          ]
         },
         {
           "id": "yomni.model-cli.login",
@@ -952,6 +1033,103 @@
               }
             }
           }
+        },
+        {
+          "id": "yomni.model-cli.pi.run",
+          "title": "Run Pi harness",
+          "description": "Run Pi with the selected model connection and Yomni-authorized tools.",
+          "effect": "execute",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent.runtime",
+            "operation": "run"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "运行 Pi 引擎",
+              "description": "使用所选模型连接及 Yomni 已授权工具运行 Pi。"
+            }
+          },
+          "group": {
+            "id": "yomni.model-cli.pi",
+            "title": "Pi Harness",
+            "locales": {
+              "zh-CN": {
+                "title": "Pi 引擎"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.pi.describe",
+          "title": "Read Pi harness",
+          "description": "Read Pi harness metadata.",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent.harness",
+            "operation": "describe"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取 Pi 引擎",
+              "description": "读取 Pi 引擎信息。"
+            }
+          },
+          "group": {
+            "id": "yomni.model-cli.pi",
+            "title": "Pi Harness",
+            "locales": {
+              "zh-CN": {
+                "title": "Pi 引擎"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.pi.terminal.prepare",
+          "title": "Open Pi in a terminal",
+          "description": "Start Pi with the selected model connection in an interactive terminal.",
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.managed-terminal-provider",
+            "operation": "prepare"
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "在终端中打开 Pi",
+              "description": "使用所选模型连接，在交互式终端中启动 Pi。"
+            }
+          },
+          "group": {
+            "id": "yomni.model-cli.pi",
+            "title": "Pi Harness",
+            "locales": {
+              "zh-CN": {
+                "title": "Pi 引擎"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.dialog.confirm",
+          "reason": "Present native Pi extension confirmations"
+        },
+        {
+          "id": "yomni.dialog.prompt",
+          "reason": "Present native Pi extension inputs and choices"
+        },
+        {
+          "id": "yomni.message.show",
+          "reason": "Present native Pi extension notifications"
         }
       ]
     }
@@ -960,5 +1138,10 @@
     "yomni.connectors.configurations.read",
     "yomni.agent-tools.execute",
     "yomni.app-workspaces.read"
-  ]
+  ],
+  "requiresHost": {
+    "yomni.context.lifetime": 2,
+    "yomni.context.public": 1,
+    "yomni.services.callerAuthority": 1
+  }
 }

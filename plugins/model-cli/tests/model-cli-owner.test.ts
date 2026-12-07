@@ -83,6 +83,7 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
   const directory = root;
   const enabled = new Set([
     "yomni.models",
+    "yomni.conversations",
     "yomni.model-cli",
     "yomni.agent-tools",
     "example.cli-consumer",
@@ -99,7 +100,9 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
     await rm(directory, { recursive: true, force: true });
   });
   runtime.add(await builtSource("models"));
+  runtime.add(await builtSource("conversations"));
   runtime.add({
+    resourcePath: fileURLToPath(new URL("../", import.meta.url)),
     manifest: parsePluginManifest({
       id: pkg.yomni.id,
       name: pkg.name,

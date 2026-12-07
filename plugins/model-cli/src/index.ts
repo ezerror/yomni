@@ -14,6 +14,10 @@ import manifest from "../yomni-manifest.json";
 import { ModelCliOwner } from "./owner";
 import { apiHarnessServices } from "./api-harness";
 import { HandoffFiles } from "./protocols/handoff-files";
+import { piContributions } from "./pi";
+import { PiOwner } from "./pi/owner";
+import { piStoragePath } from "./pi/storage";
+import { piTerminalService } from "./pi/identity";
 import { join } from "node:path";
 import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import {
@@ -24,6 +28,12 @@ import {
 export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
   const owner = new ModelCliOwner(host);
+  const pi = piContributions(host, new PiOwner(
+    host,
+    (signal) => owner.findAgentExecutable("pi", signal),
+    await piStoragePath(host.storagePath),
+  ));
+  owner.registerTerminalProvider(piTerminalService, pi.services[piTerminalService].methods.prepare.call);
   host.lifetime.defer(() => owner.close());
   await HandoffFiles.cleanAbandoned(join(host.storagePath, "handoffs"));
   await owner.publish();
@@ -32,6 +42,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
+      ...pi.services,
       ...apiHarnessServices(host, owner),
       [`${host.pluginId}.terminal-launch`]: {
         ...MODEL_CLI_TERMINAL_LAUNCH_CONTRACT,

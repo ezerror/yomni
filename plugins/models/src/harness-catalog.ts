@@ -10,6 +10,7 @@ import { effort, protocol } from "./schemas";
 const descriptor = z
   .object({
     id: z.string().min(1).max(200),
+    runtimeId: z.string().min(1).max(200).optional(),
     name: z.string().min(1).max(80),
     available: z.boolean().optional(),
     protocol: protocol.optional(),
@@ -63,10 +64,11 @@ export async function availableHarnesses(
                 const value = descriptor.parse(
                   await handle.call("describe", {}),
                 );
-                const runtime = entry.manifest.provides?.[value.id];
+                const runtimeId = value.runtimeId ?? value.id;
+                const runtime = entry.manifest.provides?.[runtimeId];
                 if (
                   value.available === false ||
-                  !value.id.startsWith(entry.manifest.id + ".") ||
+                  !runtimeId.startsWith(entry.manifest.id + ".") ||
                   runtime?.contract !== AGENT_RUNTIME_CONTRACT.contract ||
                   runtime.apiVersion !== 1 ||
                   runtime.transport !== "reference"
@@ -74,6 +76,7 @@ export async function availableHarnesses(
                   return undefined;
                 const option: AgentHarnessOption = {
                   id: value.id,
+                  ...(value.runtimeId ? { runtimeId: value.runtimeId } : {}),
                   name: value.name,
                   provider: entry.manifest.id,
                   ...(value.protocol ? { protocol: value.protocol } : {}),

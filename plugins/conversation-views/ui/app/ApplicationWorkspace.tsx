@@ -2133,6 +2133,7 @@ function ProjectApp({
                   profiles={api.enabledProfiles}
                   preferredModel={composerSelection}
                   canHandoff={canHandoff}
+                  onAgentReturned={conversations.refresh}
                   onHandoffError={() => setWorkbenchError(t("conversation.tabs.agentHandoffFailed"))}
                   onModelSettings={() => setSettings("models")}
                   onAgentSettings={() => setSettings("agent-launch")}

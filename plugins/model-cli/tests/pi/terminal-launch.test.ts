@@ -13,7 +13,7 @@ import {
   type ModelInferenceRequest,
 } from "@yomni/contracts/model-inference";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { preparePiTerminal } from "../src/terminal-launch";
+import { preparePiTerminal } from "../../src/pi/terminal-launch";
 import { externalPi } from "./native-fixture";
 
 const roots: string[] = [];
@@ -82,7 +82,7 @@ async function fixture(kind: "api" | "account" | "agent") {
     signal: plugin.signal,
     lifetime: { revokedSignal: plugin.signal },
     services: {
-      modelSelection: selectionService,
+      selection: selectionService,
       modelProfiles: {
         subscribe: (_event: string, scope: { signal: AbortSignal }) =>
           on(changed, "change", scope),

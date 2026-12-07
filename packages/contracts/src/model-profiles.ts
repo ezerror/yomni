@@ -166,6 +166,8 @@ export interface ModelSelection {
 
 export interface AgentHarnessOption {
   readonly id: string;
+  /** The owning provider's runtime service when the saved route ID has a different name. */
+  readonly runtimeId?: string;
   readonly name: string;
   readonly provider: string;
   /** Wire protocol required by a native worker. Omitted for ModelAdapter consumers. */

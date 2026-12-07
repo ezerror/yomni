@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { mkdtemp, readFile, readdir, mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { NativePiRuntime, type NativePiOptions } from "../src/native-runtime";
-import { PiPackageStore } from "../src/package-store";
-import { PiOwner } from "../src/owner";
+import { tmpdir } from "node:os";
+import { NativePiRuntime, type NativePiOptions } from "../../src/pi/native-runtime";
+import { PiPackageStore } from "../../src/pi/package-store";
+import { piCommand } from "../../src/pi/native-process";
+import { PiOwner } from "../../src/pi/owner";
 import { externalPi } from "./native-fixture";
 import type {
   AgentEvent,
@@ -11,19 +13,20 @@ import type {
   ModelRequest,
 } from "@yomni/contracts";
 
-const assets = resolve("assets");
+const assets = resolve("assets/pi");
 async function fixture(
   dependencies: AgentRuntimeDependencies,
   extra: Partial<NativePiOptions> = {},
 ) {
-  const storage = await mkdtemp("D:/pals/pal-test-temp/pi-native-");
-  const packages = new PiPackageStore(
-    join(storage, "native"),
-    async () => externalPi,
-  );
-  await packages.initialize();
+  const storage = await mkdtemp(join(tmpdir(), "yomni-pi-native-"));
+  const nativeHome = join(storage, "native");
+  const cliHome = join(storage, "cli-home");
+  await mkdir(nativeHome);
+  await mkdir(cliHome);
+  const packages = new PiPackageStore(nativeHome, async () => externalPi, () => cliHome);
   return {
     storage,
+    cliHome,
     packages,
     runtime: new NativePiRuntime(dependencies, {
       storage,
@@ -76,11 +79,7 @@ describe("full Pi Coding Agent RPC", () => {
       join(directory, "extension.mjs"),
       `export default pi => pi.registerCommand("window_input", {description:"Input", async handler(args, ctx) { await ctx.ui.input("Bound window"); }});`,
     );
-    await fx.packages.mutate(
-      "install",
-      directory,
-      new AbortController().signal,
-    );
+    await writeFile(join(fx.packages.home, "settings.json"), JSON.stringify({ packages: [directory] }));
     let focused = true,
       captured = 0,
       prompted = 0;
@@ -100,7 +99,7 @@ describe("full Pi Coding Agent RPC", () => {
           },
         };
       },
-    } as never, async () => externalPi);
+    } as never, async () => externalPi, fx.storage, () => fx.cliHome);
     const input = request([
       {
         id: "window",
@@ -231,7 +230,7 @@ describe("full Pi Coding Agent RPC", () => {
     );
   }, 45000);
 
-  it("executes the official runtime, persists intent before host tools, and resumes its native session", async () => {
+  it("commits each native tool round before preparing the next and resumes its native session", async () => {
     let calls = 0,
       executions = 0,
       committed = false;
@@ -246,13 +245,16 @@ describe("full Pi Coding Agent RPC", () => {
               name: "record",
               input: { value: "saved" },
             };
-          else {
+          else if (calls === 2) {
+            expect(input.messages.at(-1)).toMatchObject({ role: "tool", toolCallId: "call-1", content: "saved" });
+            yield { type: "tool-call", id: "call-2", name: "record", input: { value: "saved again" } };
+          } else {
             expect(
               input.messages.some(
                 (item) => item.role === "tool" && item.content === "saved",
               ),
             ).toBe(true);
-            if (calls === 3)
+            if (calls === 4)
               expect(input.messages).toEqual(
                 expect.arrayContaining([
                   expect.objectContaining({
@@ -291,26 +293,35 @@ describe("full Pi Coding Agent RPC", () => {
         ],
         title: () => "Record",
         completedCall: () => undefined,
-        execute: async () => {
+        execute: async (call) => {
           expect(committed).toBe(true);
           executions++;
-          return "saved";
+          return (call.input as { value: string }).value;
         },
       },
     });
     const events: AgentEvent[] = [];
     const initial = request();
     for await (const event of fx.runtime.run(initial)) {
-      if (event.type === "tool-round-prepared") committed = true;
+      if (event.type === "tool-round-prepared") {
+        expect(committed).toBe(false);
+        committed = true;
+      }
+      if (event.type === "messages") {
+        expect(event.messages.map((message) => message.role)).toEqual(["assistant", "tool"]);
+        expect(event.messages[0]?.toolCalls?.[0]?.id).toBe(event.messages[1]?.toolCallId);
+        committed = false;
+      }
       events.push(event);
     }
-    expect(calls).toBe(2);
+    expect(calls).toBe(3);
+    expect(committed).toBe(false);
     expect(
       events.filter((event) => event.type === "tool-finished"),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     expect(events.at(-1)).toMatchObject({
       type: "completed",
-      usage: { inputTokens: 20, outputTokens: 10 },
+      usage: { inputTokens: 30, outputTokens: 15 },
     });
     const sessionRoot = join(
       fx.storage,
@@ -375,15 +386,15 @@ describe("full Pi Coding Agent RPC", () => {
     ]);
     for await (const _event of fx.runtime.run(followUp)) {
     }
-    expect(calls).toBe(3);
-    expect(executions).toBe(1);
+    expect(calls).toBe(4);
+    expect(executions).toBe(2);
     const resumed = JSON.parse(
       await readFile(join(sessionRoot, "yomni-state.json"), "utf8"),
     );
     expect(resumed.file).toBe(first.file);
   }, 45000);
 
-  it("loads a native Pi package, approves its tool and UI request, then disables and removes it", async () => {
+  it("loads CLI-installed and legacy packages, preserves approvals, and sees CLI changes on the next turn", async () => {
     let calls = 0,
       committed = false,
       approvals = 0,
@@ -451,13 +462,12 @@ describe("full Pi Coding Agent RPC", () => {
       join(directory, "extension.mjs"),
       `export default function(pi) { pi.registerCommand("native_ping", {description:"Native command", async handler(args,ctx){await ctx.ui.input("Native question");}}); pi.registerTool({name:"native_echo",label:"Native echo",description:"Echo a value",parameters:{type:"object",properties:{value:{type:"string"}},required:["value"]},async execute(id,input,signal,update,ctx){ const answer=await ctx.ui.input("Native question"); return {content:[{type:"text",text:input.value+":"+answer}]}; }}); }`,
     );
-    const installed = await fx.packages.mutate(
-      "install",
-      directory,
-      new AbortController().signal,
-    );
-    const source = installed.packages[0]!.source;
-    expect(installed.packages).toContainEqual({ source, enabled: true });
+    const signal = new AbortController().signal;
+    const legacy = join(fx.storage, "legacy.mjs");
+    await writeFile(legacy, `export default pi => pi.registerCommand("legacy_ping", {description:"Legacy command", async handler(args, ctx) { await ctx.ui.input("Native question"); }});`);
+    await writeFile(join(fx.packages.home, "settings.json"), JSON.stringify({ packages: [legacy] }));
+    const legacyConfig = await readFile(join(fx.packages.home, "settings.json"), "utf8");
+    await piCommand(externalPi, ["install", directory, "--no-approve"], fx.cliHome, signal);
     for await (const event of fx.runtime.run(request())) {
       if (event.type === "tool-round-prepared") committed = true;
     }
@@ -465,11 +475,11 @@ describe("full Pi Coding Agent RPC", () => {
     expect(questions).toBe(1);
     expect(calls).toBe(2);
     expectExtension = false;
-    await fx.packages.mutate("disable", source, new AbortController().signal);
+    await piCommand(externalPi, ["remove", directory, "--no-approve"], fx.cliHome, signal);
     for await (const _event of fx.runtime.run(request())) {
     }
     expect(calls).toBe(3);
-    await fx.packages.mutate("enable", source, new AbortController().signal);
+    await piCommand(externalPi, ["install", directory, "--no-approve"], fx.cliHome, signal);
     expectExtension = true;
     for await (const _event of fx.runtime.run(request())) {
     }
@@ -505,7 +515,7 @@ describe("full Pi Coding Agent RPC", () => {
         {
           id: "command",
           role: "user",
-          content: "/native_ping",
+          content: "/legacy_ping",
           createdAt: new Date().toISOString(),
         },
       ]),
@@ -513,12 +523,9 @@ describe("full Pi Coding Agent RPC", () => {
     }
     expect(calls).toBe(4);
     expect(questions).toBe(2);
-    const removed = await fx.packages.mutate(
-      "remove",
-      source,
-      new AbortController().signal,
-    );
-    expect(removed.packages).toEqual([]);
+    await piCommand(externalPi, ["remove", directory, "--no-approve"], fx.cliHome, signal);
+    expect(await readFile(join(fx.packages.home, "settings.json"), "utf8")).toBe(legacyConfig);
+    expect(await readFile(join(fx.cliHome, "settings.json"), "utf8")).not.toContain("fixture-package");
     expect(await readFile(join(directory, "package.json"), "utf8")).toContain(
       "native-pi-fixture",
     );

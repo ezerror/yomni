@@ -21,6 +21,7 @@ export async function preparePiHandoff(
   host: PluginContext,
   context: ServiceCallContext,
   packages: PiPackageStore,
+  storage = host.storagePath,
 ) {
   const { sessionId, projectId } = context;
   const { recordsQuery: query, recordsWrite: write } = host.services ?? {};
@@ -31,7 +32,7 @@ export async function preparePiHandoff(
     const scope = { sessionId, ...(projectId ? { projectId } : {}), signal: host.signal };
     const records = conversationRecordsClient({ query, write });
     const record = await records.get({ id: sessionId }, scope);
-    const directory = piConversationDirectory(host.storagePath, sessionId);
+    const directory = piConversationDirectory(storage, sessionId);
     const binding = await readPiChatBinding(directory);
     if (
       !record || record.projectId !== projectId || !binding ||

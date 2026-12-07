@@ -45,10 +45,6 @@
       {
         "id": "yomni.usage",
         "version": "0.2.2"
-      },
-      {
-        "id": "yomni.pi-agent",
-        "version": "0.1.0"
       }
     ]
   }

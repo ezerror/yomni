@@ -42,6 +42,20 @@ describe("RunAgentResolver", () => {
     expect(createAgent.mock.calls[0]![1]).toBe("example.pi.runtime");
     expect(createAgent.mock.calls[0]![0].externalToolsAllowed).toBe(true);
   });
+  it("preserves a saved harness route while resolving its new runtime service", async () => {
+    const createAgent = vi.fn<AgentRuntimeFactory>(() => runtime);
+    const resolver = new RunAgentResolver(undefined, createAgent, vi.fn() as never);
+    const id = "old.provider.runtime";
+    const runtimeId = "new.provider.runtime";
+    await resolver.resolve(
+      { id: "profile", models: ["model"], harnesses: [{ id, runtimeId }] } as never,
+      { ...input, selection: { ...input.selection, harness: id } },
+      runId,
+      async () => [],
+    );
+    expect(createAgent.mock.calls[0]![1]).toBe(runtimeId);
+    expect(createAgent.mock.calls[0]![0].apiConnection?.selection.harness).toBe(id);
+  });
   it.each(["default", "goal"] as const)(
     "preserves selected tool execution and discovery in %s mode",
     async (mode) => {

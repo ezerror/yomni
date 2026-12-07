@@ -76,7 +76,7 @@ it("does not accept a metadata provider redirecting to another plugin's runtime"
       ],
     },
     selectService: async () => ({
-      call: async () => ({ id: "other.run", name: "Other" }),
+      call: async () => ({ id: "example.route", runtimeId: "other.run", name: "Other" }),
     }),
   } as unknown as PluginContext;
   expect(await availableHarnesses(host)).toEqual([]);

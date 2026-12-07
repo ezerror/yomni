@@ -3,28 +3,29 @@ import type {
   AgentRuntimeDependencies,
   ModelRequest,
   PluginContext,
-  PluginCommandExecution,
   ServiceCallContext,
   ToolCall,
 } from "@yomni/contracts";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { NativePiRuntime } from "./native-runtime";
-import { PiPackageStore, type PackageAction } from "./package-store";
-import { findPi } from "./executable";
+import { PiPackageStore } from "./package-store";
 
 export class PiOwner {
   readonly packages: PiPackageStore;
   readonly assets: string;
   constructor(
     private readonly host: PluginContext,
-    executable = (signal: AbortSignal) => findPi(host, { signal }),
+    executable: (signal: AbortSignal) => Promise<string | undefined>,
+    readonly storage = host.storagePath,
+    cliHome?: () => string,
   ) {
     if (!host.resourcePath)
-      throw new Error("Pi resources are unavailable. Reinstall the Pi plugin.");
-    this.assets = join(host.resourcePath, "assets");
+      throw new Error("Pi resources are unavailable. Reinstall the Model CLI plugin.");
+    this.assets = join(host.resourcePath, "assets", "pi");
     this.packages = new PiPackageStore(
-      join(host.storagePath, "native"),
+      join(this.storage, "native"),
       executable,
+      cliHome,
     );
   }
   private scope(request: ModelRequest) {
@@ -46,7 +47,7 @@ export class PiOwner {
     // Bind interaction ownership before an approval popup can change window focus.
     const publicApi = this.host.public?.(this.scope(request));
     return new NativePiRuntime(dependencies, {
-      storage: this.host.storagePath,
+      storage: this.storage,
       assets: this.assets,
       packages: this.packages,
       approve: async (call: ToolCall, request: ModelRequest) => {
@@ -116,42 +117,5 @@ export class PiOwner {
         return undefined;
       },
     });
-  }
-  async settings(input: unknown, execution: PluginCommandExecution) {
-    const value = input as { action?: PackageAction; source?: string };
-    const chinese = execution.request.locale.startsWith("zh");
-    if (!value.action) return this.packages.snapshot();
-    const source = typeof value.source === "string" ? value.source.trim() : "";
-    const run = (signal: AbortSignal) =>
-      this.packages.mutate(value.action!, source, signal);
-    try {
-      if (!this.host.tasks) return await run(execution.context.signal);
-      const task = this.host.tasks.start({
-        title: chinese ? "管理 Pi 扩展包" : "Manage Pi packages",
-        scope: "plugin",
-        context: execution.context,
-        signal: this.host.signal,
-        run: async (context) => {
-          context.update({ completed: 0 });
-          return run(context.signal);
-        },
-      });
-      const result = await task.result();
-      this.host.invalidateUi?.();
-      return result;
-    } catch (error) {
-      console.warn("Pi package operation failed", error);
-      const busy =
-        this.packages && (await this.packages.snapshot()).activeRuns > 0;
-      throw new Error(
-        chinese
-          ? busy
-            ? "请等待当前 Pi 运行结束后再调整扩展。"
-            : "无法完成 Pi 扩展操作，请检查来源后重试。"
-          : busy
-            ? "Wait for active Pi runs to finish before changing extensions."
-            : "Could not manage this Pi package. Check its source and retry.",
-      );
-    }
   }
 }

@@ -87,6 +87,7 @@ export async function preparePiTerminal(
   raw: unknown,
   context: ServiceCallContext,
   packages?: PiPackageStore,
+  storage = host.storagePath,
 ): Promise<ManagedTerminalAgentLaunch> {
   const input = raw as Partial<ManagedTerminalProviderRequest> | undefined;
   if (
@@ -116,7 +117,7 @@ export async function preparePiTerminal(
     ...(context.projectId ? { projectId: context.projectId } : {}),
     ...(context.sessionId ? { sessionId: context.sessionId } : {}),
   };
-  const selectionService = host.services?.modelSelection;
+  const selectionService = host.services?.selection;
   const profilesService = host.services?.modelProfiles;
   if (!selectionService || !profilesService || !host.selectService)
     throw new Error(modelUnavailable);
@@ -262,9 +263,9 @@ export async function preparePiTerminal(
   try {
     if (input.continueConversation) {
       if (!packages) throw new Error("The Pi session cannot be transferred.");
-      handoff = await preparePiHandoff(host, context, packages);
+      handoff = await preparePiHandoff(host, context, packages, storage);
     }
-    const terminalDirectory = join(host.storagePath, "terminal");
+    const terminalDirectory = join(storage, "terminal");
     await mkdir(terminalDirectory, { recursive: true, mode: 0o700 });
     const sessionsKey = createHash("sha256")
       .update(JSON.stringify([selection.profileId, selection.model]))

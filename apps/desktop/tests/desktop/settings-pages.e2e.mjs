@@ -446,17 +446,6 @@ try {
         "Prompt shared dialog keeps the draft on Escape and discards only on request",
       );
     });
-    await attempt("pi-install-form", async () => {
-      const s = await select("Pi 扩展");
-      await s.page
-        .getByRole("textbox", { name: "扩展包来源", exact: true })
-        .fill("npm:preview-package");
-      await capture("Pi 扩展", "install-form", s);
-      await s.page
-        .getByRole("textbox", { name: "扩展包来源", exact: true })
-        .fill("");
-      check("Pi install form fits without installing a package");
-    });
   }
   if (!interactionsOnly) {
     await open("page");
@@ -476,7 +465,6 @@ try {
       "桌面宠物",
       "用量统计",
       "系统提示词",
-      "Pi 扩展",
     ].filter((label) => !appearanceOnly || label === "外观"))
       await attempt(`4k-${label}`, async () => {
         await select(label);
@@ -490,7 +478,6 @@ try {
       "yomni.terminal",
       "yomni.imagegen",
       "yomni.hooks",
-      "yomni.pi-agent",
       "yomni.pets",
     ].filter(() => !appearanceOnly)) {
       const label = pages.find((p) => p.id === id).title;

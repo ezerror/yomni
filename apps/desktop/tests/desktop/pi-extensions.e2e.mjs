@@ -1,7 +1,8 @@
 import { _electron as electron, expect } from "@playwright/test";
 import { createServer } from "node:http";
+import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile, appendFile } from "node:fs/promises";
-import { resolve, join } from "node:path";
+import { delimiter, resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
@@ -85,6 +86,17 @@ const config = parse(await readFile("config/default.yml", "utf8"));
 config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
 const configFile = join(artifacts, "default.yml");
 await writeFile(configFile, stringify(config));
+const cliHome = join(artifacts, "pi-cli");
+await mkdir(cliHome);
+const piEntry = resolve("../../node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js");
+const piEnv = { ...process.env, PI_CODING_AGENT_DIR: cliHome };
+delete piEnv.ELECTRON_RUN_AS_NODE;
+const pi = (action) => execFileSync(process.execPath, [piEntry, action, source, "--no-approve"], {
+  env: piEnv,
+  cwd: cliHome,
+  stdio: "pipe",
+});
+pi("install");
 const plugins = await prepareBundledPlugins();
 const bootstrap = join(artifacts, "bootstrap.mjs");
 await writeFile(
@@ -92,7 +104,8 @@ await writeFile(
   `import {app} from "electron";app.setPath("userData",${JSON.stringify(profile)});await import(${JSON.stringify(pathToFileURL(resolve("out/main/index.js")).href)});`,
 );
 const env = {
-  ...process.env,
+  ...Object.fromEntries(Object.entries(piEnv).filter(([name]) => name.toLowerCase() !== "path")),
+  PATH: [resolve("../../node_modules/.bin"), process.env.PATH].filter(Boolean).join(delimiter),
   YOMNI_DATA_DIR: profile,
   YOMNI_TEST_DATA: profile,
   YOMNI_DEFAULT_CONFIG: configFile,
@@ -123,51 +136,6 @@ const launch = async () => {
   page.on("pageerror", (error) => errors.push(error.message));
   return page;
 };
-async function openPiSettings(page) {
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new CustomEvent("yomni.open-settings", {
-        detail: { pluginId: "yomni.pi-agent" },
-      }),
-    ),
-  );
-  let settings;
-  await expect
-    .poll(
-      async () => {
-        for (const candidate of [page, ...app.context().pages()]) {
-          if (
-            await candidate
-              .locator(".pi-install-row")
-              .isVisible()
-              .catch(() => false)
-          ) {
-            settings = candidate;
-            return true;
-          }
-        }
-        return false;
-      },
-      { timeout: 30000 },
-    )
-    .toBe(true);
-  return settings;
-}
-async function backToChat(page) {
-  const composer = page.getByRole("textbox", { name: "消息", exact: true });
-  for (
-    let attempt = 0;
-    attempt < 4 && !(await composer.isVisible());
-    attempt++
-  ) {
-    await page
-      .getByRole("button", { name: /^(返回|Back)$/, exact: true })
-      .first()
-      .click();
-    await page.waitForTimeout(300);
-  }
-  await expect(composer).toBeVisible();
-}
 try {
   let page = await launch();
   await prepareAccount(page, auth.credentials);
@@ -226,47 +194,6 @@ try {
     await page.keyboard.press("Escape");
     await trigger.click();
   }
-  let settings = await openPiSettings(page);
-  await settings
-    .getByRole("textbox", { name: /扩展包来源|Package source/ })
-    .fill(source);
-  await settings.getByRole("button", { name: /^(安装|Install)$/ }).click();
-  await expect(settings.locator(".pi-package-row")).toHaveCount(1, {
-    timeout: 30000,
-  });
-  const toggle = settings.getByRole("switch");
-  await expect(toggle).toBeChecked();
-  await toggle.click();
-  await expect(toggle).not.toBeChecked();
-  await toggle.click();
-  await expect(toggle).toBeChecked();
-  for (const [mode, width] of [
-    ["light", 1100],
-    ["dark", 1100],
-    ["dark", 640],
-  ]) {
-    await nativeServiceCall(page, "appearance", "setMode", { mode });
-    await resizeNativeWorkbench(app, page, width, 800);
-    await settings.waitForTimeout(450);
-    await settings.screenshot({
-      path: join(artifacts, `extensions-${mode}-${width}.png`),
-      animations: "disabled",
-    });
-    expect(
-      await settings
-        .locator(".pi-settings")
-        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
-    ).toBe(true);
-  }
-  await settings.getByRole("button", { name: /^(移除|Remove)$/ }).click();
-  await expect(settings.getByRole("dialog")).toBeVisible();
-  await settings.screenshot({
-    path: join(artifacts, "remove-dialog.png"),
-    animations: "disabled",
-  });
-  await settings.keyboard.press("Escape");
-  await expect(settings.getByRole("dialog")).toHaveCount(0);
-  await backToChat(page);
   await page
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("Run the native echo extension.");
@@ -305,18 +232,7 @@ try {
   await expect(
     page.getByText("Pi harness completed.", { exact: true }).last(),
   ).toBeVisible({ timeout: 30000 });
-  settings = await openPiSettings(page);
-  await expect(settings.locator(".pi-package-row")).toHaveCount(1);
-  await expect(settings.getByRole("switch")).toBeChecked();
-  await settings.getByRole("button", { name: /^(移除|Remove)$/ }).click();
-  await settings
-    .getByRole("dialog")
-    .getByRole("button", { name: /^(移除|Remove)$/ })
-    .click();
-  await expect(settings.locator(".pi-package-row")).toHaveCount(0, {
-    timeout: 30000,
-  });
-  await backToChat(page);
+  pi("remove");
   await page.locator(".model-menu-trigger").last().click();
   await page.getByRole("button", { name: "运行方式", exact: true }).click();
   await page.getByRole("button", { name: "Yomni", exact: true }).focus();
@@ -343,33 +259,6 @@ try {
   expect(await readFile(join(artifacts, "native.log"), "utf8")).not.toContain(
     "[Observation enqueue]",
   );
-  await page.evaluate(() =>
-    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
-  );
-  await page
-    .getByRole("region", { name: "界面与语言", exact: true })
-    .getByRole("combobox")
-    .nth(1)
-    .click();
-  await page.getByRole("option", { name: "English", exact: true }).click();
-  await expect(
-    page.getByRole("textbox", { name: "Message", exact: true }),
-  ).toBeVisible({ timeout: 30000 });
-  settings = await openPiSettings(page);
-  await expect(
-    settings.getByRole("textbox", { name: "Package source", exact: true }),
-  ).toBeVisible();
-  await expect(
-    settings.getByRole("button", { name: "Install", exact: true }),
-  ).toBeVisible();
-  await expect(
-    settings.getByText("No Pi packages installed", { exact: true }),
-  ).toBeVisible();
-  await settings.waitForTimeout(450);
-  await settings.screenshot({
-    path: join(artifacts, "extensions-english.png"),
-    animations: "disabled",
-  });
   expect(errors).toEqual([]);
   await writeFile(
     join(artifacts, "report.json"),
@@ -381,7 +270,7 @@ try {
         toolApproval: true,
         nativeExtension: true,
         extensionInput: true,
-        packageLifecycle: true,
+        cliManagedPackage: true,
         harnesses: ["Pi", "Yomni"],
         requests: requests.map((item) => ({
           model: item.model,
@@ -393,7 +282,7 @@ try {
     ),
   );
   console.log(
-    "Native Pi packages, approved native tool and dialog, restart persistence, Yomni continuation and theme screenshots passed.",
+    "CLI-installed Pi package, native approval and dialog, restart persistence and Yomni continuation passed.",
   );
 } catch (error) {
   await writeFile(

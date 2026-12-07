@@ -19,6 +19,7 @@ import type {
   TokenUsage,
 } from "@yomni/contracts";
 import { serializePromptDocument } from "@yomni/contracts";
+import { abortable } from "@yomni/plugin-sdk";
 import { RuntimeChannel } from "./channel";
 import { NativePiProcess, type RpcRecord } from "./native-process";
 import { fromNative, toNative, historyKey } from "./native-messages";
@@ -97,6 +98,23 @@ export class NativePiRuntime implements AgentRuntime {
     let proc: NativePiProcess | undefined;
     const history = [...request.messages];
     const prepared = new Set<string>();
+    let toolRound: {
+      assistant: ChatMessage;
+      results: Map<string, ChatMessage>;
+      saved: Promise<void>;
+      didSave: () => void;
+    } | undefined;
+    const prepareToolRound = async (assistant: ChatMessage) => {
+      if (toolRound) await abortable(toolRound.saved, signal);
+      let didSave!: () => void;
+      const saved = new Promise<void>((resolve) => {
+        didSave = resolve;
+      });
+      toolRound = { assistant, results: new Map(), saved, didSave };
+      prepared.add(assistant.id);
+      history.push(assistant);
+      await send({ type: "tool-round-prepared", assistant });
+    };
     const started = performance.now();
     let pausedMs = 0,
       steps = 0,
@@ -185,6 +203,8 @@ export class NativePiRuntime implements AgentRuntime {
     };
     const model = async (input: PiModelInput, response: ServerResponse) => {
       await pause();
+      // Tool events arrive over RPC and can trail the follow-up HTTP request.
+      if (toolRound) await abortable(toolRound.saved, signal);
       const compacting = input.purpose === "compaction";
       if (!compacting) {
         if (
@@ -278,10 +298,8 @@ export class NativePiRuntime implements AgentRuntime {
           },
           async onToolRound(assistant) {
             if (compacting) return;
-            prepared.add(assistant.id);
-            history.push(assistant);
             // Persist the intent before Pi continues to its native tool preflight.
-            await send({ type: "tool-round-prepared", assistant });
+            await prepareToolRound(assistant);
           },
         },
       );
@@ -368,6 +386,7 @@ export class NativePiRuntime implements AgentRuntime {
     signal.addEventListener("abort", abort, { once: true });
     try {
       const executable = await options.packages.entry(signal);
+      await options.packages.configureChat(runHome, executable, signal);
       signal.throwIfAborted();
       const previous = await readPiChatBinding(sessionDir);
       const latest =
@@ -517,11 +536,7 @@ export class NativePiRuntime implements AgentRuntime {
           if (["error", "aborted"].includes(lastAssistant.stopReason)) return;
           const item = fromNative(lastAssistant);
           if (item.toolCalls?.length) {
-            if (!prepared.has(item.id)) {
-              history.push(item);
-              prepared.add(item.id);
-              await send({ type: "tool-round-prepared", assistant: item });
-            }
+            if (!prepared.has(item.id)) await prepareToolRound(item);
           } else pendingFinal = item;
         } else if (event.type === "tool_execution_start") {
           const original = history
@@ -548,6 +563,16 @@ export class NativePiRuntime implements AgentRuntime {
           };
           history.push(item);
           await send({ type: "tool-finished", message: item });
+          const round = toolRound;
+          if (round && item.toolCallId) {
+            round.results.set(item.toolCallId, item);
+            const results = round.assistant.toolCalls!.map(({ id }) => round.results.get(id));
+            if (results.every((result) => result !== undefined)) {
+              await send({ type: "messages", messages: [round.assistant, ...results] });
+              toolRound = undefined;
+              round.didSave();
+            }
+          }
         } else if (event.type === "compaction_start")
           await send({ type: "context-compacting" });
         else if (event.type === "compaction_end" && event.result?.summary) {
@@ -613,7 +638,7 @@ export class NativePiRuntime implements AgentRuntime {
         cwd,
         {
           ...process.env,
-          PI_CODING_AGENT_DIR: options.packages.home,
+          PI_CODING_AGENT_DIR: runHome,
           YOMNI_PI_BRIDGE: JSON.stringify(config),
         },
         nativeEvent,

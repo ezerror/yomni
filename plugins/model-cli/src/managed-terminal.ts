@@ -32,6 +32,11 @@ export interface ManagedTerminalTarget {
   readonly continueConversation?: boolean | undefined;
 }
 
+export type ManagedTerminalProvider = (
+  input: ManagedTerminalProviderRequest,
+  context: ServiceCallContext,
+) => Promise<ManagedTerminalAgentLaunch>;
+
 export function terminalProviderAvailable(
   host: PluginContext,
   binding: ServiceBinding,
@@ -57,8 +62,16 @@ export async function prepareManagedTerminal(
   selection: ModelSelection,
   context: ServiceCallContext,
   lifetime: AbortSignal,
+  localProvider?: ManagedTerminalProvider,
 ): Promise<ManagedTerminalAgentLaunch> {
   if (target.provider) {
+    const input: ManagedTerminalProviderRequest = {
+      selection,
+      lifetime,
+      ...(target.executable ? { executable: target.executable } : {}),
+      ...(target.continueConversation ? { continueConversation: true } : {}),
+    };
+    if (localProvider) return localProvider(input, context);
     if (!terminalProviderAvailable(host, target.provider))
       throw new Error("The selected agent terminal provider is unavailable");
     const scope = {
@@ -71,12 +84,6 @@ export async function prepareManagedTerminal(
       target.provider,
       scope,
     );
-    const input: ManagedTerminalProviderRequest = {
-      selection,
-      lifetime,
-      ...(target.executable ? { executable: target.executable } : {}),
-      ...(target.continueConversation ? { continueConversation: true } : {}),
-    };
     return provider.call("prepare", input, scope) as Promise<ManagedTerminalAgentLaunch>;
   }
   const executable = target.executable;

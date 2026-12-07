@@ -3,40 +3,25 @@ import {
   AGENT_HARNESS_CONTRACT,
   MANAGED_TERMINAL_PROVIDER_CONTRACT,
   type AgentRunInvocation,
-  type PluginModule,
+  type PluginContext,
+  type PluginContributions,
 } from "@yomni/contracts";
 import { PiOwner } from "./owner";
 import { preparePiTerminal } from "./terminal-launch";
-import manifest from "../yomni-manifest.json";
+import { piHarnessId, piHarnessService, piRuntimeService, piTerminalService } from "./identity";
 
-export const activate: PluginModule["activate"] = async (host) => {
-  const owner = new PiOwner(host);
-  await owner.packages.initialize();
+export function piContributions(host: PluginContext, owner: PiOwner) {
   return {
-    commands: manifest.declarations.provides.commands.map((declaration) => ({
-      ...declaration,
-      visibility: "private" as const,
-      run: (
-        input: unknown,
-        execution: import("@yomni/contracts").PluginCommandExecution,
-      ) => owner.settings(input, execution),
-    })),
-    settings: {
-      commands: manifest.declarations.provides.commands.map(
-        (command) => command.id,
-      ),
-      timeoutMs: 0,
-    },
     services: {
-      "yomni.pi-agent.harness": {
+      [piHarnessService]: {
         ...AGENT_HARNESS_CONTRACT,
         methods: {
           describe: {
-            call: async () => ({ id: "yomni.pi-agent.runtime", name: "Pi" }),
+            call: async () => ({ id: piHarnessId, runtimeId: piRuntimeService, name: "Pi" }),
           },
         },
       },
-      "yomni.pi-agent.runtime": {
+      [piRuntimeService]: {
         ...AGENT_RUNTIME_CONTRACT,
         methods: {
           run: {
@@ -57,7 +42,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           },
         },
       },
-      "yomni.pi-agent.terminal-launch": {
+      [piTerminalService]: {
         ...MANAGED_TERMINAL_PROVIDER_CONTRACT,
         methods: {
           prepare: {
@@ -67,10 +52,10 @@ export const activate: PluginModule["activate"] = async (host) => {
               "yomni.process.spawn",
             ],
             call: (input, context) =>
-              preparePiTerminal(host, owner.assets, input, context, owner.packages),
+              preparePiTerminal(host, owner.assets, input, context, owner.packages, owner.storage),
           },
         },
       },
     },
-  };
-};
+  } satisfies PluginContributions;
+}

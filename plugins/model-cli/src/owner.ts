@@ -46,6 +46,7 @@ import {
 import {
   prepareManagedTerminal,
   terminalProviderAvailable,
+  type ManagedTerminalProvider,
 } from "./managed-terminal";
 
 interface Operation {
@@ -69,6 +70,7 @@ export class ModelCliOwner {
   private discovery: Promise<void> | undefined;
   private discoveryTimer?: ReturnType<typeof setInterval>;
   private readonly discoveryListeners = new Set<(value: unknown) => void>();
+  private readonly terminalProviders = new Map<string, ManagedTerminalProvider>();
   constructor(private readonly host: PluginContext) {
     this.store = new ConnectionStore(
       host.storagePath,
@@ -88,7 +90,7 @@ export class ModelCliOwner {
         Object.hasOwn(apiHarnessProtocols, adapterId)
           ? apiHarnessRuntimeId(host.pluginId, adapterId as ApiHarnessId)
           : undefined,
-      (binding) => terminalProviderAvailable(host, binding),
+      (binding) => Boolean(this.localTerminalProvider(binding)) || terminalProviderAvailable(host, binding),
     );
     this.connections.approvalMode = () => this.current().mode;
     this.connections.approve = async (input, context, call) => {
@@ -368,6 +370,22 @@ export class ModelCliOwner {
     for (const value of this.active.get(id) ?? [])
       value.abort(new Error("The CLI connection is disabled or removed"));
   }
+  async findAgentExecutable(id: string, signal: AbortSignal) {
+    await this.refreshDiscovery();
+    signal.throwIfAborted();
+    const agent = (await this.launcher.catalog()).agents.find(
+      (entry) => entry.id === id && entry.enabled,
+    );
+    return agent && this.connections.findAgentExecutable(agent.executable);
+  }
+  registerTerminalProvider(id: string, prepare: ManagedTerminalProvider) {
+    this.terminalProviders.set(id, prepare);
+  }
+  private localTerminalProvider(binding?: import("@yomni/contracts/plugin").ServiceBinding) {
+    return binding?.provider === this.host.pluginId
+      ? this.terminalProviders.get(binding.service)
+      : undefined;
+  }
   terminalLaunch(raw: unknown, context: ServiceCallContext) {
     this.requireProcess(context);
     const input = managedTerminalLaunchInput.parse(raw);
@@ -390,6 +408,7 @@ export class ModelCliOwner {
         lifetime.throwIfAborted();
         return prepareManagedTerminal(
           this.host, this.connections, target, selection, context, lifetime,
+          this.localTerminalProvider(target.provider),
         );
       },
       context.sessionId,

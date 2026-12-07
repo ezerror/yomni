@@ -1,4 +1,5 @@
 import type { ApprovalMode } from "@yomni/contracts";
+import { piHarnessId, piTerminalService } from "./pi/identity";
 
 export const nativeAgentInstallUrls: Readonly<Record<string, string>> = {
   codex: "https://developers.openai.com/codex/cli/",
@@ -37,11 +38,11 @@ export const terminalAgentPresets = [
     name: "Pi",
     executable: "pi",
     installUrl: "https://pi.dev/",
-    chatHarnessId: "yomni.pi-agent.runtime",
+    chatHarnessId: piHarnessId,
     terminalHandoff: true,
     terminalProvider: {
-      provider: "yomni.pi-agent",
-      service: "yomni.pi-agent.terminal-launch",
+      provider: "yomni.model-cli",
+      service: piTerminalService,
     },
   },
   {

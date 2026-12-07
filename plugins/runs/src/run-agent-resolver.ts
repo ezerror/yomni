@@ -189,9 +189,10 @@ export class RunAgentResolver {
         : delegate?.manager
           ? "You are a manager in this team working on a delegated assignment. Use the team tools to list your direct reports, assign the appropriate worker a concrete part of the task, and wait for the result before reporting. Your own work tools are restricted to your role. Use actual worker reports and tool results as evidence. You cannot ask the user questions."
           : "You are a delegated worker in an independent child conversation. Complete the assigned task and return a self-contained final report. You cannot delegate further or ask the user questions. Only use the supplied tools.";
-    const createAgent: AgentRuntimeFactory = input.selection.harness
-      ? (dependencies) =>
-          this.createAgent(dependencies, input.selection.harness)
+    const routeId = input.selection.harness;
+    const runtimeId = profile.harnesses?.find(({ id }) => id === routeId)?.runtimeId ?? routeId;
+    const createAgent: AgentRuntimeFactory = runtimeId
+      ? (dependencies) => this.createAgent(dependencies, runtimeId)
       : this.createAgent;
     return createAgent({
       externalToolsAllowed: !delegate,
