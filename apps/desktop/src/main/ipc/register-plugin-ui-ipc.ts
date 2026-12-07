@@ -232,6 +232,10 @@ export function registerPluginUiIpc(
     }
   };
   const hostPanelWindows = new WeakSet<Electron.WebContents>();
+  const terminalWindowVisible = (contents: Electron.WebContents) => {
+    const window = BrowserWindow.fromWebContents(contents);
+    return Boolean(window && window.isVisible() && !window.isMinimized());
+  };
   const hostOnly = (event: Electron.IpcMainInvokeEvent) => {
     if (
       !BrowserWindow.fromWebContents(event.sender) ||
@@ -239,6 +243,24 @@ export function registerPluginUiIpc(
     )
       throw new Error("Host renderer required");
   };
+  const terminalSignal = z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("parsed"), id: z.string(), cursor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) }).strict(),
+    z.object({ kind: z.literal("motion"), id: z.string(), data: z.string().max(48).regex(/^\x1b\[<\d+;\d+;\d+M$/) }).strict(),
+  ]);
+  ipcMain.on("plugins:host-panel-terminal-signal", (event, token: unknown, raw: unknown) => {
+    if (typeof token !== "string" || event.senderFrame !== event.sender.mainFrame) return;
+    const panel = hostPanels.get(token);
+    if (!panel?.terminal || panel.sender !== event.sender.id || panel.ownerSignal.aborted) return;
+    const input = terminalSignal.safeParse(raw);
+    if (!input.success) return;
+    const data = input.data;
+    if (data.kind === "parsed") panel.terminal.acknowledge(data.id, data.cursor);
+    else if (panel.active) {
+      // Pending motion can become obsolete when a panel closes or loses its lease.
+      try { panel.terminal.write(data.id, data.data); }
+      catch { /* A non-motion input still reports errors through the request path. */ }
+    }
+  });
   const toolSlots = new ToolSlotService(plugins, executor);
   const windowSlots = new Map<
     string,
@@ -438,6 +460,16 @@ export function registerPluginUiIpc(
           if (sender === senderId) closedHostPanels.delete(token);
       };
       event.sender.once("destroyed", closeOwned);
+      const window = BrowserWindow.fromWebContents(event.sender)!;
+      const syncTerminalVisibility = () => {
+        const visible = terminalWindowVisible(event.sender);
+        for (const panel of hostPanels.values())
+          if (panel.sender === senderId) panel.terminal?.setActive(panel.active && visible);
+      };
+      window.on("show", syncTerminalVisibility);
+      window.on("hide", syncTerminalVisibility);
+      window.on("minimize", syncTerminalVisibility);
+      window.on("restore", syncTerminalVisibility);
       event.sender.on(
         "did-start-navigation",
         (_event, _url, _inPlace, mainFrame) => {
@@ -612,6 +644,7 @@ export function registerPluginUiIpc(
           "document-gesture",
           "terminal-attach",
           "terminal-write",
+          "terminal-acknowledge",
           "web-command",
           "web-layout",
           "web-capture",
@@ -669,6 +702,7 @@ export function registerPluginUiIpc(
     }
     if (operation === "suspend") {
       panel.active = false;
+      panel.terminal?.setActive(false);
       webPages?.().containers.suspend(token, false);
       panel.controller.abort(new HostPanelCancelledError());
       return;
@@ -678,8 +712,23 @@ export function registerPluginUiIpc(
       if (panel.active) return;
       panel.controller = new AbortController();
       panel.active = true;
+      panel.terminal?.setActive(terminalWindowVisible(event.sender));
       webPages?.().containers.suspend(token, true);
       return;
+    }
+    // Terminal streams already hold an owner-bound lease. Validate the lease
+    // directly on this hot path instead of enumerating every UI contribution.
+    if (operation === "terminal-write" || operation === "terminal-acknowledge") {
+      if (!panel.terminal) throw new Error("Terminal capability unavailable");
+      if (operation === "terminal-acknowledge") {
+        const { id, cursor } = z.object({
+          id: z.string(), cursor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+        }).strict().parse(input);
+        return panel.terminal.acknowledge(id, cursor);
+      }
+      if (!panel.active) throw new HostPanelCancelledError();
+      const { id, data } = z.object({ id: z.string(), data: z.string() }).strict().parse(input);
+      return panel.terminal.write(id, data);
     }
     // Suspension revokes reads immediately. Channel cleanup remains idempotent
     // through the existing broker, including its source/channel ownership check.
@@ -897,20 +946,17 @@ export function registerPluginUiIpc(
       });
       return;
     }
-    if (operation === "terminal-attach" || operation === "terminal-write") {
+    if (operation === "terminal-attach") {
       if (
         !descriptor.nativeCapabilities?.includes("terminal") ||
         !panel.terminal
       )
         throw new Error("Terminal capability unavailable");
-      if (operation === "terminal-write") {
-        const { id, data } = z.object({ id: z.string(), data: z.string() }).strict().parse(input);
-        return panel.terminal.write(id, data);
-      }
+      const { flowControl } = z.object({ flowControl: z.boolean().optional() }).strict().parse(input ?? {});
       return panel.terminal.attach((value) => {
         if (!event.sender.isDestroyed() && hostPanels.get(token) === panel)
           event.sender.send("plugins:host-panel-terminal", { token, ...value });
-      });
+      }, flowControl, panel.active && terminalWindowVisible(event.sender));
     }
     if (operation === "providers") {
       const value = z

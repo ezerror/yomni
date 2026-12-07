@@ -93,7 +93,7 @@ type PanelProps = {
     };
     terminal: Pick<
       PluginFrontendApi["terminal"],
-      "attach" | "write" | "onOutput" | "onExit"
+      "attach" | "write" | "writeMotion" | "acknowledge" | "onOutput" | "onExit"
     >;
   };
   snapshot: PluginSurfaceSnapshot;
@@ -518,15 +518,25 @@ export function HostPanelRenderer({
               },
             },
             terminal: {
-              attach: async () =>
+              attach: async (options) =>
                 (await platform.ui.hostPanelCall(
                   opened.token,
                   "terminal-attach",
+                  options,
                 )) as Awaited<
                   ReturnType<PluginFrontendApi["terminal"]["attach"]>
                 >,
               write: async (id, data) => {
                 await platform.ui.hostPanelCall(opened.token, "terminal-write", { id, data });
+              },
+              ...(platform.ui.terminalSignal ? {
+                writeMotion: (id: string, data: string) =>
+                  platform.ui.terminalSignal!(opened.token, { kind: "motion", id, data }),
+              } : {}),
+              acknowledge: async (id, cursor) => {
+                if (platform.ui.terminalSignal)
+                  platform.ui.terminalSignal(opened.token, { kind: "parsed", id, cursor });
+                else await platform.ui.hostPanelCall(opened.token, "terminal-acknowledge", { id, cursor });
               },
               onOutput: (listener) =>
                 platform.ui.onHostPanelTerminal((event) => {

@@ -3,6 +3,7 @@ import { createInterface } from "node:readline";
 import { spawnCli } from "../transport/launch";
 import type { RpcMessage } from "../transport/stdio-rpc";
 import { terminateTree } from "../transport/terminate-tree";
+import { codexPermissionConfig, type CodexApproval, type CodexWindowsSandbox } from "./codex-permissions";
 
 export const codexTerminalTokenEnv = "YOMNI_CODEX_TERMINAL_TOKEN";
 
@@ -17,6 +18,8 @@ export async function startCodexTerminalServer(
   cwd: string,
   env: NodeJS.ProcessEnv,
   signal: AbortSignal,
+  approval: CodexApproval,
+  windowsSandbox?: CodexWindowsSandbox,
 ) {
   signal.throwIfAborted();
   const token = randomBytes(32).toString("hex");
@@ -24,6 +27,7 @@ export async function startCodexTerminalServer(
   const child = spawnCli(executable, [
     "app-server", "--listen", "ws://127.0.0.1:0",
     "--ws-auth", "capability-token", "--ws-token-sha256", hash,
+    ...codexPermissionConfig(approval, windowsSandbox),
   ], { cwd, env, replaceEnv: true });
   const exited = new Promise<void>((resolve) => child.once("close", () => resolve()));
   let socket: WebSocket | undefined;
@@ -72,15 +76,19 @@ export async function startCodexTerminalServer(
     });
     let sequence = 0;
     const pending = new Map<number, (response: RpcMessage) => void>();
+    const listeners = new Set<(message: RpcMessage) => void>();
     client.addEventListener("message", ({ data }) => {
       if (typeof data !== "string") return;
       let response: RpcMessage;
       try { response = JSON.parse(data) as RpcMessage; }
       catch { return; }
       if (typeof response.id === "number" && !response.method) pending.get(response.id)?.(response);
+      else if (response.method) for (const listener of listeners) listener(response);
     });
     client.addEventListener("close", () => {
       for (const complete of pending.values()) complete({ error: { message: "Codex terminal disconnected." } });
+      for (const listener of listeners) listener({ method: "connection/closed" });
+      listeners.clear();
     });
     function request<T>(method: string, params: object): Promise<T> {
       if (client.readyState !== WebSocket.OPEN) return Promise.reject(new Error("Codex terminal disconnected."));
@@ -105,7 +113,10 @@ export async function startCodexTerminalServer(
     });
     client.send(JSON.stringify({ method: "initialized" }));
     startup.throwIfAborted();
-    return { endpoint, token, request, close };
+    return { endpoint, token, request, close, subscribe(listener: (message: RpcMessage) => void) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    } };
   } catch (error) {
     await close();
     throw error;

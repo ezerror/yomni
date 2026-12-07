@@ -25,6 +25,8 @@ import type { ImageCodecInspection } from "@yomni/contracts/image-codec";
 import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import { ConnectorsClient } from "@yomni/plugin-sdk/connectors";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { CodexSandboxSetup } from "./adapters/codex-sandbox-setup";
+import { codexApproval } from "./adapters/codex-permissions";
 import { ConnectionService } from "./connection-service";
 import { ConnectionStore } from "./connection-store";
 import { CliProcessScope } from "./transport/process-scope";
@@ -93,6 +95,22 @@ export class ModelCliOwner {
       (binding) => Boolean(this.localTerminalProvider(binding)) || terminalProviderAvailable(host, binding),
     );
     this.connections.approvalMode = () => this.current().mode;
+    this.connections.codexWindowsSandbox = () => this.launcher.codexWindowsSandbox();
+    this.connections.codexSandbox = new CodexSandboxSetup(async (scope) => {
+      const dialog = host.public?.({
+        ...scope, sessionId: scope.sessionId ?? "", runId: "codex-windows-sandbox",
+      })?.dialog;
+      return dialog ? dialog.confirm({
+        title: "Set up the Codex Windows sandbox",
+        description: "Codex needs to configure the sandbox before it can work in Chat or Terminal. Windows may ask for administrator approval.",
+        confirmText: "Set up sandbox",
+      }) : false;
+    });
+    this.connections.terminalCodexApproval = async (context, mode) => codexApproval(
+      mode === "own" && host.services?.approvals
+        ? await new AgentToolsClient({ approvals: host.services.approvals }, context).approvalMode()
+        : mode,
+    );
     this.connections.approve = async (input, context, call) => {
       const approvals = host.services?.approvals;
       if (!approvals)
@@ -412,6 +430,7 @@ export class ModelCliOwner {
         );
       },
       context.sessionId,
+      context,
     );
   }
   catalog(
@@ -432,9 +451,11 @@ export class ModelCliOwner {
           projectId: context.projectId,
           sessionId: context.sessionId,
           authorizeTerminal: () => this.requireProcess(context),
+          prepareCodexSandbox: (executable, home) =>
+            this.connections.prepareStandaloneCodexSandbox(executable, home, context).then(() => {}),
         });
       if (method === "resolveTerminalLaunch")
-        return this.launcher.redeem(terminalLaunchTicketInput.parse(raw).ticket, context.projectId);
+        return this.launcher.redeem(terminalLaunchTicketInput.parse(raw).ticket, context.projectId, undefined, undefined, context);
       if (method === "discover") {
         const input = discoveryInput.parse(raw);
         await this.refreshDiscovery();

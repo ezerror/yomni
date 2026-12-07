@@ -1,6 +1,7 @@
 import { stat } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import type {
-  ChatMessage, ManagedTerminalAgentLaunch, ModelSelection, PluginContext, ServiceCallContext, TerminalAgentLaunch,
+  AgentLaunchApprovalMode, ChatMessage, ManagedTerminalAgentLaunch, ModelSelection, PluginContext, ServiceCallContext, TerminalAgentLaunch,
 } from "@yomni/contracts";
 import {
   conversationRecordsClient, matchesRecordHistory, recordHistoryBase, recordMessages,
@@ -12,6 +13,7 @@ import { codexTerminalTokenEnv, startCodexTerminalServer } from "./adapters/code
 import type { ConnectionService } from "./connection-service";
 import { applyCodexTerminalModel, codexTerminalModelOptions } from "./codex-terminal-model";
 import { codexTool } from "./protocols/tool-events";
+import { withoutCodexPermissionOverrides } from "./adapters/codex-permissions";
 
 type Thread = { id: string; path?: string; status: { type: string } };
 type TurnItem = {
@@ -57,6 +59,7 @@ export async function prepareCodexTerminalHandoff(
   executable: string,
   launch: TerminalAgentLaunch,
   defaults: readonly string[],
+  mode: AgentLaunchApprovalMode,
 ): Promise<ManagedTerminalAgentLaunch> {
   const { sessionId, projectId } = context;
   const { recordsQuery: query, recordsWrite: write, workspaceContext } = host.services ?? {};
@@ -84,7 +87,12 @@ export async function prepareCodexTerminalHandoff(
       if (value === null) delete env[key];
       else env[key] = value;
     }
-    const rpc = server = await startCodexTerminalServer(executable, cwd, env, preparing);
+    const approval = binding?.codexApproval ?? await connections.terminalCodexApproval(context, mode);
+    const windowsSandbox = await connections.codexWindowsSandbox();
+    const rpc = server = await startCodexTerminalServer(executable, cwd, env, preparing, approval, windowsSandbox);
+    await connections.codexSandbox?.ensure(env.CODEX_HOME, cwd, windowsSandbox, {
+      ...context, signal: preparing,
+    }, (action) => action(rpc));
     const connection = await connections.store.get(selection.profileId);
     const options = codexTerminalModelOptions(connection, selection);
     const base = await recordHistoryBase(record.messages);
@@ -114,7 +122,14 @@ export async function prepareCodexTerminalHandoff(
         throw new Error("Return to the original Codex thread in Terminal before switching.");
       const threadId = originalThreadId ?? loaded.data[0];
       if (!threadId) { synced = true; return; }
-      const { thread: current } = await rpc.request<{ thread: Thread }>("thread/read", { threadId, includeTurns: false });
+      const readThread = () => rpc.request<{ thread: Thread }>("thread/read", { threadId, includeTurns: false });
+      let { thread: current } = await readThread();
+      // Codex can draw the final text before persisting the last turn.
+      const deadline = Date.now() + 1600;
+      while (current.status.type === "active" && Date.now() < deadline) {
+        await delay(160, undefined, { signal: lifetime });
+        ({ thread: current } = await readThread());
+      }
       if (current.status.type === "active") throw new Error("Wait for the Codex turn to finish before switching to Chat.");
       // The CLI reserves IDs in memory before it has anything to persist.
       if (!binding && !(await stat(current.path ?? "").catch(() => undefined))?.isFile()) {
@@ -148,7 +163,7 @@ export async function prepareCodexTerminalHandoff(
       const appendMessages = messages.filter(({ id }) => !saved.has(id));
       if (appendMessages.length) await records.commit({ id: sessionId, expectedRevision: latest.revision, appendMessages }, scope);
       await connections.store.saveConversationBinding(selection.profileId, sessionId, projectId, {
-        threadId, lastMessageId: messages.at(-1)!.id, lastTurnId: turns.at(-1)!.id, requireSameThread: true,
+        threadId, lastMessageId: messages.at(-1)!.id, lastTurnId: turns.at(-1)!.id, requireSameThread: true, codexApproval: approval,
       });
       synced = true;
     };
@@ -163,7 +178,10 @@ export async function prepareCodexTerminalHandoff(
     return {
       ...launch,
       args: [...launch.args, "--remote", rpc.endpoint, "--remote-auth-token-env", codexTerminalTokenEnv,
-        ...(binding ? ["resume", binding.threadId] : []), ...applyCodexTerminalModel(defaults, options)],
+        ...(binding ? ["resume", binding.threadId] : []),
+        // The private App Server owns permissions. Codex rejects CLI permission
+        // overrides when its TUI is resuming a thread on an App Server.
+        ...withoutCodexPermissionOverrides(applyCodexTerminalModel(defaults, options))],
       env: { ...launch.env, [codexTerminalTokenEnv]: rpc.token },
       signal: lifetime,
       requestFinish: async (): Promise<true> => { await sync(); return true; },

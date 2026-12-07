@@ -1,5 +1,9 @@
 /** Native presentation operations for declared plugin UI contributions. */
 export interface PluginUiHostApi {
+  terminalSignal?(token: string, input:
+    | { kind: "parsed"; id: string; cursor: number }
+    | { kind: "motion"; id: string; data: string }
+  ): void;
   browserAnnotationAction(input: {
     projectId?: string;
     sessionId?: string;
@@ -63,6 +67,7 @@ export interface PluginUiHostApi {
       | "document-gesture"
       | "terminal-attach"
       | "terminal-write"
+      | "terminal-acknowledge"
       | "web-command"
       | "web-layout"
       | "web-capture"

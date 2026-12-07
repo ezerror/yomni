@@ -455,7 +455,7 @@ describe("Codex external runtime", () => {
     ]);
     expect(rpc.closed).toBe(true);
   });
-  it("starts full-access turns without a Codex sandbox or approval prompts", async () => {
+  it("keeps the Codex workspace sandbox with automatic approvals", async () => {
     const rpc = new FixtureRpc();
     await collect(
       new CodexRuntime(
@@ -471,7 +471,7 @@ describe("Codex external runtime", () => {
     );
     expect(rpc.calls[0]?.params).toMatchObject({
       approvalPolicy: "never",
-      sandbox: "danger-full-access",
+      sandbox: "workspace-write",
     });
   });
   it("keeps goal turns on the configured approval policy", async () => {
@@ -491,7 +491,7 @@ describe("Codex external runtime", () => {
     );
     expect(rpc.calls[0]?.params).toMatchObject({
       approvalPolicy: "never",
-      sandbox: "danger-full-access",
+      sandbox: "workspace-write",
     });
     expect(
       rpc.calls.find((call) => call.method === "turn/start")?.params.input[0]

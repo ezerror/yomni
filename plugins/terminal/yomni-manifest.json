@@ -90,7 +90,7 @@
     "gpuRendering": {
       "type": "boolean",
       "title": "GPU rendering",
-      "default": false
+      "default": true
     },
     "screenReaderMode": {
       "type": "boolean",

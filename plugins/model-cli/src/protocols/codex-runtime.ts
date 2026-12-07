@@ -26,9 +26,10 @@ import {
 import { executionModeInstructions } from "../execution-instructions";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 import { hostToolServerName } from "./host-tool-gateway";
+import { codexApproval, codexSandbox } from "../adapters/codex-permissions";
 export type { ThreadBinding } from "../adapter";
 export interface CodexRuntimePorts extends RuntimePorts {
-  connect(cwd?: string): Promise<AgentRpc>;
+  connect(cwd?: string, request?: ModelRequest): Promise<AgentRpc>;
   load(sessionId: string): Promise<ThreadBinding | undefined>;
   save(sessionId: string, binding: ThreadBinding): Promise<void>;
 }
@@ -49,7 +50,7 @@ export class CodexRuntime implements AgentRuntime {
   async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
     request.signal.throwIfAborted();
     await this.ports.imageTask?.progress?.("connecting", "", "");
-    const rpc = await this.ports.connect(request.workspacePath);
+    const rpc = await this.ports.connect(request.workspacePath, request);
     let wake: (() => void) | undefined;
     const queue: RpcMessage[] = [];
     const processedImages = new Set<string>();
@@ -88,23 +89,17 @@ export class CodexRuntime implements AgentRuntime {
       if (recovered) await this.ports.save(request.sessionId, recovered.binding);
       let input = recovered ?? harnessTurnInput(request, stored, historyInputBudget);
       let { binding } = input;
-      const approvalMode =
-        request.workspaceGuard === "allow"
-          ? "full"
-          : request.workspaceGuard === "ask"
-            ? "ask"
-            : (this.ports.approvalMode?.() ?? "ask");
+      const approval = codexApproval(this.ports.approvalMode?.() ?? "ask", request.workspaceGuard);
       const threadParams = {
         ...(this.ports.imageTask ? { ephemeral: false } : {}),
         model: this.selection.model,
         cwd: physicalPath(request.workspacePath),
-        approvalPolicy: approvalMode === "full" ? "never" : "on-request",
+        approvalPolicy: approval,
         approvalsReviewer: "user",
         developerInstructions: this.ports.apiRoute || this.ports.hostTools
           ? "Use the selected model endpoint for this conversation. Only use the tools declared for this turn."
           : "For requested image generation or editing, use Codex's built-in image generation capability with the current CLI account. Do not switch to an API-key script or another provider unless the user explicitly requests that. Never automatically retry image generation after a failure or uncertain completion. Yomni saves completed image results in its user-data output directory and displays them in chat. Do not repeat the prompt, completion status, save location, or action buttons beneath generated images. Display existing or locally transformed pictures using Markdown image syntax with their actual path. Keep failure explanations to one short sentence. Reference images supplied as localImage are user-selected editing inputs. Follow the user's instructions and normal CLI approval and sandbox policy.",
-        sandbox:
-          approvalMode === "full" ? "danger-full-access" : "workspace-write",
+        sandbox: codexSandbox,
       };
       if (this.ports.imageTask) {
         threadParams.developerInstructions =
@@ -170,6 +165,7 @@ export class CodexRuntime implements AgentRuntime {
       const pending = {
         threadId,
         ...input.checkpoint,
+        codexApproval: approval,
         pending: true,
         ...(binding?.lastTurnId ? { lastTurnId: binding.lastTurnId } : {}),
         ...(binding?.requireSameThread ? { requireSameThread: true as const } : {}),
@@ -309,6 +305,7 @@ export class CodexRuntime implements AgentRuntime {
             threadId,
             ...input.checkpoint,
             lastTurnId: turnId,
+            codexApproval: approval,
             ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
           });
           yield {

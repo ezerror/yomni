@@ -10,6 +10,8 @@ import { unwrapHostPanelReply } from "../shared/host-panel-transport";
 /** The same native presentation adapter serves application and existing host frontends. */
 export function createPluginUiHostApi(): PluginUiHostApi {
   return {
+    terminalSignal: (token, input) =>
+      ipcRenderer.send("plugins:host-panel-terminal-signal", token, input),
     browserAnnotationAction: (input) =>
       ipcRenderer.invoke("web-preview:annotation-action", input),
     onFileAttachment(listener) {

@@ -29,6 +29,7 @@ export interface ProcessHandle {
   sendInput?(data: string, signal: AbortSignal): Promise<void>;
   closeStdin?(): void;
   resize(cols: number, rows: number): void;
+  setOutputPaused?(paused: boolean): void;
   stop(): void;
 }
 export interface ProcessEvents {
@@ -133,6 +134,14 @@ export async function startProcess(
     return {
       pid: raw.pid,
       write: (data) => raw.write(data),
+      ...(!remote && "pause" in raw && "resume" in raw ? {
+        setOutputPaused: (paused: boolean) => {
+          if (!exited && !stopping) {
+            if (paused) raw.pause();
+            else raw.resume();
+          }
+        },
+      } : {}),
       resize: (cols, rows) => {
         // ConPTY may redraw even for an unchanged size; compare at the handle
         // so both commands and native port callers share the same protection.

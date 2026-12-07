@@ -26,9 +26,17 @@ import { prepareRemoteCli } from "./transport/remote-cli";
 import { currentCliProcessScope } from "./transport/process-scope";
 import { CliMaintenance } from "./cli-maintenance";
 import { resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
+import { CodexRpc } from "./adapters/codex-rpc";
+import type { CodexSandboxSetup } from "./adapters/codex-sandbox-setup";
+import { codexApproval } from "./adapters/codex-permissions";
+import type { ServiceCallContext } from "@yomni/contracts/plugin";
 
 export class ConnectionService {
   approvalMode: () => import("@yomni/contracts").ApprovalMode = () => "ask";
+  codexSandbox?: CodexSandboxSetup;
+  codexWindowsSandbox: NonNullable<RuntimePorts["codexWindowsSandbox"]> = async () => undefined;
+  terminalCodexApproval = async (_context: ServiceCallContext, mode: import("@yomni/contracts/model-cli").AgentLaunchApprovalMode) =>
+    codexApproval(mode);
   private readonly registry = new Map<string, ConnectionAdapter>();
   private readonly maintenance = new CliMaintenance();
   private installations: readonly CliInstallation[] = [];
@@ -307,19 +315,7 @@ export class ConnectionService {
   ): Promise<AgentRuntime> {
     if (isRemotePath(input.workspacePath))
       throw new Error("Choose Yomni or Pi for a remote workspace");
-    const id = createHash("sha256")
-      .update(
-        JSON.stringify([
-          adapter,
-          executable,
-          input.selection.profileId,
-          endpointIdentity,
-          lease.model,
-          input.workspacePath,
-        ]),
-      )
-      .digest("hex");
-    const home = join(this.store.root, "api-homes", id);
+    const { id, home } = this.apiHome(adapter, executable, input.selection.profileId, endpointIdentity, lease.model, input.workspacePath);
     await mkdir(home, { recursive: true });
     const effort = input.selection.reasoningEffort;
     const cliEffort =
@@ -362,6 +358,12 @@ export class ConnectionService {
       hostTools,
     );
   }
+  apiHome(adapter: ApiHarnessId, executable: string, profileId: string, endpointIdentity: string, model: string, workspace?: string) {
+    const id = createHash("sha256")
+      .update(JSON.stringify([adapter, executable, profileId, endpointIdentity, model, workspace]))
+      .digest("hex");
+    return { id, home: join(this.store.root, "api-homes", id) };
+  }
   private boundRuntime(
     id: string,
     connection: AgentConnection,
@@ -394,6 +396,12 @@ export class ConnectionService {
           : this.store.saveBinding(id, session, binding, remoteWorkspace),
         approve: (params, context, call) => this.approve(params, context, call),
         approvalMode: () => this.approvalMode(),
+        ...(this.codexSandbox ? {
+          codexWindowsSandbox: this.codexWindowsSandbox,
+          prepareCodexSandbox: (rpc, home, mode, request) => this.codexSandbox!.ensure(
+            home, request.workspacePath, mode, request, (action) => action(rpc),
+          ),
+        } : {}),
       },
     );
     return {
@@ -412,6 +420,20 @@ export class ConnectionService {
         }
       },
     };
+  }
+  async prepareStandaloneCodexSandbox(executable: string, home: string | undefined, context: ServiceCallContext, cwd?: string) {
+    const mode = await this.codexWindowsSandbox();
+    await this.codexSandbox?.ensure(home, cwd, mode, context, async (action) => {
+      if (home) await mkdir(home, { recursive: true });
+      const rpc = new CodexRpc(executable, home, cwd, undefined, undefined, mode, true);
+      try {
+        await rpc.initialize();
+        await action(rpc);
+      } finally {
+        rpc.close();
+      }
+    });
+    return mode;
   }
   private readonly activeCodexConversations = new Set<string>();
   acquireCodexConversation(sessionId: string) {

@@ -1146,6 +1146,23 @@ export class UiRegistry {
     });
     return {
       ...(port.processId ? { processId: port.processId } : {}),
+      assertAvailable: () => {
+        check();
+        port.assertAvailable?.();
+      },
+      pauseOutput: () => {
+        check();
+        const release = port.pauseOutput?.();
+        if (!release) return;
+        const signal = AbortSignal.any([context.signal, entry!.signal]);
+        const resume = () => {
+          signal.removeEventListener("abort", resume);
+          release();
+        };
+        signal.addEventListener("abort", resume, { once: true });
+        if (signal.aborted) resume();
+        return resume;
+      },
       close: () => port.close?.(),
       snapshot: () => {
         check();

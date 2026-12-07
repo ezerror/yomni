@@ -99,14 +99,14 @@ it.each([
       );
       expect(launch.args).toEqual(expect.arrayContaining([
         "--model", "provider-model-id", 'model_provider="yomni_api"',
-        `model_reasoning_effort="${effort}"`, "--ask-for-approval", "on-request",
+        `model_reasoning_effort="${effort}"`, 'sandbox_mode="workspace-write"', 'approval_policy="on-request"',
       ]));
       const flags = launch.args.join(" ");
       expect(flags).toContain("http://127.0.0.1:32000/v1");
       expect(flags).not.toMatch(/temporary-model-token|old-provider|stale/);
       expect(flags.includes("request_max_retries=0")).toBe(protocol === "openai-chat" || kind === "account");
       expect(launch.env).toMatchObject({ YOMNI_MODEL_TOKEN: "temporary-model-token" });
-      expect(launch.env?.CODEX_HOME).toContain(join(root, "terminal-api-homes"));
+      expect(launch.env?.CODEX_HOME).toContain(join(root, "api-homes"));
       setup.abort();
       expect(launch.signal.aborted).toBe(false);
       await launch.release();

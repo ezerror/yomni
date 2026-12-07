@@ -55,7 +55,7 @@ const en = {
   sandboxDefault: "Use Codex settings",
   sandboxCompatibility: "Compatibility (unelevated)",
   sandboxCompatibilityNote:
-    "Applies to terminal launches and has weaker network isolation.",
+    "Applies in Chat and Terminal. Network isolation is weaker.",
   invalidInput: "Enter a name and an executable to continue.",
   cannotOpenChat: "Set up a model connection to open this agent in Chat.",
   configureChat: "Set up Chat",
@@ -128,7 +128,7 @@ const zh: typeof en = {
   windowsSandbox: "Windows 沙箱",
   sandboxDefault: "使用 Codex 设置",
   sandboxCompatibility: "兼容模式（非提升权限）",
-  sandboxCompatibilityNote: "仅用于终端启动，网络隔离较弱。",
+  sandboxCompatibilityNote: "聊天和终端均使用此设置，网络隔离较弱。",
   invalidInput: "请填写名称及可执行程序后继续。",
   cannotOpenChat: "配置模型连接后，即可在聊天中打开此智能体。",
   configureChat: "配置聊天",

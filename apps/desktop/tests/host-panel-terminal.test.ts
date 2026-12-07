@@ -13,7 +13,10 @@ function fixture() {
   let output!: (event: TerminalOutputEvent) => void;
   let exit!: (event: TerminalExitEvent) => void;
   let revoked = false;
+  let raw = "replay";
+  let baseOffset = 0;
   const stop = vi.fn();
+  const resume = vi.fn();
   const port: PluginTerminalPort = {
     processId: "process-a",
     snapshot: () => {
@@ -22,14 +25,15 @@ function fixture() {
         id: "pty-a",
         shell: "pwsh",
         cwd: "a",
-        raw: "replay",
-        baseOffset: 0,
-        nextCursor: 6,
+        raw,
+        baseOffset,
+        nextCursor: baseOffset + raw.length,
         alive: true,
         exitCode: null,
       };
     },
     write: vi.fn(),
+    pauseOutput: vi.fn(() => resume),
     resize() {},
     close: vi.fn(),
     subscribe: vi.fn((a, b) => {
@@ -39,10 +43,15 @@ function fixture() {
     }),
   };
   return {
-    stream: new HostPanelTerminal(port),
+    stream: new HostPanelTerminal(port, undefined, "pty-a"),
     port,
     stop,
-    output: (data = "next", offset = 6) => output({ id: "pty-a", data, offset }),
+    resume,
+    output: (data = "next", offset = baseOffset + raw.length) => {
+      raw += data;
+      output({ id: "pty-a", data, offset });
+    },
+    retain(data: string, offset: number) { raw = data; baseOffset = offset; },
     exit: () => exit({ id: "pty-a", exitCode: 0 }),
     revoke: () => {
       revoked = true;
@@ -50,6 +59,37 @@ function fixture() {
   };
 }
 describe("host panel PTY stream", () => {
+  it("holds local output until xterm parses it, then catches up in order", () => {
+    const f = fixture(), receive = vi.fn();
+    f.stream.attach(receive, true);
+    const size = 256 * 1024;
+    f.output("a".repeat(size));
+    f.output("tail");
+    expect(f.port.pauseOutput).toHaveBeenCalledTimes(1);
+    expect(receive).toHaveBeenCalledTimes(1);
+    f.stream.acknowledge("other", size + 6);
+    expect(f.resume).not.toHaveBeenCalled();
+    f.stream.acknowledge("pty-a", size + 6);
+    expect(receive).toHaveBeenLastCalledWith({
+      output: { id: "pty-a", data: "tail", offset: size + 6, midEscape: true },
+    });
+    expect(f.resume).toHaveBeenCalledTimes(1);
+  });
+  it("keeps hidden output off the renderer and replays the retained buffer before exit", () => {
+    const f = fixture(), receive = vi.fn();
+    f.stream.attach(receive, true);
+    f.stream.setActive(false);
+    f.retain("retained", 100);
+    f.output(" tail");
+    f.exit();
+    expect(receive).not.toHaveBeenCalled();
+    expect(f.port.pauseOutput).not.toHaveBeenCalled();
+    f.stream.setActive(true);
+    expect(receive.mock.calls).toEqual([
+      [{ output: { id: "pty-a", data: "retained tail", replayCursor: 113 } }],
+      [{ exit: { id: "pty-a", exitCode: 0 } }],
+    ]);
+  });
   it("replays the existing PTY and reuses one subscription across UI remounts", () => {
     const f = fixture(),
       receive = vi.fn();

@@ -23,6 +23,7 @@ export interface ThreadBinding {
   threadId: string;
   lastMessageId: string;
   pending?: boolean;
+  codexApproval?: import("./adapters/codex-permissions").CodexApproval;
 }
 export interface RuntimePorts {
   historyInputBudget?: number;
@@ -39,6 +40,13 @@ export interface RuntimePorts {
     ) => Promise<void>;
   };
   approvalMode?(): import("@yomni/contracts").ApprovalMode;
+  codexWindowsSandbox?: () => Promise<import("./adapters/codex-permissions").CodexWindowsSandbox | undefined>;
+  prepareCodexSandbox?: (
+    rpc: import("./transport/stdio-rpc").AgentRpc,
+    home: string | undefined,
+    mode: import("./adapters/codex-permissions").CodexWindowsSandbox | undefined,
+    request: import("@yomni/contracts").ModelRequest,
+  ) => Promise<void>;
   image?(id: string): Promise<{ path: string; mimeType: string; data: string }>;
   file?(
     id: string,

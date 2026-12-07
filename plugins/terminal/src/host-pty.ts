@@ -11,6 +11,7 @@ export interface HostPty {
   pid: number;
   write(data: string): void;
   resize(cols: number, rows: number): void;
+  pauseOutput?(): (() => void) | undefined;
   kill(): void;
   onData(listener: (data: string) => void): { dispose(): void };
   onExit(listener: (event: { exitCode: number }) => void): { dispose(): void };
@@ -63,6 +64,7 @@ export async function createHostPty(
     pid: resource.pid ?? 0,
     write: (value) => port.write(value),
     resize: (cols, rows) => port.resize(cols, rows),
+    pauseOutput: () => port.pauseOutput?.(),
     kill: () => {
       dispose();
       port.close?.();

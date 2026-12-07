@@ -58,15 +58,9 @@ export const terminalApprovalFlags: Readonly<
   Record<string, Partial<Record<ApprovalMode, readonly string[]>>>
 > = {
   codex: {
-    ask: [
-      "--ask-for-approval",
-      "on-request",
-      "--sandbox",
-      "read-only",
-      "-c",
-      "approvals_reviewer=user",
-    ],
-    full: ["--dangerously-bypass-approvals-and-sandbox"],
+    ask: [],
+    smart: [],
+    full: [],
   },
   claude: {
     ask: ["--permission-mode", "default"],

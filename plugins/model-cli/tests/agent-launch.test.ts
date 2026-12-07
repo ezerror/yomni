@@ -61,18 +61,18 @@ describe("agent launch preferences", () => {
       chatReady: false,
       surface: "terminal",
       approvalMode: "ask",
-      approvalModes: ["own", "ask", "full"],
+      approvalModes: ["own", "ask", "smart", "full"],
     });
     const launch = await launcher.resolve({ agentId: "codex" }, scope);
     if (launch.surface !== "terminal")
       throw new Error("Expected terminal mode");
     const expected = [
-      "--ask-for-approval",
-      "on-request",
-      "--sandbox",
-      "read-only",
       "-c",
-      "approvals_reviewer=user",
+      'sandbox_mode="workspace-write"',
+      "-c",
+      'approval_policy="on-request"',
+      "-c",
+      'approvals_reviewer="user"',
     ];
     expect(
       saved.agents.find(({ id }) => id === "codex")?.terminalLaunchArgs,
@@ -123,12 +123,12 @@ describe("agent launch preferences", () => {
     });
     const codex = saved.agents.find(({ id }) => id === "codex")!;
     const expected = [
-      "--ask-for-approval",
-      "on-request",
-      "--sandbox",
-      "read-only",
       "-c",
-      "approvals_reviewer=user",
+      'sandbox_mode="workspace-write"',
+      "-c",
+      'approval_policy="on-request"',
+      "-c",
+      'approvals_reviewer="user"',
       ...(process.platform === "win32"
         ? ["-c", 'windows.sandbox="unelevated"']
         : []),
@@ -160,7 +160,7 @@ describe("agent launch preferences", () => {
     ).toEqual(["codex_windows_registered_core"]);
   });
 
-  it("uses an enabled Chat connection and resolves approval independently from Terminal", async () => {
+  it("uses an enabled Chat connection and shares the Codex approval mode with Terminal", async () => {
     const connection = await connections.save({
       adapterId: "codex",
       authentication: "cli",
@@ -194,12 +194,16 @@ describe("agent launch preferences", () => {
       launcher.resolve({ agentId: "codex" }, { ...scope, authorizeTerminal }),
     ).rejects.toThrow(/spawn permission/);
     const terminal = await launcher.resolve({ agentId: "codex" }, scope);
-    expect(terminal).not.toHaveProperty("approvalMode");
+    expect(terminal).toHaveProperty("approvalMode", "smart");
     if (terminal.surface !== "terminal")
       throw new Error("Expected terminal mode");
     await expect(
       launcher.redeem(terminal.ticket, project),
-    ).resolves.toMatchObject({ args: [] });
+    ).resolves.toMatchObject({ args: [
+      "-c", 'sandbox_mode="workspace-write"',
+      "-c", 'approval_policy="on-request"',
+      "-c", 'approvals_reviewer="user"',
+    ] });
   });
 
   it("launches the selected native Codex model, executable and account with the existing approvals", async () => {
@@ -287,14 +291,14 @@ describe("agent launch preferences", () => {
       'model_reasoning_effort="high"',
       "-c",
       'service_tier="priority"',
-      "--ask-for-approval",
-      "on-request",
-      "--sandbox",
-      "read-only",
-      "-c",
-      "approvals_reviewer=user",
       "-c",
       "check_for_update_on_startup=false",
+      "-c",
+      'sandbox_mode="workspace-write"',
+      "-c",
+      'approval_policy="on-request"',
+      "-c",
+      'approvals_reviewer="user"',
       "--",
       "--model=literal-prompt",
     ]);
@@ -312,7 +316,7 @@ describe("agent launch preferences", () => {
     });
     if (launch.surface !== "terminal") throw new Error("Expected terminal mode");
     const prepare = vi.fn(async () => ({
-      name: "Codex", executable: process.execPath, args: [], signal: new AbortController().signal, release() {},
+      name: "Codex", executable: process.execPath, args: [], signal: new AbortController().signal, async release() {},
     }));
     await expect(launcher.redeem(launch.ticket, project, prepare, "neighbor")).rejects.toThrow("expired");
     expect(prepare).not.toHaveBeenCalled();

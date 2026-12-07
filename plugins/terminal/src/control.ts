@@ -20,12 +20,9 @@ import type {
 } from "@yomni/plugin-sdk/desktop";
 import { terminalConfiguration, workingDirectory } from "./shell";
 import { detectTerminalOptions } from "./terminal-detection";
-import {
-  advancePartialEscapeTail,
-  advanceTerminalEscapeBoundary,
-} from "./terminal-partial-escape-tail";
+import { advanceTerminalEscapeBoundary } from "./terminal-partial-escape-tail";
+import { TerminalReplayBuffer } from "./terminal-replay-buffer";
 
-const MAX_BUFFER = 1_000_000;
 const PANEL_ID = "yomni.terminal.panel";
 import { resolveTerminalKeys } from "./terminal-keys";
 
@@ -51,9 +48,7 @@ interface ControlledTerminal {
   cwd: string;
   cols: number;
   rows: number;
-  raw: string;
-  baseOffset: number;
-  rawStartEscape: string;
+  output: TerminalReplayBuffer;
   outputEscape: string;
   revision: number;
   delivered: number;
@@ -271,9 +266,7 @@ export class TerminalControl {
       cwd,
       cols,
       rows,
-      raw: "",
-      baseOffset: 0,
-      rawStartEscape: "",
+      output: new TerminalReplayBuffer(),
       outputEscape: "",
       revision: 0,
       delivered: 0,
@@ -297,27 +290,10 @@ export class TerminalControl {
     this.focused.set(this.scope(context), item.id);
     const outputSubscription = processHandle.onData((data) => {
       if (this.sessions.get(item.id) !== item) return;
-      const offset = item.baseOffset + item.raw.length;
+      const offset = item.output.nextCursor;
       const midEscape = item.outputEscape !== "";
       item.outputEscape = advanceTerminalEscapeBoundary(item.outputEscape, data);
-      const combined = item.raw + data;
-      const limitCut = Math.max(0, combined.length - MAX_BUFFER);
-      const removed =
-        limitCut &&
-        /[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(
-          combined.slice(limitCut - 1, limitCut + 1),
-        )
-          ? limitCut + 1
-          : limitCut;
-      // Replay starts in a fresh xterm. Retain the bounded escape prefix that
-      // its first retained characters continue, even across successive evictions.
-      if (removed)
-        item.rawStartEscape = advancePartialEscapeTail(
-          item.rawStartEscape,
-          combined.slice(0, removed),
-        );
-      item.raw = combined.slice(removed);
-      item.baseOffset += removed;
+      item.output.append(data);
       item.revision++;
       item.updatedAt = Date.now();
       for (const listener of item.listeners)
@@ -396,18 +372,17 @@ export class TerminalControl {
   }
   read(input: { tabId?: string; cursor?: number }, context: ToolContext) {
     const item = this.owned(context, input.tabId);
-    const requested = Math.max(0, Math.floor(input.cursor ?? item.baseOffset));
-    const start = Math.max(0, requested - item.baseOffset);
-    const raw = item.raw.slice(start);
-    const nextCursor = item.baseOffset + item.raw.length;
+    const { baseOffset, nextCursor } = item.output;
+    const requested = Math.max(0, Math.floor(input.cursor ?? baseOffset));
+    const raw = item.output.slice(requested);
     return {
       ...this.metadata(item, context),
       text: stripAnsi(raw),
       raw,
-      baseOffset: item.baseOffset,
+      baseOffset,
       cursor: requested,
       nextCursor,
-      lostOutput: requested < item.baseOffset,
+      lostOutput: requested < baseOffset,
       revision: item.revision,
     };
   }
@@ -423,6 +398,7 @@ export class TerminalControl {
     const item = this.owned(context, tabId);
     return {
       processId: item.process.processId,
+      assertAvailable: () => { this.owned(context, tabId); },
       close: () => {
         if (this.sessions.get(item.id) === item) this.kill(item);
       },
@@ -432,9 +408,9 @@ export class TerminalControl {
           id: current.id,
           shell: current.shell,
           cwd: current.cwd,
-          raw: current.rawStartEscape + current.raw,
-          baseOffset: current.baseOffset,
-          nextCursor: current.baseOffset + current.raw.length,
+          raw: current.output.replay(),
+          baseOffset: current.output.baseOffset,
+          nextCursor: current.output.nextCursor,
           alive: current.alive,
           exitCode: current.exitCode,
         };
@@ -450,6 +426,7 @@ export class TerminalControl {
         item.cols = cols;
         item.rows = rows;
       },
+      pauseOutput: () => this.owned(context, tabId).process.pauseOutput?.(),
       subscribe: (output, exit) => {
         this.owned(context, tabId);
         const listener = { output, exit };
@@ -503,11 +480,9 @@ export class TerminalControl {
       if (Date.now() - quiet >= idleMs) break;
     }
     this.owned(context, item.id);
-    const lostOutput = item.delivered < item.baseOffset;
-    const text = stripAnsi(
-      item.raw.slice(Math.max(0, item.delivered - item.baseOffset)),
-    );
-    item.delivered = item.baseOffset + item.raw.length;
+    const lostOutput = item.delivered < item.output.baseOffset;
+    const text = stripAnsi(item.output.slice(item.delivered));
+    item.delivered = item.output.nextCursor;
     return {
       ...this.metadata(item, context),
       text,

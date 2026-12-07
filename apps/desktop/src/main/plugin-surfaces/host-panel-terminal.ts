@@ -4,6 +4,9 @@ import type {
   TerminalExitEvent,
 } from "@yomni/contracts";
 
+const highWatermark = 256 * 1024;
+const lowWatermark = 32 * 1024;
+
 /** Owns the stream subscription and PTY lifetime independently of DOM mounts. */
 export class HostPanelTerminal {
   private stop: (() => void) | undefined;
@@ -12,6 +15,13 @@ export class HostPanelTerminal {
   private pending: TerminalOutputEvent[] = [];
   private pendingChars = 0;
   private flushTimer: ReturnType<typeof setTimeout> | undefined;
+  private active = true;
+  private flowControl = false;
+  private sent = 0;
+  private parsed = 0;
+  private catchUp = false;
+  private releasePause: (() => void) | undefined;
+  private deferredExit: TerminalExitEvent | undefined;
   constructor(
     private readonly port: PluginTerminalPort,
     private readonly release: () => void = () => port.close?.(),
@@ -29,19 +39,32 @@ export class HostPanelTerminal {
     send: (
       event: { output: TerminalOutputEvent } | { exit: TerminalExitEvent },
     ) => void,
+    flowControl = false,
+    active = true,
   ) {
     if (this.closed) throw new Error("Terminal panel closed");
     const snapshot = this.port.snapshot();
     // The new reader already has everything in the replay snapshot.
     this.takePending();
+    this.releaseProducer();
+    this.flowControl = flowControl;
+    this.active = active;
+    this.sent = snapshot.nextCursor;
+    this.parsed = snapshot.baseOffset;
+    this.catchUp = false;
+    this.deferredExit = undefined;
     this.send = send;
     if (!this.stop)
       this.stop = this.port.subscribe(
         (output) => {
           if (this.closed) return;
+          if (this.flowControl && (!this.active || this.catchUp || this.sent - this.parsed >= highWatermark)) {
+            this.catchUp = true;
+            return;
+          }
           if (!this.flushTimer) {
             // The first paint after an idle period should not wait for a batch.
-            if (this.canDeliver()) this.send?.({ output });
+            if (this.canDeliver()) this.deliver(output);
             this.flushTimer = setTimeout(() => this.flush(), 8);
             return;
           }
@@ -51,15 +74,78 @@ export class HostPanelTerminal {
         },
         (exit) => {
           this.flush();
-          if (this.canDeliver()) this.send?.({ exit });
+          this.releaseProducer();
+          if (this.flowControl && (!this.active || this.catchUp)) this.deferredExit = exit;
+          else if (this.canDeliver()) this.send?.({ exit });
         },
       );
+    this.updateProducer();
     return snapshot;
+  }
+  setActive(active: boolean) {
+    if (this.closed || this.active === active) return;
+    this.active = active;
+    if (!this.flowControl) return;
+    if (!active) {
+      if (this.takePending().length) this.catchUp = true;
+      this.releaseProducer();
+    } else if (this.sent - this.parsed <= lowWatermark) {
+      this.replayBacklog();
+    } else {
+      this.updateProducer();
+    }
+  }
+  acknowledge(id: string, cursor: number) {
+    if (!this.flowControl || id !== this.terminalId || cursor > this.sent || !this.canDeliver()) return;
+    this.parsed = Math.max(this.parsed, cursor);
+    if (this.active && this.sent - this.parsed <= lowWatermark) {
+      this.replayBacklog();
+      this.updateProducer();
+    }
+  }
+  private deliver(output: TerminalOutputEvent) {
+    if (output.replayCursor !== undefined) this.sent = output.replayCursor;
+    else if (output.offset !== undefined) this.sent = Math.max(this.sent, output.offset + output.data.length);
+    this.send?.({ output });
+    this.updateProducer();
+  }
+  private replayBacklog() {
+    if (!this.catchUp && !this.deferredExit) return;
+    let snapshot;
+    try { snapshot = this.port.snapshot(); }
+    catch { return; }
+    this.catchUp = false;
+    if (this.sent < snapshot.baseOffset) {
+      this.deliver({ id: snapshot.id, data: snapshot.raw, replayCursor: snapshot.nextCursor });
+    } else if (this.sent < snapshot.nextCursor) {
+      const data = snapshot.raw.slice(snapshot.raw.length - (snapshot.nextCursor - this.sent));
+      this.deliver({ id: snapshot.id, data, offset: this.sent, midEscape: true });
+    }
+    if (this.deferredExit) {
+      const exit = this.deferredExit;
+      this.deferredExit = undefined;
+      this.send?.({ exit });
+    }
+  }
+  private updateProducer() {
+    if (!this.flowControl || !this.active) return;
+    const backlog = this.sent - this.parsed + this.pendingChars;
+    if (backlog <= lowWatermark) this.releaseProducer();
+    else if (backlog >= highWatermark && !this.releasePause) {
+      try { this.releasePause = this.port.pauseOutput?.(); }
+      catch { /* A revoked or exited resource owns its teardown. */ }
+    }
+  }
+  private releaseProducer() {
+    const release = this.releasePause;
+    this.releasePause = undefined;
+    release?.();
   }
   private canDeliver() {
     if (this.closed) return false;
     try {
-      this.port.snapshot();
+      if (this.port.assertAvailable) this.port.assertAvailable();
+      else this.port.snapshot();
       return true;
     } catch {
       return false;
@@ -80,7 +166,7 @@ export class HostPanelTerminal {
     let length = 0;
     let fragments: string[] = [];
     const sendGroup = () => {
-      if (first) this.send?.({ output: { ...first, data: fragments.join("") } });
+      if (first) this.deliver({ ...first, data: fragments.join("") });
     };
     for (const event of events) {
       if (first?.id !== event.id || first.offset === undefined || event.offset !== first.offset + length) {
@@ -98,6 +184,7 @@ export class HostPanelTerminal {
     if (this.closed) return;
     this.closed = true;
     this.takePending();
+    this.releaseProducer();
     this.stop?.();
     this.stop = undefined;
     this.release();

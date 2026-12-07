@@ -15,7 +15,7 @@ import type {
   ResolveAgentLaunchInput,
   TerminalAgentLaunch,
 } from "@yomni/contracts/model-cli";
-import type { ServiceBinding } from "@yomni/contracts/plugin";
+import type { ServiceBinding, ServiceCallContext } from "@yomni/contracts/plugin";
 import {
   nativeAgentInstallUrls,
   terminalAgentPresets,
@@ -33,6 +33,7 @@ import {
 } from "./codex-terminal-model";
 import { runInput } from "./schemas";
 import type { ManagedTerminalTarget } from "./managed-terminal";
+import { codexApproval, codexTerminalArgs } from "./adapters/codex-permissions";
 
 const agentId = z
   .string()
@@ -173,6 +174,11 @@ export class CliAgentLaunchService {
     private readonly providerAvailable?: (binding: ServiceBinding) => boolean,
   ) {}
 
+  async codexWindowsSandbox() {
+    if (process.platform !== "win32") return undefined;
+    return (await this.connections.store.agentLaunchPreferences(defaultLaunchPreferences)).overrides.codex?.windowsSandbox;
+  }
+
   async catalog(): Promise<AgentLaunchCatalog> {
     const { preferences, items } = await this.snapshot();
     const agents = items.map((item) => item.catalog);
@@ -223,6 +229,7 @@ export class CliAgentLaunchService {
       projectId: string | undefined;
       sessionId?: string | undefined;
       authorizeTerminal(): void;
+      prepareCodexSandbox?(executable: string, home?: string): Promise<void>;
     },
   ): Promise<AgentLaunchResolution> {
     const item = await this.item(input.agentId);
@@ -257,10 +264,11 @@ export class CliAgentLaunchService {
           : {}),
       };
     scope.authorizeTerminal();
+    let codexSelection: Awaited<ReturnType<CliAgentLaunchService["terminalModel"]>> | undefined;
     if (input.selection?.harness) {
       this.validateManagedSelection(item, input.selection);
     } else if (input.selection) {
-      await this.terminalModel(item, input.selection);
+      codexSelection = await this.terminalModel(item, input.selection);
     } else if (!item.terminalExecutable) {
       throw new Error(
         agent.terminalHarnessId
@@ -268,6 +276,11 @@ export class CliAgentLaunchService {
           : "Install the agent CLI or configure its executable path",
       );
     }
+    // Setup can require an explicit user decision. Resolve it before creating a
+    // short-lived ticket and mounting the terminal surface.
+    const codexExecutable = codexSelection?.executable ?? item.terminalExecutable;
+    if (agent.adapterId === "codex" && !input.selection?.harness && codexExecutable)
+      await scope.prepareCodexSandbox?.(codexExecutable, codexSelection?.home);
     const now = Date.now();
     for (const [ticket, value] of this.tickets)
       if (value.expires <= now) this.tickets.delete(ticket);
@@ -292,6 +305,7 @@ export class CliAgentLaunchService {
       selection: ModelSelection,
     ) => Promise<ManagedTerminalAgentLaunch>,
     sessionId?: string,
+    context?: ServiceCallContext,
   ): Promise<TerminalAgentLaunch | ManagedTerminalAgentLaunch> {
     const launch = this.tickets.get(ticket);
     if (
@@ -310,6 +324,7 @@ export class CliAgentLaunchService {
       const selected = await this.terminalModel(item, launch.selection);
       return prepareManaged({
         name: catalog.name, executable: selected.executable, args: defaults, continueConversation: true,
+        approvalMode: catalog.approvalMode,
       }, launch.selection);
     }
     if (launch.selection?.harness) {
@@ -323,6 +338,7 @@ export class CliAgentLaunchService {
           args: defaults,
           provider: item.terminalProvider,
           continueConversation: launch.sessionId !== undefined,
+          approvalMode: catalog.approvalMode,
         },
         launch.selection,
       );
@@ -342,16 +358,17 @@ export class CliAgentLaunchService {
       for (const key of inheritedCodexAccountKeys()) env[key] = null;
       env.CODEX_HOME = selected.home;
     }
+    const args = selected ? applyCodexTerminalModel(defaults, selected.options) : defaults;
+    const terminalArgs = catalog.adapterId === "codex"
+      ? codexTerminalArgs(args,
+          context ? await this.connections.terminalCodexApproval(context, catalog.approvalMode) : codexApproval(catalog.approvalMode),
+          context ? await this.connections.prepareStandaloneCodexSandbox(executable, selected?.home, context) : await this.codexWindowsSandbox())
+      : args;
     return {
       name: catalog.name,
       executable: native.executable,
       ...(catalog.adapterId === "pi" ? { shiftEnter: "csi-u" as const } : {}),
-      args: [
-        ...native.args,
-        ...(selected
-          ? applyCodexTerminalModel(defaults, selected.options)
-          : defaults),
-      ],
+      args: [...native.args, ...terminalArgs],
       ...(Object.keys(env).length ? { env } : {}),
     };
   }
@@ -528,24 +545,14 @@ export class CliAgentLaunchService {
     const approval = { configuredApprovalMode, chatApprovals, terminalFlags };
     const args = override?.args ?? definition.args ?? [];
     const terminalMode = effectiveApproval("terminal", approval);
-    const terminalLaunchArgs = [
+    const terminalLaunchArgs = definition.id === "codex"
+      ? codexTerminalArgs(args, codexApproval(terminalMode), process.platform === "win32" ? override?.windowsSandbox : undefined)
+      : [
       ...(terminalMode === "own" ? [] : (terminalFlags[terminalMode] ?? [])),
       ...args,
     ];
     const windowsSandboxConfigurable =
       process.platform === "win32" && definition.id === "codex";
-    if (
-      windowsSandboxConfigurable &&
-      override?.windowsSandbox === "unelevated"
-    ) {
-      const endOfOptions = terminalLaunchArgs.indexOf("--");
-      terminalLaunchArgs.splice(
-        endOfOptions >= 0 ? endOfOptions : terminalLaunchArgs.length,
-        0,
-        "-c",
-        'windows.sandbox="unelevated"',
-      );
-    }
     return {
       catalog: {
         id: definition.id,

@@ -83,6 +83,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
   }
   if (!input.method || input.id === undefined) return;
   let result = {};
+  if (input.method === "windowsSandbox/readiness") result = { status: "ready" };
   if (input.method === "account/read")
     result = {
       account: { email: "fixture@example.test", type: "chatgpt", planType: "pro_lite" },

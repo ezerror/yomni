@@ -1,6 +1,7 @@
 import { StdioRpc } from "../transport/stdio-rpc";
 import type { ApiCliRoute } from "../api-harness";
 import { codexApiProviderConfig, codexModelTokenEnv } from "./codex-api-provider";
+import { codexPermissionConfig, type CodexWindowsSandbox } from "./codex-permissions";
 import {
   inheritedCodexAccountKeys,
   inheritedCodexSessionKeys,
@@ -19,6 +20,8 @@ export class CodexRpc extends StdioRpc {
     cwd?: string,
     route?: ApiCliRoute,
     hostTools?: HostToolEndpoint,
+    windowsSandbox?: CodexWindowsSandbox,
+    private readonly managedSandbox = false,
   ) {
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const key of inheritedCodexSessionKeys(env)) delete env[key];
@@ -27,6 +30,7 @@ export class CodexRpc extends StdioRpc {
       env.CODEX_HOME = home;
     }
     const args = ["app-server", "--listen", "stdio://"];
+    if (managedSandbox) args.push(...codexPermissionConfig("on-request", windowsSandbox));
     if (route) {
       env[codexModelTokenEnv] = route.apiKey;
       for (const [key, value] of Object.entries(codexApiProviderConfig(route)))
@@ -53,7 +57,7 @@ export class CodexRpc extends StdioRpc {
   async initialize() {
     await this.request("initialize", {
       clientInfo: { name: "yomni", title: "Yomni", version: "0.1.0" },
-      capabilities: { experimentalApi: false },
+      capabilities: { experimentalApi: this.managedSandbox },
     });
     this.notify("initialized");
   }

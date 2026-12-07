@@ -101,8 +101,9 @@ export class CodexAdapter implements ConnectionAdapter {
       cwd?: string,
       route?: ApiCliRoute,
       hostTools?: RuntimePorts["hostTools"],
+      sandbox?: { mode: Awaited<ReturnType<NonNullable<RuntimePorts["codexWindowsSandbox"]>>> },
     ): Promise<AgentRpc> => {
-      const rpc = new CodexRpc(connection.executable, home, cwd, route, hostTools);
+      const rpc = new CodexRpc(connection.executable, home, cwd, route, hostTools, sandbox?.mode, Boolean(sandbox));
       try {
         await rpc.initialize();
         if (isRemotePath(cwd)) {
@@ -124,14 +125,15 @@ export class CodexAdapter implements ConnectionAdapter {
     cwd?: string,
     route?: ApiCliRoute,
     hostTools?: RuntimePorts["hostTools"],
+    sandbox?: { mode: Awaited<ReturnType<NonNullable<RuntimePorts["codexWindowsSandbox"]>>> },
   ) {
     if (isRemotePath(cwd)) return this.transport(connection, undefined, cwd);
-    if (route) return this.transport(connection, route.home, cwd, route, hostTools);
+    if (route) return this.transport(connection, route.home, cwd, route, hostTools, sandbox);
     const home = codexAccountHome(this.root, connection);
     if (home) await mkdir(home, { recursive: true });
     if (hostTools)
-      return this.transport(connection, home, undefined, undefined, hostTools);
-    return this.transport(connection, home);
+      return this.transport(connection, home, undefined, undefined, hostTools, sandbox);
+    return sandbox ? this.transport(connection, home, cwd, undefined, undefined, sandbox) : this.transport(connection, home);
   }
   harnessModels(executable: string): Promise<ConnectionInspection["models"]> {
     const previous = this.harnessCatalog;
@@ -276,8 +278,20 @@ export class CodexAdapter implements ConnectionAdapter {
     return new CodexRuntime(
       {
         ...ports,
-        connect: (cwd?: string) =>
-          this.connect(connection, cwd, ports.apiRoute, ports.hostTools),
+        connect: async (cwd?: string, request?: import("@yomni/contracts").ModelRequest) => {
+          if (!request || !ports.prepareCodexSandbox || isRemotePath(cwd))
+            return this.connect(connection, cwd, ports.apiRoute, ports.hostTools);
+          const mode = await ports.codexWindowsSandbox?.();
+          const rpc = await this.connect(connection, cwd, ports.apiRoute, ports.hostTools, { mode });
+          try {
+            const home = ports.apiRoute?.home ?? codexAccountHome(this.root, connection);
+            await ports.prepareCodexSandbox(rpc, home, mode, request);
+            return rpc;
+          } catch (error) {
+            rpc.close();
+            throw error;
+          }
+        },
       },
       input.selection,
       input.executionMode,

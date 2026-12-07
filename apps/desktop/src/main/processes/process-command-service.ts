@@ -39,6 +39,7 @@ interface Resource {
   executable: string;
   status: ProcessSnapshot["status"];
   handle?: ProcessHandle;
+  outputPauses?: number;
   chunks: { stream: "stdout" | "stderr" | "pty"; data: string }[];
   base: number;
   end: number;
@@ -517,6 +518,20 @@ export class ProcessCommandService {
         };
       },
       processId: item.id,
+      pauseOutput: () => {
+        writable();
+        const handle = item.handle;
+        if (item.status !== "running" || !handle?.setOutputPaused) return;
+        if (!item.outputPauses) handle.setOutputPaused(true);
+        item.outputPauses = (item.outputPauses ?? 0) + 1;
+        let held = true;
+        return () => {
+          if (!held) return;
+          held = false;
+          item.outputPauses = (item.outputPauses ?? 1) - 1;
+          if (!item.outputPauses && item.status === "running") handle.setOutputPaused?.(false);
+        };
+      },
       write: (data) => {
         writable();
         item.handle!.write(data);

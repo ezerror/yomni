@@ -1,8 +1,7 @@
-import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
-import { join } from "node:path";
 import {
   MANAGED_TERMINAL_PROVIDER_CONTRACT,
+  type AgentLaunchApprovalMode,
   type ManagedTerminalAgentLaunch,
   type ManagedTerminalProviderRequest,
   type ModelSelection,
@@ -25,6 +24,9 @@ import { leaseApiModel } from "./api-harness";
 import { applyCodexTerminalModel } from "./codex-terminal-model";
 import type { ConnectionService } from "./connection-service";
 import { prepareCodexTerminalHandoff } from "./codex-terminal-handoff";
+import { codexTerminalArgs } from "./adapters/codex-permissions";
+import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 
 export interface ManagedTerminalTarget {
   readonly name: string;
@@ -32,6 +34,7 @@ export interface ManagedTerminalTarget {
   readonly args: readonly string[];
   readonly provider?: ServiceBinding | undefined;
   readonly continueConversation?: boolean | undefined;
+  readonly approvalMode?: AgentLaunchApprovalMode;
 }
 
 export type ManagedTerminalProvider = (
@@ -105,17 +108,22 @@ export async function prepareManagedTerminal(
     }
     return prepareCodexTerminalHandoff(host, connections, selection, context, lifetime, executable, {
       name: target.name, executable: native.executable, args: native.args, env,
-    }, target.args);
+    }, target.args, target.approvalMode ?? "own");
   }
   const { lease, compatibility, endpointIdentity, subscription } =
     await leaseApiModel(host, selection, "codex", context, lifetime);
   try {
     if (/^\s*-|[\0\r\n]/.test(lease.model))
       throw new Error("The selected endpoint returned an invalid model ID");
-    const identity = createHash("sha256")
-      .update(JSON.stringify([selection.profileId, endpointIdentity, lease.model]))
-      .digest("hex");
-    const home = join(connections.store.root, "terminal-api-homes", identity);
+    const { projectId, sessionId } = context;
+    const workspaceContext = host.services?.workspaceContext;
+    const cwd = sessionId && workspaceContext
+      ? (await new ConversationWorkspaceClient(workspaceContext).context({
+          sessionId, ...(projectId ? { projectId } : {}),
+        }, context)).path
+      : undefined;
+    if (isRemotePath(cwd)) throw new Error("Choose a local workspace for Codex Terminal.");
+    const { home } = connections.apiHome("codex", executable, selection.profileId, endpointIdentity, lease.model, cwd);
     await mkdir(home, { recursive: true });
     lease.signal.throwIfAborted();
     context.signal.throwIfAborted();
@@ -139,12 +147,14 @@ export async function prepareManagedTerminal(
         ? { nativeTools: lease.nativeTools }
         : {}),
     });
+    const approval = await connections.terminalCodexApproval(context, target.approvalMode ?? "own");
+    const windowsSandbox = await connections.prepareStandaloneCodexSandbox(executable, home, context, cwd);
     return {
       name: target.name,
       executable: native.executable,
       args: [
         ...native.args,
-        ...applyCodexTerminalModel(target.args, { model: lease.model, config }, provider),
+        ...codexTerminalArgs(applyCodexTerminalModel(target.args, { model: lease.model, config }, provider), approval, windowsSandbox),
       ],
       env,
       signal: lease.signal,

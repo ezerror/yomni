@@ -40,14 +40,16 @@ function terminalTheme(theme: PluginSurfaceSnapshot["theme"]) {
 export default function TerminalPanel({
   api,
   snapshot,
+  active = true,
 }: {
   api: Pick<PluginFrontendApi, "command"> & {
     terminal: Pick<
       PluginFrontendApi["terminal"],
-      "attach" | "write" | "onOutput" | "onExit"
+      "attach" | "write" | "writeMotion" | "acknowledge" | "onOutput" | "onExit"
     >;
   };
   snapshot: PluginSurfaceSnapshot;
+  active?: boolean;
 }) {
   const element = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
@@ -64,6 +66,7 @@ export default function TerminalPanel({
   const values =
     (snapshot?.view.data as { config?: Record<string, unknown> } | undefined)
       ?.config ?? {};
+  const gpuRendering = values.gpuRendering !== false;
   useEffect(() => {
     const host = element.current;
     if (!host || !snapshot) return;
@@ -85,13 +88,6 @@ export default function TerminalPanel({
     terminal.open(host);
     const unbindComposition = bindTerminalComposition(terminal);
     const paste = createTerminalPaste(terminal, shiftEnter, windowsInputRecords);
-    if (values.gpuRendering !== false) {
-      try {
-        terminal.loadAddon(new WebglAddon());
-      } catch {
-        // Canvas rendering remains available when WebGL cannot initialize.
-      }
-    }
     terminal.loadAddon(
       terminalHttpLinks((_event, uri) => {
         window.open(uri, "_blank", "noopener,noreferrer");
@@ -224,6 +220,16 @@ export default function TerminalPanel({
     fitVisible();
     const buffered: TerminalOutputEvent[] = [];
     let pendingExit: TerminalExitEvent | undefined;
+    let parsedCursor = 0;
+    let ackTimer: ReturnType<typeof setTimeout> | undefined;
+    const parsed = (offset: number) => {
+      if (stopped || !stream.acknowledge) return;
+      parsedCursor = Math.max(parsedCursor, offset);
+      ackTimer ??= setTimeout(() => {
+        ackTimer = undefined;
+        if (!stopped) void stream.acknowledge?.(id, parsedCursor).catch(() => {});
+      }, 8);
+    };
     const apply = (event: TerminalOutputEvent) => {
       if (stopped) return;
       if (!id) {
@@ -231,6 +237,13 @@ export default function TerminalPanel({
         return;
       }
       if (event.id !== id) return;
+      if (event.replayCursor !== undefined) {
+        cursor = event.replayCursor;
+        outputPosition.anchor(id, cursor);
+        // In-band reset runs after any writes already queued in xterm.
+        terminal.write(`\x18\x1bc${event.data}`, () => parsed(event.replayCursor!));
+        return;
+      }
       const offset = event.offset ?? cursor;
       const skip = Math.max(0, cursor - offset);
       if (skip < event.data.length) {
@@ -247,8 +260,8 @@ export default function TerminalPanel({
         const admitted = outputPosition.admit(id, data, delivery);
         if (admitted !== null) {
           paste.output(admitted);
-          terminal.write(admitted);
-        }
+          terminal.write(admitted, () => parsed(offset + event.data.length));
+        } else parsed(offset + event.data.length);
       }
       cursor = Math.max(cursor, offset + event.data.length);
     };
@@ -267,12 +280,13 @@ export default function TerminalPanel({
     const stopExit = stream.onExit(exit);
     // Subscribe before replay to avoid losing output while attach is resolving.
     void (
-      startupError ? Promise.reject(new Error(startupError)) : stream.attach()
+      startupError ? Promise.reject(new Error(startupError)) : stream.attach(stream.acknowledge ? { flowControl: true } : undefined)
     )
       .then((info) => {
         if (stopped) return;
         id = info.id;
-        terminal.write(info.raw);
+        if (info.raw) terminal.write(info.raw, () => parsed(info.nextCursor));
+        else parsed(info.nextCursor);
         cursor = info.nextCursor;
         outputPosition.anchor(id, cursor);
         for (const event of buffered.splice(0)) apply(event);
@@ -301,7 +315,9 @@ export default function TerminalPanel({
       motionFrame = 0;
       const motion = pendingMotion;
       pendingMotion = undefined;
-      if (motion) writeInput(motion);
+      if (!motion) return;
+      if (id && !exited && stream.writeMotion) stream.writeMotion(id, motion);
+      else writeInput(motion);
     };
     const input = terminal.onData((data) => {
       // SGR mouse motion is replaceable until a key, click or release arrives.
@@ -342,6 +358,7 @@ export default function TerminalPanel({
       // Surface disposal closes the PTY; navigation and renderer cleanup do not.
       observer.disconnect();
       cancelAnimationFrame(motionFrame);
+      clearTimeout(ackTimer);
       if (resizeTimer) clearTimeout(resizeTimer);
       terminalResize.dispose();
       input.dispose();
@@ -349,6 +366,37 @@ export default function TerminalPanel({
       if (terminalRef.current === terminal) terminalRef.current = null;
     };
   }, [api, startupError, shiftEnter, windowsInputRecords, retry]);
+  useEffect(() => {
+    const terminal = terminalRef.current;
+    if (!terminal || !active || !gpuRendering) return;
+    let renderer: WebglAddon | undefined;
+    let contextLost = false;
+    const update = () => {
+      if (document.hidden || contextLost) {
+        renderer?.dispose();
+        renderer = undefined;
+        return;
+      }
+      if (renderer) return;
+      try {
+        const addon = new WebglAddon();
+        terminal.loadAddon(addon);
+        renderer = addon;
+        addon.onContextLoss(() => {
+          contextLost = true;
+          update();
+        });
+      } catch {
+        contextLost = true;
+      }
+    };
+    document.addEventListener("visibilitychange", update);
+    update();
+    return () => {
+      document.removeEventListener("visibilitychange", update);
+      renderer?.dispose();
+    };
+  }, [active, gpuRendering, api, startupError, shiftEnter, windowsInputRecords, retry]);
   useEffect(() => {
     if (terminalRef.current)
       terminalRef.current.options.theme = terminalTheme(snapshot.theme);

@@ -14,6 +14,8 @@ export interface TerminalOutputEvent {
   offset?: number;
   /** The chunk begins within an incomplete terminal escape sequence. */
   midEscape?: true;
+  /** A bounded replacement snapshot after the renderer fell behind retained history. */
+  replayCursor?: number;
 }
 export interface TerminalExitEvent {
   id: string;
@@ -22,8 +24,10 @@ export interface TerminalExitEvent {
 }
 export interface TerminalApi {
   /** Attach to the PTY owned by this panel's plugin, not a second shell. */
-  attach(): Promise<TerminalAttachment>;
+  attach(options?: { flowControl?: boolean }): Promise<TerminalAttachment>;
   write(id: string, data: string): Promise<void>;
+  writeMotion?(id: string, data: string): void;
+  acknowledge?(id: string, cursor: number): Promise<void>;
   resize(id: string, cols: number, rows: number): Promise<void>;
   close(id: string): Promise<void>;
   onOutput(listener: (event: TerminalOutputEvent) => void): () => void;
@@ -40,6 +44,8 @@ export interface TerminalAttachment extends TerminalSessionInfo {
 }
 /** Backend-only port. The host validates ownership before exposing it over IPC. */
 export interface PluginTerminalPort {
+  /** Revalidate the stream lease without materializing its replay buffer. */
+  assertAvailable?(): void;
   /** Host process ledger identity when the port is backed by an owned PTY. */
   readonly processId?: string;
   /** Host calls only on actual surface disposal, not navigation or stream detach. */
@@ -47,6 +53,8 @@ export interface PluginTerminalPort {
   snapshot(): TerminalAttachment;
   write(data: string): void;
   resize(cols: number, rows: number): void;
+  /** Hold producer reads until the consumer releases its backpressure lease. */
+  pauseOutput?(): (() => void) | undefined;
   subscribe(
     output: (event: TerminalOutputEvent) => void,
     exit: (event: TerminalExitEvent) => void,
