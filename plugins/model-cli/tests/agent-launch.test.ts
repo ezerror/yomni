@@ -300,6 +300,26 @@ describe("agent launch preferences", () => {
     ]);
   });
 
+  it("redeems a native Codex handoff only from the requested conversation", async () => {
+    const connection = await connections.save({
+      adapterId: "codex", authentication: "cli", enabled: true,
+      executable: process.execPath, models: ["picked-model"], name: "Local account",
+    });
+    const selection = { profileId: connection.id, model: "picked-model", reasoningEffort: "default" as const };
+    const session = "existing-conversation";
+    const launch = await launcher.resolve({ agentId: "codex", surface: "terminal", continueConversation: true, selection }, {
+      ...scope, sessionId: session,
+    });
+    if (launch.surface !== "terminal") throw new Error("Expected terminal mode");
+    const prepare = vi.fn(async () => ({
+      name: "Codex", executable: process.execPath, args: [], signal: new AbortController().signal, release() {},
+    }));
+    await expect(launcher.redeem(launch.ticket, project, prepare, "neighbor")).rejects.toThrow("expired");
+    expect(prepare).not.toHaveBeenCalled();
+    await launcher.redeem(launch.ticket, project, prepare, session);
+    expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ continueConversation: true }), selection);
+  });
+
   it("refuses unsupported harnesses and stale native models instead of using CLI defaults", async () => {
     const connection = await connections.save({
       adapterId: "codex",

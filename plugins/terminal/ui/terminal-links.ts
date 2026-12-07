@@ -3,6 +3,7 @@ import type { IBuffer, ILink, ITerminalAddon, Terminal } from "@xterm/xterm";
 
 const maxUrlLength = 2048;
 const scheme = /(?<![\w])https?:\/\//gi;
+const containsScheme = /https?:\/\//i;
 const startsWithScheme = /^https?:\/\//i;
 const fragment = /^[^\s"'!*(){}|\\^<>`]+/u;
 const verticalFrame = /[│┃║╎╏┆┇┊┋|]/u;
@@ -98,18 +99,23 @@ function edgeLinks(
   activate: ILink["activate"],
 ): ILink[] {
   const target = lineNumber - 1;
+  const line = buffer.getLine(target);
+  const text = line?.translateToString(true);
+  if (!line || !text || verticalFrame.test(text)) return [];
+  const padding = text.length - text.trimStart().length;
+  const width = Math.max(2, line.length - 2 * padding);
+  const maxRows = Math.ceil(maxUrlLength / Math.max(1, Math.floor(width / 2))) + 2;
   const rows = new Map<number, Row | undefined>();
   const read = (i: number) => {
     if (!rows.has(i)) rows.set(i, readRow(buffer, i));
     return rows.get(i);
   };
-  const targetRow = read(target);
-  if (!targetRow) return [];
-  // A full row may contain only double-width cells. Bound the scan in URL units, not ASCII columns.
-  const innerWidth = Math.max(2, targetRow.width - 2 * targetRow.padding);
-  const maxRows =
-    Math.ceil(maxUrlLength / Math.max(1, Math.floor(innerWidth / 2))) + 2;
   for (let start = target; start >= Math.max(0, target - maxRows); start--) {
+    // Pointer motion often crosses rows without any URL. Only allocate column
+    // maps for candidate links and their continuations.
+    const candidate = buffer.getLine(start)?.translateToString(true);
+    if (!candidate || verticalFrame.test(candidate)) break;
+    if (!containsScheme.test(candidate)) continue;
     const head = read(start);
     if (!head) break;
     const headText = head.text.match(/\S+$/u)?.[0];

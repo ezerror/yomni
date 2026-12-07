@@ -231,7 +231,8 @@ export class CliAgentLaunchService {
     if (
       input.continueConversation &&
       (surface !== "terminal" ||
-        !input.selection?.harness ||
+        !input.selection ||
+        (agent.terminalModelAdapterId === "codex" && !!input.selection.harness) ||
         !scope.sessionId ||
         !agent.terminalHandoff)
     ) throw new Error("This agent cannot continue the conversation in Terminal");
@@ -304,6 +305,13 @@ export class CliAgentLaunchService {
     const item = await this.item(launch.agentId);
     const { catalog } = item;
     const defaults = catalog.terminalLaunchArgs ?? catalog.args;
+    if (launch.sessionId && launch.selection && !launch.selection.harness) {
+      if (!prepareManaged) throw new Error("This conversation requires a managed terminal");
+      const selected = await this.terminalModel(item, launch.selection);
+      return prepareManaged({
+        name: catalog.name, executable: selected.executable, args: defaults, continueConversation: true,
+      }, launch.selection);
+    }
     if (launch.selection?.harness) {
       this.validateManagedSelection(item, launch.selection);
       if (!prepareManaged)
@@ -558,7 +566,8 @@ export class CliAgentLaunchService {
         ...(chatHarnessId ? { chatHarnessId } : {}),
         terminalReady,
         ...(terminalHarnessId ? { terminalHarnessId, terminalDefaultReady } : {}),
-      ...(definition.terminalHandoff && terminalHarnessId ? { terminalHandoff: true } : {}),
+        ...((definition.terminalHandoff && terminalHarnessId) || (adapter?.id === "codex" && connection)
+          ? { terminalHandoff: true } : {}),
         ...(terminalDefaultReady && adapter?.id === "codex"
           ? { terminalModelAdapterId: adapter.id }
           : {}),

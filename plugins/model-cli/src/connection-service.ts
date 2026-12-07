@@ -372,6 +372,9 @@ export class ConnectionService {
   ): AgentRuntime {
     const workspace = input.workspacePath;
     const remoteWorkspace = isRemotePath(workspace) ? workspace : undefined;
+    const sharedSession = connection.adapterId === "codex" && !apiRoute && !remoteWorkspace;
+    const project = input.projectId || undefined;
+    const service = this;
     const runtime = this.adapter(connection.adapterId).runtime(
       connection,
       input,
@@ -383,9 +386,12 @@ export class ConnectionService {
         ...(this.file ? { file: this.file } : {}),
         ...(this.mcpServers ? { mcpServers: this.mcpServers } : {}),
         ...(this.inspectImage ? { inspectImage: this.inspectImage } : {}),
-        load: (session) => this.store.loadBinding(id, session, remoteWorkspace),
-        save: (session, binding) =>
-          this.store.saveBinding(id, session, binding, remoteWorkspace),
+        load: async (session) =>
+          (sharedSession ? await this.store.loadConversationBinding(id, session, project) : undefined) ??
+          this.store.loadBinding(id, session, remoteWorkspace),
+        save: (session, binding) => sharedSession
+          ? this.store.saveConversationBinding(id, session, project, binding)
+          : this.store.saveBinding(id, session, binding, remoteWorkspace),
         approve: (params, context, call) => this.approve(params, context, call),
         approvalMode: () => this.approvalMode(),
       },
@@ -397,13 +403,22 @@ export class ConnectionService {
           request.workspacePath !== workspace
         )
           throw new Error("SSH_CLI_WORKSPACE_UNAVAILABLE");
+        const release = sharedSession ? service.acquireCodexConversation(request.sessionId) : undefined;
         try {
           yield* runtime.run(request);
         } finally {
+          release?.();
           await releaseRemoteAttachments(request);
         }
       },
     };
+  }
+  private readonly activeCodexConversations = new Set<string>();
+  acquireCodexConversation(sessionId: string) {
+    if (this.activeCodexConversations.has(sessionId))
+      throw new Error("Finish the active Codex turn or return from Terminal first.");
+    this.activeCodexConversations.add(sessionId);
+    return () => { this.activeCodexConversations.delete(sessionId); };
   }
   close() {
     for (const adapter of this.registry.values()) adapter.close?.();

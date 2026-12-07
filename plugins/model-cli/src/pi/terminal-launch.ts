@@ -273,6 +273,7 @@ export async function preparePiTerminal(
     const sessions = handoff?.directory ?? join(terminalDirectory, "sessions", sessionsKey);
     await mkdir(sessions, { recursive: true, mode: 0o700 });
     home = await mkdtemp(join(terminalDirectory, "run-"));
+    await packages?.configureChat(home, input.executable, preparing);
     const listening = once(server, "listening", { signal: preparing });
     server.listen(0, "127.0.0.1");
     await listening;
@@ -318,7 +319,7 @@ export async function preparePiTerminal(
         sessions,
         ...(handoff ? ["--session", handoff.file] : []),
         "--no-approve",
-        "--no-extensions",
+        ...(!packages ? ["--no-extensions"] : []),
         "--no-mcp",
         "--offline",
         "--extension",

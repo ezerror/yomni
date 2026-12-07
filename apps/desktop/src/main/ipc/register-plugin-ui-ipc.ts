@@ -611,6 +611,7 @@ export function registerPluginUiIpc(
           "document-release",
           "document-gesture",
           "terminal-attach",
+          "terminal-write",
           "web-command",
           "web-layout",
           "web-capture",
@@ -896,12 +897,16 @@ export function registerPluginUiIpc(
       });
       return;
     }
-    if (operation === "terminal-attach") {
+    if (operation === "terminal-attach" || operation === "terminal-write") {
       if (
         !descriptor.nativeCapabilities?.includes("terminal") ||
         !panel.terminal
       )
         throw new Error("Terminal capability unavailable");
+      if (operation === "terminal-write") {
+        const { id, data } = z.object({ id: z.string(), data: z.string() }).strict().parse(input);
+        return panel.terminal.write(id, data);
+      }
       return panel.terminal.attach((value) => {
         if (!event.sender.isDestroyed() && hostPanels.get(token) === panel)
           event.sender.send("plugins:host-panel-terminal", { token, ...value });

@@ -29,7 +29,7 @@ function fixture() {
         exitCode: null,
       };
     },
-    write() {},
+    write: vi.fn(),
     resize() {},
     close: vi.fn(),
     subscribe: vi.fn((a, b) => {
@@ -42,7 +42,7 @@ function fixture() {
     stream: new HostPanelTerminal(port),
     port,
     stop,
-    output: () => output({ id: "pty-a", data: "next", offset: 6 }),
+    output: (data = "next", offset = 6) => output({ id: "pty-a", data, offset }),
     exit: () => exit({ id: "pty-a", exitCode: 0 }),
     revoke: () => {
       revoked = true;
@@ -56,11 +56,25 @@ describe("host panel PTY stream", () => {
     expect(f.stream.attach(receive).raw).toBe("replay");
     f.stream.attach(receive);
     f.output();
+    f.exit();
     expect(f.port.subscribe).toHaveBeenCalledTimes(1);
     expect(receive).toHaveBeenCalledWith({
       output: { id: "pty-a", data: "next", offset: 6 },
     });
     expect(f.port.close).not.toHaveBeenCalled();
+  });
+  it("coalesces adjacent output in a burst without swallowing offset gaps or exit", () => {
+    const f = fixture(), receive = vi.fn();
+    f.stream.attach(receive);
+    for (let index = 0; index < 100; index++) f.output("a", 6 + index);
+    f.output("last", 110);
+    f.exit();
+    expect(receive.mock.calls).toEqual([
+      [{ output: { id: "pty-a", data: "a", offset: 6 } }],
+      [{ output: { id: "pty-a", data: "a".repeat(99), offset: 7 } }],
+      [{ output: { id: "pty-a", data: "last", offset: 110 } }],
+      [{ exit: { id: "pty-a", exitCode: 0 } }],
+    ]);
   });
   it("closes once and rejects late output, exit and attach", () => {
     const f = fixture(),
@@ -79,8 +93,10 @@ describe("host panel PTY stream", () => {
     const f = fixture(),
       receive = vi.fn();
     f.stream.attach(receive);
-    f.revoke();
     f.output();
+    receive.mockClear();
+    f.output("late", 10);
+    f.revoke();
     f.exit();
     expect(receive).not.toHaveBeenCalled();
     expect(() => f.stream.attach(receive)).toThrow("revoked");
@@ -132,6 +148,9 @@ it("reserves a replacement before render and releases its PTY only after the las
   const pool = new HostPanelTerminals();
   const first = pool.reserve("same-resource");
   const stream = first.bind(f.port);
+  stream.write("pty-a", "a");
+  expect(f.port.write).toHaveBeenCalledWith("a");
+  expect(() => stream.write("another-pty", "b")).toThrow("closed");
   expect(stream.resourceIds()).toEqual({
     processId: "process-a",
     terminalId: "pty-a",

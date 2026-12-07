@@ -204,7 +204,7 @@ export function TabLauncher({
   onModelSettings(): void;
   onAgentSettings(): void;
   onLaunchAgent(
-    id: string,
+    agent: AgentLaunchCatalogItem,
     model?: ModelSelection,
     surface?: AgentLaunchSurface,
   ): Promise<void>;
@@ -392,7 +392,7 @@ export function TabLauncher({
       onNew(model);
       return;
     }
-    await onLaunchAgent(entry.id, model, surface);
+    if (entry.catalog) await onLaunchAgent(entry.catalog, model, surface);
   };
   const agentRows: LauncherAction[] = launchAgents.map(
     (entry) => {

@@ -127,7 +127,7 @@ export class CodexRuntime implements AgentRuntime {
           );
         } catch (error) {
           if (
-            !(error instanceof Error) ||
+            binding.requireSameThread || !(error instanceof Error) ||
             !/no rollout found|(?:thread|session).*?(?:not found|does not exist)|unknown thread/i.test(
               error.message,
             )
@@ -172,6 +172,7 @@ export class CodexRuntime implements AgentRuntime {
         ...input.checkpoint,
         pending: true,
         ...(binding?.lastTurnId ? { lastTurnId: binding.lastTurnId } : {}),
+        ...(binding?.requireSameThread ? { requireSameThread: true as const } : {}),
       };
       await this.ports.save(request.sessionId, pending);
       const started = await codexWriterRequest<any>(
@@ -308,6 +309,7 @@ export class CodexRuntime implements AgentRuntime {
             threadId,
             ...input.checkpoint,
             lastTurnId: turnId,
+            ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
           });
           yield {
             type: "completed",

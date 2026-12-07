@@ -39,7 +39,9 @@ interface ControlledTerminal {
   root: string;
   cleanup: () => void;
   panelResource?: string;
-  requestFinish?: (() => void) | undefined;
+  requestFinish?: ManagedTerminalAgentLaunch["requestFinish"];
+  finishing?: boolean;
+  checkingFinish?: boolean;
   releaseProgram?: (() => Promise<void>) | undefined;
   projectId: string | undefined;
   process: HostPty;
@@ -439,7 +441,8 @@ export class TerminalControl {
       },
       write: (data) => {
         this.owned(context, tabId);
-        item.process.write(data);
+        if (!item.alive) throw new Error("Terminal process has exited");
+        if (!item.checkingFinish) item.process.write(data);
       },
       resize: (cols, rows) => {
         this.owned(context, tabId);
@@ -517,27 +520,39 @@ export class TerminalControl {
       (session) => session.panelResource === panel && session.ownerSession === context.sessionId && session.projectId === context.projectId,
     );
     if (!item?.requestFinish) throw new Error("The agent terminal is unavailable.");
-    if (item.alive) {
-      const signal = AbortSignal.any([context.signal, this.host.signal]);
-      await new Promise<void>((resolve, reject) => {
-        const done = () => {
-          item.listeners.delete(listener);
-          signal.removeEventListener("abort", canceled);
-        };
-        const listener = {
-          output: () => {},
-          exit: () => { done(); resolve(); },
-        };
-        const canceled = () => { done(); reject(signal.reason); };
-        item.listeners.add(listener);
-        signal.addEventListener("abort", canceled, { once: true });
-        if (signal.aborted) canceled();
-        else item.requestFinish!();
-      });
+    if (item.finishing) throw new Error("The agent terminal is already switching to Chat.");
+    item.finishing = true;
+    try {
+      if (item.alive) {
+        const signal = AbortSignal.any([context.signal, this.host.signal]);
+        await new Promise<void>((resolve, reject) => {
+          const done = () => {
+            item.listeners.delete(listener);
+            signal.removeEventListener("abort", canceled);
+          };
+          const fail = (error: unknown) => { done(); reject(error); };
+          const exit = () => { done(); resolve(); };
+          const listener = { output: () => {}, exit };
+          const canceled = () => fail(signal.reason);
+          signal.throwIfAborted();
+          item.listeners.add(listener);
+          signal.addEventListener("abort", canceled, { once: true });
+          try {
+            const result = item.requestFinish!();
+            item.checkingFinish = result instanceof Promise;
+            void Promise.resolve(result).then((ready) => { if (ready) exit(); }, fail);
+          } catch (error) {
+            fail(error);
+          }
+        });
+      }
+      await item.releaseProgram?.();
+      this.kill(item);
+      return { ok: true };
+    } finally {
+      item.finishing = false;
+      item.checkingFinish = false;
     }
-    await item.releaseProgram?.();
-    this.kill(item);
-    return { ok: true };
   }
   async close(input: { tabId?: string }, context: ToolContext, hide = true) {
     const item = this.owned(context, input.tabId);

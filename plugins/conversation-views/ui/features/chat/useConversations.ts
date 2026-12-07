@@ -565,7 +565,7 @@ export function useConversations(
     executor?: ConversationExecutorRef,
     model?: ModelSelection,
     launchAgentId?: string,
-  ): Promise<void> {
+  ): Promise<Conversation | undefined> {
     const version = selectionVersion.current;
     const draft = await createDraft(false, launchAgentId);
     if (
@@ -588,6 +588,7 @@ export function useConversations(
     setSelectionError("");
     setArchived(false);
     setDraftGeneration((value) => value + 1);
+    return draft;
   }
   function preparedEnvironmentDraft(version: number) {
     const prepared = environmentDraft.current;

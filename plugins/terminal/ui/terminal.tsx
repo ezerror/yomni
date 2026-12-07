@@ -44,7 +44,7 @@ export default function TerminalPanel({
   api: Pick<PluginFrontendApi, "command"> & {
     terminal: Pick<
       PluginFrontendApi["terminal"],
-      "attach" | "onOutput" | "onExit"
+      "attach" | "write" | "onOutput" | "onExit"
     >;
   };
   snapshot: PluginSurfaceSnapshot;
@@ -286,14 +286,34 @@ export default function TerminalPanel({
           setError(startupError ?? `[Terminal] failed to start: ${operationErrorDetail(e)}`);
         }
       });
-    const input = terminal.onData((data) => {
-      paste.input(data);
+    const writeInput = (data: string) => {
       if (id && !exited)
-        void commands
-          .execute("yomni.terminal.input", { tabId: id, data })
+        void (stream.write ? stream.write(id, data) :
+          commands.execute("yomni.terminal.input", { tabId: id, data }))
           .catch((e) => {
             if (!stopped) setError(String(e));
           });
+    };
+    let motionFrame = 0;
+    let pendingMotion: string | undefined;
+    const flushMotion = () => {
+      cancelAnimationFrame(motionFrame);
+      motionFrame = 0;
+      const motion = pendingMotion;
+      pendingMotion = undefined;
+      if (motion) writeInput(motion);
+    };
+    const input = terminal.onData((data) => {
+      // SGR mouse motion is replaceable until a key, click or release arrives.
+      const mouse = /^\x1b\[<(\d+);\d+;\d+M$/.exec(data);
+      if (mouse && (Number(mouse[1]) & 32)) {
+        pendingMotion = data;
+        motionFrame ||= requestAnimationFrame(flushMotion);
+        return;
+      }
+      if (motionFrame) flushMotion();
+      paste.input(data);
+      writeInput(data);
     });
     const observer = new ResizeObserver(() => {
       if (
@@ -321,6 +341,7 @@ export default function TerminalPanel({
       host.removeEventListener("paste", clipboardPaste, true);
       // Surface disposal closes the PTY; navigation and renderer cleanup do not.
       observer.disconnect();
+      cancelAnimationFrame(motionFrame);
       if (resizeTimer) clearTimeout(resizeTimer);
       terminalResize.dispose();
       input.dispose();

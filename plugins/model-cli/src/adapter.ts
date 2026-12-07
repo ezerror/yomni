@@ -16,6 +16,7 @@ export interface ThreadBinding {
   runId?: string;
   /** Last turn whose terminal state was confirmed and persisted by Yomni. */
   lastTurnId?: string;
+  requireSameThread?: true;
   /** Turn acknowledged by Codex whose terminal state is still unconfirmed. */
   pendingTurnId?: string;
   adapterState?: unknown;

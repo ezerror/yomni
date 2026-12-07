@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   AgentConnection,
@@ -108,6 +109,34 @@ export class ConnectionStore {
   }
   saveBinding(id: string, sessionId: string, binding: ThreadBinding, workspace?: string) {
     return writeJson(this.bindingPath(id, sessionId, workspace), binding);
+  }
+  private conversationBindingPath(id: string, session: string, project?: string) {
+    const key = createHash("sha256").update(JSON.stringify([project, session])).digest("hex");
+    return join(this.root, "conversation-threads", id, `${key}.json`);
+  }
+  loadConversationBinding(id: string, session: string, project?: string) {
+    return readJson<ThreadBinding | undefined>(this.conversationBindingPath(id, session, project), undefined);
+  }
+  saveConversationBinding(id: string, session: string, project: string | undefined, binding: ThreadBinding) {
+    return writeJson(this.conversationBindingPath(id, session, project), binding);
+  }
+  async findLegacyConversationBinding(id: string, messageIds: ReadonlySet<string>) {
+    if (!messageIds.size) return undefined;
+    const directory = join(this.root, "threads", id);
+    const files = await readdir(directory, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return [];
+    });
+    let match: ThreadBinding | undefined;
+    for (const file of files) {
+      if (!file.isFile() || !/^[0-9a-f]{64}\.json$/.test(file.name)) continue;
+      const candidate = await readJson<ThreadBinding | undefined>(join(directory, file.name), undefined);
+      if (!candidate || !messageIds.has(candidate.lastMessageId)) continue;
+      if (match && match.threadId !== candidate.threadId)
+        throw new Error("Several Codex sessions match this history. Continue in Chat first.");
+      match = candidate;
+    }
+    return match;
   }
   private mutate<T>(action: () => Promise<T>): Promise<T> {
     const result = this.writes.then(action);

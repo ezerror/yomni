@@ -31,6 +31,8 @@ import {
 } from "@yomni/ui-runtime";
 import { domainProjectId } from "../../app/project-scope";
 import { TabLauncher } from "./TabLauncher";
+import { tabTerminalSelection } from "./tab-launch-runtimes";
+import { useStableEvent } from "./useStableEvent";
 import "./conversation-tabs.css";
 
 export interface ConversationTab {
@@ -38,6 +40,14 @@ export interface ConversationTab {
   readonly sessionId?: SessionId;
   readonly projectId: string;
   readonly title?: string;
+}
+
+function terminalSession(resource?: string): SessionId | undefined {
+  try {
+    return JSON.parse(resource ?? "{}").handoffSession;
+  } catch {
+    return undefined;
+  }
 }
 
 export function ConversationTabs({
@@ -49,8 +59,12 @@ export function ConversationTabs({
   preferredModel,
   canHandoff,
   onAgentReturned,
+  onPrepareAgentConversation,
   onHandoffError,
   onNew,
+  agentTerminalDraft,
+  onAgentTerminalDraftConsumed,
+  onNewAgentTerminal,
   onModelSettings,
   onAgentSettings,
   onAgentLaunchError,
@@ -68,12 +82,16 @@ export function ConversationTabs({
   preferredModel: ModelSelection;
   canHandoff: boolean;
   onAgentReturned(): Promise<void>;
+  onPrepareAgentConversation(sessionId: SessionId): Promise<void>;
   onHandoffError(): void;
   onNew(
     executor?: ConversationExecutorRef,
     model?: ModelSelection,
     launchAgentId?: string,
   ): void;
+  agentTerminalDraft: { sessionId: SessionId; agentId: string; model: ModelSelection } | undefined;
+  onAgentTerminalDraftConsumed(sessionId: SessionId): void;
+  onNewAgentTerminal(agentId: string, model: ModelSelection): void;
   onModelSettings(): void;
   onAgentSettings(): void;
   onAgentLaunchError(): void;
@@ -93,33 +111,29 @@ export function ConversationTabs({
   const terminal = descriptors.find((item) =>
     item.nativeCapabilities?.includes("terminal"),
   );
-  const [handoffAgent, setHandoffAgent] = useState<AgentLaunchCatalogItem>();
+  const [handoffAgents, setHandoffAgents] = useState<AgentLaunchCatalogItem[]>([]);
   const [changingSurface, setChangingSurface] = useState(false);
   const activeSession = tabs.find(({ id }) => id === activeId)?.sessionId;
-  const handoffHarness = canHandoff && activeSession && localAgentLaunch
-    ? preferredModel.harness
-    : undefined;
+  const checkHandoff = Boolean(canHandoff && activeSession && localAgentLaunch);
   useEffect(() => {
-    setHandoffAgent(undefined);
-    if (!handoffHarness) return;
+    if (!checkHandoff) return;
     const controller = new AbortController();
     void connections.withScope({ signal: controller.signal }).launchCatalog()
       .then(({ agents }) => {
-        if (!controller.signal.aborted) setHandoffAgent(agents.find(
-          (agent) => agent.enabled && agent.terminalHandoff && agent.terminalHarnessId === handoffHarness,
+        if (!controller.signal.aborted) setHandoffAgents(agents.filter(
+          (agent) => agent.enabled && agent.terminalHandoff,
         ));
       }).catch(() => {});
     return () => controller.abort();
-  }, [connections, handoffHarness]);
+  }, [connections, checkHandoff]);
+  const handoffAgent = checkHandoff ? handoffAgents.find((agent) =>
+    (!agent.terminalModelAdapterId || !preferredModel.harness) &&
+    tabTerminalSelection(agent, profiles, preferredModel)) : undefined;
   const terminalHandoff = panels.mainPanels.find(({ tab }) => {
-    try {
-      return tab.id === terminal?.id && !!activeSession &&
-        JSON.parse(tab.resource ?? "{}").handoffSession === activeSession;
-    } catch {
-      return false;
-    }
+    return tab.id === terminal?.id && !!activeSession && terminalSession(tab.resource) === activeSession;
   });
-  const launchAgent = async (
+  const returning = !!terminalHandoff && panels.activeMainPanel === terminalHandoff.id;
+  const launchAgent = useStableEvent(async (
     agentId: string,
     model?: ModelSelection,
     surface?: AgentLaunchSurface,
@@ -134,6 +148,8 @@ export function ConversationTabs({
     const pending = new AbortController();
     inFlight.current = pending;
     try {
+      if (sessionId) await onPrepareAgentConversation(sessionId);
+      if (pending.signal.aborted) return;
       const result = await connections
         .withScope({
           projectId: domainProjectId(projectId),
@@ -179,15 +195,23 @@ export function ConversationTabs({
     } finally {
       if (inFlight.current === pending) inFlight.current = undefined;
     }
-  };
+  });
+  const startingTerminal = useRef<SessionId | undefined>(undefined);
+  useEffect(() => {
+    if (!terminal || disabled || !activeSession || agentTerminalDraft?.sessionId !== activeSession ||
+        startingTerminal.current === activeSession) return;
+    startingTerminal.current = activeSession;
+    onAgentTerminalDraftConsumed(activeSession);
+    void launchAgent(agentTerminalDraft.agentId, agentTerminalDraft.model, "terminal", activeSession);
+  }, [activeSession, agentTerminalDraft, disabled, launchAgent, onAgentTerminalDraftConsumed, terminal]);
   const changeSurface = async () => {
-    if (!activeSession || changingSurface) return;
+    if (!activeSession || changingSurface) return false;
     setChangingSurface(true);
     try {
       if (terminalHandoff?.tab.resource) {
         if (panels.activeMainPanel !== terminalHandoff.id) {
           panels.selectMainPanel(terminalHandoff.id);
-          return;
+          return true;
         }
         await platform.services.call(
           "managedTerminalControl", "finish", { panel: terminalHandoff.tab.resource },
@@ -198,9 +222,11 @@ export function ConversationTabs({
       } else if (handoffAgent) {
         await launchAgent(handoffAgent.id, preferredModel, "terminal", activeSession);
       }
+      return true;
     } catch (error) {
       console.warn("Agent session could not change surfaces", error);
       onHandoffError();
+      return false;
     } finally {
       setChangingSurface(false);
     }
@@ -211,7 +237,7 @@ export function ConversationTabs({
     onReorder,
   );
   const detachDrop = usePanelDrop(dockPanelDrag, !disabled, panels.detachPanel);
-  const selected = panels.activeMainPanel || activeId;
+  const selected = returning ? activeId : panels.activeMainPanel || activeId;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [addAnchor, setAddAnchor] = useState<HTMLElement | null>(null);
   const addId = useId();
@@ -220,6 +246,7 @@ export function ConversationTabs({
   const addLabel = t("conversation.tabs.add");
   const label = (tab: ConversationTab) => tab.title || t("conversation.new");
   const icon = (tab: ConversationTab) =>
+    tab.sessionId && tab.sessionId === activeSession && returning ? <Terminal size={14} /> :
     domainProjectId(tab.projectId) ? (
       <Folder size={14} />
     ) : (
@@ -228,19 +255,19 @@ export function ConversationTabs({
   const select = (tab: ConversationTab) => {
     if (disabled) return;
     setAnchor(null);
-    if (tab.sessionId === activeSession && terminalHandoff &&
-        panels.activeMainPanel === terminalHandoff.id) {
-      void changeSurface();
-      return;
-    }
-    panels.selectMainPanel("");
+    if (returning && tab.sessionId === activeSession) return;
+    if (!returning) panels.selectMainPanel("");
     onSelect(tab);
   };
   const close = (tab: ConversationTab) => {
-    if (!disabled) onClose(tab);
+    if (disabled) return;
+    if (returning && tab.sessionId === activeSession) {
+      void changeSurface().then((switched) => { if (switched) onClose(tab); });
+    } else onClose(tab);
   };
   const canClose = (tab: ConversationTab) => !!tab.sessionId || tabs.length > 1;
-  const toolTabs = panels.mainPanels.map(({ id, tab }) => ({
+  const toolTabs = panels.mainPanels.filter(({ tab }) =>
+    tab.id !== terminal?.id || !terminalSession(tab.resource)).map(({ id, tab }) => ({
     id,
     tab,
     label: tab.contentTitle || tab.title,
@@ -261,7 +288,6 @@ export function ConversationTabs({
     panels.selectMainPanel(id);
   };
   const toolCloseLabel = t("conversation.tabs.closePanel");
-  const returning = !!terminalHandoff && panels.activeMainPanel === terminalHandoff.id;
   const handoffLabel = t(returning
     ? "conversation.tabs.returnAgentToChat"
     : "conversation.tabs.continueAgentInTerminal");
@@ -386,7 +412,14 @@ export function ConversationTabs({
             preferredModel={preferredModel}
             onModelSettings={onModelSettings}
             onAgentSettings={onAgentSettings}
-            onLaunchAgent={launchAgent}
+            onLaunchAgent={async (agent, model, surface) => {
+              if (surface === "terminal" && agent.terminalHandoff && model &&
+                  (!agent.terminalModelAdapterId || !model.harness)) {
+                onNewAgentTerminal(agent.id, model);
+              } else {
+                await launchAgent(agent.id, model, surface);
+              }
+            }}
             localAgentLaunch={localAgentLaunch}
             onTab={(id) => {
               const tab = tabs.find((item) => item.id === id);

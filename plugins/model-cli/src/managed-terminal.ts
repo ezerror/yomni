@@ -17,12 +17,14 @@ import {
   codexModelTokenEnv,
 } from "./adapters/codex-api-provider";
 import {
+  codexAccountHome,
   inheritedCodexAccountKeys,
   inheritedCodexSessionKeys,
 } from "./adapters/codex-launch-environment";
 import { leaseApiModel } from "./api-harness";
 import { applyCodexTerminalModel } from "./codex-terminal-model";
 import type { ConnectionService } from "./connection-service";
+import { prepareCodexTerminalHandoff } from "./codex-terminal-handoff";
 
 export interface ManagedTerminalTarget {
   readonly name: string;
@@ -89,6 +91,22 @@ export async function prepareManagedTerminal(
   const executable = target.executable;
   if (!executable)
     throw new Error("Install Codex or configure its executable path");
+  if (target.continueConversation && !selection.harness) {
+    const connection = await connections.store.get(selection.profileId);
+    if (!connection.enabled || connection.adapterId !== "codex") throw new Error("Enable the selected native Codex connection.");
+    const native = connections.resolveAgentExecutable(executable);
+    const env: Record<string, string | null> = { ...native.env };
+    for (const key of inheritedCodexSessionKeys()) env[key] = null;
+    const home = codexAccountHome(connections.store.root, connection);
+    if (home) {
+      await mkdir(home, { recursive: true });
+      for (const key of inheritedCodexAccountKeys()) env[key] = null;
+      env.CODEX_HOME = home;
+    }
+    return prepareCodexTerminalHandoff(host, connections, selection, context, lifetime, executable, {
+      name: target.name, executable: native.executable, args: native.args, env,
+    }, target.args);
+  }
   const { lease, compatibility, endpointIdentity, subscription } =
     await leaseApiModel(host, selection, "codex", context, lifetime);
   try {

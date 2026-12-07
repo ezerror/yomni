@@ -159,7 +159,8 @@ export interface TerminalAgentLaunch {
 export interface ManagedTerminalAgentLaunch extends TerminalAgentLaunch {
   readonly signal: AbortSignal;
   /** Ask a managed interactive agent to exit at its next safe boundary. */
-  requestFinish?(): void;
+  /** True permits the host to close the PTY once the provider has saved its state. */
+  requestFinish?(): void | true | Promise<void | true>;
   release(): Promise<void>;
 }
 export const MANAGED_TERMINAL_PROVIDER_CONTRACT = {

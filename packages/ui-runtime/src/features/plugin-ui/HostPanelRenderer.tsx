@@ -93,7 +93,7 @@ type PanelProps = {
     };
     terminal: Pick<
       PluginFrontendApi["terminal"],
-      "attach" | "onOutput" | "onExit"
+      "attach" | "write" | "onOutput" | "onExit"
     >;
   };
   snapshot: PluginSurfaceSnapshot;
@@ -525,6 +525,9 @@ export function HostPanelRenderer({
                 )) as Awaited<
                   ReturnType<PluginFrontendApi["terminal"]["attach"]>
                 >,
+              write: async (id, data) => {
+                await platform.ui.hostPanelCall(opened.token, "terminal-write", { id, data });
+              },
               onOutput: (listener) =>
                 platform.ui.onHostPanelTerminal((event) => {
                   if (event.token === opened.token && event.output)

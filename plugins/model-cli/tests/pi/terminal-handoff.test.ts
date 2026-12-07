@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentEvent, ChatMessage, ModelRequest, PluginContext, ServiceCallContext } from "@yomni/contracts";
@@ -12,6 +12,42 @@ import { PiSessionFile, piConversationDirectory, readPiChatBinding, savePiChatBi
 import { preparePiHandoff } from "../../src/pi/terminal-handoff";
 import { piStoragePath } from "../../src/pi/storage";
 import { externalPi } from "./native-fixture";
+
+it("seeds one native Pi session for a conversation started in Terminal", async () => {
+  const storage = await mkdtemp(join(tmpdir(), "yomni-pi-terminal-first-"));
+  const sessionId = "terminal-first";
+  const signal = new AbortController().signal;
+  let record = { id: sessionId, revision: 1, messages: [] as readonly ConversationRecordMessage[] };
+  const host = {
+    storagePath: storage,
+    signal,
+    services: {
+      workspaceContext: { call: async () => ({ path: storage }) },
+      recordsQuery: { call: async () => record },
+      recordsWrite: { call: async (_method: string, input: { appendMessages: readonly ConversationRecordMessage[] }) => {
+        record = { ...record, revision: record.revision + 1, messages: [...record.messages, ...input.appendMessages] };
+        return record;
+      } },
+    },
+  } as unknown as PluginContext;
+  const packages = new PiPackageStore(join(storage, "native"), async () => externalPi);
+  const context: ServiceCallContext = { caller: "yomni.terminal", depth: 0, signal, sessionId };
+  try {
+    const terminal = await preparePiHandoff(host, context, packages);
+    try {
+      const file = PiSessionFile.open(terminal.file);
+      expect(file.leaf).toBeNull();
+      file.append("message", { message: toNative({ id: "terminal-user", role: "user", content: "first terminal prompt", createdAt: new Date().toISOString() }) });
+      await terminal.sync();
+      expect(record.messages.map(({ content }) => content)).toEqual(["first terminal prompt"]);
+      expect(await readPiChatBinding(terminal.directory)).toMatchObject({ file: terminal.file, leaf: file.leaf });
+    } finally {
+      terminal.release();
+    }
+  } finally {
+    await rm(storage, { recursive: true, force: true });
+  }
+});
 
 it("adopts previous Pi data and resumes its original session across Terminal and external Pi RPC", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-pi-handoff-"));
@@ -69,7 +105,7 @@ it("adopts previous Pi data and resumes its original session across Terminal and
     const context: ServiceCallContext = { caller: "yomni.model-cli", depth: 0, signal, sessionId };
     const terminal = await preparePiHandoff(host, context, packages, storage);
     try {
-      expect(terminal.file).toBe(file.file);
+      expect(terminal.file).toBe(await realpath(file.file));
       await expect(packages.acquire(sessionId)).rejects.toThrow(/finish/);
       file.append("message", { message: toNative(messages("tui-user", "user", "terminal question")) });
       file.append("message", { message: toNative(messages("tui-assistant", "assistant", "terminal answer")) });
@@ -111,7 +147,7 @@ it("adopts previous Pi data and resumes its original session across Terminal and
     expect(inferenceHistory).toEqual(expect.arrayContaining([
       "first question from Chat", "terminal question", "terminal answer", "back in Chat",
     ]));
-    expect((await readPiChatBinding(directory))?.file).toBe(file.file);
+    expect(await realpath((await readPiChatBinding(directory))!.file)).toBe(await realpath(file.file));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

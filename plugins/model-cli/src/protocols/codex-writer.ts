@@ -20,7 +20,7 @@ export async function resumeCodexThread(
   try {
     return await codexWriterRequest(rpc, "thread/resume", params, signal);
   } catch (error) {
-    if (!writerConflict(error)) throw error;
+    if (binding.requireSameThread || !writerConflict(error)) throw error;
     signal.throwIfAborted();
     if (binding.pending) throw writerBusy(binding.threadId);
     const lastTurnId = binding.lastTurnId;

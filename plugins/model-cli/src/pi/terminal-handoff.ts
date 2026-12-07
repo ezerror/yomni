@@ -1,5 +1,5 @@
-import { access, realpath } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { access, mkdir, realpath } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import type { PluginContext, ServiceCallContext } from "@yomni/contracts";
 import {
   conversationRecordsClient,
@@ -8,6 +8,8 @@ import {
   recordMessages,
   restoreRecordMessages,
 } from "@yomni/plugin-sdk/conversation-records";
+import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { fromNative, historyKey } from "./native-messages";
 import type { PiPackageStore } from "./package-store";
 import {
@@ -33,11 +35,8 @@ export async function preparePiHandoff(
     const records = conversationRecordsClient({ query, write });
     const record = await records.get({ id: sessionId }, scope);
     const directory = piConversationDirectory(storage, sessionId);
-    const binding = await readPiChatBinding(directory);
-    if (
-      !record || record.projectId !== projectId || !binding ||
-      historyKey(restoreRecordMessages(record.messages)) !== binding.history
-    ) throw new Error("Finish a turn in Pi Chat before switching to Terminal.");
+    if (!record || record.projectId !== projectId)
+      throw new Error("The Pi conversation is unavailable. Reopen it and retry.");
     const pending = await access(join(directory, "yomni-pending.json")).then(
       () => true,
       (error: NodeJS.ErrnoException) => {
@@ -46,10 +45,27 @@ export async function preparePiHandoff(
       },
     );
     if (pending) throw new Error("Recover the interrupted Pi turn in Chat before switching.");
+    const history = historyKey(restoreRecordMessages(record.messages));
+    let binding = await readPiChatBinding(directory);
+    if (!binding && !record.messages.length) {
+      const service = host.services?.workspaceContext;
+      if (!service) throw new Error("The Pi workspace is unavailable.");
+      const context = { sessionId, ...(projectId ? { projectId } : {}) };
+      const { path } = await new ConversationWorkspaceClient(service).context(context, scope);
+      if (!path || isRemotePath(path)) throw new Error("Choose a local workspace for Pi Terminal.");
+      await mkdir(directory, { recursive: true, mode: 0o700 });
+      const native = PiSessionFile.create(path, directory);
+      binding = { file: native.file, cwd: native.cwd, history, leaf: native.leaf, count: 0 };
+      await savePiChatBinding(directory, binding);
+    }
+    if (!binding || history !== binding.history)
+      throw new Error("Finish a turn in Pi Chat before switching to Terminal.");
+    const initialBinding = binding;
 
     // Only resume a file owned by this conversation's Pi storage.
-    const file = join(await realpath(directory), basename(binding.file));
-    if ((await realpath(file)) !== file)
+    const root = await realpath(directory);
+    const file = await realpath(join(root, basename(binding.file)));
+    if (dirname(file) !== root)
       throw new Error("Pi conversation session has moved. Reopen it in Chat and retry.");
     const native = PiSessionFile.open(file);
     if (native.cwd !== binding.cwd || (binding.leaf !== undefined && native.leaf !== binding.leaf))
@@ -90,7 +106,7 @@ export async function preparePiHandoff(
           if (!saved) continue;
           const messages = restoreRecordMessages(saved.messages);
           await savePiChatBinding(directory, {
-            ...binding,
+            ...initialBinding,
             file,
             leaf: updated.leaf,
             history: historyKey(messages),

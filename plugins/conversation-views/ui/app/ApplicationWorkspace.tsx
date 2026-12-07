@@ -1050,6 +1050,11 @@ function ProjectApp({
     workbench === "home" && !pageSettings && !customMode;
   const [conversationTabs, setConversationTabs] = useState<ConversationTab[]>([]);
   const [tabTransition, setTabTransition] = useState(false);
+  const [agentTerminalDraft, setAgentTerminalDraft] = useState<{
+    sessionId: import("@yomni/contracts").SessionId;
+    agentId: string;
+    model: import("@yomni/contracts").ModelSelection;
+  }>();
   const tabTransitionLock = useRef(false);
   const tabsPending =
     routingBusy ||
@@ -1178,6 +1183,7 @@ function ProjectApp({
       executor?: import("@yomni/contracts").ConversationExecutorRef,
       model?: import("@yomni/contracts").ModelSelection,
       launchAgentId?: string,
+      startInTerminal = false,
     ) => {
       if (tabsPending || tabTransitionLock.current) return;
       const activeTabId = conversations.view.getSnapshot().active?.id ??
@@ -1197,7 +1203,9 @@ function ProjectApp({
         if (action === "new") {
           setSourceTarget(undefined);
           setAttentionTarget(undefined);
-          await conversations.openTabDraft(executor, model, launchAgentId);
+          const draft = await conversations.openTabDraft(executor, model, launchAgentId);
+          if (draft && startInTerminal && launchAgentId && model)
+            setAgentTerminalDraft({ sessionId: draft.id, agentId: launchAgentId, model });
         } else if (tab && action === "select") {
           await activateConversationTab(tab);
         } else if (tab && action === "close") {
@@ -2132,8 +2140,15 @@ function ProjectApp({
                   projectIds={listProjects}
                   profiles={api.enabledProfiles}
                   preferredModel={composerSelection}
-                  canHandoff={canHandoff}
-                  onAgentReturned={conversations.refresh}
+                  canHandoff={canHandoff || (active?.messages.length === 0 && !submissionPending)}
+                  onAgentReturned={async () => {
+                    await conversations.refresh();
+                    setWorkbenchError("");
+                  }}
+                  onPrepareAgentConversation={async (sessionId) => {
+                    if (active?.id === sessionId && !active.messages.length)
+                      await conversationApi.update(sessionId, {});
+                  }}
                   onHandoffError={() => setWorkbenchError(t("conversation.tabs.agentHandoffFailed"))}
                   onModelSettings={() => setSettings("models")}
                   onAgentSettings={() => setSettings("agent-launch")}
@@ -2143,6 +2158,12 @@ function ProjectApp({
                   onNew={(executor, model, launchAgentId) =>
                     void changeConversationTabs("new", undefined, executor, model, launchAgentId)
                   }
+                  agentTerminalDraft={agentTerminalDraft}
+                  onAgentTerminalDraftConsumed={(sessionId) => setAgentTerminalDraft((draft) =>
+                    draft?.sessionId === sessionId ? undefined : draft)}
+                  onNewAgentTerminal={(agentId, model) => {
+                    void changeConversationTabs("new", undefined, undefined, model, agentId, true);
+                  }}
                   onHistory={(item) => void onOpenConversation(item, undefined, item.matchedMessageId)}
                   onSelect={(tab) => void changeConversationTabs("select", tab)}
                   onClose={(tab) => void changeConversationTabs("close", tab)}

@@ -62,6 +62,7 @@ export interface PluginUiHostApi {
       | "document-release"
       | "document-gesture"
       | "terminal-attach"
+      | "terminal-write"
       | "web-command"
       | "web-layout"
       | "web-capture"
