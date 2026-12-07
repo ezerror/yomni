@@ -3,6 +3,7 @@ import {
   memo,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -11,9 +12,13 @@ import {
 import { SurfacePreparation } from "@yomni/ui-runtime";
 import type { ConversationView, ConversationViewStore } from "./conversation-view";
 
-const PaneVisibility = createContext<(() => boolean) | undefined>(undefined);
+const PaneVisibility = createContext<{
+  visible: boolean;
+  isVisible: () => boolean;
+} | undefined>(undefined);
 
-export const useConversationPaneVisible = () => useContext(PaneVisibility);
+export const useConversationPaneVisible = () => useContext(PaneVisibility)?.isVisible;
+export const useConversationPaneActive = () => useContext(PaneVisibility)?.visible ?? true;
 
 type Entry = {
   view: ConversationView;
@@ -118,6 +123,7 @@ const ConversationPane = memo(function ConversationPane({
   const [prepared, setPrepared] = useState(false);
   const preparationReady = useRef(false);
   const [isVisible] = useState(() => () => pane.current?.dataset.conversationVisible === "true");
+  const visibility = useMemo(() => ({ visible, isVisible }), [visible, isVisible]);
   const snapshot = entry.view.active;
   useLayoutEffect(() => {
     if (!snapshot) return;
@@ -202,7 +208,7 @@ const ConversationPane = memo(function ConversationPane({
             (event.target as Element).closest(".messages")) reading.current = true;
       }}
     >
-      <PaneVisibility.Provider value={isVisible}>
+      <PaneVisibility.Provider value={visibility}>
         <SurfacePreparation
           visible={visible}
           onReady={() => {

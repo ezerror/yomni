@@ -55,8 +55,8 @@ export function createConversationView() {
       return () => {
         if (--surfaceOwners === 0) {
           clearStage();
+          // The shell can keep the status bar mounted while a terminal replaces the chat.
           chatReadiness.clear();
-          statusReadiness.clear();
         }
       };
     },

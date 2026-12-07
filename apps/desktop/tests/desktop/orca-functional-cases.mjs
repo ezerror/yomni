@@ -102,3 +102,14 @@ for (const [state, line] of [
 }
 
 export const desktopCasesBySource = new Map(desktopCases);
+
+export const backendCasesBySource = new Map([
+  [
+    "src/main/git/worktrees/catalog/created-worktree-path-identity.test.ts:33",
+    [false, true].map((relative) => ({
+      id: `created-worktree-path-${relative ? "relative" : "absolute"}`,
+      testName: `matches the Git registration after using a case-aliased root (useRelativePaths=${relative})`,
+      migrated: true,
+    })),
+  ],
+]);

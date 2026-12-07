@@ -27,6 +27,42 @@ async function registryPath(root: string) {
   return join(state, directories[0]!, "worktrees.json");
 }
 
+// ORCA: src/main/git/worktrees/catalog/created-worktree-path-identity.test.ts.
+for (const useRelativePaths of [false, true]) {
+  test(`matches the Git registration after using a case-aliased root (useRelativePaths=${useRelativePaths})`, async (t) => {
+    const { root, repo, git, manager } = await fixture(t);
+    const actualRoot = join(root, "My-Repo");
+    const requestedRoot = join(root, "my-repo");
+    await mkdir(actualRoot);
+    try {
+      await readdir(requestedRoot);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      t.skip("The fixture volume treats different path casing as distinct directories");
+      return;
+    }
+    await git.addConfig("worktree.useRelativePaths", String(useRelativePaths));
+    const created = await manager.create(
+      repo,
+      { name: "Path identity", ref: "HEAD", branch: "my-task", mode: "full" },
+      undefined,
+      undefined,
+      async () => requestedRoot,
+    );
+
+    const reportedPath = (await git.raw(["worktree", "list", "--porcelain", "-z"]))
+      .split("\0")
+      .filter((field) => field.startsWith("worktree "))
+      .at(1)
+      ?.slice("worktree ".length);
+    assert.ok(reportedPath, "Git registered a secondary worktree");
+    assert.equal(created.path, resolve(reportedPath));
+    const restarted = new WorktreeManager(join(root, "state"), join(root, "profile", "worktrees"));
+    const registered = (await restarted.list(repo)).entries.find(({ id }) => id === created.id);
+    assert.equal(registered?.path, reportedPath);
+  });
+}
+
 test("first conversation can create an orphan worktree before the repository's first commit", async t => {
   const root = await mkdtemp(join(tmpdir(), "yomni-worktrees-unborn-"));
   t.after(async () => { await rm(root, { recursive: true, force: true }); });

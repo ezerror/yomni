@@ -205,13 +205,6 @@ export async function checkWorktreeSwitch({
     assert.notEqual(childPid, parentPid);
     samePath(await directory(childShell), child);
     await marker("PARITY_CHILD", childShell);
-    const childConversation = strip().getByRole("tab", {
-      name: /^Create and switch worktree/,
-    });
-    await childConversation.click();
-    await expect(
-      page.getByText("Fixture worktree ready.", { exact: true }),
-    ).toBeVisible();
     const checks = [
       "created a registered Git worktree before the first model request",
       "child terminal used the worktree path and a distinct shell PID",
@@ -219,10 +212,14 @@ export async function checkWorktreeSwitch({
     const environment = { parentPid, childPid };
     try {
       await selectParent();
+      checks.push(
+        "returned to the original conversation directly from the child terminal",
+      );
       const parentTab = strip()
         .getByRole("tab", { name: "Terminal", exact: true })
         .and(strip().locator(`[id=${JSON.stringify(parentTabId)}]`));
       await parentTab.click();
+      await expect(page.locator(".panel-main-content")).toHaveCount(1);
       await focusTerminal();
       assert.equal(await processId(parentShell), parentPid);
       samePath(await directory(parentShell), workspace);
@@ -240,7 +237,7 @@ export async function checkWorktreeSwitch({
     return {
       status: "partial",
       missing:
-        "ORCA creates a named workspace and switches directly from its terminal in the sidebar. This path returns to the child conversation before selecting the original conversation.",
+        "ORCA creates and selects a named workspace in the sidebar. Yomni switches through the sidebar's conversations.",
       checks: [
         ...checks,
         "returning to the original conversation retained the original shell PID",

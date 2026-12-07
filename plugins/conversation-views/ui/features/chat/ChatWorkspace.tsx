@@ -75,7 +75,7 @@ import {
 } from "@yomni/ui/chat";
 import { MessageScroller } from "@yomni/ui/message-scroller";
 import { RetainedTranscript } from "./RetainedTranscript";
-import { useConversationPaneVisible } from "./ConversationPanes";
+import { useConversationPaneActive, useConversationPaneVisible } from "./ConversationPanes";
 import { groupTurns } from "./processProjection";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { createPortal } from "react-dom";
@@ -266,6 +266,7 @@ export function ChatWorkspace({
   onOpenSettings,
 }: Props): React.JSX.Element {
   const paneVisible = useConversationPaneVisible();
+  const paneActive = useConversationPaneActive();
   const { t, i18n } = useTranslation("core");
   const services = useApplicationServices();
   const platform = useApplicationPlatform();
@@ -304,7 +305,7 @@ export function ChatWorkspace({
   }, [conversation?.id]);
   const panels = usePanels();
   const activeMainPanel =
-    !sidePanel && renderConversationTabs ? panels.activeMainPanel : "";
+    paneActive && !sidePanel && renderConversationTabs ? panels.activeMainPanel : "";
   const { tools, revisions, open: openPluginUi } = usePluginUi();
   const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
   const headerItems = useUiSlotDirectory("yomni.app-conversations.header");

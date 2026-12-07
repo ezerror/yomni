@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import {
+  backendCasesBySource,
   desktopCasesBySource,
   sourceCommit,
 } from "./orca-functional-cases.mjs";
@@ -14,10 +15,12 @@ if (!inventoryPath || !reportPath)
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
 const inventory = await readJson(inventoryPath);
 assert.equal(inventory.summary.source, sourceCommit, "ORCA inventory revision");
+const casesBySource = new Map([
+  ...desktopCasesBySource,
+  ...backendCasesBySource,
+]);
 const variantsById = new Map(
-  [...desktopCasesBySource.values()]
-    .flat()
-    .map((variant) => [variant.id, variant]),
+  [...casesBySource.values()].flat().map((variant) => [variant.id, variant]),
 );
 const evidence = new Map();
 for (const path of runPaths) {
@@ -25,7 +28,7 @@ for (const path of runPaths) {
   assert.equal(
     run.source,
     sourceCommit,
-    "Desktop results reference a different ORCA revision",
+    "Results reference a different ORCA revision",
   );
   for (const result of run.results) {
     if (result.id === "desktop-setup") continue;
@@ -45,7 +48,7 @@ const seen = new Set();
 const rows = inventory.index.flatMap(({ file, performance, cases }) =>
   cases.map(({ line, kind, name, mode }) => {
     const key = `${file}:${line}`;
-    const variants = desktopCasesBySource.get(key);
+    const variants = casesBySource.get(key);
     if (variants) seen.add(key);
     return {
       source: key,
@@ -74,8 +77,8 @@ assert.equal(
 );
 assert.equal(
   seen.size,
-  desktopCasesBySource.size,
-  "One or more desktop mappings do not match the ORCA inventory",
+  casesBySource.size,
+  "One or more mappings do not match the ORCA inventory",
 );
 
 const totals = {};

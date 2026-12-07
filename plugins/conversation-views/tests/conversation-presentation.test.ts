@@ -51,6 +51,30 @@ it("drops a cancelled preparation and ignores readiness from the older snapshot"
   expect(view.isReady(latest)).toBe(true);
 });
 
+it("keeps the mounted status bar ready when a terminal replaces the chat surface", async () => {
+  vi.useFakeTimers();
+  const view = createConversationView();
+  const conversation = saved("first");
+  const detach = view.attachSurface();
+  view.settleChat(conversation);
+  view.settleStatus(conversation.id);
+  expect(view.isReady(conversation)).toBe(true);
+
+  detach();
+  expect(view.isReady(conversation)).toBe(false);
+  const detachRestored = view.attachSurface();
+  const ready = vi.fn();
+  void view.prepare(conversation).then(ready);
+  view.settleChat(conversation);
+  await Promise.resolve();
+  expect(ready).toHaveBeenCalledOnce();
+  expect(view.isReady(conversation)).toBe(true);
+
+  view.forgetStatus(conversation.id);
+  expect(view.isReady(conversation)).toBe(false);
+  detachRestored();
+});
+
 it("publishes the visible conversation before notifying the background workspace", async () => {
   vi.useFakeTimers();
   let paint: FrameRequestCallback | undefined;
