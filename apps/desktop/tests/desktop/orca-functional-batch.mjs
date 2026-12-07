@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import {
   codexTransportCases,
+  savedCloneCases,
   terminalEscapeCases,
   terminalLinkCases,
   terminalStreamCases,
@@ -21,13 +23,34 @@ import {
 import { runOrcaNodeTests } from "./orca-node-test-results.mjs";
 import { runOrcaVitest } from "./orca-vitest-results.mjs";
 
-const [inventory, output, ...priorEvidence] = process.argv.slice(2);
+const { positionals, values } = parseArgs({
+  options: {
+    output: { type: "string" },
+    evidence: { type: "string", multiple: true },
+  },
+  allowPositionals: true,
+});
+const [inventoryPath, outputPath, ...legacyEvidence] = positionals;
 assert.ok(
-  inventory && output,
-  "Usage: node orca-functional-batch.mjs <ORCA inventory.json> <output-dir> [prior results.json ...]",
+  !outputPath || !values.output,
+  "Specify the batch output directory once.",
 );
-const directory = resolve(output);
-await mkdir(directory, { recursive: true });
+const inventory =
+  inventoryPath ??
+  fileURLToPath(new URL("./orca-source-inventory.jsonl", import.meta.url));
+const priorEvidence = [...legacyEvidence, ...(values.evidence ?? [])];
+let directory = values.output ?? outputPath;
+if (directory) {
+  directory = resolve(directory);
+  await mkdir(directory, { recursive: true });
+} else {
+  const artifacts = fileURLToPath(
+    new URL("../../artifacts/desktop/", import.meta.url),
+  );
+  await mkdir(artifacts, { recursive: true });
+  directory = await mkdtemp(join(artifacts, "orca-functional-batch-"));
+}
+console.log("ORCA batch results:", directory);
 const outputFile = (owner) => join(directory, `${owner}-results.json`);
 const nodeSuites = [
   [
@@ -43,6 +66,7 @@ const nodeSuites = [
   ],
 ];
 const vitestSuites = [
+  ["projects", savedCloneCases, ["tests/orca-saved-clone-target.test.ts"]],
   [
     "git",
     gitReviewCasesBySource,

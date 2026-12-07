@@ -14,7 +14,9 @@ if (!inventoryPath || !reportPath)
   );
 
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
-const inventory = await readJson(inventoryPath);
+const inventory = inventoryPath.endsWith(".jsonl")
+  ? await readInventoryLines(inventoryPath)
+  : await readJson(inventoryPath);
 assert.equal(inventory.summary.source, sourceCommit, "ORCA inventory revision");
 const casesBySource = new Map(backendCasesBySource);
 for (const [source, variants] of desktopCasesBySource) {
@@ -144,3 +146,12 @@ await writeFile(
 console.log(
   JSON.stringify({ sourceDefinitions: rows.length, functional, totals, batch }),
 );
+
+async function readInventoryLines(path) {
+  const content = await readFile(path, "utf8");
+  const [summary, ...index] = content
+    .trimEnd()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  return { summary, index };
+}

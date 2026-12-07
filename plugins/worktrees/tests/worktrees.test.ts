@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rename, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import lockfile from "proper-lockfile";
 import { simpleGit } from "simple-git";
-import { WorktreeManager, checkedInput, parseWorktrees } from "../src/worktrees";
+import { WorktreeError, WorktreeManager, checkedInput, parseWorktrees } from "../src/worktrees";
 
 async function fixture(t: test.TestContext) {
   const root = await mkdtemp(join(tmpdir(), "yomni-worktrees-test-"));
@@ -186,6 +186,81 @@ for (const nested of [false, true]) {
     assert.equal(await readFile(join(other, "app", "main.txt"), "utf8"), "base\n");
   });
 }
+
+const replacementLayouts = [
+  "standalone .git directory",
+  "gitdir outside the owner",
+  ".git copied from another checkout",
+  "missing Git admin backlink",
+  "separate gitdir beside the owner",
+  "separate gitdir under worktrees",
+] as const;
+
+for (const layout of replacementLayouts) {
+  test(`ORCA removal protects a replacement with ${layout}`, async (t) => {
+    const { root, repo, git, manager } = await fixture(t);
+    const item = await manager.create(repo, {
+      name: "Candidate", ref: "HEAD", branch: "candidate", mode: "full",
+    });
+    const marker = join(item.path, ".git");
+    const admin = await simpleGit(item.path).revparse(["--absolute-git-dir"]);
+    const branch = await git.revparse(["refs/heads/candidate"]);
+    const registry = await registryPath(root);
+    const previousRegistry = await readFile(registry, "utf8");
+    const linkedOwner = join(root, "linked-owner");
+    await git.raw(["worktree", "add", "--detach", "--", linkedOwner]);
+
+    if (layout === "missing Git admin backlink") {
+      await rename(join(admin, "gitdir"), join(root, "saved-backlink"));
+    } else {
+      await rename(marker, join(root, "saved-marker"));
+      switch (layout) {
+        case "standalone .git directory":
+          await git.raw(["init", "--quiet", item.path]);
+          break;
+        case "gitdir outside the owner": {
+          const outside = join(root, "other");
+          await git.raw(["init", "--quiet", outside]);
+          await writeFile(marker, `gitdir: ${join(outside, ".git")}\n`);
+          break;
+        }
+        case ".git copied from another checkout":
+          await writeFile(marker, await readFile(join(linkedOwner, ".git")));
+          break;
+        case "separate gitdir beside the owner":
+        case "separate gitdir under worktrees": {
+          const separate = layout === "separate gitdir beside the owner"
+            ? join(root, "separate.git")
+            : join(dirname(admin), "separate.git");
+          await git.raw(["init", "--quiet", `--separate-git-dir=${separate}`, item.path]);
+          break;
+        }
+      }
+    }
+
+    await assert.rejects(manager.remove(linkedOwner, item.id), WorktreeError);
+    assert.equal(await readFile(join(item.path, "app", "main.txt"), "utf8"), "base\n");
+    assert.ok(await stat(marker));
+    assert.equal(await git.revparse(["refs/heads/candidate"]), branch);
+    assert.equal(await readFile(registry, "utf8"), previousRegistry);
+  });
+}
+
+test("ORCA removal checks a reciprocal Git registration without a Yomni owner record", async (t) => {
+  const { root, repo, git, manager } = await fixture(t);
+  const path = join(root, "..orphan");
+  await git.raw(["worktree", "add", "-b", "orphan", "--", path]);
+  const entry = (await manager.list(repo)).entries.find((row) => resolve(row.path) === resolve(path));
+  assert.ok(entry);
+  const marker = join(path, ".git");
+  const admin = await simpleGit(path).revparse(["--absolute-git-dir"]);
+  assert.equal(resolve((await readFile(join(admin, "gitdir"), "utf8")).trim()), resolve(marker));
+
+  await assert.rejects(manager.remove(repo, entry.id), WorktreeError);
+  assert.equal(await readFile(join(path, "app", "main.txt"), "utf8"), "base\n");
+  assert.ok(await stat(marker));
+  assert.equal(await git.revparse(["refs/heads/orphan"]), await git.revparse(["HEAD"]));
+});
 
 test("ORCA removal handles a squash-merged checkout and makes branch retention explicit", async (t) => {
   const { repo, git, manager } = await fixture(t);

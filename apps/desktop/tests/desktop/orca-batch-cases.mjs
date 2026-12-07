@@ -5,6 +5,89 @@ const test = (id, testName, missing) => ({
   ...(missing ? { missing } : {}),
 });
 
+const savedCloneSource =
+  "src/main/git/repositories/cloning/saved-clone-target.test.ts";
+const requiresReuse =
+  "ORCA reuses this verified checkout. Yomni preserves it and asks for an unused destination.";
+export const savedCloneCases = new Map(
+  [
+    [
+      61,
+      "checks a finished clone of the same repo spelled differently",
+      requiresReuse,
+    ],
+    [66, "checks a finished empty clone with an unborn HEAD", requiresReuse],
+    [71, "refuses an unborn clone without tracking metadata left during fetch"],
+    [
+      77,
+      "checks the exact unborn branch and its similar tracking key",
+      requiresReuse,
+    ],
+    [
+      89,
+      "refuses an empty clone with duplicate origins or incomplete tracking",
+    ],
+    [101, "checks a finished clone with a detached HEAD", requiresReuse],
+    [108, "does not reuse a folder nested inside an empty clone"],
+    [
+      114,
+      "refuses a finished clone of a different URL with the same folder name",
+    ],
+    [
+      119,
+      "checks preflight for a missing target with a credential-bearing recorded origin",
+      "An existing checkout is refused without leaking its origin. A missing directory reaches Git preflight without comparing saved remote identity.",
+    ],
+    [133, "refuses a finished clone from another local path"],
+    [
+      138,
+      "refuses a checkout interrupted before cloning completed",
+      "The checkout is protected. ORCA also distinguishes interrupted checkouts with a previously saved identity.",
+    ],
+    [149, "does not reuse a clone with another URL listed as well"],
+    [
+      155,
+      "checks preflight for a missing fork with a matching upstream",
+      "An existing fork is protected. A missing directory reaches Git preflight without distinguishing a saved fork from its upstream.",
+    ],
+    [167, "does not reuse a folder inside a clone of the requested URL"],
+  ].map(([line, title, missing]) => [
+    `${savedCloneSource}:${line}`,
+    [test(`git-saved-clone-${line}`, title, missing)],
+  ]),
+);
+
+const removalSafetySource =
+  "src/main/workspaces/removal/worktree-removal-safety.test.ts";
+export const orphanRemovalCases = new Map([
+  ...[
+    [207, "standalone .git directory"],
+    [223, "gitdir outside the owner"],
+    [240, ".git copied from another checkout"],
+    [322, "missing Git admin backlink"],
+    [351, "separate gitdir beside the owner"],
+    [366, "separate gitdir under worktrees"],
+  ].map(([line, layout]) => [
+    `${removalSafetySource}:${line}`,
+    [
+      test(
+        `worktree-removal-invalid-layout-${line}`,
+        `ORCA removal protects a replacement with ${layout}`,
+      ),
+    ],
+  ]),
+  [
+    `${removalSafetySource}:126`,
+    [
+      test(
+        "worktree-removal-reciprocal-registration",
+        "ORCA removal checks a reciprocal Git registration without a Yomni owner record",
+        "ORCA can accept reciprocal Git metadata for an orphan. Yomni preserves a checkout it does not own.",
+      ),
+    ],
+  ],
+]);
+
 export const worktreeRemovalBatch = new Map([
   ...[
     [
