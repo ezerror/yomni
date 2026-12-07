@@ -28,6 +28,30 @@ async function registryPath(root: string) {
   return join(state, directories[0]!, "worktrees.json");
 }
 
+test("ORCA worktree refs preserve a trailing no-break space", async (t) => {
+  const { repo, git, manager } = await fixture(t);
+  const source = "topic\u00a0";
+  const target = "worktree\u00a0";
+  await git.raw(["switch", "-c", source]);
+  const head = (await git.raw(["rev-parse", "HEAD"])).trim();
+
+  assert.equal(await manager.currentBranch(repo), source);
+  assert.ok((await manager.listBranches(repo)).branches.includes(source));
+
+  const created = await manager.create(repo, {
+    name: "Preserve Git refs",
+    ref: source,
+    branch: target,
+    mode: "full",
+  });
+  assert.equal(created.base, head);
+  assert.equal(await manager.currentBranch(created.path), target);
+  assert.equal(
+    (await manager.list(repo)).entries.find(({ id }) => id === created.id)?.branch,
+    target,
+  );
+});
+
 // ORCA: src/main/git/worktrees/catalog/created-worktree-path-identity.test.ts.
 for (const useRelativePaths of [false, true]) {
   test(`matches the Git registration after using a case-aliased root (useRelativePaths=${useRelativePaths})`, async (t) => {

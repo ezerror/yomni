@@ -119,6 +119,16 @@ export const desktopCasesBySource = new Map(desktopCases);
 
 export const worktreeCasesBySource = new Map([
   [
+    "src/main/git/worktrees/creation/git-dir-branch-state.test.ts:54",
+    [
+      {
+        id: "worktree-preserves-unicode-ref",
+        testName: "ORCA worktree refs preserve a trailing no-break space",
+        migrated: true,
+      },
+    ],
+  ],
+  [
     "src/main/git/worktrees/catalog/created-worktree-path-identity.test.ts:33",
     [false, true].map((relative) => ({
       id: `created-worktree-path-${relative ? "relative" : "absolute"}`,

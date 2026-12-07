@@ -63,7 +63,7 @@ async function capture(source: string, allocationPath: string) {
       ? ["--", ":(exclude,literal)" + child.replace(/\\/g, "/")]
       : [];
   const head = (await git(source, "rev-parse", "HEAD")).trim();
-  const branch = (await git(source, "branch", "--show-current")).trim();
+  const branch = (await git(source, "branch", "--show-current")).replace(/\r?\n$/, "");
   const status = await git(
     source,
     "status",
@@ -274,7 +274,7 @@ export function gitWorktreeBackend(
   ) => {
     const { path } = await verify(request, workspace);
     const head = (await git(path, "rev-parse", "HEAD")).trim();
-    const branch = (await git(path, "branch", "--show-current")).trim();
+    const branch = (await git(path, "branch", "--show-current")).replace(/\r?\n$/, "");
     const changes = (
       await git(path, "status", "--short", "--untracked-files=all")
     ).trim();

@@ -29,6 +29,8 @@ interface Registry {
 export class WorktreeError extends Error {}
 const keyOf = (text: string) => createHash("sha256").update(process.platform === "win32" ? text.toLowerCase() : text).digest("hex").slice(0, 24);
 const same = (a: string, b: string) => keyOf(resolve(a)) === keyOf(resolve(b));
+// Git refs can contain Unicode spaces, including at either end.
+const trimRefInput = (text: string) => text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
 export function parseWorktrees(text: string): WorktreeEntry[] {
   return text.split("\0\0").filter(Boolean).map(record => {
     const entry: WorktreeEntry = { path: "", head: "", detached: false, locked: false, prunable: false };
@@ -46,15 +48,17 @@ export function parseWorktrees(text: string): WorktreeEntry[] {
 export function checkedInput(raw: unknown): CreateInput {
   const input = raw as CreateInput;
   if (!input || typeof input.name !== "string" || !input.name.trim() || input.name.length > 80) throw new WorktreeError("请输入工作树名称，最多 80 字。");
-  if (typeof input.ref !== "string" || !input.ref.trim() || input.ref.length > 250 || /[\x00-\x1f]/.test(input.ref)) throw new WorktreeError("请输入有效的起点分支、标签或提交。");
+  const ref = typeof input.ref === "string" ? trimRefInput(input.ref) : "";
+  if (!ref || input.ref.length > 250 || /[\x00-\x1f]/.test(input.ref)) throw new WorktreeError("请输入有效的起点分支、标签或提交。");
   if (!["full", "deferred", "sparse"].includes(input.mode)) throw new WorktreeError("请选择完整、延迟或稀疏检出。");
-  if (input.branch !== undefined && (typeof input.branch !== "string" || !input.branch.trim() || input.branch.length > 200 || input.branch.startsWith("-"))) throw new WorktreeError("请输入有效的新分支名称，或留空使用分离 HEAD。");
+  const branch = typeof input.branch === "string" ? trimRefInput(input.branch) : "";
+  if (input.branch !== undefined && (!branch || input.branch.length > 200 || branch.startsWith("-"))) throw new WorktreeError("请输入有效的新分支名称，或留空使用分离 HEAD。");
   const workers = input.workers ?? 1;
   if (![0, 1, 2, 4, 8].includes(workers)) throw new WorktreeError("检出进程数应为自动、1、2、4 或 8。");
   const directories = input.directories ?? [];
   if (!Array.isArray(directories) || directories.length > 50 || directories.some(value => typeof value !== "string" || !value || value.length > 250 || /[\x00-\x1f\\:*?"<>|]/.test(value) || value.startsWith("/") || value.startsWith("-") || value.split("/").some(part => part === ".." || part === "." || part === ".git" || !part))) throw new WorktreeError("稀疏目录请使用仓库内相对目录，每行一个，如 packages/core。");
   if (input.mode === "sparse" && !directories.length) throw new WorktreeError("请至少填写一个需要检出的目录。");
-  return { name: input.name.trim(), ref: input.ref.trim(), mode: input.mode, directories, workers, ...(input.branch ? { branch: input.branch.trim() } : {}) };
+  return { name: input.name.trim(), ref, mode: input.mode, directories, workers, ...(branch ? { branch } : {}) };
 }
 export function friendlyError(error: unknown): string {
   if (error instanceof WorktreeError || error instanceof WorktreeRootUnavailable) return error.message;
@@ -127,17 +131,17 @@ export class WorktreeManager {
     }
   }
   async currentBranch(workspace: string, signal?: AbortSignal): Promise<string> {
-    const branch = (await this.git(workspace, ["branch", "--show-current"], signal)).trim();
+    const branch = (await this.git(workspace, ["branch", "--show-current"], signal)).replace(/\r?\n$/, "");
     return branch || (await this.git(workspace, ["rev-parse", "--short", "HEAD"], signal)).trim();
   }
   async listBranches(workspace: string, signal?: AbortSignal): Promise<{ branches: string[]; remoteBranches: string[] }> {
     const refs = await this.git(workspace, ["for-each-ref", "--format=%(refname:short)%09%(refname)", "refs/heads/", "refs/remotes/"], signal);
-    const rows = refs.trim().split("\n").filter(Boolean);
+    const rows = refs.split(/\r?\n/).filter(Boolean);
     return { branches: rows.map(value => value.split("\t")[0]!), remoteBranches: rows.filter(value => value.includes("\trefs/remotes/")).map(value => value.split("\t")[0]!) };
   }
   async list(workspace: string, signal?: AbortSignal, projectId?: string): Promise<{ entries: ViewEntry[]; branches: string[]; remoteBranches: string[] }> {
     const repo = await this.repository(workspace, signal);
-    const [entries, registry, refs] = await Promise.all([this.entries(repo, signal), this.read(repo), this.git(repo.root, ["for-each-ref", "--format=%(refname:short)%09%(refname)", "refs/heads/", "refs/remotes/"], signal)]);
+    const [entries, registry, refs] = await Promise.all([this.entries(repo, signal), this.read(repo), this.listBranches(repo.root, signal)]);
     const views = await Promise.all(entries.map(async (entry, index): Promise<ViewEntry> => {
       const saved = registry.items.find(item => same(item.path, entry.path));
       const milestones = saved && registry.progress?.[saved.id];
@@ -164,7 +168,7 @@ export class WorktreeManager {
       };
     }));
     signal?.throwIfAborted();
-    return { entries: views, branches: refs.trim().split("\n").filter(Boolean).map(value => value.split("\t")[0]!), remoteBranches: refs.trim().split("\n").filter(value => value.includes("\trefs/remotes/")).map(value => value.split("\t")[0]!) };
+    return { entries: views, ...refs };
   }
   updateProgress(workspace: string, projectId: string, id: string, progress: WorktreeProgress, signal?: AbortSignal) {
     return this.locked(workspace, signal, async (repo, registry) => {
@@ -191,7 +195,7 @@ export class WorktreeManager {
       try { base = (await this.git(repo.root, ["rev-parse", "--verify", "--end-of-options", `${input.ref}^{commit}`], signal)).trim(); }
       catch (error) {
         if (input.ref !== "HEAD") throw error;
-        const branch = (await this.git(repo.root, ["symbolic-ref", "--quiet", "--short", "HEAD"], signal)).trim();
+        const branch = (await this.git(repo.root, ["symbolic-ref", "--quiet", "--short", "HEAD"], signal)).replace(/\r?\n$/, "");
         if (!branch) throw error;
         if (input.mode !== "full") throw new WorktreeError("仓库尚无首次提交，请使用完整创建，或先在项目中提交一次。");
         base = `unborn:${branch}`;
