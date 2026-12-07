@@ -379,8 +379,18 @@ it("guest IPC binds real sender and epoch, keeps registration ahead of snapshot 
   await events.return?.();
 });
 
+function hostPanelWindow(id: number) {
+  return Object.assign(new EventEmitter(), {
+    id,
+    isDestroyed: () => false,
+    isVisible: () => true,
+    isMinimized: () => false,
+  });
+}
+
 it("trusted panel services share the broker and revoke token channels on suspend, close and plugin removal", async () => {
   const host = await fixture();
+  ipc.windows.set(host.sender.id, hostPanelWindow(host.sender.id));
   registerPluginUiIpc(host.plugins as never, {} as never);
   const opened = await ipc.handlers.get("plugins:host-panel-open")!(
     host.event,
@@ -486,10 +496,7 @@ it("window, tool and trusted-panel slot calls retain their actual sender window 
     })(),
   ];
   for (const event of events)
-    ipc.windows.set(event.sender.id, {
-      id: event.sender.id + 100,
-      isDestroyed: () => false,
-    });
+    ipc.windows.set(event.sender.id, hostPanelWindow(event.sender.id + 100));
   // The transport seam delegates to the actual runtime service; no native UI is mocked inside that service.
   const slotCall = async () => {
     await Promise.resolve();

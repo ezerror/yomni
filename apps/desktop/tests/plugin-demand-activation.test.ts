@@ -445,6 +445,11 @@ function presentationFixture(verify = vi.fn(async () => {})) {
     kind: { id: kind.id, version: 1 },
   };
   const nested = { ...main, id: "example.view.panel" };
+  const renderer = {
+    ...main,
+    id: "example.view.renderer",
+    kind: { id: "yomni.ui.renderer", version: 1 },
+  };
   const dataKind = { ...kind, id: "example.window.data", mode: "data" as const };
   const dataSlot = {
     ...main, id: "example.view.data", kind: { id: dataKind.id, version: 1 },
@@ -482,7 +487,7 @@ function presentationFixture(verify = vi.fn(async () => {})) {
       dependencies: [{ id: "example.provider", version: "1.0.0" }],
       contributions: ["slots", "slotContributions", "commands"],
       declarations: {
-        provides: { slots: [nested, dataSlot], commands: [command] },
+        provides: { slots: [nested, renderer, dataSlot], commands: [command] },
         consumes: { slots: [component] },
       },
     },
@@ -491,7 +496,7 @@ function presentationFixture(verify = vi.fn(async () => {})) {
         entered.resolve();
         await release.promise;
         return {
-          slots: [nested, dataSlot],
+          slots: [nested, renderer, dataSlot],
           slotContributions: [component],
           commands: [{ ...command, run }],
         };
@@ -540,6 +545,7 @@ function presentationFixture(verify = vi.fn(async () => {})) {
     allowed,
     main,
     nested,
+    renderer,
     command,
     view,
     run,
@@ -570,6 +576,11 @@ it("mounts and nests verified declarative UI before backend start, then keeps th
     request: { operation: "mount", slot: f.nested.id, context: {} },
   });
   expect(nested).toMatchObject({ snapshot: { mode: "ui" } });
+  await expect(f.call({
+    operation: "nested",
+    ...target,
+    request: { operation: "mount", slot: f.renderer.id, context: {} },
+  })).resolves.toMatchObject({ snapshot: { mode: "data" } });
   expect(f.view).not.toHaveBeenCalled();
   expect(f.provider).not.toHaveBeenCalled();
   const firstClick = f.call({

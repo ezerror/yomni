@@ -54,14 +54,20 @@ const electronVite = join(
   dirname(require.resolve("electron-vite/package.json")),
   "bin/electron-vite.js",
 );
+// Application renderers come from plugin packages and have no electron-vite entry.
+const electronViteArgs = [
+  command === "dev" ? "dev" : "build",
+  "--ignoreConfigWarning",
+  ...forwarded,
+];
 if (prepareOnly)
   console.log(
-    `[dev:entry] ${JSON.stringify({ command: electronVite, args: ["dev", ...forwarded], plugins: process.env.YOMNI_PLUGINS_DIR })}`,
+    `[dev:entry] ${JSON.stringify({ command: electronVite, args: electronViteArgs, plugins: process.env.YOMNI_PLUGINS_DIR })}`,
   );
 else {
   if (command === "dev" && process.platform === "win32")
     process.env.ELECTRON_EXEC_PATH = await prepareWindowsDevRuntime();
-  run(electronVite, [command === "dev" ? "dev" : "build", ...forwarded]);
+  run(electronVite, electronViteArgs);
 }
 if (command === "build") run("tools/distribution/prepare-product-plugins.mjs");
 if (command === "package") run("tools/distribution/package-desktop.mjs");

@@ -1157,8 +1157,8 @@ export class PluginRuntime {
           (ref) => ref.id === capability && ref.version === version,
         ),
   );
-  readonly slots = new SlotRegistry((owner, _project, mode) =>
-    mode === "ui" ? this.presentationAvailable(owner) : this.available(owner),
+  readonly slots = new SlotRegistry((owner, _project, presentation) =>
+    presentation ? this.presentationAvailable(owner) : this.available(owner),
   );
   readonly slotInstances = new SlotInstanceService(
     this.slots,
@@ -2111,7 +2111,9 @@ export class PluginRuntime {
     presentation.dispose();
   }
   private hasStartupPresentation(id: string, slot: string): boolean {
-    return !!this.entries.get(id)?.presentation && this.slots.mode(slot) === "ui";
+    return (
+      !!this.entries.get(id)?.presentation && this.slots.hasPresentation(slot)
+    );
   }
   private startupSlotContributors(
     slot: string,

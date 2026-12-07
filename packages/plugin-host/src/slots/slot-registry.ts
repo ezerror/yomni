@@ -10,6 +10,14 @@ import {
   assertId,
   assertVersion,
 } from "./kind-registry";
+
+function isPresentation(kind: ReturnType<KindRegistry["resolve"]>): boolean {
+  // Renderer slots carry data records, but their verified frontend can mount before the backend starts.
+  return (
+    kind?.mode === "ui" || kind?.ancestors.has("yomni.ui.renderer@1") === true
+  );
+}
+
 export interface SlotMatch {
   owner: string;
   contribution: PluginSlotContribution;
@@ -48,7 +56,7 @@ export class SlotRegistry {
     private readonly available: (
       owner: string,
       projectId: string,
-      mode?: PluginKindDefinition["mode"],
+      presentation: boolean,
     ) => boolean,
   ) {
     registerBuiltinKinds(this.kinds);
@@ -56,9 +64,9 @@ export class SlotRegistry {
   owner(slot: string): string | undefined {
     return this.definitions.get(slot)?.owner;
   }
-  mode(slot: string): PluginKindDefinition["mode"] {
+  hasPresentation(slot: string): boolean {
     const definition = this.definitions.get(slot)?.definition;
-    return definition && this.kinds.resolve(definition.kind)?.mode;
+    return !!definition && isPresentation(this.kinds.resolve(definition.kind));
   }
   matchesTarget(
     slot: string,
@@ -263,10 +271,11 @@ export class SlotRegistry {
     projectId = "",
   ): import("@yomni/contracts").PluginSlotCatalogSnapshot {
     const kind = this.kinds.resolve(ref);
+    const presentation = isPresentation(kind);
     if (
       !kind ||
       [...kind.owners].some(
-        (owner) => owner !== "yomni.host" && !this.available(owner, projectId, kind.mode),
+        (owner) => owner !== "yomni.host" && !this.available(owner, projectId, presentation),
       )
     )
       return {
@@ -277,7 +286,7 @@ export class SlotRegistry {
     const diagnostics: string[] = [];
     const contributions = [...this.contributions.values()]
       .filter((item) => {
-        if (!this.available(item.owner, projectId, kind.mode)) return false;
+        if (!this.available(item.owner, projectId, presentation)) return false;
         const target = item.contribution.target;
         if (
           item.presentation &&
@@ -298,7 +307,7 @@ export class SlotRegistry {
           "slot" in target &&
           (!slot ||
             target.version !== slot.definition.version ||
-            !this.available(slot.owner, projectId, this.mode(slot.definition.id)))
+            !this.available(slot.owner, projectId, this.hasPresentation(slot.definition.id)))
         )
           return false;
         const actualRef =
@@ -310,7 +319,8 @@ export class SlotRegistry {
           !actual?.ancestors.has(`${ref.id}@${ref.version}`) ||
           [...actual.owners].some(
             (owner) =>
-              owner !== "yomni.host" && !this.available(owner, projectId, actual.mode),
+              owner !== "yomni.host" &&
+              !this.available(owner, projectId, isPresentation(actual)),
           )
         )
           return false;
@@ -340,7 +350,7 @@ export class SlotRegistry {
     if (
       !entry ||
       entry.definition.version !== version ||
-      !this.available(entry.owner, projectId, this.mode(slot))
+      !this.available(entry.owner, projectId, this.hasPresentation(slot))
     )
       return {
         revision: this.revision,
@@ -361,7 +371,11 @@ export class SlotRegistry {
   }
   resolve(owner: string, slot: string, context: unknown, projectId: string) {
     const entry = this.definitions.get(slot);
-    if (!entry || entry.owner !== owner || !this.available(owner, projectId, this.mode(slot)))
+    if (
+      !entry ||
+      entry.owner !== owner ||
+      !this.available(owner, projectId, this.hasPresentation(slot))
+    )
       throw new Error("Slot unavailable");
     const kind = this.kinds.resolve(entry.definition.kind);
     if (kind && !kind.context(context)) throw new Error("Invalid slot context");
@@ -373,10 +387,11 @@ export class SlotRegistry {
     projectId: string,
   ) {
     const kind = this.kinds.resolve(entry.definition.kind);
+    const presentation = isPresentation(kind);
     if (
       !kind?.mode ||
       [...kind.owners].some(
-        (owner) => owner !== "yomni.host" && !this.available(owner, projectId, kind.mode),
+        (owner) => owner !== "yomni.host" && !this.available(owner, projectId, presentation),
       )
     )
       return {
@@ -395,7 +410,7 @@ export class SlotRegistry {
           kind.ancestors.has(item.presentation.role + "@1");
         if (
           (!matching && !legacyKind) ||
-          !this.available(item.owner, projectId, kind.mode)
+          !this.available(item.owner, projectId, presentation)
         )
           return false;
         if (
