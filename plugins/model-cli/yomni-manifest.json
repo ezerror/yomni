@@ -1142,6 +1142,7 @@
   "requiresHost": {
     "yomni.context.lifetime": 2,
     "yomni.context.public": 1,
+    "yomni.tasks.start": 1,
     "yomni.services.callerAuthority": 1
   }
 }

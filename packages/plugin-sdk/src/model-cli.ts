@@ -114,8 +114,8 @@ export class ModelCliClient {
   saveLaunchPreferences(input: AgentLaunchPreferences): Promise<AgentLaunchCatalog> {
     return this.handles.operations.call("saveLaunchPreferences", input, this.scope) as Promise<AgentLaunchCatalog>;
   }
-  installAgent(agentId: string): Promise<AgentLaunchCatalog> {
-    return this.handles.operations.call("installAgent", { agentId }, this.scope) as Promise<AgentLaunchCatalog>;
+  installAgent(agentId: string, locale?: string): Promise<AgentLaunchCatalog> {
+    return this.handles.operations.call("installAgent", { agentId, locale }, this.scope) as Promise<AgentLaunchCatalog>;
   }
   resolveLaunch(input: ResolveAgentLaunchInput): Promise<AgentLaunchResolution> {
     return this.handles.catalog.call("resolveLaunch", input, this.scope) as Promise<AgentLaunchResolution>;

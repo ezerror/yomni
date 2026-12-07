@@ -25,7 +25,7 @@ import { isDeepStrictEqual } from "node:util";
 import { prepareRemoteCli } from "./transport/remote-cli";
 import { currentCliProcessScope } from "./transport/process-scope";
 import { CliMaintenance } from "./cli-maintenance";
-import { AgentInstallation } from "./agent-installation";
+import { AgentInstallation, type AgentInstallPhase } from "./agent-installation";
 import { resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
 import { CodexRpc } from "./adapters/codex-rpc";
 import type { CodexSandboxSetup } from "./adapters/codex-sandbox-setup";
@@ -90,8 +90,13 @@ export class ConnectionService {
   findAgentExecutable(command: string): string | undefined {
     return findCli("", command, this.discoveryEnv).executable;
   }
-  installAgent(id: string, executable: string, signal: AbortSignal) {
-    return this.installer.install(id, executable, this.discoveryEnv, signal);
+  installAgent(
+    id: string,
+    executable: string,
+    signal: AbortSignal,
+    report: (phase: AgentInstallPhase) => void,
+  ) {
+    return this.installer.install(id, executable, this.discoveryEnv, signal, report);
   }
   resolveAgentExecutable(executable: string) {
     const launch = resolveLaunch(executable, this.discoveryEnv);

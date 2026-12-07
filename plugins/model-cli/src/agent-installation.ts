@@ -12,9 +12,9 @@ const packages = new Map<string, { name: string; major?: number }>([
   ["pi", { name: "@earendil-works/pi-coding-agent", major: 1 }],
 ]);
 
-export class AgentInstallation {
-  private readonly pending = new Map<string, Promise<void>>();
+export type AgentInstallPhase = "installing" | "verifying";
 
+export class AgentInstallation {
   constructor(private readonly root: string) {}
 
   supports(id: string) {
@@ -39,38 +39,47 @@ export class AgentInstallation {
     return { ...env, [pathKey]: [env[pathKey], ...directories].filter(Boolean).join(delimiter) };
   }
 
-  install(id: string, executable: string, env: NodeJS.ProcessEnv, signal: AbortSignal) {
-    const installed = this.pending.get(id);
-    if (installed) return installed;
+  async install(
+    id: string,
+    executable: string,
+    env: NodeJS.ProcessEnv,
+    signal: AbortSignal,
+    report: (phase: AgentInstallPhase) => void,
+  ) {
     const entry = packages.get(id);
     if (!entry) throw new Error("This agent does not support automatic installation");
-    const task = (async () => {
-      const installer = await npmInstaller(env);
-      if (!installer) throw new Error("Node.js with npm is required to install this agent");
-      const directory = this.directory(id);
-      await mkdir(directory, { recursive: true });
-      // The desktop's npm run dev disables its own lifecycle scripts. The selected
-      // CLI package may need its install hook to prepare its platform binary.
-      const options = [
-        "--global", "--prefix", directory, "--registry", npmRegistry,
-        "--ignore-scripts=false", "--no-audit", "--no-fund",
-      ];
-      const specifier = entry.major ? `${entry.name}@${entry.major}` : entry.name;
-      const result = await runCli(installer, [
-        "install", ...options, specifier,
-      ], env, 180_000, signal);
-      if (result.code !== 0) throw new Error("The CLI installer failed");
-      const check = () => withCliVersion(findCli(id, join(this.bin(id), executable), env), env);
-      if (!(await check()).version) {
-        // npm can consider an earlier partial installation up to date on retry.
-        const rebuild = await runCli(installer, ["rebuild", ...options, entry.name], env, 30_000, signal);
-        if (rebuild.code !== 0 || !(await check()).version)
-          throw new Error("The installed CLI could not be started");
-      }
+    signal.throwIfAborted();
+    report("installing");
+    const installer = await npmInstaller(env);
+    if (!installer) throw new Error("Node.js with npm is required to install this agent");
+    const directory = this.directory(id);
+    await mkdir(directory, { recursive: true });
+    // The desktop's npm run dev disables its own lifecycle scripts. The selected
+    // CLI package may need its install hook to prepare its platform binary.
+    const options = [
+      "--global", "--prefix", directory, "--registry", npmRegistry,
+      "--ignore-scripts=false", "--no-audit", "--no-fund",
+    ];
+    const specifier = entry.major ? `${entry.name}@${entry.major}` : entry.name;
+    const result = await runCli(installer, [
+      "install", ...options, specifier,
+    ], env, 180_000, signal);
+    if (result.code !== 0) throw new Error("The CLI installer failed");
+    const check = () => {
       signal.throwIfAborted();
-      await writeFile(join(directory, ".ready"), "");
-    })().finally(() => this.pending.delete(id));
-    this.pending.set(id, task);
-    return task;
+      report("verifying");
+      return withCliVersion(findCli(id, join(this.bin(id), executable), env), env);
+    };
+    let installed = await check();
+    if (!installed.version) {
+      // npm can consider an earlier partial installation up to date on retry.
+      report("installing");
+      const rebuild = await runCli(installer, ["rebuild", ...options, entry.name], env, 30_000, signal);
+      if (rebuild.code === 0) installed = await check();
+      if (!installed.version) throw new Error("The installed CLI could not be started");
+    }
+    signal.throwIfAborted();
+    await writeFile(join(directory, ".ready"), "");
+    return installed.version;
   }
 }

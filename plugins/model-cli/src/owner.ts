@@ -41,6 +41,7 @@ import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-binding
 import type { ResourceProcessEntry } from "@yomni/contracts/resource-usage";
 import {
   CliAgentLaunchService,
+  installAgentInput,
   launchCatalogInput,
   managedTerminalLaunchInput,
   resolveAgentLaunchInput,
@@ -63,6 +64,7 @@ interface Operation {
 export class ModelCliOwner {
   private readonly active = new Map<string, Set<AbortController>>();
   private readonly calls = new Set<CliProcessScope>();
+  private readonly installations = new Map<string, Promise<void>>();
   private readonly resourceRuns = new Map<CliProcessScope, ResourceProcessEntry>();
   private readonly logins = new Map<string, CliProcessScope>();
   private readonly operation = new AsyncLocalStorage<Operation>();
@@ -543,6 +545,56 @@ export class ModelCliOwner {
       input.connectionId,
     );
   }
+  private async installAgent(raw: unknown, context: ServiceCallContext) {
+    const { agentId, locale } = installAgentInput.parse(raw);
+    await this.refreshDiscovery();
+    const agent = (await this.launcher.catalog()).agents.find((item) => item.id === agentId);
+    context.signal.throwIfAborted();
+    this.requireProcess(context);
+    if (!agent?.enabled || (!agent.installed && !agent.canInstall))
+      throw new Error("This agent does not support automatic installation");
+
+    let installation = this.installations.get(agentId);
+    if (!installation && !agent.installed) {
+      if (!this.host.tasks) throw new Error("Background tasks are unavailable");
+      const zh = locale?.toLowerCase().startsWith("zh");
+      const name = agent.name.replace(/\s+CLI$/i, "");
+      const task = this.host.tasks.start({
+        title: zh ? `安装 ${name}` : `Install ${name}`,
+        scope: "plugin",
+        ...(context.callerAuthority ? { signal: context.callerAuthority.signal } : {}),
+        run: async ({ signal, update }) => {
+          const processes = new CliProcessScope(signal);
+          this.calls.add(processes);
+          try {
+            const version = await processes.run(() => this.connections.installAgent(
+              agentId, agent.defaultExecutable, signal, (phase) => update({
+                completed: 0,
+                message: phase === "verifying"
+                  ? (zh ? "正在验证 CLI" : "Verifying the CLI")
+                  : (zh ? "正在下载和安装" : "Downloading and installing"),
+              }),
+            ));
+            await this.refreshDiscovery();
+            this.notifyDiscoveryChanged();
+            return { name, version };
+          } finally {
+            try {
+              await processes.close();
+            } finally {
+              this.calls.delete(processes);
+            }
+          }
+        },
+      });
+      installation = task.result().then(() => undefined)
+        .finally(() => this.installations.delete(agentId));
+      this.installations.set(agentId, installation);
+    }
+    await installation;
+    return this.launcher.catalog();
+  }
+
   mutate(
     method: string,
     raw: unknown,
@@ -550,6 +602,7 @@ export class ModelCliOwner {
   ): Promise<unknown> {
     if (["login", "inspect", "logout", "redeemResetCredit", "upgrade", "installAgent"].includes(method))
       this.requireProcess(context);
+    if (method === "installAgent") return this.installAgent(raw, context);
     if (method === "login")
       return this.beginLogin(
         identifier.parse((raw as { id: string }).id),
@@ -565,19 +618,6 @@ export class ModelCliOwner {
         this.connections.upgrade(id, expected, this.current().context.signal), id);
     }
     return this.invoke(context, async () => {
-      if (method === "installAgent") {
-        const { agentId } = resolveAgentLaunchInput.parse(raw);
-        await this.refreshDiscovery();
-        const agent = (await this.launcher.catalog()).agents.find((item) => item.id === agentId);
-        if (!agent?.enabled || (!agent.installed && !agent.canInstall))
-          throw new Error("This agent does not support automatic installation");
-        if (!agent.installed) {
-          await this.connections.installAgent(agentId, agent.defaultExecutable, this.current().context.signal);
-          await this.refreshDiscovery();
-          this.notifyDiscoveryChanged();
-        }
-        return this.launcher.catalog();
-      }
       if (method === "saveLaunchPreferences") {
         const catalog = await this.launcher.save(raw);
         this.notifyDiscoveryChanged();

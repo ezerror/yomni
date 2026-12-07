@@ -18,7 +18,7 @@ export function AgentInstallView({
   onTerminal(agentId: string): void;
   onSettings(): void;
 }) {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
   const { connections } = useApplicationServices();
   const [agent, setAgent] = useState(initial);
   const [installing, setInstalling] = useState(false);
@@ -41,7 +41,7 @@ export function AgentInstallView({
     setInstalling(true);
     setFailed(false);
     try {
-      const { agents } = await connections.installAgent(agent.id);
+      const { agents } = await connections.installAgent(agent.id, i18n.resolvedLanguage ?? i18n.language);
       const entry = agents.find(({ id }) => id === agent.id);
       if (!mounted.current) return;
       if (!entry?.installed) throw new Error("Installation is unavailable");
@@ -49,8 +49,10 @@ export function AgentInstallView({
       const selection = tabChatOptions(entry, tabLaunchRuntimes(profiles), preferredModel).initialModel;
       if (selection && entry.surface === "chat") onChat(selection);
       else if (terminalAvailable && entry.terminalReady && entry.surface === "terminal") onTerminal(entry.id);
-    } catch {
-      if (mounted.current) setFailed(true);
+    } catch (error) {
+      if (mounted.current) {
+        setFailed(!(error instanceof Error && "code" in error && error.code === "TASK_CANCELLED"));
+      }
     } finally {
       if (mounted.current) setInstalling(false);
     }

@@ -60,6 +60,9 @@ const args = z
 export const launchCatalogInput = z
   .object({ refresh: z.boolean().optional() })
   .strict();
+export const installAgentInput = z
+  .object({ agentId, locale: z.string().max(35).optional() })
+  .strict();
 export const resolveAgentLaunchInput = z
   .object({
     agentId,

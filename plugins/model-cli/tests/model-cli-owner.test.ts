@@ -46,6 +46,8 @@ import type {
   StartRunInput,
 } from "@yomni/contracts";
 import { activate } from "../src/index";
+import { AgentInstallation } from "../src/agent-installation";
+import { ConnectionService } from "../src/connection-service";
 import pkg from "../package.json";
 import manifest from "../yomni-manifest.json";
 
@@ -451,6 +453,48 @@ async function drain(stream: AsyncIterable<unknown>) {
   return events;
 }
 describe("native CLI owner", () => {
+  it("publishes a cancellable install task that survives its requesting view", async () => {
+    const findExecutable = ConnectionService.prototype.findAgentExecutable;
+    const discovery = vi.spyOn(ConnectionService.prototype, "findAgentExecutable")
+      .mockImplementation(function (this: ConnectionService, command) {
+        return command === "pi" ? undefined : findExecutable.call(this, command);
+      });
+    let taskSignal: AbortSignal | undefined;
+    const install = vi.spyOn(AgentInstallation.prototype, "install")
+      .mockImplementation(async (_id, _executable, _env, signal, report) => {
+        taskSignal = signal;
+        report("installing");
+        return new Promise<string>((_resolve, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+      });
+    try {
+      const f = await fixture();
+      const view = new AbortController();
+      const original = f.client.withScope({ signal: view.signal }).installAgent("pi", "zh-CN");
+      const viewResult = original.catch((error) => error);
+      await vi.waitFor(() => expect(f.runtime.tasks.list()).toMatchObject([{
+        title: "安装 Pi",
+        scope: "plugin",
+        binding: {},
+        status: "running",
+        progress: { completed: 0, message: "正在下载和安装" },
+      }]));
+      view.abort();
+      expect(await viewResult).toBeInstanceOf(Error);
+      expect(taskSignal?.aborted).toBe(false);
+
+      const [task] = f.runtime.tasks.list();
+      f.runtime.tasks.cancel(task!.id);
+      await vi.waitFor(() => expect(f.runtime.tasks.list()).toMatchObject([{ status: "cancelled" }]));
+      expect(taskSignal?.aborted).toBe(true);
+      expect(install).toHaveBeenCalledOnce();
+    } finally {
+      install.mockRestore();
+      discovery.mockRestore();
+    }
+  });
+
   it("advertises the Pi engine only while its external executable is available", async () => {
     const f = await fixture();
     const absent = join(f.root, "pi-external.cjs");
