@@ -24,11 +24,16 @@ import {
 } from "./orca-functional-cases.mjs";
 import { runOrcaNodeTests } from "./orca-node-test-results.mjs";
 import { runOrcaVitest } from "./orca-vitest-results.mjs";
+import {
+  readOrcaInventory,
+  runMirroredSuites,
+} from "./orca-mirrored-suites.mjs";
 
 const { positionals, values } = parseArgs({
   options: {
     output: { type: "string" },
     evidence: { type: "string", multiple: true },
+    mirrored: { type: "boolean" },
   },
   allowPositionals: true,
 });
@@ -115,31 +120,68 @@ const vitestSuites = [
   ],
 ];
 
-const evidence = [];
-for (const [owner, cases, file, args] of nodeSuites) {
-  const target = outputFile(owner);
-  await runOrcaNodeTests(
-    cases,
-    new URL(`../../../../${file}`, import.meta.url),
-    args,
-    target,
+const mirroredInventory = await readOrcaInventory(inventory);
+assert.equal(
+  mirroredInventory.summary.source,
+  sourceCommit,
+  "ORCA inventory revision",
+);
+const mirrored = outputFile("mirrored-suites");
+const jobs = [
+  {
+    output: mirrored,
+    run: () => runMirroredSuites(mirroredInventory, mirrored),
+  },
+];
+if (!values.mirrored) {
+  jobs.push(
+    ...nodeSuites.map(([owner, cases, file, args]) => {
+      const output = outputFile(owner);
+      return {
+        output,
+        run: () =>
+          runOrcaNodeTests(
+            cases,
+            new URL(`../../../../${file}`, import.meta.url),
+            args,
+            output,
+          ),
+      };
+    }),
   );
-  evidence.push(target);
+  jobs.push(
+    ...vitestSuites.map(([pluginName, cases, files, config]) => {
+      const output = outputFile(pluginName);
+      const names = [...cases.values()]
+        .flat()
+        .map(({ testName }) => testName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      return {
+        output,
+        run: () =>
+          runOrcaVitest({
+            pluginName,
+            cases,
+            files,
+            config,
+            output,
+            pattern: `(?:${names.join("|")})$`,
+          }),
+      };
+    }),
+  );
 }
-for (const [pluginName, cases, files, config] of vitestSuites) {
-  const target = outputFile(pluginName);
-  const names = [...cases.values()]
-    .flat()
-    .map(({ testName }) => testName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  await runOrcaVitest({
-    pluginName,
-    cases,
-    files,
-    config,
-    output: target,
-    pattern: `(?:${names.join("|")})$`,
-  });
-  evidence.push(target);
+const evidence = [];
+for (let index = 0; index < jobs.length; index += 3) {
+  const group = jobs.slice(index, index + 3);
+  const results = await Promise.allSettled(group.map(({ run }) => run()));
+  for (const [offset, result] of results.entries()) {
+    const { output } = group[offset];
+    if (result.status === "fulfilled") evidence.push(output);
+    else {
+      console.error(`Could not record ${output}`, result.reason);
+      process.exitCode = 1;
+    }
+  }
 }
 const report = join(directory, "functional-report.json");
 execFileSync(

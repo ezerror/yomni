@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
@@ -26,23 +26,30 @@ export async function runOrcaVitest({
     "vitest.mjs",
   );
   await writeFile(evidence, "");
-  const child = spawnSync(
-    process.execPath,
-    [
-      vitest,
-      "run",
-      ...files,
-      ...(config ? ["--config", config] : []),
-      "--testNamePattern",
-      pattern,
-      "--reporter=json",
-      "--outputFile",
-      evidence,
-    ],
-    { cwd: plugin, stdio: "inherit" },
-  );
-  if (child.error) throw child.error;
-  assert.equal(child.signal, null, "Vitest was interrupted");
+  const args = [
+    vitest,
+    "run",
+    ...files,
+    ...(config ? ["--config", config] : []),
+    "--testNamePattern",
+    pattern,
+    "--reporter=json",
+    "--outputFile",
+    evidence,
+  ];
+  const exitCode = await new Promise((resolveExit, reject) => {
+    const child = spawn(process.execPath, args, {
+      cwd: plugin,
+      windowsHide: true,
+      stdio: "inherit",
+    });
+    child.once("error", reject);
+    child.once("close", (code, signal) =>
+      signal
+        ? reject(new Error(`Vitest terminated with ${signal}`))
+        : resolveExit(code),
+    );
+  });
   const reporter = JSON.parse(await readFile(evidence, "utf8"));
   const executed = reporter.testResults.flatMap(({ name, assertionResults }) =>
     assertionResults.map((result) => ({ file: resolve(name), ...result })),
@@ -81,7 +88,7 @@ export async function runOrcaVitest({
     outputPath,
     JSON.stringify({ source: sourceCommit, results }, null, 2) + "\n",
   );
-  if (child.status || results.some(({ status }) => status === "failed"))
+  if (exitCode || results.some(({ status }) => status === "failed"))
     process.exitCode = 1;
   return results;
 }

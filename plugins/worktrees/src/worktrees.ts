@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, realpath, readdir, lstat } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
+import { basename, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { simpleGit } from "simple-git";
 import lockfile from "proper-lockfile";
@@ -9,6 +9,7 @@ import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { checkedWorktreeRoot, WorktreeRootUnavailable } from "./project-worktree-root";
 import type { WorktreeProgress } from "../shared/worktree-progress";
 import { matchesProgressInstance, registerProgressInstance } from "./progress-instance";
+import { gitPathLine, resolveGitMetadataPath, resolveWorktreeHostPath, sameWorktreePath } from "./git-paths";
 
 export type Mode = "full" | "deferred" | "sparse";
 export interface CreateInput { name: string; ref: string; branch?: string; mode: Mode; directories?: string[]; workers?: number }
@@ -28,14 +29,14 @@ interface Registry {
 }
 export class WorktreeError extends Error {}
 const keyOf = (text: string) => createHash("sha256").update(process.platform === "win32" ? text.toLowerCase() : text).digest("hex").slice(0, 24);
-const same = (a: string, b: string) => keyOf(resolve(a)) === keyOf(resolve(b));
+const same = sameWorktreePath;
 // Git refs can contain Unicode spaces, including at either end.
 const trimRefInput = (text: string) => text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
 export function parseWorktrees(text: string): WorktreeEntry[] {
   return text.split("\0\0").filter(Boolean).map(record => {
     const entry: WorktreeEntry = { path: "", head: "", detached: false, locked: false, prunable: false };
     for (const field of record.split("\0")) {
-      if (field.startsWith("worktree ")) entry.path = field.slice(9);
+      if (field.startsWith("worktree ")) entry.path = resolveWorktreeHostPath(field.slice(9));
       else if (field.startsWith("HEAD ")) entry.head = field.slice(5);
       else if (field.startsWith("branch ")) entry.branch = field.slice(7).replace(/^refs\/heads\//, "");
       else if (field === "detached") entry.detached = true;
@@ -47,7 +48,9 @@ export function parseWorktrees(text: string): WorktreeEntry[] {
 }
 export function checkedInput(raw: unknown): CreateInput {
   const input = raw as CreateInput;
-  if (!input || typeof input.name !== "string" || !input.name.trim() || input.name.length > 80) throw new WorktreeError("请输入工作树名称，最多 80 字。");
+  if (!input || typeof input.name !== "string" || input.name.length > 80) throw new WorktreeError("请输入工作树名称，最多 80 字。");
+  const name = worktreeDisplayName(input.name);
+  if (!name) throw new WorktreeError("请输入工作树名称，最多 80 字。");
   const ref = typeof input.ref === "string" ? trimRefInput(input.ref) : "";
   if (!ref || input.ref.length > 250 || /[\x00-\x1f]/.test(input.ref)) throw new WorktreeError("请输入有效的起点分支、标签或提交。");
   if (!["full", "deferred", "sparse"].includes(input.mode)) throw new WorktreeError("请选择完整、延迟或稀疏检出。");
@@ -56,9 +59,16 @@ export function checkedInput(raw: unknown): CreateInput {
   const workers = input.workers ?? 1;
   if (![0, 1, 2, 4, 8].includes(workers)) throw new WorktreeError("检出进程数应为自动、1、2、4 或 8。");
   const directories = input.directories ?? [];
-  if (!Array.isArray(directories) || directories.length > 50 || directories.some(value => typeof value !== "string" || !value || value.length > 250 || /[\x00-\x1f\\:*?"<>|]/.test(value) || value.startsWith("/") || value.startsWith("-") || value.split("/").some(part => part === ".." || part === "." || part === ".git" || !part))) throw new WorktreeError("稀疏目录请使用仓库内相对目录，每行一个，如 packages/core。");
+  if (!Array.isArray(directories) || directories.length > 50 || directories.some(value => typeof value !== "string" || !value.trim() || value.length > 250 || /[\x00-\x1f\\:*?"<>|]/.test(value) || value.startsWith("/") || value.startsWith("-") || value.split("/").some(part => part === ".." || part === "." || part === ".git" || !part))) throw new WorktreeError("稀疏目录请使用仓库内相对目录，每行一个，如 packages/core。");
   if (input.mode === "sparse" && !directories.length) throw new WorktreeError("请至少填写一个需要检出的目录。");
-  return { name: input.name.trim(), ref, mode: input.mode, directories, workers, ...(branch ? { branch } : {}) };
+  return { name, ref, mode: input.mode, directories, workers, ...(branch ? { branch } : {}) };
+}
+function worktreeDisplayName(name: string) {
+  return name
+    .replace(/[\x00-\x1f\x7f-\x9f]/g, " ")
+    .replace(/[\u202a-\u202e\u2066-\u2069]/g, "")
+    .normalize("NFC")
+    .trim();
 }
 export function friendlyError(error: unknown): string {
   if (error instanceof WorktreeError || error instanceof WorktreeRootUnavailable) return error.message;
@@ -88,8 +98,8 @@ export class WorktreeManager {
   }
   private async repository(workspace: string, signal?: AbortSignal): Promise<Repository> {
     if (!workspace) throw new WorktreeError("请先打开本地 Git 项目。");
-    const root = await realpath((await this.git(workspace, ["rev-parse", "--show-toplevel"], signal)).trim());
-    const common = await realpath(resolve(root, (await this.git(root, ["rev-parse", "--git-common-dir"], signal)).trim()));
+    const root = await realpath(resolveGitMetadataPath(workspace, gitPathLine(await this.git(workspace, ["rev-parse", "--show-toplevel"], signal))));
+    const common = await realpath(resolveGitMetadataPath(root, gitPathLine(await this.git(root, ["rev-parse", "--git-common-dir"], signal))));
     const key = keyOf(common);
     const directory = join(this.storagePath, key);
     return { root, common, key, directory, registry: join(directory, "worktrees.json") };
@@ -159,7 +169,7 @@ export class WorktreeManager {
       return {
         ...entry,
         id: saved?.id ?? keyOf(entry.path),
-        name: saved?.name ?? basename(entry.path),
+        name: worktreeDisplayName(saved?.name ?? basename(entry.path)),
         managed: Boolean(saved),
         primary: index === 0,
         state: saved?.state ?? "external",
@@ -309,8 +319,8 @@ export class WorktreeManager {
       let emptyUninitialized = false;
       if (item.state === "pending" || item.state === "error") {
         if ((await readdir(item.path)).some(name => name !== ".git")) throw new WorktreeError("未完成的工作树中已有文件，请先备份并手动整理后重试。");
-        const indexPath = (await this.git(item.path, ["rev-parse", "--git-path", "index"], signal)).trim();
-        try { await lstat(resolve(item.path, indexPath)); }
+        const indexPath = gitPathLine(await this.git(item.path, ["rev-parse", "--git-path", "index"], signal));
+        try { await lstat(resolveGitMetadataPath(item.path, indexPath)); }
         catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; emptyUninitialized = true; }
       } else if ((await this.git(item.path, ["status", "--porcelain", "-z", "--untracked-files=normal", "--ignored=matching"], signal)).length) {
         throw new WorktreeError("工作树中有改动、未跟踪或忽略文件，请先备份或整理，再移除。");

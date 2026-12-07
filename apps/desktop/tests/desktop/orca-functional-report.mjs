@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { firstBatch } from "./orca-batch-cases.mjs";
 import {
+  mirroredCasesBySource,
+  readOrcaInventory,
+} from "./orca-mirrored-suites.mjs";
+import {
   backendCasesBySource,
   desktopCasesBySource,
   sourceCommit,
@@ -14,12 +18,13 @@ if (!inventoryPath || !reportPath)
   );
 
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
-const inventory = inventoryPath.endsWith(".jsonl")
-  ? await readInventoryLines(inventoryPath)
-  : await readJson(inventoryPath);
+const inventory = await readOrcaInventory(inventoryPath);
 assert.equal(inventory.summary.source, sourceCommit, "ORCA inventory revision");
 const casesBySource = new Map(backendCasesBySource);
-for (const [source, variants] of desktopCasesBySource) {
+for (const [source, variants] of [
+  ...desktopCasesBySource,
+  ...mirroredCasesBySource(inventory),
+]) {
   casesBySource.set(source, [
     ...(casesBySource.get(source) ?? []),
     ...variants,
@@ -146,12 +151,3 @@ await writeFile(
 console.log(
   JSON.stringify({ sourceDefinitions: rows.length, functional, totals, batch }),
 );
-
-async function readInventoryLines(path) {
-  const content = await readFile(path, "utf8");
-  const [summary, ...index] = content
-    .trimEnd()
-    .split("\n")
-    .map((line) => JSON.parse(line));
-  return { summary, index };
-}

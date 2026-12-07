@@ -140,6 +140,61 @@ export const desktopCasesBySource = new Map(desktopCases);
 export const worktreeCasesBySource = new Map([
   ...orphanRemovalCases,
   ...worktreeRemovalBatch,
+  ...[
+    [
+      7,
+      "ORCA worktree title accepts non-ASCII titles",
+      "Yomni preserves spaces in titles. ORCA replaces them with hyphens in the directory name.",
+    ],
+    [
+      14,
+      "ORCA worktree title keeps vowel signs and viramas",
+      "Yomni preserves spaces in titles. ORCA replaces them with hyphens in the directory name.",
+    ],
+    [
+      19,
+      "ORCA worktree title composes decomposed titles",
+      "Yomni normalizes titles and preserves word boundaries. ORCA uses a hyphenated directory name.",
+    ],
+    [
+      25,
+      "ORCA worktree title rejects an overlong run of combining marks",
+      "Yomni enforces its title length limit. ORCA shortens the long mark run in the directory name.",
+    ],
+    [
+      29,
+      "ORCA worktree title preserves variation selectors and combining marks",
+      "Yomni preserves visible character sequences in titles. ORCA substitutes hyphens when deriving its directory name.",
+    ],
+    [
+      36,
+      "preserves repository paths with trailing Unicode whitespace and stores visible worktree titles",
+    ],
+  ].map(([line, testName, missing]) => [
+    `src/main/ipc/worktrees/paths/worktree-logic.test.ts:${line}`,
+    [
+      {
+        id: `worktree-title-${line}`,
+        testName,
+        migrated: true,
+        ...(missing ? { missing } : {}),
+      },
+    ],
+  ]),
+  ...[
+    [8, "rejects drive-qualified entries"],
+    [17, "rejects empty and parent entries"],
+    [28, "rejects a drive designator after a dot segment"],
+  ].map(([line, title]) => [
+    `src/main/git/worktrees/content-paths/worktree-symlink-detection.test.ts:${line}`,
+    [
+      {
+        id: `worktree-sparse-path-${line}`,
+        testName: `ORCA sparse worktree ${title}`,
+        migrated: true,
+      },
+    ],
+  ]),
   [
     "src/main/git/worktrees/creation/git-dir-branch-state.test.ts:54",
     [

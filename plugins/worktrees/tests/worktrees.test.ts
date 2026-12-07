@@ -29,6 +29,51 @@ async function registryPath(root: string) {
   return join(state, directories[0]!, "worktrees.json");
 }
 
+test("preserves repository paths with trailing Unicode whitespace and stores visible worktree titles", async (t) => {
+  const { root, repo, manager } = await fixture(t);
+  const workspace = join(root, "repository\u00a0");
+  await rename(repo, workspace);
+  assert.equal(await manager.repositoryIdentity(workspace, new AbortController().signal), join(workspace, ".git"));
+
+  const created = await manager.create(workspace, {
+    name: "Rene\u0301e / Review \u202eexe.txt",
+    ref: "HEAD",
+    branch: "unicode-title",
+    mode: "full",
+  });
+  assert.equal(created.name, "Renée / Review exe.txt");
+  assert.ok((await manager.list(workspace)).entries.some(({ id, name }) => id === created.id && name === created.name));
+});
+
+for (const [description, examples] of [
+  ["accepts non-ASCII titles", [["中文", "中文"], ["日本語 テスト", "日本語 テスト"], ["café-déjà", "café-déjà"], ["Привет мир", "Привет мир"]]],
+  ["keeps vowel signs and viramas", [["हिन्दी परीक्षण", "हिन्दी परीक्षण"], ["ที่นี่ ทดสอบ", "ที่นี่ ทดสอบ"]]],
+  ["composes decomposed titles", [["Rene\u0301e", "Renée"], ["Tie\u0302\u0301ng Vie\u0323\u0302t", "Tiếng Việt"], ["\u0995\u09c7\u09be\u09a8", "\u0995\u09cb\u09a8"]]],
+  ["preserves variation selectors and combining marks", [["Fix\ufe0f login", "Fix\ufe0f login"], ["a\u034fb", "a\u034fb"]]],
+] as const) {
+  test(`ORCA worktree title ${description}`, () => {
+    for (const [name, expected] of examples) {
+      assert.equal(checkedInput({ name, ref: "HEAD", mode: "full" }).name, expected);
+    }
+  });
+}
+
+test("ORCA worktree title rejects an overlong run of combining marks", () => {
+  assert.throws(() => checkedInput({ name: `a${"\u0301".repeat(100)}b`, ref: "HEAD", mode: "full" }), WorktreeError);
+});
+
+for (const [description, examples] of [
+  ["rejects drive-qualified entries", ["C:\\Windows\\Temp", "C:/Windows/Temp", "  d:\\payload  ", "C:payload", "c:"]],
+  ["rejects empty and parent entries", ["", "   ", "../secrets", "safe/../../escape", "..\\escape", "foo\\..\\..\\escape", ".", "./"]],
+  ["rejects a drive designator after a dot segment", ["./C:payload", ".\\C:payload"]],
+] as const) {
+  test(`ORCA sparse worktree ${description}`, () => {
+    for (const directory of examples) {
+      assert.throws(() => checkedInput({ name: "Worktree", ref: "HEAD", mode: "sparse", directories: [directory] }), WorktreeError);
+    }
+  });
+}
+
 test("ORCA worktree refs preserve a trailing no-break space", async (t) => {
   const { repo, git, manager } = await fixture(t);
   const source = "topic\u00a0";

@@ -31,6 +31,7 @@ import {
   checkedWorktreeRoot,
   WorktreeRootUnavailable,
 } from "./project-worktree-root";
+import { gitPathLine, resolveGitMetadataPath, sameWorktreePath } from "./git-paths";
 
 const exec = promisify(execFile);
 const operationSignal = new AsyncLocalStorage<AbortSignal>();
@@ -169,7 +170,7 @@ async function capture(source: string, allocationPath: string) {
 const samePath = (left: string, right: string) =>
   isRemotePath(left) || isRemotePath(right)
     ? resolve(left) === resolve(right)
-    : resolve(left).toLowerCase() === resolve(right).toLowerCase();
+    : sameWorktreePath(left, right);
 const taskId = (
   source: string,
   request: { repositoryResource: string; owner: string; key: string },
@@ -198,7 +199,7 @@ export function gitWorktreeBackend(
       ? join(
           resolve(
             source,
-            (await git(source, "rev-parse", "--git-common-dir")).trim(),
+            gitPathLine(await git(source, "rev-parse", "--git-common-dir")),
           ),
           "yomni-worktrees",
         )
@@ -226,7 +227,10 @@ export function gitWorktreeBackend(
         ["-C", path, "rev-parse", "--show-toplevel"],
         { timeout: 10_000, windowsHide: true, signal },
       );
-      const top = resolve(path, stdout.trim());
+      const reported = gitPathLine(stdout);
+      const top = isRemotePath(path)
+        ? resolve(path, reported)
+        : resolveGitMetadataPath(path, reported);
       await exec("git", ["-C", top, "rev-parse", "--verify", "HEAD"], {
         timeout: 10_000,
         windowsHide: true,

@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { lstat, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join } from "node:path";
+import { gitPathLine, resolveGitMetadataPath, sameWorktreePath } from "./git-paths";
 
 async function readRegistrationFile(path: string) {
   const info = await lstat(path);
   if (!info.isFile() || info.size > 16_384) return undefined;
-  const value = (await readFile(path, "utf8")).replace(/\r?\n$/, "");
+  const value = gitPathLine(await readFile(path, "utf8"));
   return value && !value.includes("\0") ? value : undefined;
 }
 
@@ -15,9 +16,9 @@ async function markerPath(common: string, worktree: string) {
   const pointer = await readRegistrationFile(gitFile);
   const prefix = "gitdir: ";
   if (!pointer?.startsWith(prefix)) return undefined;
-  const directory = resolve(worktree, pointer.slice(prefix.length));
+  const directory = resolveGitMetadataPath(worktree, pointer.slice(prefix.length));
   const worktrees = join(common, "worktrees");
-  if (relative(worktrees, dirname(directory)) !== "") return undefined;
+  if (!sameWorktreePath(worktrees, dirname(directory))) return undefined;
   if (
     !(await lstat(worktrees)).isDirectory() ||
     !(await lstat(directory)).isDirectory()
@@ -31,8 +32,8 @@ async function markerPath(common: string, worktree: string) {
   if (
     !back ||
     !shared ||
-    relative(gitFile, resolve(directory, back)) !== "" ||
-    relative(common, resolve(directory, shared)) !== ""
+    !sameWorktreePath(gitFile, resolveGitMetadataPath(directory, back)) ||
+    !sameWorktreePath(common, resolveGitMetadataPath(directory, shared))
   )
     return undefined;
   return join(directory, "yomni-progress-instance");
