@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import lockfile from "proper-lockfile";
 import { simpleGit } from "simple-git";
 import { WorktreeManager, checkedInput, parseWorktrees } from "../src/worktrees";
 
@@ -60,6 +61,104 @@ for (const useRelativePaths of [false, true]) {
     const restarted = new WorktreeManager(join(root, "state"), join(root, "profile", "worktrees"));
     const registered = (await restarted.list(repo)).entries.find(({ id }) => id === created.id);
     assert.equal(registered?.path, reportedPath);
+  });
+}
+
+// ORCA: src/main/git/worktrees/removal/worktree-removal-real-git.test.ts.
+for (const queued of [false, true]) {
+  test(`ORCA removal refuses a replaced checkout (queued=${queued})`, async (t) => {
+    const { root, repo, git, manager } = await fixture(t);
+    const created = await manager.create(repo, {
+      name: "Original worktree", ref: "HEAD", branch: "feature", mode: "full",
+    });
+    const before = await simpleGit(created.path).revparse(["HEAD"]);
+    const replace = async () => {
+      await git.raw(["worktree", "remove", "--", created.path]);
+      await git.raw(["worktree", "add", "--", created.path, "feature"]);
+    };
+
+    if (queued) {
+      const acquire = lockfile.lock.bind(lockfile);
+      const release = await acquire(dirname(await registryPath(root)));
+      let attempted!: () => void;
+      const entered = new Promise<void>((resolve) => {
+        attempted = resolve;
+      });
+      t.mock.method(lockfile, "lock", (...args: Parameters<typeof acquire>) => {
+        const waiting = acquire(...args);
+        attempted();
+        return waiting;
+      });
+      const removal = assert.rejects(manager.remove(repo, created.id), /已被替换/);
+      try {
+        await Promise.race([
+          entered,
+          removal.then(() => assert.fail("Removal settled before attempting the repository lock")),
+        ]);
+        await replace();
+      } finally {
+        await release();
+        await removal;
+      }
+    } else {
+      await replace();
+      await assert.rejects(manager.remove(repo, created.id), /已被替换/);
+    }
+
+    assert.equal(await readFile(join(created.path, "app", "main.txt"), "utf8"), "base\n");
+    assert.equal(await simpleGit(created.path).revparse(["HEAD"]), before);
+    const { entries } = await manager.list(repo);
+    assert.ok(entries.some((entry) => resolve(entry.path) === resolve(created.path)));
+  });
+}
+
+for (const reverted of [false, true]) {
+  test(`ORCA removal preserves unique commits with no net file changes (reverted=${reverted})`, async (t) => {
+    const { repo, git, manager } = await fixture(t);
+    const created = await manager.create(repo, {
+      name: "Feature", ref: "HEAD", branch: "feature", mode: "full",
+    });
+    const checkout = simpleGit(created.path);
+    if (reverted) {
+      await writeFile(join(created.path, "app", "main.txt"), "temporary change\n");
+      await checkout.raw(["commit", "-qam", "Change the file"]);
+      await checkout.raw(["revert", "--no-edit", "HEAD"]);
+    } else {
+      await checkout.raw(["commit", "--allow-empty", "-qm", "Empty commit"]);
+    }
+    const head = await checkout.revparse(["HEAD"]);
+    assert.notEqual(head, await git.revparse(["HEAD"]));
+    assert.equal(await git.raw(["diff", "HEAD", head, "--"]), "");
+
+    await manager.remove(repo, created.id);
+
+    await assert.rejects(readdir(created.path), { code: "ENOENT" });
+    const { entries } = await manager.list(repo);
+    assert.ok(entries.every((entry) => resolve(entry.path) !== resolve(created.path)));
+    assert.equal(await git.revparse(["refs/heads/feature"]), head);
+  });
+}
+
+// ORCA: src/main/workspaces/removal/worktree-removal-safety.test.ts.
+for (const nested of [false, true]) {
+  test(`ORCA removal distinguishes nested worktrees from sibling paths (nested=${nested})`, async (t) => {
+    const { repo, git, manager } = await fixture(t);
+    const created = await manager.create(repo, {
+      name: "Parent", ref: "HEAD", branch: "parent", mode: "full",
+    });
+    const other = nested ? join(created.path, "..child") : `${created.path}-copy`;
+    await git.raw(["worktree", "add", "-b", "child", "--", other]);
+
+    if (nested) {
+      await assert.rejects(manager.remove(repo, created.id), /改动|工作树/);
+      assert.equal(await readFile(join(created.path, "app", "main.txt"), "utf8"), "base\n");
+    } else {
+      await manager.remove(repo, created.id);
+      await assert.rejects(readdir(created.path), { code: "ENOENT" });
+    }
+    const { entries } = await manager.list(repo);
+    assert.ok(entries.some((entry) => resolve(entry.path) === resolve(other)));
+    assert.equal(await readFile(join(other, "app", "main.txt"), "utf8"), "base\n");
   });
 }
 

@@ -112,4 +112,42 @@ export const backendCasesBySource = new Map([
       migrated: true,
     })),
   ],
+  ...[
+    [
+      79,
+      "worktree-removal-checkout-replaced",
+      "refuses a replaced checkout (queued=false)",
+    ],
+    [
+      92,
+      "worktree-removal-queued-replacement",
+      "refuses a replaced checkout (queued=true)",
+    ],
+    [
+      121,
+      "worktree-removal-empty-commit",
+      "preserves unique commits with no net file changes (reverted=false)",
+    ],
+    [
+      133,
+      "worktree-removal-reverted-commit",
+      "preserves unique commits with no net file changes (reverted=true)",
+    ],
+  ].map(([line, id, name]) => [
+    `src/main/git/worktrees/removal/worktree-removal-real-git.test.ts:${line}`,
+    [{ id, testName: `ORCA removal ${name}`, migrated: true }],
+  ]),
+  ...[
+    [92, "worktree-removal-sibling-path", false],
+    [107, "worktree-removal-nested-path", true],
+  ].map(([line, id, nested]) => [
+    `src/main/workspaces/removal/worktree-removal-safety.test.ts:${line}`,
+    [
+      {
+        id,
+        testName: `ORCA removal distinguishes nested worktrees from sibling paths (nested=${nested})`,
+        migrated: true,
+      },
+    ],
+  ]),
 ]);

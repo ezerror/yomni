@@ -311,6 +311,10 @@ export class WorktreeManager {
       } else if ((await this.git(item.path, ["status", "--porcelain", "-z", "--untracked-files=normal", "--ignored=matching"], signal)).length) {
         throw new WorktreeError("工作树中有改动、未跟踪或忽略文件，请先备份或整理，再移除。");
       }
+      const instance = registry.progressInstances?.[id];
+      if (instance && !(await matchesProgressInstance(repo.common, item.path, instance))) {
+        throw new WorktreeError("工作树已被替换，请在 Git 中检查并管理当前检出。");
+      }
       // Git treats --no-checkout trees as dirty. Force is limited to an empty, index-less tree.
       await this.git(repo.root, ["worktree", "remove", ...(emptyUninitialized ? ["--force"] : []), "--", item.path], signal);
       registry.items = registry.items.filter(saved => saved.id !== id);

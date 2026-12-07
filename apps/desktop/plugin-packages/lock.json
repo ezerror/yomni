@@ -1226,21 +1226,21 @@
       }
     },
     {
+      "sha256": "452801f5867207a2ce000360c7c9b611ed9b4fad9e44d20c1b7b677af6bba6ce",
+      "generation": "7f84981610b4d3d74462e61f0334a41212991ece9564c668cb518a0820b3c344",
       "id": "yomni.worktrees",
       "version": "0.1.6",
-      "directory": "worktrees",
-      "package": "yomni.worktrees-0.1.6-win32-x64-149-35f557153e8a.yomni.tgz",
+      "package": "yomni.worktrees-0.1.6-win32-x64-149-7f84981610b4.yomni.tgz",
       "packageName": "@yomni/plugin-worktrees",
-      "sha256": "72d7704efcd28275041bf685576254dfd5f46ec9feb55ffb820b9196ace438f9",
-      "generation": "35f557153e8a3e2ecd8de62f8fb6b3138c5dc2351c24c90062b9b06ea246138b",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "worktrees",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/worktrees",
-        "commit": "154057325ade4a8029e2211f7bdaafabc303eb3b",
-        "dirty": false
+        "commit": "3daf91ff99bfe92cb067c47d66b846f6c1d99b1e",
+        "dirty": true
       }
     }
   ]

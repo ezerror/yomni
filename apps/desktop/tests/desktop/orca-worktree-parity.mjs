@@ -22,8 +22,9 @@ const tests = run({
     ),
   ],
   execArgv: ["--import", "tsx"],
-  testNamePatterns:
-    /^matches the Git registration after using a case-aliased root/,
+  testNamePatterns: [...idsByName.keys()].map(
+    (name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+  ),
 });
 for await (const { type, data } of tests) {
   if (type !== "test:fail" && type !== "test:pass") continue;
