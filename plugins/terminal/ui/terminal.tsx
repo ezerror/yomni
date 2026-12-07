@@ -2,6 +2,10 @@ import { usableTerminalLayout } from "./terminal-layout";
 import { bindTerminalComposition } from "./terminal-composition";
 import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
 import { terminalHttpLinks } from "./terminal-links";
+import {
+  streamDeliveryOf,
+  TerminalStreamPosition,
+} from "./terminal-stream-position";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
@@ -98,6 +102,7 @@ export default function TerminalPanel({
     setError("");
     let id = "";
     let cursor = 0;
+    const outputPosition = new TerminalStreamPosition();
     let stopped = false;
     let exited = false;
     if (shiftEnter) {
@@ -230,8 +235,20 @@ export default function TerminalPanel({
       const skip = Math.max(0, cursor - offset);
       if (skip < event.data.length) {
         const data = event.data.slice(skip);
-        paste.output(data);
-        terminal.write(data);
+        const delivery = streamDeliveryOf(
+          data,
+          {
+            data: event.data,
+            seq: event.offset === undefined ? undefined : offset + event.data.length,
+            midEscape: event.midEscape,
+          },
+          { seqCountsChars: true },
+        );
+        const admitted = outputPosition.admit(id, data, delivery);
+        if (admitted !== null) {
+          paste.output(admitted);
+          terminal.write(admitted);
+        }
       }
       cursor = Math.max(cursor, offset + event.data.length);
     };
@@ -243,6 +260,7 @@ export default function TerminalPanel({
       }
       if (event.id !== id || exited) return;
       exited = true;
+      outputPosition.reset(id);
       terminal.writeln(`\r\n[process exited with code ${event.exitCode}]`);
     };
     const stopOutput = stream.onOutput(apply);
@@ -256,6 +274,7 @@ export default function TerminalPanel({
         id = info.id;
         terminal.write(info.raw);
         cursor = info.nextCursor;
+        outputPosition.anchor(id, cursor);
         for (const event of buffered.splice(0)) apply(event);
         if (pendingExit) exit(pendingExit);
         if (!info.alive) exit({ id, exitCode: info.exitCode ?? -1 });

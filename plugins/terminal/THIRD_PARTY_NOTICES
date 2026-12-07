@@ -1,5 +1,7 @@
 Terminal link matching uses the xterm.js web-links addon's URL pattern and
 draws on ORCA's edge-wrapped HTTP link algorithm and regression cases.
+Terminal replay carries ORCA's partial-escape and stream-position logic and
+regression suites.
 
 Copyright (c) 2017, The xterm.js authors (https://github.com/xtermjs/xterm.js)
 Copyright (c) 2026 Lovecast Inc. (ORCA)

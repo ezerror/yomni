@@ -31,6 +31,80 @@ import { TerminalControl } from "../src/control";
 
 beforeEach(() => spawned.splice(0));
 
+it("replays a clipped terminal escape without counting the prefix twice", async () => {
+  const controller = new AbortController();
+  const pty = new FakePty();
+  const host = {
+    ...processHost(
+      () => controller.signal,
+      () => pty,
+    ),
+    pluginId: "yomni.terminal",
+    storagePath: "",
+    grantedPermissions: new Set(["yomni.process.spawn"]),
+    signal: controller.signal,
+    config: {
+      read: async () => ({
+        revision: 0,
+        values: { integratedShell: process.execPath },
+        inherited: {},
+        overrides: {},
+        sources: {},
+      }),
+    },
+    invalidateUi() {},
+  } as never;
+  const context = {
+    sessionId: "session",
+    runId: "run",
+    projectId: "project",
+    workspacePath: process.cwd(),
+    signal: controller.signal,
+  };
+  const control = new TerminalControl(host);
+
+  try {
+    const { tabId } = await control.open({}, context, false);
+    const port = control.port(tabId, context);
+    const prefix = "\x1b[31";
+    const retained = "m" + ".".repeat(999_999);
+    pty.data?.(prefix + retained);
+    const snapshot = port.snapshot();
+    expect(snapshot.baseOffset).toBe(prefix.length);
+    expect(snapshot.nextCursor).toBe(prefix.length + retained.length);
+    expect(snapshot.raw.startsWith("\x1b[31m.")).toBe(true);
+    expect(
+      control.read({ tabId, cursor: snapshot.baseOffset }, context).raw,
+    ).toBe(retained);
+
+    const output = vi.fn();
+    const dispose = port.subscribe(output, vi.fn());
+    try {
+      pty.data?.("ok");
+      expect(output).toHaveBeenCalledWith({
+        id: tabId,
+        data: "ok",
+        offset: snapshot.nextCursor,
+      });
+      expect(port.snapshot().raw.slice(0, 2)).toBe("..");
+      expect(port.snapshot().nextCursor).toBe(snapshot.nextCursor + 2);
+
+      pty.data?.("\x1b[");
+      pty.data?.("0m");
+      expect(output).toHaveBeenLastCalledWith({
+        id: tabId,
+        data: "0m",
+        offset: snapshot.nextCursor + 4,
+        midEscape: true,
+      });
+    } finally {
+      dispose();
+    }
+  } finally {
+    controller.abort();
+  }
+});
+
 it("opens, controls, focuses, lists and closes scoped PTY tabs", async () => {
   const controller = new AbortController();
   const opened: { id: string; resource?: string }[] = [];

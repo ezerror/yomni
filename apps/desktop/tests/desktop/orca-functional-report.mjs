@@ -26,6 +26,14 @@ for (const [source, variants] of desktopCasesBySource) {
 const variantsById = new Map(
   [...casesBySource.values()].flat().map((variant) => [variant.id, variant]),
 );
+assert.equal(
+  variantsById.size,
+  [...casesBySource.values()].reduce(
+    (count, variants) => count + variants.length,
+    0,
+  ),
+  "Mapped Yomni case IDs must be unique",
+);
 const evidence = new Map();
 for (const path of runPaths) {
   const run = await readJson(path);
@@ -90,27 +98,32 @@ for (const row of rows)
   for (const { status } of row.variants)
     totals[status] = (totals[status] ?? 0) + 1;
 const executed = new Set(["passed", "partial", "failed"]);
+const summarize = (scope) => {
+  const run = scope.filter(({ variants }) =>
+    variants.some(({ status }) => executed.has(status)),
+  );
+  const fullyPassed = run.filter(({ variants }) =>
+    variants.every(({ status }) => status === "passed"),
+  ).length;
+  const failed = run.filter(({ variants }) =>
+    variants.some(({ status }) => status === "failed"),
+  ).length;
+  return {
+    sourceDefinitions: scope.length,
+    executed: run.length,
+    fullyPassed,
+    partiallyPassed: run.length - fullyPassed - failed,
+    failed,
+  };
+};
+const functionalRows = rows.filter(({ scope }) => scope === "functional");
+const functional = summarize(functionalRows);
 const batch = Object.fromEntries(
   Object.entries(firstBatch).map(([group, prefixes]) => {
-    const scope = rows.filter(
-      ({ source, scope }) =>
-        scope === "functional" &&
-        prefixes.some((prefix) => source.startsWith(prefix)),
+    const scope = functionalRows.filter(({ source }) =>
+      prefixes.some((prefix) => source.startsWith(prefix)),
     );
-    const passed = scope.filter(({ variants }) =>
-      variants.every(({ status }) => status === "passed"),
-    );
-    const run = scope.filter(({ variants }) =>
-      variants.some(({ status }) => executed.has(status)),
-    );
-    return [
-      group,
-      {
-        sourceDefinitions: scope.length,
-        executed: run.length,
-        fullyPassed: passed.length,
-      },
-    ];
+    return [group, summarize(scope)];
   }),
 );
 await writeFile(
@@ -119,6 +132,7 @@ await writeFile(
     {
       source: sourceCommit,
       sourceDefinitions: rows.length,
+      functional,
       totals,
       batch,
       rows,
@@ -127,4 +141,6 @@ await writeFile(
     2,
   ) + "\n",
 );
-console.log(JSON.stringify({ sourceDefinitions: rows.length, totals, batch }));
+console.log(
+  JSON.stringify({ sourceDefinitions: rows.length, functional, totals, batch }),
+);

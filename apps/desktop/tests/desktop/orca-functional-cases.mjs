@@ -1,7 +1,9 @@
 import { imeCases } from "./orca-terminal-ime.mjs";
 import {
   codexTransportCases,
+  terminalEscapeCases,
   terminalLinkCases,
+  terminalStreamCases,
   worktreeRemovalBatch,
 } from "./orca-batch-cases.mjs";
 
@@ -116,6 +118,10 @@ desktopCases.push([
 desktopCases.push([
   "src/renderer/src/components/terminal-pane/links/http/edge-wrapped-terminal-http-links.test.ts:68",
   [{ id: "terminal-link-padded-wrap-desktop", migrated: true }],
+]);
+desktopCases.push([
+  "src/renderer/src/components/terminal-pane/pty-transport/delivery/terminal-stream-position.test.ts:22",
+  [{ id: "terminal-stream-split-escape-desktop", migrated: true }],
 ]);
 
 desktopCases.push(
@@ -363,7 +369,9 @@ export const codexPatchPersistenceCasesBySource = new Map([
 
 export const backendCasesBySource = new Map([
   ...codexTransportCases,
+  ...terminalEscapeCases,
   ...terminalLinkCases,
+  ...terminalStreamCases,
   ...worktreeCasesBySource,
   ...gitReviewCasesBySource,
   ...terminalInputCasesBySource,

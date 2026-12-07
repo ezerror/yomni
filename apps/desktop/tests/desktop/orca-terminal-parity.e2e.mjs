@@ -406,6 +406,36 @@ try {
   };
   await selectParent();
 
+  await run("terminal-stream-split-escape-desktop", async () => {
+    await openShell();
+    try {
+      const shell = await readyShell();
+      await writeFile(
+        join(workspace, "terminal-stream-fixture.cjs"),
+        String.raw`process.stdout.write("\x1b[3");
+setTimeout(() => process.stdout.write("1mPARITY_STREAM_RED\x1b[0m\r\n"), 120);`,
+      );
+      await typeCommand("node terminal-stream-fixture.cjs");
+      await expect.poll(visibleRows).toContain("PARITY_STREAM_RED");
+      await expect(
+        terminal()
+          .locator(".xterm-rows .xterm-fg-1")
+          .filter({ hasText: "PARITY_STREAM_RED" }),
+      ).toHaveCount(1);
+      await marker("PARITY_AFTER_STREAM", shell);
+      await page.screenshot({
+        path: join(output, "terminal-stream-split.png"),
+      });
+      return {
+        checks: [
+          "a split SGR sequence colored output and the same PTY stayed interactive",
+        ],
+      };
+    } finally {
+      await closePanel();
+    }
+  });
+
   await run("terminal-link-padded-wrap-desktop", async () => {
     await openShell();
     await readyShell();

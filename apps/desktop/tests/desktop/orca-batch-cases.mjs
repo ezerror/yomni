@@ -134,6 +134,102 @@ export const terminalLinkCases = new Map([
 
 export const firstBatch = {
   gitWorktrees: ["src/main/git/", "src/shared/git/", "src/main/workspaces/"],
-  terminal: ["src/renderer/src/components/terminal-pane/"],
+  terminal: [
+    "src/renderer/src/components/terminal-pane/",
+    "src/shared/terminal/",
+  ],
   codexChat: ["src/main/codex/", "src/renderer/src/components/native-chat/"],
 };
+
+const partialEscapeSource =
+  "src/shared/terminal/protocol/escape/terminal-partial-escape-tail.test.ts";
+export const terminalEscapeCases = new Map([
+  [
+    `${partialEscapeSource}:10`,
+    ["\x1b]0;title", "\x1bPqpayload"].map((prefix, index) =>
+      test(
+        `terminal-escape-string-ending-${index + 1}`,
+        `retains only the pending ESC after a string ends: ${JSON.stringify(prefix)}`,
+      ),
+    ),
+  ],
+  ...[
+    [30, "replace-csi", "treats a fresh ESC as aborting a pending CSI"],
+    [
+      35,
+      "abort-control",
+      "treats CAN/SUB as aborting an in-progress escape back to ground",
+    ],
+    [
+      47,
+      "abort-string",
+      "aborts to ground on CAN/SUB inside a string sequence",
+    ],
+    [
+      57,
+      "replace-in-string",
+      "starts the new sequence at the second ESC inside OSC/DCS",
+    ],
+  ].map(([line, id, name]) => [
+    `${partialEscapeSource}:${line}`,
+    [test(`terminal-escape-${id}`, name)],
+  ]),
+  [
+    `${partialEscapeSource}:69`,
+    ["\x1b]52;c;", "\x1bPq", "\x1b_G", "\x1b["].map((prefix, index) =>
+      test(
+        `terminal-escape-bounded-prefix-${index + 1}`,
+        `carries ${JSON.stringify(prefix)} as a bounded inert prefix until it ends`,
+      ),
+    ),
+  ],
+]);
+
+const terminalStreamSource =
+  "src/renderer/src/components/terminal-pane/pty-transport/delivery/terminal-stream-position.test.ts";
+export const terminalStreamCases = new Map(
+  [
+    [
+      22,
+      "writes a fresh stream and its exact continuations, split escapes included",
+    ],
+    [29, "skips a delivery that resumes inside an escape after lost bytes"],
+    [
+      39,
+      "re-arms an escape the replay omitted for a chunk cut at its seq (#33766)",
+    ],
+    [
+      48,
+      "leaves a cut as it is when the replay re-armed a tail or did not say",
+    ],
+    [
+      58,
+      "treats bytes after its own reset as a gap, even at the same position",
+    ],
+    [
+      65,
+      "starts another PTY fresh, grounding any escape the previous one left open",
+    ],
+    [75, "forgets the position when the stream's seq domain ends"],
+    [
+      85,
+      "releases deliveries with an unknown start after a bounded wait, never known mid-escape ones",
+    ],
+    [103, "locates a fresh stream only at its first byte or a proven boundary"],
+    [
+      113,
+      "only trusts an overlap with bytes xterm parsed while it is exactly on the stream",
+    ],
+    [121, "writes streams without a char-sequence domain as before"],
+    [133, "treats an unlocated renderer cut as following lost bytes"],
+    [147, "locates a whole delivery with main boundary flags"],
+    [157, "treats a suffix as starting at an unknown boundary"],
+    [166, "reports the escape a cut leaves open where its state is known"],
+    [180, "never fabricates a position for a suffix of a transformed chunk"],
+    [191, "cannot locate frame-counted or unsequenced streams"],
+    [202, "drops the position of a transformed chunk instead of guessing it"],
+  ].map(([line, name]) => [
+    terminalStreamSource + ":" + line,
+    [test("terminal-stream-position-" + line, name)],
+  ]),
+);

@@ -3,7 +3,12 @@ import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { codexTransportCases, terminalLinkCases } from "./orca-batch-cases.mjs";
+import {
+  codexTransportCases,
+  terminalEscapeCases,
+  terminalLinkCases,
+  terminalStreamCases,
+} from "./orca-batch-cases.mjs";
 import {
   codexPatchCardCasesBySource,
   codexPatchPersistenceCasesBySource,
@@ -46,8 +51,18 @@ const vitestSuites = [
   ["model-cli", codexTransportCases, ["tests/cli-transport.test.ts"]],
   [
     "terminal",
-    new Map([...terminalInputCasesBySource, ...terminalLinkCases]),
-    ["tests/terminal-paste.test.ts", "tests/terminal-links.parity.ts"],
+    new Map([
+      ...terminalInputCasesBySource,
+      ...terminalLinkCases,
+      ...terminalEscapeCases,
+      ...terminalStreamCases,
+    ]),
+    [
+      "tests/terminal-paste.test.ts",
+      "tests/terminal-links.parity.ts",
+      "tests/terminal-partial-escape-tail.test.ts",
+      "tests/terminal-stream-position.test.ts",
+    ],
     "vitest.orca.config.ts",
   ],
   [

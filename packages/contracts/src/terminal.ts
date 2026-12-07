@@ -12,6 +12,8 @@ export interface TerminalOutputEvent {
   data: string;
   /** Absolute character offset for reconnect/replay deduplication. */
   offset?: number;
+  /** The chunk begins within an incomplete terminal escape sequence. */
+  midEscape?: true;
 }
 export interface TerminalExitEvent {
   id: string;
@@ -29,6 +31,7 @@ export interface TerminalApi {
 }
 
 export interface TerminalAttachment extends TerminalSessionInfo {
+  /** Replay data may start with a parser prefix outside the retained offsets. */
   raw: string;
   baseOffset: number;
   nextCursor: number;

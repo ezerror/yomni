@@ -20,6 +20,10 @@ import type {
 } from "@yomni/plugin-sdk/desktop";
 import { terminalConfiguration, workingDirectory } from "./shell";
 import { detectTerminalOptions } from "./terminal-detection";
+import {
+  advancePartialEscapeTail,
+  advanceTerminalEscapeBoundary,
+} from "./terminal-partial-escape-tail";
 
 const MAX_BUFFER = 1_000_000;
 const PANEL_ID = "yomni.terminal.panel";
@@ -47,6 +51,8 @@ interface ControlledTerminal {
   rows: number;
   raw: string;
   baseOffset: number;
+  rawStartEscape: string;
+  outputEscape: string;
   revision: number;
   delivered: number;
   updatedAt: number;
@@ -265,6 +271,8 @@ export class TerminalControl {
       rows,
       raw: "",
       baseOffset: 0,
+      rawStartEscape: "",
+      outputEscape: "",
       revision: 0,
       delivered: 0,
       updatedAt: Date.now(),
@@ -288,14 +296,35 @@ export class TerminalControl {
     const outputSubscription = processHandle.onData((data) => {
       if (this.sessions.get(item.id) !== item) return;
       const offset = item.baseOffset + item.raw.length;
+      const midEscape = item.outputEscape !== "";
+      item.outputEscape = advanceTerminalEscapeBoundary(item.outputEscape, data);
       const combined = item.raw + data;
-      const removed = Math.max(0, combined.length - MAX_BUFFER);
-      item.raw = combined.slice(-MAX_BUFFER);
+      const limitCut = Math.max(0, combined.length - MAX_BUFFER);
+      const removed =
+        limitCut &&
+        /[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(
+          combined.slice(limitCut - 1, limitCut + 1),
+        )
+          ? limitCut + 1
+          : limitCut;
+      // Replay starts in a fresh xterm. Retain the bounded escape prefix that
+      // its first retained characters continue, even across successive evictions.
+      if (removed)
+        item.rawStartEscape = advancePartialEscapeTail(
+          item.rawStartEscape,
+          combined.slice(0, removed),
+        );
+      item.raw = combined.slice(removed);
       item.baseOffset += removed;
       item.revision++;
       item.updatedAt = Date.now();
       for (const listener of item.listeners)
-        listener.output({ id: item.id, data, offset });
+        listener.output({
+          id: item.id,
+          data,
+          offset,
+          ...(midEscape ? { midEscape: true } : {}),
+        });
       if (item.listeners.size) return;
       if (!item.invalidationTimer)
         item.invalidationTimer = setTimeout(() => {
@@ -401,7 +430,7 @@ export class TerminalControl {
           id: current.id,
           shell: current.shell,
           cwd: current.cwd,
-          raw: current.raw,
+          raw: current.rawStartEscape + current.raw,
           baseOffset: current.baseOffset,
           nextCursor: current.baseOffset + current.raw.length,
           alive: current.alive,
