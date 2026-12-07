@@ -16,10 +16,13 @@ if (!inventoryPath || !reportPath)
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
 const inventory = await readJson(inventoryPath);
 assert.equal(inventory.summary.source, sourceCommit, "ORCA inventory revision");
-const casesBySource = new Map([
-  ...desktopCasesBySource,
-  ...backendCasesBySource,
-]);
+const casesBySource = new Map(backendCasesBySource);
+for (const [source, variants] of desktopCasesBySource) {
+  casesBySource.set(source, [
+    ...(casesBySource.get(source) ?? []),
+    ...variants,
+  ]);
+}
 const variantsById = new Map(
   [...casesBySource.values()].flat().map((variant) => [variant.id, variant]),
 );

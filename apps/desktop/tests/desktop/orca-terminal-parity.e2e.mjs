@@ -406,6 +406,63 @@ try {
   };
   await selectParent();
 
+  await run("terminal-link-padded-wrap-desktop", async () => {
+    await openShell();
+    await readyShell();
+    const fixture = new URL(
+      "./orca-terminal-link-fixture.cjs",
+      import.meta.url,
+    );
+    await writeFile(
+      join(workspace, "terminal-link-fixture.cjs"),
+      await readFile(fixture),
+    );
+    await typeCommand("node terminal-link-fixture.cjs");
+    const receiptPath = join(workspace, "terminal-link-evidence.json");
+    const readReceipt = () => readFile(receiptPath, "utf8").catch(() => "");
+    await expect.poll(readReceipt).not.toBe("");
+    const { url, rows } = JSON.parse(await readReceipt());
+    await expect.poll(visibleRows).toEqual(expect.arrayContaining(rows));
+
+    const opened = [];
+    await page.exposeFunction("recordParityTerminalUrl", (value) =>
+      opened.push(value),
+    );
+    const restoreOpen = await page.evaluateHandle(() => {
+      const open = window.open;
+      window.open = (target) => {
+        globalThis.recordParityTerminalUrl(String(target));
+        return null;
+      };
+      return () => {
+        window.open = open;
+      };
+    });
+    try {
+      for (const row of rows.slice(0, 2)) {
+        const point = await terminal()
+          .locator(".xterm-rows > div")
+          .evaluateAll((elements, text) => {
+            const element = elements.find(
+              (item) => item.textContent.trim() === text,
+            );
+            const rect = element.getBoundingClientRect();
+            return { x: rect.left + 34, y: rect.top + rect.height / 2 };
+          }, row);
+        await page.mouse.move(point.x, point.y);
+        await delay(150);
+        await page.mouse.click(point.x, point.y);
+      }
+      await expect.poll(() => opened).toEqual([url, url]);
+      await page.screenshot({ path: join(output, "terminal-link.png") });
+      return { checks: ["both PTY rows open the complete HTTP URL"] };
+    } finally {
+      await restoreOpen.evaluate((restore) => restore());
+      await restoreOpen.dispose();
+      await closePanel();
+    }
+  });
+
   await run("seeded-shell-command", async () => {
     await openShell();
     const shell = await readyShell();

@@ -1,8 +1,8 @@
 import { usableTerminalLayout } from "./terminal-layout";
 import { bindTerminalComposition } from "./terminal-composition";
 import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
+import { terminalHttpLinks } from "./terminal-links";
 import { FitAddon } from "@xterm/addon-fit";
-import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef, useState } from "react";
@@ -89,7 +89,7 @@ export default function TerminalPanel({
       }
     }
     terminal.loadAddon(
-      new WebLinksAddon((_event, uri) => {
+      terminalHttpLinks((_event, uri) => {
         window.open(uri, "_blank", "noopener,noreferrer");
       }),
     );

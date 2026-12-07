@@ -1,17 +1,23 @@
-import { WebLinksAddon } from "@xterm/addon-web-links";
 import type { ILinkProvider, Terminal } from "@xterm/xterm";
 import { expect, it } from "vitest";
+import { terminalHttpLinks } from "../ui/terminal-links";
 
 type Glyph = { chars: string; width: number };
 const cols = 40;
 const base = "https://example.com/";
 const wide = "界";
 
-function openAt(rows: string[], x: number, y: number, columns = cols) {
-  let provider: ILinkProvider | undefined;
+function openAt(
+  rows: string[],
+  x: number,
+  y: number,
+  columns = cols,
+  softWrap = false,
+) {
+  const providers: ILinkProvider[] = [];
   let opened: string | undefined;
   let cell: Glyph | undefined;
-  const buffer = rows.map((text) => {
+  const buffer = rows.map((text, index) => {
     const cells = Array.from(text.replaceAll("👩‍💻", "\ue000"), (char) => {
       const chars = char === "\ue000" ? "👩‍💻" : char;
       return { chars, width: chars === wide || char === "\ue000" ? 2 : 1 };
@@ -19,7 +25,7 @@ function openAt(rows: string[], x: number, y: number, columns = cols) {
       glyph.width === 2 ? [glyph, { chars: "", width: 0 }] : [glyph],
     );
     return {
-      isWrapped: false,
+      isWrapped: softWrap && index > 0,
       length: columns,
       translateToString: () => text.trimEnd(),
       getCell: (column: number) => {
@@ -27,7 +33,7 @@ function openAt(rows: string[], x: number, y: number, columns = cols) {
       },
     };
   });
-  const addon = new WebLinksAddon((_event, url) => {
+  const addon = terminalHttpLinks((_event, url) => {
     opened = url;
   });
   addon.activate({
@@ -41,20 +47,23 @@ function openAt(rows: string[], x: number, y: number, columns = cols) {
       },
     },
     registerLinkProvider(value: ILinkProvider) {
-      provider = value;
+      providers.push(value);
       return { dispose() {} };
     },
   } as unknown as Terminal);
-  provider!.provideLinks(y, (links) => {
-    const link = links?.find(
-      ({ range }) =>
-        range.start.y <= y &&
-        range.end.y >= y &&
-        (range.start.y !== y || range.start.x <= x) &&
-        (range.end.y !== y || range.end.x >= x),
-    );
-    link?.activate({} as MouseEvent, link.text);
-  });
+  for (const provider of providers) {
+    provider.provideLinks(y, (links) => {
+      const link = links?.find(
+        ({ range }) =>
+          range.start.y <= y &&
+          range.end.y >= y &&
+          (range.start.y !== y || range.start.x <= x) &&
+          (range.end.y !== y || range.end.x >= x),
+      );
+      link?.activate({} as MouseEvent, link.text);
+    });
+    if (opened) break;
+  }
   addon.dispose();
   return opened;
 }
@@ -66,6 +75,11 @@ function rowsOf(text: string, width = cols) {
 }
 
 const first = base.padEnd(cols, "a");
+
+it("keeps links recognized by xterm across soft-wrapped rows", () => {
+  const tail = "continue";
+  expect(openAt([first, tail], 4, 2, cols, true)).toBe(first + tail);
+});
 
 it("opens both rows of a URL hard-wrapped inside TUI padding", () => {
   const url = `${base}example-project/pull/1234567890`;

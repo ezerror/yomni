@@ -113,6 +113,11 @@ desktopCases.push([
   [{ id: "agent-clipboard-multiline", platform: "win32", migrated: true }],
 ]);
 
+desktopCases.push([
+  "src/renderer/src/components/terminal-pane/links/http/edge-wrapped-terminal-http-links.test.ts:68",
+  [{ id: "terminal-link-padded-wrap-desktop", migrated: true }],
+]);
+
 desktopCases.push(
   ...imeCases.map(({ line, id }) => [
     `src/renderer/src/components/terminal-pane/input/ime/terminal-ime-xterm-composition-deduplication.test.ts:${line}`,

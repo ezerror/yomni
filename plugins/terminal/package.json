@@ -6,7 +6,8 @@
   "files": [
     "yomni-manifest.json",
     "dist",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES"
   ],
   "scripts": {
     "build": "yomni-plugin-build .",
