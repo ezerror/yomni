@@ -34,7 +34,7 @@ import {
 export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
   const owner = new ModelCliOwner(host);
-  const history = new SessionHistory();
+  const history = new SessionHistory(undefined, () => host.invalidateUi?.());
   const pendingTerminals = new Map<string, { ticket: string; projectId: string | undefined; expires: number }>();
   const projects = (signal: AbortSignal) =>
     host.services?.historyProjects?.call("list", {}, { signal }) as Promise<ProjectSnapshot> | undefined;
@@ -65,6 +65,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     }],
     slotContributions: manifest.declarations.consumes.slots as PluginSlotContribution[],
     renderers: [sessionHistoryPanel(history, {
+      ...(host.invalidateUi ? { background: { signal: host.signal, invalidate: () => host.invalidateUi?.() } } : {}),
       async workspaces(context) {
         const catalog = await projects(context.signal)?.catch(() => undefined);
         const workspaces: HistoryWorkspace[] = (catalog?.items ?? [])

@@ -51,6 +51,48 @@ test("switches scope, finds later message text, and reads details without a resc
   expect(scans).toBe(2);
 });
 
+test("shows and searches available records while the first scan is still pending", async () => {
+  const finish = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<(records: readonly typeof current[]) => void>();
+  let scans = 0;
+  let updates = 0;
+  const invalidate = () => { updates++; };
+  const history = new SessionHistory(async (_signal, _home, _env, _agents, _cache, publish) => {
+    scans++;
+    started.resolve(publish!);
+    await finish.promise;
+    return { records: [current, child, other], partial: false };
+  }, invalidate);
+  const view = sessionHistoryPanel(history, {
+    background: { signal, invalidate },
+    workspaces: async () => [{ path: workspacePath, projectId: "project", projectName: "Project" }],
+    ticket: () => "ticket", reveal: async () => {}, openWorkspace: async () => {},
+  });
+  try {
+    const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
+    const data = async () => (await view.render(request, context)).data as HistoryPanelView;
+    expect(await data()).toMatchObject({ loading: true, total: 0 });
+    const scan = history.refresh(context);
+    (await started.promise)([current]);
+    expect(updates).toBe(1);
+    expect(await data()).toMatchObject({ loading: true, total: 1, entries: [expect.objectContaining({ title: "Current" })] });
+    await view.act!({ id: "query", value: '{"scope":"all","text":"hidden needle"}' }, context, request);
+    expect(await data()).toMatchObject({ loading: true, total: 1 });
+    await view.act!({ id: "details", value: current.entry.key }, context, request);
+    expect((await data()).details?.firstPrompt).toBe(prompt);
+    finish.resolve();
+    await scan;
+    expect(await data()).toMatchObject({ total: 1, refreshedAt: expect.any(String) });
+    expect((await data()).loading).toBeUndefined();
+    expect((await data()).details?.subagents).toHaveLength(1);
+    expect(scans).toBe(1);
+    expect(updates).toBe(2);
+  } finally {
+    finish.resolve();
+    history.close();
+  }
+});
+
 test("uses the original registered worktree for chat resume and scopes a terminal fork to its new chat", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-history-route-"));
   const path = join(root, "transcript.jsonl");

@@ -285,8 +285,9 @@ function App() {
     list.push(entry);
   }
   const colors = Object.fromEntries(Object.entries(snapshot?.theme?.colors ?? {}).map(([key, value]) => ["--yomni-" + key, value])) as CSSProperties;
-  const status = busy === "refresh" || !data && !failed ? t("Scanning session history…", "正在扫描会话历史…")
-    : failed || data?.failed ? t("Could not complete the action. Refresh or try again.", "操作未完成，请刷新或重试。")
+  const scanning = busy === "refresh" || data?.loading || !data && !failed;
+  const status = failed || data?.failed ? t("Could not complete the action. Refresh or try again.", "操作未完成，请刷新或重试。")
+    : scanning ? t("Scanning session history…", "正在扫描会话历史…")
     : data?.partial ? t("Some sources could not be read. Refresh to retry.", "部分记录来源无法读取，刷新后可重试。") : "";
   const title = t("Agent Session History", "代理会话历史");
   const count = data?.total ?? 0;
@@ -310,7 +311,7 @@ function App() {
               onClick={() => setSettings({ ...settings, scope })}>{scopeLabel[scope]}</Button>)}
           </div>
           {data && !data.failed && <div className="history-results">
-            <span role="status">{countLabel}</span>
+            {(!scanning || count > 0) && <span role={scanning ? undefined : "status"}>{countLabel}</span>}
             <Menu className="history-sort" size="compact" popupAlign="end" items={sortItems}
               label={t("Sort sessions", "排序会话") + " · " + sortLabel[sort]}
               triggerContent={<><span>{sortLabel[sort]}</span><ChevronDown className="history-sort-chevron" size={13} aria-hidden="true" />
@@ -320,7 +321,7 @@ function App() {
       </header>
       {status && <p className="history-status" role={failed || data?.failed ? "alert" : "status"}>{status}</p>}
       <div className="history-scroll" aria-busy={busy === "query" || busy === "refresh"}>
-        {data && !data.failed && data.total === 0 && <p className="history-empty">{settings.agents?.length === 0
+        {data && !data.failed && !scanning && data.total === 0 && <p className="history-empty">{settings.agents?.length === 0
           ? t("No agents selected", "未选择代理") : search.trim() ? t("No matching sessions", "没有匹配的会话") : t("No session history in this scope", "此范围内没有会话记录")}</p>}
         {[...grouped].map(([group, entries]) => <section key={group} aria-label={group}>
           <Button className="history-group" variant="quiet" aria-expanded={!collapsed.has(group)}

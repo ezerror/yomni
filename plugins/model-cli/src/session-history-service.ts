@@ -119,7 +119,8 @@ function historyDestination(record: HistoryRecord, context?: HistoryContext) {
 export class SessionHistory {
   private readonly files = new Map<string, { fingerprint: string; records: HistoryRecord[] }>();
   private readonly records = new Map<string, HistoryRecord>();
-  private selection: string | undefined;
+  private readonly loaded = new Set<string>();
+  private readonly scans = new Map<string, Promise<void>>();
   private refreshedAt: string | undefined;
   private partial = false;
   private tail = Promise.resolve();
@@ -135,7 +136,13 @@ export class SessionHistory {
     },
   };
 
-  constructor(private readonly scan = scanSessionHistory) {}
+  constructor(private readonly scan = scanSessionHistory, private readonly onChanged?: () => void) {}
+
+  private enqueue<T>(operation: () => Promise<T>) {
+    const pending = this.tail.then(operation);
+    this.tail = pending.then(() => {}, () => {});
+    return pending;
+  }
 
   private textIndex() {
     if (this.index) return this.index;
@@ -185,50 +192,84 @@ export class SessionHistory {
   }
 
   refresh(context: HistoryContext, agents: readonly string[] = historyAgents, force = false) {
+    context.signal.throwIfAborted();
     const selected = new Set(agents.filter((agent) => (historyAgents as readonly string[]).includes(agent)));
     const selection = [...selected].sort().join(",");
-    const pending = this.tail.then(async () => {
+    const inProgress = this.scans.get(selection);
+    if (inProgress) return inProgress;
+    const loaded = () => [...selected].every((agent) => this.loaded.has(agent));
+    if (!force && loaded()) return;
+    const pending = this.enqueue(async () => {
       context.signal.throwIfAborted();
-      if (!force && selection === this.selection) return;
-      const result = await this.scan(context.signal, undefined, undefined, selected, this.cache);
+      if (!force && loaded()) return;
+      const changed = new Set<string>();
+      const update = (record: HistoryRecord) => {
+        const key = record.entry.key;
+        if (this.records.get(key) === record) return false;
+        this.records.set(key, record);
+        changed.add(key);
+        return true;
+      };
+      const preview = new Map<string, HistoryRecord>();
+      let lastUpdate = -Infinity;
+      let previewChanged = false;
+      const result = await this.scan(context.signal, undefined, undefined, selected, this.cache, (records) => {
+        for (const record of records) {
+          const key = record.entry.key;
+          const previous = preview.get(key);
+          if (previous && previous.entry.updatedAt >= record.entry.updatedAt) continue;
+          preview.set(key, record);
+          if (update(record) && !record.parentId) previewChanged = true;
+        }
+        const now = performance.now();
+        if (previewChanged && now - lastUpdate >= 240) {
+          previewChanged = false;
+          lastUpdate = now;
+          this.onChanged?.();
+        }
+      });
       context.signal.throwIfAborted();
       // Keep the other agents available to already-open panels.
       const replacement = new Map<string, HistoryRecord>();
       for (const record of result.records)
         if (!replacement.has(record.entry.key)) replacement.set(record.entry.key, record);
-      const changed = new Set<string>();
       for (const [key, record] of this.records) {
         if (selected.has(record.entry.agent) && !replacement.has(key)) {
           this.records.delete(key);
           changed.add(key);
         }
       }
-      for (const [key, record] of replacement)
-        if (this.records.get(key) !== record) {
-          this.records.set(key, record);
-          changed.add(key);
-        }
+      for (const record of replacement.values()) update(record);
       try {
         this.writeIndex(changed);
       } catch {
         // Metadata and details still work when the bundled SQLite lacks trigram FTS.
         this.close();
       }
-      this.selection = selection;
+      for (const agent of selected) this.loaded.add(agent);
       this.refreshedAt = new Date().toISOString();
       this.partial = result.partial;
+    }).finally(() => {
+      this.scans.delete(selection);
+      this.onChanged?.();
     });
-    this.tail = pending.catch(() => {});
+    this.scans.set(selection, pending);
     return pending;
   }
 
   async query(query: AgentSessionHistoryQuery, context: HistoryContext, refresh = false): Promise<AgentSessionHistoryPage> {
     const selected = new Set(query.agents ?? historyAgents);
     await this.refresh(context, [...selected], refresh);
+    context.signal.throwIfAborted();
+    return this.page(query, context);
+  }
+
+  page(query: AgentSessionHistoryQuery, context: HistoryContext, limit = 50): AgentSessionHistoryPage {
+    const selected = new Set(query.agents ?? historyAgents);
     const workspaces = [...(context.workspaces ?? [])].sort((a, b) => b.path.length - a.path.length);
     const tokens = words(query.text);
     const indexedTerms = tokens.filter((token) => [...token].length >= 3);
-    const candidates = indexedTerms.length && this.index ? new Set(
+    const candidates = indexedTerms.length && this.index && !this.scans.size ? new Set(
       this.index.prepare("SELECT key FROM transcript WHERE transcript MATCH ?")
         .all(indexedTerms.map((token) => '"' + token.replaceAll('"', '""') + '"').join(" AND "))
         .map((item) => item.key),
@@ -262,7 +303,7 @@ export class SessionHistory {
       a.entry.key.localeCompare(b.entry.key));
     const offset = typeof query.offset === "number" && Number.isSafeInteger(query.offset) ? Math.max(0, query.offset) : 0;
     return {
-      entries: results.slice(offset, offset + 50).map(({ entry }) => ({
+      entries: results.slice(offset, offset + limit).map(({ entry }) => ({
         ...entry, actions: this.actions(this.record(entry.key), context),
       })),
       agents: historyAgents,
@@ -336,6 +377,7 @@ export class SessionHistory {
 
   async perform(key: string, action: AgentSessionHistoryAction, context: HistoryContext): Promise<HistoryActionResult> {
     context.signal.throwIfAborted();
+    if (action === "delete") return this.enqueue(() => this.deleteRecord(key, context.signal));
     const record = this.record(key);
     const actions = this.actions(record, context);
     if (!actions.includes(action))
@@ -361,16 +403,6 @@ export class SessionHistory {
       ...(existingChat ? { existingChat } : {}),
     };
     if (action === "reveal-log") return { reveal: resolvedPath };
-    if (action === "delete") {
-      const saved = this.files.get(record.path);
-      const current = [file.dev, file.ino, file.size, file.mtimeMs, file.ctimeMs, undefined, undefined].join("/");
-      if (!saved || saved.fingerprint !== current) throw new Error("Transcript changed. Refresh before deleting.");
-      context.signal.throwIfAborted();
-      await unlink(resolvedPath);
-      this.records.delete(key);
-      this.files.delete(record.path);
-      return {};
-    }
     const log = await open(resolvedPath, "r");
     try {
       const bytes = Buffer.alloc(Math.min(file.size, 200_000));
@@ -379,5 +411,20 @@ export class SessionHistory {
     } finally {
       await log.close();
     }
+  }
+
+  private async deleteRecord(key: string, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const record = this.record(key);
+    if (!this.canDelete(record)) throw new Error("This session action is unavailable");
+    const { file, resolvedPath } = await this.checkedPath(record);
+    const saved = this.files.get(record.path);
+    const current = [file.dev, file.ino, file.size, file.mtimeMs, file.ctimeMs, undefined, undefined].join("/");
+    if (!saved || saved.fingerprint !== current) throw new Error("Transcript changed. Refresh before deleting.");
+    signal.throwIfAborted();
+    await unlink(resolvedPath);
+    this.records.delete(key);
+    this.files.delete(record.path);
+    return {};
   }
 }

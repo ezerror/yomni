@@ -355,16 +355,18 @@ function withIndexTitle(record: HistoryRecord, title: string | undefined) {
   return corrected;
 }
 
-async function* transcripts(root: string, signal: AbortSignal, extension = ".jsonl"): AsyncGenerator<string> {
+async function* transcripts(root: string, signal: AbortSignal, extension: string, newestFirst: boolean): AsyncGenerator<string> {
   signal.throwIfAborted();
   const entries = await readdir(root, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT" || error.code === "ENOTDIR") return [];
     throw error;
   });
+  // Codex uses lexically sortable dates for its folders and rollout names.
+  if (newestFirst) entries.sort((a, b) => b.name.localeCompare(a.name));
   for (const entry of entries) {
     signal.throwIfAborted();
     const path = join(root, entry.name);
-    if (entry.isDirectory()) yield* transcripts(path, signal, extension);
+    if (entry.isDirectory()) yield* transcripts(path, signal, extension, newestFirst);
     if (entry.isFile() && entry.name.endsWith(extension)) yield path;
   }
 }
@@ -388,6 +390,7 @@ export async function scanSessionHistory(
   env = process.env,
   agents: ReadonlySet<string> = new Set(historyAgents),
   cache?: HistoryFileCache,
+  onRecords?: (records: readonly HistoryRecord[]) => void,
 ): Promise<{ records: HistoryRecord[]; partial: boolean }> {
   const configured = (value: string | undefined, fallback: string) =>
     value && isAbsolute(value) ? resolve(value) : join(home, fallback);
@@ -413,33 +416,40 @@ export async function scanSessionHistory(
     ["muse", [configured(env.MUSE_HOME, ".local/share/muse")], ["sessions"]],
   ] as const;
   const entries: HistoryRecord[] = [];
-  const paths = new Set<string>();
+  const pathOrder = new Map<string, number>();
   const titlesByRoot = new Map<string, ReadonlyMap<string, string>>();
   let partial = false;
   async function capture(path: string, reader: () => Promise<HistoryRecord[]>, database = false) {
-    if (paths.has(path)) return;
-    paths.add(path);
+    if (pathOrder.has(path)) return;
+    pathOrder.set(path, pathOrder.size);
     try {
       const info = await stat(path);
       if (!info.isFile()) return;
       const wal = database ? await stat(path + "-wal").catch(() => undefined) : undefined;
       const fingerprint = [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs, wal?.size, wal?.mtimeMs].join("/");
       const existing = cache?.read(path);
-      if (existing?.fingerprint === fingerprint) {
-        entries.push(...existing.records);
-      } else {
-        const records = await reader();
-        cache?.write(path, fingerprint, records);
-        entries.push(...records);
-      }
+      const matched = existing?.fingerprint === fingerprint;
+      const records = matched ? existing.records : await reader();
+      if (!matched) cache?.write(path, fingerprint, records);
+      const titled = records.map((record) => record.entry.agent === "codex"
+        ? withIndexTitle(record, titlesByRoot.get(record.root)?.get(record.id)) : record);
+      entries.push(...titled);
+      if (titled.length) onRecords?.(titled);
     } catch (error) {
       signal.throwIfAborted();
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") partial = true;
     }
   }
-  async function discover(directory: string, extension: string, visit: (path: string) => Promise<void>) {
+  async function discover(directory: string, extension: string, visit: (path: string) => Promise<void>, newestFirst = false) {
     try {
-      for await (const path of transcripts(directory, signal, extension)) await visit(path);
+      let paths: string[] = [];
+      for await (const path of transcripts(directory, signal, extension, newestFirst)) {
+        paths.push(path);
+        if (paths.length < 4) continue;
+        await Promise.all(paths.map(visit));
+        paths = [];
+      }
+      await Promise.all(paths.map(visit));
     } catch {
       signal.throwIfAborted();
       partial = true;
@@ -470,7 +480,7 @@ export async function scanSessionHistory(
         const record = await readEntry(path, agent, root, signal, parentId);
         return record ? [record] : [];
       });
-    });
+    }, agent === "codex");
   }
   const metadata: readonly (readonly [JsonAgent, string, (path: string) => boolean])[] = [
     ["jcode", join(configured(env.JCODE_HOME, ".jcode"), "sessions"), (path) => basename(path).startsWith("session_")],
@@ -510,10 +520,10 @@ export async function scanSessionHistory(
     }, true);
   }
   // A failed directory read could hide existing entries temporarily.
-  if (!partial) cache?.prune(paths, agents);
-  const records = entries.map((record) => record.entry.agent === "codex"
-    ? withIndexTitle(record, titlesByRoot.get(record.root)?.get(record.id)) : record);
-  return { records: records.sort((a, b) => b.entry.updatedAt.localeCompare(a.entry.updatedAt)), partial };
+  if (!partial) cache?.prune(new Set(pathOrder.keys()), agents);
+  entries.sort((a, b) =>
+    b.entry.updatedAt.localeCompare(a.entry.updatedAt) || pathOrder.get(a.path)! - pathOrder.get(b.path)!);
+  return { records: entries, partial };
 }
 
 export async function listSessionHistory(

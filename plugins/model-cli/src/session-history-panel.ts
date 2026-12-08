@@ -29,6 +29,7 @@ export type HistoryPanelView = AgentSessionHistoryPage & {
   subagent?: AgentSessionHistoryDetails;
   effect?: HistoryPanelEffect;
   failed?: boolean;
+  loading?: boolean;
   localWorkspace: boolean;
 };
 
@@ -39,9 +40,13 @@ type State = {
   selectedSubagent?: string;
   effect?: HistoryPanelEffect;
   refresh?: boolean;
+  pending?: Promise<void>;
+  scanFailed?: boolean;
+  scope?: { projectId?: string | undefined; workspacePath?: string | undefined; promise: Promise<HistoryContext> };
 };
 
 export function sessionHistoryPanel(history: SessionHistory, ports: {
+  background?: { signal: AbortSignal; invalidate: () => void };
   workspaces: (context: HistoryContext) => Promise<readonly HistoryWorkspace[]>;
   ticket: (launch: HistoryResume, projectId: string | undefined, sessionId?: string) => string;
   prepareTerminalWorkspace?: (workspace: HistoryWorkspace, context: HistoryContext) => Promise<string>;
@@ -88,7 +93,12 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       const state = stateFor(stateKey(request, context));
       delete state.effect;
       if (action.id === "more") { state.pages++; return; }
-      if (action.id === "refresh") { state.refresh = true; return; }
+      if (action.id === "refresh") {
+        state.refresh = true;
+        delete state.scanFailed;
+        delete state.scope;
+        return;
+      }
       if (action.id === "details") {
         const key = z.string().max(100).parse(action.value);
         history.details(key, context);
@@ -114,6 +124,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
           ...(parsed.sort ? { sort: parsed.sort } : {}),
         };
         state.pages = 1;
+        delete state.scanFailed;
         delete state.selected;
         delete state.selectedSubagent;
         return;
@@ -169,14 +180,47 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       const localWorkspace = isAbsolute(context.workspacePath ?? "");
       let data: HistoryPanelView;
       try {
-        const scoped = await resolveScope(context);
-        const page = await history.query(state.query, scoped, state.refresh);
+        const background = ports.background;
+        const refresh = state.refresh === true;
         delete state.refresh;
-        const entries = [...page.entries];
-        for (let index = 1; index < state.pages && entries.length < page.total; index++) {
-          entries.push(...(await history.query({ ...state.query, offset: index * 50 }, scoped)).entries);
+        const pending = state.scanFailed ? undefined : history.refresh(
+          { ...context, signal: background?.signal ?? context.signal }, state.query.agents, refresh,
+        );
+        if (background && pending && state.pending !== pending) {
+          state.pending = pending;
+          void pending.then(() => {
+            if (state.pending === pending) delete state.pending;
+          }, () => {
+            if (state.pending !== pending || background.signal.aborted) return;
+            delete state.pending;
+            state.scanFailed = true;
+            background.invalidate();
+          });
         }
-        data = { ...page, entries, localWorkspace };
+        if (!pending) delete state.pending;
+        let scoped: HistoryContext;
+        if (background && pending) {
+          if (!state.scope || state.scope.projectId !== context.projectId || state.scope.workspacePath !== context.workspacePath) {
+            const promise = resolveScope({ ...context, signal: background.signal });
+            state.scope = { projectId: context.projectId, workspacePath: context.workspacePath, promise };
+          }
+          const scope = state.scope;
+          try {
+            scoped = { ...await scope.promise, signal: context.signal };
+          } catch (error) {
+            if (state.scope === scope) delete state.scope;
+            throw error;
+          }
+        } else {
+          delete state.scope;
+          [scoped] = await Promise.all([resolveScope(context), pending]);
+        }
+        context.signal.throwIfAborted();
+        const page = history.page(state.query, scoped, state.pages * 50);
+        data = { ...page, localWorkspace,
+          ...(background && pending && state.pending === pending ? { loading: true } : {}),
+          ...(state.scanFailed ? { failed: true } : {}),
+        };
         if (state.selected) {
           try {
             data.details = history.details(state.selected, scoped);
