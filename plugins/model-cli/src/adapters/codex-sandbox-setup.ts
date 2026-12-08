@@ -3,7 +3,10 @@ import { join, resolve } from "node:path";
 import type { AgentRpc } from "../transport/stdio-rpc";
 import type { CodexWindowsSandbox } from "./codex-permissions";
 
-type SandboxRpc = Pick<AgentRpc, "request" | "subscribe">;
+type SandboxRpc = Pick<AgentRpc, "request" | "subscribe"> & {
+  readonly executable?: string;
+  readonly userAgent?: string;
+};
 export type CodexSandboxConnection = (
   action: (rpc: SandboxRpc) => Promise<void>,
   reload?: boolean,
@@ -61,8 +64,11 @@ export class CodexSandboxSetup {
   }
 
   private async requireReady(rpc: SandboxRpc) {
-    if (await this.readiness(rpc) !== "ready")
+    const status = await this.readiness(rpc);
+    if (status !== "ready") {
+      this.logFailure(rpc, "recheck", status);
       throw new Error("Codex started again but its Windows sandbox is still unavailable. Check the sandbox mode in Agent Settings and retry.");
+    }
   }
 
   private async readiness(rpc: SandboxRpc) {
@@ -72,9 +78,17 @@ export class CodexSandboxSetup {
       );
       if (status === "ready" || status === "updateRequired" || status === "notConfigured") return status;
       throw new Error("Invalid Codex sandbox readiness response");
-    } catch {
-      throw new Error("Could not check the Codex Windows sandbox. Update the Codex CLI and retry.");
+    } catch (error) {
+      this.logFailure(rpc, "readiness", error);
+      throw new Error("Could not check the Codex Windows sandbox. Check the Codex CLI in Agent Settings and retry.");
     }
+  }
+
+  private logFailure(rpc: SandboxRpc, step: string, detail: unknown, mode?: CodexWindowsSandbox | "elevated") {
+    console.warn("Codex Windows sandbox setup failed", {
+      step, mode, executable: rpc.executable, userAgent: rpc.userAgent,
+      detail: (detail instanceof Error ? detail.message : String(detail ?? "")).slice(0, 600),
+    });
   }
 
   private async start(
@@ -98,24 +112,36 @@ export class CodexSandboxSetup {
       deadline.addEventListener("abort", onAbort, { once: true });
     });
     try {
-      const { started } = await rpc.request<{ started: boolean }>("windowsSandbox/setupStart", {
+      const response = await rpc.request<{ started: boolean }>("windowsSandbox/setupStart", {
         mode, ...(cwd ? { cwd: resolve(cwd) } : {}),
-      });
-      if (!started)
+      }).catch((error: unknown) => {
+        signal.throwIfAborted();
+        this.logFailure(rpc, "setupStart", error, mode);
         throw new Error("Codex did not start Windows sandbox setup. Reopen the conversation and try again.");
+      });
+      if (response?.started !== true) {
+        this.logFailure(rpc, "setupStart", "The server did not confirm setup started", mode);
+        throw new Error("Codex did not start Windows sandbox setup. Reopen the conversation and try again.");
+      }
       const result = await completed;
       signal.throwIfAborted();
-      if (result.kind === "timeout")
+      if (result.kind === "timeout") {
+        this.logFailure(rpc, "setupCompleted", "Timed out waiting for setup", mode);
         throw new Error("Codex Windows sandbox setup timed out. If Windows is still configuring it, wait for it to finish before retrying.");
-      if (result.kind === "disconnected")
+      }
+      if (result.kind === "disconnected") {
+        this.logFailure(rpc, "setupCompleted", "Codex closed before reporting a result", mode);
         throw new Error("Codex closed during Windows sandbox setup. Reopen the conversation and try again.");
+      }
       if (!result.success) {
-        console.warn("Codex Windows sandbox setup failed", result.error?.slice(0, 600) ?? mode);
+        this.logFailure(rpc, "setupCompleted", result.error, mode);
         if (/1223|cancel(?:led|ed)|declined/i.test(result.error ?? ""))
           throw new Error("Windows administrator approval was canceled. Retry setup and approve the Windows prompt.");
         if (/(?:setup helper|shellexecute).*(?:not found|os error 2\b|file not found)/i.test(result.error ?? ""))
           throw new Error("The selected Codex CLI could not find its Windows sandbox helper. Select a complete Codex installation in Agent Settings and retry.");
-        throw new Error("Codex could not configure its Windows sandbox. Retry setup and approve the Windows prompt if it appears. If setup fails again, update the Codex CLI.");
+        if (/orchestrator_helper_exit_nonzero|setup helper exited/i.test(result.error ?? ""))
+          throw new Error("The Codex Windows sandbox helper stopped before completing setup. Try Compatibility mode or select another complete Codex installation in Agent Settings.");
+        throw new Error("Codex could not configure its Windows sandbox. Check the sandbox mode and selected Codex CLI in Agent Settings, then retry.");
       }
     } finally {
       unsubscribe();

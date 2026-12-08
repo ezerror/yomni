@@ -14,8 +14,10 @@ import {
 export type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 /** Codex handshake and environment policy; transport is protocol independent. */
 export class CodexRpc extends StdioRpc {
+  userAgent?: string;
+
   constructor(
-    executable: string,
+    readonly executable: string,
     home?: string,
     cwd?: string,
     route?: ApiCliRoute,
@@ -55,10 +57,11 @@ export class CodexRpc extends StdioRpc {
     });
   }
   async initialize() {
-    await this.request("initialize", {
+    const result = await this.request<{ userAgent?: unknown } | null>("initialize", {
       clientInfo: { name: "yomni", title: "Yomni", version: "0.1.0" },
       capabilities: { experimentalApi: this.managedSandbox },
     });
+    if (typeof result?.userAgent === "string") this.userAgent = result.userAgent;
     this.notify("initialized");
   }
 }

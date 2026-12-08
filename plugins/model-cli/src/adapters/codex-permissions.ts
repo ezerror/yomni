@@ -9,11 +9,16 @@ export function codexApproval(mode: ApprovalMode | "own", guard?: "ask" | "allow
 
 export const codexSandbox = "workspace-write";
 
-export function codexPermissionConfig(approval: CodexApproval, windowsSandbox?: CodexWindowsSandbox) {
+export function codexPermissionConfig(
+  approval: CodexApproval,
+  windowsSandbox?: CodexWindowsSandbox,
+  platform = process.platform,
+) {
   return [
     "-c", `sandbox_mode="${codexSandbox}"`,
     "-c", `approval_policy="${approval}"`,
     "-c", 'approvals_reviewer="user"',
+    ...(platform === "win32" ? ["-c", `features.prefer_mxc=${windowsSandbox === undefined}`] : []),
     ...(windowsSandbox ? ["-c", `windows.sandbox="${windowsSandbox}"`] : []),
   ];
 }
@@ -23,7 +28,8 @@ const managedFlags = new Set(["--disable-sandbox", "--dangerously-bypass-approva
 
 function changesPermissions(override: string | undefined) {
   const key = override?.split("=", 1)[0]?.replaceAll(/["'\s]/g, "");
-  return Boolean(key && /^(?:sandbox_mode|approval_policy|approvals_reviewer|default_permissions|permissions|windows)(?:\.|$)/.test(key));
+  return key === "features.prefer_mxc" || Boolean(key &&
+    /^(?:sandbox_mode|approval_policy|approvals_reviewer|default_permissions|permissions|windows)(?:\.|$)/.test(key));
 }
 
 export function codexTerminalArgs(

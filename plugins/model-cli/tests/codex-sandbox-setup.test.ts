@@ -1,7 +1,34 @@
 import { expect, it, vi } from "vitest";
-import { CodexSandboxSetup } from "../src/adapters/codex-sandbox-setup";
-import { codexTerminalArgs, withoutCodexPermissionOverrides } from "../src/adapters/codex-permissions";
+import { CodexSandboxSetup, type CodexSandboxConnection } from "../src/adapters/codex-sandbox-setup";
+import { codexPermissionConfig, codexTerminalArgs, withoutCodexPermissionOverrides } from "../src/adapters/codex-permissions";
 import type { RpcMessage } from "../src/transport/stdio-rpc";
+
+it("prefers MXC for managed Windows launches and preserves explicit compatibility mode", () => {
+  const permissionArgs = codexPermissionConfig("on-request", undefined, "linux");
+  expect(permissionArgs).not.toContain("features.prefer_mxc=true");
+  expect(codexPermissionConfig("on-request", undefined, "win32")).toEqual([
+    ...permissionArgs, "-c", "features.prefer_mxc=true",
+  ]);
+  expect(codexPermissionConfig("on-request", "unelevated", "win32")).toEqual([
+    ...permissionArgs, "-c", "features.prefer_mxc=false", "-c", 'windows.sandbox="unelevated"',
+  ]);
+});
+
+it("opens a ready Windows sandbox without prompting, provisioning or reconnecting", async () => {
+  const request = vi.fn(async () => ({ status: "ready" }));
+  const confirm = vi.fn(async () => true);
+  const setup = new CodexSandboxSetup(confirm, "win32");
+  const connect = vi.fn<CodexSandboxConnection>((action) => action({
+    request: request as (<T>(method: string) => Promise<T>),
+    subscribe: vi.fn(() => () => {}),
+  }));
+
+  await setup.ensure(undefined, undefined, undefined, { signal: new AbortController().signal }, connect);
+
+  expect(request.mock.calls).toEqual([["windowsSandbox/readiness", null]]);
+  expect(connect).toHaveBeenCalledTimes(1);
+  expect(confirm).not.toHaveBeenCalled();
+});
 
 it("coalesces the first-run dialog and native setup across both Codex surfaces", async () => {
   const listeners = new Set<(event: RpcMessage) => void>();
@@ -47,7 +74,10 @@ it("coalesces the first-run dialog and native setup across both Codex surfaces",
   expect(listeners.size).toBe(0);
 });
 
-it("reports a canceled administrator prompt and leaves the sandbox prerequisite in place", async () => {
+it.each([
+  ["os error 1223", "Windows administrator approval was canceled"],
+  ["orchestrator_helper_exit_nonzero: setup helper exited with status Some(1)", "The Codex Windows sandbox helper stopped"],
+])("reports setup failure %s without opening an unready sandbox", async (failure, message) => {
   const diagnostic = vi.spyOn(console, "warn").mockImplementation(() => {});
   const listeners = new Set<(event: RpcMessage) => void>();
   const request = vi.fn(async (method: string) => {
@@ -55,7 +85,7 @@ it("reports a canceled administrator prompt and leaves the sandbox prerequisite 
     for (const listener of listeners) {
       listener({
         method: "windowsSandbox/setupCompleted",
-        params: { mode: "elevated", success: false, error: "os error 1223" },
+        params: { mode: "elevated", success: false, error: failure },
       });
     }
     return { started: true };
@@ -65,6 +95,8 @@ it("reports a canceled administrator prompt and leaves the sandbox prerequisite 
   const open = () => setup.ensure(
     "codex-home", undefined, undefined, { signal: new AbortController().signal },
     (action) => action({
+      executable: "fixture-codex.exe",
+      userAgent: "Codex CLI/0.167.0-alpha.3.2",
       request: request as (<T>(method: string) => Promise<T>),
       subscribe(listener) {
         listeners.add(listener);
@@ -73,9 +105,13 @@ it("reports a canceled administrator prompt and leaves the sandbox prerequisite 
     }),
   );
   try {
-    await expect(open()).rejects.toThrow("Windows administrator approval was canceled");
-    await expect(open()).rejects.toThrow("Windows administrator approval was canceled");
+    await expect(open()).rejects.toThrow(message);
+    await expect(open()).rejects.toThrow(message);
     expect(confirm).toHaveBeenCalledTimes(2);
+    expect(diagnostic).toHaveBeenCalledWith("Codex Windows sandbox setup failed", {
+      step: "setupCompleted", mode: "elevated", executable: "fixture-codex.exe",
+      userAgent: "Codex CLI/0.167.0-alpha.3.2", detail: failure,
+    });
     expect(listeners.size).toBe(0);
   } finally {
     diagnostic.mockRestore();
@@ -85,7 +121,7 @@ it("reports a canceled administrator prompt and leaves the sandbox prerequisite 
 it("keeps permission overrides out of a remote Codex resume command", () => {
   expect(withoutCodexPermissionOverrides([
     "resume", "thread-id", "--model", "fixture-model", "-c", 'sandbox_mode="workspace-write"',
-    "-c", 'windows.sandbox="unelevated"', "--",
+    "-c", 'windows.sandbox="unelevated"', "-c", "features.prefer_mxc=true", "--",
   ])).toEqual(["resume", "thread-id", "--model", "fixture-model", "--"]);
 });
 
@@ -93,9 +129,11 @@ it("removes legacy sandbox bypass arguments and preserves a literal terminal pro
   expect(codexTerminalArgs([
     "--yolo", "-sdanger-full-access", "--ask-for-approval=never", "--permission-profile",
     ":unrestricted", "--config", 'windows.sandbox="disabled"', "-c", 'sandbox_mode="danger-full-access"',
-    "-cmodel_reasoning_effort=high", "--", "--yolo",
+    "-cmodel_reasoning_effort=high", "--config=features.prefer_mxc=false", "--", "--yolo",
   ], "on-request")).toEqual([
     "-cmodel_reasoning_effort=high", "-c", 'sandbox_mode="workspace-write"',
-    "-c", 'approval_policy="on-request"', "-c", 'approvals_reviewer="user"', "--", "--yolo",
+    "-c", 'approval_policy="on-request"', "-c", 'approvals_reviewer="user"',
+    ...(process.platform === "win32" ? ["-c", "features.prefer_mxc=true"] : []),
+    "--", "--yolo",
   ]);
 });

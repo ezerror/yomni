@@ -9,6 +9,7 @@ import { inheritedCodexSessionKeys } from "../src/adapters/codex-launch-environm
 
 const customId = "custom:8ddd9cd0-63be-4c3a-896d-07d8232d3086";
 const project = "workspace-a";
+const nativeMxcArgs = process.platform === "win32" ? ["-c", "features.prefer_mxc=true"] : [];
 
 describe("agent launch preferences", () => {
   let root: string;
@@ -73,6 +74,7 @@ describe("agent launch preferences", () => {
       'approval_policy="on-request"',
       "-c",
       'approvals_reviewer="user"',
+      ...nativeMxcArgs,
     ];
     expect(
       saved.agents.find(({ id }) => id === "codex")?.terminalLaunchArgs,
@@ -130,7 +132,7 @@ describe("agent launch preferences", () => {
       "-c",
       'approvals_reviewer="user"',
       ...(process.platform === "win32"
-        ? ["-c", 'windows.sandbox="unelevated"']
+        ? ["-c", "features.prefer_mxc=false", "-c", 'windows.sandbox="unelevated"']
         : []),
       "--",
       "initial prompt",
@@ -203,6 +205,7 @@ describe("agent launch preferences", () => {
       "-c", 'sandbox_mode="workspace-write"',
       "-c", 'approval_policy="on-request"',
       "-c", 'approvals_reviewer="user"',
+      ...nativeMxcArgs,
     ] });
   });
 
@@ -299,6 +302,7 @@ describe("agent launch preferences", () => {
       'approval_policy="on-request"',
       "-c",
       'approvals_reviewer="user"',
+      ...nativeMxcArgs,
       "--",
       "--model=literal-prompt",
     ]);
