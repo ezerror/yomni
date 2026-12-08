@@ -38,6 +38,7 @@ import {
 export const ConversationMessages = memo(function ConversationMessages({
   sessionId,
   disclosureScope,
+  mode = "yomni",
   identity,
   detail = false,
   deletion,
@@ -61,6 +62,7 @@ export const ConversationMessages = memo(function ConversationMessages({
 }: {
   sessionId?: string | undefined;
   disclosureScope?: string | undefined;
+  mode?: "yomni" | "cli";
   goal?: Conversation["goal"];
   identity?: AgentIdentityProps | undefined;
   detail?: boolean;
@@ -118,6 +120,7 @@ export const ConversationMessages = memo(function ConversationMessages({
       <ConversationDisclosureContext.Provider value={disclosure}>
         <ProcessTurn
           sessionId={sessionId}
+          compact={mode === "cli"}
           identity={identity}
           detail={detail}
           deletion={deletion}
@@ -136,7 +139,7 @@ export const ConversationMessages = memo(function ConversationMessages({
   return (
     <ConversationDisclosureContext.Provider value={disclosure}>
       {turns.map((turn, index) => (
-        <section className="conversation-turn" key={turn.id}>
+        <section className="conversation-turn" data-transcript={mode} key={turn.id}>
           {turn.user && (
             <div>
               <MessageView
@@ -175,6 +178,7 @@ export const ConversationMessages = memo(function ConversationMessages({
           >
             <ProcessTurn
               sessionId={sessionId}
+              compact={mode === "cli"}
               turnId={turn.id}
               identity={identity}
               detail={detail}
@@ -333,6 +337,7 @@ function formatGoalDuration(
 }
 const ProcessTurn = memo(function ProcessTurn({
   sessionId,
+  compact = false,
   turnId,
   identity,
   detail = false,
@@ -354,6 +359,7 @@ const ProcessTurn = memo(function ProcessTurn({
   runMetrics,
 }: {
   sessionId?: string | undefined;
+  compact?: boolean;
   turnId?: string;
   identity?: AgentIdentityProps | undefined;
   detail?: boolean;
@@ -460,6 +466,8 @@ const ProcessTurn = memo(function ProcessTurn({
     zh,
   });
   const failed = !running && !stopped && (failedByHost || last?.outcome === "failed");
+  const hasActivity = items.length > 0 || running || failed ||
+    (compact && !!compaction) || steps.some((message) => message.delegationReport);
   const activityLabel = i18n.t(failed ? "tools.activity.failed" : "tools.activity.title", { ns: "core" });
   const activityItems = (segment: readonly ProcessItem[]) =>
     segment.map((item, index) => {
@@ -527,6 +535,7 @@ const ProcessTurn = memo(function ProcessTurn({
             >
               <ProcessToolGroup
                 sessionId={sessionId}
+                compact={compact}
                 item={item}
                 results={results}
                 running={running}
@@ -539,7 +548,7 @@ const ProcessTurn = memo(function ProcessTurn({
       };
     });
   return (
-    <div className="process-turn">
+    <div className="process-turn" data-compact={compact || undefined}>
       {source && !sourceIsFinal && (
         <aside
           data-source-target
@@ -560,13 +569,11 @@ const ProcessTurn = memo(function ProcessTurn({
             className="conversation-agent-identity"
           />
         )}
-      {(items.length > 0 ||
-        running ||
-        failed ||
-        steps.some((message) => message.delegationReport)) && (
+      {hasActivity && (
         <ToolExecutionFilePaths paths={filePaths}>
           <ProcessActivity
             turnId={turnId}
+            compact={compact}
             findMatch={findMatch}
             label={activityLabel}
             elapsed={elapsed}
@@ -595,15 +602,17 @@ const ProcessTurn = memo(function ProcessTurn({
                       ? "上下文已压缩"
                       : "Context compacted"}
                 </span>
-                <small>
-                  {compaction === "running"
-                    ? zh
-                      ? "整理任务进展，保留关键要求"
-                      : "Preserving requirements and progress"
-                    : zh
-                      ? "继续执行任务"
-                      : "Continuing task"}
-                </small>
+                {!compact && (
+                  <small>
+                    {compaction === "running"
+                      ? zh
+                        ? "整理任务进展，保留关键要求"
+                        : "Preserving requirements and progress"
+                      : zh
+                        ? "继续执行任务"
+                        : "Continuing task"}
+                  </small>
+                )}
               </div>
             )}
           </ProcessActivity>
@@ -630,7 +639,7 @@ const ProcessTurn = memo(function ProcessTurn({
       {!final?.content &&
         !(live?.content && liveFinalAnswer) &&
         turnAttachments}
-      {stopped && (
+      {stopped && (!compact || !hasActivity || interruption === "interrupted") && (
         <p className="process-interruption" role="status">
           {i18n.t(
             interruption === "interrupted" ? "conversation.recoveryTitle" : "tools.activity.stopped",

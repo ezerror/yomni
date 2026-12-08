@@ -2,6 +2,18 @@ import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contra
 import type { ModelProfile, ModelSelection } from "@yomni/contracts";
 import { modelHarnesses } from "@yomni/model-catalog";
 import { readWorkbenchModel, writeWorkbenchModel } from "./workbench-model";
+import { yomniChatHarness } from "./tab-launch-runtimes";
+
+export function conversationTranscriptMode(
+  profile: ModelProfile | undefined,
+  selection: ModelSelection,
+): "yomni" | "cli" {
+  // Pi also uses the host model adapter, so the wire protocol alone cannot identify a CLI runtime.
+  return profile?.connection?.kind === "agent" ||
+    (selection.harness && selection.harness !== yomniChatHarness)
+    ? "cli"
+    : "yomni";
+}
 
 export function supportsConversationExecutor(
   profile: ModelProfile | undefined,

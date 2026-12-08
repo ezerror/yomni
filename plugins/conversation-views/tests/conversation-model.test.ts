@@ -7,9 +7,11 @@ import type {
 import {
   conversationModel,
   conversationModelLocked,
+  conversationTranscriptMode,
   saveConversationModel,
   supportsConversationExecutor,
 } from "../ui/features/chat/conversation-model";
+import { piChatHarness, yomniChatHarness } from "../ui/features/chat/tab-launch-runtimes";
 
 test("existing conversations retain independent choices without changing new conversation defaults", () => {
   const values = new Map<string, string>();
@@ -129,4 +131,9 @@ test("draft roles follow the selected engine's tool ownership", () => {
     supportsConversationExecutor(profile, { ...selection, harness: "managed" }),
   ).toBe(true);
   expect(supportsConversationExecutor(agentProfile, selection)).toBe(false);
+  expect(conversationTranscriptMode(agentProfile, selection)).toBe("cli");
+  expect(conversationTranscriptMode(profile, selection)).toBe("yomni");
+  expect(conversationTranscriptMode(profile, { ...selection, harness: yomniChatHarness })).toBe("yomni");
+  expect(conversationTranscriptMode(profile, { ...selection, harness: "worker" })).toBe("cli");
+  expect(conversationTranscriptMode(undefined, { ...selection, harness: piChatHarness })).toBe("cli");
 });

@@ -43,6 +43,7 @@ export function ToolTimeline({
   groupOpen = true,
   onGroupOpenChange,
   standalone = false,
+  compact = false,
   revealTool,
 }: {
   sessionId?: string | undefined;
@@ -57,6 +58,7 @@ export function ToolTimeline({
   groupOpen?: boolean;
   onGroupOpenChange?: (open: boolean) => void;
   standalone?: boolean;
+  compact?: boolean;
   revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
@@ -152,9 +154,9 @@ export function ToolTimeline({
         if (hidden && !(contributedTerminal && state === "running")) return null;
         const origin = toolExecutionOrigin(call, !!definition, message);
         const source =
-          origin === "codex"
+          !compact && origin === "codex"
             ? t("tools.source.codexNative")
-            : origin === "claude"
+            : !compact && origin === "claude"
               ? t("tools.source.claudeNative")
               : origin === "yomni"
                 ? t("tools.source.yomniPlugin")
@@ -259,6 +261,7 @@ export function ToolTimeline({
   );
   if (standalone)
     return <div className="tool-interaction-standalone">{content}</div>;
+  if (compact) return <div className="tool-timeline-list cli-tool-list">{content}</div>;
   const groupLabel = [...toolGroupCounts(entries)]
     .map(([category, count]) =>
       t(category === "other" ? "tools.count" : `tools.group.${category}`, { count }),

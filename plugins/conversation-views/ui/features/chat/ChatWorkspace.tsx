@@ -28,6 +28,7 @@ import { useStableEvent } from "./useStableEvent";
 import {
   conversationModel,
   conversationModelLocked,
+  conversationTranscriptMode,
   saveConversationModel,
   supportsConversationExecutor,
 } from "./conversation-model";
@@ -609,6 +610,13 @@ export function ChatWorkspace({
         : sessionModel;
   const selectedProfile = profiles.find(
     (profile) => profile.id === selection.profileId,
+  );
+  const transcriptSelection = roleExecution && conversationModelLocked(conversation)
+    ? roleExecution.selection
+    : sessionModel;
+  const transcriptMode = conversationTranscriptMode(
+    profiles.find((profile) => profile.id === transcriptSelection.profileId),
+    transcriptSelection,
   );
   const launchApprovalMode = activeComposerDraft
     ? undefined
@@ -3255,6 +3263,7 @@ export function ChatWorkspace({
                   <MessageLinkContext.Provider value={linkForMessage}>
                   <ConversationMessages
                     sessionId={conversation?.id}
+                    mode={transcriptMode}
                     disclosureScope={readingScope}
                     identity={conversationAgentIdentity(
                       conversation,

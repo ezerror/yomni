@@ -27,6 +27,7 @@ export function ProcessActivity({
   findMatch,
   turnId,
   elapsed,
+  compact = false,
   ...props
 }: Omit<AgentActivityProps, "items" | "failedToolCount" | "onInspectFailedTools"> & {
   items: readonly ProcessItem[];
@@ -37,6 +38,7 @@ export function ProcessActivity({
   definitions?: readonly ToolDefinition[] | undefined;
   findMatch?: ConversationFindMatch | undefined;
   turnId?: string | undefined;
+  compact?: boolean;
 }) {
   const { tools } = usePluginUi();
   const { t, i18n } = useTranslation("core");
@@ -87,6 +89,11 @@ export function ProcessActivity({
     t(category === "other" ? "tools.count" : `tools.group.${category}`, { count }),
   );
   const summary = currentAction || [...totals, elapsed].filter(Boolean).join(" · ");
+  const compactLabel = awaitingInput ? t("conversations.activity.waiting")
+    : running ? t("conversations.activity.running")
+    : props.status === "complete" ? (elapsed ?? props.label)
+    : props.status === "denied" ? t("tools.activity.stopped")
+    : props.label;
   const open = awaitingInput ? true : revealed ?? savedOpen;
   const recentStart = running ? Math.max(0, items.length - 3) : 0;
   const start = showEarlier ? 0 : Math.min(retainedStart ?? recentStart, recentStart);
@@ -104,8 +111,10 @@ export function ProcessActivity({
   return (
     <AgentActivity
       {...props}
+      label={compact ? compactLabel : props.label}
       status={awaitingInput ? "waiting" : props.status}
-      summary={summary}
+      summary={compact ? currentAction : summary}
+      {...(compact ? { failedToolCount: failedCalls.length } : {})}
       expandedActions={running && (earlier > 0 || (showEarlier && recentStart > 0)) ? (
         <Button variant="ghost" size="small" className="process-trace-filter" data-activity-review aria-expanded={showEarlier} onClick={() => {
           setRetainedStart(undefined);

@@ -7,6 +7,7 @@ import { ConversationDisclosureContext } from "./conversation-disclosure";
 
 export const ProcessToolGroup = memo(function ProcessToolGroup({
   sessionId,
+  compact,
   item,
   results,
   running,
@@ -15,6 +16,7 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
   revealTool,
 }: {
   sessionId?: string | undefined;
+  compact?: boolean;
   item: Extract<ProcessItem, { kind: "tools" }>;
   results: ReadonlyMap<string, ChatMessage>;
   running: boolean;
@@ -30,6 +32,7 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
   return (
     <ToolTimeline
       sessionId={sessionId}
+      compact={compact ?? false}
       calls={item.calls}
       results={results}
       running={running}

@@ -77,3 +77,16 @@ it("keeps earlier approvals, questions, reader choices, and the current search h
   expect(result.html).toContain("reading:open");
   expect(result.html).toContain("match:open");
 });
+
+it("places CLI tools directly in the activity with the same search and review state", () => {
+  const ids = ["old", "approval", "question", "reading", "match", "a", "b", "c"];
+  const result = render(ids, ["approval", "question"], {
+    compact: true,
+    revealTool: { toolCallId: "match" },
+  });
+  expect(result.html).toContain("cli-tool-list");
+  expect(result.html).not.toContain("<summary");
+  expect(result.ids).toEqual(ids.slice(1));
+  expect(result.html).toContain("reading:open");
+  expect(result.html).toContain("match:open");
+});
