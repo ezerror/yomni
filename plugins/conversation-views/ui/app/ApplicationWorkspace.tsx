@@ -726,7 +726,8 @@ export function ApplicationWorkspace({
         projectId={projects.snapshot.activeId}
         independentProjectId={independentProjectId.current}
         projectBusy={!projectsReady || projects.busy}
-        routingBusy={routingBusy || !!routingFailure}
+        routingBusy={routingBusy}
+        routingFailed={!!routingFailure}
         onCancelNavigation={() => {
           routing.current.cancel();
           setRoutingBusy(false);
@@ -830,6 +831,7 @@ function ProjectApp({
   projectSelector,
   navigation,
   routingBusy,
+  routingFailed,
   onCancelNavigation,
   onNavigationApplied,
 }: {
@@ -855,6 +857,7 @@ function ProjectApp({
     childPanel?: boolean,
   ) => Promise<boolean>;
   routingBusy: boolean;
+  routingFailed: boolean;
   onCancelNavigation: () => void;
   onNavigationApplied: (id: number, success: boolean) => void;
   projectId: string;
@@ -1142,13 +1145,15 @@ function ProjectApp({
       if (tab.projectId === projectId) {
         // A shared project mode receives the live session through its own region.
         // Modes with a custom context still route through the whole workspace.
-        return conversations.select(
+        const opened = await conversations.select(
           tab.sessionId,
           undefined,
           false,
           undefined,
           retainProjectConversations(),
         );
+        if (opened && routingFailed) onCancelNavigation();
+        return opened;
       }
       return onOpenConversation({ id: tab.sessionId });
     }
@@ -2208,7 +2213,7 @@ function ProjectApp({
         accountKey={accountKey}
         composerEdge={<PluginComposerEdgeSlot />}
         conversationPending={
-          routingBusy || projectBusy || conversationNavigationPending ||
+          routingBusy || routingFailed || projectBusy || conversationNavigationPending ||
           conversations.restoring || contextRestoring || !!presentation.pending
         }
         renderConversationTabs={renderTabs}
