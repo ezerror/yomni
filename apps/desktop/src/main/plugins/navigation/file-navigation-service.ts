@@ -11,6 +11,7 @@ export function registerFileNavigation(runtime: PluginRuntime): void {
     [],
     signal,
     true,
+    { promptForConsent: false },
   );
   runtime.commands.register(
     "yomni.files",

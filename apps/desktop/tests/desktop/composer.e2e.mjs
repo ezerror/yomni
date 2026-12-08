@@ -180,24 +180,24 @@ try {
   });
   await page.locator(".attachment-image-open").click();
   await expect(
-    page.locator(".attachment-image-preview[open] img"),
+    page.locator(".yomni-image-viewer[open] img"),
   ).toBeVisible();
   await page.evaluate(() => {
     document.documentElement.dataset.theme = "dark";
   });
-  await expect(page.locator(".attachment-image-preview[open]")).toHaveCSS(
+  await expect(page.locator(".yomni-image-viewer[open]")).toHaveCSS(
     "padding",
     "0px",
   );
-  await expect(page.locator(".attachment-image-preview[open]")).toHaveCSS(
+  await expect(page.locator(".yomni-image-viewer[open]")).toHaveCSS(
     "background-color",
     "rgba(0, 0, 0, 0)",
   );
   await page.evaluate(() => {
     document.documentElement.dataset.theme = "light";
   });
-  await page.locator(".attachment-preview-close").click();
-  await expect(page.locator(".attachment-image-preview[open]")).toHaveCount(0);
+  await page.getByRole("button", { name: "关闭图片预览" }).click();
+  await expect(page.locator(".yomni-image-viewer[open]")).toHaveCount(0);
   await page.screenshot({ path: join(data, "image-attachment.png") });
   await app.close();
   app = undefined;

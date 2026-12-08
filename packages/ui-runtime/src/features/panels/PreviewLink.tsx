@@ -1,9 +1,14 @@
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { LinkPreview } from "@yomni/ui/link-preview";
 import { WebsiteFavicon } from "@yomni/ui/agent-result-link";
 import { FileReference, parseFileReference } from "@yomni/ui/files";
 import { usePanels } from "./PanelProvider";
+import { LoadedImagePreview } from "../../media/ImagePreview";
+import {
+  useWorkspaceImage,
+  workspaceImageMime,
+} from "../../media/workspace-image";
 
 /** Capability routing keeps chat rendering independent of the installed preview plugin. */
 export function PreviewLink({
@@ -41,31 +46,54 @@ function NavigationLink({
   const loadPreview = (url: string) => services.linkPreview.get(url);
   const panels = usePanels();
   const reference = href ? parseFileReference(href) : undefined;
+  const [expandedPath, setExpandedPath] = useState<string>();
+  const loadImage = useWorkspaceImage(reference?.path ?? "");
   if (
     reference &&
     props["data-open-external" as keyof typeof props] !== "true"
   ) {
-    if (!fileIcon)
-      return (
-        <a
-          {...props}
-          href={href}
-          onClick={(event) => {
-            event.preventDefault();
-            panels.openFile(reference.path, "", reference);
-          }}
-        >
-          {children}
-        </a>
-      );
-    return (
-      <FileReference
-        path={reference.path}
-        location={reference}
-        onOpen={(path) => panels.openFile(path, "", reference)}
+    const { path, line } = reference;
+    const fileName = path.split(/[\\/]/).at(-1) || path;
+    const openFile = () => panels.openFile(path, "", reference);
+    const followFile = () => {
+      if (!line && workspaceImageMime(path)) setExpandedPath(path);
+      else openFile();
+    };
+    const link = !fileIcon ? (
+      <a
+        {...props}
+        href={href}
+        onClick={(event) => {
+          event.preventDefault();
+          followFile();
+        }}
       >
+        {children}
+      </a>
+    ) : (
+      <FileReference path={path} location={reference} onOpen={followFile}>
         {children === href ? undefined : children}
       </FileReference>
+    );
+    const close = () => setExpandedPath(undefined);
+    return (
+      <>
+        {link}
+        {expandedPath === path && (
+          <LoadedImagePreview
+            key={path}
+            load={loadImage}
+            alt={fileName}
+            fileName={fileName}
+            onClose={close}
+            onOpen={openFile}
+            onLoadFailure={() => {
+              close();
+              openFile();
+            }}
+          />
+        )}
+      </>
     );
   }
   const link = (
@@ -103,7 +131,11 @@ function NavigationLink({
       }}
     >
       {!props["aria-label"] && <WebsiteFavicon href={href} />}
-      {fileIcon ? <span className="yomni-link-label">{children}</span> : children}
+      {fileIcon ? (
+        <span className="yomni-link-label">{children}</span>
+      ) : (
+        children
+      )}
     </a>
   );
   if (fileIcon && href && /^(?:https?:|\/\/)/i.test(href)) {

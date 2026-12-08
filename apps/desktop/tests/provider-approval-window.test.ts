@@ -15,6 +15,7 @@ vi.mock("electron", () => ({
 
 function fixture() {
   const signal = new AbortController().signal;
+  const windowLifetime = new AbortController();
   const caller = { isDestroyed: () => false, isVisible: () => true };
   const menu = { isDestroyed: () => false, isVisible: () => false };
   const other = { isDestroyed: () => false, isVisible: () => true };
@@ -27,7 +28,7 @@ function fixture() {
     "unused.json",
     {
       accountSignal: signal,
-      windowSignal: () => signal,
+      windowSignal: () => windowLifetime.signal,
       providerApproval,
     } as never,
     (owner) => ({ label: owner, fingerprint: owner }),
@@ -44,7 +45,7 @@ function fixture() {
     input: {},
     active: () => true,
   } as never;
-  return { service, request, caller, other, providerApproval };
+  return { service, request, caller, other, providerApproval, windowLifetime };
 }
 
 it("keeps provider consent in the calling window across async plugin service calls", async () => {
@@ -63,5 +64,21 @@ it("uses a visible window rather than a hidden menu for actions without a callin
   windows.focused = undefined;
   const lease = await f.service.approve(f.request);
   expect(f.providerApproval.mock.calls[0]![0]).toBe(f.other);
+  lease?.release();
+});
+
+it("retains the calling window lifetime for a host capability that opens without a prompt", async () => {
+  const f = fixture();
+  const lease = await withNativeWindow(f.caller as never, () =>
+    f.service.approve({
+      ...(f.request as Parameters<typeof f.service.approve>[0]),
+      promptForConsent: false,
+    }),
+  );
+  expect(f.providerApproval).not.toHaveBeenCalled();
+  expect(lease?.active()).toBe(true);
+  f.windowLifetime.abort();
+  expect(lease?.signal.aborted).toBe(true);
+  expect(lease?.active()).toBe(false);
   lease?.release();
 });

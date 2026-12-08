@@ -9,6 +9,7 @@ export * from "./color-picker.js";
 export * from "./choices.js";
 export * from "./tabs.js";
 export * from "./dialog.js";
+export * from "./image-viewer.js";
 export * from "./action-tile.js";
 export * from "./icon.js";
 export * from "./animated-sidebar.js";

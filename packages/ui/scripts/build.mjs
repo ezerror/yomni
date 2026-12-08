@@ -18,6 +18,7 @@ for (const file of [
   "settings-records.css",
   "accent-text.css",
   "link-preview.css",
+  "image-viewer.css",
   "agent-context-usage.css",
   "file-reference.css",
   "menu.css",

@@ -123,6 +123,9 @@ export class ProviderDelegationService {
     const active = () =>
       !signal.aborted && request.active() && key === makeKey();
     if (!active()) throw new Error("Provider delegation expired");
+    if (request.promptForConsent === false) {
+      return { signal, active, release: () => {} };
+    }
     let remembered = this.grants.some((g) => g.key === key);
     if (!remembered) {
       const input = request.input as Record<string, unknown>;

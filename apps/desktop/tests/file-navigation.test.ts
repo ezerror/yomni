@@ -67,12 +67,8 @@ async function fixture() {
       _signal: AbortSignal,
     ): Promise<{ id: string; remember: boolean } | undefined> => undefined,
   );
-  providers.configure({
-    get: (id, version) => defaults.get(id, version),
-    set: (id, version, value) => defaults.set(id, version, value),
-    choose,
-    changed: () => {},
-    approve: async (request) => {
+  const approve = vi.fn(
+    async (request: import("@yomni/plugin-host").ProviderDelegationRequest) => {
       const granted = JSON.stringify([...grants]);
       return {
         signal: request.context.signal,
@@ -81,6 +77,13 @@ async function fixture() {
         release() {},
       };
     },
+  );
+  providers.configure({
+    get: (id, version) => defaults.get(id, version),
+    set: (id, version, value) => defaults.set(id, version, value),
+    choose,
+    changed: () => {},
+    approve,
   });
   providers.register("example", [definition], [], new AbortController().signal);
   const add = (
@@ -127,6 +130,7 @@ async function fixture() {
     providers,
     defaults,
     choose,
+    approve,
     enabled,
     grants,
     consumed,
@@ -178,6 +182,7 @@ describe("generic capability providers", () => {
     expect(f.available()).toBe(true);
     expect(called).not.toHaveBeenCalled();
     expect(await f.run()).toEqual({ path: "file.md" });
+    expect(f.approve.mock.calls[0]?.[0].promptForConsent).toBe(true);
     await expect(f.run({ bad: true })).rejects.toThrow(
       "Invalid capability input",
     );
@@ -413,6 +418,12 @@ describe("generic capability providers", () => {
       opened: true,
       path: join(directory, "workspace", "src/file.ts"),
     });
+    expect(f.approve.mock.calls[0]?.[0].promptForConsent).toBe(false);
+    expect(() =>
+      f.providers.register("example", [], [], context().signal, false, {
+        promptForConsent: false,
+      }),
+    ).toThrow();
   });
 });
 

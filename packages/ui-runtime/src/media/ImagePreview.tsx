@@ -1,51 +1,77 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import "./media.css";
-import { useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
-import { X } from "@yomni/ui/icons";
+import { ImageViewer } from "@yomni/ui/image-viewer";
+import { useStableEvent } from "../hooks/useStableEvent";
 
-/** The browser top layer makes the whole workbench inert, including plugin panes. */
-export function ImagePreview({
-  src,
-  alt,
-  onClose,
-}: {
-  src: string;
+type PreviewProps = {
   alt: string;
   onClose: () => void;
-}) {
+  onOpen?: (() => void) | undefined;
+};
+
+export function ImagePreview(
+  props: PreviewProps & {
+    src?: string | undefined;
+    failed?: boolean | undefined;
+    download?: string | undefined;
+  },
+) {
   const { t } = useTranslation("core");
-  const dialog = useRef<HTMLDialogElement>(null);
+  return (
+    <ImageViewer
+      {...props}
+      labels={{
+        title: t("imagePreview.title"),
+        loading: t("imagePreview.loading"),
+        unavailable: t("imagePreview.unavailable"),
+        zoomIn: t("imagePreview.zoomIn"),
+        zoomOut: t("imagePreview.zoomOut"),
+        actualSize: t("imagePreview.actualSize"),
+        fit: t("imagePreview.fit"),
+        open: t("imagePreview.open"),
+        download: t("imagePreview.download"),
+        close: t("attachments.closeImage"),
+      }}
+    />
+  );
+}
+
+export function LoadedImagePreview({
+  load,
+  fileName,
+  onLoadFailure,
+  ...props
+}: PreviewProps & {
+  load: (signal: AbortSignal) => Promise<Blob>;
+  fileName: string;
+  onLoadFailure?: (() => void) | undefined;
+}) {
+  const [source, setSource] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const reportFailure = useStableEvent(() => {
+    setFailed(true);
+    onLoadFailure?.();
+  });
   useEffect(() => {
-    const element = dialog.current!;
-    element.showModal();
-    return () => element.close();
-  }, []);
-  return createPortal(
-    <dialog
-      ref={dialog}
-      className="chat-image-preview"
-      role="dialog"
-      aria-modal="true"
-      aria-label={alt}
-      onClose={(event) => {
-        // StrictMode reopens the dialog before cleanup's queued close event arrives.
-        if (!event.currentTarget.open) onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === dialog.current) dialog.current.close();
-      }}
-    >
-      <button
-        type="button"
-        autoFocus
-        aria-label={t("attachments.closeImage")}
-        onClick={() => dialog.current?.close()}
-      >
-        <X size={22} />
-      </button>
-      <img src={src} alt={alt} />
-    </dialog>,
-    document.body,
+    const controller = new AbortController();
+    let url: string | undefined;
+    setSource(undefined);
+    setFailed(false);
+    void load(controller.signal)
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        setSource(url);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) reportFailure();
+      });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [load, reportFailure]);
+  return (
+    <ImagePreview {...props} src={source} failed={failed} download={fileName} />
   );
 }

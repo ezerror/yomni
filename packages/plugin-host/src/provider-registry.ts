@@ -19,6 +19,7 @@ interface Definition {
   value: PluginCapabilityDefinition;
   signal: AbortSignal;
   host: boolean;
+  promptForConsent: boolean;
   validate: ValidateFunction;
 }
 interface Implementation {
@@ -35,6 +36,7 @@ export interface ProviderApprovalLease {
 export interface ProviderDelegationRequest {
   readonly source: string;
   readonly sourceHost: boolean;
+  readonly promptForConsent: boolean;
   readonly capability: PluginCapabilityDefinition;
   readonly provider: PluginProviderContribution & { owner: string };
   readonly command: {
@@ -94,8 +96,9 @@ export class ProviderRegistry {
     providers: readonly PluginProviderContribution[],
     signal: AbortSignal,
     host = false,
+    options?: { promptForConsent: false },
   ): () => void {
-    if (host !== isHostNamespace(owner))
+    if (host !== isHostNamespace(owner) || (options && !host))
       throw new Error("Host capability namespace is reserved");
     const lifetime = new AbortController();
     const registrationSignal = AbortSignal.any([signal, lifetime.signal]);
@@ -110,6 +113,7 @@ export class ProviderRegistry {
           value,
           signal: registrationSignal,
           host,
+          promptForConsent: options?.promptForConsent ?? true,
           validate: this.validator.compile(value.inputSchema),
         },
       ];
@@ -404,6 +408,7 @@ export class ProviderRegistry {
       this.preferences.approve({
         source,
         sourceHost: this.host(source),
+        promptForConsent: definition.promptForConsent,
         capability: structuredClone(definition.value),
         provider: { ...structuredClone(chosen.value), owner: chosen.owner },
         command: {

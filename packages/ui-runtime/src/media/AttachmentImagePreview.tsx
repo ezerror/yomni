@@ -1,10 +1,7 @@
-import "./media.css";
-import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
-import { attachmentImage } from "./attachment-images";
-import { useEffect, useRef, useState } from "react";
-import { X } from "@yomni/ui/icons";
+import { useCallback } from "react";
 import type { Attachment } from "@yomni/contracts";
-import { useTranslation } from "react-i18next";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { LoadedImagePreview } from "./ImagePreview";
 
 export function AttachmentImagePreview({
   file,
@@ -13,50 +10,25 @@ export function AttachmentImagePreview({
   file: Attachment | null;
   onClose: () => void;
 }) {
-  const { t } = useTranslation("core");
-  const dialog = useRef<HTMLDialogElement>(null);
-  const services = useApplicationServices();
-  const [source, setSource] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!file) return;
-    const element = dialog.current;
-    element?.showModal();
-    let active = true;
-    setSource(null);
-    void attachmentImage(file.id, "preview", services.attachments)
-      .then((value) => {
-        if (active) setSource(value);
-      })
-      .catch(() => {
-        if (active) setSource(null);
-      });
-    return () => {
-      active = false;
-      element?.close();
-    };
-  }, [file]);
-
+  const { attachments } = useApplicationServices();
+  const id = file?.id;
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const { bytes, mimeType } = await attachments
+        .withScope({ signal })
+        .bytes(id!);
+      return new Blob([new Uint8Array(bytes)], { type: mimeType });
+    },
+    [attachments, id],
+  );
+  if (!file) return null;
   return (
-    <dialog
-      ref={dialog}
-      className="attachment-image-preview"
+    <LoadedImagePreview
+      key={file.id}
+      load={load}
+      alt={file.name}
+      fileName={file.name}
       onClose={onClose}
-      onClick={(event) => {
-        if (event.target === dialog.current) dialog.current.close();
-      }}
-    >
-      <button
-        type="button"
-        className="attachment-preview-close"
-        aria-label={t("attachments.closeImage")}
-        onClick={() => dialog.current?.close()}
-      >
-        <X size={18} />
-      </button>
-      {source ? (
-        <img src={source} alt={file?.name ?? ""} />
-      ) : null}
-    </dialog>
+    />
   );
 }

@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { usePluginUi } from "@yomni/ui-runtime";
-import { ImagePreview } from "@yomni/ui-runtime";
-import { applicationServices } from "@yomni/plugin-sdk/application-clients";
-import { conversationWorkspace } from "../../app/conversation-workspace";
-import { domainProjectId } from "../../app/project-scope";
-import { boundedImageCanvas } from "@yomni/ui-runtime";
+import { useTranslation } from "react-i18next";
+import {
+  boundedImageCanvas,
+  ImagePreview,
+  LoadedImagePreview,
+  usePanels,
+  useWorkspaceImage,
+  workspaceImageMime,
+} from "@yomni/ui-runtime";
 
 function localPath(src: string) {
   try {
@@ -19,7 +22,7 @@ function localPath(src: string) {
   }
 }
 export const isLocalImage = (src: string) =>
-  /\.(png|jpe?g|webp|gif|bmp)$/i.test(localPath(src)) &&
+  !!workspaceImageMime(localPath(src)) &&
   !/^[a-z][a-z0-9+.-]*:/i.test(localPath(src).replace(/^[a-z]:[\\/]/i, ""));
 export function MarkdownImage({
   src = "",
@@ -28,7 +31,10 @@ export function MarkdownImage({
   src?: string | undefined;
   alt?: string | undefined;
 }) {
-  const { projectId, sessionId } = usePluginUi();
+  const { t } = useTranslation("core");
+  const panels = usePanels();
+  const path = isLocalImage(src) ? localPath(src) : "";
+  const loadImage = useWorkspaceImage(path);
   const [source, setSource] = useState<string>();
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
@@ -36,36 +42,23 @@ export function MarkdownImage({
     let imageUrl: string | undefined;
     const controller = new AbortController();
     setSource(undefined);
-    if (isLocalImage(src)) {
+    if (path) {
       void (async () => {
-        const workspace = await conversationWorkspace(projectId, sessionId);
-        if (!workspace.path || !active) return;
-        const project = domainProjectId(projectId);
-        const { bytes } = await applicationServices()
-          .filesystem.withScope({
-            ...(project ? { projectId: project } : {}),
-            ...(sessionId ? { sessionId } : {}),
-            signal: controller.signal,
-          })
-          .readBytes({ workspacePath: workspace.path, path: localPath(src) });
+        const image = await loadImage(controller.signal);
         if (!active) return;
-        const extension = localPath(src).split(".").pop()?.toLowerCase();
-        const mimeType =
-          extension === "jpg" || extension === "jpeg"
-            ? "image/jpeg"
-            : `image/${extension}`;
-        const canvas = await boundedImageCanvas(bytes, mimeType, 1800, 1400);
-        const blob = await new Promise<Blob>((resolve, reject) =>
-          canvas.toBlob(
-            (value) =>
-              value
-                ? resolve(value)
-                : reject(new Error("Image preview is unavailable.")),
-            "image/png",
-          ),
-        );
+        const canvas = await boundedImageCanvas(
+          new Uint8Array(await image.arrayBuffer()),
+          image.type,
+          900,
+          700,
+        ).catch(() => undefined);
+        const blob = canvas
+          ? await new Promise<Blob | null>((resolve) =>
+              canvas.toBlob(resolve, "image/png"),
+            )
+          : null;
         if (!active) return;
-        imageUrl = URL.createObjectURL(blob);
+        imageUrl = URL.createObjectURL(blob ?? image);
         return imageUrl;
       })()
         .then((value) => {
@@ -78,26 +71,40 @@ export function MarkdownImage({
       controller.abort();
       if (imageUrl) URL.revokeObjectURL(imageUrl);
     };
-  }, [src, projectId, sessionId]);
+  }, [src, path, loadImage]);
   if (!source)
     return <span className="message-image-fallback">{alt || src}</span>;
+  const fileName = path.split(/[\\/]/).at(-1) || "";
+  const label = alt || fileName || t("imagePreview.title");
+  const close = () => setExpanded(false);
   return (
     <span className="message-inline-image">
       <button
         className="chat-image-trigger"
         type="button"
         onClick={() => setExpanded(true)}
-        aria-label={alt || "图片预览 / Image preview"}
+        aria-label={label}
       >
         <img src={source} alt={alt} loading="lazy" />
       </button>
-      {expanded && (
-        <ImagePreview
-          src={source}
-          alt={alt || "图片预览 / Image preview"}
-          onClose={() => setExpanded(false)}
-        />
-      )}
+      {expanded &&
+        (path ? (
+          <LoadedImagePreview
+            key={path}
+            load={loadImage}
+            alt={label}
+            fileName={fileName}
+            onClose={close}
+            onOpen={() => panels.openFile(path, label)}
+          />
+        ) : (
+          <ImagePreview
+            src={source}
+            alt={label}
+            onOpen={() => panels.openWeb(src, label)}
+            onClose={close}
+          />
+        ))}
     </span>
   );
 }

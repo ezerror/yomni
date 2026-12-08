@@ -107,6 +107,10 @@
       "types": "./dist/dialog.d.ts",
       "import": "./dist/dialog.js"
     },
+    "./image-viewer": {
+      "types": "./dist/image-viewer.d.ts",
+      "import": "./dist/image-viewer.js"
+    },
     "./yomni-brand": {
       "types": "./dist/yomni-brand.d.ts",
       "import": "./dist/yomni-brand.js"
