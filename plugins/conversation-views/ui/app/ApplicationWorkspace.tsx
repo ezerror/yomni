@@ -1210,15 +1210,18 @@ function ProjectApp({
         } else if (tab && action === "select") {
           await activateConversationTab(tab);
         } else if (tab && action === "close") {
+          let next: ConversationTab | undefined;
           if (tab.id === activeTabId) {
             const index = conversationTabs.findIndex(({ id }) => id === tab.id);
-            const next =
-              conversationTabs[index + 1] ?? conversationTabs[index - 1];
-            const opened = next ? await activateConversationTab(next) : await newDraft(projectId, true);
-            if (!opened) return;
+            next = conversationTabs[index + 1] ?? conversationTabs[index - 1];
+            onCancelNavigation();
+            setSourceTarget(undefined);
+            setAttentionTarget(undefined);
+            conversations.newDraft(undefined, true);
           }
           setConversationTabs((current) => current.filter(({ id }) => id !== tab.id));
           clearAgentSetup(tab.id);
+          if (next) await activateConversationTab(next);
         }
       } catch (error) {
         console.warn("Conversation tab navigation failed", error);
@@ -2144,6 +2147,7 @@ function ProjectApp({
                   onAgentLaunchError={() => setWorkbenchError(t("conversation.tabs.agentLaunchFailed"))}
                   localAgentLaunch={!(active?.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://")}
                   disabled={tabsPending || tabTransition || submissionPending}
+                  closeDisabled={tabsPending || tabTransition}
                   onNew={(executor, model, launchAgentId) =>
                     void changeConversationTabs("new", undefined, executor, model, launchAgentId)
                   }

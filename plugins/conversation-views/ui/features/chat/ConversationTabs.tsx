@@ -54,6 +54,7 @@ export function ConversationTabs({
   activeId,
   tabs,
   disabled,
+  closeDisabled,
   projectIds,
   profiles,
   preferredModel,
@@ -79,6 +80,7 @@ export function ConversationTabs({
   activeId: string;
   tabs: readonly ConversationTab[];
   disabled: boolean;
+  closeDisabled: boolean;
   projectIds: readonly string[];
   profiles: readonly ModelProfile[];
   preferredModel: ModelSelection;
@@ -273,12 +275,12 @@ export function ConversationTabs({
     onSelect(tab);
   };
   const close = (tab: ConversationTab) => {
-    if (disabled) return;
+    if (closeDisabled) return;
     if (returning && tab.sessionId === activeSession) {
       void changeSurface().then((switched) => { if (switched) onClose(tab); });
     } else onClose(tab);
   };
-  const canClose = () => !disabled;
+  const canClose = () => !closeDisabled;
   const toolTabs = panels.mainPanels.filter(({ tab }) =>
     tab.id !== terminal?.id || !terminalSession(tab.resource)).map(({ id, tab }) => ({
     id,
