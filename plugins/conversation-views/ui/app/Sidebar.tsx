@@ -71,6 +71,7 @@ export function Sidebar({
   resetKey,
   projects,
   projectLabels,
+  worktrees,
   items,
   settingsOpen,
   onNew,
@@ -101,6 +102,7 @@ export function Sidebar({
   const shared = {
     allItems: items,
     projectLabels,
+    worktrees,
     activeId: undefined,
     conversationView: settingsOpen ? undefined : conversationView,
     onSelect,

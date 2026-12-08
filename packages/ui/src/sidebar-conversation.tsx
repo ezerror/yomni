@@ -2,14 +2,95 @@
 import type { ReactElement, ReactNode } from "react";
 import { Menu, type MenuItem } from "./menu.js";
 import { Tooltip } from "./tooltip.js";
-import { ChevronDown, ChevronRight, Folder } from "./icons.js";
+import {
+  ChevronDown,
+  ChevronRight,
+  CircleDot,
+  Folder,
+  GitBranch,
+  GitFork,
+} from "./icons.js";
 import { cx } from "./provider.js";
+import { SidebarOverflowTitle } from "./sidebar-overflow-title.js";
+
+type ConversationTime = { value: string; label: string };
+
+interface ConversationWorktree {
+  name?: string | undefined;
+  branch?: string | undefined;
+  commit?: string | undefined;
+}
+
+function ConversationWorktreeLabel({
+  name,
+  branch,
+  commit,
+  preferRef = false,
+}: ConversationWorktree & { preferRef?: boolean }) {
+  const ref = branch ?? commit;
+  const Icon = name ? GitFork : commit ? CircleDot : GitBranch;
+  const first = preferRef ? (ref ?? name) : (name ?? ref);
+  const second = preferRef ? name : ref;
+  return (
+    <span className="yomni-sidebar-worktree-label">
+      <Icon size={13} aria-hidden="true" />
+      <span className="yomni-sidebar-worktree-primary">{first}</span>
+      {second && second !== first && (
+        <span className="yomni-sidebar-worktree-secondary">
+          <span aria-hidden="true">· </span>{second}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function SidebarConversationCardContent({
+  title,
+  project,
+  worktree,
+  time,
+  detail,
+  descriptionId,
+}: {
+  title: string;
+  project?: string | undefined;
+  worktree?: ConversationWorktree | undefined;
+  time?: ConversationTime | undefined;
+  detail?: string | undefined;
+  descriptionId?: string | undefined;
+}) {
+  return (
+    <span className="yomni-sidebar-card-content">
+      <span className="yomni-sidebar-card-heading">
+        <SidebarOverflowTitle>{title}</SidebarOverflowTitle>
+        {time && (
+          <time className="yomni-sidebar-card-time" dateTime={time.value}>
+            {time.label}
+          </time>
+        )}
+      </span>
+      {(project || worktree || detail) && (
+        <span className="yomni-sidebar-card-meta" id={descriptionId}>
+          {worktree && <ConversationWorktreeLabel {...worktree} preferRef />}
+          {project && (
+            <span className="yomni-sidebar-card-project">
+              {!worktree && <Folder size={13} aria-hidden="true" />}
+              <span>{project}</span>
+            </span>
+          )}
+          {detail && <span className="yomni-sidebar-card-detail">{detail}</span>}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** Neutral sidebar preview with room for the full title and its context. */
 export function SidebarConversationPreview({
   title,
   project,
   activity,
+  worktree,
   time,
   open,
   children,
@@ -17,7 +98,8 @@ export function SidebarConversationPreview({
   title: string;
   project?: string | undefined;
   activity?: string | undefined;
-  time?: { value: string; label: string } | undefined;
+  worktree?: ConversationWorktree | undefined;
+  time?: ConversationTime | undefined;
   open?: boolean | undefined;
   children: ReactElement;
 }) {
@@ -34,7 +116,7 @@ export function SidebarConversationPreview({
             <strong>{title}</strong>
             {time && <time dateTime={time.value}>{time.label}</time>}
           </div>
-          {(project || activity) && (
+          {(project || activity || worktree) && (
             <div className="yomni-sidebar-chat-preview-detail">
               {project && (
                 <span>
@@ -42,6 +124,7 @@ export function SidebarConversationPreview({
                   {project}
                 </span>
               )}
+              {worktree && <ConversationWorktreeLabel {...worktree} />}
               {activity && <span>{activity}</span>}
             </div>
           )}
@@ -84,6 +167,7 @@ export function SidebarGroupToggle({
 /** Shared menu, status and quick-action placement. Consumers supply business content. */
 export function SidebarConversationRow({
   children,
+  card = false,
   status,
   className,
   actionsLabel,
@@ -92,6 +176,7 @@ export function SidebarConversationRow({
   onOpenChange,
 }: {
   children: ReactNode;
+  card?: boolean;
   status?: ReactNode;
   className?: string;
   onOpenChange?: (open: boolean) => void;
@@ -107,7 +192,7 @@ export function SidebarConversationRow({
 }) {
   return (
     <Menu
-      className={cx("yomni-sidebar-conversation-row", className)}
+      className={cx("yomni-sidebar-conversation-row", card && "yomni-sidebar-conversation-card", className)}
       label={actionsLabel}
       items={items}
       onOpenChange={onOpenChange}

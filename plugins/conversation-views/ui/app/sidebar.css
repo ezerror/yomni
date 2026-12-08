@@ -319,38 +319,23 @@
 .app-sidebar .conversation-group {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 4px;
   margin: 0;
 }
 .app-sidebar .conversation-row {
   margin: 0;
   border: 0;
 }
-.app-sidebar .conversation {
-  height: var(--yomni-sidebar-row-height, 30px);
-  min-height: var(--yomni-sidebar-row-height, 30px);
+.app-sidebar .conversation-row > .conversation {
+  height: auto;
+  min-height: 44px;
   box-sizing: border-box;
-  padding: 5px 8px;
+  padding: 5px 9px;
   font-family: var(--font-ui-family);
-  line-height: 20px;
-  gap: 7px;
+  line-height: 19px;
   font-size: var(--font-sidebar);
   font-weight: var(--font-ui-weight, 430);
   color: var(--yomni-ink);
-}
-.app-sidebar .conversation > svg {
-  display: none;
-}
-.app-sidebar .conversation-row-content {
-  display: block;
-  min-width: 0;
-  flex: 1;
-}
-.app-sidebar .conversation-row-title {
-  font-weight: inherit;
-}
-.app-sidebar .conversation-row-meta {
-  display: none;
 }
 .app-sidebar .conversation-activity {
   order: 2;
@@ -361,14 +346,8 @@
 .app-sidebar .conversation-activity.approval {
   color: var(--yomni-accent);
 }
-.app-sidebar .conversation-row.active {
-  --conversation-row-surface: var(--conversation-selected-surface);
-  background: var(--conversation-row-surface);
-  border: 0;
-  box-shadow: none;
-}
 .app-sidebar .conversation-row.active .conversation {
-  color: var(--yomni-sidebar-selected-color);
+  color: var(--yomni-ink);
 }
 .app-sidebar .conversation-list-empty,
 .app-sidebar .conversation-empty {
@@ -651,16 +630,8 @@
   opacity: 1;
 }
 
-.app-sidebar .project-conversations .conversation {
-  padding-left: 32px;
-}
-.app-sidebar .conversation-row:hover {
-  --conversation-row-surface: var(--conversation-hover-surface);
-  background: var(--conversation-row-surface);
-}
-.app-sidebar .conversation-row.active:hover,
-.app-sidebar .conversation-row.selected:hover {
-  --conversation-row-surface: var(--conversation-selected-surface);
+.app-sidebar .project-conversations .conversation-sort-item {
+  margin-inline-start: 15px;
 }
 
 .app-sidebar .conversation-row > .yomni-menu-trigger,
@@ -841,11 +812,6 @@
   right: calc(50% - 12px);
   top: calc(50% - 12px);
 }
-.app-sidebar .conversation-row.selected {
-  --conversation-row-surface: var(--conversation-selected-surface);
-  background: var(--conversation-row-surface);
-  border-radius: 12.5px;
-}
 .yomni-animated-sidebar-group[data-unread-collapsed]
   > .yomni-animated-sidebar-group-heading {
   position: relative;
@@ -949,7 +915,7 @@
   ):not(:has(.conversation-background)) {
   --sidebar-row-visible-status: 0px;
 }
-.app-sidebar .yomni-sidebar-title-row > :is(.project-select, .conversation) {
+.app-sidebar .yomni-sidebar-title-row:not(.yomni-sidebar-conversation-card) > :is(.project-select, .conversation) {
   padding-inline-end: max(
     8px,
     calc(
@@ -995,6 +961,14 @@
   display: flex;
   align-items: center;
   gap: 4px;
+}
+.app-sidebar .yomni-sidebar-conversation-card > :is(.conversation-pin, .yomni-menu-trigger) {
+  top: 2px;
+  transform: none;
+}
+.app-sidebar .yomni-sidebar-conversation-card > .sidebar-row-status {
+  bottom: auto;
+  height: 25px;
 }
 .app-sidebar .sidebar-status-unread {
   width: 24px;

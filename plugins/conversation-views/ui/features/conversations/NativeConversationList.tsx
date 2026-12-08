@@ -3,14 +3,16 @@ import type {
   SessionId,
 } from "@yomni/contracts";
 import { ConversationList } from "./ConversationList";
+import type { SidebarWorktrees } from "./useSidebarWorktrees";
 
 export function NativeConversationList(
-  options: NativeConversationListPresentation,
+  options: NativeConversationListPresentation & { worktrees?: SidebarWorktrees },
 ) {
   return (
     <ConversationList
       key={options.scopeKey}
       items={options.items}
+      worktrees={options.worktrees}
       activeId={options.activeId as SessionId | undefined}
       archived={false}
       onArchiveView={() => {}}

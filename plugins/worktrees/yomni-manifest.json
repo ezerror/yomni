@@ -1394,6 +1394,10 @@
     "yomni.composer.coordinate"
   ],
   "provides": {
+    "yomni.worktrees.catalog": {
+      "contract": "yomni.worktrees.catalog",
+      "apiVersion": 1
+    },
     "yomni.worktrees.resources": {
       "contract": "yomni.worktrees.resources",
       "apiVersion": 1

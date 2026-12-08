@@ -49,18 +49,6 @@
   font: inherit;
   text-align: left;
 }
-.conversation-project-tag {
-  flex: 0 1 auto;
-  max-width: 85px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 10px;
-  border: 1px solid var(--yomni-line);
-  border-radius: 4px;
-  padding: 1px 5px;
-  color: var(--yomni-muted);
-}
 .conversation-list-tools button {
   display: inline-flex;
   align-items: center;
@@ -104,9 +92,6 @@
   margin-left: 10px;
   flex-shrink: 0;
 }
-.conversation-row.selected {
-  background: var(--yomni-sidebar-selected, var(--yomni-soft));
-}
 .conversation-inline-edit {
   width: 100%;
   padding: 4px 6px;
@@ -138,9 +123,6 @@
   display: flex;
   align-items: center;
   border-radius: 9px;
-}
-.conversation-row.active {
-  background: var(--yomni-sidebar-selected, var(--yomni-soft));
 }
 .conversation-row > .conversation {
   min-width: 0;
@@ -190,14 +172,6 @@
     background 0.16s,
     border-color 0.16s;
 }
-.conversation-row:hover {
-  background: var(--yomni-soft);
-  border-color: var(--yomni-line);
-}
-.conversation-row.active {
-  background: color-mix(in srgb, var(--yomni-accent) 10%, var(--yomni-page));
-  border-color: transparent;
-}
 .conversation-row.active > .conversation {
   color: var(--yomni-ink);
   font-weight: 550;
@@ -219,43 +193,6 @@
 }
 .conversation-row.active > .conversation svg {
   color: var(--yomni-muted);
-}
-.conversation-row-content {
-  display: flex;
-  align-items: center;
-  flex: 1;
-  min-width: 0;
-  gap: 6px;
-}
-.conversation-row-content.has-activity {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 3px;
-}
-.conversation-row-meta {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 6px;
-  flex: 0 1 auto;
-}
-.conversation-row-meta .conversation-project-tag {
-  border: 0;
-  padding: 0;
-  max-width: 72px;
-  font-size: 11px;
-}
-.conversation-activity-label {
-  flex: none;
-  font-size: 11px;
-  font-weight: 400;
-  color: var(--yomni-accent);
-}
-.conversation-activity-label.waiting {
-  color: light-dark(#97630b, #e0c08f);
-}
-.conversation-activity-label.failed {
-  color: light-dark(#b23f51, #d798a2);
 }
 @media (prefers-reduced-motion: reduce) {
   .conversation-row {

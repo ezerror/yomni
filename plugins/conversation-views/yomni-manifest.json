@@ -5,6 +5,7 @@
     "yomni.app-conversations.read",
     "yomni.app-conversations.write",
     "yomni.app-projects.read",
+    "yomni.worktrees.read",
     "yomni.workspace-resources.manage",
     "yomni.conversation-workflow.read",
     "yomni.conversation-workflow.write",
@@ -66,6 +67,7 @@
     "yomni.browser.control"
   ],
   "optionalPermissions": [
+    "yomni.worktrees.read",
     "yomni.scheduler.messages.schedule",
     "yomni.scheduler.automations.read",
     "yomni.workflow.automations.read",
@@ -122,6 +124,9 @@
   ],
   "contributions": ["permissions", "services", "kinds", "slots"],
   "consumes": {
+    "worktreeCatalog": {
+      "contract": "yomni.worktrees.catalog", "apiVersion": 1, "transport": "clone", "autoBind": true, "optional": true, "bindingMode": "dynamic", "activation": "on-demand"
+    },
     "scheduledMessages": {
       "contract": "yomni.scheduled-chat-messages", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic", "activation": "on-demand"
     },

@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { conversationLink } from "@yomni/contracts/application-ui";
 import type { ConversationWorkflowSummary as ConversationSummary } from "@yomni/contracts/conversation-workflow";
+import type { WorktreeIdentity } from "@yomni/contracts/worktrees";
 import { SidebarRowStatus } from "../../app/SidebarRowStatus";
 import {
   LoaderCircle,
@@ -13,15 +14,13 @@ import {
   PinOff,
   Trash2,
   Eye,
-  EyeOff,
   Link,
-  MessageSquare,
 } from "@yomni/ui/icons";
 import type { MenuItem } from "@yomni/ui/menu";
 import {
+  SidebarConversationCardContent,
   SidebarConversationPreview,
   SidebarConversationRow,
-  SidebarOverflowTitle,
 } from "@yomni/ui";
 import { useTranslation } from "react-i18next";
 
@@ -44,6 +43,9 @@ interface Props {
   readonly unread?: boolean | undefined;
   readonly menuItems?: MenuItem[] | undefined;
   readonly projectLabel?: string | undefined;
+  readonly showCardProject: boolean;
+  readonly worktree?: WorktreeIdentity | undefined;
+  readonly now: number;
   readonly background?: readonly TaskSnapshot[];
   readonly backgroundFailures: readonly TaskSnapshot[];
   readonly onDismissBackgroundFailure: (id: string) => Promise<void>;
@@ -74,11 +76,11 @@ const ageUnits = [
   [60, "minute"],
 ] as const;
 
-function conversationAge(value: string, locale: string) {
+function conversationAge(value: string, locale: string, now: number) {
   const time = Date.parse(value);
   if (!Number.isFinite(time)) return;
-  const age = Math.max(0, Math.floor((Date.now() - time) / 1000));
-  const [unitSeconds, unit] = ageUnits.find(([size]) => age >= size) ?? [1, "second"];
+  const age = Math.max(0, Math.floor((now - time) / 1000));
+  const [unitSeconds, unit] = ageUnits.find(([size]) => age >= size) ?? [60, "minute"];
   const formatter = relativeTime[locale.startsWith("zh") ? "zh" : "en"];
   return { value, label: formatter.format(-Math.floor(age / unitSeconds), unit) };
 }
@@ -88,6 +90,9 @@ export function ConversationRow({
   unread,
   menuItems: batchItems,
   projectLabel,
+  showCardProject,
+  worktree,
+  now,
   item,
   activity,
   background = [],
@@ -110,8 +115,17 @@ export function ConversationRow({
     initiallyActive,
   );
   const { t, i18n } = useTranslation("core");
+  const descriptionId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState<"copied" | "failed">();
+  const time = conversationAge(item.updatedAt, i18n.language, now);
+  const cardProjectLabel = showCardProject ? projectLabel : undefined;
+  const workspace = worktree && {
+    name: worktree.primary && (worktree.branch || worktree.commit) ? undefined : worktree.name,
+    branch: worktree.branch,
+    commit: worktree.commit,
+  };
+  const detail = item.delegationSource ? t("conversation.subagent") : undefined;
   const link = conversationLink({ sessionId: item.id });
   const actions = [
     { action: "rename", label: "rename", Icon: Pencil },
@@ -143,51 +157,28 @@ export function ConversationRow({
             title={item.title}
             project={projectLabel}
             activity={activity && t(`conversations.activity.${activity}`)}
-            time={conversationAge(item.updatedAt, i18n.language)}
+            worktree={workspace}
+            time={time}
           >
             <button
               type="button"
               className="conversation"
               data-sidebar-session={item.id}
+              aria-label={item.title}
+              aria-describedby={cardProjectLabel || workspace || detail ? descriptionId : undefined}
               aria-current={active ? "page" : undefined}
               aria-pressed={selected || undefined}
               onClick={onSelect}
               disabled={busy}
             >
-              {!activity &&
-                (item.pinned ? (
-                  <Pin size={14} selected={active || selected} />
-                ) : (
-                  <MessageSquare size={15} selected={active || selected} />
-                ))}
-              <span
-                className={`conversation-row-content${activity ? " has-activity" : ""}`}
-              >
-                <SidebarOverflowTitle className="conversation-row-title">
-                  {item.title}
-                </SidebarOverflowTitle>
-                {(activity || projectLabel || item.delegationSource) && (
-                  <span className="conversation-row-meta">
-                    {activity && (
-                      <small
-                        className={`conversation-activity-label ${activity}`}
-                      >
-                        {t(`conversations.activity.${activity}`)}
-                      </small>
-                    )}
-                    {item.delegationSource && (
-                      <small className="conversation-project-tag">
-                        {t("conversation.subagent")}
-                      </small>
-                    )}
-                    {projectLabel && (
-                      <small className="conversation-project-tag">
-                        {projectLabel}
-                      </small>
-                    )}
-                  </span>
-                )}
-              </span>
+              <SidebarConversationCardContent
+                title={item.title}
+                project={cardProjectLabel}
+                worktree={workspace}
+                time={time}
+                detail={detail}
+                descriptionId={descriptionId}
+              />
             </button>
           </SidebarConversationPreview>
         </>
@@ -244,6 +235,7 @@ export function ConversationRow({
     });
   return (
     <SidebarConversationRow
+      card
       className={`${className} yomni-sidebar-title-row`}
       actionsLabel={t("conversations.actions", { title: item.title })}
       onOpenChange={setMenuOpen}

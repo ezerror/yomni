@@ -3,10 +3,13 @@ import { composerSourceContributions } from "@yomni/plugin-sdk/composer-source";
 import { activateResourceOwner } from "./resource-source";
 import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
-import type { PluginContext } from "@yomni/contracts/plugin";
+import type { PluginContext, PluginService } from "@yomni/contracts/plugin";
+import type { Project } from "@yomni/contracts";
+import { WORKTREE_CATALOG_CONTRACT } from "@yomni/contracts/worktrees";
 
 import { declaredTool, type ToolContext } from "@yomni/plugin-sdk/agent";
 import {
+  assertServiceCallPermissions,
   type PluginModule,
   type PluginCommandContribution,
 } from "@yomni/plugin-sdk";
@@ -61,6 +64,36 @@ export const activate: PluginModule["activate"] = async (host) => {
     removalHandle,
   );
   const registered = new RegisteredWorktrees(manager, resources);
+  const catalogPermissions = [
+    "yomni.worktrees.read",
+    "yomni.app-projects.read",
+    "yomni.fs.read",
+    "yomni.process.spawn",
+    "yomni.storage.read",
+  ];
+  const catalogInput = z.object({ paths: z.array(z.string().min(1)) }).strict();
+  const catalog: PluginService = {
+    ...WORKTREE_CATALOG_CONTRACT,
+    methods: {
+      identities: {
+        requiredPermissions: catalogPermissions,
+        async call(raw, context) {
+          assertServiceCallPermissions(context, catalogPermissions, { readOnly: true });
+          const { projectId, signal } = context;
+          const { paths } = catalogInput.parse(raw);
+          if (!projectId) return { bindings: [] };
+          const project = (await host.services?.projects?.call(
+            "get",
+            { id: projectId },
+            { projectId, signal },
+          )) as Project | undefined;
+          if (project?.id !== projectId || project.source !== "local" || isRemotePath(project.path))
+            return { bindings: [] };
+          return manager.identities(project.path, paths, signal);
+        },
+      },
+    },
+  };
   type Snapshot = {
     current?: { resourceId: string; path: string };
     usage: { path: string; sessions: string[]; busy: boolean }[];
@@ -284,6 +317,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       host,
       toolProviderContributions(host, {
         ...owned,
+        services: { ...owned.services, [WORKTREE_CATALOG_CONTRACT.contract]: catalog },
         slotContributions: manifest.declarations.consumes.slots,
         composer: [
           {

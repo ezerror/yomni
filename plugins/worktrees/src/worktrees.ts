@@ -5,6 +5,7 @@ import { performance } from "node:perf_hooks";
 import { simpleGit } from "simple-git";
 import lockfile from "proper-lockfile";
 import writeFileAtomic from "write-file-atomic";
+import type { ProjectWorktreeIdentities, WorktreeIdentity } from "@yomni/contracts/worktrees";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { checkedWorktreeRoot, WorktreeRootUnavailable } from "./project-worktree-root";
 import type { WorktreeProgress } from "../shared/worktree-progress";
@@ -149,9 +150,8 @@ export class WorktreeManager {
     const rows = refs.split(/\r?\n/).filter(Boolean);
     return { branches: rows.map(value => value.split("\t")[0]!), remoteBranches: rows.filter(value => value.includes("\trefs/remotes/")).map(value => value.split("\t")[0]!) };
   }
-  async list(workspace: string, signal?: AbortSignal, projectId?: string): Promise<{ entries: ViewEntry[]; branches: string[]; remoteBranches: string[] }> {
-    const repo = await this.repository(workspace, signal);
-    const [entries, registry, refs] = await Promise.all([this.entries(repo, signal), this.read(repo), this.listBranches(repo.root, signal)]);
+  private async views(repo: Repository, signal?: AbortSignal, projectId?: string): Promise<ViewEntry[]> {
+    const [entries, registry] = await Promise.all([this.entries(repo, signal), this.read(repo)]);
     const views = await Promise.all(entries.map(async (entry, index): Promise<ViewEntry> => {
       const saved = registry.items.find(item => same(item.path, entry.path));
       const milestones = saved && registry.progress?.[saved.id];
@@ -178,7 +178,41 @@ export class WorktreeManager {
       };
     }));
     signal?.throwIfAborted();
-    return { entries: views, ...refs };
+    return views;
+  }
+  async list(workspace: string, signal?: AbortSignal, projectId?: string): Promise<{ entries: ViewEntry[]; branches: string[]; remoteBranches: string[] }> {
+    const repo = await this.repository(workspace, signal);
+    const [entries, refs] = await Promise.all([this.views(repo, signal, projectId), this.listBranches(repo.root, signal)]);
+    return { entries, ...refs };
+  }
+  async identities(workspace: string, paths: readonly string[], signal: AbortSignal): Promise<ProjectWorktreeIdentities> {
+    let repo: Repository;
+    try {
+      repo = await this.repository(workspace, signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      if (/not a git repository|cannot change to|ENOENT/i.test(String(error))) return { bindings: [] };
+      throw error;
+    }
+    const entries = (await this.views(repo, signal)).filter((entry) => !entry.prunable);
+    const identify = (path: string): WorktreeIdentity | undefined => {
+      const entry = entries.find((candidate) => same(candidate.path, path));
+      if (!entry) return undefined;
+      return {
+        name: entry.name,
+        primary: entry.primary,
+        ...(entry.branch ? { branch: entry.branch } : {}),
+        ...(entry.detached && entry.head ? { commit: entry.head.slice(0, 8) } : {}),
+      };
+    };
+    const project = identify(repo.root);
+    return {
+      ...(project ? { project } : {}),
+      bindings: paths.flatMap((path) => {
+        const worktree = !isRemotePath(path) && identify(same(path, workspace) ? repo.root : path);
+        return worktree ? [{ path, worktree }] : [];
+      }),
+    };
   }
   updateProgress(workspace: string, projectId: string, id: string, progress: WorktreeProgress, signal?: AbortSignal) {
     return this.locked(workspace, signal, async (repo, registry) => {

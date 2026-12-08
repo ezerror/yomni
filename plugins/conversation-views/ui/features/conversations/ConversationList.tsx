@@ -25,6 +25,7 @@ import type { ConversationPatch, SessionId } from "@yomni/contracts";
 import { ChatSidebarSection } from "@yomni/ui/chat";
 import { groupConversations } from "./groupConversations";
 import { ConversationRow, type ConversationAction } from "./ConversationRow";
+import { sidebarWorktreeFor, type SidebarWorktrees } from "./useSidebarWorktrees";
 import { ConversationDeleteDialog } from "./ConversationDeleteDialog";
 import {
   ConversationListToolbar,
@@ -54,6 +55,7 @@ export interface ConversationListProps {
   readonly resetKey?: number | undefined;
   readonly scopeDescription?: string | undefined;
   readonly projectLabels?: Readonly<Record<string, string>> | undefined;
+  readonly worktrees?: SidebarWorktrees | undefined;
   readonly scopeLabel?: string | undefined;
   readonly items: readonly ConversationSummary[];
   readonly activeId: SessionId | undefined;
@@ -132,6 +134,7 @@ export function ConversationList({
   resetKey,
   scopeDescription,
   projectLabels,
+  worktrees,
   scopeLabel,
   items,
   activeId,
@@ -635,11 +638,10 @@ export function ConversationList({
                     )}
                     <ConversationRow
                       pinScopeEnabled={!includeHidden}
-                      projectLabel={
-                        item.projectId
-                          ? projectLabels?.[item.projectId]
-                          : undefined
-                      }
+                      projectLabel={item.projectId ? projectLabels?.[item.projectId] : undefined}
+                      showCardProject={!compact || scopeKey === "__merged_projects__"}
+                      worktree={sidebarWorktreeFor(item, worktrees)}
+                      now={now.getTime()}
                       key={item.id}
                       item={item}
                       activity={activity[item.id]}

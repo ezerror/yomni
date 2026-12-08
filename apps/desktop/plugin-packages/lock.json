@@ -77,17 +77,17 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-2afeda0b04c0.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-fd31d87b1579.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "513fa4a4f23ce2e5d175783bef86eb4df99d042824e2d9b86dfcd209ed875b68",
-      "generation": "2afeda0b04c0de53a80614f3097126416521a31d2bc707c7c459bdddeaade387",
+      "sha256": "b9e5428d42f096e2b551aa323aeb8d1add76d120519bac036728b34ef94cb9d3",
+      "generation": "fd31d87b157969597ba4f9644b4d6d54f98689df1d200b776e883b4e2fa51b40",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "fa9d84e249f56a3b88eac17f7bb98c236e9cabd2",
+        "commit": "57c9ab05ba5e58e9594776f05fc366a414439d39",
         "dirty": true
       }
     },
@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-d320c794f32b.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-aeed03373f5c.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "16e4091219ced7419dd135ab1c5c25e50ad2be33edc9fbb90803803a7c4d8da3",
-      "generation": "d320c794f32b12f5dd1bc2c48cc2be9c42b49c6929d36469dbe5fc2f4c62a51a",
+      "sha256": "54f117e10e3e71fb102347b040853a936fb1add991db0d16b892d4579d698f3d",
+      "generation": "aeed03373f5c15084f7b700d16e42f3106a41ef4d4017971bcf467310a082e40",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "fa9d84e249f56a3b88eac17f7bb98c236e9cabd2",
+        "commit": "57c9ab05ba5e58e9594776f05fc366a414439d39",
         "dirty": true
       }
     },
@@ -1229,17 +1229,17 @@
       "id": "yomni.worktrees",
       "version": "0.1.6",
       "directory": "worktrees",
-      "package": "yomni.worktrees-0.1.6-win32-x64-149-83f33d014721.yomni.tgz",
+      "package": "yomni.worktrees-0.1.6-win32-x64-149-b44020f6f61e.yomni.tgz",
       "packageName": "@yomni/plugin-worktrees",
-      "sha256": "1261e492301cf9187c5f4489067a5e53cc5da441793eb95554f7224c691cba8b",
-      "generation": "83f33d01472174ccbe3f275b652bb194b47e50e2afc19631e49bb7c92013af17",
+      "sha256": "e5ef3ff7ca29a9115ff48db0385835367d393e3a505f7d8b2e21a4bfe4f69717",
+      "generation": "b44020f6f61ea6a3b74ebb612c59bd0dbac78a8c35f0a36803993bc95c8e9f60",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/worktrees",
-        "commit": "66e7082c791c91d520136d0e12c855b72ce22e91",
+        "commit": "57c9ab05ba5e58e9594776f05fc366a414439d39",
         "dirty": true
       }
     }

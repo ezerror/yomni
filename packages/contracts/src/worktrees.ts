@@ -4,6 +4,23 @@ export const WORKTREE_RESOURCES_CONTRACT = {
   apiVersion: 1,
 } as const;
 
+export const WORKTREE_CATALOG_CONTRACT = {
+  contract: "yomni.worktrees.catalog",
+  apiVersion: 1,
+} as const;
+
+export interface WorktreeIdentity {
+  readonly name: string;
+  readonly primary: boolean;
+  readonly branch?: string;
+  readonly commit?: string;
+}
+
+export interface ProjectWorktreeIdentities {
+  readonly project?: WorktreeIdentity;
+  readonly bindings: readonly { readonly path: string; readonly worktree: WorktreeIdentity }[];
+}
+
 export interface WorktreeAllocateInput {
   readonly repositoryResource: string;
   /** Opaque idempotency key in the actual caller's namespace. */

@@ -109,6 +109,7 @@ import {
 } from "../features/errors/OperationErrorCard";
 import { Sidebar, type SidebarProjectPresentation } from "./Sidebar";
 import { ConversationList } from "../features/conversations/ConversationList";
+import { useSidebarWorktrees } from "../features/conversations/useSidebarWorktrees";
 import { CommandPalette } from "./CommandPalette";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { HostInjections } from "./HostInjections";
@@ -1779,6 +1780,7 @@ function ProjectApp({
   }, [conversations.newDraft, scope, projectId, onScopeChange]);
   const sidebarVisible =
     !pageSettings && !(sidebarCollapsed && sidebarDragWidth === null);
+  const sidebarWorktrees = useSidebarWorktrees(projectItems, conversations.items, sidebarVisible);
   const showActivityBar = !sidebarVisible;
   const modeLifetime = useRef<
     { key: string; controller: AbortController; users: number } | undefined
@@ -2105,7 +2107,7 @@ function ProjectApp({
     renderConversationList: (options) =>
       nativeContent(
         <ApplicationPlatformProvider platform={platform}>
-          <NativeConversationList {...options} />
+          <NativeConversationList {...options} worktrees={sidebarWorktrees} />
         </ApplicationPlatformProvider>,
       ),
   });
@@ -2648,12 +2650,14 @@ function ProjectApp({
           projectLabels={Object.fromEntries(
             projectItems.map((item) => [item.id, item.name]),
           )}
+          worktrees={sidebarWorktrees}
           projects={(statusIds, presentation) =>
             picker(
               (id, request) => (
                 <ApplicationPlatformProvider platform={platform}>
                   <ConversationList
                     allItems={conversations.items}
+                    worktrees={sidebarWorktrees}
                     projectLabels={Object.fromEntries(
                       projectItems.map((item) => [item.id, item.name]),
                     )}

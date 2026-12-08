@@ -24,6 +24,90 @@
   border-radius: calc(var(--yomni-sidebar-row-height, 30px) * .4);
   corner-shape: superellipse(1.5);
 }
+.yomni-sidebar-conversation-card.yomni-menu-host {
+  --yomni-sidebar-card-border: color-mix(in oklab, var(--yomni-ink) 8%, transparent);
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--yomni-sidebar-card-border);
+}
+.yomni-sidebar-conversation-card.yomni-menu-host:is(:hover, :has(> button:focus-visible)) {
+  --yomni-sidebar-card-border: color-mix(in oklab, var(--yomni-ink) 12%, transparent);
+  background: var(--yomni-sidebar-hover, var(--yomni-soft));
+}
+.yomni-sidebar-conversation-card.yomni-menu-host:has(> button:is([aria-current], [aria-pressed="true"])) {
+  --yomni-sidebar-card-border: color-mix(in oklab, var(--yomni-ink) 15%, transparent);
+  background: var(--yomni-sidebar-selected, var(--yomni-soft));
+}
+.yomni-sidebar-card-content {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+  container-type: inline-size;
+}
+.yomni-sidebar-card-heading,
+.yomni-sidebar-card-meta,
+.yomni-sidebar-worktree-label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+}
+.yomni-sidebar-card-heading {
+  margin-inline-end: calc(
+    var(--sidebar-row-visible-status, 0px) + var(--sidebar-row-visible-actions, 0px)
+  );
+  gap: 9px;
+}
+.yomni-sidebar-card-meta,
+.yomni-sidebar-card-time {
+  color: var(--yomni-muted);
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: var(--font-ui-weight, 430);
+  white-space: nowrap;
+}
+.yomni-sidebar-card-project,
+.yomni-sidebar-card-project > span,
+.yomni-sidebar-card-detail,
+.yomni-sidebar-card-meta .yomni-sidebar-worktree-label > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.yomni-sidebar-card-project {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.yomni-sidebar-worktree-label + .yomni-sidebar-card-project {
+  flex: 0 0 auto;
+  max-width: 38%;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--yomni-line);
+}
+.yomni-sidebar-card-meta:has(.yomni-sidebar-card-project) .yomni-sidebar-worktree-secondary {
+  display: none;
+}
+.yomni-sidebar-card-meta .yomni-sidebar-worktree-secondary {
+  opacity: .8;
+}
+.yomni-sidebar-worktree-label > svg,
+.yomni-sidebar-card-project > svg,
+.yomni-sidebar-card-time {
+  flex: none;
+}
+.yomni-sidebar-card-time {
+  font-variant-numeric: tabular-nums;
+}
+.yomni-sidebar-conversation-card:is(:hover, :has(:focus-visible), :has(> .yomni-menu-trigger[aria-expanded="true"])) .yomni-sidebar-card-time {
+  display: none;
+}
+@container (max-width: 190px) {
+  .yomni-sidebar-card-meta .yomni-sidebar-worktree-secondary {
+    display: none;
+  }
+}
 .yomni-sidebar-chat-preview-heading,
 .yomni-sidebar-chat-preview-detail,
 .yomni-sidebar-chat-preview-detail > span {
