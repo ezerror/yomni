@@ -327,19 +327,19 @@
         },
         {
           "id": "yomni.model-cli.session-history.take-terminal-launch",
-          "title": "Claim a pending terminal launch",
-          "description": "Take the one-time resume ticket for the destination conversation after switching workspaces.",
+          "title": "Claim a pending session presentation",
+          "description": "Open a recovered session in the main conversation area using the requested presentation.",
           "scope": "conversation",
           "effect": "write",
           "target": {
             "kind": "service-method",
             "contract": "yomni.agent.session-history",
-            "operation": "takeTerminalLaunch"
+            "operation": "takePresentation"
           },
           "locales": {
             "zh": {
-              "title": "领取待启动的终端凭据",
-              "description": "切换到目标工作区的会话后，领取一次性的终端恢复凭据。"
+              "title": "领取待恢复的会话呈现方式",
+              "description": "在主区用指定的方式打开恢复的会话。"
             }
           },
           "group": {
@@ -1276,10 +1276,6 @@
         {
           "id": "yomni.frontend.copy-text",
           "reason": "Copy the selected session's prompt, command, ID, or log path"
-        },
-        {
-          "id": "yomni.terminal.open",
-          "reason": "Resume a selected agent session with a scoped launch ticket"
         },
         {
           "id": "yomni.toast.show",

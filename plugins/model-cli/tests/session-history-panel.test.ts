@@ -3,7 +3,6 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { expect, test } from "vitest";
 import type { PluginUiRequest, ToolContext } from "@yomni/contracts";
-import manifest from "../yomni-manifest.json";
 import { sessionHistoryPanel, type HistoryPanelView } from "../src/session-history-panel";
 import { sessionRecord } from "../src/session-history";
 import { SessionHistory } from "../src/session-history-service";
@@ -33,7 +32,8 @@ test("switches scope, finds later message text, and reads details without a resc
   const view = sessionHistoryPanel(history, {
     workspaces: async () => [{ path: workspacePath, projectId: "project", projectName: "Project" },
       { path: sibling, projectId: "project", projectName: "Project", worktree: "feature" }],
-    ticket: () => "ticket", reveal: async () => {}, openWorkspace: async () => {},
+    prepareTerminal: async () => { throw new Error("Unexpected terminal"); },
+    reveal: async () => {}, openWorkspace: async () => {},
   });
   const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
   const data = async () => (await view.render(request, context)).data as HistoryPanelView;
@@ -67,7 +67,8 @@ test("shows and searches available records while the first scan is still pending
   const view = sessionHistoryPanel(history, {
     background: { signal, invalidate },
     workspaces: async () => [{ path: workspacePath, projectId: "project", projectName: "Project" }],
-    ticket: () => "ticket", reveal: async () => {}, openWorkspace: async () => {},
+    prepareTerminal: async () => { throw new Error("Unexpected terminal"); },
+    reveal: async () => {}, openWorkspace: async () => {},
   });
   try {
     const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
@@ -108,16 +109,15 @@ test("uses the original registered worktree for chat resume and scopes a termina
     workspaces: async () => [worktree],
     chatSources: async () => [{ agent: "claude", root }],
     canBindWorkspace: true,
-    ticket: (launch, projectId, sessionId) => {
-      expect(launch.args).toEqual(["--resume", "session-from-cli", "--fork-session"]);
-      expect([projectId, sessionId, launch.cwd]).toEqual(["project", "terminal-chat", sibling]);
-      return "fork-ticket";
+    prepareTerminal: async (result, _context, fork) => {
+      expect(fork).toBe(true);
+      expect(result.launch?.args).toEqual(["--resume", "session-from-cli", "--fork-session"]);
+      expect(result.launch?.cwd).toBe(sibling);
+      expect(result.launchWorkspace).toEqual(worktree);
+      expect(result.launchChatWorkspace).toBeUndefined();
+      return { conversationId: "terminal-tab", projectId: "project" };
     },
-    prepareTerminalWorkspace: async (target) => {
-      expect(target).toEqual(worktree);
-      return "terminal-chat";
-    },
-    queueTerminal: (...args) => { pending.push(args); },
+    queuePresentation: (...args) => { pending.push(args); },
     openChat: async (input, resume) => {
       expect([input.id, resume]).toEqual([record.id, true]);
       return "native-chat";
@@ -133,8 +133,8 @@ test("uses the original registered worktree for chat resume and scopes a termina
     await act("resume-chat");
     expect((await data()).effect).toMatchObject({ conversationId: "native-chat" });
     await act("fork-terminal");
-    expect((await data()).effect).toMatchObject({ conversationId: "terminal-chat" });
-    expect(pending).toEqual([["fork-ticket", "terminal-chat", "project"]]);
+    expect((await data()).effect).toMatchObject({ conversationId: "terminal-tab" });
+    expect(pending).toEqual([[{ mode: "chat" }, "native-chat", "project"]]);
     expect((await history.query({ scope: "all" }, { ...context, projectId: "other", workspaces: [worktree], canBindWorkspace: true }))
       .entries[0]?.actions).not.toContain("resume");
   } finally {
@@ -163,20 +163,22 @@ test("continues the original chat or terminal and can jump to a worktree without
       expect([input.id, projectId]).toEqual(["original", "project"]);
       return existingChat;
     },
-    prepareTerminalWorkspace: async (target) => {
-      expect(target).toEqual(worktree);
-      return "terminal-tab";
+    prepareTerminal: async (result, _context, fork) => {
+      expect(fork).toBe(false);
+      expect(result.launchChatWorkspace).toEqual(worktree);
+      expect(result.launchWorkspace).toEqual(worktree);
+      expect([result.launch?.args, result.launch?.cwd]).toEqual([["resume", "original"], cwd]);
+      return { conversationId: "native-chat", projectId: "project" };
     },
     jumpWorkspace: async (target) => {
       expect(target).toEqual(worktree);
       return "worktree-tab";
     },
-    ticket: (launch, projectId, sessionId) => {
-      expect([launch.args, launch.cwd, projectId, sessionId]).toEqual([["resume", "original"], cwd, "project", "terminal-tab"]);
-      return "resume-ticket";
+    queuePresentation: (...args) => { pending.push(args); },
+    openChat: async (record, resume, scope) => {
+      expect([record.id, resume, scope.projectId]).toEqual(["original", true, "project"]);
+      return "native-chat";
     },
-    queueTerminal: (...args) => { pending.push(args); },
-    openChat: async () => { throw new Error("The primary action must not adopt a terminal session."); },
     reveal: async () => {}, openWorkspace: async () => {},
   });
   try {
@@ -191,17 +193,19 @@ test("continues the original chat or terminal and can jump to a worktree without
     expect((await data()).effect).toMatchObject({ conversationId: "bound-chat" });
     await act("jump-workspace");
     expect((await data()).effect).toMatchObject({ conversationId: "worktree-tab" });
-    expect(pending).toEqual([]);
+    expect(pending).toEqual([[{ mode: "chat" }, "bound-chat", "project"]]);
     existingChat = undefined;
     await act("continue");
-    expect((await data()).effect).toMatchObject({ conversationId: "terminal-tab" });
-    expect(pending).toEqual([["resume-ticket", "terminal-tab", "project"]]);
+    expect((await data()).effect).toMatchObject({ conversationId: "native-chat" });
+    expect(pending).toEqual([[{ mode: "chat" }, "bound-chat", "project"], [{ mode: "chat" }, "native-chat", "project"]]);
+    await act("resume");
+    expect((await data()).effect).toMatchObject({ conversationId: "native-chat" });
   } finally {
     history.close();
   }
 });
 
-test("dispatches same-workspace terminal resume through the action renderer and keeps the original session ID", async () => {
+test("routes a terminal-only history record to the main conversation workspace with its original session ID", async () => {
   const directory = await mkdtemp(join(tmpdir(), "yomni-history-resume-"));
   const path = join(directory, "transcript.jsonl");
   await writeFile(path, "{}\n");
@@ -211,30 +215,20 @@ test("dispatches same-workspace terminal resume through the action renderer and 
   const history = new SessionHistory(async () => ({ records: [record], partial: false }));
   const view = sessionHistoryPanel(history, {
     workspaces: async () => [],
-    ticket: (launch, projectId, sessionId) => {
-      expect([launch.args, launch.cwd, projectId, sessionId]).toEqual([["resume", "original"], workspacePath, "project", undefined]);
-      return "resume-ticket";
+    prepareTerminal: async ({ launch, currentWorktree, launchChatWorkspace }, scope, fork) => {
+      expect([launch?.args, launch?.cwd, scope.projectId]).toEqual([["resume", "original"], workspacePath, "project"]);
+      expect([currentWorktree, launchChatWorkspace, fork]).toEqual([true, undefined, false]);
+      return { conversationId: "main-workspace", projectId: "project" };
     },
     reveal: async () => {}, openWorkspace: async () => {},
   });
   try {
-    expect(view.commands).toBeUndefined();
-    expect(manifest.declarations.consumes.commands.map(({ id }) => id)).toEqual(
-      expect.arrayContaining(["yomni.terminal.open", "yomni.toast.show"]),
-    );
     const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
     await view.render(request, context);
     const action = { id: "session-action", value: JSON.stringify({ key: record.entry.key, action: "continue" }) };
-    const calls: unknown[][] = [];
-    const execution = { context, request, command: { execute: async (...args: unknown[]) => { calls.push(args); } } };
     await view.act!(action, context, request);
-    await view.render({ ...request, action }, context, execution);
-    await view.render(request, context, execution);
-    expect(calls).toEqual([["yomni.terminal.open", { agentLaunchTicket: "resume-ticket" }]]);
-    const queued = { id: "launch-terminal", value: "0888f318-8c9f-4751-8f06-dd82eeac32be" };
-    await view.act!(queued, context, request);
-    await view.render({ ...request, action: queued }, context, execution);
-    expect(calls[1]).toEqual(["yomni.terminal.open", { agentLaunchTicket: queued.value }]);
+    const rendered = await view.render({ ...request, action }, context);
+    expect(rendered.data).toMatchObject({ effect: { conversationId: "main-workspace" } });
   } finally {
     history.close();
   }

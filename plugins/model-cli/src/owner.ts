@@ -430,6 +430,28 @@ export class ModelCliOwner {
   ) {
     return this.launcher.prepareHistoryResume(resume, projectId, sessionId);
   }
+  async prepareLinkedHistoryTerminal(record: HistoryRecord, projectId: string, sessionId: string, signal: AbortSignal) {
+    const { recordsQuery: query, recordsWrite: write, workspaceContext } = this.host.services ?? {};
+    if (!query || !write || !workspaceContext || !record.entry.cwd) return;
+    const agentId = record.entry.agent;
+    const scope = { projectId, sessionId, signal };
+    const [chat, workspace, catalog] = await Promise.all([
+      conversationRecordsClient({ query, write }).get({ id: sessionId }, scope),
+      new ConversationWorkspaceClient(workspaceContext).context({ projectId, sessionId }, scope),
+      this.launcher.catalog(),
+    ]);
+    const parsed = runInput.shape.selection.safeParse(chat?.preferences.modelSelection);
+    if (!parsed.success || !workspace.path || relative(workspace.path, record.entry.cwd)) return;
+    const { data: selection } = parsed;
+    if (
+        !catalog.agents.some((agent) => agent.id === agentId && agent.enabled && agent.terminalHandoff &&
+          (selection.harness ? agent.terminalHarnessId === selection.harness : !!agent.terminalModelAdapterId))) return;
+    signal.throwIfAborted();
+    const launch = await this.launcher.resolve({ agentId, surface: "terminal", selection, continueConversation: true }, {
+      projectId, sessionId, authorizeTerminal: () => signal.throwIfAborted(),
+    });
+    if (launch.surface === "terminal") return launch.ticket;
+  }
   private async historyChatConnections(includeDisabled = false) {
     const home = (override: string | undefined, fallback: string) =>
       override && isAbsolute(override) ? override : join(homedir(), fallback);

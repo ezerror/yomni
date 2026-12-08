@@ -350,13 +350,13 @@ export class CliAgentLaunchService {
           context ? await this.connections.prepareStandaloneCodexSandbox(executable, resume.env?.CODEX_HOME, context) : await this.codexWindowsSandbox(),
         );
       }
-      return trackStart({
+      return {
         name: configured?.catalog.name ?? resume.agentId,
         executable: native.executable,
         cwd: resume.cwd,
         args: [...native.args, ...args],
         env: { ...env, ...resume.env },
-      });
+      };
     }
     const item = await this.item(launch.agentId);
     const { catalog } = item;

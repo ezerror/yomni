@@ -130,6 +130,14 @@ export async function prepareCodexTerminalHandoff(
         throw new Error("Return to the original Codex thread in Terminal before switching.");
       const threadId = originalThreadId ?? loaded.data[0];
       if (!threadId) { synced = true; return; }
+      // The TUI can be closed before it opens the bound thread (for example on
+      // the sign-in screen). Load it into the private server before reading turns.
+      if (binding && !loaded.data.includes(threadId)) {
+        const { thread } = await rpc.request<{ thread: Thread }>("thread/resume", {
+          threadId, cwd, excludeTurns: true,
+        });
+        if (thread.id !== threadId) throw new Error("The original Codex thread is unavailable.");
+      }
       const readThread = () => rpc.request<{ thread: Thread }>("thread/read", { threadId, includeTurns: false });
       let { thread: current } = await readThread();
       // Codex can draw the final text before persisting the last turn.

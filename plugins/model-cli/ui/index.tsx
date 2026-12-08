@@ -54,7 +54,7 @@ function actionLabels(t: Translate): Record<AgentSessionHistoryAction, string> {
   };
 }
 const actionGroups: readonly (readonly AgentSessionHistoryAction[])[] = [
-  ["jump-workspace", "resume-chat", "fork-terminal", "handoff"],
+  ["jump-workspace", "resume-chat", "resume", "fork-terminal", "handoff"],
   ["open-log", "reveal-log", "open-workspace"],
   ["copy-command", "copy-id", "copy-path"],
   ["delete"],
@@ -275,7 +275,7 @@ function App() {
         .then(setHandoffModels).catch(() => setHandoffModels([]));
       return;
     }
-    const resume = action === "continue" || action === "resume-chat" || action === "fork-terminal";
+    const resume = action === "continue" || action === "resume-chat" || action === "resume" || action === "fork-terminal";
     void act("session-action", JSON.stringify({ key: entry.key, action }), resume
       ? t("Could not continue this session. Check that the agent and original workspace are available.", "无法继续此会话。请确认代理和原工作区可用。")
       : undefined);

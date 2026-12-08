@@ -37,6 +37,16 @@ export const AGENT_SESSION_HISTORY_PANEL = "yomni.model-cli.session-history-pane
 export const AGENT_SESSION_HISTORY_RESUME_COMMAND = "yomni.model-cli.session-history.resume";
 export const AGENT_SESSION_HISTORY_OPEN_TOPIC = "yomni.model-cli.session-history.open-conversation";
 
+export type AgentSessionHistoryPresentation =
+  | { readonly mode: "chat" }
+  | {
+      readonly mode: "terminal";
+      readonly ticket: string;
+      readonly title: string;
+      readonly historyKey?: string;
+      readonly linked: boolean;
+    };
+
 export interface AgentSessionHistoryEntry {
   readonly key: string;
   readonly agent: string;

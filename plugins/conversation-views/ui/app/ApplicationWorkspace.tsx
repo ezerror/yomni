@@ -2231,11 +2231,13 @@ function ProjectApp({
                     if (active?.id === sessionId && !active.messages.length)
                       await conversationApi.update(sessionId, {});
                   }}
-                  onHandoffError={() => setWorkbenchError(t("conversation.tabs.agentHandoffFailed"))}
                   onModelSettings={() => setSettings("models")}
                   onAgentSettings={() => setSettings("agent-launch")}
                   onAgentLaunchError={() => setWorkbenchError(t("conversation.tabs.agentLaunchFailed"))}
                   localAgentLaunch={!(active?.workspaceBinding?.path ?? newProject?.path)?.startsWith("ssh://")}
+                  historyNavigationKey={navigation?.target.type === "conversation" &&
+                    navigation.target.sessionId === active?.id && !navigation.resolving && !navigation.signal?.aborted
+                    ? navigation.key : undefined}
                   disabled={tabsPending || tabTransition || submissionPending}
                   closeDisabled={tabsPending || tabTransition}
                   onNew={(executor, model, launchAgentId) =>

@@ -402,25 +402,6 @@ export function ChatWorkspace({
     reportOperationError(cause, domainProjectId(projectId));
   });
   useEffect(() => {
-    const domain = domainProjectId(projectId);
-    if (sidePanel || !workspaceSessionId || !domain) return;
-    const workspace = { projectId: domain, sessionId: workspaceSessionId };
-    const history = createFrontendServiceHandle(platform.services, "agentSessionHistory");
-    void history.call("takeTerminalLaunch", {}, workspace).catch(() => null).then(async (ticket) => {
-      if (typeof ticket !== "string") return;
-      try {
-        await platform.ui.uiRequest({
-          ...workspace,
-          id: AGENT_SESSION_HISTORY_PANEL,
-          action: { id: "launch-terminal", value: ticket },
-          locale: i18n.language,
-        });
-      } catch (cause) {
-        reportHistoryResumeError(cause);
-      }
-    });
-  }, [sidePanel, projectId, workspaceSessionId, platform, i18n.language, reportHistoryResumeError]);
-  useEffect(() => {
     if (!workbenchView) return;
     let alive = true;
     setWorkspaceFailure("");
@@ -2631,7 +2612,7 @@ export function ChatWorkspace({
       }
       data-panel-resizing={detailLayout.resizing || undefined}
       onDragOverCapture={(event) => {
-        if (domainProjectId(projectId) && event.dataTransfer.types.includes(AGENT_SESSION_HISTORY_DRAG_TYPE)) {
+        if (!sidePanel && domainProjectId(projectId) && event.dataTransfer.types.includes(AGENT_SESSION_HISTORY_DRAG_TYPE)) {
           event.preventDefault();
           event.stopPropagation();
           event.dataTransfer.dropEffect = "copy";
@@ -2649,7 +2630,7 @@ export function ChatWorkspace({
       }}
       onDropCapture={(event) => {
         const historyKey = event.dataTransfer.getData(AGENT_SESSION_HISTORY_DRAG_TYPE);
-        if (domainProjectId(projectId) && /^[0-9a-f]{64}$/.test(historyKey)) {
+        if (!sidePanel && domainProjectId(projectId) && /^[0-9a-f]{64}$/.test(historyKey)) {
           event.preventDefault();
           event.stopPropagation();
           void platform.ui.uiRequest(domainUiRequest({
@@ -2658,7 +2639,11 @@ export function ChatWorkspace({
             projectId,
             action: { id: "session-action", value: JSON.stringify({ key: historyKey, action: "resume" }) },
             locale: i18n.language,
-          })).catch(reportHistoryResumeError);
+          })).then((view) => {
+            const effect = view.data as { effect?: { conversationId?: import("@yomni/contracts").SessionId } } | undefined;
+            if (!effect?.effect?.conversationId) throw new Error("The original session could not be opened.");
+            return onOpenConversation(effect.effect.conversationId);
+          }).catch(reportHistoryResumeError);
           return;
         }
         if (

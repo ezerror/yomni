@@ -25,6 +25,7 @@ export function matchesHistoryChatSource(record: HistoryRecord, source: HistoryC
 }
 
 export interface HistoryContext {
+  sessionId?: string | undefined;
   signal: AbortSignal;
   projectId?: string | undefined;
   workspacePath?: string | undefined;
@@ -34,11 +35,14 @@ export interface HistoryContext {
   canNavigate?: boolean;
 }
 
-interface HistoryActionResult {
+export interface HistoryActionResult {
   text?: string;
   workspace?: string;
   launch?: HistoryResume | undefined;
   launchWorkspace?: HistoryWorkspace | undefined;
+  launchRecord?: HistoryRecord;
+  launchChatWorkspace?: HistoryWorkspace | undefined;
+  currentWorktree?: boolean;
   conversation?: HistoryRecord;
   conversationWorkspace?: HistoryWorkspace | undefined;
   existingChat?: { record: HistoryRecord; projectId: string };
@@ -391,15 +395,19 @@ export class SessionHistory {
     if (action === "jump-workspace" && destination) return { jumpWorkspace: destination };
     const { file, resolvedPath } = await this.checkedPath(record);
     const projectId = destination?.projectId ?? context.projectId;
-    const existingChat = action === "continue" && projectId && !record.parentId ? { record, projectId } : undefined;
-    if (action === "resume" || action === "fork-terminal" || action === "continue" && actions.includes("resume")) return {
+    const existingChat = (action === "continue" || action === "resume") && projectId && !record.parentId ? { record, projectId } : undefined;
+    const chatWorkspace = actions.includes("resume-chat") ? historyChatWorkspace(record, context) : undefined;
+    if (action === "resume" || action === "fork-terminal" || action === "continue" && !chatWorkspace) return {
       launch: action === "fork-terminal" ? sessionTerminalFork(record) : launch,
-      ...(locate(record.entry, context).currentWorktree ? {} : { launchWorkspace: destination }),
+      launchRecord: record,
+      launchWorkspace: destination,
+      launchChatWorkspace: action === "fork-terminal" ? undefined : chatWorkspace,
+      currentWorktree: locate(record.entry, context).currentWorktree,
       ...(existingChat ? { existingChat } : {}),
     };
     if (action === "continue" || action === "resume-chat" || action === "handoff") return {
       conversation: record,
-      ...(action !== "handoff" ? { conversationWorkspace: historyChatWorkspace(record, context) } : {}),
+      ...(action !== "handoff" ? { conversationWorkspace: chatWorkspace } : {}),
       ...(existingChat ? { existingChat } : {}),
     };
     if (action === "reveal-log") return { reveal: resolvedPath };

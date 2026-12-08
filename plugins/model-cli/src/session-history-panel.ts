@@ -2,13 +2,12 @@ import { isAbsolute } from "node:path";
 import { z } from "zod";
 import type { PluginUiRenderer } from "@yomni/contracts";
 import type {
-  AgentSessionHistoryAction, AgentSessionHistoryDetails, AgentSessionHistoryPage,
+  AgentSessionHistoryAction, AgentSessionHistoryDetails, AgentSessionHistoryPage, AgentSessionHistoryPresentation,
   AgentSessionHistoryQuery,
 } from "@yomni/contracts/model-cli";
 import { AGENT_SESSION_HISTORY_PANEL } from "@yomni/contracts/model-cli";
-import type { HistoryResume } from "./session-history-resume";
 import type { HistoryRecord } from "./session-history";
-import { SessionHistory, type HistoryChatSource, type HistoryContext, type HistoryWorkspace } from "./session-history-service";
+import { SessionHistory, type HistoryActionResult, type HistoryChatSource, type HistoryContext, type HistoryWorkspace } from "./session-history-service";
 
 const queryInput = z.object({
   scope: z.enum(["workspace", "project", "all"]).optional(),
@@ -41,7 +40,6 @@ type State = {
   selectedSubagent?: string;
   effect?: HistoryPanelEffect;
   refresh?: boolean;
-  terminalTicket?: string;
   pending?: Promise<void>;
   scanFailed?: boolean;
   scope?: { projectId?: string | undefined; workspacePath?: string | undefined; promise: Promise<HistoryContext> };
@@ -50,10 +48,9 @@ type State = {
 export function sessionHistoryPanel(history: SessionHistory, ports: {
   background?: { signal: AbortSignal; invalidate: () => void };
   workspaces: (context: HistoryContext) => Promise<readonly HistoryWorkspace[]>;
-  ticket: (launch: HistoryResume, projectId: string | undefined, sessionId?: string) => string;
-  prepareTerminalWorkspace?: (workspace: HistoryWorkspace, context: HistoryContext) => Promise<string>;
+  prepareTerminal: (result: HistoryActionResult, context: HistoryContext, fork: boolean) => Promise<{ conversationId: string; projectId: string }>;
   jumpWorkspace?: (workspace: HistoryWorkspace, context: HistoryContext) => Promise<string>;
-  queueTerminal?: (ticket: string, conversationId: string, projectId: string | undefined) => void;
+  queuePresentation?: (presentation: AgentSessionHistoryPresentation, conversationId: string, projectId: string) => void;
   canNavigate?: boolean;
   reveal: (path: string, context: HistoryContext) => Promise<void>;
   openWorkspace: (path: string, context: HistoryContext) => Promise<void>;
@@ -88,17 +85,12 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       locales: { zh: { title: "代理会话历史" } },
     },
     requiredPermissions: ["yomni.model-cli.session-history.read"],
-    actions: [...readActions, "session-action", "launch-terminal"],
+    actions: [...readActions, "session-action"],
     readOnlyActions: readActions,
     actionLimits: { timeoutMs: 120_000, maxValueChars: 4096 },
     async act(action, context, request) {
       const state = stateFor(stateKey(request, context));
       delete state.effect;
-      delete state.terminalTicket;
-      if (action.id === "launch-terminal") {
-        state.terminalTicket = z.string().uuid().parse(action.value);
-        return;
-      }
       if (action.id === "more") { state.pages++; return; }
       if (action.id === "refresh") {
         state.refresh = true;
@@ -139,17 +131,18 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       const input = rowActionInput.parse(JSON.parse(action.value ?? "{}"));
       const resolved = await resolveScope(context);
       const result = await history.perform(input.key, input.action satisfies AgentSessionHistoryAction, resolved);
-      const targetProject = result.launchWorkspace?.projectId ?? result.conversationWorkspace?.projectId ?? context.projectId;
-      const openConversation = (conversationId: string, projectId = targetProject) => {
+      const targetProject = result.conversationWorkspace?.projectId ?? context.projectId;
+      const openConversation = (conversationId: string, projectId = targetProject, chat = false) => {
+        if (chat && projectId) ports.queuePresentation?.({ mode: "chat" }, conversationId, projectId);
         state.effect = {
           token: ++token, conversationId,
           ...(projectId && projectId !== context.projectId ? { projectId } : {}),
         };
       };
-      if (result.existingChat) {
+      if (input.action === "continue" && result.existingChat) {
         const { record, projectId } = result.existingChat;
         const id = await ports.findChat?.(record, projectId, context.signal);
-        if (id) { openConversation(id, projectId); return; }
+        if (id) { openConversation(id, projectId, true); return; }
       }
       if (result.jumpWorkspace) {
         const id = await ports.jumpWorkspace?.(result.jumpWorkspace, resolved);
@@ -158,17 +151,8 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         return;
       }
       if (result.launch) {
-        const conversationId = result.launchWorkspace &&
-          await ports.prepareTerminalWorkspace?.(result.launchWorkspace, resolved);
-        if (result.launchWorkspace && (!conversationId || !ports.queueTerminal))
-          throw new Error("Open the original workspace before resuming.");
-        const ticket = ports.ticket(result.launch, targetProject, conversationId);
-        if (conversationId) {
-          ports.queueTerminal!(ticket, conversationId, targetProject);
-          openConversation(conversationId);
-        } else {
-          state.terminalTicket = ticket;
-        }
+        const { conversationId, projectId } = await ports.prepareTerminal(result, resolved, input.action === "fork-terminal");
+        openConversation(conversationId, projectId);
       }
       if (result.text) state.effect = { token: ++token, text: result.text };
       if (result.log !== undefined) state.effect = { token: ++token, log: result.log, truncated: result.truncated ?? false };
@@ -177,18 +161,12 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       if (result.conversation && ports.openChat)
         openConversation(await ports.openChat(result.conversation, input.action !== "handoff", {
           ...resolved, projectId: targetProject,
-        }, input.action === "handoff" ? input.modelId : undefined));
+        }, input.action === "handoff" ? input.modelId : undefined), targetProject, input.action !== "handoff");
       if (input.action === "delete") delete state.selected;
     },
     unmount(request, context) { views.delete(stateKey(request, context)); },
-    async render(request, context, execution) {
+    async render(request, context) {
       const state = stateFor(stateKey(request, context));
-      if ((request.action?.id === "session-action" || request.action?.id === "launch-terminal") && state.terminalTicket) {
-        const ticket = state.terminalTicket;
-        delete state.terminalTicket;
-        if (!execution) throw new Error("Terminal command dispatch is unavailable");
-        await execution.command.execute("yomni.terminal.open", { agentLaunchTicket: ticket });
-      }
       const title = request.locale.startsWith("zh") ? "代理会话历史" : "Agent Session History";
       const localWorkspace = isAbsolute(context.workspacePath ?? "");
       let data: HistoryPanelView;

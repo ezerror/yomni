@@ -6,7 +6,9 @@ import { AGENT_RUNTIME_CONTRACT, type AgentRunInvocation, type PluginCommandDecl
 import type { ProjectSnapshot } from "@yomni/contracts/projects";
 import {
   AGENT_SESSION_HISTORY_CONTRACT,
+  AGENT_SESSION_HISTORY_OPEN_TOPIC,
   AGENT_SESSION_HISTORY_RESUME_COMMAND,
+  type AgentSessionHistoryPresentation,
   MODEL_CLI_CATALOG_CONTRACT,
   MODEL_CLI_OPERATIONS_CONTRACT,
   MODEL_CLI_RUNTIME_CONTRACT,
@@ -16,7 +18,7 @@ import {
 import manifest from "../yomni-manifest.json";
 import { ModelCliOwner } from "./owner";
 import { sessionHistoryPanel } from "./session-history-panel";
-import { SessionHistory, type HistoryWorkspace } from "./session-history-service";
+import { SessionHistory, type HistoryActionResult, type HistoryContext, type HistoryWorkspace } from "./session-history-service";
 import { apiHarnessServices } from "./api-harness";
 import { HandoffFiles } from "./protocols/handoff-files";
 import { piContributions } from "./pi";
@@ -35,7 +37,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
   const owner = new ModelCliOwner(host);
   const history = new SessionHistory(undefined, () => host.invalidateUi?.());
-  const pendingTerminals = new Map<string, { ticket: string; projectId: string | undefined; expires: number }>();
+  const pendingPresentations = new Map<string, { presentation: AgentSessionHistoryPresentation; projectId: string; expires: number }>();
   const projects = (signal: AbortSignal) =>
     host.services?.historyProjects?.call("list", {}, { signal }) as Promise<ProjectSnapshot> | undefined;
   const pi = piContributions(host, new PiOwner(
@@ -49,6 +51,62 @@ export const activate: PluginModule["activate"] = async (host) => {
   await HandoffFiles.cleanAbandoned(join(host.storagePath, "handoffs"));
   await owner.publish();
   owner.startDiscovery();
+  const workspaces = async (context: HistoryContext): Promise<HistoryWorkspace[]> => {
+    const catalog = await projects(context.signal)?.catch(() => undefined);
+    const entries: HistoryWorkspace[] = (catalog?.items ?? [])
+      .filter((project) => project.source === "local")
+      .map((project) => ({ path: project.path, projectId: project.id, projectName: project.name, resourceId: project.resourceId }));
+    const project = entries.find((item) => item.projectId === context.projectId);
+    if (project) {
+      const listed = await host.services?.historyCommands?.call("execute", {
+        id: "yomni.worktrees.list", input: {}, workspacePath: project.path,
+      }, { projectId: project.projectId!, signal: context.signal })
+        .catch(() => undefined) as { entries?: { path: string; branch?: string; resourceId?: string }[] } | undefined;
+      for (const item of listed?.entries ?? []) {
+        if (relative(project.path, item.path)) entries.push({
+          path: item.path, projectId: project.projectId!, projectName: project.projectName,
+          worktree: item.branch ?? basename(item.path), ...(item.resourceId ? { resourceId: item.resourceId } : {}),
+        });
+      }
+    }
+    return entries;
+  };
+  const canNavigate = !!host.services?.windowDelivery;
+  const canBindWorkspace = !!host.services?.workspaceContext && host.grantedPermissions.has("yomni.app-workspaces.write");
+  const queuePresentation = (presentation: AgentSessionHistoryPresentation, conversationId: string, projectId: string) => {
+    const now = Date.now();
+    for (const [id, entry] of pendingPresentations)
+      if (entry.expires <= now) pendingPresentations.delete(id);
+    pendingPresentations.set(conversationId, { presentation, projectId, expires: now + 25_000 });
+  };
+  const prepareTerminal = async (result: HistoryActionResult, context: HistoryContext, fork: boolean) => {
+    const { launch, launchRecord: record, launchWorkspace: workspace, launchChatWorkspace: chatWorkspace } = result;
+    const projectId = chatWorkspace?.projectId ?? workspace?.projectId ?? context.projectId;
+    if (!launch || !record || !projectId) throw new Error("Open the original workspace before resuming.");
+    let chatId = result.existingChat && await owner.findHistoryChat(record, projectId, context.signal);
+    if (!chatId && chatWorkspace)
+      chatId = await owner.openHistoryChat(record, true, { ...context, projectId });
+    const linkedTicket = chatId && await owner.prepareLinkedHistoryTerminal(record, projectId, chatId, context.signal);
+    let conversationId = chatId || (result.currentWorktree && context.sessionId) || undefined;
+    if (!conversationId) {
+      const service = host.services?.workspaceContext;
+      if (!service || !workspace?.resourceId || !canBindWorkspace)
+        throw new Error("Open the original workspace before resuming.");
+      const client = new ConversationWorkspaceClient(service);
+      const snapshot = await client.snapshot(projectId, [workspace.path]);
+      conversationId = snapshot.usage[0]?.sessions[0] ?? (await client.createConversation(projectId, {
+        resourceId: workspace.resourceId, path: workspace.path,
+      })).sessionId;
+    }
+    context.signal.throwIfAborted();
+    queuePresentation({
+      mode: "terminal", linked: !!linkedTicket,
+      ticket: linkedTicket || owner.prepareHistoryResume(launch, projectId, conversationId),
+      title: record.entry.title ?? record.entry.agent,
+      ...(fork ? {} : { historyKey: record.entry.key }),
+    }, conversationId, projectId);
+    return { conversationId, projectId };
+  };
   const resumeDrag = manifest.declarations.provides.commands.find((command) =>
     command.id === AGENT_SESSION_HISTORY_RESUME_COMMAND) as PluginCommandDeclaration;
   return {
@@ -57,50 +115,25 @@ export const activate: PluginModule["activate"] = async (host) => {
       async run(raw, execution) {
         const { key } = raw as { key: string };
         const { context } = execution;
-        const result = await history.perform(key, "resume", context);
-        if (!result.launch) throw new Error("This session cannot resume in the current workspace.");
-        const ticket = owner.prepareHistoryResume(result.launch, context.projectId, context.sessionId || undefined);
-        return execution.command.execute("yomni.terminal.open", { agentLaunchTicket: ticket });
+        const delivery = host.services?.windowDelivery;
+        if (!delivery) throw new Error("Open this action from the conversation workspace.");
+        const [entries, chatSources] = await Promise.all([workspaces(context), owner.historyChatSources(context.signal)]);
+        const resolved = { ...context, workspaces: entries, ...(chatSources ? { chatSources } : {}), canBindWorkspace, canNavigate };
+        const result = await history.perform(key, "resume", resolved);
+        const { conversationId, projectId } = await prepareTerminal(result, resolved, false);
+        if (await delivery.call("deliver", {
+          topic: AGENT_SESSION_HISTORY_OPEN_TOPIC, payload: { sessionId: conversationId, projectId },
+        }, { signal: context.signal }) !== true)
+          throw new Error("The conversation workspace could not be opened.");
+        return { ok: true };
       },
     }],
     slotContributions: manifest.declarations.consumes.slots as PluginSlotContribution[],
     renderers: [sessionHistoryPanel(history, {
       ...(host.invalidateUi ? { background: { signal: host.signal, invalidate: () => host.invalidateUi?.() } } : {}),
-      async workspaces(context) {
-        const catalog = await projects(context.signal)?.catch(() => undefined);
-        const workspaces: HistoryWorkspace[] = (catalog?.items ?? [])
-          .filter((project) => project.source === "local")
-          .map((project) => ({ path: project.path, projectId: project.id, projectName: project.name, resourceId: project.resourceId }));
-        const project = workspaces.find((item) => item.projectId === context.projectId);
-        if (project) {
-          const listed = await host.services?.historyCommands?.call("execute", {
-            id: "yomni.worktrees.list", input: {}, workspacePath: project.path,
-          }, { projectId: project.projectId!, signal: context.signal })
-            .catch(() => undefined) as { entries?: { path: string; branch?: string; resourceId?: string }[] } | undefined;
-          for (const item of listed?.entries ?? []) {
-            if (relative(project.path, item.path)) workspaces.push({
-              path: item.path, projectId: project.projectId!, projectName: project.projectName,
-              worktree: item.branch ?? basename(item.path), ...(item.resourceId ? { resourceId: item.resourceId } : {}),
-            });
-          }
-        }
-        return workspaces;
-      },
-      ticket: (launch, projectId, sessionId) => owner.prepareHistoryResume(launch, projectId, sessionId),
-      queueTerminal(ticket, conversationId, projectId) {
-        const now = Date.now();
-        for (const [id, entry] of pendingTerminals)
-          if (entry.expires <= now) pendingTerminals.delete(id);
-        pendingTerminals.set(conversationId, { ticket, projectId, expires: now + 25_000 });
-      },
-      async prepareTerminalWorkspace(workspace, context) {
-        const service = host.services?.workspaceContext;
-        if (!service || !workspace.resourceId || !workspace.projectId || (workspace.projectId !== context.projectId && !context.canNavigate))
-          throw new Error("Open the original workspace before resuming.");
-        return (await new ConversationWorkspaceClient(service).createConversation(workspace.projectId, {
-          resourceId: workspace.resourceId, path: workspace.path,
-        })).sessionId;
-      },
+      workspaces,
+      prepareTerminal,
+      queuePresentation,
       async jumpWorkspace(workspace, context) {
         const service = host.services?.workspaceContext;
         if (!service || !workspace.projectId || !workspace.resourceId)
@@ -112,9 +145,9 @@ export const activate: PluginModule["activate"] = async (host) => {
           resourceId: workspace.resourceId, path: workspace.path,
         })).sessionId;
       },
-      canNavigate: !!host.services?.windowDelivery,
+      canNavigate,
       chatSources: (signal) => owner.historyChatSources(signal),
-      canBindWorkspace: !!host.services?.workspaceContext && host.grantedPermissions.has("yomni.app-workspaces.write"),
+      canBindWorkspace,
       findChat: (record, projectId, signal) => owner.findHistoryChat(record, projectId, signal),
       openChat: (record, resume, context, modelId) => owner.openHistoryChat(record, resume, context, modelId),
       async reveal(path, context) {
@@ -138,14 +171,14 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.session-history`]: {
         ...AGENT_SESSION_HISTORY_CONTRACT,
         methods: {
-          takeTerminalLaunch: {
+          takePresentation: {
             requiredPermissions: ["yomni.model-cli.read"],
             call: (_input, context) => {
               if (!context.sessionId) return null;
-              const launch = pendingTerminals.get(context.sessionId);
+              const launch = pendingPresentations.get(context.sessionId);
               if (!launch || launch.projectId !== context.projectId) return null;
-              pendingTerminals.delete(context.sessionId);
-              return launch.expires > Date.now() ? launch.ticket : null;
+              pendingPresentations.delete(context.sessionId);
+              return launch.expires > Date.now() ? launch.presentation : null;
             },
           },
           list: {

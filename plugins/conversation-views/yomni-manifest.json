@@ -1784,6 +1784,12 @@
       ]
     },
     "consumes": {
+      "commands": [
+        {
+          "id": "yomni.toast.show",
+          "reason": "Show a brief error if the conversation cannot switch presentation"
+        }
+      ],
       "access": [
         {
           "id": "yomni.app-projects.catalog.get",
