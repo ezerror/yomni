@@ -281,6 +281,96 @@
       ],
       "access": [
         {
+          "id": "yomni.model-cli.session-history.read",
+          "title": "Read agent session history",
+          "description": "Read local agent transcripts to list, search and preview previous conversations.",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.model-cli.session-history.read"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取代理会话历史",
+              "description": "读取本地代理记录，用于列出、搜索和预览历史会话。"
+            }
+          },
+          "group": {
+            "id": "yomni.model-cli.session-history",
+            "title": "Agent Session History",
+            "locales": { "zh": { "title": "代理会话历史" } }
+          }
+        },
+        {
+          "id": "yomni.model-cli.session-history.list",
+          "title": "List local agent sessions",
+          "description": "Return summaries of conversations saved by local agent CLIs.",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent.session-history",
+            "operation": "list"
+          },
+          "locales": {
+            "zh": {
+              "title": "列出本地代理会话",
+              "description": "返回本地代理 CLI 保存的会话摘要。"
+            }
+          },
+          "group": {
+            "id": "yomni.model-cli.session-history",
+            "title": "Agent Session History",
+            "locales": { "zh": { "title": "代理会话历史" } }
+          }
+        },
+        {
+          "id": "yomni.model-cli.session-history.take-terminal-launch",
+          "title": "Claim a pending terminal launch",
+          "description": "Take the one-time resume ticket for the destination conversation after switching workspaces.",
+          "scope": "conversation",
+          "effect": "write",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent.session-history",
+            "operation": "takeTerminalLaunch"
+          },
+          "locales": {
+            "zh": {
+              "title": "领取待启动的终端凭据",
+              "description": "切换到目标工作区的会话后，领取一次性的终端恢复凭据。"
+            }
+          },
+          "group": {
+            "id": "yomni.model-cli.session-history",
+            "title": "Agent Session History",
+            "locales": { "zh": { "title": "代理会话历史" } }
+          }
+        },
+        {
+          "id": "yomni.model-cli.session-history.resume",
+          "title": "Resume a dropped agent session",
+          "description": "Resume the selected local agent session in a terminal in its original working directory.",
+          "scope": "conversation",
+          "effect": "execute",
+          "target": {
+            "kind": "command",
+            "id": "yomni.model-cli.session-history.resume"
+          },
+          "locales": {
+            "zh": {
+              "title": "恢复拖入的代理会话",
+              "description": "在代理会话的原工作目录中通过终端继续。"
+            }
+          },
+          "group": {
+            "id": "yomni.model-cli.session-history",
+            "title": "Agent Session History",
+            "locales": { "zh": { "title": "代理会话历史" } }
+          }
+        },
+        {
           "id": "yomni.model-cli.resource-processes.read",
           "title": "Read live runtime processes",
           "description": "Read application-owned runtime process identities for resource measurement",

@@ -689,17 +689,17 @@
       "id": "yomni.model-cli",
       "version": "1.0.0",
       "directory": "model-cli",
-      "package": "yomni.model-cli-1.0.0-win32-x64-149-9390814b79fb.yomni.tgz",
+      "package": "yomni.model-cli-1.0.0-win32-x64-149-49265ef57a28.yomni.tgz",
       "packageName": "@yomni/plugin-model-cli",
-      "sha256": "a37071f6d3e7cc252d9c35f71009d3d08f6df314fc598e866279131206902fbb",
-      "generation": "9390814b79fb229dd033c98f6a7e9f8a780dd9d1fdd17110dc6d9bdbd113d575",
+      "sha256": "a96a455f4c0a7913040190381c9cd82c780230ecea5cb00e204e3a0148b4f571",
+      "generation": "49265ef57a286b6c2a143b6b9393606494660852ec3d9f190bc7b41ea336377d",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/model-cli",
-        "commit": "2186e20be4f0009a0f84ec4a55c1847c7fb177c4",
+        "commit": "69eae269c2b782049c05759dc3ab222435b0e015",
         "dirty": true
       }
     },
@@ -1229,17 +1229,17 @@
       "id": "yomni.worktrees",
       "version": "0.1.6",
       "directory": "worktrees",
-      "package": "yomni.worktrees-0.1.6-win32-x64-149-b44020f6f61e.yomni.tgz",
+      "package": "yomni.worktrees-0.1.6-win32-x64-149-e083dc37de14.yomni.tgz",
       "packageName": "@yomni/plugin-worktrees",
-      "sha256": "e5ef3ff7ca29a9115ff48db0385835367d393e3a505f7d8b2e21a4bfe4f69717",
-      "generation": "b44020f6f61ea6a3b74ebb612c59bd0dbac78a8c35f0a36803993bc95c8e9f60",
+      "sha256": "b9c50915b6d56449c30d2dea6862bdbbd80f083693e2b3b0721ba160926336e5",
+      "generation": "e083dc37de14a8e365bdb1f3ff7ea5a14e1688ce3be9cb191e6e1c1da4710bc0",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/worktrees",
-        "commit": "57c9ab05ba5e58e9594776f05fc366a414439d39",
+        "commit": "69eae269c2b782049c05759dc3ab222435b0e015",
         "dirty": true
       }
     }

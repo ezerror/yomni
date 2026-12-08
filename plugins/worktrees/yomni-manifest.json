@@ -526,6 +526,29 @@
       ],
       "access": [
         {
+          "id": "yomni.worktrees.catalog.identities",
+          "title": "Read project worktree identities",
+          "description": "Match local project paths to registered Git worktrees, branches or detached commits.",
+          "scope": "project",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.worktrees.catalog",
+            "operation": "identities"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取项目工作树信息",
+              "description": "根据本地项目路径查找已登记的 Git 工作树、分支或分离 HEAD 的提交。"
+            }
+          },
+          "group": {
+            "id": "yomni.worktrees",
+            "title": "Git worktrees",
+            "locales": { "zh": { "title": "Git 工作树" } }
+          }
+        },
+        {
           "id": "yomni.worktrees.root.read",
           "title": "Read the worktree directory",
           "description": "Read the configured worktree directory for the current project.",
