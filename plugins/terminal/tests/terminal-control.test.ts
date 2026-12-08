@@ -298,17 +298,21 @@ it.each(["exit", "close", "revoke", "startup failure"] as const)(
       signal: scope.signal,
     };
     const release = vi.fn(async () => lease.abort());
+    const onStarted = vi.fn(async () => {});
     const opening = control.open({}, context, false, undefined, {
       name: "Managed agent",
       executable: process.execPath,
       args: [],
       signal: lease.signal,
       release,
+      onStarted,
     });
     if (outcome === "startup failure") {
       await expect(opening).rejects.toThrow("PTY startup failed");
+      expect(onStarted).not.toHaveBeenCalled();
     } else {
       const tab = await opening;
+      expect(onStarted).toHaveBeenCalledOnce();
       expect(release).not.toHaveBeenCalled();
       if (outcome === "exit") {
         pty.exit?.({ exitCode: 2 });

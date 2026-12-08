@@ -31,6 +31,8 @@ import "./projects.css";
 interface Props {
   layout: string;
   onLayout: (value: string) => void;
+  conversationStyle: "classic" | "cards";
+  onConversationStyle?: ((style: "classic" | "cards") => void) | undefined;
   statusIds?: ReadonlySet<string>;
   conversations?: readonly import("@yomni/contracts/conversation-workflow").ConversationWorkflowSummary[];
   revealKey?: number | undefined;
@@ -51,6 +53,8 @@ interface Props {
 export function ProjectPicker({
   layout,
   onLayout: setLayout,
+  conversationStyle,
+  onConversationStyle,
   conversations = [],
   statusIds = new Set(),
   revealKey,
@@ -237,6 +241,15 @@ export function ProjectPicker({
                       },
                     ],
                   },
+                  ...(onConversationStyle ? [{
+                    label: t("navigation.conversationStyle"),
+                    icon: List,
+                    children: (["classic", "cards"] as const).map((style) => ({
+                      label: t(`navigation.conversationStyle.${style}`),
+                      checked: conversationStyle === style,
+                      onSelect: () => onConversationStyle(style),
+                    })),
+                  }] : []),
                   {
                     label: t("navigation.chatSort"),
                     icon: ArrowDownUp,

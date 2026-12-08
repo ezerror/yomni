@@ -23,6 +23,7 @@ import {
 import {
   composeConversation,
   composeRecordHeader,
+  latestConversationAgent,
   recordFields,
   runData,
   recordMessages,
@@ -2627,6 +2628,7 @@ function displayMessage(message: ChatMessage): ChatMessage {
 }
 
 function summary(value: Omit<Conversation, "messages">): ConversationSummary {
+  const agent = latestConversationAgent(value);
   const run = value.run
     ? (({ content: _content, thinking: _thinking, ...status }) => status)(
         value.run,
@@ -2636,6 +2638,7 @@ function summary(value: Omit<Conversation, "messages">): ConversationSummary {
     id: value.id,
     title: value.title,
     updatedAt: value.updatedAt,
+    ...(agent ? { agent } : {}),
     ...(value.projectId
       ? {
           ...(value.projectId !== undefined

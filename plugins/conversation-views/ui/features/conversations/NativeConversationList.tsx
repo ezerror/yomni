@@ -6,13 +6,14 @@ import { ConversationList } from "./ConversationList";
 import type { SidebarWorktrees } from "./useSidebarWorktrees";
 
 export function NativeConversationList(
-  options: NativeConversationListPresentation & { worktrees?: SidebarWorktrees },
+  options: NativeConversationListPresentation & { worktrees?: SidebarWorktrees; detailed?: boolean },
 ) {
   return (
     <ConversationList
       key={options.scopeKey}
       items={options.items}
       worktrees={options.worktrees}
+      detailed={options.detailed ?? false}
       activeId={options.activeId as SessionId | undefined}
       archived={false}
       onArchiveView={() => {}}

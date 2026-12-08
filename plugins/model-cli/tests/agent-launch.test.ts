@@ -320,8 +320,12 @@ describe("agent launch preferences", () => {
     }));
     await expect(launcher.redeem(launch.ticket, project, prepare, "neighbor")).rejects.toThrow("expired");
     expect(prepare).not.toHaveBeenCalled();
-    await launcher.redeem(launch.ticket, project, prepare, session);
+    const started = vi.fn(async () => {});
+    const program = await launcher.redeem(launch.ticket, project, prepare, session, undefined, started);
     expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ continueConversation: true }), selection);
+    expect(started).not.toHaveBeenCalled();
+    await program.onStarted?.();
+    expect(started).toHaveBeenCalledWith(session, launch.name);
   });
 
   it("refuses unsupported harnesses and stale native models instead of using CLI defaults", async () => {

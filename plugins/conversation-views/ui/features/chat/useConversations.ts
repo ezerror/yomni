@@ -554,6 +554,7 @@ export function useConversations(
       if (!conversation) throw new Error(t("conversation.refreshFailed"));
       return conversation;
     }
+    if (!mode && !domainProjectId(projectId)) throw new Error(t("project.choose"));
     return conversationApi.create(
       projectId,
       hidden || launchAgentId
@@ -645,6 +646,8 @@ export function useConversations(
       failedSelectionId.current
     )
       throw new Error(t("conversation.refreshFailed"));
+    if (!activeRef.current && !mode && !domainProjectId(projectId))
+      throw new Error(t("project.choose"));
     const traceId = crypto.randomUUID();
     let stageAt = performance.now();
     const stage = (phase: string, sessionId?: string) => {

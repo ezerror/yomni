@@ -56,6 +56,8 @@ export interface ConversationListProps {
   readonly scopeDescription?: string | undefined;
   readonly projectLabels?: Readonly<Record<string, string>> | undefined;
   readonly worktrees?: SidebarWorktrees | undefined;
+  readonly detailed?: boolean;
+  readonly onConversationStyle?: ((style: "classic" | "cards") => void) | undefined;
   readonly scopeLabel?: string | undefined;
   readonly items: readonly ConversationSummary[];
   readonly activeId: SessionId | undefined;
@@ -135,6 +137,8 @@ export function ConversationList({
   scopeDescription,
   projectLabels,
   worktrees,
+  detailed = false,
+  onConversationStyle,
   scopeLabel,
   items,
   activeId,
@@ -454,6 +458,8 @@ export function ConversationList({
       >
         {(!compact || archived || showHidden || selecting) && (
           <ConversationListToolbar
+            detailed={detailed}
+            onConversationStyle={onConversationStyle}
             compactControls={compactControls}
             layout={layout}
             onLayout={onLayout}
@@ -526,6 +532,7 @@ export function ConversationList({
           <nav
             ref={listRef}
             className="conversation-list"
+            data-conversation-style={detailed ? "cards" : "classic"}
             aria-label={t(
               archived ? "conversations.archived" : "navigation.conversations",
             )}
@@ -637,6 +644,7 @@ export function ConversationList({
                       <SidebarDropIndicator edge={dropTarget.edge} />
                     )}
                     <ConversationRow
+                      detailed={detailed}
                       pinScopeEnabled={!includeHidden}
                       projectLabel={item.projectId ? projectLabels?.[item.projectId] : undefined}
                       showCardProject={!compact || scopeKey === "__merged_projects__"}

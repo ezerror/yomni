@@ -1,4 +1,4 @@
-import type { SessionId } from "@yomni/contracts";
+import type { Conversation, ConversationAgentActivity, SessionId } from "@yomni/contracts";
 import { restoreRecordMessages } from "@yomni/plugin-sdk/conversation-records";
 export { recordMessages } from "@yomni/plugin-sdk/conversation-records";
 import type {
@@ -60,6 +60,10 @@ export function composeRecordHeader(
   record: ConversationRecordSummary,
 ): Omit<ConversationWorkflowSnapshot, "messages"> {
   const preferences = record.preferences;
+  const agent = selected(preferences.presentation?.lastAgent, ["name", "startedAt"]);
+  const recordedAgent = typeof agent.name === "string" && agent.name.trim() &&
+    typeof agent.startedAt === "string" && Number.isFinite(Date.parse(agent.startedAt))
+    ? { name: agent.name, startedAt: agent.startedAt } : undefined;
   const presentation = selected(preferences.presentation?.workflow, [
     "hidden",
     "pinScope",
@@ -103,6 +107,7 @@ export function composeRecordHeader(
     ...(references ?? {}),
     ...(executionBinding ? { executionBinding } : {}),
     ...(launchApproval ? { launchApproval } : {}),
+    ...(recordedAgent ? { agent: recordedAgent } : {}),
     id: record.id as SessionId,
     ...(record.projectId ? { projectId: record.projectId } : {}),
     title: record.title,
@@ -113,6 +118,19 @@ export function composeRecordHeader(
     ...(record.deletedAt ? { deletedAt: record.deletedAt } : {}),
     recordRevision: record.revision,
   } as Omit<ConversationWorkflowSnapshot, "messages">;
+}
+
+export function latestConversationAgent(
+  value: Pick<Conversation, "agent" | "run" | "launchApproval">,
+): ConversationAgentActivity | undefined {
+  const { agent, run, launchApproval } = value;
+  if (!run || (agent && Date.parse(agent.startedAt) > Date.parse(run.startedAt))) return agent;
+  const native = run.launchApproval && launchApproval?.profileId === run.launchApproval.profileId
+    ? launchApproval.adapterId
+    : undefined;
+  const name = run.agentName ?? (native === "codex" ? "Codex" : native === "claude" ? "Claude Code" :
+    run.recoverableInvocation ? "Yomni" : undefined);
+  return name ? { name, startedAt: run.startedAt } : undefined;
 }
 
 export function composeConversation(

@@ -543,11 +543,13 @@ export class ModelCliOwner {
       });
     }
     try {
+      const name = pi ? "Pi" : record.entry.agent === "codex" ? "Codex" : "Claude Code";
       await records.create({
         id, projectId, title,
-        initial: { messages: imported, preferences: { modelSelection: {
-          profileId, model, reasoningEffort: "default", ...(pi ? { harness: piHarnessId } : {}),
-        } } },
+        initial: { messages: imported, preferences: {
+          modelSelection: { profileId, model, reasoningEffort: "default", ...(pi ? { harness: piHarnessId } : {}) },
+          presentation: { lastAgent: { name, startedAt: record.entry.updatedAt } },
+        } },
       }, scope);
     } catch (error) {
       const created = await records.get({ id }, scope);
@@ -591,7 +593,37 @@ export class ModelCliOwner {
       },
       context.sessionId,
       context,
+      (sessionId, name) => this.recordTerminalAgent(sessionId, name, context.projectId, context.authorizationSignal),
     );
+  }
+  private async recordTerminalAgent(sessionId: string, name: string, projectId?: string, authorization?: AbortSignal) {
+    const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
+    if (!query || !write) return;
+    const records = conversationRecordsClient({ query, write });
+    const signal = authorization ? AbortSignal.any([authorization, this.host.signal]) : this.host.signal;
+    const scope = { sessionId, ...(projectId ? { projectId } : {}), signal };
+    const startedAt = new Date().toISOString();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const record = await records.getSummary?.({ id: sessionId }, scope);
+      if (!record || record.projectId !== projectId) return;
+      const existing = record.preferences.presentation?.lastAgent;
+      if (existing && typeof existing === "object" && "startedAt" in existing &&
+        typeof existing.startedAt === "string" && existing.startedAt > startedAt) return;
+      try {
+        await records.commit({
+          id: sessionId,
+          expectedRevision: record.revision,
+          patch: { preferences: {
+            ...record.preferences,
+            presentation: { ...record.preferences.presentation, lastAgent: { name, startedAt } },
+          } },
+        }, scope);
+        return;
+      } catch (error) {
+        if (attempt === 2 || typeof error !== "object" || !error ||
+          !("code" in error) || error.code !== "CONFLICT") throw error;
+      }
+    }
   }
   catalog(
     method: string,

@@ -21,6 +21,7 @@ import {
   SidebarConversationCardContent,
   SidebarConversationPreview,
   SidebarConversationRow,
+  SidebarOverflowTitle,
 } from "@yomni/ui";
 import { useTranslation } from "react-i18next";
 
@@ -44,6 +45,7 @@ interface Props {
   readonly menuItems?: MenuItem[] | undefined;
   readonly projectLabel?: string | undefined;
   readonly showCardProject: boolean;
+  readonly detailed: boolean;
   readonly worktree?: WorktreeIdentity | undefined;
   readonly now: number;
   readonly background?: readonly TaskSnapshot[];
@@ -86,6 +88,7 @@ function conversationAge(value: string, locale: string, now: number) {
 }
 
 export function ConversationRow({
+  detailed,
   pinScopeEnabled = true,
   unread,
   menuItems: batchItems,
@@ -124,7 +127,30 @@ export function ConversationRow({
     name: worktree.primary && (worktree.branch || worktree.commit) ? undefined : worktree.name,
     branch: worktree.branch,
     commit: worktree.commit,
+    primary: worktree.primary,
   };
+  const agent = item.agent?.name === "Codex CLI" ? "Codex" : item.agent?.name;
+  const statusLabel = [
+    activity && t(`conversations.activity.${activity}`),
+    unread && t("conversations.unread"),
+  ].filter(Boolean).join(" · ") || undefined;
+  const activityIcon = activity === "running" ? (
+    <LoaderCircle size={detailed ? 13 : 15} />
+  ) : activity === "waiting" || activity === "approval" ? (
+    <MessageCircleQuestion size={detailed ? 13 : 15} />
+  ) : (
+    <AlertCircle size={detailed ? 13 : 15} />
+  );
+  const leading = detailed && (activity || unread) && (
+    <span className="conversation-card-state">
+      {activity && (
+        <span className={`conversation-activity ${activity}`}>
+          {activityIcon}
+        </span>
+      )}
+      {unread && <span className="conversation-unread-dot" data-with-activity={!!activity || undefined} />}
+    </span>
+  );
   const detail = item.delegationSource ? t("conversation.subagent") : undefined;
   const link = conversationLink({ sessionId: item.id });
   const actions = [
@@ -156,8 +182,9 @@ export function ConversationRow({
             open={menuOpen || selecting ? false : undefined}
             title={item.title}
             project={projectLabel}
-            activity={activity && t(`conversations.activity.${activity}`)}
-            worktree={workspace}
+            activity={detailed ? statusLabel : activity && t(`conversations.activity.${activity}`)}
+            worktree={detailed ? workspace : undefined}
+            agent={detailed ? agent : undefined}
             time={time}
           >
             <button
@@ -165,20 +192,22 @@ export function ConversationRow({
               className="conversation"
               data-sidebar-session={item.id}
               aria-label={item.title}
-              aria-describedby={cardProjectLabel || workspace || detail ? descriptionId : undefined}
+              aria-describedby={detailed && (cardProjectLabel || workspace || detail || agent || statusLabel) ? descriptionId : undefined}
               aria-current={active ? "page" : undefined}
               aria-pressed={selected || undefined}
               onClick={onSelect}
               disabled={busy}
             >
-              <SidebarConversationCardContent
+              {detailed ? <SidebarConversationCardContent
                 title={item.title}
                 project={cardProjectLabel}
                 worktree={workspace}
-                time={time}
+                agent={agent}
+                leading={leading}
+                statusLabel={statusLabel}
                 detail={detail}
                 descriptionId={descriptionId}
-              />
+              /> : <SidebarOverflowTitle className="conversation-row-title">{item.title}</SidebarOverflowTitle>}
             </button>
           </SidebarConversationPreview>
         </>
@@ -235,7 +264,7 @@ export function ConversationRow({
     });
   return (
     <SidebarConversationRow
-      card
+      card={detailed}
       className={`${className} yomni-sidebar-title-row`}
       actionsLabel={t("conversations.actions", { title: item.title })}
       onOpenChange={setMenuOpen}
@@ -256,32 +285,17 @@ export function ConversationRow({
       status={
         !selecting &&
         !editing &&
-        (activity ||
-          unread ||
-          background.length > 0 ||
+        ((!detailed && (activity || unread)) || background.length > 0 ||
           backgroundFailures.length > 0) && (
           <SidebarRowStatus>
-            {activity && (
-              <span
-                className={`conversation-activity ${activity}`}
-                role="status"
-                aria-label={t(`conversations.activity.${activity}`)}
-              >
-                {activity === "running" ? (
-                  <LoaderCircle size={15} />
-                ) : activity === "waiting" || activity === "approval" ? (
-                  <MessageCircleQuestion size={15} />
-                ) : (
-                  <AlertCircle size={15} />
-                )}
+            {!detailed && activity && (
+              <span className={`conversation-activity ${activity}`} role="status" aria-label={t(`conversations.activity.${activity}`)}>
+                {activityIcon}
               </span>
             )}
-            {unread && (
+            {!detailed && unread && (
               <span className="sidebar-status-unread">
-                <span
-                  className="conversation-unread-dot conversation-unread-marker"
-                  aria-label={t("conversations.unread")}
-                />
+                <span className="conversation-unread-dot conversation-unread-marker" aria-label={t("conversations.unread")} />
               </span>
             )}
             <BackgroundTasks

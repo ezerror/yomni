@@ -157,6 +157,8 @@ export interface TerminalAgentLaunch {
   readonly env?: Readonly<Record<string, string | null>> | undefined;
   /** Encoding for Shift+Enter when the CLI expects CSI-u instead of Escape+Return. */
   readonly shiftEnter?: "csi-u";
+  /** Reference launch only. Called once after the owning terminal starts the agent. */
+  onStarted?(): Promise<void>;
 }
 /** Backend-only launch data, valid for the owning terminal's lifetime. */
 export interface ManagedTerminalAgentLaunch extends TerminalAgentLaunch {

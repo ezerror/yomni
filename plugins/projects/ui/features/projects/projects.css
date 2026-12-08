@@ -24,6 +24,10 @@
   color: var(--yomni-ink);
   font: inherit;
 }
+.composer-project-dialog-options {
+  max-height: min(360px, 50vh);
+  overflow: auto;
+}
 .scheduled-conversation-badge {
   display: inline-flex;
   align-items: center;

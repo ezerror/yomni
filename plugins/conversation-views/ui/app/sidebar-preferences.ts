@@ -1,4 +1,19 @@
 import { useEffect, useState } from "react";
+
+export function useSidebarConversationStyle() {
+  const key = "yomni.sidebar.conversation-style";
+  const [style, setStyle] = useState(() =>
+    localStorage.getItem(key) === "cards" ? "cards" : "classic",
+  );
+  return [
+    style,
+    (next: "classic" | "cards") => {
+      localStorage.setItem(key, next);
+      setStyle(next);
+    },
+  ] as const;
+}
+
 export function useSidebarLayout() {
   const [layout, setLayout] = useState(
     () => localStorage.getItem("yomni.sidebar.project-layout") ?? "projects",

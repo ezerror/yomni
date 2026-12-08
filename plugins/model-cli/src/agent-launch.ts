@@ -318,6 +318,7 @@ export class CliAgentLaunchService {
     ) => Promise<ManagedTerminalAgentLaunch>,
     sessionId?: string,
     context?: ServiceCallContext,
+    onStarted?: (sessionId: string, name: string) => Promise<void>,
   ): Promise<TerminalAgentLaunch | ManagedTerminalAgentLaunch> {
     const launch = this.tickets.get(ticket);
     if (
@@ -328,6 +329,11 @@ export class CliAgentLaunchService {
     )
       throw new Error("Agent launch has expired. Open the agent again.");
     this.tickets.delete(ticket);
+    const boundSession = launch.sessionId;
+    const trackStart = <T extends TerminalAgentLaunch>(program: T, name = program.name): T =>
+      boundSession && onStarted
+        ? { ...program, onStarted: () => onStarted(boundSession, name) }
+        : program;
     if (launch.resume) {
       const resume = launch.resume;
       const configured = await this.item(resume.agentId).catch(() => undefined);
@@ -344,13 +350,13 @@ export class CliAgentLaunchService {
           context ? await this.connections.prepareStandaloneCodexSandbox(executable, resume.env?.CODEX_HOME, context) : await this.codexWindowsSandbox(),
         );
       }
-      return {
+      return trackStart({
         name: configured?.catalog.name ?? resume.agentId,
         executable: native.executable,
         cwd: resume.cwd,
         args: [...native.args, ...args],
         env: { ...env, ...resume.env },
-      };
+      });
     }
     const item = await this.item(launch.agentId);
     const { catalog } = item;
@@ -358,16 +364,16 @@ export class CliAgentLaunchService {
     if (launch.sessionId && launch.selection && !launch.selection.harness) {
       if (!prepareManaged) throw new Error("This conversation requires a managed terminal");
       const selected = await this.terminalModel(item, launch.selection);
-      return prepareManaged({
+      return trackStart(await prepareManaged({
         name: catalog.name, executable: selected.executable, args: defaults, continueConversation: true,
         approvalMode: catalog.approvalMode,
-      }, launch.selection);
+      }, launch.selection), catalog.name);
     }
     if (launch.selection?.harness) {
       this.validateManagedSelection(item, launch.selection);
       if (!prepareManaged)
         throw new Error("This model requires a managed terminal");
-      return prepareManaged(
+      return trackStart(await prepareManaged(
         {
           name: catalog.name,
           executable: item.terminalExecutable,
@@ -377,7 +383,7 @@ export class CliAgentLaunchService {
           approvalMode: catalog.approvalMode,
         },
         launch.selection,
-      );
+      ), catalog.name);
     }
     const selected = launch.selection
       ? await this.terminalModel(item, launch.selection)
@@ -400,13 +406,13 @@ export class CliAgentLaunchService {
           context ? await this.connections.terminalCodexApproval(context, catalog.approvalMode) : codexApproval(catalog.approvalMode),
           context ? await this.connections.prepareStandaloneCodexSandbox(executable, selected?.home, context) : await this.codexWindowsSandbox())
       : args;
-    return {
+    return trackStart({
       name: catalog.name,
       executable: native.executable,
       ...(catalog.adapterId === "pi" ? { shiftEnter: "csi-u" as const } : {}),
       args: [...native.args, ...terminalArgs],
       ...(Object.keys(env).length ? { env } : {}),
-    };
+    });
   }
 
   private validateManagedSelection(item: LaunchItem, selection: ModelSelection) {

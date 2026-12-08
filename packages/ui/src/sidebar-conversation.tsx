@@ -19,16 +19,18 @@ interface ConversationWorktree {
   name?: string | undefined;
   branch?: string | undefined;
   commit?: string | undefined;
+  primary?: boolean | undefined;
 }
 
 function ConversationWorktreeLabel({
   name,
   branch,
   commit,
+  primary,
   preferRef = false,
 }: ConversationWorktree & { preferRef?: boolean }) {
   const ref = branch ?? commit;
-  const Icon = name ? GitFork : commit ? CircleDot : GitBranch;
+  const Icon = primary === false || (primary === undefined && name) ? GitFork : commit ? CircleDot : GitBranch;
   const first = preferRef ? (ref ?? name) : (name ?? ref);
   const second = preferRef ? name : ref;
   return (
@@ -48,29 +50,31 @@ export function SidebarConversationCardContent({
   title,
   project,
   worktree,
-  time,
+  agent,
+  leading,
+  statusLabel,
   detail,
   descriptionId,
 }: {
   title: string;
   project?: string | undefined;
   worktree?: ConversationWorktree | undefined;
-  time?: ConversationTime | undefined;
+  agent?: string | undefined;
+  leading?: ReactNode;
+  statusLabel?: string | undefined;
   detail?: string | undefined;
   descriptionId?: string | undefined;
 }) {
+  const hasDetails = Boolean(project || worktree || detail || agent);
   return (
-    <span className="yomni-sidebar-card-content">
+    <span className="yomni-sidebar-card-content" data-details={hasDetails || undefined}>
+      <span className="yomni-sidebar-card-leading" aria-hidden="true">{leading}</span>
       <span className="yomni-sidebar-card-heading">
         <SidebarOverflowTitle>{title}</SidebarOverflowTitle>
-        {time && (
-          <time className="yomni-sidebar-card-time" dateTime={time.value}>
-            {time.label}
-          </time>
-        )}
       </span>
-      {(project || worktree || detail) && (
+      {hasDetails && (
         <span className="yomni-sidebar-card-meta" id={descriptionId}>
+          {statusLabel && <span className="yomni-visually-hidden">{statusLabel}</span>}
           {worktree && <ConversationWorktreeLabel {...worktree} preferRef />}
           {project && (
             <span className="yomni-sidebar-card-project">
@@ -79,8 +83,10 @@ export function SidebarConversationCardContent({
             </span>
           )}
           {detail && <span className="yomni-sidebar-card-detail">{detail}</span>}
+          {agent && <span className="yomni-sidebar-card-agent">{agent}</span>}
         </span>
       )}
+      {!hasDetails && statusLabel && <span className="yomni-visually-hidden" id={descriptionId}>{statusLabel}</span>}
     </span>
   );
 }
@@ -91,6 +97,7 @@ export function SidebarConversationPreview({
   project,
   activity,
   worktree,
+  agent,
   time,
   open,
   children,
@@ -98,6 +105,7 @@ export function SidebarConversationPreview({
   title: string;
   project?: string | undefined;
   activity?: string | undefined;
+  agent?: string | undefined;
   worktree?: ConversationWorktree | undefined;
   time?: ConversationTime | undefined;
   open?: boolean | undefined;
@@ -116,7 +124,7 @@ export function SidebarConversationPreview({
             <strong>{title}</strong>
             {time && <time dateTime={time.value}>{time.label}</time>}
           </div>
-          {(project || activity || worktree) && (
+          {(project || activity || worktree || agent) && (
             <div className="yomni-sidebar-chat-preview-detail">
               {project && (
                 <span>
@@ -125,6 +133,7 @@ export function SidebarConversationPreview({
                 </span>
               )}
               {worktree && <ConversationWorktreeLabel {...worktree} />}
+              {agent && <span>{agent}</span>}
               {activity && <span>{activity}</span>}
             </div>
           )}

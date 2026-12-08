@@ -35,6 +35,22 @@ import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
+import { runAgentName } from "../src/run-start-service";
+
+it("names the executing Agent independently of the model", () => {
+  const model: ModelProfile = {
+    id: "test", name: "Test model connection", enabled: true, protocol: "openai-chat",
+    baseUrl: "http://127.0.0.1:1/v1", defaultModel: "same-model", models: ["same-model"],
+    hasApiKey: false, updatedAt: "2026-12-01T00:00:00.000Z",
+    harnesses: [{ id: "test.provider.pi", name: "Pi", provider: "test.provider" }],
+  };
+  expect(runAgentName(model)).toBe("Yomni");
+  expect(runAgentName(model, "test.provider.pi")).toBe("Pi");
+  expect(runAgentName({ ...model, connection: {
+    kind: "agent", adapterId: "codex", adapterName: "Codex CLI", instanceId: "native",
+  } })).toBe("Codex CLI");
+  expect(runAgentName(model, "unavailable-harness")).toBeUndefined();
+});
 
 const require = createRequire(import.meta.url),
   rootPlugins = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -520,6 +536,7 @@ it("executes a granted run with a tool-only budget through the real API owner, w
       { timeout: 5000 },
     )
     .toContain('"status":"completed"');
+  expect(await h.workflow.getSummary(conversation.id)).toHaveProperty("agent.name", "Yomni");
   expect(h.requests).toHaveLength(2);
   expect(
     h.attacks,

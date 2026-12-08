@@ -319,8 +319,11 @@
 .app-sidebar .conversation-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 1px;
   margin: 0;
+}
+[data-conversation-style="cards"] .conversation-group {
+  gap: 4px;
 }
 .app-sidebar .conversation-row {
   margin: 0;
@@ -328,26 +331,62 @@
 }
 .app-sidebar .conversation-row > .conversation {
   height: auto;
-  min-height: 44px;
+  min-height: 30px;
   box-sizing: border-box;
-  padding: 5px 9px;
+  padding: 4px 8px;
   font-family: var(--font-ui-family);
   line-height: 19px;
   font-size: var(--font-sidebar);
   font-weight: var(--font-ui-weight, 430);
   color: var(--yomni-ink);
 }
-.app-sidebar .conversation-activity {
-  order: 2;
-  margin-left: auto;
+.app-sidebar .conversation-row > .conversation:has(.yomni-sidebar-card-content[data-details]) {
+  min-height: 42px;
+}
+.conversation-card-state {
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.conversation-card-state .conversation-unread-dot[data-with-activity] {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
+  width: 4px;
+  height: 4px;
+}
+.conversation-card-state .conversation-activity.running {
   color: var(--yomni-muted);
 }
-.app-sidebar .conversation-activity.waiting,
-.app-sidebar .conversation-activity.approval {
-  color: var(--yomni-accent);
+.conversation-card-state .conversation-activity.approval {
+  color: light-dark(#97630b, #e0c08f);
 }
 .app-sidebar .conversation-row.active .conversation {
   color: var(--yomni-ink);
+}
+.app-sidebar .conversation-row:not(.yomni-sidebar-conversation-card) > .conversation {
+  height: var(--yomni-sidebar-row-height, 30px);
+  min-height: var(--yomni-sidebar-row-height, 30px);
+  padding-block: 5px;
+  line-height: 20px;
+}
+.app-sidebar .project-conversations [data-conversation-style="classic"] .conversation {
+  padding-inline-start: 32px;
+}
+.app-sidebar .conversation-row:not(.yomni-sidebar-conversation-card):hover {
+  --conversation-row-surface: var(--conversation-hover-surface);
+  background: var(--conversation-row-surface);
+}
+.app-sidebar .conversation-row:not(.yomni-sidebar-conversation-card):is(.active, .selected) {
+  --conversation-row-surface: var(--conversation-selected-surface);
+  background: var(--conversation-row-surface);
+  box-shadow: none;
+}
+.app-sidebar .conversation-row.active:not(.yomni-sidebar-conversation-card) .conversation {
+  color: var(--yomni-sidebar-selected-color);
+}
+.app-sidebar .conversation-row.selected:not(.yomni-sidebar-conversation-card) {
+  border-radius: 12.5px;
 }
 .app-sidebar .conversation-list-empty,
 .app-sidebar .conversation-empty {
@@ -630,7 +669,7 @@
   opacity: 1;
 }
 
-.app-sidebar .project-conversations .conversation-sort-item {
+.app-sidebar .project-conversations [data-conversation-style="cards"] .conversation-sort-item {
   margin-inline-start: 15px;
 }
 
@@ -797,7 +836,6 @@
   border-radius: 50%;
   background: var(--yomni-accent);
 }
-.conversation-unread-marker,
 .project-unread-marker {
   position: absolute;
   right: 13px;
@@ -975,16 +1013,16 @@
   display: flex;
   justify-content: center;
 }
-.app-sidebar .sidebar-row-status .conversation-unread-marker,
-.app-sidebar .sidebar-row-status .project-unread-marker {
+.app-sidebar .sidebar-row-status :is(.project-unread-marker, .conversation-unread-marker) {
   position: static;
 }
 .app-sidebar .sidebar-row-status .conversation-activity {
-  order: initial;
-  margin: 0;
   width: 24px;
   display: flex;
   justify-content: center;
+}
+.app-sidebar .sidebar-row-status .conversation-activity:is(.waiting, .approval) {
+  color: var(--yomni-accent);
 }
 .app-sidebar .sidebar-row-status .conversation-background {
   margin: 0;

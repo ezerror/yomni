@@ -142,6 +142,7 @@ const run = z
       "interrupted",
     ]),
     phase: z.enum(["model", "tool"]),
+    agentName: z.string().min(1).optional(),
     startedAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
     launchApproval: z.object({

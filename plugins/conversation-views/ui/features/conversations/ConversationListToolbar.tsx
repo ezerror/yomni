@@ -26,6 +26,8 @@ export type BatchAction = "pin" | "unpin" | "archive" | "delete";
 export function ConversationListToolbar({
   compactControls = false,
   allowHiddenView = true,
+  detailed = false,
+  onConversationStyle,
   unread,
   layout,
   onLayout,
@@ -53,6 +55,8 @@ export function ConversationListToolbar({
 }: {
   readonly compactControls?: boolean;
   readonly allowHiddenView?: boolean;
+  readonly detailed?: boolean;
+  readonly onConversationStyle?: ((style: "classic" | "cards") => void) | undefined;
   readonly unread?: boolean;
   readonly layout?: string | undefined;
   readonly onLayout?: ((value: string) => void) | undefined;
@@ -166,6 +170,15 @@ export function ConversationListToolbar({
                           onSelect: () => onSort?.("manual"),
                         },
                       ]),
+                  ...(onConversationStyle ? [{
+                    label: t("navigation.conversationStyle"),
+                    icon: List,
+                    children: (["classic", "cards"] as const).map((style) => ({
+                      label: t(`navigation.conversationStyle.${style}`),
+                      checked: detailed === (style === "cards"),
+                      onSelect: () => onConversationStyle(style),
+                    })),
+                  }] : []),
                   ...(onShowProjectChats
                     ? [
                         {
@@ -213,11 +226,11 @@ export function ConversationListToolbar({
             )}
           </div>
           {onNew && (
-            <Tooltip content={t("navigation.newIndependentChat")}>
+            <Tooltip content={t("conversation.new")}>
               <button
                 className="recent-new-conversation"
                 type="button"
-                aria-label={t("navigation.newIndependentChat")}
+                aria-label={t("conversation.new")}
                 onClick={onNew}
               >
                 <SquarePen size={15} />

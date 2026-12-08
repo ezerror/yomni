@@ -197,6 +197,8 @@ export interface SideConversationSource {
 }
 
 export interface ConversationSummary {
+  /** Most recent known execution agent, independent of the model name. */
+  readonly agent?: ConversationAgentActivity;
   /** Host-owned workspace resource selected for this conversation. */
   readonly workspaceBinding?: {
     readonly resourceId: string;
@@ -227,6 +229,11 @@ export interface ConversationSummary {
   readonly id: SessionId;
   readonly title: string;
   readonly updatedAt: string;
+}
+
+export interface ConversationAgentActivity {
+  readonly name: string;
+  readonly startedAt: string;
 }
 
 export interface ConversationSearchMessageMatch {
@@ -318,6 +325,7 @@ export type RunLifecycleStatus =
 
 /** Durable host projection of a run. It is status, not a replayable execution stack. */
 export interface RunLifecycle {
+  readonly agentName?: string;
   readonly recoverableInvocation?: import("./run-state").RecoverableRunInvocation;
   /** Resolved only when the run's native connection matches the opening agent. */
   readonly launchApproval?: {

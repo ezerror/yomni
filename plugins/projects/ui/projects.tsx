@@ -16,9 +16,12 @@ interface ProjectUiProps {
   readonly revealKey?: number;
   readonly conversations?: readonly ConversationWorkflowSummary[];
   readonly statusIds?: readonly string[];
-  readonly variant?: "inline" | "composer";
+  readonly variant?: "inline" | "composer" | "dialog";
+  readonly onClose?: () => void;
   readonly layout?: string;
   readonly onLayout?: (value: string) => void;
+  readonly conversationStyle?: "classic" | "cards";
+  readonly onConversationStyle?: (style: "classic" | "cards") => void;
   readonly before?: ReactNode;
   readonly after?: ReactNode;
   readonly renderConversations?: (
@@ -39,6 +42,8 @@ export function ProjectNavigation(props: ProjectUiProps) {
         <ProjectPicker
           layout={props.layout ?? "projects"}
           onLayout={props.onLayout ?? (() => {})}
+          conversationStyle={props.conversationStyle ?? "classic"}
+          onConversationStyle={props.onConversationStyle}
           snapshot={state.snapshot}
           busy={state.busy}
           perform={state.perform}
@@ -71,14 +76,18 @@ export function ProjectSelector(props: ProjectUiProps) {
   return (
     <ComposerProjectPicker
       variant={props.variant}
+      onClose={props.onClose}
       snapshot={{
         ...state.snapshot,
         activeId: props.selectedProject ?? state.snapshot.activeId,
       }}
       busy={state.busy}
-      perform={state.perform}
       onProjectAdded={props.onProjectAdded}
       onSelectProject={(id) => {
+        if (props.variant === "dialog" && props.onSelectProject) {
+          void props.onSelectProject(id);
+          return;
+        }
         void state.perform(async () => {
           await projectApi(services).select(id);
           await props.onSelectProject?.(id);

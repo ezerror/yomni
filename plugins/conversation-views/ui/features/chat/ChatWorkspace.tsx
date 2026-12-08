@@ -194,6 +194,7 @@ interface Props {
     canHandoff: boolean,
   ) => React.ReactNode;
   readonly projectId: string;
+  readonly requestProjectForNewConversation?: ((draft: ComposerDraft) => void) | undefined;
   readonly onPrepareEnvironmentSession?:
     | (() => Promise<string | undefined>)
     | undefined;
@@ -252,6 +253,7 @@ export function ChatWorkspace({
   onNewConversation,
   renderConversationTabs,
   projectId,
+  requestProjectForNewConversation,
   onPrepareEnvironmentSession,
   projectSelector,
   sourceTarget,
@@ -1873,6 +1875,17 @@ export function ChatWorkspace({
       pendingRef.current
     )
       return;
+    if (!conversation && !workbenchView && !draft && requestProjectForNewConversation) {
+      requestProjectForNewConversation({
+        ...readComposerDraft(composerDraftKey(draftScope)),
+        input,
+        attachments,
+        references,
+        skill,
+      });
+      if (throwOnFailure) throw new Error(t("project.choose"));
+      return;
+    }
     pendingRef.current = true;
     if (workbenchView && !draft) setDetailOpen(true);
     setPending(true);

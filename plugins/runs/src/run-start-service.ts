@@ -21,6 +21,12 @@ import { runContinuationInstruction } from "./run-continuation";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 
+export function runAgentName(profile: ResolvedProfile, harness?: string): string | undefined {
+  if (profile.connection?.kind === "agent")
+    return profile.connection.adapterName ?? profile.name;
+  return harness ? profile.harnesses?.find(({ id }) => id === harness)?.name : "Yomni";
+}
+
 export interface PreparedRunStart {
   readonly input: StartRunInput;
   readonly executionBinding?: ConversationExecutionBinding;
@@ -351,6 +357,7 @@ export class RunStartService {
       !input.toolRestrictions && input.executionMode !== "goal" &&
       !input.selection.harness && profile.connection?.kind !== "agent" &&
       !isRemotePath(workspacePath);
+    const agentName = runAgentName(profile, input.selection.harness);
     try {
       conversation = await this.conversations.beginRun(
         input.sessionId,
@@ -373,6 +380,7 @@ export class RunStartService {
                 },
               }
             : {}),
+          ...(agentName ? { agentName } : {}),
           status: "starting",
           phase: "model",
           startedAt: now,

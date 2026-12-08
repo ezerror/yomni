@@ -338,6 +338,10 @@ export class TerminalControl {
       this.kill(item);
       throw error;
     }
+    if (program?.onStarted)
+      void Promise.resolve().then(() => program.onStarted!()).catch((error) => {
+        console.warn("Could not record the conversation's terminal agent", error);
+      });
     return this.metadata(item, context);
   }
   async show(item: ControlledTerminal, context: ToolContext) {

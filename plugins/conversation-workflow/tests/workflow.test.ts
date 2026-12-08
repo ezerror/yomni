@@ -275,6 +275,33 @@ const run = (): RunLifecycle => ({
   startedAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
 });
+
+it("projects the most recent chat or terminal agent without replacing other preferences", async () => {
+  const { records, workflow } = await harness();
+  const created = await records.create({ title: "Same task" });
+  const id = created.id as SessionId;
+  const first = { ...run(), agentName: "Codex", startedAt: "2026-12-01T01:00:00.000Z" };
+  await workflow.beginRun(id, undefined, message("start chat"), first);
+  await workflow.finishRun(id, undefined, first.runId, "completed");
+  expect(await workflow.getSummary(id)).toHaveProperty("agent.name", "Codex");
+
+  const stored = (await records.getSummary?.({ id }))!;
+  await records.commit({
+    id, expectedRevision: stored.revision,
+    patch: { preferences: {
+      ...stored.preferences,
+      presentation: { ...stored.preferences.presentation, lastAgent: { name: "Pi", startedAt: "2026-12-01T02:00:00.000Z" } },
+    } },
+  });
+  expect(await workflow.getSummary(id)).toHaveProperty("agent.name", "Pi");
+
+  const resumed = { ...run(), agentName: "Yomni", startedAt: "2026-12-01T03:00:00.000Z" };
+  await workflow.beginRun(id, undefined, message("resume in chat"), resumed);
+  expect(await workflow.list()).toEqual([expect.objectContaining({
+    id,
+    agent: { name: "Yomni", startedAt: resumed.startedAt },
+  })]);
+});
 afterEach(async () => {
   await Promise.allSettled(
     runtimes.splice(0).map((runtime) => runtime.close()),

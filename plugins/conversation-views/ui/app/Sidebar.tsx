@@ -32,6 +32,8 @@ import "./sidebar.css";
 export interface SidebarProjectPresentation {
   readonly layout: string;
   readonly onLayout: (value: string) => void;
+  readonly conversationStyle: "classic" | "cards";
+  readonly onConversationStyle: (style: "classic" | "cards") => void;
   readonly before: React.ReactNode;
   readonly after: React.ReactNode;
 }
@@ -52,7 +54,7 @@ interface Props extends Omit<ConversationListProps, "activeId"> {
   readonly settingsOpen: boolean;
   readonly onNew: () => void;
   readonly newProjectLabel?: string | undefined;
-  readonly onNewIndependent: () => void;
+  readonly onConversationStyle: (style: "classic" | "cards") => void;
   readonly onSearch: () => void;
   readonly onSettings: () => void;
   readonly busy: boolean;
@@ -76,7 +78,8 @@ export function Sidebar({
   settingsOpen,
   onNew,
   newProjectLabel,
-  onNewIndependent,
+  detailed = false,
+  onConversationStyle,
   onSearch,
   onSelect,
   archived,
@@ -103,6 +106,7 @@ export function Sidebar({
     allItems: items,
     projectLabels,
     worktrees,
+    detailed,
     activeId: undefined,
     conversationView: settingsOpen ? undefined : conversationView,
     onSelect,
@@ -161,6 +165,8 @@ export function Sidebar({
               projects(statusIds, {
                 layout,
                 onLayout: setLayout,
+                conversationStyle: detailed ? "cards" : "classic",
+                onConversationStyle,
                 before:
                   personal.length > 0 ? (
                     <ApplicationPlatformProvider platform={platform}>
@@ -190,7 +196,8 @@ export function Sidebar({
                         scrollActive={(id) =>
                           items.find((item) => item.id === id)?.projectId === "independent"
                         }
-                        onNew={onNewIndependent}
+                        onNew={onNew}
+                        onConversationStyle={layout === "merged" ? onConversationStyle : undefined}
                         layout={layout}
                         onLayout={setLayout}
                         showProjectChats={showProjectChats}

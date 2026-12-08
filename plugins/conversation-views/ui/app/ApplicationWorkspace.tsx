@@ -4,7 +4,12 @@ import { NativeConversationList } from "../features/conversations/NativeConversa
 import { conversationModel, supportsConversationExecutor } from "../features/chat/conversation-model";
 import { useProjectScopeRestore } from "./use-project-scope-restore";
 import { useApplicationContributions } from "@yomni/ui-runtime";
-import { useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
+import {
+  composerDraftKey,
+  useComposerDrafts,
+  type ComposerDraft,
+  type ComposerDraftController,
+} from "@yomni/plugin-sdk/composer-ui";
 import {
   ConversationTabs,
   type ConversationTab,
@@ -110,6 +115,7 @@ import {
 import { Sidebar, type SidebarProjectPresentation } from "./Sidebar";
 import { ConversationList } from "../features/conversations/ConversationList";
 import { useSidebarWorktrees } from "../features/conversations/useSidebarWorktrees";
+import { useSidebarConversationStyle } from "./sidebar-preferences";
 import { CommandPalette } from "./CommandPalette";
 import { ChatWorkspace } from "../features/chat/ChatWorkspace";
 import { HostInjections } from "./HostInjections";
@@ -740,7 +746,6 @@ export function ApplicationWorkspace({
         modes={modes}
         onModeChange={changeMode}
         projectId={projects.snapshot.activeId}
-        independentProjectId={independentProjectId.current}
         projectBusy={!projectsReady || projects.busy}
         routingBusy={routingBusy}
         routingFailed={!!routingFailure}
@@ -775,18 +780,19 @@ export function ApplicationWorkspace({
           })
         }
         navigation={navigation}
-        projectSelector={(variant) => (
+        projectSelector={(variant, request) => (
           <ApplicationContribution
             slot="yomni.app-conversations.project-selector"
             context={{ locale: i18n.language }}
             ownerProps={{
               variant,
               selectedProject: projects.snapshot.activeId,
-              onProjectAdded: (value: string) => {
+              onClose: request?.close,
+              onProjectAdded: request?.select ?? ((value: string) => {
                 setIndependentWorkspace(false);
                 setScope(value);
-              },
-              onSelectProject: changeScope,
+              }),
+              onSelectProject: request?.select ?? changeScope,
             }}
           />
         )}
@@ -841,7 +847,6 @@ function ProjectApp({
   onScopeChange,
   onOpenConversation,
   projectId,
-  independentProjectId,
   projectBusy,
   picker,
   projectSelector,
@@ -877,7 +882,6 @@ function ProjectApp({
   onCancelNavigation: () => void;
   onNavigationApplied: (id: number, success: boolean) => void;
   projectId: string;
-  independentProjectId: string;
   projectBusy: boolean;
   picker: (
     renderConversations: (
@@ -889,7 +893,10 @@ function ProjectApp({
     statusIds?: readonly string[],
     presentation?: SidebarProjectPresentation,
   ) => React.ReactNode;
-  projectSelector: (variant: "inline" | "composer") => React.ReactNode;
+  projectSelector: (
+    variant: "inline" | "composer" | "dialog",
+    request?: { close: () => void; select: (id: string) => Promise<boolean> },
+  ) => React.ReactNode;
   navigation?: ApplicationNavigation | undefined;
 }): React.JSX.Element {
   const workspaceAccount = accountKey;
@@ -941,6 +948,7 @@ function ProjectApp({
     accountKey,
     (id, signal) => composerPreparation.current?.prepare(projectId, id, signal),
   );
+  const openProjectTabDraft = useStableEvent(conversations.openTabDraft);
   const completedNavigation = useRef<number | undefined>(undefined);
   const [issuedNavigation, setIssuedNavigation] = useState(0);
   if (
@@ -997,29 +1005,75 @@ function ProjectApp({
   const [settingsPage, setSettingsPage] = useState("");
   const { t, i18n } = useTranslation("core");
   const newProject = projectItems.find((item) => item.id === projectId);
+  const [conversationStyle, setConversationStyle] = useSidebarConversationStyle();
+  const [projectChoice, setProjectChoice] = useState<{
+    select: (id: string) => Promise<boolean>;
+  }>();
+  const [projectDraftAction, setProjectDraftAction] = useState<{
+    projectId: string;
+    run: (controller: ComposerDraftController) => Promise<void>;
+  }>();
+  useEffect(() => {
+    if (!projectDraftAction || projectDraftAction.projectId !== projectId || projectBusy || !drafts.ready || drafts.signal.aborted)
+      return;
+    setProjectDraftAction(undefined);
+    const release = drafts.retain();
+    void projectDraftAction.run(drafts).catch((error) => {
+      console.warn("Unable to start the project draft", error);
+      setWorkbenchError(t("conversation.refreshFailed"));
+    }).finally(release);
+  }, [drafts, projectDraftAction, projectId, projectBusy, t]);
   const [sourceTarget, setSourceTarget] = useState<{
     sessionId: string;
     messageId: string;
     matchText?: string | undefined;
     key: number;
   }>();
-  async function newDraft(
-    targetProject = "independent",
+  const newDraft = useStableEvent(async (
+    targetProject = projectId,
     preserveInput = false,
-  ): Promise<boolean> {
-    onCancelNavigation();
+  ): Promise<boolean> => {
     if (projectBusy || contextRestoring) return false;
     if (liveContext?.value?.newConversation) {
+      onCancelNavigation();
       await liveContext.value.newConversation();
       return true;
     }
-    const draftProject = domainProjectId(targetProject) ?? independentProjectId;
+    const draftProject = domainProjectId(targetProject);
+    if (!draftProject) {
+      setProjectChoice({ select: (id) => newDraft(id, preserveInput) });
+      return false;
+    }
+    onCancelNavigation();
     if (navigation) completedNavigation.current = navigation.key;
-    if (projectId !== draftProject && !(await onScopeChange(targetProject)))
+    if (projectId !== draftProject && !(await onScopeChange(draftProject)))
       return false;
     conversations.newDraft(draftProject, preserveInput);
     window.dispatchEvent(new Event("yomni.conversation-created-draft"));
     return true;
+  });
+  function requestProjectForComposer(draft?: ComposerDraft) {
+    setProjectChoice({
+      select: async (id) => {
+        if (!(await newDraft(id, true))) return false;
+        if (draft) {
+          setProjectDraftAction({
+            projectId: id,
+            run: async (controller) => {
+              const key = composerDraftKey(id);
+              const existing = controller.readComposerDraft(key);
+              if (existing.input || existing.attachments.length || existing.references?.length || existing.skill) {
+                const opened = await openProjectTabDraft();
+                if (opened) controller.updateComposerDraft(composerDraftKey(id, opened.id), draft);
+              } else {
+                controller.updateComposerDraft(key, draft);
+              }
+            },
+          });
+        }
+        return true;
+      },
+    });
   }
   useEffect(() => {
     conversations.setArchived(false);
@@ -1205,8 +1259,21 @@ function ProjectApp({
       launchAgentId?: string,
       startInTerminal = false,
       installAgent?: import("@yomni/contracts").AgentLaunchCatalogItem,
-    ) => {
+    ): Promise<void> => {
       if (tabsPending || tabTransitionLock.current) return;
+      if (action === "new" && !customMode && !domainProjectId(projectId)) {
+        setProjectChoice({
+          select: async (id) => {
+            if (!(await newDraft(id, true))) return false;
+            setProjectDraftAction({
+              projectId: id,
+              run: () => changeConversationTabs("new", undefined, executor, model, launchAgentId, startInTerminal, installAgent),
+            });
+            return true;
+          },
+        });
+        return;
+      }
       const activeTabId = conversations.view.getSnapshot().active?.id;
       if (action === "select" && (!tab ||
           (tab.id === activeTabId && !conversations.view.getStage()))) return;
@@ -1777,10 +1844,11 @@ function ProjectApp({
       window.removeEventListener("yomni.new-conversation", newConversation);
       window.removeEventListener("yomni.open-settings", openSettings);
     };
-  }, [conversations.newDraft, scope, projectId, onScopeChange]);
+  }, [newDraft]);
   const sidebarVisible =
     !pageSettings && !(sidebarCollapsed && sidebarDragWidth === null);
-  const sidebarWorktrees = useSidebarWorktrees(projectItems, conversations.items, sidebarVisible);
+  const detailedSidebar = conversationStyle === "cards";
+  const sidebarWorktrees = useSidebarWorktrees(projectItems, conversations.items, sidebarVisible && detailedSidebar);
   const showActivityBar = !sidebarVisible;
   const modeLifetime = useRef<
     { key: string; controller: AbortController; users: number } | undefined
@@ -2107,7 +2175,7 @@ function ProjectApp({
     renderConversationList: (options) =>
       nativeContent(
         <ApplicationPlatformProvider platform={platform}>
-          <NativeConversationList {...options} worktrees={sidebarWorktrees} />
+          <NativeConversationList {...options} detailed={detailedSidebar} worktrees={sidebarWorktrees} />
         </ApplicationPlatformProvider>,
       ),
   });
@@ -2277,6 +2345,7 @@ function ProjectApp({
           activeWorkbench?.conversationView?.placement === "workbench" ? conversations.newDraft : newDraft
         }
         projectId={projectId}
+        requestProjectForNewConversation={!customMode && !domainProjectId(projectId) ? requestProjectForComposer : undefined}
         onPrepareEnvironmentSession={customMode ? undefined : conversations.prepareEnvironmentSession}
         projectSelector={presentation.showProjectSelector === false ? undefined : projectSelector}
         sourceTarget={sourceTarget}
@@ -2651,12 +2720,15 @@ function ProjectApp({
             projectItems.map((item) => [item.id, item.name]),
           )}
           worktrees={sidebarWorktrees}
+          detailed={detailedSidebar}
+          onConversationStyle={setConversationStyle}
           projects={(statusIds, presentation) =>
             picker(
               (id, request) => (
                 <ApplicationPlatformProvider platform={platform}>
                   <ConversationList
                     allItems={conversations.items}
+                    detailed={detailedSidebar}
                     worktrees={sidebarWorktrees}
                     projectLabels={Object.fromEntries(
                       projectItems.map((item) => [item.id, item.name]),
@@ -2713,12 +2785,6 @@ function ProjectApp({
           onNew={() => {
             setSourceTarget(undefined);
             void newDraft(projectId);
-            setWorkbench("home");
-            setSettings(null);
-          }}
-          onNewIndependent={() => {
-            setSourceTarget(undefined);
-            void newDraft();
             setWorkbench("home");
             setSettings(null);
           }}
@@ -2843,6 +2909,14 @@ function ProjectApp({
         openConversation={openScopedConversation}
       >{children}</PluginUiProvider>
       )}>
+        {projectChoice && projectSelector("dialog", {
+          close: () => setProjectChoice(undefined),
+          select: async (id) => {
+            if (!(await projectChoice.select(id))) return false;
+            setProjectChoice((current) => current === projectChoice ? undefined : current);
+            return true;
+          },
+        })}
         <ConversationRegion view={conversations.view} background={retainProjectConversations()} render={({ active }) => {
           const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", active);
           return (
@@ -2883,7 +2957,13 @@ function ProjectApp({
               : newDraft(projectId, true)
           }
           adoptedDraftSessionId={conversations.adoptedDraftSessionId}
-          ensureSession={conversations.ensureSession}
+          ensureSession={async () => {
+            if (!customMode && !domainProjectId(projectId) && !conversations.view.getSnapshot().active) {
+              requestProjectForComposer();
+              return;
+            }
+            await conversations.ensureSession();
+          }}
           shellWidth={shellWidth}
           sidebarVisible={sidebarVisible}
           beforeCloseLocal={sideConversationClose.beforeClose}
