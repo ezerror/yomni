@@ -308,6 +308,10 @@
   padding: 2px 0;
 }
 
+.process-turn[data-compact] .yomni-agent-activity-toggle[aria-expanded="true"] .yomni-agent-activity-summary {
+  display: none;
+}
+
 .process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-items {
   gap: 6px;
 }
