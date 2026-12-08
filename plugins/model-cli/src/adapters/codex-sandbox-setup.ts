@@ -113,6 +113,8 @@ export class CodexSandboxSetup {
         console.warn("Codex Windows sandbox setup failed", result.error?.slice(0, 600) ?? mode);
         if (/1223|cancel(?:led|ed)|declined/i.test(result.error ?? ""))
           throw new Error("Windows administrator approval was canceled. Retry setup and approve the Windows prompt.");
+        if (/(?:setup helper|shellexecute).*(?:not found|os error 2\b|file not found)/i.test(result.error ?? ""))
+          throw new Error("The selected Codex CLI could not find its Windows sandbox helper. Select a complete Codex installation in Agent Settings and retry.");
         throw new Error("Codex could not configure its Windows sandbox. Retry setup and approve the Windows prompt if it appears. If setup fails again, update the Codex CLI.");
       }
     } finally {

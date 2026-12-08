@@ -296,6 +296,29 @@ it("finds Codex Desktop's versioned binary outside PATH", async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+it.skipIf(process.platform !== "win32")("prefers a complete automatically discovered Codex installation and honors explicit paths", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-codex-sandbox-bundle-"));
+  try {
+    const first = join(root, "first");
+    const complete = join(root, "complete");
+    await mkdir(first);
+    await mkdir(complete);
+    const bare = join(first, "codex.exe");
+    const bundled = join(complete, "codex.exe");
+    await Promise.all([
+      writeFile(bare, ""),
+      writeFile(bundled, ""),
+      writeFile(join(complete, "codex-windows-sandbox-setup.exe"), ""),
+      writeFile(join(complete, "codex-command-runner.exe"), ""),
+    ]);
+    const env = { PATH: `${first};${complete}`, LOCALAPPDATA: root };
+    expect(findCli("codex", "codex", env).executable).toBe(bundled);
+    expect(findCli("codex", bare, env).executable).toBe(bare);
+    expect(findCli("codex", "codex", { ...env, PATH: first }).executable).toBe(bare);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 it("scans past a broken wrapper to a working CLI", async () => {
   const root = await mkdtemp(join(tmpdir(), "yomni-cli-scan-"));
   try {

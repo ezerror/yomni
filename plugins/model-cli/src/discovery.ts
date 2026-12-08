@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { delimiter, join } from "node:path";
+import { existsSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type {
   CliInstallation,
@@ -58,17 +59,29 @@ export function findCli(
   command: string,
   env: NodeJS.ProcessEnv = process.env,
 ): CliInstallation {
+  const preferWindowsCodexBundle =
+    process.platform === "win32" && adapterId === "codex" && /^codex(?:\.exe)?$/i.test(command);
+  let fallback: CliInstallation | undefined;
   if (command) {
     for (const candidate of resolveLaunchCandidates(command, env)) {
       try {
         const launch = resolveLaunch(candidate, env);
-        return { adapterId, executable: launch.args[0] ?? launch.executable };
+        const installation = { adapterId, executable: launch.args[0] ?? launch.executable };
+        if (!preferWindowsCodexBundle) return installation;
+        const folder = dirname(installation.executable);
+        // Keep setup and command execution in the same Codex distribution.
+        if (
+          !launch.args.length &&
+          existsSync(join(folder, "codex-windows-sandbox-setup.exe")) &&
+          existsSync(join(folder, "codex-command-runner.exe"))
+        ) return installation;
+        fallback ??= installation;
       } catch {
         // Another candidate may have a supported launcher.
       }
     }
   }
-  return { adapterId, error: "CLI executable not found or unsupported" };
+  return fallback ?? { adapterId, error: "CLI executable not found or unsupported" };
 }
 
 /** Version reporting is optional. A failed probe does not make the binary disappear. */
