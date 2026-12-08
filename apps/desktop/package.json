@@ -1,6 +1,6 @@
 {
   "name": "@yomni/desktop",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "private": true,
   "type": "module",
   "description": "A plugin-first desktop agent harness.",
