@@ -409,8 +409,8 @@ export class ConnectionService {
         approvalMode: () => this.approvalMode(),
         ...(this.codexSandbox ? {
           codexWindowsSandbox: this.codexWindowsSandbox,
-          prepareCodexSandbox: (rpc, home, mode, request) => this.codexSandbox!.ensure(
-            home, request.workspacePath, mode, request, (action) => action(rpc),
+          prepareCodexSandbox: (home, mode, request, useRpc) => this.codexSandbox!.ensure(
+            home, request.workspacePath, mode, request, useRpc,
           ),
         } : {}),
       },

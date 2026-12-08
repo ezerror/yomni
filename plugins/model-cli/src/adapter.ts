@@ -42,10 +42,10 @@ export interface RuntimePorts {
   approvalMode?(): import("@yomni/contracts").ApprovalMode;
   codexWindowsSandbox?: () => Promise<import("./adapters/codex-permissions").CodexWindowsSandbox | undefined>;
   prepareCodexSandbox?: (
-    rpc: import("./transport/stdio-rpc").AgentRpc,
     home: string | undefined,
     mode: import("./adapters/codex-permissions").CodexWindowsSandbox | undefined,
     request: import("@yomni/contracts").ModelRequest,
+    useRpc: import("./adapters/codex-sandbox-setup").CodexSandboxConnection,
   ) => Promise<void>;
   image?(id: string): Promise<{ path: string; mimeType: string; data: string }>;
   file?(

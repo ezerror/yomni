@@ -89,10 +89,18 @@ export async function prepareCodexTerminalHandoff(
     }
     const approval = binding?.codexApproval ?? await connections.terminalCodexApproval(context, mode);
     const windowsSandbox = await connections.codexWindowsSandbox();
-    const rpc = server = await startCodexTerminalServer(executable, cwd, env, preparing, approval, windowsSandbox);
+    const startServer = () => startCodexTerminalServer(executable, cwd, env, preparing, approval, windowsSandbox);
+    let currentServer = server = await startServer();
     await connections.codexSandbox?.ensure(env.CODEX_HOME, cwd, windowsSandbox, {
       ...context, signal: preparing,
-    }, (action) => action(rpc));
+    }, async (action, reload) => {
+      if (reload) {
+        await currentServer.close();
+        currentServer = server = await startServer();
+      }
+      await action(currentServer);
+    });
+    const rpc = currentServer;
     const connection = await connections.store.get(selection.profileId);
     const options = codexTerminalModelOptions(connection, selection);
     const base = await recordHistoryBase(record.messages);

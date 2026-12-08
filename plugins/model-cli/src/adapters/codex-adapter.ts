@@ -282,10 +282,19 @@ export class CodexAdapter implements ConnectionAdapter {
           if (!request || !ports.prepareCodexSandbox || isRemotePath(cwd))
             return this.connect(connection, cwd, ports.apiRoute, ports.hostTools);
           const mode = await ports.codexWindowsSandbox?.();
-          const rpc = await this.connect(connection, cwd, ports.apiRoute, ports.hostTools, { mode });
+          const connect = () => this.connect(connection, cwd, ports.apiRoute, ports.hostTools, { mode });
+          let rpc = await connect();
           try {
             const home = ports.apiRoute?.home ?? codexAccountHome(this.root, connection);
-            await ports.prepareCodexSandbox(rpc, home, mode, request);
+            await ports.prepareCodexSandbox(home, mode, request, async (action, reload) => {
+              if (reload) {
+                rpc.close();
+                await rpc.waitForExit?.();
+                request.signal.throwIfAborted();
+                rpc = await connect();
+              }
+              await action(rpc);
+            });
             return rpc;
           } catch (error) {
             rpc.close();
