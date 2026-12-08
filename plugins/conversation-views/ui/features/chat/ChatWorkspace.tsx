@@ -1,5 +1,6 @@
-import { scopedCommands, scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
-import { AGENT_SESSION_HISTORY_DRAG_TYPE, AGENT_SESSION_HISTORY_RESUME_COMMAND } from "@yomni/contracts/model-cli";
+import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
+import { AGENT_SESSION_HISTORY_DRAG_TYPE, AGENT_SESSION_HISTORY_PANEL } from "@yomni/contracts/model-cli";
+import { reportOperationError } from "../errors/operation-error-events";
 import { conversationLink } from "@yomni/contracts/application-ui";
 import { MessageLinkContext } from "./message-link-context";
 import { retractEarlySend } from "./retract-early-send";
@@ -397,6 +398,9 @@ export function ChatWorkspace({
     useState<import("@yomni/contracts").ConversationWorkspace>();
   const [workspaceFailure, setWorkspaceFailure] = useState("");
   const workspaceSessionId = activeComposerDraft ? undefined : conversation?.id;
+  const reportHistoryResumeError = useStableEvent((cause: unknown) => {
+    reportOperationError(cause, domainProjectId(projectId));
+  });
   useEffect(() => {
     const domain = domainProjectId(projectId);
     if (sidePanel || !workspaceSessionId || !domain) return;
@@ -405,18 +409,17 @@ export function ChatWorkspace({
     void history.call("takeTerminalLaunch", {}, workspace).catch(() => null).then(async (ticket) => {
       if (typeof ticket !== "string") return;
       try {
-        const location = await conversationWorkspace(projectId, workspaceSessionId);
-        await scopedCommands(projectId, workspaceSessionId, platform).execute({
-          id: "yomni.terminal.open",
-          input: { agentLaunchTicket: ticket },
-          ...(location.path ? { workspacePath: location.path } : {}),
+        await platform.ui.uiRequest({
+          ...workspace,
+          id: AGENT_SESSION_HISTORY_PANEL,
+          action: { id: "launch-terminal", value: ticket },
           locale: i18n.language,
         });
-      } catch {
-        setError(t("conversation.resumeHistoryFailed"));
+      } catch (cause) {
+        reportHistoryResumeError(cause);
       }
     });
-  }, [sidePanel, projectId, workspaceSessionId, platform, i18n.language, t]);
+  }, [sidePanel, projectId, workspaceSessionId, platform, i18n.language, reportHistoryResumeError]);
   useEffect(() => {
     if (!workbenchView) return;
     let alive = true;
@@ -2649,15 +2652,13 @@ export function ChatWorkspace({
         if (domainProjectId(projectId) && /^[0-9a-f]{64}$/.test(historyKey)) {
           event.preventDefault();
           event.stopPropagation();
-          setError("");
-          void conversationWorkspace(projectId, workspaceSessionId)
-            .then((workspace) => scopedCommands(projectId, workspaceSessionId, platform).execute({
-              id: AGENT_SESSION_HISTORY_RESUME_COMMAND,
-              input: { key: historyKey },
-              ...(workspace.path ? { workspacePath: workspace.path } : {}),
-              locale: i18n.language,
-            }))
-            .catch(() => setError(t("conversation.resumeHistoryFailed")));
+          void platform.ui.uiRequest(domainUiRequest({
+            id: AGENT_SESSION_HISTORY_PANEL,
+            sessionId: workspaceSessionId ?? "",
+            projectId,
+            action: { id: "session-action", value: JSON.stringify({ key: historyKey, action: "resume" }) },
+            locale: i18n.language,
+          })).catch(reportHistoryResumeError);
           return;
         }
         if (

@@ -5,6 +5,7 @@ import type {
   AgentSessionHistoryAction, AgentSessionHistoryDetails, AgentSessionHistoryPage,
   AgentSessionHistoryQuery,
 } from "@yomni/contracts/model-cli";
+import { AGENT_SESSION_HISTORY_PANEL } from "@yomni/contracts/model-cli";
 import type { HistoryResume } from "./session-history-resume";
 import type { HistoryRecord } from "./session-history";
 import { SessionHistory, type HistoryChatSource, type HistoryContext, type HistoryWorkspace } from "./session-history-service";
@@ -21,7 +22,7 @@ const rowActionInput = z.object({ key: z.string().max(100), action: z.enum(rowAc
 const readActions = ["refresh", "query", "more", "details", "subagent-details", "close-details"];
 
 export type HistoryPanelEffect = { token: number } & (
-  { text: string } | { log: string; truncated: boolean } | { ticket: string } |
+  { text: string } | { log: string; truncated: boolean } |
   { conversationId: string; projectId?: string }
 );
 export type HistoryPanelView = AgentSessionHistoryPage & {
@@ -40,6 +41,7 @@ type State = {
   selectedSubagent?: string;
   effect?: HistoryPanelEffect;
   refresh?: boolean;
+  terminalTicket?: string;
   pending?: Promise<void>;
   scanFailed?: boolean;
   scope?: { projectId?: string | undefined; workspacePath?: string | undefined; promise: Promise<HistoryContext> };
@@ -77,7 +79,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
     return state;
   };
   return {
-    id: "yomni.model-cli.session-history-panel",
+    id: AGENT_SESSION_HISTORY_PANEL,
     scope: "project",
     restoreVersion: 1,
     frontend: "history",
@@ -86,12 +88,17 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       locales: { zh: { title: "代理会话历史" } },
     },
     requiredPermissions: ["yomni.model-cli.session-history.read"],
-    actions: [...readActions, "session-action"],
+    actions: [...readActions, "session-action", "launch-terminal"],
     readOnlyActions: readActions,
     actionLimits: { timeoutMs: 120_000, maxValueChars: 4096 },
     async act(action, context, request) {
       const state = stateFor(stateKey(request, context));
       delete state.effect;
+      delete state.terminalTicket;
+      if (action.id === "launch-terminal") {
+        state.terminalTicket = z.string().uuid().parse(action.value);
+        return;
+      }
       if (action.id === "more") { state.pages++; return; }
       if (action.id === "refresh") {
         state.refresh = true;
@@ -160,7 +167,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
           ports.queueTerminal!(ticket, conversationId, targetProject);
           openConversation(conversationId);
         } else {
-          state.effect = { token: ++token, ticket };
+          state.terminalTicket = ticket;
         }
       }
       if (result.text) state.effect = { token: ++token, text: result.text };
@@ -174,8 +181,14 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
       if (input.action === "delete") delete state.selected;
     },
     unmount(request, context) { views.delete(stateKey(request, context)); },
-    async render(request, context) {
+    async render(request, context, execution) {
       const state = stateFor(stateKey(request, context));
+      if ((request.action?.id === "session-action" || request.action?.id === "launch-terminal") && state.terminalTicket) {
+        const ticket = state.terminalTicket;
+        delete state.terminalTicket;
+        if (!execution) throw new Error("Terminal command dispatch is unavailable");
+        await execution.command.execute("yomni.terminal.open", { agentLaunchTicket: ticket });
+      }
       const title = request.locale.startsWith("zh") ? "代理会话历史" : "Agent Session History";
       const localWorkspace = isAbsolute(context.workspacePath ?? "");
       let data: HistoryPanelView;

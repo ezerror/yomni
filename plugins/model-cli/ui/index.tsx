@@ -169,7 +169,7 @@ function App() {
   const [settings, setSettings] = useState(options);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState<string>();
-  const [failed, setFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const [deleting, setDeleting] = useState<AgentSessionHistoryEntry>();
   const [handoff, setHandoff] = useState<AgentSessionHistoryEntry>();
@@ -182,31 +182,56 @@ function App() {
   const t: Translate = (en, zh) => locale.startsWith("zh") ? zh : en;
   const data = snapshot?.view.data as HistoryPanelView | undefined;
   const actionName = actionLabels(t);
+  const loadProblem = loadFailed || data?.failed ? "failed" : data?.partial && !data.loading ? "partial" : undefined;
+
+  useEffect(() => {
+    if (!loadProblem) return;
+    const zh = locale.startsWith("zh");
+    const text = loadProblem === "failed"
+      ? (zh ? "无法读取代理会话历史，请刷新重试。" : "Could not read agent session history. Refresh to retry.")
+      : (zh ? "部分记录来源无法读取，刷新后可重试。" : "Some history sources could not be read. Refresh to retry.");
+    void yomni.toast.show({ key: "session-history-load", text, level: loadProblem === "failed" ? "error" : "warning" })
+      .catch((cause) => console.warn("Could not show the history status", cause));
+  }, [loadProblem, locale]);
+
+  const showError = (text: string) => {
+    void yomni.toast.show({ key: "session-history-action", level: "error", text, durationMs: 6000 })
+      .catch((cause) => console.warn("Could not show the history operation error", cause));
+  };
+
   const refreshSnapshot = async () => {
     const current = ++version.current;
-    const next = await yomni.snapshot();
-    if (current === version.current) setSnapshot(next);
+    try {
+      const next = await yomni.snapshot();
+      if (current === version.current) {
+        setSnapshot(next);
+        setLoadFailed(false);
+      }
+    } catch {
+      if (current === version.current) setLoadFailed(true);
+    }
   };
   useEffect(() => {
-    const changed = yomni.onChanged(() => { void refreshSnapshot().catch(() => setFailed(true)); });
+    const changed = yomni.onChanged(() => { void refreshSnapshot(); });
     const theme = yomni.onThemeChanged((value) => setSnapshot((old) => old ? { ...old, theme: value } : old));
-    void yomni.ready().then(refreshSnapshot).catch(() => setFailed(true));
+    void yomni.ready().then(refreshSnapshot).catch(() => setLoadFailed(true));
     return () => { changed(); theme(); version.current++; };
   }, []);
 
 
-  function act(id: string, value?: string) {
+  function act(id: string, value?: string, errorText = t("Could not complete the action. Try again.", "操作未完成，请重试。")) {
     const next = command.current.then(async () => {
       const current = ++version.current;
       setBusy(id);
-      setFailed(false);
       try {
         const result = await yomni.action(id, value);
-        if (current === version.current) setSnapshot(result);
+        if (current === version.current) {
+          setSnapshot(result);
+          setLoadFailed(false);
+        }
         const effect = (result.view.data as HistoryPanelView | undefined)?.effect;
         if (effect && id === "session-action") {
           if ("text" in effect) await yomni.copyText(effect.text);
-          if ("ticket" in effect) await yomni.command.execute("yomni.terminal.open", { agentLaunchTicket: effect.ticket });
           if ("conversationId" in effect) {
             if (effect.projectId) {
               const accepted = await yomni.services.call("windowDelivery", "deliver", {
@@ -220,8 +245,9 @@ function App() {
           }
           if ("log" in effect) setLog(effect);
         }
-      } catch {
-        setFailed(true);
+      } catch (cause) {
+        console.warn("Agent session history action failed", cause);
+        showError(errorText);
       } finally {
         setBusy(undefined);
       }
@@ -249,7 +275,10 @@ function App() {
         .then(setHandoffModels).catch(() => setHandoffModels([]));
       return;
     }
-    void act("session-action", JSON.stringify({ key: entry.key, action }));
+    const resume = action === "continue" || action === "resume-chat" || action === "fork-terminal";
+    void act("session-action", JSON.stringify({ key: entry.key, action }), resume
+      ? t("Could not continue this session. Check that the agent and original workspace are available.", "无法继续此会话。请确认代理和原工作区可用。")
+      : undefined);
   };
   const toggleAgent = (id: string) => setSettings((old) => {
     const selected = new Set(old.agents ?? data?.agents ?? []);
@@ -285,10 +314,7 @@ function App() {
     list.push(entry);
   }
   const colors = Object.fromEntries(Object.entries(snapshot?.theme?.colors ?? {}).map(([key, value]) => ["--yomni-" + key, value])) as CSSProperties;
-  const scanning = busy === "refresh" || data?.loading || !data && !failed;
-  const status = failed || data?.failed ? t("Could not complete the action. Refresh or try again.", "操作未完成，请刷新或重试。")
-    : scanning ? t("Scanning session history…", "正在扫描会话历史…")
-    : data?.partial ? t("Some sources could not be read. Refresh to retry.", "部分记录来源无法读取，刷新后可重试。") : "";
+  const scanning = busy === "refresh" || data?.loading || !data && !loadFailed;
   const title = t("Agent Session History", "代理会话历史");
   const count = data?.total ?? 0;
   const countLabel = locale.startsWith("zh") ? count + " 个会话" : count + (count === 1 ? " session" : " sessions");
@@ -319,7 +345,7 @@ function App() {
           </div>}
         </div>
       </header>
-      {status && <p className="history-status" role={failed || data?.failed ? "alert" : "status"}>{status}</p>}
+      {scanning && <p className="history-status" role="status">{t("Scanning session history…", "正在扫描会话历史…")}</p>}
       <div className="history-scroll" aria-busy={busy === "query" || busy === "refresh"}>
         {data && !data.failed && !scanning && data.total === 0 && <p className="history-empty">{settings.agents?.length === 0
           ? t("No agents selected", "未选择代理") : search.trim() ? t("No matching sessions", "没有匹配的会话") : t("No session history in this scope", "此范围内没有会话记录")}</p>}
@@ -394,7 +420,7 @@ function App() {
                 {details && <HistoryDetails details={details} branch={branch} id={"details-" + entry.key}
                   actionName={actionName} busy={!!busy} onAction={(action) => rowAction(entry, action)}
                   onSubagent={(key) => void act("subagent-details", key)} subagent={data?.subagent}
-                  onError={() => setFailed(true)} t={t} />}
+                  onError={() => showError(t("Could not copy the original prompt. Try again.", "无法复制原始提问，请重试。"))} t={t} />}
               </li>;
             })}
           </ul>}

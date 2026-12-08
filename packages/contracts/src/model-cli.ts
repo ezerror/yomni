@@ -33,6 +33,7 @@ export const AGENT_SESSION_HISTORY_CONTRACT = {
   transport: "clone",
 } as const;
 export const AGENT_SESSION_HISTORY_DRAG_TYPE = "application/x-yomni-agent-session-history";
+export const AGENT_SESSION_HISTORY_PANEL = "yomni.model-cli.session-history-panel";
 export const AGENT_SESSION_HISTORY_RESUME_COMMAND = "yomni.model-cli.session-history.resume";
 export const AGENT_SESSION_HISTORY_OPEN_TOPIC = "yomni.model-cli.session-history.open-conversation";
 

@@ -1282,6 +1282,10 @@
           "reason": "Resume a selected agent session with a scoped launch ticket"
         },
         {
+          "id": "yomni.toast.show",
+          "reason": "Show the result of copying or a brief error when a session history operation fails"
+        },
+        {
           "id": "yomni.worktrees.list",
           "reason": "Match saved agent sessions to the project's registered worktrees"
         },

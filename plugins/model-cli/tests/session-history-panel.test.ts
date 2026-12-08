@@ -3,6 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { expect, test } from "vitest";
 import type { PluginUiRequest, ToolContext } from "@yomni/contracts";
+import manifest from "../yomni-manifest.json";
 import { sessionHistoryPanel, type HistoryPanelView } from "../src/session-history-panel";
 import { sessionRecord } from "../src/session-history";
 import { SessionHistory } from "../src/session-history-service";
@@ -195,6 +196,45 @@ test("continues the original chat or terminal and can jump to a worktree without
     await act("continue");
     expect((await data()).effect).toMatchObject({ conversationId: "terminal-tab" });
     expect(pending).toEqual([["resume-ticket", "terminal-tab", "project"]]);
+  } finally {
+    history.close();
+  }
+});
+
+test("dispatches same-workspace terminal resume through the action renderer and keeps the original session ID", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "yomni-history-resume-"));
+  const path = join(directory, "transcript.jsonl");
+  await writeFile(path, "{}\n");
+  const record = sessionRecord("codex", directory, path, "original", new Date(), {
+    cwd: workspacePath, messages: [{ role: "user", text: "Continue in my original directory." }],
+  });
+  const history = new SessionHistory(async () => ({ records: [record], partial: false }));
+  const view = sessionHistoryPanel(history, {
+    workspaces: async () => [],
+    ticket: (launch, projectId, sessionId) => {
+      expect([launch.args, launch.cwd, projectId, sessionId]).toEqual([["resume", "original"], workspacePath, "project", undefined]);
+      return "resume-ticket";
+    },
+    reveal: async () => {}, openWorkspace: async () => {},
+  });
+  try {
+    expect(view.commands).toBeUndefined();
+    expect(manifest.declarations.consumes.commands.map(({ id }) => id)).toEqual(
+      expect.arrayContaining(["yomni.terminal.open", "yomni.toast.show"]),
+    );
+    const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
+    await view.render(request, context);
+    const action = { id: "session-action", value: JSON.stringify({ key: record.entry.key, action: "continue" }) };
+    const calls: unknown[][] = [];
+    const execution = { context, request, command: { execute: async (...args: unknown[]) => { calls.push(args); } } };
+    await view.act!(action, context, request);
+    await view.render({ ...request, action }, context, execution);
+    await view.render(request, context, execution);
+    expect(calls).toEqual([["yomni.terminal.open", { agentLaunchTicket: "resume-ticket" }]]);
+    const queued = { id: "launch-terminal", value: "0888f318-8c9f-4751-8f06-dd82eeac32be" };
+    await view.act!(queued, context, request);
+    await view.render({ ...request, action: queued }, context, execution);
+    expect(calls[1]).toEqual(["yomni.terminal.open", { agentLaunchTicket: queued.value }]);
   } finally {
     history.close();
   }

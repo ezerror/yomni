@@ -1784,16 +1784,6 @@
       ]
     },
     "consumes": {
-      "commands": [
-        {
-          "id": "yomni.terminal.open",
-          "reason": "Open a terminal launch ticket after its destination chat becomes active"
-        },
-        {
-          "id": "yomni.model-cli.session-history.resume",
-          "reason": "Resume an agent session dropped into the current conversation workspace"
-        }
-      ],
       "access": [
         {
           "id": "yomni.app-projects.catalog.get",
