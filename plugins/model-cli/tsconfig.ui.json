@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "customConditions": ["browser"],
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": ["ui/**/*.tsx"]
+}

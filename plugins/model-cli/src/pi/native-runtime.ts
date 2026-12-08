@@ -449,6 +449,8 @@ export class NativePiRuntime implements AgentRuntime {
           }
         } catch {}
       }
+      if (!nativeSessionFile && previous?.adopted)
+        throw new Error("The original Pi session changed. Reopen the updated session from history.");
       if (!nativeSessionFile && prior.length) {
         const manager = PiSessionFile.create(cwd, sessionDir);
         manager.append("model_change", { provider: "yomni", modelId: "selected" });
@@ -739,6 +741,7 @@ export class NativePiRuntime implements AgentRuntime {
         const snapshot = {
           file: savedFile.file,
           history: historyKey(savedHistory),
+          ...(previous?.adopted ? { adopted: true as const } : {}),
           count: savedHistory.length,
           leaf: savedFile.leaf,
           inputKey,

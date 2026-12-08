@@ -1,5 +1,6 @@
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import manifest from "../yomni-manifest.json";
 import {
@@ -12,7 +13,7 @@ import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { basename, isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import type { TerminalControl, TerminalProgram } from "./control";
 
-type DomainPluginContext = PluginContext & AgentPluginCapabilities;
+type DomainPluginContext = PluginContext & AgentPluginCapabilities & DesktopPluginCapabilities;
 
 /** One registration source; stream output remains on the existing PTY port. */
 export function registerTerminalPanel(
@@ -43,6 +44,22 @@ export function registerTerminalPanel(
               return { shells, distributions };
             })();
           case "yomni.terminal.open":
+            if (typeof value.agentLaunchTicket === "string") {
+              const service = yomni.context.services?.connections;
+              if (!service || !context.workspacePath || isRemotePath(context.workspacePath))
+                throw new Error("Local agent launch unavailable");
+              if (!context.sessionId) {
+                const panels = yomni.context.panels;
+                if (!panels) throw new Error("Terminal panel host unavailable");
+                // The host creates the opening conversation before mounting the terminal.
+                return panels.open("yomni.terminal.panel", JSON.stringify({
+                  agentLaunchTicket: value.agentLaunchTicket,
+                }), context);
+              }
+              return service.call("resolveTerminalLaunch", { ticket: value.agentLaunchTicket }, {
+                projectId: context.projectId, sessionId: context.sessionId, signal: context.signal,
+              }).then((program) => control.open({}, context, true, undefined, program as TerminalProgram));
+            }
             return control.open(
               value as Parameters<TerminalControl["open"]>[0],
               context,

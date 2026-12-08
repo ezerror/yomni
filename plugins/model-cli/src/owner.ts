@@ -1,8 +1,10 @@
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { AGENT_RUNTIME_CONTRACT, type AgentRunInvocation } from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { readFile, realpath } from "node:fs/promises";
+import { homedir } from "node:os";
+import { isAbsolute, join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type {
   PluginContext,
@@ -15,7 +17,9 @@ import type {
   ToolContext,
   StartRunInput,
   ModelRequest,
+  ModelProfile,
 } from "@yomni/contracts";
+import type { ModelConversationOption } from "@yomni/contracts/model-profiles";
 import {
   MODEL_CLI_RUNTIME_CONTRACT,
   type ModelCliRunInput,
@@ -38,6 +42,14 @@ import { HostToolGateway } from "./protocols/host-tool-gateway";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
+import { conversationRecordsClient } from "@yomni/plugin-sdk/conversation-records";
+import { codexAccountHome } from "./adapters/codex-launch-environment";
+import { piHarnessId } from "./pi/identity";
+import { piStoragePath } from "./pi/storage";
+import { preparePiHistoryAdoption } from "./pi/history-adoption";
+import { piConversationDirectory, readPiChatBinding } from "./pi/session-file";
+import type { HistoryRecord } from "./session-history";
+import { historyChatWorkspace, matchesHistoryChatSource, type HistoryChatSource, type HistoryContext } from "./session-history-service";
 import type { ResourceProcessEntry } from "@yomni/contracts/resource-usage";
 import {
   CliAgentLaunchService,
@@ -411,6 +423,147 @@ export class ModelCliOwner {
       ? this.terminalProviders.get(binding.service)
       : undefined;
   }
+  prepareHistoryResume(
+    resume: import("./session-history-resume").HistoryResume,
+    projectId: string | undefined,
+    sessionId?: string,
+  ) {
+    return this.launcher.prepareHistoryResume(resume, projectId, sessionId);
+  }
+  private async historyChatConnections(includeDisabled = false) {
+    const home = (override: string | undefined, fallback: string) =>
+      override && isAbsolute(override) ? override : join(homedir(), fallback);
+    return (await this.store.list()).flatMap((connection) => {
+      if (!includeDisabled && (!connection.enabled || !connection.models.length)) return [];
+      const agent = connection.adapterId;
+      const root = agent === "codex" ?
+        codexAccountHome(this.store.root, connection) ?? home(process.env.CODEX_HOME, ".codex") :
+        agent === "claude" ? home(process.env.CLAUDE_CONFIG_DIR, ".claude") :
+        agent === "opencode" ? join(home(process.env.XDG_DATA_HOME, ".local/share"), "opencode") :
+        agent === "kimi" ? home(process.env.KIMI_CODE_HOME, ".kimi-code") :
+        agent === "kiro" ? join(homedir(), ".kiro", "sessions", "cli") :
+        undefined;
+      return root ? [{ connection, agent, root }] : [];
+    });
+  }
+  private async historyPiProfiles(signal: AbortSignal) {
+    const profiles = await this.host.services?.modelProfiles?.call("list", {}, { signal })
+      .catch(() => undefined) as readonly ModelProfile[] | undefined;
+    return (profiles ?? []).filter((profile) => profile.enabled && profile.models.length &&
+      profile.harnesses?.some((harness) => harness.id === piHarnessId));
+  }
+  async historyChatSources(signal: AbortSignal): Promise<readonly HistoryChatSource[] | undefined> {
+    if (!this.host.services?.recordsQuery || !this.host.services.recordsWrite) return undefined;
+    const [connections, piProfiles] = await Promise.all([this.historyChatConnections(), this.historyPiProfiles(signal)]);
+    const sources = connections.map(({ agent, root }) => ({ agent, root }));
+    if (piProfiles.length) {
+      sources.push({ agent: "pi", root: join(homedir(), ".pi", "agent") });
+      const cliHome = process.env.PI_CODING_AGENT_DIR;
+      if (cliHome && isAbsolute(cliHome)) sources.push({ agent: "pi", root: cliHome });
+    }
+    return sources;
+  }
+  async findHistoryChat(record: HistoryRecord, projectId: string, signal: AbortSignal) {
+    const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
+    if (!query || !write || record.parentId) return;
+    const pi = record.entry.agent === "pi";
+    const profileIds = new Set(pi ? [] : (await this.historyChatConnections(true))
+      .filter((source) => matchesHistoryChatSource(record, source)).map(({ connection }) => connection.id));
+    if (!pi && !profileIds.size) return;
+    const candidates = await conversationRecordsClient({ query, write }).list({ projectId }, { projectId, signal });
+    if (pi) {
+      const piChats = candidates.filter((item) => item.preferences.modelSelection?.harness === piHarnessId);
+      if (!piChats.length) return;
+      const [storage, path] = await Promise.all([piStoragePath(this.host.storagePath), realpath(record.path)]);
+      for (const candidate of piChats) {
+        signal.throwIfAborted();
+        const binding = await readPiChatBinding(piConversationDirectory(storage, candidate.id));
+        if (binding && !relative(binding.file, path)) return candidate.id;
+      }
+      return;
+    }
+    for (const candidate of candidates) {
+      const profileId = candidate.preferences.modelSelection?.profileId;
+      if (typeof profileId !== "string" || !profileIds.has(profileId)) continue;
+      signal.throwIfAborted();
+      const binding = await this.store.loadConversationBinding(profileId, candidate.id, projectId);
+      if (binding?.threadId === record.id) return candidate.id;
+    }
+  }
+  async openHistoryChat(record: HistoryRecord, resume: boolean, context: HistoryContext, modelId?: string) {
+    const { projectId, signal } = context;
+    const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
+    if (!query || !write || !projectId) throw new Error("Open a project before creating a chat");
+    const records = conversationRecordsClient({ query, write });
+    const scope = { projectId, signal };
+    const messages = record.messages.map<{ id: string; role: "user" | "assistant"; content: string; createdAt: string }>((message) => ({
+      id: randomUUID(), role: message.role, content: message.text, createdAt: record.entry.updatedAt,
+    }));
+    const title = record.entry.title ?? record.entry.agent;
+    if (!resume) {
+      const selection = modelId ? await this.historyHandoffSelection(modelId, signal) : undefined;
+      return (await records.create({
+        projectId, title, initial: { messages, ...(selection ? { preferences: { modelSelection: selection } } : {}) },
+      }, scope)).id;
+    }
+    const workspace = historyChatWorkspace(record, context);
+    if (!workspace)
+      throw new Error("Open the original workspace before resuming in chat");
+    const boundChat = await this.findHistoryChat(record, projectId, signal);
+    if (boundChat) return boundChat;
+    const pi = record.entry.agent === "pi";
+    const profiles = pi ? await this.historyPiProfiles(signal) : (await this.historyChatConnections())
+      .filter((source) => matchesHistoryChatSource(record, source)).map(({ connection }) => connection);
+    const profile = profiles.find((item) => item.models.some((model) => model === record.entry.model)) ?? profiles[0];
+    const model = profile?.models.find((item) => item === record.entry.model) ?? profile?.models[0];
+    if (!profile || !model || !messages.length)
+      throw new Error("Open the original workspace and connect this agent before resuming in chat");
+    const bind = async (id: string) => {
+      if (workspace.worktree && workspace.resourceId && this.host.services?.workspaceContext)
+        await new ConversationWorkspaceClient(this.host.services.workspaceContext).bind(projectId, id, {
+          resourceId: workspace.resourceId, path: workspace.path,
+        });
+      return id;
+    };
+    const profileId = profile.id;
+    const hash = createHash("sha256").update(JSON.stringify([projectId, record.entry.key])).digest("hex");
+    const id = [hash.slice(0, 8), hash.slice(8, 12), "5" + hash.slice(13, 16),
+      "8" + hash.slice(17, 20), hash.slice(20, 32)].join("-");
+    const existing = await records.get({ id }, scope);
+    if (existing) return bind(existing.id);
+    const imported = pi
+      ? await preparePiHistoryAdoption(await piStoragePath(this.host.storagePath), id, record.path, workspace.path)
+      : messages;
+    if (!pi) {
+      // A concurrent retry must save the same boundary, even before the chat receipt exists.
+      for (const [index, message] of messages.entries()) message.id = `${id}-${index}`;
+      await this.store.saveConversationBinding(profileId, id, projectId, {
+        threadId: record.id, lastMessageId: messages.at(-1)!.id, requireSameThread: true,
+        ...(record.lastTurnId ? { lastTurnId: record.lastTurnId } : {}),
+      });
+    }
+    try {
+      await records.create({
+        id, projectId, title,
+        initial: { messages: imported, preferences: { modelSelection: {
+          profileId, model, reasoningEffort: "default", ...(pi ? { harness: piHarnessId } : {}),
+        } } },
+      }, scope);
+    } catch (error) {
+      const created = await records.get({ id }, scope);
+      if (!created) throw error;
+    }
+    return bind(id);
+  }
+  private async historyHandoffSelection(id: string, signal: AbortSignal) {
+    const options = await this.host.services?.modelProfiles?.call("conversationOptions", {}, { signal }) as
+      readonly ModelConversationOption[] | undefined;
+    const selected = options?.find((option) => option.id === id);
+    const separator = id.indexOf("::");
+    if (!selected || separator < 1 || separator + 2 === id.length)
+      throw new Error("The selected chat model is unavailable.");
+    return { profileId: id.slice(0, separator), model: id.slice(separator + 2), reasoningEffort: selected.defaultEffort };
+  }
   terminalLaunch(raw: unknown, context: ServiceCallContext) {
     this.requireProcess(context);
     const input = managedTerminalLaunchInput.parse(raw);
@@ -462,7 +615,7 @@ export class ModelCliOwner {
             this.connections.prepareStandaloneCodexSandbox(executable, home, context).then(() => {}),
         });
       if (method === "resolveTerminalLaunch")
-        return this.launcher.redeem(terminalLaunchTicketInput.parse(raw).ticket, context.projectId, undefined, undefined, context);
+        return this.launcher.redeem(terminalLaunchTicketInput.parse(raw).ticket, context.projectId, undefined, context.sessionId, context);
       if (method === "discover") {
         const input = discoveryInput.parse(raw);
         await this.refreshDiscovery();

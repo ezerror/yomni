@@ -35,6 +35,7 @@ import {
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { conversationWorkspace } from "./conversation-workspace";
 import { scopedCommands } from "@yomni/plugin-sdk/application-clients";
+import { AGENT_SESSION_HISTORY_OPEN_TOPIC } from "@yomni/contracts/model-cli";
 import { domainProjectId, domainUiRequest } from "./project-scope";
 import { WORKBENCH_OPEN_CONVERSATION } from "./workbench-tray";
 import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
@@ -631,6 +632,20 @@ export function ApplicationWorkspace({
       }),
     [projects.snapshot?.activeId, scope],
   );
+  useEffect(() => platform.window.onDelivery((delivery) => {
+    if (delivery.source !== "yomni.model-cli" || delivery.topic !== AGENT_SESSION_HISTORY_OPEN_TOPIC) return;
+    const target = delivery.payload as { sessionId?: unknown; projectId?: unknown } | null;
+    const { sessionId, projectId } = target ?? {};
+    if (typeof sessionId !== "string" || typeof projectId !== "string" ||
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sessionId) ||
+      !projects.snapshot.items.some((item) => item.id === projectId)) {
+      void platform.window.respondDelivery(delivery.id, false).catch(() => {});
+      return;
+    }
+    void platform.window.respondDelivery(delivery.id, true)
+      .then(() => openConversation(sessionId, { expectedProjectId: projectId }))
+      .catch(reportOperationError);
+  }), [platform.window, projects.snapshot.items, openConversation]);
   useEffect(() => {
     const open = (event: Event) => {
       const { sessionId } = (event as CustomEvent<{ sessionId: string }>)

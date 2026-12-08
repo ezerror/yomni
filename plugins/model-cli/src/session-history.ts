@@ -1,0 +1,530 @@
+import { createHash } from "node:crypto";
+import { open, readdir, stat } from "node:fs/promises";
+import { homedir } from "node:os";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { createInterface } from "node:readline";
+import type { AgentSessionHistoryEntry, AgentSessionHistoryMessage } from "@yomni/contracts/model-cli";
+import { clipHistoryText, historyDisplayText } from "./session-history-text";
+
+type Json = Record<string, unknown>;
+type JsonAgent = "jcode" | "kiro" | "cline" | "rovo" | "grok" | "devin" | "gemini" | "antigravity";
+export type HistoryAgent = "codex" | "claude" | "pi" | "omp" | "prime-agent" | "openclaw" | "droid"
+  | "codebuddy" | "qoder" | "copilot" | "cursor" | "kimi" | "muse" | "opencode" | "hermes" | "zcode" | JsonAgent;
+
+export interface HistoryRecord {
+  entry: AgentSessionHistoryEntry;
+  id: string;
+  path: string;
+  root: string;
+  messages: AgentSessionHistoryMessage[];
+  parentId?: string;
+  lastTurnId?: string;
+  database?: true;
+}
+
+interface SessionData {
+  cwd?: string | undefined;
+  model?: string | undefined;
+  branch?: string | undefined;
+  title?: string | undefined;
+  prompt?: string | undefined;
+  createdAt?: string | undefined;
+  parentId?: string | undefined;
+  lastTurnId?: string | undefined;
+  messages: AgentSessionHistoryMessage[];
+}
+
+function object(value: unknown): Json {
+  return value && typeof value === "object" ? value as Json : {};
+}
+
+function string(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function contentText(content: unknown): string | undefined {
+  if (!Array.isArray(content)) return string(content);
+  return string(content.map((part) => string(part) ?? string(object(part).text) ?? "").filter(Boolean).join("\n"));
+}
+
+function addMessage(messages: AgentSessionHistoryMessage[], role: unknown, text: string | undefined) {
+  if (role !== "user" && role !== "assistant" || !text) return;
+  if (role === "user" && /^\s*(<environment_context>|# AGENTS\.md|<permissions instructions>|<local-command-)/.test(text)) return;
+  messages.push({ role, text });
+}
+
+export function sessionRecord(
+  agent: HistoryAgent,
+  root: string,
+  path: string,
+  id: string,
+  updatedAt: Date,
+  data: SessionData,
+): HistoryRecord {
+  let summary: string | undefined;
+  for (const message of data.messages) {
+    if (message.role === "user") summary = historyDisplayText(message.text);
+    if (summary) break;
+  }
+  summary ??= historyDisplayText(data.prompt);
+  const title = clipHistoryText(historyDisplayText(data.title) ?? summary, 160);
+  let preview: string | undefined;
+  let previewRole: AgentSessionHistoryMessage["role"] = "assistant";
+  for (let index = data.messages.length - 1; index >= 0 && !preview; index--) {
+    const message = data.messages[index]!;
+    if (message.role === "assistant") preview = historyDisplayText(message.text);
+  }
+  if (!preview && summary) {
+    preview = summary;
+    previewRole = "user";
+  }
+  const timestamp = data.createdAt ? Date.parse(data.createdAt) : NaN;
+  return {
+    id, path, root, messages: data.messages,
+    ...(data.parentId ? { parentId: data.parentId } : {}),
+    ...(data.lastTurnId ? { lastTurnId: data.lastTurnId } : {}),
+    entry: {
+      agent,
+      key: createHash("sha256").update(JSON.stringify([agent, root, id])).digest("hex"),
+      updatedAt: updatedAt.toISOString(),
+      createdAt: Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : updatedAt.toISOString(),
+      messageCount: data.messages.length,
+      ...(data.cwd ? { cwd: data.cwd } : {}),
+      ...(data.model ? { model: data.model } : {}),
+      ...(data.branch ? { branch: data.branch } : {}),
+      ...(title ? { title } : {}),
+      ...(preview ? { preview: clipHistoryText(preview, 320)!, previewRole } : {}),
+    },
+  };
+}
+
+async function readMetadata(path: string, agent: JsonAgent, root: string, signal: AbortSignal) {
+  const file = await open(path);
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile() || stat.size > 16 * 1024 * 1024) return;
+    const source = await file.readFile({ encoding: "utf8", signal });
+    let row: Json;
+    try {
+      const value: unknown = JSON.parse(source);
+      if (!value || typeof value !== "object" || Array.isArray(value)) return;
+      row = object(value);
+    } catch {
+      return;
+    }
+    const name = basename(path, ".json");
+    const parent = basename(dirname(path));
+    let cwd = string(row.cwd);
+    let model = string(row.model);
+    let title = string(row.title);
+    let prompt: string | undefined;
+    let branch: string | undefined;
+    let id = name;
+    const messages: AgentSessionHistoryMessage[] = [];
+    const conversation = row.messages ?? row.steps ?? row.conversation;
+    if (Array.isArray(conversation)) {
+      for (const value of conversation) {
+        const item = object(value);
+        const role = item.role ?? item.source ?? item.type;
+        addMessage(messages, role === "gemini" || role === "agent" ? "assistant" : role,
+          contentText(object(item.message).content ?? item.content ?? item.message ?? item.text));
+      }
+    }
+    if (agent === "jcode") {
+      id = string(row.id) ?? string(row.session_id) ?? name;
+      cwd = string(row.working_dir) ?? string(row.working_directory);
+      title = string(row.custom_title) ?? title;
+      const first = Array.isArray(row.messages)
+        ? row.messages.map(object).find((message) => message.role === "user")
+        : undefined;
+      prompt = contentText(first?.content);
+    } else if (agent === "kiro") {
+      if (string(row.parent_session_id)) return;
+      model = string(object(object(object(row.session_state).rts_model_state).model_info).model_id);
+    } else if (agent === "cline") {
+      id = string(row.session_id) ?? parent;
+      cwd ??= string(row.workspace_root);
+      prompt = string(row.prompt);
+    } else if (agent === "grok") {
+      const info = object(row.info);
+      id = string(info.id) ?? parent;
+      cwd = string(info.cwd);
+      title = string(row.generated_title) ?? string(row.session_summary);
+      model = string(row.current_model_id);
+      branch = string(row.head_branch);
+    } else if (agent === "devin") {
+      if (!Array.isArray(row.steps)) return;
+      id = string(row.session_id) ?? string(row.sessionId) ?? name;
+      cwd = string(row.working_directory);
+      const config = object(row.agent);
+      model = string(config.model_name) ?? string(config.model) ?? string(row.generation_model);
+      const first = row.steps.map(object).find((step) => step.source === "user" || step.role === "user");
+      prompt = contentText(object(first?.message).content ?? first?.message ?? first?.text ?? first?.content);
+    } else if (agent === "gemini" || agent === "antigravity") {
+      if (!Array.isArray(conversation)) return;
+      id = string(row.sessionId) ?? string(row.id) ?? name;
+      cwd ??= string(row.projectRoot) ?? string(row.workspaceRoot);
+      model ??= conversation.map(object).map((item) => string(item.model)).find(Boolean);
+    } else {
+      id = parent;
+      title ??= string(row.name) ?? string(row.summary);
+      cwd ??= string(row.working_directory) ?? string(row.workingDirectory);
+    }
+    if (!messages.some((message) => message.role === "user")) addMessage(messages, "user", prompt);
+    const modified = new Date(string(row.last_active_at) ?? string(row.updated_at) ?? string(row.updatedAt) ?? string(row.lastUpdated) ?? "");
+    return sessionRecord(agent, root, path, id, Number.isNaN(modified.getTime()) ? stat.mtime : modified, {
+      cwd, model, title, prompt, branch, messages,
+      createdAt: string(row.created_at) ?? string(row.createdAt) ?? string(row.startTime) ?? stat.birthtime.toISOString(),
+    });
+  } finally {
+    await file.close();
+  }
+}
+
+async function readEntry(
+  path: string,
+  agent: HistoryAgent,
+  root: string,
+  signal: AbortSignal,
+  parentId?: string,
+): Promise<HistoryRecord | undefined> {
+  const file = await open(path);
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile() || !stat.size) return;
+    const stream = file.createReadStream({
+      autoClose: false,
+      end: stat.size - 1,
+      signal,
+    });
+    const lines = createInterface({ input: stream, crlfDelay: Infinity });
+    let id: string | undefined;
+    let cwd: string | undefined;
+    let model: string | undefined;
+    let title: string | undefined;
+    let branch: string | undefined;
+    let prompt: string | undefined;
+    let createdAt: string | undefined;
+    let lastTurnId: string | undefined;
+    const messages: AgentSessionHistoryMessage[] = [];
+    const codexEvents: AgentSessionHistoryMessage[] = [];
+    try {
+      for await (const line of lines) {
+        signal.throwIfAborted();
+        let row: Json;
+        try {
+          row = object(JSON.parse(line));
+        } catch {
+          continue;
+        }
+        const payload = object(row.payload);
+        const message = object(row.message);
+        createdAt ??= string(row.timestamp) ?? string(row.createdAt);
+        if (agent === "codex") {
+          if (row.type === "session_meta" && !id) {
+            id ??= string(payload.id);
+            cwd ??= string(payload.cwd);
+            branch ??= string(object(payload.git).branch);
+            createdAt = string(payload.timestamp) ?? createdAt;
+            title = string(payload.title) ?? string(payload.thread_name) ?? string(payload.threadName);
+            const source = object(payload.source);
+            const threadSource = string(payload.thread_source ?? payload.threadSource)?.toLowerCase();
+            const subagent = source.subagent !== undefined || payload.source === "subagent" || threadSource === "subagent";
+            if (threadSource !== "user") {
+              if (threadSource === "guardian_review" || threadSource === "memory_consolidation" ||
+                source.internal !== undefined || payload.source === "internal") return;
+              if (subagent) {
+                parentId ??= string(object(object(source.subagent).thread_spawn).parent_thread_id) ??
+                  string(payload.parent_thread_id);
+                if (!parentId) return;
+              }
+            }
+          }
+          if (row.type === "turn_context") {
+            model ??= string(payload.model);
+            lastTurnId = string(payload.turn_id) ?? lastTurnId;
+          }
+          if (row.type === "event_msg") {
+            if (payload.type === "user_message") addMessage(codexEvents, "user", string(payload.message));
+            if (payload.type === "agent_message") addMessage(codexEvents, "assistant", string(payload.message));
+          }
+          if (row.type === "response_item" && payload.type !== "reasoning")
+            addMessage(messages, payload.role, contentText(payload.content));
+        } else if (agent === "copilot") {
+          const data = object(row.data);
+          if (row.type === "session.start") {
+            id ??= string(data.sessionId) ?? basename(dirname(path));
+            const context = object(data.context);
+            cwd ??= string(context.cwd) ?? string(context.gitRoot);
+            branch ??= string(context.branch);
+          }
+          if (row.type === "session.model_change") model ??= string(data.newModel);
+          if (row.type === "user.message") addMessage(messages, "user", contentText(data.content ?? data.transformedContent));
+          if (row.type === "assistant.message") addMessage(messages, "assistant", contentText(data.content));
+        } else if (agent === "claude" || agent === "codebuddy" || agent === "qoder") {
+          id ??= string(row.sessionId);
+          cwd ??= string(row.cwd);
+          branch ??= string(row.gitBranch);
+          model ??= string(message.model);
+          title ??= string(row.customTitle);
+          if (row.type === "ai-title") title ??= string(row.aiTitle);
+          if (row.type === "summary") title ??= string(row.summary);
+          if (row.type === "runtime-config") model ??= string(row.model);
+          if (row.type === "workspace-directories" && Array.isArray(row.directories))
+            cwd ??= string(row.directories[0]);
+          if (!row.isMeta && (!row.isSidechain || parentId))
+            addMessage(messages, row.type, contentText(message.content));
+          if (parentId) id = basename(path, ".jsonl");
+        } else if (agent === "muse" || agent === "kimi" || agent === "cursor") {
+          const params = object(row.params);
+          const data = object(params.message ?? params);
+          id ??= string(row.sessionId) ?? string(row.session_id) ?? string(params.sessionId)
+            ?? (agent === "muse" ? basename(dirname(path)) : basename(path, ".jsonl"));
+          cwd ??= string(row.cwd) ?? string(params.cwd) ?? string(row.workspaceRoot);
+          model ??= string(row.model);
+          title ??= string(row.title);
+          const author = object(row.author);
+          addMessage(messages, row.role ?? message.role ?? data.role ?? author.role ?? row.type,
+            contentText(row.content ?? message.content ?? data.content ?? row.text));
+        } else {
+          if (row.type === "session" || (agent === "droid" && row.type === "session_start")) {
+            id ??= string(row.id);
+            cwd ??= string(row.cwd) ?? string(row.workingDirectory);
+          }
+          if (row.type === "session_info") title ??= string(row.name);
+          if (row.type === "model_change") model ??= string(row.modelId);
+          if (row.type === "message") addMessage(messages, message.role, contentText(message.content));
+          if (row.type === "session_start") prompt ??= string(row.prompt);
+        }
+      }
+    } finally {
+      lines.close();
+      stream.destroy();
+    }
+    if (!id) return;
+    const effective = codexEvents.some((item) => item.role === "user") &&
+      codexEvents.filter((item) => item.role === "assistant").length >= messages.filter((item) => item.role === "assistant").length
+      ? codexEvents : messages;
+    if (!effective.length) addMessage(effective, "user", prompt);
+    return sessionRecord(agent, root, path, id, stat.mtime, {
+      cwd, model, branch, title, prompt, messages: effective, parentId, lastTurnId,
+      createdAt: createdAt ?? stat.birthtime.toISOString(),
+    });
+  } finally {
+    await file.close();
+  }
+}
+
+async function codexTitles(root: string, signal: AbortSignal) {
+  const titles = new Map<string, string>();
+  const file = await open(join(root, "session_index.jsonl")).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return;
+    throw error;
+  });
+  if (!file) return titles;
+  try {
+    const stream = file.createReadStream({ autoClose: false, signal });
+    const lines = createInterface({ input: stream, crlfDelay: Infinity });
+    try {
+      for await (const line of lines) {
+        signal.throwIfAborted();
+        let row: Json;
+        try { row = object(JSON.parse(line)); } catch { continue; }
+        const id = string(row.id);
+        const title = clipHistoryText(historyDisplayText(string(row.thread_name)), 160);
+        if (id && title) titles.set(id, title);
+      }
+    } finally {
+      lines.close();
+      stream.destroy();
+    }
+    return titles;
+  } finally {
+    await file.close();
+  }
+}
+
+const indexedTitles = new WeakMap<HistoryRecord, HistoryRecord>();
+
+function withIndexTitle(record: HistoryRecord, title: string | undefined) {
+  if (!title || title === record.entry.title) return record;
+  const previous = indexedTitles.get(record);
+  if (previous?.entry.title === title) return previous;
+  const corrected = { ...record, entry: { ...record.entry, title } };
+  indexedTitles.set(record, corrected);
+  return corrected;
+}
+
+async function* transcripts(root: string, signal: AbortSignal, extension = ".jsonl"): AsyncGenerator<string> {
+  signal.throwIfAborted();
+  const entries = await readdir(root, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return [];
+    throw error;
+  });
+  for (const entry of entries) {
+    signal.throwIfAborted();
+    const path = join(root, entry.name);
+    if (entry.isDirectory()) yield* transcripts(path, signal, extension);
+    if (entry.isFile() && entry.name.endsWith(extension)) yield path;
+  }
+}
+
+export const historyAgents = [
+  "antigravity", "claude", "cline", "codebuddy", "codex", "copilot", "cursor", "devin", "droid",
+  "gemini", "grok", "hermes", "jcode", "kimi", "kiro", "muse", "omp", "openclaw", "opencode",
+  "pi", "prime-agent", "qoder", "rovo", "zcode",
+] as const satisfies readonly HistoryAgent[];
+
+export interface HistoryFileCache {
+  read(path: string): { fingerprint: string; records: HistoryRecord[] } | undefined;
+  write(path: string, fingerprint: string, records: HistoryRecord[]): void;
+  prune(paths: Set<string>, agents: ReadonlySet<string>): void;
+}
+
+export async function scanSessionHistory(
+  signal: AbortSignal,
+  home = process.env.YOMNI_AGENT_HISTORY_HOME && isAbsolute(process.env.YOMNI_AGENT_HISTORY_HOME)
+    ? process.env.YOMNI_AGENT_HISTORY_HOME : homedir(),
+  env = process.env,
+  agents: ReadonlySet<string> = new Set(historyAgents),
+  cache?: HistoryFileCache,
+): Promise<{ records: HistoryRecord[]; partial: boolean }> {
+  const configured = (value: string | undefined, fallback: string) =>
+    value && isAbsolute(value) ? resolve(value) : join(home, fallback);
+  const codexHome = configured(env.CODEX_HOME, ".codex");
+  const claudeHome = configured(env.CLAUDE_CONFIG_DIR, ".claude");
+  const piHome = configured(env.PI_CODING_AGENT_DIR, ".pi/agent");
+  const copilotHome = configured(env.COPILOT_HOME, ".copilot");
+  const ompHome = configured(env.OMP_CODING_AGENT_DIR, ".omp/agent");
+  const openclawHome = configured(env.OPENCLAW_STATE_DIR, ".openclaw");
+  const sources = [
+    ["codex", [codexHome, join(home, ".codex")], ["sessions", "archived_sessions"]],
+    ["claude", [claudeHome, join(home, ".claude")], ["projects"]],
+    ["pi", [piHome, join(home, ".pi", "agent")], ["sessions"]],
+    ["codebuddy", [join(home, ".codebuddy")], ["projects"]],
+    ["qoder", [join(home, ".qoder")], ["projects"]],
+    ["copilot", [copilotHome, join(home, ".copilot")], ["session-state"]],
+    ["omp", [ompHome], ["sessions"]],
+    ["prime-agent", [join(home, ".prime", "agent")], ["sessions"]],
+    ["openclaw", [openclawHome, join(home, ".clawdbot")], ["agents"]],
+    ["droid", [join(home, ".factory")], ["sessions", "projects"]],
+    ["cursor", [join(home, ".cursor")], ["projects", "chats", "acp-sessions"]],
+    ["kimi", [configured(env.KIMI_CODE_HOME, ".kimi-code")], ["sessions"]],
+    ["muse", [configured(env.MUSE_HOME, ".local/share/muse")], ["sessions"]],
+  ] as const;
+  const entries: HistoryRecord[] = [];
+  const paths = new Set<string>();
+  const titlesByRoot = new Map<string, ReadonlyMap<string, string>>();
+  let partial = false;
+  async function capture(path: string, reader: () => Promise<HistoryRecord[]>, database = false) {
+    if (paths.has(path)) return;
+    paths.add(path);
+    try {
+      const info = await stat(path);
+      if (!info.isFile()) return;
+      const wal = database ? await stat(path + "-wal").catch(() => undefined) : undefined;
+      const fingerprint = [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs, wal?.size, wal?.mtimeMs].join("/");
+      const existing = cache?.read(path);
+      if (existing?.fingerprint === fingerprint) {
+        entries.push(...existing.records);
+      } else {
+        const records = await reader();
+        cache?.write(path, fingerprint, records);
+        entries.push(...records);
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") partial = true;
+    }
+  }
+  async function discover(directory: string, extension: string, visit: (path: string) => Promise<void>) {
+    try {
+      for await (const path of transcripts(directory, signal, extension)) await visit(path);
+    } catch {
+      signal.throwIfAborted();
+      partial = true;
+    }
+  }
+  const directories = sources.flatMap(([agent, roots, kinds]) =>
+    [...new Set(roots)].flatMap((root) =>
+      kinds.map((kind) => ({ agent, root, directory: join(root, kind) })),
+    ),
+  );
+  for (const { agent, root, directory } of directories) {
+    if (!agents.has(agent)) continue;
+    if (agent === "codex" && !titlesByRoot.has(root)) {
+      const titles = await codexTitles(root, signal).catch(() => {
+        signal.throwIfAborted();
+        return new Map<string, string>();
+      });
+      titlesByRoot.set(root, titles);
+    }
+    await discover(directory, ".jsonl", async (path) => {
+      if (agent === "copilot" && basename(path) !== "events.jsonl") return;
+      if (agent === "openclaw" && basename(dirname(path)) !== "sessions") return;
+      if ((agent === "pi" || agent === "omp") && path.split(sep).includes("subagent-artifacts")) return;
+      if (agent === "kimi" && basename(path) !== "wire.jsonl" && basename(path) !== "context.jsonl") return;
+      const parentId = basename(dirname(path)) === "subagents"
+        ? basename(dirname(dirname(path))) : undefined;
+      await capture(path, async () => {
+        const record = await readEntry(path, agent, root, signal, parentId);
+        return record ? [record] : [];
+      });
+    });
+  }
+  const metadata: readonly (readonly [JsonAgent, string, (path: string) => boolean])[] = [
+    ["jcode", join(configured(env.JCODE_HOME, ".jcode"), "sessions"), (path) => basename(path).startsWith("session_")],
+    ["kiro", join(home, ".kiro", "sessions", "cli"), (path) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.json$/i.test(basename(path))],
+    ["cline", configured(env.CLINE_SESSION_DATA_DIR, ".cline/data/sessions"), (path) => basename(path, ".json") === basename(dirname(path))],
+    ["rovo", join(home, ".rovodev", "sessions"), (path) => basename(path) === "metadata.json"],
+    ["grok", join(configured(env.GROK_HOME, ".grok"), "sessions"), (path) => basename(path) === "summary.json"],
+    ["gemini", join(configured(env.GEMINI_CLI_HOME, ".gemini"), "tmp"), (path) => basename(dirname(path)) === "chats"],
+    ["antigravity", join(home, ".gemini", "antigravity-cli"), (path) => /session|transcript|conversation/.test(basename(path))],
+    ...["transcripts", "agent_logs"].map((folder) => [
+      "devin",
+      join(configured(env.DEVIN_HOME, process.platform === "win32"
+        ? "AppData/Roaming/devin/cli" : ".local/share/devin/cli"), folder),
+      () => true,
+    ] as const),
+  ];
+  for (const [agent, directory, accepts] of metadata) {
+    if (!agents.has(agent)) continue;
+    await discover(directory, ".json", async (path) => {
+      if (!accepts(path)) return;
+      await capture(path, async () => {
+        const record = await readMetadata(path, agent, directory, signal);
+        return record ? [record] : [];
+      });
+    });
+  }
+  const databases = [
+    ["opencode", join(configured(env.XDG_DATA_HOME, ".local/share"), "opencode", "opencode.db")],
+    ["hermes", join(configured(env.HERMES_HOME, ".hermes"), "state.db")],
+    ["zcode", join(configured(env.ZCODE_HOME, ".zcode"), "cli", "db", "db.sqlite")],
+  ] as const;
+  for (const [agent, path] of databases) {
+    if (!agents.has(agent)) continue;
+    await capture(path, async () => {
+      const { readHistoryDatabase } = await import("./session-history-database");
+      return readHistoryDatabase(agent, path, signal);
+    }, true);
+  }
+  // A failed directory read could hide existing entries temporarily.
+  if (!partial) cache?.prune(paths, agents);
+  const records = entries.map((record) => record.entry.agent === "codex"
+    ? withIndexTitle(record, titlesByRoot.get(record.root)?.get(record.id)) : record);
+  return { records: records.sort((a, b) => b.entry.updatedAt.localeCompare(a.entry.updatedAt)), partial };
+}
+
+export async function listSessionHistory(
+  signal: AbortSignal,
+  home = homedir(),
+  env = process.env,
+): Promise<AgentSessionHistoryEntry[]> {
+  const { records } = await scanSessionHistory(signal, home, env);
+  const entries = new Map<string, AgentSessionHistoryEntry>();
+  for (const record of records) {
+    if (!record.parentId && !entries.has(record.entry.key)) entries.set(record.entry.key, record.entry);
+  }
+  return [...entries.values()];
+}

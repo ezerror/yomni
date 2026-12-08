@@ -1,0 +1,159 @@
+import { resolve, join } from "node:path";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { expect, test } from "vitest";
+import type { PluginUiRequest, ToolContext } from "@yomni/contracts";
+import { sessionHistoryPanel, type HistoryPanelView } from "../src/session-history-panel";
+import { sessionRecord } from "../src/session-history";
+import { SessionHistory } from "../src/session-history-service";
+
+const workspacePath = resolve("project", "source");
+const sibling = resolve("worktrees", "sibling");
+const root = resolve("history");
+const signal = new AbortController().signal;
+const context = { workspacePath, projectId: "project", sessionId: "session", signal } as ToolContext;
+const prompt = "A detailed first prompt " + "with more context ".repeat(30);
+const current = sessionRecord("codex", root, resolve(root, "current.jsonl"), "current", new Date("2026-12-08T00:00:00Z"), {
+  cwd: workspacePath, title: "Current", messages: [{ role: "user", text: prompt }, { role: "assistant", text: "found the hidden needle in the later message" }],
+});
+const other = sessionRecord("claude", root, resolve(root, "other.jsonl"), "other", new Date("2026-12-07T00:00:00Z"), {
+  cwd: sibling, title: "Sibling", messages: [],
+});
+const child = sessionRecord("codex", root, resolve(root, "child.jsonl"), "child", new Date("2026-12-07T00:00:00Z"), {
+  cwd: workspacePath, title: "Child", parentId: current.id, messages: [],
+});
+
+test("switches scope, finds later message text, and reads details without a rescan", async () => {
+  let scans = 0;
+  const history = new SessionHistory(async () => {
+    scans++;
+    return { records: [current, other, child], partial: false };
+  });
+  const view = sessionHistoryPanel(history, {
+    workspaces: async () => [{ path: workspacePath, projectId: "project", projectName: "Project" },
+      { path: sibling, projectId: "project", projectName: "Project", worktree: "feature" }],
+    ticket: () => "ticket", reveal: async () => {}, openWorkspace: async () => {},
+  });
+  const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
+  const data = async () => (await view.render(request, context)).data as HistoryPanelView;
+  const query = (value: unknown) => view.act!({ id: "query", value: JSON.stringify(value) }, context, request);
+
+  expect((await data()).entries.map((item) => item.title)).toEqual(["Current"]);
+  await query({ scope: "project" });
+  expect((await data()).entries.map((item) => [item.title, item.worktree])).toEqual([["Current", undefined], ["Sibling", "feature"]]);
+  await query({ scope: "all", text: "hidden needle", sort: "relevance", hideEmpty: true });
+  expect((await data()).entries).toEqual([expect.objectContaining({ title: "Current", match: expect.stringContaining("hidden needle") })]);
+  await view.act!({ id: "details", value: current.entry.key }, context, request);
+  expect((await data()).details).toMatchObject({ firstPrompt: prompt, subagents: [expect.objectContaining({ title: "Child" })] });
+  expect(scans).toBe(1);
+  await view.act!({ id: "refresh" }, context, request);
+  expect((await data()).total).toBe(1);
+  expect(scans).toBe(2);
+});
+
+test("uses the original registered worktree for chat resume and scopes a terminal fork to its new chat", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-history-route-"));
+  const path = join(root, "transcript.jsonl");
+  await writeFile(path, "{}\n");
+  const record = sessionRecord("claude", root, path, "session-from-cli", new Date(), {
+    cwd: sibling, messages: [{ role: "user", text: "Keep the original worktree." }],
+  });
+  const history = new SessionHistory(async () => ({ records: [record], partial: false }));
+  const pending: unknown[][] = [];
+  const worktree = { path: sibling, projectId: "project", projectName: "Project", worktree: "feature", resourceId: "registered" };
+  const view = sessionHistoryPanel(history, {
+    workspaces: async () => [worktree],
+    chatSources: async () => [{ agent: "claude", root }],
+    canBindWorkspace: true,
+    ticket: (launch, projectId, sessionId) => {
+      expect(launch.args).toEqual(["--resume", "session-from-cli", "--fork-session"]);
+      expect([projectId, sessionId, launch.cwd]).toEqual(["project", "terminal-chat", sibling]);
+      return "fork-ticket";
+    },
+    prepareTerminalWorkspace: async (target) => {
+      expect(target).toEqual(worktree);
+      return "terminal-chat";
+    },
+    queueTerminal: (...args) => { pending.push(args); },
+    openChat: async (input, resume) => {
+      expect([input.id, resume]).toEqual([record.id, true]);
+      return "native-chat";
+    },
+    reveal: async () => {}, openWorkspace: async () => {},
+  });
+  try {
+    const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
+    const data = async () => (await view.render(request, context)).data as HistoryPanelView;
+    const act = async (action: string) => view.act!({ id: "session-action", value: JSON.stringify({ key: record.entry.key, action }) }, context, request);
+    await view.act!({ id: "query", value: '{"scope":"project"}' }, context, request);
+    expect((await data()).entries[0]?.actions).toEqual(expect.arrayContaining(["resume-chat", "resume", "fork-terminal"]));
+    await act("resume-chat");
+    expect((await data()).effect).toMatchObject({ conversationId: "native-chat" });
+    await act("fork-terminal");
+    expect((await data()).effect).toMatchObject({ conversationId: "terminal-chat" });
+    expect(pending).toEqual([["fork-ticket", "terminal-chat", "project"]]);
+    expect((await history.query({ scope: "all" }, { ...context, projectId: "other", workspaces: [worktree], canBindWorkspace: true }))
+      .entries[0]?.actions).not.toContain("resume");
+  } finally {
+    history.close();
+  }
+});
+
+test("continues the original chat or terminal and can jump to a worktree without launching either", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-history-continuation-"));
+  const path = join(root, "transcript.jsonl");
+  await writeFile(path, "{}\n");
+  const nestedWorktree = join(workspacePath, ".worktrees", "feature");
+  const cwd = nestedWorktree;
+  const record = sessionRecord("codex", root, path, "original", new Date(), {
+    cwd, messages: [{ role: "user", text: "Continue this session." }],
+  });
+  const history = new SessionHistory(async () => ({ records: [record], partial: false }));
+  const worktree = { path: nestedWorktree, projectId: "project", projectName: "Project", worktree: "feature", resourceId: "feature" };
+  const pending: unknown[][] = [];
+  let existingChat: string | undefined = "bound-chat";
+  const view = sessionHistoryPanel(history, {
+    workspaces: async () => [{ path: workspacePath, projectId: "project", projectName: "Project" }, worktree],
+    chatSources: async () => [{ agent: "codex", root }],
+    canBindWorkspace: true,
+    findChat: async (input, projectId) => {
+      expect([input.id, projectId]).toEqual(["original", "project"]);
+      return existingChat;
+    },
+    prepareTerminalWorkspace: async (target) => {
+      expect(target).toEqual(worktree);
+      return "terminal-tab";
+    },
+    jumpWorkspace: async (target) => {
+      expect(target).toEqual(worktree);
+      return "worktree-tab";
+    },
+    ticket: (launch, projectId, sessionId) => {
+      expect([launch.args, launch.cwd, projectId, sessionId]).toEqual([["resume", "original"], cwd, "project", "terminal-tab"]);
+      return "resume-ticket";
+    },
+    queueTerminal: (...args) => { pending.push(args); },
+    openChat: async () => { throw new Error("The primary action must not adopt a terminal session."); },
+    reveal: async () => {}, openWorkspace: async () => {},
+  });
+  try {
+    const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
+    const data = async () => (await view.render(request, context)).data as HistoryPanelView;
+    const act = async (action: string) => view.act!({ id: "session-action", value: JSON.stringify({ key: record.entry.key, action }) }, context, request);
+    await view.act!({ id: "query", value: '{"scope":"project"}' }, context, request);
+    expect((await data()).entries[0]).toMatchObject({
+      currentWorktree: false, actions: expect.arrayContaining(["continue", "jump-workspace", "resume-chat"]),
+    });
+    await act("continue");
+    expect((await data()).effect).toMatchObject({ conversationId: "bound-chat" });
+    await act("jump-workspace");
+    expect((await data()).effect).toMatchObject({ conversationId: "worktree-tab" });
+    expect(pending).toEqual([]);
+    existingChat = undefined;
+    await act("continue");
+    expect((await data()).effect).toMatchObject({ conversationId: "terminal-tab" });
+    expect(pending).toEqual([["resume-ticket", "terminal-tab", "project"]]);
+  } finally {
+    history.close();
+  }
+});

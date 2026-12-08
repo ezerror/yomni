@@ -98,6 +98,7 @@ export const zhCN = {
   "conversation.sourceConflict":
     "多个插件都声明可打开这条对话。请检查已启用的插件，然后重试。",
   "conversation.sourceRetry": "重试",
+  "conversation.resumeHistoryFailed": "无法恢复此会话。请打开它原来的工作区后重试。",
   "conversation.linkArchived": "此会话已归档，请从归档列表打开。",
   "conversation.linkMessageUnavailable": "这条消息已不可用。",
   "conversation.linkOpenConversation": "打开会话",

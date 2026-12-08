@@ -64,8 +64,8 @@ export async function preparePiHandoff(
 
     // Only resume a file owned by this conversation's Pi storage.
     const root = await realpath(directory);
-    const file = await realpath(join(root, basename(binding.file)));
-    if (dirname(file) !== root)
+    const file = await realpath(binding.adopted ? binding.file : join(root, basename(binding.file)));
+    if (!binding.adopted && dirname(file) !== root)
       throw new Error("Pi conversation session has moved. Reopen it in Chat and retry.");
     const native = PiSessionFile.open(file);
     if (native.cwd !== binding.cwd || (binding.leaf !== undefined && native.leaf !== binding.leaf))

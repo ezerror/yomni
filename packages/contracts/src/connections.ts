@@ -152,6 +152,8 @@ export interface TerminalAgentLaunch {
   readonly name: string;
   readonly executable: string;
   readonly args: readonly string[];
+  /** Original working directory from an authorized resume ticket. */
+  readonly cwd?: string;
   readonly env?: Readonly<Record<string, string | null>> | undefined;
   /** Encoding for Shift+Enter when the CLI expects CSI-u instead of Escape+Return. */
   readonly shiftEnter?: "csi-u";

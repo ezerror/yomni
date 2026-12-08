@@ -163,6 +163,7 @@ interface LaunchTicket {
   expires: number;
   selection?: ModelSelection | undefined;
   sessionId?: string | undefined;
+  resume?: import("./session-history-resume").HistoryResume;
 }
 
 const ticketLifetimeMs = 30_000;
@@ -284,20 +285,28 @@ export class CliAgentLaunchService {
     const codexExecutable = codexSelection?.executable ?? item.terminalExecutable;
     if (agent.adapterId === "codex" && !input.selection?.harness && codexExecutable)
       await scope.prepareCodexSandbox?.(codexExecutable, codexSelection?.home);
+    const ticket = this.issue({
+      agentId: agent.id,
+      projectId: scope.projectId,
+      ...(input.selection ? { selection: input.selection } : {}),
+      ...(input.continueConversation ? { sessionId: scope.sessionId } : {}),
+    });
+    return { ...base, surface, ticket };
+  }
+
+  prepareHistoryResume(resume: import("./session-history-resume").HistoryResume, projectId: string | undefined, sessionId?: string) {
+    return this.issue({ agentId: resume.agentId, projectId, sessionId, resume });
+  }
+
+  private issue(launch: Omit<LaunchTicket, "expires">) {
     const now = Date.now();
     for (const [ticket, value] of this.tickets)
       if (value.expires <= now) this.tickets.delete(ticket);
     if (this.tickets.size >= 256)
       throw new Error("Too many agent launches are pending");
     const ticket = randomUUID();
-    this.tickets.set(ticket, {
-      agentId: agent.id,
-      projectId: scope.projectId,
-      expires: now + ticketLifetimeMs,
-      ...(input.selection ? { selection: input.selection } : {}),
-      ...(input.continueConversation ? { sessionId: scope.sessionId } : {}),
-    });
-    return { ...base, surface, ticket };
+    this.tickets.set(ticket, { ...launch, expires: now + ticketLifetimeMs });
+    return ticket;
   }
 
   async redeem(
@@ -319,6 +328,30 @@ export class CliAgentLaunchService {
     )
       throw new Error("Agent launch has expired. Open the agent again.");
     this.tickets.delete(ticket);
+    if (launch.resume) {
+      const resume = launch.resume;
+      const configured = await this.item(resume.agentId).catch(() => undefined);
+      const executable = configured?.terminalExecutable ?? this.connections.findAgentExecutable(resume.executable);
+      if (!executable) throw new Error("Install the agent CLI or configure its executable path");
+      const native = this.connections.resolveAgentExecutable(executable);
+      const env: Record<string, string | null> = { ...native.env };
+      let args = resume.args;
+      if (resume.agentId === "codex") {
+        for (const key of [...inheritedCodexSessionKeys(), ...inheritedCodexAccountKeys()]) env[key] = null;
+        const approval = configured?.catalog.approvalMode ?? "own";
+        args = codexTerminalArgs(args,
+          context ? await this.connections.terminalCodexApproval(context, approval) : codexApproval(approval),
+          context ? await this.connections.prepareStandaloneCodexSandbox(executable, resume.env?.CODEX_HOME, context) : await this.codexWindowsSandbox(),
+        );
+      }
+      return {
+        name: configured?.catalog.name ?? resume.agentId,
+        executable: native.executable,
+        cwd: resume.cwd,
+        args: [...native.args, ...args],
+        env: { ...env, ...resume.env },
+      };
+    }
     const item = await this.item(launch.agentId);
     const { catalog } = item;
     const defaults = catalog.terminalLaunchArgs ?? catalog.args;

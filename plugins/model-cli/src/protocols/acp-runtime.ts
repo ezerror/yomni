@@ -71,6 +71,8 @@ export class AcpRuntime implements AgentRuntime {
         handshake.agentCapabilities?.sessionCapabilities?.resume
           ? stored
           : undefined;
+      if (stored?.requireSameThread && !binding)
+        throw new Error("This agent version cannot resume the selected session in chat.");
       const input = sessionInput(request, binding);
       const images = await imageInput(request, this.ports, binding);
       const files = await fileInput(request, this.ports, binding);
@@ -90,17 +92,15 @@ export class AcpRuntime implements AgentRuntime {
       let session: AcpSession;
       if (binding) {
         sessionId = binding.threadId;
+        const resumed = await rpc.request<AcpSession>(
+          handshake.agentCapabilities?.sessionCapabilities?.resume ? "session/resume" : "session/load",
+          { ...params, sessionId },
+        );
+        if (binding.requireSameThread && resumed?.sessionId && resumed.sessionId !== sessionId)
+          throw new Error("The agent returned a different session while resuming.");
         session = {
           ...((binding.adapterState as Partial<AcpSession>) ?? {}),
-          ...(await rpc.request<AcpSession>(
-            handshake.agentCapabilities?.sessionCapabilities?.resume
-              ? "session/resume"
-              : "session/load",
-            {
-              ...params,
-              sessionId,
-            },
-          )),
+          ...resumed,
           sessionId,
         };
       } else {
@@ -116,6 +116,7 @@ export class AcpRuntime implements AgentRuntime {
         adapterState: { configOptions: session.configOptions },
         threadId: sessionId,
         lastMessageId: input.lastMessageId,
+        ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
         pending: true,
       });
       streaming = true;
@@ -199,6 +200,7 @@ export class AcpRuntime implements AgentRuntime {
             adapterState: { configOptions: session.configOptions },
             threadId: sessionId,
             lastMessageId: input.lastMessageId,
+            ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
           });
           yield { type: "completed" };
           return;

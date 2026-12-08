@@ -1,8 +1,15 @@
 {
   "title": "Native CLI models",
   "category": "system",
+  "frontends": {
+    "history": { "root": "dist/ui", "entry": "index.html" }
+  },
   "permissions": [
     "yomni.model-cli.read",
+    "yomni.model-cli.session-history.read",
+    "yomni.app-projects.read",
+    "yomni.app-projects.write",
+    "yomni.commands.invoke",
     "yomni.resources.process-inventory.read",
     "yomni.model-cli.write",
     "yomni.models.read",
@@ -18,11 +25,17 @@
     "yomni.network.fetch",
     "yomni.connectors.configurations.read",
     "yomni.app-workspaces.read",
+    "yomni.app-workspaces.write",
     "yomni.conversations.read",
     "yomni.conversations.write",
     "yomni.notifications.show"
   ],
   "provides": {
+    "yomni.model-cli.session-history": {
+      "contract": "yomni.agent.session-history",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
     "yomni.model-cli.claude-harness": {
       "contract": "yomni.agent.harness",
       "apiVersion": 1
@@ -88,6 +101,26 @@
     }
   },
   "consumes": {
+    "windowDelivery": {
+      "contract": "yomni.platform.window-delivery",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "autoBind": true
+    },
+    "historyCommands": {
+      "contract": "yomni.commands.invocations",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true
+    },
+    "historyProjects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "workspaceContext": {
       "contract": "yomni.conversations.workspaces",
       "apiVersion": 1,
@@ -206,7 +239,27 @@
   },
   "declarations": {
     "provides": {
+      "commands": [
+        {
+          "id": "yomni.model-cli.session-history.resume",
+          "title": "Resume a dropped agent session",
+          "visibility": "public",
+          "requiredPermissions": ["yomni.model-cli.session-history.read", "yomni.process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "properties": { "key": { "type": "string", "pattern": "^[0-9a-f]{64}$" } },
+            "required": ["key"],
+            "additionalProperties": false
+          }
+        }
+      ],
       "permissions": [
+        {
+          "id": "yomni.model-cli.session-history.read",
+          "title": "Read agent session history",
+          "description": "Read summaries of conversations saved by local agent CLIs",
+          "scope": "global"
+        },
         {
           "id": "yomni.resources.process-inventory.read",
           "title": "Read live runtime processes",
@@ -1118,7 +1171,30 @@
       ]
     },
     "consumes": {
+      "slots": [
+        {
+          "id": "yomni.model-cli.session-history-panel",
+          "target": { "slot": "yomni.app-conversations.panels", "version": 1 },
+          "content": { "renderer": "yomni.model-cli.session-history-panel" }
+        }
+      ],
       "commands": [
+        {
+          "id": "yomni.frontend.open-conversation",
+          "reason": "Open the selected session in a recovered or handoff chat"
+        },
+        {
+          "id": "yomni.frontend.copy-text",
+          "reason": "Copy the selected session's prompt, command, ID, or log path"
+        },
+        {
+          "id": "yomni.terminal.open",
+          "reason": "Resume a selected agent session with a scoped launch ticket"
+        },
+        {
+          "id": "yomni.worktrees.list",
+          "reason": "Match saved agent sessions to the project's registered worktrees"
+        },
         {
           "id": "yomni.dialog.confirm",
           "reason": "Present native Pi extension confirmations"
@@ -1135,11 +1211,16 @@
     }
   },
   "optionalPermissions": [
+    "yomni.app-projects.read",
+    "yomni.app-projects.write",
+    "yomni.commands.invoke",
     "yomni.connectors.configurations.read",
     "yomni.agent-tools.execute",
-    "yomni.app-workspaces.read"
+    "yomni.app-workspaces.read",
+    "yomni.app-workspaces.write"
   ],
   "requiresHost": {
+    "yomni.ui.named-slots": 1,
     "yomni.context.lifetime": 2,
     "yomni.context.public": 1,
     "yomni.tasks.start": 1,

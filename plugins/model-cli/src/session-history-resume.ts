@@ -1,0 +1,67 @@
+import { dirname, isAbsolute } from "node:path";
+import type { HistoryRecord } from "./session-history";
+
+export interface HistoryResume {
+  agentId: string;
+  executable: string;
+  args: readonly string[];
+  cwd: string;
+  env?: Record<string, string>;
+}
+
+/** Launches use these argument arrays directly. Shell formatting is only for the clipboard. */
+export function sessionResume(record: HistoryRecord): HistoryResume | undefined {
+  const { entry, id, path, root } = record;
+  if (!entry.cwd || !isAbsolute(entry.cwd) || !entry.messageCount || !/^[\w.][\w.:@-]*$/.test(id)) return;
+  const base = { agentId: entry.agent, executable: entry.agent, cwd: entry.cwd };
+  switch (entry.agent) {
+    case "codex": return { ...base, args: ["resume", id], env: { CODEX_HOME: root } };
+    case "claude": return { ...base, args: ["--resume", id], env: { CLAUDE_CONFIG_DIR: root } };
+    case "copilot": return { ...base, args: ["--resume=" + id], env: { COPILOT_HOME: root } };
+    case "pi": return { ...base, args: ["--session", path], env: { PI_CODING_AGENT_DIR: root } };
+    case "omp": return { ...base, args: ["--resume", path], env: { OMP_CODING_AGENT_DIR: root } };
+    case "prime-agent": return { ...base, args: ["--resume", path] };
+    case "cursor": return { ...base, executable: "cursor-agent", args: ["--resume", id] };
+    case "rovo": return { ...base, executable: "acli", args: ["rovodev", "run", "--restore", id] };
+    case "kimi": return { ...base, args: ["--session", id] };
+    case "muse": return { ...base, args: ["resume", id] };
+    case "kiro": return { ...base, executable: "kiro-cli", args: ["chat", "--resume-id", id] };
+    case "jcode": return { ...base, args: ["--resume", id] };
+    case "hermes": return { ...base, args: ["--resume", id], env: { HERMES_HOME: record.database ? dirname(path) : root } };
+    case "grok": return { ...base, args: ["--resume", id] };
+    case "droid": return { ...base, args: ["--resume", id] };
+    case "devin":
+    case "openclaw": return { ...base, args: ["--resume", id] };
+    case "cline": return { ...base, args: ["--id", id] };
+    case "antigravity": return { ...base, executable: "agy", args: ["--conversation", id] };
+    case "opencode": return { ...base, args: ["--session", id] };
+    case "qoder": return { ...base, executable: "qodercli", args: ["--resume", id] };
+    case "gemini":
+    case "zcode":
+    case "codebuddy": return { ...base, args: ["--resume", id] };
+  }
+}
+
+export function resumeCommand(launch: HistoryResume, platform = process.platform): string {
+  if (platform === "win32") {
+    const quote = (value: string) => "'" + value.replaceAll("'", "''") + "'";
+    const setup = Object.entries(launch.env ?? {}).map(([key, value]) => "$env:" + key + " = " + quote(value));
+    return [ "Set-Location -LiteralPath " + quote(launch.cwd), ...setup,
+      "& " + [launch.executable, ...launch.args].map(quote).join(" "),
+    ].join("; ");
+  }
+  const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
+  const env = Object.entries(launch.env ?? {}).map(([key, value]) => key + "=" + quote(value));
+  return "cd -- " + quote(launch.cwd) + " && " + [...env, ...[launch.executable, ...launch.args].map(quote)].join(" ");
+}
+
+export function sessionTerminalFork(record: HistoryRecord): HistoryResume | undefined {
+  const launch = sessionResume(record);
+  if (!launch || record.parentId) return;
+  switch (record.entry.agent) {
+    case "codex": return { ...launch, args: ["fork", record.id] };
+    case "claude":
+    case "grok": return { ...launch, args: [...launch.args, "--fork-session"] };
+    case "pi": return { ...launch, args: ["--fork", record.path] };
+  }
+}

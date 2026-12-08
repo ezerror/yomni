@@ -1,0 +1,383 @@
+import { open, lstat, realpath, unlink } from "node:fs/promises";
+import { basename, dirname, isAbsolute, relative, sep } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type {
+  AgentSessionHistoryAction, AgentSessionHistoryDetails, AgentSessionHistoryEntry,
+  AgentSessionHistoryPage, AgentSessionHistoryQuery,
+} from "@yomni/contracts/model-cli";
+import { historyAgents, scanSessionHistory, type HistoryFileCache, type HistoryRecord } from "./session-history";
+import { resumeCommand, sessionResume, sessionTerminalFork, type HistoryResume } from "./session-history-resume";
+import { historyDisplayText } from "./session-history-text";
+
+export interface HistoryWorkspace {
+  path: string;
+  projectId?: string;
+  projectName: string;
+  worktree?: string;
+  resourceId?: string;
+}
+
+export interface HistoryChatSource { agent: string; root: string }
+
+export function matchesHistoryChatSource(record: HistoryRecord, source: HistoryChatSource) {
+  return source.agent === record.entry.agent &&
+    !relative(source.root, record.database ? dirname(record.path) : record.root);
+}
+
+export interface HistoryContext {
+  signal: AbortSignal;
+  projectId?: string | undefined;
+  workspacePath?: string | undefined;
+  workspaces?: readonly HistoryWorkspace[];
+  chatSources?: readonly HistoryChatSource[];
+  canBindWorkspace?: boolean;
+  canNavigate?: boolean;
+}
+
+interface HistoryActionResult {
+  text?: string;
+  workspace?: string;
+  launch?: HistoryResume | undefined;
+  launchWorkspace?: HistoryWorkspace | undefined;
+  conversation?: HistoryRecord;
+  conversationWorkspace?: HistoryWorkspace | undefined;
+  existingChat?: { record: HistoryRecord; projectId: string };
+  jumpWorkspace?: HistoryWorkspace;
+  reveal?: string;
+  log?: string;
+  truncated?: boolean;
+}
+
+export function inDirectory(root: string | undefined, cwd: string | undefined) {
+  if (!root || !cwd || !isAbsolute(root) || !isAbsolute(cwd)) return false;
+  const offset = relative(root, cwd);
+  return !isAbsolute(offset) && offset !== ".." && !offset.startsWith(".." + sep);
+}
+
+const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase();
+const words = (value: string | undefined) => normalize(value?.slice(0, 240) ?? "").trim().split(/\s+/u).filter(Boolean);
+
+function score(record: HistoryRecord, tokens: readonly string[]) {
+  if (!tokens.length) return { rank: 0 };
+  const { entry, messages } = record;
+  const title = normalize(entry.title ?? "");
+  const metadata = normalize([entry.agent, entry.cwd, entry.branch, entry.model].filter(Boolean).join(" "));
+  let rank = 0;
+  let match: string | undefined;
+  for (const token of tokens) {
+    if (title.includes(token)) { rank += 6; continue; }
+    if (metadata.includes(token)) { rank += 3; continue; }
+    let found = false;
+    for (let index = messages.length - 1; index >= 0; index--) {
+      const source = messages[index]!.text;
+      if (!normalize(source).includes(token)) continue;
+      const text = historyDisplayText(source);
+      if (!text) continue;
+      const start = normalize(text).indexOf(token);
+      if (start < 0) continue;
+      if (!match) {
+        const left = Math.max(0, start - 45), right = Math.min(text.length, start + token.length + 100);
+        match = (left ? "…" : "") + text.slice(left, right).replace(/\s+/g, " ") + (right < text.length ? "…" : "");
+      }
+      found = true;
+      rank++;
+      break;
+    }
+    if (!found) return;
+  }
+  return { rank, match };
+}
+
+function locate(entry: AgentSessionHistoryEntry, context: HistoryContext) {
+  const workspace = context.workspaces?.reduce<HistoryWorkspace | undefined>((best, item) =>
+    inDirectory(item.path, entry.cwd) && (!best || inDirectory(best.path, item.path)) ? item : best, undefined);
+  const currentWorktree = inDirectory(context.workspacePath, entry.cwd) &&
+    (!workspace || workspace.projectId === context.projectId && inDirectory(workspace.path, context.workspacePath));
+  return {
+    workspace,
+    currentWorktree,
+    project: workspace?.projectName,
+    worktree: workspace?.worktree,
+  };
+}
+
+export function historyChatWorkspace(record: HistoryRecord, context: HistoryContext) {
+  if (!record.entry.cwd || !context.projectId) return;
+  const candidates = context.workspaces?.filter((item) => (item.projectId === context.projectId || context.canNavigate) &&
+    (!item.worktree || context.canBindWorkspace && item.resourceId) &&
+    !relative(item.path, record.entry.cwd!));
+  return candidates?.find((item) => item.projectId === context.projectId) ?? candidates?.[0];
+}
+
+function historyDestination(record: HistoryRecord, context?: HistoryContext) {
+  if (!context?.projectId) return;
+  const { workspace } = locate(record.entry, context);
+  if (workspace?.projectId && (workspace.projectId === context.projectId || context.canNavigate))
+    return workspace;
+}
+
+export class SessionHistory {
+  private readonly files = new Map<string, { fingerprint: string; records: HistoryRecord[] }>();
+  private readonly records = new Map<string, HistoryRecord>();
+  private selection: string | undefined;
+  private refreshedAt: string | undefined;
+  private partial = false;
+  private tail = Promise.resolve();
+  private index: DatabaseSync | undefined;
+  private readonly indexRows = new Map<string, number>();
+  private nextIndexRow = 0;
+  private readonly cache: HistoryFileCache = {
+    read: (path) => this.files.get(path),
+    write: (path, fingerprint, records) => this.files.set(path, { fingerprint, records }),
+    prune: (paths, agents) => {
+      for (const [path, cached] of this.files)
+        if (!paths.has(path) && cached.records.every((record) => agents.has(record.entry.agent))) this.files.delete(path);
+    },
+  };
+
+  constructor(private readonly scan = scanSessionHistory) {}
+
+  private textIndex() {
+    if (this.index) return this.index;
+    const database = new DatabaseSync(":memory:");
+    try {
+      database.exec("CREATE VIRTUAL TABLE transcript USING fts5(key UNINDEXED, text, tokenize='trigram case_sensitive 1')");
+      this.index = database;
+      return database;
+    } catch (error) {
+      database.close();
+      throw error;
+    }
+  }
+
+  close() {
+    this.index?.close();
+    this.index = undefined;
+    this.indexRows.clear();
+  }
+
+  private writeIndex(changed: ReadonlySet<string>) {
+    if (!changed.size) return;
+    const keys = this.index ? changed : new Set(this.records.keys());
+    const db = this.textIndex();
+    const remove = db.prepare("DELETE FROM transcript WHERE rowid = ?");
+    const insert = db.prepare("INSERT INTO transcript(rowid, key, text) VALUES (?, ?, ?)");
+    db.exec("BEGIN");
+    try {
+      for (const key of keys) {
+        const existing = this.indexRows.get(key);
+        if (existing !== undefined) remove.run(existing);
+        const record = this.records.get(key);
+        if (!record || record.parentId) { this.indexRows.delete(key); continue; }
+        const { entry } = record;
+        const id = existing ?? ++this.nextIndexRow;
+        insert.run(id, key, normalize([
+          entry.title, entry.agent, entry.cwd, entry.branch, entry.model,
+          ...record.messages.map((message) => message.text),
+        ].filter(Boolean).join("\n")));
+        this.indexRows.set(key, id);
+      }
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  refresh(context: HistoryContext, agents: readonly string[] = historyAgents, force = false) {
+    const selected = new Set(agents.filter((agent) => (historyAgents as readonly string[]).includes(agent)));
+    const selection = [...selected].sort().join(",");
+    const pending = this.tail.then(async () => {
+      context.signal.throwIfAborted();
+      if (!force && selection === this.selection) return;
+      const result = await this.scan(context.signal, undefined, undefined, selected, this.cache);
+      context.signal.throwIfAborted();
+      // Keep the other agents available to already-open panels.
+      const replacement = new Map<string, HistoryRecord>();
+      for (const record of result.records)
+        if (!replacement.has(record.entry.key)) replacement.set(record.entry.key, record);
+      const changed = new Set<string>();
+      for (const [key, record] of this.records) {
+        if (selected.has(record.entry.agent) && !replacement.has(key)) {
+          this.records.delete(key);
+          changed.add(key);
+        }
+      }
+      for (const [key, record] of replacement)
+        if (this.records.get(key) !== record) {
+          this.records.set(key, record);
+          changed.add(key);
+        }
+      try {
+        this.writeIndex(changed);
+      } catch {
+        // Metadata and details still work when the bundled SQLite lacks trigram FTS.
+        this.close();
+      }
+      this.selection = selection;
+      this.refreshedAt = new Date().toISOString();
+      this.partial = result.partial;
+    });
+    this.tail = pending.catch(() => {});
+    return pending;
+  }
+
+  async query(query: AgentSessionHistoryQuery, context: HistoryContext, refresh = false): Promise<AgentSessionHistoryPage> {
+    const selected = new Set(query.agents ?? historyAgents);
+    await this.refresh(context, [...selected], refresh);
+    const workspaces = [...(context.workspaces ?? [])].sort((a, b) => b.path.length - a.path.length);
+    const tokens = words(query.text);
+    const indexedTerms = tokens.filter((token) => [...token].length >= 3);
+    const candidates = indexedTerms.length && this.index ? new Set(
+      this.index.prepare("SELECT key FROM transcript WHERE transcript MATCH ?")
+        .all(indexedTerms.map((token) => '"' + token.replaceAll('"', '""') + '"').join(" AND "))
+        .map((item) => item.key),
+    ) : undefined;
+    const results: { entry: AgentSessionHistoryEntry; rank: number }[] = [];
+    for (const record of this.records.values()) {
+      const { entry } = record;
+      if (record.parentId || candidates && !candidates.has(entry.key) ||
+        !selected.has(entry.agent) || query.hideEmpty && entry.messageCount === 0) continue;
+      const location = locate(entry, { ...context, workspaces });
+      if (query.scope === "workspace" && !location.currentWorktree) continue;
+      if (query.scope === "project" && !(location.currentWorktree ||
+        context.projectId && location.workspace?.projectId === context.projectId)) continue;
+      const hit = score(record, tokens);
+      if (!hit) continue;
+      results.push({
+        entry: {
+          ...entry,
+          currentWorktree: location.currentWorktree,
+          ...(location.project ? { project: location.project } : {}),
+          ...(location.worktree ? { worktree: location.worktree } : {}),
+          ...(hit.match ? { match: hit.match } : {}),
+        },
+        rank: hit.rank,
+      });
+    }
+    results.sort((a, b) =>
+      (query.sort === "created" ? (b.entry.createdAt ?? b.entry.updatedAt).localeCompare(a.entry.createdAt ?? a.entry.updatedAt)
+        : query.sort === "relevance" ? b.rank - a.rank : 0) ||
+      b.entry.updatedAt.localeCompare(a.entry.updatedAt) ||
+      a.entry.key.localeCompare(b.entry.key));
+    const offset = typeof query.offset === "number" && Number.isSafeInteger(query.offset) ? Math.max(0, query.offset) : 0;
+    return {
+      entries: results.slice(offset, offset + 50).map(({ entry }) => ({
+        ...entry, actions: this.actions(this.record(entry.key), context),
+      })),
+      agents: historyAgents,
+      total: results.length,
+      ...(this.refreshedAt ? { refreshedAt: this.refreshedAt } : {}),
+      partial: this.partial,
+    };
+  }
+
+  private record(key: string): HistoryRecord {
+    const record = this.records.get(key);
+    if (!record) throw new Error("Session is no longer indexed");
+    return record;
+  }
+
+  details(key: string, context?: HistoryContext): AgentSessionHistoryDetails {
+    const record = this.record(key);
+    const firstPrompt = record.messages.find((message) => message.role === "user")?.text;
+    return {
+      entry: record.entry,
+      ...(firstPrompt ? { firstPrompt } : {}),
+      messages: record.messages.slice(-8).map((message) => ({ ...message, text: message.text.slice(0, 6_000) })),
+      subagents: [...this.records.values()].filter((item) =>
+        item.parentId === record.id && item.root === record.root && item.entry.agent === record.entry.agent,
+      ).map((item) => item.entry),
+      actions: this.actions(record, context),
+    };
+  }
+
+  private actions(record: HistoryRecord, context?: HistoryContext): AgentSessionHistoryAction[] {
+    const actions: AgentSessionHistoryAction[] = ["copy-id", "copy-path"];
+    const target = historyDestination(record, context);
+    const current = context && locate(record.entry, context).currentWorktree;
+    const canSwitch = context?.canBindWorkspace && !!target?.resourceId;
+    if (sessionResume(record)) {
+      if (current || canSwitch) {
+        actions.unshift("resume");
+        if (sessionTerminalFork(record)) actions.splice(1, 0, "fork-terminal");
+      }
+      actions.push("copy-command");
+    }
+    if (context?.projectId && context.chatSources && record.messages.length) {
+      if (!record.parentId && historyChatWorkspace(record, context) &&
+        context.chatSources.some((source) => matchesHistoryChatSource(record, source))) actions.unshift("resume-chat");
+      actions.push("handoff");
+    }
+    if (actions.includes("resume") || actions.includes("resume-chat")) actions.unshift("continue");
+    if (!current && canSwitch) actions.unshift("jump-workspace");
+    if (!record.database) actions.push("open-log");
+    actions.push("reveal-log");
+    if (record.entry.cwd && isAbsolute(record.entry.cwd)) actions.push("open-workspace");
+    if (this.canDelete(record)) actions.push("delete");
+    return actions;
+  }
+
+  private canDelete(record: HistoryRecord) {
+    return record.entry.agent === "codex" && basename(dirname(record.path)) === "archived_sessions" &&
+      !record.parentId && [...this.files.values()].filter((file) =>
+        file.records.some((item) => item.entry.key === record.entry.key || item.parentId === record.id && item.root === record.root),
+      ).length === 1;
+  }
+
+  private async checkedPath(record: HistoryRecord) {
+    const file = await lstat(record.path);
+    const resolvedPath = await realpath(record.path);
+    const resolvedRoot = await realpath(record.database ? dirname(record.root) : record.root);
+    if (!file.isFile() || file.isSymbolicLink() || !inDirectory(resolvedRoot, resolvedPath))
+      throw new Error("Transcript is unavailable");
+    return { file, resolvedPath };
+  }
+
+  async perform(key: string, action: AgentSessionHistoryAction, context: HistoryContext): Promise<HistoryActionResult> {
+    context.signal.throwIfAborted();
+    const record = this.record(key);
+    const actions = this.actions(record, context);
+    if (!actions.includes(action))
+      throw new Error("This session action is unavailable");
+    if (action === "copy-id") return { text: record.id };
+    if (action === "copy-path") return { text: record.path };
+    const launch = sessionResume(record);
+    if (action === "copy-command" && launch) return { text: resumeCommand(launch) };
+    if (action === "open-workspace" && record.entry.cwd) return { workspace: record.entry.cwd };
+    const destination = historyDestination(record, context);
+    if (action === "jump-workspace" && destination) return { jumpWorkspace: destination };
+    const { file, resolvedPath } = await this.checkedPath(record);
+    const projectId = destination?.projectId ?? context.projectId;
+    const existingChat = action === "continue" && projectId && !record.parentId ? { record, projectId } : undefined;
+    if (action === "resume" || action === "fork-terminal" || action === "continue" && actions.includes("resume")) return {
+      launch: action === "fork-terminal" ? sessionTerminalFork(record) : launch,
+      ...(locate(record.entry, context).currentWorktree ? {} : { launchWorkspace: destination }),
+      ...(existingChat ? { existingChat } : {}),
+    };
+    if (action === "continue" || action === "resume-chat" || action === "handoff") return {
+      conversation: record,
+      ...(action !== "handoff" ? { conversationWorkspace: historyChatWorkspace(record, context) } : {}),
+      ...(existingChat ? { existingChat } : {}),
+    };
+    if (action === "reveal-log") return { reveal: resolvedPath };
+    if (action === "delete") {
+      const saved = this.files.get(record.path);
+      const current = [file.dev, file.ino, file.size, file.mtimeMs, file.ctimeMs, undefined, undefined].join("/");
+      if (!saved || saved.fingerprint !== current) throw new Error("Transcript changed. Refresh before deleting.");
+      context.signal.throwIfAborted();
+      await unlink(resolvedPath);
+      this.records.delete(key);
+      this.files.delete(record.path);
+      return {};
+    }
+    const log = await open(resolvedPath, "r");
+    try {
+      const bytes = Buffer.alloc(Math.min(file.size, 200_000));
+      const { bytesRead } = await log.read(bytes, 0, bytes.length, 0);
+      return { log: bytes.subarray(0, bytesRead).toString("utf8"), truncated: file.size > bytesRead };
+    } finally {
+      await log.close();
+    }
+  }
+}

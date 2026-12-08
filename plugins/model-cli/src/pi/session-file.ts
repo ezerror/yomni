@@ -10,6 +10,7 @@ export interface PiChatBinding {
   count?: number;
   leaf?: string | null;
   inputKey?: string;
+  adopted?: true;
 }
 
 export function piConversationDirectory(storage: string, sessionId: string) {

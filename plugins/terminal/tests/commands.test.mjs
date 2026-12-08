@@ -155,6 +155,20 @@ test("Yomni command declarations match registration; panel is conversation-bound
     assert.equal(f.contributions.commands.length, 12);
   }));
 
+test("opening an agent terminal from an empty project defers launch to its conversation panel", () =>
+  fixture(async ({ run, context, host, ptys }) => {
+    const ticket = "48c9efcb-c501-42b1-92e4-bbd61e6f75c1";
+    const ctx = { ...context(), sessionId: "", workspacePath: process.cwd() };
+    const opens = [];
+    host.services.connections = {
+      call: async () => assert.fail("the ticket was redeemed before a conversation existed"),
+    };
+    host.panels.open = async (...args) => { opens.push(args); };
+    await run("open", { agentLaunchTicket: ticket }, ctx);
+    assert.equal(ptys.length, 0);
+    assert.deepEqual(opens, [["yomni.terminal.panel", JSON.stringify({ agentLaunchTicket: ticket }), ctx]]);
+  }));
+
 test("wait delivers consecutive output after buffer rotation without repeats", () =>
   fixture(async (f) => {
     const tab = await f.run("open");

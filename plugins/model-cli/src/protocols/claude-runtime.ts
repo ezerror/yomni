@@ -68,7 +68,7 @@ export class ClaudeRuntime implements AgentRuntime {
     try {
       yield* this.runTurn(request, input);
     } catch (error) {
-      if (!input.binding || !(error instanceof MissingClaudeSession))
+      if (!input.binding || input.binding.requireSameThread || !(error instanceof MissingClaudeSession))
         throw error;
       request.signal.throwIfAborted();
       yield* this.runTurn(
@@ -157,6 +157,7 @@ export class ClaudeRuntime implements AgentRuntime {
       await this.ports.save(request.sessionId, {
         threadId,
         ...input.checkpoint,
+        ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
         pending: true,
       });
       channel.send({
@@ -270,9 +271,12 @@ export class ClaudeRuntime implements AgentRuntime {
               "Claude CLI did not complete the turn successfully",
             );
           }
+          if (binding?.requireSameThread && message.session_id && message.session_id !== threadId)
+            throw new Error("Claude returned a different session while resuming.");
           await this.ports.save(request.sessionId, {
             threadId: message.session_id ?? threadId,
             ...input.checkpoint,
+            ...(binding?.requireSameThread ? { requireSameThread: true } : {}),
           });
           const usage = claudeUsage(message.usage);
           yield { type: "completed", ...(usage ? { usage } : {}) };

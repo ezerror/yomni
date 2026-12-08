@@ -219,7 +219,7 @@ export class TerminalControl {
     );
     if (scoped.length >= 8)
       throw new Error("At most 8 terminal tabs may be open");
-    const cwd = await workingDirectory(context.workspacePath, input.cwd || ".");
+    const cwd = program?.cwd ?? await workingDirectory(context.workspacePath, input.cwd || ".");
     const launch = program ?? (await this.shellProgram(input, context, cwd));
     const cols = Math.max(2, Math.min(500, Math.floor(input.cols ?? 100)));
     const rows = Math.max(1, Math.min(300, Math.floor(input.rows ?? 30)));

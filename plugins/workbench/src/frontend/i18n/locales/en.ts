@@ -106,6 +106,7 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversation.sourceConflict":
     "More than one plugin can open this conversation. Check enabled plugins, then retry.",
   "conversation.sourceRetry": "Retry",
+  "conversation.resumeHistoryFailed": "Could not resume this session. Open its original workspace and try again.",
   "conversation.linkArchived": "This conversation is archived. Open it from the archive list.",
   "conversation.linkMessageUnavailable": "This message is no longer available.",
   "conversation.linkOpenConversation": "Open conversation",
