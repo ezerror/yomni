@@ -1,13 +1,13 @@
 import { delegationResultId } from "./delegation-result";
 import { VirtualTurn } from "./VirtualTurn";
-import { ChevronRight, LoaderCircle } from "@yomni/ui/icons";
+import { ChevronRight } from "@yomni/ui/icons";
 import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
 import { AgentToolFailureCount } from "@yomni/ui/agent-activity";
 import { Button } from "@yomni/ui/primitives";
 import { useLabel } from "@yomni/ui/provider";
 import { ToolExecutionSource } from "@yomni/ui/tool-execution";
 import { useTranslation } from "react-i18next";
-import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   ChatMessage,
   ToolCall,
@@ -21,6 +21,7 @@ import { ToolPresentationSlot } from "@yomni/ui-runtime";
 import { usePluginUi } from "@yomni/ui-runtime";
 import { localizeMetadata } from "@yomni/contracts";
 import { ToolCard } from "./ToolCard";
+import { CliActivityGroup } from "./CliActivityGroup";
 import { cliToolPresentation } from "./cliToolPresentation";
 import { compactCommandPreview, isNativeCommandTool } from "./commandDisplay";
 import { DelegationToolCard } from "./DelegationToolCard";
@@ -64,7 +65,6 @@ export function ToolTimeline({
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
   const label = useLabel();
-  const groupId = useId();
   const choices = useContext(ConversationDisclosureContext);
   const pendingApprovalCalls = usePendingToolCalls();
   const { tools, toolsReady, sessionId: slotSessionId } = usePluginUi();
@@ -190,9 +190,7 @@ export function ToolTimeline({
             open={open}
             revealDiff={revealTool?.toolCallId === call.id ? revealTool : undefined}
             onToggle={(value) => toggle(call.id, value)}
-            renderResult={(fallback) =>
-              renderResult ? renderResult(call, fallback) : fallback
-            }
+            {...(renderResult ? { renderResult: (fallback: ReactNode) => renderResult(call, fallback) } : {})}
           />
         );
         const output = nativeCommand ? undefined : parsedResult(message);
@@ -279,26 +277,16 @@ export function ToolTimeline({
     );
     const summary = activeLabel || cliToolGroupSummary(entries, label, zh ? "zh-CN" : "en");
     return (
-      <div className="cli-tool-group">
-        <Button
-          size="small"
-          variant="quiet"
-          className="cli-tool-group-toggle"
-          data-activity-review
-          aria-expanded={visibleGroup}
-          aria-controls={groupId}
-          aria-disabled={awaitingDecision || undefined}
-          onClick={() => { if (!awaitingDecision) changeGroupOpen(!visibleGroup); }}
-        >
-          {active && <LoaderCircle size={14} className="yomni-agent-spin" aria-hidden="true" />}
-          <span className="cli-tool-group-label" dir="auto">{summary}</span>
-          {!visibleGroup && <AgentToolFailureCount count={failedToolIds(calls, results).length} />}
-          <ChevronRight size={12} className="cli-tool-group-chevron" aria-hidden="true" />
-        </Button>
-        <AgentDisclosure open={visibleGroup} id={groupId}>
-          <div className="tool-timeline-list cli-tool-list">{content}</div>
-        </AgentDisclosure>
-      </div>
+      <CliActivityGroup
+        summary={summary}
+        running={!!active}
+        awaitingDecision={awaitingDecision}
+        failedCount={visibleGroup ? 0 : failedToolIds(calls, results).length}
+        open={visibleGroup}
+        onOpenChange={changeGroupOpen}
+      >
+        {content}
+      </CliActivityGroup>
     );
   }
   const groupLabel = [...toolGroupCounts(entries)]

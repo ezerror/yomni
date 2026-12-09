@@ -26,6 +26,7 @@ import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ToolSetupAction } from "./ToolSetupAction";
 import { toolSetupSettingsTarget } from "./tool-setup";
 import { conversationApi } from "../../app/conversation-api";
+import { CliCommandActivity } from "./CliCommandActivity";
 export type ToolState = "running" | "done" | "failed" | "interrupted";
 
 export function ToolCard({
@@ -206,6 +207,52 @@ export function ToolCard({
       {state === "running" && <span className="tool-elapsed">…</span>}
     </div>
   );
+  const resultContent = (
+    <>
+      {renderResult ? renderResult(fallback) : fallback}
+      {message?.images?.map((image, index) => (
+        <img
+          key={index}
+          className="tool-image"
+          style={
+            presentation?.kind === "file" &&
+            output &&
+            typeof output === "object" &&
+            "originalWidth" in output &&
+            typeof output.originalWidth === "number"
+              ? {
+                  width: Math.min(output.originalWidth, 480),
+                  maxWidth: "100%",
+                  maxHeight: 300,
+                  height: "auto",
+                  margin: "10px 0 0",
+                  objectFit: "contain",
+                }
+              : undefined
+          }
+          alt={zh ? "工具图片" : "Tool image"}
+          src={`data:${image.mimeType};base64,${image.data}`}
+        />
+      ))}
+    </>
+  );
+  if (compactCommand && command && target && !definition && !renderResult &&
+      !awaitingApproval && !awaitingInput && (state !== "failed" || reportedExit)) {
+    return (
+      <CliCommandActivity
+        label={label}
+        preview={target}
+        status={consoleOutput?.status}
+        state={state}
+        input={call.input}
+        result={executionOutput}
+        open={open}
+        onOpenChange={onToggle}
+      >
+        {resultContent}
+      </CliCommandActivity>
+    );
+  }
   return (
     <ToolExecution
       name={call.name}
@@ -244,31 +291,7 @@ export function ToolCard({
       open={open}
       onOpenChange={onToggle}
     >
-      {renderResult ? renderResult(fallback) : fallback}
-      {message?.images?.map((image, index) => (
-        <img
-          key={index}
-          className="tool-image"
-          style={
-            presentation?.kind === "file" &&
-            output &&
-            typeof output === "object" &&
-            "originalWidth" in output &&
-            typeof output.originalWidth === "number"
-              ? {
-                  width: Math.min(output.originalWidth, 480),
-                  maxWidth: "100%",
-                  maxHeight: 300,
-                  height: "auto",
-                  margin: "10px 0 0",
-                  objectFit: "contain",
-                }
-              : undefined
-          }
-          alt={zh ? "工具图片" : "Tool image"}
-          src={`data:${image.mimeType};base64,${image.data}`}
-        />
-      ))}
+      {resultContent}
     </ToolExecution>
   );
 }

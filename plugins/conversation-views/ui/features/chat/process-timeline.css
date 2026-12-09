@@ -461,3 +461,114 @@
 .cli-tool-list .yomni-tool-execution-target {
   font-weight: inherit;
 }
+
+.cli-command-activity .cli-command-toggle {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 2px 5px;
+  gap: 7px;
+  color: var(--yomni-muted);
+  font-size: calc(var(--yomni-ui-size, 14px) - 1px);
+  font-weight: inherit;
+  line-height: 1.4;
+}
+
+.cli-command-activity .cli-command-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--yomni-ink);
+  background: var(--yomni-soft);
+}
+
+.cli-command-toggle > svg,
+.cli-command-status {
+  flex: none;
+}
+
+.cli-command-preview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cli-command-status {
+  font-size: 0.9em;
+}
+
+.cli-command-activity[data-state="failed"] :is(.cli-command-status, .yomni-agent-console > small[role="status"]) {
+  color: var(--yomni-danger);
+}
+
+.cli-command-chevron {
+  color: var(--yomni-muted);
+}
+
+.cli-command-toggle[aria-expanded="true"] .cli-command-chevron {
+  transform: rotate(90deg);
+}
+
+.cli-command-activity > .yomni-tool-execution-detail {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+
+.cli-command-body {
+  min-width: 0;
+  padding: 4px 0 6px;
+  padding-inline-start: 6px;
+}
+
+.cli-command-body .yomni-agent-console {
+  padding: 4px 6px;
+  border: 0;
+  border-inline-start: 2px solid var(--yomni-line);
+  border-radius: 6px;
+  background: var(--yomni-soft);
+}
+
+.cli-command-body .yomni-agent-console pre {
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+
+.cli-command-body .yomni-agent-console pre:not(.yomni-agent-console-command) {
+  max-height: 220px;
+}
+
+.cli-command-body .yomni-agent-console > small[role="status"] {
+  padding: 3px 8px;
+  text-align: end;
+  background: transparent;
+}
+
+.cli-command-diagnostics.yomni-tool-execution-raw {
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.cli-command-diagnostics > summary {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 24px;
+  gap: 5px;
+  margin-inline-start: auto;
+  padding-inline: 5px;
+  color: var(--yomni-muted);
+  font-size: 11px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.cli-command-diagnostics > p {
+  margin: 4px 0;
+}
