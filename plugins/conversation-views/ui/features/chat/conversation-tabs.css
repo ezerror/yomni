@@ -28,11 +28,33 @@
 }
 
 .conversation-surface-action.yomni-panel-dock-action {
-  display: inline-flex;
-  gap: 5px;
-  padding-inline: 7px;
-  font-size: calc(var(--yomni-ui-size, 14px) - 1px);
-  white-space: nowrap;
+  inline-size: 28px;
+  min-inline-size: 28px;
+  block-size: 28px;
+}
+
+.workspace:has(> .conversation-pane-actions :is(button, a)) {
+  --conversation-actions-height: 32px;
+}
+
+.workspace:not([data-main-panel-active]):has(> .conversation-pane-actions) {
+  --conversation-header-row: calc(var(--workspace-header-height, 52px) + var(--conversation-actions-height, 0px));
+  grid-template-rows: var(--conversation-header-row) minmax(0, 1fr) auto;
+}
+
+.workspace.new-conversation:not([data-main-panel-active]):has(> .conversation-pane-actions) {
+  grid-template-rows: var(--conversation-header-row) minmax(0, 1fr);
+}
+
+.conversation-pane-actions {
+  position: absolute;
+  inset-block-start: var(--workspace-header-height, 52px);
+  inset-inline-end: 12px;
+  block-size: var(--conversation-actions-height, 0px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 1;
 }
 
 .yomni-popover-morph[popover].conversation-tabs-list {
@@ -158,14 +180,14 @@
 }
 
 .workspace[data-main-panel-active="true"] {
-  grid-template: var(--workspace-header-height, 52px) minmax(0, 1fr) / minmax(
+  grid-template: calc(var(--workspace-header-height, 52px) + var(--conversation-actions-height, 0px)) minmax(0, 1fr) / minmax(
       0,
       1fr
     );
   overflow: hidden;
 }
 
-.workspace[data-main-panel-active="true"] > :not(.topbar, .panel-main-content) {
+.workspace[data-main-panel-active="true"] > :not(.topbar, .conversation-pane-actions, .panel-main-content) {
   display: none;
 }
 

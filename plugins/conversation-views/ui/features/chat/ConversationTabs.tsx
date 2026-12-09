@@ -368,15 +368,17 @@ export function ConversationTabs({
   return (
     <div className="conversation-tabs" {...detachDrop}>
       {surfaceActionTarget && showSurfaceAction && createPortal(
-        <PanelDockAction
-          className="conversation-surface-action"
-          aria-busy={changingSurface}
-          disabled={disabled || changingSurface}
-          onClick={() => void changeSurface()}
-        >
-          {returning ? <MessageSquare size={15} aria-hidden="true" /> : <Terminal size={15} aria-hidden="true" />}
-          {handoffLabel}
-        </PanelDockAction>,
+        <Tooltip content={handoffLabel}>
+          <PanelDockAction
+            className="conversation-surface-action"
+            aria-label={handoffLabel}
+            aria-busy={changingSurface}
+            disabled={disabled || changingSurface}
+            onClick={() => void changeSurface()}
+          >
+            {returning ? <MessageSquare size={15} aria-hidden="true" /> : <Terminal size={15} aria-hidden="true" />}
+          </PanelDockAction>
+        </Tooltip>,
         surfaceActionTarget,
       )}
       <PanelTabStrip

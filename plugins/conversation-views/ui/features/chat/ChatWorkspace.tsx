@@ -315,6 +315,7 @@ export function ChatWorkspace({
     paneActive && !sidePanel && renderConversationTabs ? panels.activeMainPanel : "";
   const activeMainTab = panels.mainPanels.find(({ id }) => id === activeMainPanel)?.tab;
   const [surfaceActionTarget, setSurfaceActionTarget] = useState<HTMLSpanElement | null>(null);
+  const [paneActionTarget, setPaneActionTarget] = useState<HTMLDivElement | null>(null);
   const { tools, revisions, open: openPluginUi } = usePluginUi();
   const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
   const headerItems = useUiSlotDirectory("yomni.app-conversations.header");
@@ -2517,6 +2518,11 @@ export function ChatWorkspace({
     };
   }, [contextPreviewOpen, previewKey]);
   useEffect(() => setContextPreviewOpen(false), [previewScope]);
+  const usePaneActions = Boolean(
+    renderConversationTabs && (conversation || activeMainPanel) && !sidePanel && !workbenchView && !stageMode,
+  );
+  const placePaneActions = (actions: React.ReactNode) =>
+    usePaneActions ? paneActionTarget && createPortal(actions, paneActionTarget) : actions;
   const conversationViewSwitch =
     !workbenchView && conversationViews.length > 0 ? (
       <div
@@ -2764,7 +2770,7 @@ export function ChatWorkspace({
             )}
           </>
         }
-        actions={<>
+        actions={placePaneActions(<>
           {activeMainPanel ? (
           <>
             {activeMainTab && !activeMainTab.mainOnly && <Tooltip content={t("conversation.tabs.returnPanel")}>
@@ -2975,8 +2981,9 @@ export function ChatWorkspace({
             <span className="conversation-surface-slot" ref={setSurfaceActionTarget} />
           )}
           {!panels.layout.visible.right && <PanelLayoutControls />}
-        </>}
+        </>)}
       />}
+      {usePaneActions && <div className="conversation-pane-actions" ref={setPaneActionTarget} />}
       {activeMainPanel && <MainPanelContent labelledBy={`main-tool-tab-${activeMainPanel}`} />}
       {findOpen && (
         <ConversationFindBar
