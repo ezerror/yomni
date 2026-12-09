@@ -112,10 +112,13 @@ export function ProcessActivity({
       });
   const earlier = items.length - visibleItems.length;
   const showLiveGroup = compact && !!current && !awaitingInput && !finalStarted;
+  const activityClass = showLiveGroup ? "cli-live-tool-activity"
+    : compact && elapsed && compactLabel === elapsed ? "cli-elapsed-activity"
+    : undefined;
   return (
     <AgentActivity
       {...props}
-      {...(showLiveGroup ? { className: "cli-live-tool-activity" } : {})}
+      {...(activityClass ? { className: [props.className, activityClass].filter(Boolean).join(" ") } : {})}
       label={compact ? compactLabel : props.label}
       status={awaitingInput ? "waiting" : props.status}
       summary={compact ? currentAction : summary}

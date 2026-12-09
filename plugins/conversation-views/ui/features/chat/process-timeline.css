@@ -313,6 +313,10 @@
   display: none;
 }
 
+.cli-elapsed-activity .yomni-agent-activity-toggle > svg:first-child {
+  display: none;
+}
+
 .cli-live-tool-activity .yomni-agent-activity-toggle[aria-expanded="true"] {
   display: none;
 }
