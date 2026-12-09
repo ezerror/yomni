@@ -62,6 +62,32 @@ async function ready(service: AppUpdateService) {
   await expect.poll(() => service.snapshot().phase).toBe("ready");
 }
 describe("application updates", () => {
+  it("recognizes the completed upgrade even while the old download metadata remains", async () => {
+    const { directory, release, service } = await fixture();
+    await writeFile(
+      join(directory, "ready.json"),
+      JSON.stringify({
+        ...release,
+        version: "0.1.0",
+        assets: release.assets.map((asset) => ({
+          ...asset,
+          filename: asset.filename.replace("0.1.1", "0.1.0"),
+          url: asset.url.replaceAll("0.1.1", "0.1.0"),
+        })),
+      }),
+    );
+    await service.initialize();
+    expect(service.snapshot().installedUpdate).toBeUndefined();
+    await writeFile(
+      join(directory, "install-result.json"),
+      '\uFEFF{"success":true,"version":"0.1.0"}',
+    );
+    await service.initialize();
+    expect(service.snapshot()).toMatchObject({
+      phase: "idle",
+      installedUpdate: true,
+    });
+  });
   it("uses only current Yomni release metadata and rejects the former repository and installer", async () => {
     const { release } = await fixture();
     expect(APP_UPDATE_FEED).toContain("github.com/ezerror/yomni/");

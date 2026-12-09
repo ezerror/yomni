@@ -1,0 +1,187 @@
+.yomni-dialog.update-highlight {
+  width: min(780px, calc(100vw - 32px));
+}
+
+.update-highlight .yomni-dialog-header {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  padding: 18px 24px 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.update-highlight .yomni-dialog-close {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  pointer-events: auto;
+}
+
+.update-highlight .yomni-dialog-icon {
+  color: var(--yomni-accent);
+  background: color-mix(in srgb, var(--yomni-accent) 15%, var(--yomni-page));
+}
+
+.update-highlight .yomni-dialog-body {
+  padding: 0;
+}
+
+.update-highlight-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-areas: "copy demo" "action action";
+  gap: 20px;
+  padding: 64px 24px 16px;
+}
+
+.update-highlight-copy {
+  grid-area: copy;
+  align-self: center;
+}
+
+.update-highlight-copy h3 {
+  margin: 0 0 12px;
+  font-size: clamp(24px, 3vw, 30px);
+  line-height: 1.18;
+  text-wrap: balance;
+}
+
+.update-highlight-copy p {
+  margin: 0;
+  color: var(--yomni-muted);
+  line-height: 1.65;
+  font-size: 14px;
+}
+
+.update-highlight-stage {
+  grid-area: demo;
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--yomni-soft);
+}
+
+.update-highlight-history {
+  --history-height: 266px;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 268px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 12px;
+  background: var(--yomni-page);
+  overflow: clip;
+}
+
+.update-highlight-history > p {
+  margin: 12px;
+  color: var(--yomni-muted);
+}
+
+.update-highlight-actions {
+  grid-area: action;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--yomni-line);
+}
+
+.update-highlight-continue {
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.update-highlight-pages {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+.update-highlight-pages .yomni-button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  min-width: 26px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.update-highlight-pages button::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--yomni-muted);
+}
+
+.update-highlight-pages button[aria-current]::after {
+  width: 18px;
+  background: var(--yomni-ink);
+}
+
+.update-highlight-copy h3 span {
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .update-highlight-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "copy" "demo" "action";
+    gap: 14px;
+    padding: 60px 16px 12px;
+  }
+  .update-highlight .yomni-dialog-header {
+    padding-inline: 16px;
+  }
+}
+.update-highlight-file-chat {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 12px;
+  box-sizing: border-box;
+  height: 268px;
+  padding: 12px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 12px;
+  background: var(--yomni-page);
+}
+
+.update-highlight-file-chat p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.update-highlight-thumbnail {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--yomni-line);
+  border-radius: 8px;
+  background: var(--yomni-soft);
+  overflow: hidden;
+}
+
+.update-highlight-thumbnail img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2;
+  max-height: 170px;
+  object-fit: cover;
+}
+
+.app-update-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

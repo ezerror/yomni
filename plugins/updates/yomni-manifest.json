@@ -78,6 +78,36 @@
   },
   "declarations": {
     "provides": {
+      "kinds": [
+        {
+          "id": "yomni.updates.highlight-example",
+          "version": 1,
+          "mode": "ui",
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "highlight": { "type": "string" },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": { "type": "string" },
+                  "export": { "type": "string" }
+                },
+                "required": ["module", "export"]
+              },
+              "props": { "type": "object", "additionalProperties": true }
+            },
+            "required": ["highlight", "component", "props"]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.updates.highlight-examples",
+          "version": 1,
+          "kind": { "id": "yomni.updates.highlight-example", "version": 1 }
+        }
+      ],
       "permissions": [
         {
           "id": "yomni.updates.read",
@@ -312,6 +342,15 @@
     "consumes": {
       "slots": [
         {
+          "id": "yomni.updates.startup-highlights",
+          "target": { "slot": "yomni.app-shell.effects", "version": 1 },
+          "content": {
+            "component": { "module": "startup-highlights", "export": "default" },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
           "id": "yomni.updates.entry",
           "target": {
             "slot": "yomni.app-shell.status-bar.end",
@@ -356,6 +395,10 @@
   },
   "title": "Application updates",
   "hostRenderers": {
+    "startup-highlights": {
+      "root": "dist/ui",
+      "entry": "StartupUpdateHighlights.js"
+    },
     "entry": {
       "root": "dist/ui",
       "entry": "AppUpdateEntry.js"

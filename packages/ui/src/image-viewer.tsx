@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { OverlayHostContext } from "./overlay-context.js";
 import { ArrowUpRight, Download, Maximize2, Minus, Plus, X } from "./icons.js";
 import { Button, IconButton } from "./primitives.js";
 import { UiProvider } from "./provider.js";
@@ -35,6 +36,7 @@ export function ImageViewer({
   onOpen?: (() => void) | undefined;
   onClose: () => void;
 }) {
+  const overlayHost = useContext(OverlayHostContext);
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -227,6 +229,6 @@ export function ImageViewer({
         </div>
       </UiProvider>
     </dialog>,
-    document.body,
+    overlayHost ?? document.body,
   );
 }

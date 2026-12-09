@@ -9,6 +9,7 @@
   padding: 0;
   border: 0;
   overflow: hidden;
+  pointer-events: auto;
   overscroll-behavior: contain;
   background: transparent;
   color: var(--yomni-ink);

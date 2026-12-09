@@ -4,6 +4,7 @@ import { Button } from "@yomni/ui/primitives";
 import { Form, FormItem, SettingsPanel } from "@yomni/ui/settings";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { UpdateHighlights } from "./update-highlights";
 
 const copy = {
   title: {
@@ -36,6 +37,7 @@ export default function UpdateSettingsPanel() {
     localizeMetadata(copy[key], i18n.language).title;
   const [version, setVersion] = useState<string>();
   const [checking, setChecking] = useState(false);
+  const [highlightsOpen, setHighlightsOpen] = useState(false);
   const [result, setResult] = useState<"available" | "current" | "failed">();
 
   useEffect(() => {
@@ -79,9 +81,22 @@ export default function UpdateSettingsPanel() {
           {...(version ? { description: version } : {})}
           variant="inline"
         >
-          <Button size="small" loading={checking} onClick={() => void check()}>
-            {text("check")}
-          </Button>
+          <div className="app-update-settings-actions">
+            <Button
+              size="small"
+              variant="quiet"
+              onClick={() => setHighlightsOpen(true)}
+            >
+              {i18n.language.startsWith("zh") ? "更新亮点" : "What's new"}
+            </Button>
+            <Button
+              size="small"
+              loading={checking}
+              onClick={() => void check()}
+            >
+              {text("check")}
+            </Button>
+          </div>
         </FormItem>
       </Form>
       {result && (
@@ -91,6 +106,9 @@ export default function UpdateSettingsPanel() {
         >
           {text(result)}
         </p>
+      )}
+      {highlightsOpen && (
+        <UpdateHighlights onClose={() => setHighlightsOpen(false)} />
       )}
     </SettingsPanel>
   );

@@ -4,6 +4,9 @@
   "frontends": {
     "history": { "root": "dist/ui", "entry": "index.html" }
   },
+  "hostRenderers": {
+    "history-example": { "root": "dist/ui", "entry": "history-example.js" }
+  },
   "permissions": [
     "yomni.model-cli.read",
     "yomni.model-cli.session-history.read",
@@ -1263,6 +1266,16 @@
     "consumes": {
       "slots": [
         {
+          "id": "yomni.model-cli.history-example",
+          "target": { "slot": "yomni.updates.highlight-examples", "version": 1 },
+          "content": {
+            "highlight": "agent-session-history",
+            "component": { "module": "history-example", "export": "default" },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
           "id": "yomni.model-cli.session-history-panel",
           "target": { "slot": "yomni.app-conversations.panels", "version": 1 },
           "content": { "renderer": "yomni.model-cli.session-history-panel" }
@@ -1311,6 +1324,7 @@
   ],
   "requiresHost": {
     "yomni.ui.named-slots": 1,
+    "yomni.ui.workbench.hostRenderer": 2,
     "yomni.context.lifetime": 2,
     "yomni.context.public": 1,
     "yomni.tasks.start": 1,

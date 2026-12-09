@@ -231,18 +231,18 @@ export class AppUpdateService {
           await readFile(join(this.options.directory, "ready.json"), "utf8"),
         ),
       );
-      if (compareAppVersions(release.version, this.state.currentVersion) <= 0)
-        return;
-      const asset = release.assets[0]!;
-      await this.verify(this.file(asset), asset);
-      this.emit({
-        phase: "ready",
-        release,
-        received: asset.bytes,
-        total: asset.bytes,
-        progress: 100,
-        warnings: (await this.options.warnings?.(release)) ?? [],
-      });
+      if (compareAppVersions(release.version, this.state.currentVersion) > 0) {
+        const asset = release.assets[0]!;
+        await this.verify(this.file(asset), asset);
+        this.emit({
+          phase: "ready",
+          release,
+          received: asset.bytes,
+          total: asset.bytes,
+          progress: 100,
+          warnings: (await this.options.warnings?.(release)) ?? [],
+        });
+      }
     } catch {} // An interrupted or obsolete download is never treated as installable.
     try {
       const result = JSON.parse(
@@ -253,11 +253,13 @@ export class AppUpdateService {
           )
         ).replace(/^\uFEFF/, ""),
       );
-      if (
-        result.success === false &&
-        compareAppVersions(String(result.version), this.state.currentVersion) >
-          0
-      )
+      const order = compareAppVersions(
+        String(result.version),
+        this.state.currentVersion,
+      );
+      if (result.success === true && order === 0)
+        this.emit({ installedUpdate: true });
+      if (result.success === false && order > 0)
         this.emit({
           error:
             typeof result.error === "string"

@@ -1,8 +1,3 @@
-html, body, #root {
-  height: 100%;
-  margin: 0;
-}
-
 .history {
   --history-gutter: 12px;
   --history-row-indent: 23px;
@@ -11,7 +6,7 @@ html, body, #root {
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  height: 100dvh;
+  height: var(--history-height, 100dvh);
   min-width: 0;
   font-size: 12px;
   line-height: 1.45;

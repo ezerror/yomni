@@ -7,6 +7,7 @@ import type {
   ServiceCallContext,
   TaskHandle,
 } from "@yomni/contracts/plugin";
+import type { PluginKindDefinition, PluginSlotDefinition } from "@yomni/contracts";
 import { requiredHostCapabilities } from "@yomni/contracts";
 import {
   APP_UPDATE_QUERY_CONTRACT,
@@ -123,6 +124,8 @@ export const activate: PluginModule["activate"] = async (host) => {
     },
   });
   return {
+    kinds: manifest.declarations.provides.kinds as PluginKindDefinition[],
+    slots: manifest.declarations.provides.slots as PluginSlotDefinition[],
     slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],

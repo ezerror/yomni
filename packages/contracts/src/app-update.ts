@@ -27,6 +27,8 @@ export interface AppUpdateState {
     | "installing"
     | "error";
   currentVersion: string;
+  /** Set when the updater successfully installed the running version. */
+  installedUpdate?: boolean | undefined;
   automatic: boolean;
   canInstall: boolean;
   release?: AppRelease | undefined;
