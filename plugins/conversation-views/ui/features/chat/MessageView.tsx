@@ -125,6 +125,7 @@ export const MessageView = memo(function MessageView({
   reasoningOpen,
   reasoningMatch,
   summaryMetrics,
+  showReasoningMetrics = true,
   onQuote,
   bookmarks,
   deletion,
@@ -141,6 +142,7 @@ export const MessageView = memo(function MessageView({
   readonly reasoningOpen?: boolean | undefined;
   readonly reasoningMatch?: ConversationFindMatch | undefined;
   readonly summaryMetrics?: ChatMessage["metrics"];
+  readonly showReasoningMetrics?: boolean;
   readonly bookmarks?: MessageBookmarks | undefined;
   readonly deletion?: MessageDeletionContext | undefined;
   readonly onQuote?:
@@ -266,13 +268,13 @@ export const MessageView = memo(function MessageView({
                   : "Thought"
           }
           running={thinkingActive}
-          {...(summaryMetrics
+          {...(showReasoningMetrics && summaryMetrics
             ? {
                 tokens: i18n.language.startsWith("zh")
                   ? `整轮 ${summaryMetrics.thinkingTokensEstimated ? "≈" : ""}${formatTokens(summaryMetrics.thinkingTokens)} tokens`
                   : `${summaryMetrics.thinkingTokensEstimated ? "≈" : ""}${formatTokens(summaryMetrics.thinkingTokens)} tokens this turn`,
               }
-            : message.reasoning || message.metrics
+            : showReasoningMetrics && (message.reasoning || message.metrics)
               ? {
                   duration: `${((message.reasoning?.durationMs ?? message.metrics?.thinkingDurationMs ?? 0) / 1000).toFixed(1)}s`,
                   tokens: `${(message.reasoning?.estimated ?? message.metrics?.thinkingTokensEstimated) ? "≈" : ""}${formatTokens(message.reasoning?.tokens ?? message.metrics?.thinkingTokens ?? 0)} tokens`,

@@ -82,6 +82,12 @@ export function ToolCard({
   const metric = toolMetric(output, presentation, zh);
   const failure = state === "failed" ? toolResult(message) : undefined;
   const setup = failure && toolSetupSettingsTarget(call, message);
+  const compactCommand = compact && !!nativeCommand;
+  const recordedOutcome = nativeCommand ? message?.commandOutcome : undefined;
+  const exitCode = recordedOutcome?.exitCode;
+  const reportedExit = compactCommand && state === "failed" && !setup && !failure?.approvalDeclined &&
+    typeof exitCode === "number" && exitCode !== 0;
+  const displayedOutcome = compactCommand ? (reportedExit ? { exitCode } : undefined) : recordedOutcome;
   const mcpStatus = failure?.mcpOutcome && t(`mcp.toolStatus.${failure.mcpOutcome}`);
   const status =
     state === "running"
@@ -122,12 +128,20 @@ export function ToolCard({
   const consoleOutput = nativeCommand
     ? {
         ...nativeCommand,
-        status: state === "running" || state === "interrupted" ? status : undefined,
+        status: reportedExit
+          ? `${zh ? "退出码" : "Exit code"} ${exitCode}`
+          : state === "interrupted" || (state === "running" && !compactCommand)
+            ? status
+            : undefined,
       }
     : undefined;
+  const executionOutput = compactCommand && recordedOutcome
+    ? { output, commandOutcome: recordedOutcome }
+    : state === "failed" && consoleOutput ? consoleOutput : output;
   const fallback = awaitingApproval ? null : consoleOutput ? (
     <AgentConsoleResult
       {...consoleOutput}
+      cwd={compactCommand ? undefined : consoleOutput.cwd}
       followOutput={state === "running"}
       readOutput={hasPagedOutput ? readOutput : undefined}
     />
@@ -195,11 +209,12 @@ export function ToolCard({
   return (
     <ToolExecution
       name={call.name}
+      {...(reportedExit ? { className: "cli-command-exit-reported" } : {})}
       kind={kind}
       title={label}
       target={target}
-      metric={metric}
-      commandOutcome={nativeCommand ? message?.commandOutcome : undefined}
+      metric={compactCommand ? undefined : metric}
+      commandOutcome={displayedOutcome}
       state={state}
       awaitingInput={awaitingInput}
       awaitingApproval={awaitingApproval}
@@ -207,7 +222,7 @@ export function ToolCard({
       icon={<ToolIcon name={presentation?.icon ?? icon} size={15} />}
       locale={zh ? "zh" : "en"}
       input={streamingPreview ? {} : call.input}
-      output={state === "failed" && consoleOutput ? consoleOutput : output}
+      output={executionOutput}
       preserveDetailsOnFailure={!!nativeCommand || hasPagedOutput}
       error={setup
         ? zh

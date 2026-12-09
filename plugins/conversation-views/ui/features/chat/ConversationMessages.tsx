@@ -513,6 +513,7 @@ const ProcessTurn = memo(function ProcessTurn({
                 sessionId={sessionId}
                 message={item.message}
                 reasoningOpen={detail}
+                showReasoningMetrics={!compact}
                 reasoningMatch={matchingMessage?.part === "reasoning" ? matchingMessage : undefined}
                 summaryMetrics={
                   item === firstSummary && !running ? metrics : undefined

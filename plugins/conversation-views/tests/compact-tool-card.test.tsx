@@ -1,0 +1,63 @@
+import type { ChatMessage, ToolCall } from "@yomni/contracts";
+import { createInstance } from "i18next";
+import { renderToStaticMarkup } from "react-dom/server";
+import { I18nextProvider } from "react-i18next";
+import { beforeAll, expect, it } from "vitest";
+import { ToolCard } from "../ui/features/chat/ToolCard";
+
+const i18n = createInstance();
+beforeAll(async () => {
+  await i18n.init({ lng: "en", resources: { en: { translation: {} } } });
+});
+
+const call: ToolCall = {
+  id: "command-1",
+  name: "cli.commandExecution",
+  input: { command: "npm run verify", cwd: "D:/workspace/example" },
+};
+
+function commandCard(exitCode: number, compact: boolean) {
+  const message: ChatMessage = {
+    id: "result-1",
+    role: "tool",
+    toolCallId: call.id,
+    content: "Verification output",
+    createdAt: "",
+    outcome: exitCode ? "failed" : "completed",
+    commandOutcome: { exitCode, durationMs: 300 },
+  };
+  return renderToStaticMarkup(
+    <I18nextProvider i18n={i18n}>
+      <ToolCard
+        call={call}
+        message={message}
+        label="Run command"
+        state={exitCode ? "failed" : "done"}
+        compact={compact}
+        zh={false}
+        open
+        onToggle={() => {}}
+      />
+    </I18nextProvider>,
+  );
+}
+
+it("shows the CLI command output without the working directory or successful exit metrics", () => {
+  const compact = commandCard(0, true);
+  expect(compact).toContain("Verification output");
+  expect(compact).toContain("Call details");
+  expect(compact).not.toContain("D:/workspace/example");
+  expect(compact).not.toContain("Exit code 0");
+  expect(compact).not.toContain("0.3 s");
+
+  const native = commandCard(0, false);
+  expect(native).toContain("D:/workspace/example");
+  expect(native).toContain("Exit code 0");
+});
+
+it("keeps the actual failure code below the CLI output", () => {
+  const failed = commandCard(7, true);
+  expect(failed).toContain("cli-command-exit-reported");
+  expect(failed).toMatch(/Verification output.*role="status">Exit code 7<\/small>/s);
+  expect(failed).not.toContain("0.3 s");
+});

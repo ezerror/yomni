@@ -292,7 +292,7 @@ export function ToolTimeline({
         >
           {active && <LoaderCircle size={14} className="yomni-agent-spin" aria-hidden="true" />}
           <span className="cli-tool-group-label" dir="auto">{summary}</span>
-          <AgentToolFailureCount count={failedToolIds(calls, results).length} />
+          {!visibleGroup && <AgentToolFailureCount count={failedToolIds(calls, results).length} />}
           <ChevronRight size={12} className="cli-tool-group-chevron" aria-hidden="true" />
         </Button>
         <AgentDisclosure open={visibleGroup} id={groupId}>

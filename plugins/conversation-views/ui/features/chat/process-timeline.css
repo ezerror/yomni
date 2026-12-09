@@ -304,8 +304,9 @@
 .process-turn[data-compact] .yomni-agent-activity-toggle {
   width: fit-content;
   max-width: 100%;
-  min-height: 26px;
-  padding: 2px 0;
+  min-height: 24px;
+  gap: 6px;
+  padding: 1px 0;
 }
 
 .process-turn[data-compact] .yomni-agent-activity-toggle[aria-expanded="true"] .yomni-agent-activity-summary {
@@ -317,19 +318,26 @@
 }
 
 .process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-items {
-  gap: 6px;
+  gap: 4px;
 }
 
-.cli-tool-group-toggle.yomni-button {
+.process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type] {
+  --button-ink: var(--yomni-muted);
   display: inline-flex;
   justify-content: flex-start;
   max-width: 100%;
-  min-height: 26px;
-  gap: 7px;
-  padding: 2px 5px;
-  color: var(--yomni-muted);
+  gap: 6px;
+  padding: 2px 4px;
+  font-size: calc(var(--yomni-ui-size, 14px) - 1px);
   font-weight: inherit;
+  line-height: 1.4;
   text-align: start;
+}
+
+@media (pointer: fine) {
+  .process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type] {
+    --button-height: 24px;
+  }
 }
 
 .cli-tool-group-toggle > svg {
@@ -358,8 +366,20 @@
 .process-turn[data-compact] .yomni-agent-activity .cli-tool-list {
   --yomni-tool-summary-inset: 4px;
   margin: 0;
+  margin-inline-start: 5px;
   border: 0;
+  border-inline-start: 1px solid var(--yomni-line);
   padding: 0;
+  padding-inline-start: 7px;
+}
+
+.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-summary {
+  min-height: 24px;
+  padding-block: 2px;
+}
+
+.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-indicator {
+  top: 12px;
 }
 
 .cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-badge,
@@ -371,6 +391,48 @@
 .cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-badge svg {
   width: 14px;
   height: 14px;
+}
+
+.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]
+  .yomni-tool-execution-summary:has(.yomni-tool-execution-target) .yomni-tool-execution-badge {
+  /* The adjacent command identifies the row visually. Preserve the action in its accessible name. */
+  font-size: 0;
+  gap: 0;
+}
+
+.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]
+  .yomni-tool-execution-summary[aria-expanded="false"]:not(:hover, :focus-visible) .yomni-tool-execution-target {
+  color: var(--yomni-muted);
+}
+
+.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"] .yomni-agent-console {
+  border-radius: 6px;
+  padding: 4px 6px;
+  background: var(--yomni-soft);
+}
+
+.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]
+  .yomni-agent-console pre:not(.yomni-agent-console-command) {
+  max-height: 220px;
+}
+
+.cli-tool-list .cli-command-exit-reported .yomni-tool-execution-error,
+.cli-tool-list .cli-command-exit-reported[data-open="true"] .yomni-tool-execution-metric {
+  display: none;
+}
+
+.cli-tool-list .cli-command-exit-reported .yomni-agent-console > small[role="status"] {
+  padding-inline: 8px;
+  color: var(--yomni-danger);
+  text-align: end;
+}
+
+@media (hover: hover) {
+  .cli-tool-list .yomni-tool-execution[data-variant="standard"]:not(:hover, :focus-within)
+    .yomni-tool-execution-raw:not([open]) > summary {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"][data-state="done"]
