@@ -17,6 +17,7 @@ it("connects the shipped application regions through their public declarations",
     "connectors",
     "notifications",
     "updates",
+    "model-cli",
     "storage-usage",
     "network-proxy",
     "agent-tools",
@@ -56,10 +57,15 @@ it("connects the shipped application regions through their public declarations",
       locale: "en",
       accountKey: "account",
     };
-    const expected: [string, string, string][] = [
+    const expected: [string, string, ...string[]][] = [
       ["yomni.app-shell", "workspace", "yomni.app-conversations.application"],
       ["yomni.app-shell", "account-gate", "yomni.user-accounts.account-gate"],
-      ["yomni.app-shell", "effects", "yomni.app-conversations.window-policy"],
+      [
+        "yomni.app-shell",
+        "effects",
+        "yomni.app-conversations.window-policy",
+        "yomni.updates.startup-highlights",
+      ],
       ["yomni.app-conversations", "project-state", "yomni.app-projects.state"],
       [
         "yomni.app-conversations",
@@ -81,7 +87,7 @@ it("connects the shipped application regions through their public declarations",
         "yomni.notifications.presenter",
       ],
     ];
-    for (const [owner, region, contribution] of expected) {
+    for (const [owner, region, ...contributions] of expected) {
       const result = slots.resolve(
         owner,
         `${owner}.${region}`,
@@ -92,8 +98,18 @@ it("connects the shipped application regions through their public declarations",
       expect(
         result.matches.map((item) => item.contribution.id),
         `${owner}.${region}`,
-      ).toEqual([contribution]);
+      ).toEqual(contributions);
     }
+    const highlightExamples = slots.resolve(
+      "yomni.updates",
+      "yomni.updates.highlight-examples",
+      {},
+      "project",
+    );
+    expect(highlightExamples.diagnostics).toEqual([]);
+    expect(highlightExamples.matches.map((item) => item.contribution.id)).toEqual([
+      "yomni.model-cli.history-example",
+    ]);
     const sections = slots.resolve(
       "yomni.settings",
       "yomni.settings.sections",
