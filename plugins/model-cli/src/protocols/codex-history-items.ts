@@ -1,0 +1,305 @@
+import { open } from "node:fs/promises";
+import { createInterface } from "node:readline";
+import { externalToolCallIdentity, type ChatMessage } from "@yomni/contracts";
+import { codexTool } from "./tool-events";
+
+type Json = Record<string, any>;
+export type CodexHistoryTurn = { id: string; status: string; items: Json[]; startedAt?: number };
+
+function textParts(parts: unknown, separator = "\n") {
+  return Array.isArray(parts)
+    ? parts.flatMap((part) => typeof part?.text === "string" ? [part.text] : []).join(separator)
+    : "";
+}
+
+function textMessage(item: Json, createdAt: string): ChatMessage | undefined {
+  const role = item.type === "userMessage" ? "user" : "assistant";
+  const content = item.text ?? textParts(item.content, role === "user" ? "\n" : "");
+  if (!content || typeof content !== "string") return;
+  if (role === "user" && /^\s*(<environment_context>|# AGENTS\.md|<permissions instructions>|<local-command-)/.test(content)) return;
+  const phase = item.phase === "commentary" || item.phase === "final_answer" ? item.phase : undefined;
+  return { id: `codex-${item.id}`, role, content, createdAt, ...(phase ? { phase } : {}) };
+}
+
+function itemMessages(item: Json, createdAt: string): ChatMessage[] {
+  if (item.type === "userMessage" || item.type === "agentMessage") {
+    const message = textMessage(item, createdAt);
+    return message ? [message] : [];
+  }
+  const tool = codexTool("item/completed", { item });
+  if (!tool) return [];
+  const id = `codex-${item.id}`;
+  const call = externalToolCallIdentity("codex", tool);
+  return [
+    { id, createdAt, role: "assistant", content: "", toolCalls: [{
+      ...call, input: tool.input,
+      ...(tool.executionOrigin ? { executionOrigin: tool.executionOrigin } : {}),
+    }] },
+    { id: `${id}-result`, createdAt, role: "tool", content: tool.output ?? "", toolCallId: call.id,
+      outcome: item.status === "interrupted" || item.status === "inProgress" ? "cancelled"
+        : tool.status === "failed" ? "failed" : "completed",
+      ...(tool.commandOutcome ? { commandOutcome: tool.commandOutcome } : {}) },
+  ];
+}
+
+export function codexTurnMessages(turn: CodexHistoryTurn, saved: readonly ChatMessage[] = []): ChatMessage[] {
+  const createdAt = new Date(turn.startedAt ? turn.startedAt * 1000 : Date.now()).toISOString();
+  const messages = turn.items.flatMap((item) => itemMessages(item, createdAt));
+  if (turn.status === "interrupted") addInterruption(messages, turn.id, createdAt);
+  return mergeCodexTools(messages, saved) ?? messages;
+}
+
+function addInterruption(messages: ChatMessage[], turnId: string, createdAt: string) {
+  const user = messages.find((message) => message.role === "user");
+  if (user) messages.push({ id: `codex-interrupted-${turnId}`, role: "assistant", content: "", createdAt,
+    runInterruption: { status: "interrupted", startMessageId: user.id },
+  });
+}
+
+function rolloutItem(item: Json, interrupted: boolean): Json {
+  const type = item.type.replace(/_([a-z])/g, (_: string, letter: string) => letter.toUpperCase())
+    .replace(/^[A-Z]/, (letter: string) => letter.toLowerCase());
+  const status = interrupted && ["in_progress", "inProgress"].includes(item.status) ? "interrupted" : item.status;
+  if (type === "commandExecution") {
+    const duration = item.duration;
+    return { ...item, type, status, command: Array.isArray(item.command) ? item.command.join(" ") : item.command,
+      commandActions: item.commandActions ?? item.parsed_cmd?.map((action: Json) => ({ command: action.cmd })),
+      aggregatedOutput: item.aggregatedOutput ?? item.aggregated_output,
+      exitCode: item.exitCode ?? item.exit_code,
+      durationMs: item.durationMs ?? (duration && duration.secs * 1000 + Math.floor(duration.nanos / 1e6)),
+    };
+  }
+  if (type === "fileChange" && item.changes && !Array.isArray(item.changes)) {
+    return { ...item, type, status, changes: Object.entries<Json>(item.changes).map(([path, change]) => ({
+      path, kind: { type: change.type, movePath: change.move_path }, diff: change.unified_diff ?? change.content ?? "",
+    })) };
+  }
+  return { ...item, type, status };
+}
+
+type SavedTurn = {
+  events: Map<string, { item: Json; at: number; date: string }>;
+  calls: Map<string, { call: Json; output?: unknown; at: number; date: string }>;
+  responses: { message: ChatMessage; at: number }[];
+  legacyText: { message: ChatMessage; at: number }[];
+  interrupted: boolean;
+};
+
+/** Read full tool history on demand without adding outputs to the sidebar index. */
+export async function readCodexHistory(path: string, threadId: string, signal: AbortSignal) {
+  const file = await open(path).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+  });
+  const result = new Map<string, ChatMessage[]>();
+  if (!file) return result;
+  try {
+    const stat = await file.stat();
+    if (!stat.isFile() || !stat.size) return result;
+    const stream = file.createReadStream({ autoClose: false, end: stat.size - 1, signal });
+    const lines = createInterface({ input: stream, crlfDelay: Infinity });
+    const turns = new Map<string, SavedTurn>();
+    let verified = false;
+    let turnId = "";
+    let at = 0;
+    try {
+      for await (const line of lines) {
+        signal.throwIfAborted();
+        at++;
+        let row: Json;
+        try { row = JSON.parse(line); } catch { continue; }
+        const payload = row?.payload;
+        if (!payload || typeof payload !== "object") continue;
+        if (row.type === "session_meta" && !verified) {
+          if (payload.id !== threadId) return result;
+          verified = true;
+        }
+        if (!verified) continue;
+        if ((row.type === "turn_context" || (row.type === "event_msg" && payload.type === "task_started")) &&
+            typeof payload.turn_id === "string") turnId = payload.turn_id;
+        const key = row.type === "event_msg" && typeof payload.turn_id === "string" ? payload.turn_id : turnId;
+        let turn = turns.get(key);
+        if (!turn) {
+          turn = { events: new Map(), calls: new Map(), responses: [], legacyText: [], interrupted: false };
+          turns.set(key, turn);
+        }
+        const date = typeof row.timestamp === "string" ? row.timestamp : stat.mtime.toISOString();
+        if (row.type === "event_msg" && payload.type === "turn_aborted") turn.interrupted = true;
+        if (row.type === "event_msg" && ["agent_message", "user_message"].includes(payload.type)) {
+          const message = textMessage({ type: payload.type === "user_message" ? "userMessage" : "agentMessage",
+            text: payload.message, id: `line-${at}`, phase: payload.phase }, date);
+          if (message) turn.legacyText.push({ message, at });
+        }
+        if (row.type === "event_msg" && ["item_started", "item_completed"].includes(payload.type)) {
+          const item = payload.item;
+          if (typeof item?.type !== "string" || typeof item.id !== "string") continue;
+          const existing = turn.events.get(item.id);
+          if (!existing || payload.type === "item_completed")
+            turn.events.set(item.id, { item, at: existing?.at ?? at, date });
+        }
+        if (row.type === "response_item" && payload.type === "message" && ["user", "assistant"].includes(payload.role)) {
+          const message = textMessage({ ...payload, id: payload.id ?? `line-${at}`,
+            type: payload.role === "user" ? "userMessage" : "agentMessage" }, date);
+          if (message) turn.responses.push({ message, at });
+        }
+        if (row.type === "response_item" && typeof payload.call_id === "string") {
+          if (["function_call", "custom_tool_call"].includes(payload.type) && typeof payload.name === "string")
+            turn.calls.set(payload.call_id, { call: payload, at, date });
+          if (["function_call_output", "custom_tool_call_output"].includes(payload.type)) {
+            const call = turn.calls.get(payload.call_id);
+            if (call) call.output = payload.output;
+          }
+        }
+      }
+    } finally {
+      lines.close();
+      stream.destroy();
+    }
+    for (const [id, turn] of turns) {
+      const roles = new Set(turn.responses.map(({ message }) => message.role));
+      const timeline = turn.responses.map(({ message, at }) => ({ messages: [message], at }));
+      const eventKinds = new Set([...turn.events.values()].map(({ item }) => item.type.toLowerCase()));
+      for (const { message, at } of turn.legacyText) {
+        const eventKind = message.role === "assistant" ? "agentmessage" : "usermessage";
+        if (!roles.has(message.role) && !eventKinds.has(eventKind)) timeline.push({ messages: [message], at });
+      }
+      const nativeKinds = new Set<string>();
+      for (const { item, at, date } of turn.events.values()) {
+        const normalized = rolloutItem(item, turn.interrupted);
+        if ((normalized.type === "agentMessage" && roles.has("assistant")) ||
+            (normalized.type === "userMessage" && roles.has("user"))) continue;
+        const messages = itemMessages(normalized, date);
+        if (messages[0]?.toolCalls?.length) nativeKinds.add(normalized.type);
+        timeline.push({ messages, at });
+      }
+      for (const [callId, { call, output, at, date }] of turn.calls) {
+        const messages = legacyTool(callId, call, output, date, nativeKinds, turn.interrupted);
+        if (messages.length) timeline.push({ messages, at });
+      }
+      const messages = timeline.sort((left, right) => left.at - right.at).flatMap((entry) => entry.messages);
+      if (turn.interrupted && messages.length) addInterruption(messages, id, messages.at(-1)!.createdAt);
+      result.set(id, messages);
+    }
+    return result;
+  } finally {
+    await file.close();
+  }
+}
+
+function legacyTool(id: string, call: Json, output: unknown, date: string, nativeKinds: Set<string>, interrupted: boolean) {
+  let input = call.arguments ?? call.input;
+  if (typeof input === "string") {
+    try { input = JSON.parse(input); } catch { /* A custom tool can have plain-text input. */ }
+  }
+  const text = typeof output === "string" ? output : textParts(Array.isArray(output) ? output : (output as Json)?.content);
+  const status = output === undefined && interrupted ? "interrupted" : "completed";
+  const item = { id, status, aggregatedOutput: text };
+  if (call.name === "view_image") return nativeKinds.has("imageView") ? [] :
+    itemMessages({ ...item, type: "imageView", path: input?.path, aggregatedOutput: text || undefined }, date);
+  if (["exec_command", "shell_command", "shell"].includes(call.name)) return nativeKinds.has("commandExecution") ? [] :
+    itemMessages({ ...item, type: "commandExecution", command: input?.cmd ?? input?.command, cwd: input?.workdir,
+      exitCode: Number(text.match(/Process exited with code (-?\d+)/)?.[1]),
+    }, date);
+  if (call.name === "apply_patch" && nativeKinds.has("fileChange")) return [];
+  if (nativeKinds.has("mcpToolCall") || nativeKinds.has("dynamicToolCall") || call.name === "exec") return [];
+  return itemMessages({ ...item, type: "dynamicToolCall", tool: call.name, arguments: input }, date);
+}
+
+function isText(message: ChatMessage) {
+  return message.role !== "tool" && !message.toolCalls?.length && !message.runInterruption;
+}
+
+/** Keep the original message IDs and add structured rows at matching text boundaries. */
+export function mergeCodexTools(existing: readonly ChatMessage[], saved: readonly ChatMessage[]): ChatMessage[] | undefined {
+  const savedById = new Map(saved.map((message) => [message.id, message]));
+  let filled = false;
+  existing = existing.map((message) => {
+    const source = savedById.get(message.id);
+    if (message.role !== "tool" || source?.role !== "tool" || (!source.content && !source.commandOutcome)) return message;
+    const output = !message.content && source.content;
+    const outcome = !message.commandOutcome && source.commandOutcome;
+    if (!output && !outcome) return message;
+    filled = true;
+    return { ...message, ...(output ? { content: output } : {}), ...(outcome ? { commandOutcome: outcome } : {}) };
+  });
+  const anchors = existing.filter(isText);
+  const source = saved.filter(isText);
+  if (anchors.length !== source.length || !anchors.every((message, index) =>
+    message.role === source[index]?.role && message.content.trim() === source[index]?.content.trim())) return filled ? [...existing] : undefined;
+
+  const existingById = new Map(existing.map((message) => [message.id, message]));
+  const sourceIds = new Set(saved.map(({ id }) => id));
+  const additions = saved.some((message) => !isText(message) && !existingById.has(message.id));
+  if (!additions) return filled ? [...existing] : undefined;
+  const result: ChatMessage[] = [];
+  let cursor = 0;
+  for (const message of existing) {
+    if (!isText(message)) {
+      if (!sourceIds.has(message.id)) result.push(message);
+      continue;
+    }
+    while (cursor < saved.length && !isText(saved[cursor]!)) {
+      const step = saved[cursor++]!;
+      result.push(restoreStep(step));
+    }
+    cursor++;
+    result.push(message);
+  }
+  for (const step of saved.slice(cursor)) result.push(restoreStep(step));
+  return result;
+
+  function restoreStep(step: ChatMessage) {
+    if (step.runInterruption?.startMessageId) {
+      const index = source.findIndex(({ id }) => id === step.runInterruption?.startMessageId);
+      if (index >= 0) return { ...step, runInterruption: { ...step.runInterruption, startMessageId: anchors[index]!.id } };
+    }
+    return existingById.get(step.id) ?? step;
+  }
+}
+
+/** Repair only transcripts previously imported by this adapter. */
+export function repairCodexHistory(sessionId: string, existing: ChatMessage[], history: ReadonlyMap<string, ChatMessage[]>) {
+  let changed = false;
+  existing = existing.map((message) => {
+    const calls = message.toolCalls;
+    const call = calls?.[0];
+    if (calls?.length !== 1 || !call?.executionOrigin || call.name.startsWith("cli.") || message.id !== `codex-${call.id}`)
+      return message;
+    changed = true;
+    return { ...message, toolCalls: [{ ...call, name: externalToolCallIdentity("codex", call).name }] };
+  });
+  let importedCount = 0;
+  let importedEnd = 0;
+  for (; importedEnd < existing.length; importedEnd++) {
+    const message = existing[importedEnd]!;
+    if (message.id === `${sessionId}-${importedCount}`) importedCount++;
+    else if (!importedCount || isText(message) || !message.id.startsWith("codex-")) break;
+  }
+  const saved = [...history.values()];
+  const imported = existing.slice(0, importedEnd);
+  const priorSource: ChatMessage[] = [];
+  let textCount = 0;
+  for (const turn of saved) {
+    textCount += turn.filter(isText).length;
+    if (textCount > importedCount) break;
+    priorSource.push(...turn);
+  }
+  let repaired = importedCount ? mergeCodexTools(imported, priorSource) : undefined;
+  const result = repaired ?? [...imported];
+  const priorIds = new Set(existing.map(({ id }) => id));
+  for (let start = importedEnd; start < existing.length;) {
+    let end = start + 1;
+    while (end < existing.length && existing[end]?.role !== "user") end++;
+    const turn = existing.slice(start, end);
+    const user = turn[0];
+    const matching = user?.role === "user" && user.id.startsWith("codex-") && turn.every(({ id }) => id.startsWith("codex-"))
+      ? saved.filter((source) => source.find(({ role }) => role === "user")?.content.trim() === user.content.trim())
+      : [];
+    const merged = matching.length === 1 ? mergeCodexTools(turn, matching[0]!) : undefined;
+    if (merged && merged.every(({ id }) => !priorIds.has(id) || turn.some((message) => message.id === id))) {
+      repaired ??= merged;
+      result.push(...merged);
+    } else result.push(...turn);
+    start = end;
+  }
+  return repaired || changed ? result : undefined;
+}

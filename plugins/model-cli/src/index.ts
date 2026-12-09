@@ -148,7 +148,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       canNavigate,
       chatSources: (signal) => owner.historyChatSources(signal),
       canBindWorkspace,
-      findChat: (record, projectId, signal) => owner.findHistoryChat(record, projectId, signal),
+      findChat: (record, projectId, signal) => owner.resumeBoundHistoryChat(record, projectId, signal),
       openChat: (record, resume, context, modelId) => owner.openHistoryChat(record, resume, context, modelId),
       async reveal(path, context) {
         const shell = host.services?.shell;

@@ -26,6 +26,8 @@ export function cliToolPresentation(
     return { label: zh ? "搜索网页" : "Search web", icon: "search" };
   if (tool === "imageGeneration")
     return { label: zh ? "生成图片" : "Generate image", icon: "camera" };
+  if (tool === "imageView" || tool === "view_image")
+    return { label: zh ? "查看图片" : "View image", icon: "camera" };
   if (tool === "collabAgentToolCall")
     return { label: zh ? "协作代理" : "Agent collaboration", icon: "message" };
   return { label: tool, icon: "code" };

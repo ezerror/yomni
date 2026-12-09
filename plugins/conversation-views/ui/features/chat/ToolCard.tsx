@@ -21,6 +21,7 @@ import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
 import { nativeCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
+import { isLocalImage, MarkdownImage } from "./MarkdownImage";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ToolSetupAction } from "./ToolSetupAction";
 import { toolSetupSettingsTarget } from "./tool-setup";
@@ -74,6 +75,8 @@ export function ToolCard({
   const command = nativeCommand?.command;
   const kind = nativeCommand ? "terminal" : nativeFiles.length === 1 ? "edit" : presentation?.kind;
   const output = nativeCommand ? nativeCommand.output : parsedResult(message);
+  const imagePath = /^cli\.(imageView|view_image)$/.test(call.name)
+    ? (call.input as { path?: unknown } | undefined)?.path : undefined;
   const metric = toolMetric(output, presentation, zh);
   const failure = state === "failed" ? toolResult(message) : undefined;
   const setup = failure && toolSetupSettingsTarget(call, message);
@@ -149,6 +152,8 @@ export function ToolCard({
       {streamingPreview.path && <p>{streamingPreview.path}</p>}
       {streamingPreview.text && <pre>{streamingPreview.text}</pre>}
     </div>
+  ) : open && state === "done" && typeof imagePath === "string" && isLocalImage(imagePath) ? (
+    <MarkdownImage src={imagePath} alt={imagePath.split(/[\\/]/).at(-1)} />
   ) : message ? (
     <ToolOutput
       name={call.name}

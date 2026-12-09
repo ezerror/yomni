@@ -26,6 +26,7 @@ export function codexTool(
       "mcpToolCall",
       "dynamicToolCall",
       "webSearch",
+      "imageView",
       "imageGeneration",
       "collabAgentToolCall",
     ].includes(item.type)
@@ -60,6 +61,7 @@ export function codexTool(
       : undefined;
   const output = String(
     item.aggregatedOutput ??
+      (item.type === "imageView" && typeof item.path === "string" ? item.path : undefined) ??
       item.result?.content
         ?.map((entry: { text?: string }) => entry.text ?? JSON.stringify(entry))
         .join("\n") ??
@@ -94,6 +96,7 @@ export function codexTool(
       : (item.arguments ??
         (item.changes ? { changes: item.changes } : undefined) ??
         item.action ??
+        (item.type === "imageView" && typeof item.path === "string" ? { path: item.path } : undefined) ??
         (item.prompt ? { prompt: item.prompt } : undefined) ??
         {}),
     status:

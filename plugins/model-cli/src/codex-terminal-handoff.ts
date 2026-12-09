@@ -4,7 +4,7 @@ import type {
   AgentLaunchApprovalMode, ChatMessage, ManagedTerminalAgentLaunch, ModelSelection, PluginContext, ServiceCallContext, TerminalAgentLaunch,
 } from "@yomni/contracts";
 import {
-  conversationRecordsClient, matchesRecordHistory, recordHistoryBase, recordMessages,
+  conversationRecordsClient, matchesRecordHistory, recordHistoryBase, recordMessages, restoreRecordMessages,
 } from "@yomni/plugin-sdk/conversation-records";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
@@ -12,43 +12,10 @@ import { inheritedCodexSessionKeys } from "./adapters/codex-launch-environment";
 import { codexTerminalTokenEnv, startCodexTerminalServer } from "./adapters/codex-terminal-server";
 import type { ConnectionService } from "./connection-service";
 import { applyCodexTerminalModel, codexTerminalModelOptions } from "./codex-terminal-model";
-import { codexTool } from "./protocols/tool-events";
+import { codexTurnMessages, readCodexHistory, repairCodexHistory, type CodexHistoryTurn } from "./protocols/codex-history-items";
 import { withoutCodexPermissionOverrides } from "./adapters/codex-permissions";
 
 type Thread = { id: string; path?: string; status: { type: string } };
-type TurnItem = {
-  id: string;
-  type: string;
-  text?: string;
-  phase?: "commentary" | "final_answer";
-  content?: { type: string; text?: string }[];
-};
-type Turn = { id: string; status: string; items: TurnItem[]; startedAt?: number };
-
-function messagesFromTurn(turn: Turn): ChatMessage[] {
-  const createdAt = new Date(turn.startedAt ? turn.startedAt * 1000 : Date.now()).toISOString();
-  return turn.items.flatMap((item): ChatMessage[] => {
-    const id = `codex-${item.id}`;
-    if (item.type === "userMessage") {
-      const content = item.content?.map((part) => part.type === "text" ? part.text : undefined)
-        .filter(Boolean).join("\n");
-      return content ? [{ id, role: "user", content, createdAt }] : [];
-    }
-    if (item.type === "agentMessage" && item.text)
-      return [{ id, role: "assistant", content: item.text, createdAt, ...(item.phase ? { phase: item.phase } : {}) }];
-    const tool = codexTool("item/completed", { item });
-    if (!tool) return [];
-    return [
-      { id, createdAt, role: "assistant", content: "", toolCalls: [{
-        id: tool.id, name: tool.name, input: tool.input,
-        ...(tool.executionOrigin ? { executionOrigin: tool.executionOrigin } : {}),
-      }] },
-      { id: `${id}-result`, createdAt, role: "tool", content: tool.output ?? "", toolCallId: tool.id,
-        outcome: tool.status === "failed" ? "failed" : "completed",
-        ...(tool.commandOutcome ? { commandOutcome: tool.commandOutcome } : {}) },
-    ];
-  });
-}
 
 export async function prepareCodexTerminalHandoff(
   host: PluginContext,
@@ -103,7 +70,7 @@ export async function prepareCodexTerminalHandoff(
     const rpc = currentServer;
     const connection = await connections.store.get(selection.profileId);
     const options = codexTerminalModelOptions(connection, selection);
-    const base = await recordHistoryBase(record.messages);
+    let base = await recordHistoryBase(record.messages);
     let originalThreadId = binding?.threadId;
     let closing = false;
     const loadedThreads = () => rpc.request<{ data: string[] }>("thread/loaded/list", { limit: 2 });
@@ -121,7 +88,7 @@ export async function prepareCodexTerminalHandoff(
       }
     };
     let synced = false;
-    const sync = async () => {
+    const syncOnce = async () => {
       if (synced) return;
       // The TUI creates the first rollout. Its private server can only contain
       // sessions opened by this terminal, so there is no global-history guess.
@@ -152,11 +119,11 @@ export async function prepareCodexTerminalHandoff(
         synced = true;
         return;
       }
-      const turns: Turn[] = [];
+      const turns: CodexHistoryTurn[] = [];
       let cursor: string | undefined;
       let seenCheckpoint = !binding?.lastTurnId;
       do {
-        const page = await rpc.request<{ data: Turn[]; nextCursor?: string }>("thread/turns/list", {
+        const page = await rpc.request<{ data: CodexHistoryTurn[]; nextCursor?: string }>("thread/turns/list", {
           threadId, sortDirection: "desc", itemsView: "full", limit: 25, ...(cursor ? { cursor } : {}),
         });
         for (const turn of page.data) {
@@ -167,8 +134,10 @@ export async function prepareCodexTerminalHandoff(
         cursor = page.nextCursor;
       } while (cursor && !(seenCheckpoint && binding?.lastTurnId));
       if (!seenCheckpoint) throw new Error("The Codex conversation history is incomplete.");
-      const messages = recordMessages(turns.reverse().flatMap(messagesFromTurn));
-      if (!turns.length || !messages.length) { synced = true; return; }
+      const history = current.path ? await readCodexHistory(current.path, threadId, lifetime) : new Map<string, ChatMessage[]>();
+      const transcript = turns.reverse().flatMap((turn) => codexTurnMessages(turn, history.get(turn.id)));
+      const checkpointMessage = transcript.filter((message) => !message.runInterruption).at(-1);
+      const messages = recordMessages(transcript);
       const latest = await records.get({ id: sessionId }, scope);
       if (!latest || latest.projectId !== projectId || !await matchesRecordHistory(base, latest.messages))
         throw new Error("The Codex conversation changed while Terminal was open.");
@@ -177,12 +146,26 @@ export async function prepareCodexTerminalHandoff(
         throw new Error("The Codex conversation received other input while Terminal was open.");
       const saved = new Set(latest.messages.map(({ id }) => id));
       const appendMessages = messages.filter(({ id }) => !saved.has(id));
-      if (appendMessages.length) await records.commit({ id: sessionId, expectedRevision: latest.revision, appendMessages }, scope);
-      await connections.store.saveConversationBinding(selection.profileId, sessionId, projectId, {
-        threadId, lastMessageId: messages.at(-1)!.id, lastTurnId: turns.at(-1)!.id, requireSameThread: true, codexApproval: approval,
+      const repair = checkpointMessage || !binding?.historyHash
+        ? repairCodexHistory(sessionId, restoreRecordMessages(latest.messages.slice(0, base.messageCount)), history)
+        : undefined;
+      if (repair) {
+        const committed = await records.commit({ id: sessionId, expectedRevision: latest.revision,
+          messages: [...recordMessages(repair), ...latest.messages.slice(base.messageCount), ...appendMessages],
+        }, scope);
+        base = await recordHistoryBase(committed.messages.slice(0, repair.length));
+      }
+      else if (appendMessages.length) await records.commit({ id: sessionId, expectedRevision: latest.revision, appendMessages }, scope);
+      if (checkpointMessage) await connections.store.saveConversationBinding(selection.profileId, sessionId, projectId, {
+        threadId, lastMessageId: checkpointMessage.id, lastTurnId: turns.at(-1)!.id, requireSameThread: true, codexApproval: approval,
       });
       synced = true;
     };
+    let syncing: Promise<void> | undefined;
+    const sync = () => syncing ??= syncOnce().catch((error: unknown) => {
+      syncing = undefined;
+      throw error;
+    });
     let cleanup: Promise<void> | undefined;
     const release = () => {
       closing = true;

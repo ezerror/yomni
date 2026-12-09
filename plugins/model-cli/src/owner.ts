@@ -18,6 +18,7 @@ import type {
   StartRunInput,
   ModelRequest,
   ModelProfile,
+  ChatMessage,
 } from "@yomni/contracts";
 import type { ModelConversationOption } from "@yomni/contracts/model-profiles";
 import {
@@ -42,13 +43,14 @@ import { HostToolGateway } from "./protocols/host-tool-gateway";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
-import { conversationRecordsClient } from "@yomni/plugin-sdk/conversation-records";
+import { conversationRecordsClient, recordMessages, restoreRecordMessages } from "@yomni/plugin-sdk/conversation-records";
 import { codexAccountHome } from "./adapters/codex-launch-environment";
 import { piHarnessId } from "./pi/identity";
 import { piStoragePath } from "./pi/storage";
 import { preparePiHistoryAdoption } from "./pi/history-adoption";
 import { piConversationDirectory, readPiChatBinding } from "./pi/session-file";
 import type { HistoryRecord } from "./session-history";
+import { readCodexHistory, repairCodexHistory } from "./protocols/codex-history-items";
 import { historyChatWorkspace, matchesHistoryChatSource, type HistoryChatSource, type HistoryContext } from "./session-history-service";
 import type { ResourceProcessEntry } from "@yomni/contracts/resource-usage";
 import {
@@ -512,6 +514,31 @@ export class ModelCliOwner {
       if (binding?.threadId === record.id) return candidate.id;
     }
   }
+  private async restoreHistoryChatTools(record: HistoryRecord, id: string, projectId: string, signal: AbortSignal) {
+    const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
+    if (record.entry.agent !== "codex" || !query || !write) return id;
+    let release: () => void;
+    try { release = this.connections.acquireCodexConversation(id); }
+    catch { return id; }
+    try {
+      const records = conversationRecordsClient({ query, write });
+      const scope = { projectId, signal };
+      const existing = await records.get({ id }, scope);
+      if (!existing?.messages.some((message) => message.id === `${id}-0` || message.id.startsWith("codex-"))) return id;
+      const profileId = existing.preferences.modelSelection?.profileId;
+      const binding = typeof profileId === "string"
+        ? await this.store.loadConversationBinding(profileId, id, projectId) : undefined;
+      if (binding && (binding.pending || binding.historyHash)) return id;
+      const history = await readCodexHistory(record.path, record.id, signal);
+      const repaired = repairCodexHistory(id, restoreRecordMessages(existing.messages), history);
+      if (repaired) await records.commit({ id, expectedRevision: existing.revision, messages: recordMessages(repaired) }, scope);
+    } finally { release(); }
+    return id;
+  }
+  async resumeBoundHistoryChat(record: HistoryRecord, projectId: string, signal: AbortSignal) {
+    const id = await this.findHistoryChat(record, projectId, signal);
+    if (id) return this.restoreHistoryChatTools(record, id, projectId, signal);
+  }
   async openHistoryChat(record: HistoryRecord, resume: boolean, context: HistoryContext, modelId?: string) {
     const { projectId, signal } = context;
     const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
@@ -531,7 +558,8 @@ export class ModelCliOwner {
     const workspace = historyChatWorkspace(record, context);
     if (!workspace)
       throw new Error("Open the original workspace before resuming in chat");
-    const boundChat = await this.findHistoryChat(record, projectId, signal);
+    const codex = record.entry.agent === "codex";
+    const boundChat = await this.resumeBoundHistoryChat(record, projectId, signal);
     if (boundChat) return boundChat;
     const pi = record.entry.agent === "pi";
     const profiles = pi ? await this.historyPiProfiles(signal) : (await this.historyChatConnections())
@@ -552,15 +580,24 @@ export class ModelCliOwner {
     const id = [hash.slice(0, 8), hash.slice(8, 12), "5" + hash.slice(13, 16),
       "8" + hash.slice(17, 20), hash.slice(20, 32)].join("-");
     const existing = await records.get({ id }, scope);
-    if (existing) return bind(existing.id);
+    if (existing) return bind(await this.restoreHistoryChatTools(record, existing.id, projectId, signal));
+    const history = codex ? await readCodexHistory(record.path, record.id, signal) : undefined;
+    const snapshot: ChatMessage[] = [];
+    for (const [turnId, turn] of history ?? []) {
+      snapshot.push(...turn);
+      if (turnId === record.lastTurnId) break;
+    }
+    if (!snapshot.some(({ role }) => role === "user")) snapshot.length = 0;
     const imported = pi
       ? await preparePiHistoryAdoption(await piStoragePath(this.host.storagePath), id, record.path, workspace.path)
-      : messages;
+      : snapshot.length ? recordMessages(snapshot) : messages;
     if (!pi) {
       // A concurrent retry must save the same boundary, even before the chat receipt exists.
       for (const [index, message] of messages.entries()) message.id = `${id}-${index}`;
       await this.store.saveConversationBinding(profileId, id, projectId, {
-        threadId: record.id, lastMessageId: messages.at(-1)!.id, requireSameThread: true,
+        threadId: record.id,
+        lastMessageId: snapshot.filter((message) => !message.runInterruption).at(-1)?.id ?? messages.at(-1)!.id,
+        requireSameThread: true,
         ...(record.lastTurnId ? { lastTurnId: record.lastTurnId } : {}),
       });
     }
