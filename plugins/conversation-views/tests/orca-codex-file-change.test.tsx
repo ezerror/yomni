@@ -152,6 +152,27 @@ it("ORCA Codex patch keeps the rename destination from keyed history", () => {
   expect(collapsed).not.toContain("from.txt");
 });
 
+it("shows aggregate added and removed lines on a collapsed CLI file row", () => {
+  const html = renderToStaticMarkup(
+    <I18nextProvider i18n={locale}>
+      <ToolCard
+        call={call({ changes: {
+          "edit.ts": { type: "update", unified_diff: patch(1, "old", "new") },
+          "add.ts": { type: "add", content: "a\nb\n" },
+          "delete.ts": { type: "delete", content: "gone\n" },
+        } })}
+        label="Edit files"
+        state="done"
+        compact
+        zh={false}
+        open={false}
+        onToggle={() => {}}
+      />
+    </I18nextProvider>,
+  );
+  expect(html).toMatch(/yomni-tool-execution-metric[^>]*>\+3 −2<\/span>/);
+});
+
 it("ORCA Codex patch does not label files using a diff embedded in a document", () => {
   const raw =
     "Example:\ndiff --git a/src/app.ts b/src/app.ts\n--- a/src/app.ts\n+++ b/src/app.ts\n" +

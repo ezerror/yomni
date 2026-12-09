@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { AgentToolFailureCount } from "@yomni/ui/agent-activity";
 import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
-import { ChevronRight, LoaderCircle } from "@yomni/ui/icons";
+import { ChevronRight, ListChecks, LoaderCircle } from "@yomni/ui/icons";
 import { Button } from "@yomni/ui/primitives";
 
 export function CliActivityGroup({
@@ -34,7 +34,11 @@ export function CliActivityGroup({
         aria-disabled={awaitingDecision || undefined}
         onClick={() => { if (!awaitingDecision) onOpenChange(!open); }}
       >
-        {running && <LoaderCircle size={14} className="yomni-agent-spin" aria-hidden="true" />}
+        {running ? (
+          <LoaderCircle size={14} className="yomni-agent-spin" aria-hidden="true" />
+        ) : (
+          <ListChecks size={14} className="cli-tool-group-icon" aria-hidden="true" />
+        )}
         <span className="cli-tool-group-label" dir="auto">{summary}</span>
         {!open && <AgentToolFailureCount count={failedCount} />}
         <ChevronRight size={12} className="cli-tool-group-chevron" aria-hidden="true" />

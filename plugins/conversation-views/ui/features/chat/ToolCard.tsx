@@ -20,7 +20,7 @@ import {
 import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
 import { compactCommandPreview, nativeCommandDetails } from "./commandDisplay";
-import { codexFileChanges } from "./codex-file-changes";
+import { codexFileChanges, codexFileChangeStats } from "./codex-file-changes";
 import { isLocalImage, MarkdownImage } from "./MarkdownImage";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ToolSetupAction } from "./ToolSetupAction";
@@ -80,10 +80,14 @@ export function ToolCard({
   const output = nativeCommand ? nativeCommand.output : parsedResult(message);
   const imagePath = /^cli\.(imageView|view_image)$/.test(call.name)
     ? (call.input as { path?: unknown } | undefined)?.path : undefined;
-  const metric = toolMetric(output, presentation, zh);
+  const metric = (compact && state === "done" && codexFileChangeStats(nativeFiles)) ||
+    toolMetric(output, presentation, zh);
   const failure = state === "failed" ? toolResult(message) : undefined;
   const setup = failure && toolSetupSettingsTarget(call, message);
   const compactCommand = compact && !!nativeCommand;
+  const commandLabel = compactCommand && state === "failed" && !setup && !failure?.approvalDeclined
+    ? (zh ? "命令执行失败" : "Command failed")
+    : label;
   const recordedOutcome = nativeCommand ? message?.commandOutcome : undefined;
   const exitCode = recordedOutcome?.exitCode;
   const reportedExit = compactCommand && state === "failed" && !setup && !failure?.approvalDeclined &&
@@ -240,7 +244,7 @@ export function ToolCard({
       !awaitingApproval && !awaitingInput && (state !== "failed" || reportedExit)) {
     return (
       <CliCommandActivity
-        label={label}
+        label={commandLabel}
         preview={target}
         status={consoleOutput?.status}
         state={state}
@@ -258,7 +262,7 @@ export function ToolCard({
       name={call.name}
       {...(reportedExit ? { className: "cli-command-exit-reported" } : {})}
       kind={kind}
-      title={label}
+      title={commandLabel}
       target={target}
       metric={compactCommand ? undefined : metric}
       commandOutcome={displayedOutcome}

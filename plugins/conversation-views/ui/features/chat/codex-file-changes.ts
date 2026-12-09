@@ -1,5 +1,6 @@
 import type { ToolCall } from "@yomni/contracts";
 import type { AgentFileChangeData } from "@yomni/ui";
+import { lineDiff, unifiedLineDiff } from "@yomni/ui/line-diff";
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -54,4 +55,20 @@ export function codexFileChanges(call: ToolCall): AgentFileChangeData[] {
         fileChange(change, path),
       )
     : [];
+}
+
+export function codexFileChangeStats(files: readonly AgentFileChangeData[]) {
+  let added = 0;
+  let removed = 0;
+  for (const { patch, before, after } of files) {
+    const diff = patch !== undefined
+      ? unifiedLineDiff(patch, 0, 0)
+      : before !== undefined && after !== undefined
+        ? lineDiff(before, after, 1, 0, 0)
+        : undefined;
+    if (!diff) return undefined;
+    added += diff.added;
+    removed += diff.removed;
+  }
+  return added || removed ? `+${added} −${removed}` : undefined;
 }

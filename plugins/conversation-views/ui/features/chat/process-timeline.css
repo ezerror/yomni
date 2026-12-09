@@ -304,9 +304,9 @@
 .process-turn[data-compact] .yomni-agent-activity-toggle {
   width: fit-content;
   max-width: 100%;
-  min-height: 24px;
-  gap: 6px;
-  padding: 1px 0;
+  min-height: 21px;
+  gap: 4px;
+  padding-block: 0;
 }
 
 .process-turn[data-compact] .yomni-agent-activity-toggle[aria-expanded="true"] .yomni-agent-activity-summary {
@@ -322,7 +322,7 @@
 }
 
 .process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-items {
-  gap: 4px;
+  gap: 20px;
 }
 
 .process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type] {
@@ -332,15 +332,15 @@
   max-width: 100%;
   gap: 6px;
   padding: 2px 4px;
-  font-size: calc(var(--yomni-ui-size, 14px) - 1px);
+  font-size: var(--yomni-ui-size, 14px);
   font-weight: inherit;
-  line-height: 1.4;
+  line-height: 1.5;
   text-align: start;
 }
 
 @media (pointer: fine) {
   .process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type] {
-    --button-height: 24px;
+    --button-height: 29px;
   }
 }
 
@@ -369,8 +369,12 @@
 
 .process-turn[data-compact] .yomni-agent-activity .cli-tool-list {
   --yomni-tool-summary-inset: 4px;
-  margin: 0;
-  margin-inline-start: 5px;
+  --cli-tool-row-height: 29px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 4px;
+  margin: 4px 0 0;
+  margin-inline-start: 8px;
   border: 0;
   border-inline-start: 1px solid var(--yomni-line);
   padding: 0;
@@ -378,12 +382,14 @@
 }
 
 .cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-summary {
-  min-height: 24px;
-  padding-block: 2px;
+  min-height: var(--cli-tool-row-height);
+  padding-block: 4px;
+  font-size: var(--yomni-ui-size, 14px);
+  line-height: 1.5;
 }
 
 .cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-indicator {
-  top: 12px;
+  top: calc(var(--cli-tool-row-height) / 2);
 }
 
 .cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-badge,
@@ -397,7 +403,7 @@
   height: 14px;
 }
 
-.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]
+.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"]:not([data-state="failed"])
   .yomni-tool-execution-summary:has(.yomni-tool-execution-target) .yomni-tool-execution-badge {
   /* The adjacent command identifies the row visually. Preserve the action in its accessible name. */
   font-size: 0;
@@ -421,7 +427,7 @@
 }
 
 .cli-tool-list .cli-command-exit-reported .yomni-tool-execution-error,
-.cli-tool-list .cli-command-exit-reported[data-open="true"] .yomni-tool-execution-metric {
+.cli-tool-list .cli-command-exit-reported .yomni-tool-execution-metric {
   display: none;
 }
 
@@ -458,20 +464,24 @@
   --yomni-tool-summary-inset: 20px;
 }
 
-.cli-tool-list .yomni-tool-execution-target {
-  font-weight: inherit;
+.cli-tool-list .yomni-tool-execution[data-variant="standard"] :is(.yomni-tool-execution-badge, .yomni-tool-execution-target) {
+  font: inherit;
+}
+
+.cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-metric {
+  font-size: 0.875em;
 }
 
 .cli-command-activity .cli-command-toggle {
   width: fit-content;
   max-width: 100%;
-  min-height: 24px;
-  padding: 2px 5px;
+  min-height: var(--cli-tool-row-height, 29px);
+  padding: 4px 5px;
   gap: 7px;
   color: var(--yomni-muted);
-  font-size: calc(var(--yomni-ui-size, 14px) - 1px);
+  font-size: var(--yomni-ui-size, 14px);
   font-weight: inherit;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .cli-command-activity .cli-command-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) {
@@ -492,7 +502,7 @@
 }
 
 .cli-command-status {
-  font-size: 0.9em;
+  white-space: nowrap;
 }
 
 .cli-command-activity[data-state="failed"] :is(.cli-command-status, .yomni-agent-console > small[role="status"]) {

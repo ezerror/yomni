@@ -41,8 +41,8 @@ export function CliCommandActivity({
         {state === "running" ? (
           <LoaderCircle size={14} className="yomni-agent-spin" aria-hidden="true" />
         ) : <Terminal size={14} aria-hidden="true" />}
+        {state === "failed" && <span className="cli-command-status">{label}</span>}
         <span className="cli-command-preview" dir="auto">{preview}</span>
-        {!open && status && <small className="cli-command-status">{status}</small>}
         <ChevronRight size={12} className="cli-command-chevron" aria-hidden="true" />
       </button>
       <AgentDisclosure open={open} id={id} className="yomni-tool-execution-detail">

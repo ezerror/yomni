@@ -17,7 +17,7 @@ const call: ToolCall = {
   input: { command: "npm run verify", cwd: "D:/workspace/example" },
 };
 
-function commandCard(exitCode: number, compact: boolean) {
+function commandCard(exitCode: number, compact: boolean, open = true) {
   const message: ChatMessage = {
     id: "result-1",
     role: "tool",
@@ -37,7 +37,7 @@ function commandCard(exitCode: number, compact: boolean) {
           state={exitCode ? "failed" : "done"}
           compact={compact}
           zh={false}
-          open
+          open={open}
           onToggle={() => {}}
         />
       </UiProvider>
@@ -66,4 +66,10 @@ it("keeps the actual failure code below the CLI output", () => {
   expect(failed).toContain('data-state="failed"');
   expect(failed).toMatch(/Verification output.*role="status">Exit code 7<\/small>/s);
   expect(failed).not.toContain("0.3 s");
+});
+
+it("identifies a collapsed CLI failure before the command", () => {
+  const failed = commandCard(7, true, false);
+  expect(failed).toContain('aria-label="Command failed npm run verify Exit code 7"');
+  expect(failed).toMatch(/>Command failed<\/span><span class="cli-command-preview"[^>]*>npm run verify<\/span>/);
 });
