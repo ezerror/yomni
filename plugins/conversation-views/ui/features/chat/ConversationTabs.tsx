@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
   ConversationExecutorRef,
@@ -62,6 +63,7 @@ export function ConversationTabs({
   profiles,
   preferredModel,
   canHandoff,
+  surfaceActionTarget,
   onAgentReturned,
   onPrepareAgentConversation,
   historyNavigationKey,
@@ -88,6 +90,7 @@ export function ConversationTabs({
   profiles: readonly ModelProfile[];
   preferredModel: ModelSelection;
   canHandoff: boolean;
+  surfaceActionTarget: HTMLElement | null;
   onAgentReturned(): Promise<void>;
   onPrepareAgentConversation(sessionId: SessionId): Promise<void>;
   historyNavigationKey?: number | undefined;
@@ -358,9 +361,24 @@ export function ConversationTabs({
   const handoffLabel = t(returning
     ? "conversation.tabs.returnAgentToChat"
     : "conversation.tabs.continueAgentInTerminal");
+  const showSurfaceAction = terminal && (
+    returning || (!panels.activeMainPanel && (handoffAgent || terminalHandoff))
+  );
 
   return (
     <div className="conversation-tabs" {...detachDrop}>
+      {surfaceActionTarget && showSurfaceAction && createPortal(
+        <PanelDockAction
+          className="conversation-surface-action"
+          aria-busy={changingSurface}
+          disabled={disabled || changingSurface}
+          onClick={() => void changeSurface()}
+        >
+          {returning ? <MessageSquare size={15} aria-hidden="true" /> : <Terminal size={15} aria-hidden="true" />}
+          {handoffLabel}
+        </PanelDockAction>,
+        surfaceActionTarget,
+      )}
       <PanelTabStrip
         activeId={selected}
         listLabel={listLabel}
@@ -369,18 +387,6 @@ export function ConversationTabs({
           setAnchor(target);
         }}
         trailingAction={
-          <>
-          {terminal && ((handoffAgent && !panels.activeMainPanel) || terminalHandoff) && (
-            <PanelDockAction
-              className="conversation-surface-action"
-              aria-busy={changingSurface}
-              disabled={disabled || changingSurface}
-              onClick={() => void changeSurface()}
-            >
-              {returning ? <MessageSquare size={15} aria-hidden="true" /> : <Terminal size={15} aria-hidden="true" />}
-              {handoffLabel}
-            </PanelDockAction>
-          )}
           <Tooltip content={addLabel}>
             <PanelDockAction
               aria-label={addLabel}
@@ -396,7 +402,6 @@ export function ConversationTabs({
               <Plus size={16} />
             </PanelDockAction>
           </Tooltip>
-          </>
         }
       >
         {tabs.map((tab) => (

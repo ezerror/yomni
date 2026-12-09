@@ -17,12 +17,17 @@
   font-size: calc(var(--yomni-ui-size, 14px) - 1px);
 }
 
-.conversation-tabs .yomni-panel-dock-action:disabled {
+.conversation-tabs .yomni-panel-dock-action:disabled,
+.conversation-surface-action:disabled {
   opacity: 0.5;
   cursor: default;
 }
 
-.conversation-tabs .conversation-surface-action {
+.conversation-surface-slot {
+  display: contents;
+}
+
+.conversation-surface-action.yomni-panel-dock-action {
   display: inline-flex;
   gap: 5px;
   padding-inline: 7px;

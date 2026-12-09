@@ -194,6 +194,7 @@ interface Props {
     submissionPending: boolean,
     selection: ModelSelection,
     canHandoff: boolean,
+    surfaceActionTarget: HTMLElement | null,
   ) => React.ReactNode;
   readonly projectId: string;
   readonly requestProjectForNewConversation?: ((draft: ComposerDraft) => void) | undefined;
@@ -313,6 +314,7 @@ export function ChatWorkspace({
   const activeMainPanel =
     paneActive && !sidePanel && renderConversationTabs ? panels.activeMainPanel : "";
   const activeMainTab = panels.mainPanels.find(({ id }) => id === activeMainPanel)?.tab;
+  const [surfaceActionTarget, setSurfaceActionTarget] = useState<HTMLSpanElement | null>(null);
   const { tools, revisions, open: openPluginUi } = usePluginUi();
   const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
   const headerItems = useUiSlotDirectory("yomni.app-conversations.header");
@@ -2707,7 +2709,7 @@ export function ChatWorkspace({
         className={renderConversationTabs ? "topbar conversation-tab-topbar" : "topbar"}
         titleContent={renderConversationTabs?.(pending, selection, Boolean(
           conversation?.messages.some(({ role }) => role === "assistant") && !running,
-        ))}
+        ), surfaceActionTarget)}
         titleIcon={
           presentation.icon && !workbenchView ? (
             presentation.icon
@@ -2762,7 +2764,8 @@ export function ChatWorkspace({
             )}
           </>
         }
-        actions={activeMainPanel ? (
+        actions={<>
+          {activeMainPanel ? (
           <>
             {activeMainTab && !activeMainTab.mainOnly && <Tooltip content={t("conversation.tabs.returnPanel")}>
               <PanelDockAction
@@ -2772,7 +2775,6 @@ export function ChatWorkspace({
                 <PanelRightClose size={16} />
               </PanelDockAction>
             </Tooltip>}
-            {!panels.layout.visible.right && <PanelLayoutControls />}
           </>
         ) :
           <>
@@ -2967,9 +2969,13 @@ export function ChatWorkspace({
                 </span>
               </ChatToolbarButton>
             )}
-            {!panels.layout.visible.right && <PanelLayoutControls />}
           </>
-        }
+          }
+          {paneActive && renderConversationTabs && (
+            <span className="conversation-surface-slot" ref={setSurfaceActionTarget} />
+          )}
+          {!panels.layout.visible.right && <PanelLayoutControls />}
+        </>}
       />}
       {activeMainPanel && <MainPanelContent labelledBy={`main-tool-tab-${activeMainPanel}`} />}
       {findOpen && (

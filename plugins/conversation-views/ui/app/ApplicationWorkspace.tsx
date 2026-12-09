@@ -2213,7 +2213,7 @@ function ProjectApp({
     const sessionId = scopedUiSession(domainProjectId(projectId) ?? "", active);
     const selectedTabId = active?.id ?? "";
     const renderTabs = showConversationTabs && !presentation.contextKey
-      ? (submissionPending: boolean, composerSelection: import("@yomni/contracts").ModelSelection, canHandoff: boolean) => (
+      ? (submissionPending: boolean, composerSelection: import("@yomni/contracts").ModelSelection, canHandoff: boolean, surfaceActionTarget: HTMLElement | null) => (
                 <ConversationTabs
                   activeId={selectedTabId}
                   tabs={retained && active && !terminalSetupSessions.has(active.id) && !tabsWithTitles.some((tab) => tab.id === active.id)
@@ -2223,6 +2223,7 @@ function ProjectApp({
                   profiles={api.enabledProfiles}
                   preferredModel={composerSelection}
                   canHandoff={canHandoff || (active?.messages.length === 0 && !submissionPending)}
+                  surfaceActionTarget={surfaceActionTarget}
                   onAgentReturned={async () => {
                     await conversations.refresh();
                     setWorkbenchError("");
@@ -2275,7 +2276,7 @@ function ProjectApp({
     const setup = active && agentSetups.get(active.id);
     const pane = setup && active && renderTabs ? (
         <div className="workspace">
-          <div className="topbar conversation-tab-topbar">{renderTabs(false, selection, false)}</div>
+          <div className="topbar conversation-tab-topbar">{renderTabs(false, selection, false, null)}</div>
           <AgentInstallView
             key={active.id}
             agent={setup}
