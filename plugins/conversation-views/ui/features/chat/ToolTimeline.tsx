@@ -248,7 +248,7 @@ export function ToolTimeline({
           <VirtualTurn
             key={call.id}
             toolCallId={call.id}
-            estimate={44}
+            estimate={compact ? 21 : 44}
             initialVisible={index >= calls.length - 4}
             pinned={!message || open || pinned}
           >

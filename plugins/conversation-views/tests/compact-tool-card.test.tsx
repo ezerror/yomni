@@ -49,8 +49,9 @@ it("shows the CLI command output without the working directory or successful exi
   const compact = commandCard(0, true);
   expect(compact).toContain('class="cli-command-activity"');
   expect(compact).toContain('aria-expanded="true"');
+  expect(compact).toContain('class="cli-command-heading">Terminal output</div>');
   expect(compact).toContain("Verification output");
-  expect(compact).toContain("Call details");
+  expect(compact).toContain("<summary>Call details</summary>");
   expect(compact).not.toContain("D:/workspace/example");
   expect(compact).not.toContain("Exit code 0");
   expect(compact).not.toContain("0.3 s");
@@ -64,7 +65,7 @@ it("shows the CLI command output without the working directory or successful exi
 it("keeps the actual failure code below the CLI output", () => {
   const failed = commandCard(7, true);
   expect(failed).toContain('data-state="failed"');
-  expect(failed).toMatch(/Verification output.*role="status">Exit code 7<\/small>/s);
+  expect(failed).toMatch(/Verification output.*class="cli-command-exit" role="status">Exit code 7<\/small>/s);
   expect(failed).not.toContain("0.3 s");
 });
 

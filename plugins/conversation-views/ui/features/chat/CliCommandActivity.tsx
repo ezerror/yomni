@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { AgentDisclosure, useDisclosureVisibility } from "@yomni/ui/agent-disclosure";
-import { Braces, ChevronRight, LoaderCircle, Terminal } from "@yomni/ui/icons";
+import { ChevronRight, LoaderCircle, Terminal } from "@yomni/ui/icons";
 import { useLabel } from "@yomni/ui/provider";
 
 export function CliCommandActivity({
@@ -47,22 +47,26 @@ export function CliCommandActivity({
       </button>
       <AgentDisclosure open={open} id={id} className="yomni-tool-execution-detail">
         <div className="cli-command-body" data-live-terminal-reading={state === "running" ? "" : undefined}>
+          <div className="cli-command-heading">{localize("终端输出", "Terminal output")}</div>
           {children}
-          <details className="cli-command-diagnostics yomni-tool-execution-raw" onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
-            <summary><Braces size={13} aria-hidden="true" />{localize("调用详情", "Call details")}</summary>
-            {open && visible && detailsOpen && (
-              <>
-                <p>{localize("参数", "Arguments")}</p>
-                <pre>{JSON.stringify(input, null, 2)}</pre>
-                {result !== undefined && (
-                  <>
-                    <p>{localize("原始结果", "Raw output")}</p>
-                    <pre>{typeof result === "string" ? result : JSON.stringify(result, null, 2)}</pre>
-                  </>
-                )}
-              </>
-            )}
-          </details>
+          <div className="cli-command-footer">
+            <details className="cli-command-diagnostics yomni-tool-execution-raw" onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
+              <summary>{localize("调用详情", "Call details")}</summary>
+              {open && visible && detailsOpen && (
+                <>
+                  <p>{localize("参数", "Arguments")}</p>
+                  <pre>{JSON.stringify(input, null, 2)}</pre>
+                  {result !== undefined && (
+                    <>
+                      <p>{localize("原始结果", "Raw output")}</p>
+                      <pre>{typeof result === "string" ? result : JSON.stringify(result, null, 2)}</pre>
+                    </>
+                  )}
+                </>
+              )}
+            </details>
+            {status && <small className="cli-command-exit" role="status">{status}</small>}
+          </div>
         </div>
       </AgentDisclosure>
     </div>

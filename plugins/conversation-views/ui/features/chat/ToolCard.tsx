@@ -130,6 +130,8 @@ export function ToolCard({
         : undefined) ??
     streamingPreview?.path ??
     toolTarget(call, message, presentation);
+  const showCliCommand = compactCommand && command && target && !definition && !renderResult &&
+    !awaitingApproval && !awaitingInput && (state !== "failed" || reportedExit);
   const consoleOutput = nativeCommand
     ? {
         ...nativeCommand,
@@ -147,6 +149,7 @@ export function ToolCard({
     <AgentConsoleResult
       {...consoleOutput}
       cwd={compactCommand ? undefined : consoleOutput.cwd}
+      status={showCliCommand ? undefined : consoleOutput.status}
       followOutput={state === "running"}
       readOutput={hasPagedOutput ? readOutput : undefined}
     />
@@ -240,8 +243,7 @@ export function ToolCard({
       ))}
     </>
   );
-  if (compactCommand && command && target && !definition && !renderResult &&
-      !awaitingApproval && !awaitingInput && (state !== "failed" || reportedExit)) {
+  if (showCliCommand) {
     return (
       <CliCommandActivity
         label={commandLabel}
