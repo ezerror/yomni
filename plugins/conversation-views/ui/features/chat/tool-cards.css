@@ -838,6 +838,10 @@
   vertical-align: top;
 }
 
+.conversation-turn[data-transcript="cli"] .message-row.assistant .message-inline-image {
+  max-width: 100%;
+}
+
 .message-inline-image > button {
   display: block;
   max-width: 100%;

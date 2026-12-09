@@ -122,7 +122,6 @@ export function ProcessActivity({
       label={compact ? compactLabel : props.label}
       status={awaitingInput ? "waiting" : props.status}
       summary={compact ? currentAction : summary}
-      {...(compact ? { failedToolCount: failedCalls.length } : {})}
       expandedActions={running && (earlier > 0 || (showEarlier && recentStart > 0)) ? (
         <Button variant="ghost" size="small" className="process-trace-filter" data-activity-review aria-expanded={showEarlier} onClick={() => {
           setRetainedStart(undefined);

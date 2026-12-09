@@ -38,6 +38,15 @@ it("prefers the complete script from the native command action", () => {
   expect(displayCodexCommand(raw, script)).toBe(script);
 });
 
+it.each(["cli.commandExecution", "cli.Bash"])("recovers the script when older imports flatten argv (%s)", (name) => {
+  const launcher = String.raw`C:\Program Files\WindowsApps\ExampleRuntime\pwsh.exe -Command`;
+  const script = "Get-Content first.ts; Get-Content second.ts";
+  const call = { id: "command", name, input: { command: `${launcher} ${script}`, displayCommand: script } };
+  expect(nativeCommandDetails(call)?.command).toBe(script);
+  expect(compactCommandPreview(call)).toBe(script);
+  expect(nativeCommandDetails({ ...call, input: { ...call.input, displayCommand: "Get-Content second.ts" } })?.command).toBe(call.input.command);
+});
+
 it("shows the complete Linux script from a recorded Codex wrapper", () => {
   const script = "pwd -P; git rev-parse --show-toplevel; git worktree list --porcelain; cat scope-proof.txt";
   expect(displayCodexCommand(`/bin/bash -c '${script}'`, "pwd -P")).toBe(script);

@@ -601,6 +601,39 @@
   max-height: 200px;
 }
 
+@property --cli-output-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --cli-output-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@supports (animation-timeline: scroll(self block)) and (mask-composite: subtract) {
+  .cli-command-body .yomni-agent-console [data-console-text="output"] > pre {
+    --cli-output-fade: 12px;
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(black, transparent) top / 100% var(--cli-output-fade-start) no-repeat no-clip,
+      linear-gradient(transparent, black) bottom / 100% var(--cli-output-fade-end) no-repeat no-clip;
+    animation: cli-output-start linear both, cli-output-end linear both;
+    animation-timeline: scroll(self block);
+    animation-range: 0 var(--cli-output-fade), calc(100% - var(--cli-output-fade)) 100%;
+  }
+}
+
+@keyframes cli-output-start {
+  to { --cli-output-fade-start: var(--cli-output-fade); }
+}
+
+@keyframes cli-output-end {
+  from { --cli-output-fade-end: var(--cli-output-fade); }
+}
+
 @media (hover: hover) {
   .cli-command-body .yomni-agent-console-text:not(:hover, :focus-within) .yomni-agent-console-copy {
     opacity: 0;
@@ -609,39 +642,13 @@
 }
 
 .cli-command-footer {
-  position: relative;
   padding: 2px 9px 4px;
   color: var(--yomni-muted);
   font-size: 0.875em;
   line-height: 1.5;
+  text-align: end;
 }
 
 .cli-command-exit {
-  position: absolute;
-  inset-block-start: 2px;
-  inset-inline-end: 9px;
   font: inherit;
-}
-
-.cli-command-diagnostics.yomni-tool-execution-raw {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.cli-command-diagnostics > summary {
-  display: block;
-  width: fit-content;
-  list-style: none;
-  cursor: pointer;
-}
-
-.cli-command-diagnostics > summary:is(:hover, :focus-visible) {
-  color: var(--yomni-ink);
-  text-decoration: underline;
-}
-
-.cli-command-diagnostics > p {
-  margin: 4px 0;
 }

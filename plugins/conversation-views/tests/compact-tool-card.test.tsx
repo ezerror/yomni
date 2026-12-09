@@ -51,7 +51,8 @@ it("shows the CLI command output without the working directory or successful exi
   expect(compact).toContain('aria-expanded="true"');
   expect(compact).toContain('class="cli-command-heading">Terminal output</div>');
   expect(compact).toContain("Verification output");
-  expect(compact).toContain("<summary>Call details</summary>");
+  expect(compact).not.toContain("Call details");
+  expect(compact).toContain('class="cli-command-exit" role="status">Succeeded</small>');
   expect(compact).not.toContain("D:/workspace/example");
   expect(compact).not.toContain("Exit code 0");
   expect(compact).not.toContain("0.3 s");
@@ -65,7 +66,7 @@ it("shows the CLI command output without the working directory or successful exi
 it("keeps the actual failure code below the CLI output", () => {
   const failed = commandCard(7, true);
   expect(failed).toContain('data-state="failed"');
-  expect(failed).toMatch(/Verification output.*class="cli-command-exit" role="status">Exit code 7<\/small>/s);
+  expect(failed).toMatch(/Verification output.*class="cli-command-exit" role="status">Failed · Exit code 7<\/small>/s);
   expect(failed).not.toContain("0.3 s");
 });
 
@@ -74,3 +75,25 @@ it("identifies a collapsed CLI failure before the command", () => {
   expect(failed).toContain('aria-label="Command failed npm run verify Exit code 7"');
   expect(failed).toMatch(/>Command failed<\/span><span class="cli-command-preview"[^>]*>npm run verify<\/span>/);
 });
+
+it.each(["cli.codegraph/codegraph_explore", "cli.mcp__codegraph__codegraph_explore"])(
+  "shows a readable CLI MCP title without dumping the arguments (%s)",
+  (name) => {
+    const html = renderToStaticMarkup(
+      <I18nextProvider i18n={i18n}>
+        <ToolCard
+          call={{ id: "mcp-1", name, executionOrigin: "external-mcp", input: { query: "Find exported symbols" } }}
+          label={name}
+          state="done"
+          compact
+          zh={false}
+          open={false}
+          onToggle={() => {}}
+        />
+      </I18nextProvider>,
+    );
+    expect(html).toContain("Codegraph explore");
+    expect(html).not.toContain("Find exported symbols");
+    expect(html).not.toContain(name);
+  },
+);

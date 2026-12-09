@@ -38,20 +38,28 @@ export function nativeCommandDetails(call: ToolCall, result?: ChatMessage) {
     | { command?: unknown; displayCommand?: unknown; cwd?: unknown }
     | undefined;
   const command = typeof input?.command === "string" ? input.command : undefined;
+  const action = typeof input?.displayCommand === "string" ? input.displayCommand.trim() : undefined;
   const output = result?.content ?? call.outputPreview;
   return {
-    command:
-      command && call.name === "cli.commandExecution"
-        ? displayCodexCommand(
-            command,
-            typeof input?.displayCommand === "string" ? input.displayCommand : undefined,
-          )
-        : command,
+    command: command && (
+      restoredPowerShellScript(command, action) ??
+      (call.name === "cli.commandExecution" ? displayCodexCommand(command, action) : command)
+    ),
     cwd: typeof input?.cwd === "string" ? input.cwd : undefined,
     output: result && call.name === "cli.Bash" && output
       ? claudeBashOutput(output)
       : output,
   };
+}
+
+/** Older imports flattened argv. Strip the launcher only if the recorded script proves its boundary. */
+function restoredPowerShellScript(command: string, action: string | undefined) {
+  const launch = command.trim();
+  if (!action || !launch.endsWith(action)) return;
+  const prefix = launch.slice(0, -action.length);
+  if (/^(?:[a-z]:[\\/]|[\\/]{2})[^"'\r\n;&|<>]+[\\/](?:powershell|pwsh)\.exe\s+(?:(?:-NoLogo|-NoProfile|-NonInteractive|-ExecutionPolicy\s+\w+)\s+)*-(?:Command|c)\s+$/i.test(prefix)) {
+    return action;
+  }
 }
 
 /** Keep launcher paths in the command details and show the executable name in the activity. */

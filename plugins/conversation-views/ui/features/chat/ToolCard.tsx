@@ -20,6 +20,7 @@ import {
 import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
 import { compactCommandPreview, nativeCommandDetails } from "./commandDisplay";
+import { cliMcpLabel } from "./cliToolPresentation";
 import { codexFileChanges, codexFileChangeStats } from "./codex-file-changes";
 import { isLocalImage, MarkdownImage } from "./MarkdownImage";
 import type { ConversationFindMatch } from "./conversation-find-documents";
@@ -85,6 +86,7 @@ export function ToolCard({
   const failure = state === "failed" ? toolResult(message) : undefined;
   const setup = failure && toolSetupSettingsTarget(call, message);
   const compactCommand = compact && !!nativeCommand;
+  const mcpLabel = compact && !definition ? cliMcpLabel(call) : undefined;
   const commandLabel = compactCommand && state === "failed" && !setup && !failure?.approvalDeclined
     ? (zh ? "命令执行失败" : "Command failed")
     : label;
@@ -250,8 +252,6 @@ export function ToolCard({
         preview={target}
         status={consoleOutput?.status}
         state={state}
-        input={call.input}
-        result={executionOutput}
         open={open}
         onOpenChange={onToggle}
       >
@@ -264,8 +264,8 @@ export function ToolCard({
       name={call.name}
       {...(reportedExit ? { className: "cli-command-exit-reported" } : {})}
       kind={kind}
-      title={commandLabel}
-      target={target}
+      title={mcpLabel ?? commandLabel}
+      target={mcpLabel ? "" : target}
       metric={compactCommand ? undefined : metric}
       commandOutcome={displayedOutcome}
       state={state}

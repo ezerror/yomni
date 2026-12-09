@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from "react";
-import { AgentDisclosure, useDisclosureVisibility } from "@yomni/ui/agent-disclosure";
+import { useId, type ReactNode } from "react";
+import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
 import { ChevronRight, LoaderCircle, Terminal } from "@yomni/ui/icons";
 import { useLabel } from "@yomni/ui/provider";
 
@@ -8,8 +8,6 @@ export function CliCommandActivity({
   preview,
   status,
   state,
-  input,
-  result,
   open,
   onOpenChange,
   children,
@@ -18,16 +16,15 @@ export function CliCommandActivity({
   preview: string;
   status?: string | undefined;
   state: "running" | "done" | "failed" | "interrupted";
-  input: unknown;
-  result: unknown;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
 }) {
   const id = useId();
   const localize = useLabel();
-  const visible = useDisclosureVisibility();
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const outcome = state === "done" ? localize("成功", "Succeeded")
+    : state === "failed" ? [localize("失败", "Failed"), status].filter(Boolean).join(" · ")
+    : status ?? localize("执行中", "Running");
   return (
     <div className="cli-command-activity" data-kind="terminal" data-state={state}>
       <button
@@ -50,22 +47,7 @@ export function CliCommandActivity({
           <div className="cli-command-heading">{localize("终端输出", "Terminal output")}</div>
           {children}
           <div className="cli-command-footer">
-            <details className="cli-command-diagnostics yomni-tool-execution-raw" onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
-              <summary>{localize("调用详情", "Call details")}</summary>
-              {open && visible && detailsOpen && (
-                <>
-                  <p>{localize("参数", "Arguments")}</p>
-                  <pre>{JSON.stringify(input, null, 2)}</pre>
-                  {result !== undefined && (
-                    <>
-                      <p>{localize("原始结果", "Raw output")}</p>
-                      <pre>{typeof result === "string" ? result : JSON.stringify(result, null, 2)}</pre>
-                    </>
-                  )}
-                </>
-              )}
-            </details>
-            {status && <small className="cli-command-exit" role="status">{status}</small>}
+            <small className="cli-command-exit" role="status">{outcome}</small>
           </div>
         </div>
       </AgentDisclosure>

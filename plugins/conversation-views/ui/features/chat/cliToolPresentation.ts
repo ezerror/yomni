@@ -1,5 +1,20 @@
-import type { ToolPresentation } from "@yomni/contracts";
+import type { ToolCall, ToolPresentation } from "@yomni/contracts";
 import { isNativeCommandTool } from "./commandDisplay";
+
+export function cliMcpLabel(call: ToolCall): string | undefined {
+  if (call.executionOrigin !== "external-mcp") return;
+  const name = call.name.replace(/^cli\./, "");
+  const identity = /^mcp__([^/]+?)__(.+)$/.exec(name) ?? /^([^/]+)\/(.+)$/.exec(name);
+  if (!identity) return;
+  const server = identity[1]!;
+  const tool = identity[2]!;
+  const plain = tool.replace(/[_-]+/g, " ").trim();
+  if (!plain) return call.title?.trim() || undefined;
+  const label = plain.toLowerCase().startsWith(`${server.toLowerCase()} `)
+    ? plain
+    : `${server.replace(/[_-]+/g, " ")} ${plain}`;
+  return call.title?.trim() || label.replace(/^./u, (letter) => letter.toUpperCase());
+}
 
 /** Display names stay in the UI; CLI protocol names remain unchanged in history. */
 export function cliToolPresentation(
