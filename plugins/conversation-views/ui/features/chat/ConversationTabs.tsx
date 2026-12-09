@@ -182,7 +182,7 @@ export function ConversationTabs({
       agentLaunchTicket: request.ticket,
       ...(request.linked ? { handoffSession: sessionId } : { historyTerminal: true }),
       ...(request.historyKey ? { historyKey: request.historyKey } : {}),
-    }), undefined, { transient: true });
+    }), undefined, { mainOnly: true });
   });
   const requestedHistory = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -242,7 +242,7 @@ export function ConversationTabs({
             ...(sessionId ? { handoffSession: sessionId } : {}),
           }),
           undefined,
-          { transient: true },
+          { mainOnly: true },
         );
         if (replaceSetup) onReplaceSetupTab(replaceSetup);
       } else {
@@ -341,7 +341,6 @@ export function ConversationTabs({
     return [{
       id,
       tab,
-      historyTerminal: resource.historyTerminal,
       label: resource.historyTerminal ? tab.title : tab.contentTitle || tab.title,
       icon: <PanelTabIcon tab={tab} launcher={descriptors.find(({ id }) => id === tab.id)?.launcher} />,
     }];
@@ -372,16 +371,15 @@ export function ConversationTabs({
         trailingAction={
           <>
           {terminal && ((handoffAgent && !panels.activeMainPanel) || terminalHandoff) && (
-            <Tooltip content={handoffLabel}>
-              <PanelDockAction
-                aria-label={handoffLabel}
-                aria-busy={changingSurface}
-                disabled={disabled || changingSurface}
-                onClick={() => void changeSurface()}
-              >
-                {returning ? <MessageSquare size={15} /> : <Terminal size={15} />}
-              </PanelDockAction>
-            </Tooltip>
+            <PanelDockAction
+              className="conversation-surface-action"
+              aria-busy={changingSurface}
+              disabled={disabled || changingSurface}
+              onClick={() => void changeSurface()}
+            >
+              {returning ? <MessageSquare size={15} aria-hidden="true" /> : <Terminal size={15} aria-hidden="true" />}
+              {handoffLabel}
+            </PanelDockAction>
           )}
           <Tooltip content={addLabel}>
             <PanelDockAction
@@ -433,14 +431,14 @@ export function ConversationTabs({
             </PanelDockTab>
           </div>
         ))}
-        {toolTabs.map(({ id, tab, label, icon, historyTerminal }) => (
+        {toolTabs.map(({ id, tab, label, icon }) => (
           <div
             key={id}
             data-panel-tab-id={id}
             className="panel-tab"
-            draggable={!disabled && !historyTerminal}
+            draggable={!disabled && !tab.mainOnly}
             onDragStart={(event) => {
-              if (historyTerminal) return;
+              if (tab.mainOnly) return;
               event.dataTransfer.effectAllowed = "move";
               event.dataTransfer.setData(mainPanelDrag, id);
             }}

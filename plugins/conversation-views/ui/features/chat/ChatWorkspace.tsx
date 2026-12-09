@@ -312,6 +312,7 @@ export function ChatWorkspace({
   const panels = usePanels();
   const activeMainPanel =
     paneActive && !sidePanel && renderConversationTabs ? panels.activeMainPanel : "";
+  const activeMainTab = panels.mainPanels.find(({ id }) => id === activeMainPanel)?.tab;
   const { tools, revisions, open: openPluginUi } = usePluginUi();
   const workbenchItems = useMountedUiSlot("yomni.app-conversations.workbenches");
   const headerItems = useUiSlotDirectory("yomni.app-conversations.header");
@@ -2763,14 +2764,14 @@ export function ChatWorkspace({
         }
         actions={activeMainPanel ? (
           <>
-            <Tooltip content={t("conversation.tabs.returnPanel")}>
+            {activeMainTab && !activeMainTab.mainOnly && <Tooltip content={t("conversation.tabs.returnPanel")}>
               <PanelDockAction
                 aria-label={t("conversation.tabs.returnPanel")}
                 onClick={() => panels.returnMainPanel(activeMainPanel)}
               >
                 <PanelRightClose size={16} />
               </PanelDockAction>
-            </Tooltip>
+            </Tooltip>}
             {!panels.layout.visible.right && <PanelLayoutControls />}
           </>
         ) :

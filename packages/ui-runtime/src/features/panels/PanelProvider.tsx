@@ -60,6 +60,7 @@ export interface PanelTab {
   childSessionId?: string;
   local?: boolean;
   transient?: boolean;
+  mainOnly?: boolean;
   expandWhenNarrow?: boolean;
   stageId?: string;
   key: string;
@@ -75,6 +76,7 @@ interface MainPanelTab {
   readonly tab: PanelTab;
 }
 type PanelDestination = DockRegion | "main";
+type MainPanelOptions = { transient?: boolean; mainOnly?: boolean };
 const Context = createContext({
   stageTargets: new Map<string, HTMLElement>(),
   setStageTarget: (_id: string, _element: HTMLElement | null) => {},
@@ -127,7 +129,7 @@ const Context = createContext({
     _region?: DockRegion,
   ) => {},
   openWeb: (_url: string, _title: string): boolean => false,
-  openMain: (_id: string, _title: string, _resource?: string, _workspacePath?: string, _options?: { transient?: boolean }) => {},
+  openMain: (_id: string, _title: string, _resource?: string, _workspacePath?: string, _options?: MainPanelOptions) => {},
   openFile: (
     _path: string,
     _title: string,
@@ -193,7 +195,7 @@ export function PanelProvider({
         sessionId?: string;
         region?: PanelDestination;
         workspacePath?: string;
-        transient?: boolean;
+        options?: MainPanelOptions;
       }
     | undefined
   >(undefined);
@@ -466,7 +468,7 @@ export function PanelProvider({
   const returning = useRef(new Set<string>());
   const returnMainPanel = useStableEvent(async (id: string) => {
     const entry = mainPanels.find((item) => item.id === id);
-    if (!entry || !mainPanelsEnabled || returning.current.has(id)) return;
+    if (!entry || entry.tab.mainOnly || !mainPanelsEnabled || returning.current.has(id)) return;
     returning.current.add(id);
     try {
       const origin = workspace.origin(entry.workspaceKey);
@@ -508,7 +510,7 @@ export function PanelProvider({
       nativeSurfaceId?: string,
       region?: PanelDestination,
       workspacePath?: string,
-      transient?: boolean,
+      options?: MainPanelOptions,
     ) => {
       const descriptor = descriptors.find(
         (item) =>
@@ -535,7 +537,7 @@ export function PanelProvider({
           ...(resource ? { resource } : {}),
           ...(region ? { region } : {}),
           ...(workspacePath ? { workspacePath } : {}),
-          ...(transient ? { transient } : {}),
+          ...(options ? { options } : {}),
         };
         void ensureSession().catch((e) => {
           pending.current = undefined;
@@ -578,6 +580,7 @@ export function PanelProvider({
                     // An explicit open request admits a previously restored tab again.
                     restored: false,
                     frontend: Boolean(descriptor.frontend),
+                    ...(options?.mainOnly ? { mainOnly: true, transient: true } : {}),
                     ...(nativeSurfaceId ? { nativeSurfaceId } : {}),
                   }
                 : tab,
@@ -592,7 +595,8 @@ export function PanelProvider({
                 sessionId,
                 projectId,
                 frontend: Boolean(descriptor.frontend),
-                ...(transient ? { transient } : {}),
+                ...(options?.transient || options?.mainOnly ? { transient: true } : {}),
+                ...(options?.mainOnly ? { mainOnly: true } : {}),
                 ...(nativeSurfaceId ? { nativeSurfaceId } : {}),
                 ...(descriptor.scope
                   ? {
@@ -609,14 +613,16 @@ export function PanelProvider({
       );
       if (region === "main") {
         // Record the panel's home without opening the right dock.
-        setLayout((current) =>
-          paneForTab(current, key)
-            ? current
-            : {
-                ...moveTabToRegion(openTab(current, key), key, "right"),
-                visible: current.visible,
-              },
-        );
+        if (!options?.mainOnly) {
+          setLayout((current) =>
+            paneForTab(current, key)
+              ? current
+              : {
+                  ...moveTabToRegion(openTab(current, key), key, "right"),
+                  visible: current.visible,
+                },
+          );
+        }
         parkPanelHost(instance);
         setDetached((current) =>
           current.includes(instance) ? current : [...current, instance],
@@ -672,7 +678,7 @@ export function PanelProvider({
     ) {
       const next = pending.current;
       pending.current = undefined;
-      open(next.id, next.title, next.resource, undefined, next.region, next.workspacePath, next.transient);
+      open(next.id, next.title, next.resource, undefined, next.region, next.workspacePath, next.options);
     }
   }, [sessionId, descriptors]);
   useEffect(
@@ -796,7 +802,7 @@ export function PanelProvider({
       },
       open,
       openMain: (id, title, resource, workspacePath, options) => {
-        open(id, title, resource, undefined, "main", workspacePath, options?.transient);
+        open(id, title, resource, undefined, "main", workspacePath, options);
       },
       openLocal,
       renderLocal: renderLocal ?? (() => null),

@@ -22,6 +22,14 @@
   cursor: default;
 }
 
+.conversation-tabs .conversation-surface-action {
+  display: inline-flex;
+  gap: 5px;
+  padding-inline: 7px;
+  font-size: calc(var(--yomni-ui-size, 14px) - 1px);
+  white-space: nowrap;
+}
+
 .yomni-popover-morph[popover].conversation-tabs-list {
   width: min(296px, calc(100vw - 16px));
   padding: 8px;
