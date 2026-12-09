@@ -1,12 +1,13 @@
 import { delegationResultId } from "./delegation-result";
 import { VirtualTurn } from "./VirtualTurn";
-import { ChevronRight } from "@yomni/ui/icons";
+import { ChevronRight, LoaderCircle } from "@yomni/ui/icons";
 import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
 import { AgentToolFailureCount } from "@yomni/ui/agent-activity";
 import { Button } from "@yomni/ui/primitives";
+import { useLabel } from "@yomni/ui/provider";
 import { ToolExecutionSource } from "@yomni/ui/tool-execution";
 import { useTranslation } from "react-i18next";
-import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type {
   ChatMessage,
   ToolCall,
@@ -21,7 +22,7 @@ import { usePluginUi } from "@yomni/ui-runtime";
 import { localizeMetadata } from "@yomni/contracts";
 import { ToolCard } from "./ToolCard";
 import { cliToolPresentation } from "./cliToolPresentation";
-import { isNativeCommandTool } from "./commandDisplay";
+import { compactCommandPreview, isNativeCommandTool } from "./commandDisplay";
 import { DelegationToolCard } from "./DelegationToolCard";
 import { parsedResult } from "./toolPresentation";
 import { toolExecutionOrigin } from "./tool-execution-origin";
@@ -29,7 +30,7 @@ import type { ConversationFindMatch } from "./conversation-find-documents";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
 import { ConversationTerminalOutputContext } from "./terminal-find-output";
 import { usePendingToolCalls } from "./ToolApprovalScope";
-import { toolGroupCounts } from "./tool-group-counts";
+import { cliToolGroupSummary, toolGroupCounts } from "./tool-group-counts";
 export function ToolTimeline({
   sessionId,
   calls,
@@ -40,10 +41,10 @@ export function ToolTimeline({
   renderResult,
   autoFollow = true,
   recentCallLimit,
-  groupOpen = true,
+  compact = false,
+  groupOpen = !compact,
   onGroupOpenChange,
   standalone = false,
-  compact = false,
   revealTool,
 }: {
   sessionId?: string | undefined;
@@ -62,6 +63,8 @@ export function ToolTimeline({
   revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
 }): React.JSX.Element | null {
   const { t, i18n } = useTranslation("core");
+  const label = useLabel();
+  const groupId = useId();
   const choices = useContext(ConversationDisclosureContext);
   const pendingApprovalCalls = usePendingToolCalls();
   const { tools, toolsReady, sessionId: slotSessionId } = usePluginUi();
@@ -119,8 +122,12 @@ export function ToolTimeline({
       pinned: awaitingInput || awaitingApproval || target || chosenOpen === true,
     } as const;
   });
-  const visibleGroup = entries.some((entry) => entry.awaitingInput || entry.awaitingApproval) ||
-    (onGroupOpenChange ? groupOpen : localGroupOpen);
+  const awaitingDecision = entries.some((entry) => entry.awaitingInput || entry.awaitingApproval);
+  const visibleGroup = awaitingDecision || (onGroupOpenChange ? groupOpen : localGroupOpen);
+  const changeGroupOpen = (value: boolean) => {
+    if (onGroupOpenChange) onGroupOpenChange(value);
+    else setLocalGroupOpen(value);
+  };
   let recentIds: Set<string> | undefined;
   if (running && recentCallLimit && entries.length > recentCallLimit) {
     const ordinary = entries.filter((entry) => !entry.pinned);
@@ -158,7 +165,7 @@ export function ToolTimeline({
             ? t("tools.source.codexNative")
             : !compact && origin === "claude"
               ? t("tools.source.claudeNative")
-              : origin === "yomni"
+              : !compact && origin === "yomni"
                 ? t("tools.source.yomniPlugin")
                 : undefined;
         const fallback = (
@@ -176,6 +183,7 @@ export function ToolTimeline({
                   (definitions || toolsReady ? (call.title ?? call.name) : "…"))
             }
             state={state}
+            compact={compact}
             awaitingInput={awaitingInput}
             awaitingApproval={awaitingApproval}
             zh={zh}
@@ -261,7 +269,38 @@ export function ToolTimeline({
   );
   if (standalone)
     return <div className="tool-interaction-standalone">{content}</div>;
-  if (compact) return <div className="tool-timeline-list cli-tool-list">{content}</div>;
+  if (compact) {
+    const active = entries.findLast((entry) => entry.state === "running");
+    const command = active && compactCommandPreview(active.call);
+    const activeLabel = active && (
+      command ? label(`正在运行 ${command}`, `Running ${command}`)
+        : active.definition ? localizeMetadata(active.definition, i18n.language).title
+        : active.cli?.label || active.call.title || label("正在调用工具", "Calling a tool")
+    );
+    const summary = activeLabel || cliToolGroupSummary(entries, label, zh ? "zh-CN" : "en");
+    return (
+      <div className="cli-tool-group">
+        <Button
+          size="small"
+          variant="quiet"
+          className="cli-tool-group-toggle"
+          data-activity-review
+          aria-expanded={visibleGroup}
+          aria-controls={groupId}
+          aria-disabled={awaitingDecision || undefined}
+          onClick={() => { if (!awaitingDecision) changeGroupOpen(!visibleGroup); }}
+        >
+          {active && <LoaderCircle size={14} className="yomni-agent-spin" aria-hidden="true" />}
+          <span className="cli-tool-group-label" dir="auto">{summary}</span>
+          <AgentToolFailureCount count={failedToolIds(calls, results).length} />
+          <ChevronRight size={12} className="cli-tool-group-chevron" aria-hidden="true" />
+        </Button>
+        <AgentDisclosure open={visibleGroup} id={groupId}>
+          <div className="tool-timeline-list cli-tool-list">{content}</div>
+        </AgentDisclosure>
+      </div>
+    );
+  }
   const groupLabel = [...toolGroupCounts(entries)]
     .map(([category, count]) =>
       t(category === "other" ? "tools.count" : `tools.group.${category}`, { count }),
@@ -273,8 +312,7 @@ export function ToolTimeline({
         aria-expanded={visibleGroup}
         onClick={(event) => {
           event.preventDefault();
-          if (onGroupOpenChange) onGroupOpenChange(!visibleGroup);
-          else setLocalGroupOpen(!visibleGroup);
+          changeGroupOpen(!visibleGroup);
         }}
       >
         <span>{groupLabel}</span>

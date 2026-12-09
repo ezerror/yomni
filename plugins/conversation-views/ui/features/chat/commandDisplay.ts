@@ -54,6 +54,18 @@ export function nativeCommandDetails(call: ToolCall, result?: ChatMessage) {
   };
 }
 
+/** Keep launcher paths in the command details and show the executable name in the activity. */
+export function compactCommandPreview(call: ToolCall): string | undefined {
+  const command = nativeCommandDetails(call)?.command?.trim().split(/\r?\n/, 1)[0];
+  return command?.replace(
+    /^(?:&\s+)?(?:"((?:[a-z]:[\\/]|[\\/]{2}|\/)[^"]+)"|((?:[a-z]:[\\/]|[\\/]{2}|\/)\S+))(?=\s|$)/i,
+    (match, quoted: string | undefined, unquoted: string | undefined) => {
+      const executable = (quoted ?? unquoted)?.split(/[\\/]/).at(-1);
+      return executable ? (executable.includes(" ") ? `"${executable}"` : executable) : match;
+    },
+  );
+}
+
 function posixScript(argument: string): string | undefined {
   if (/^'[^']*'(?:(?:\\'|"'")'[^']*')*$/.test(argument))
     return argument.slice(1, -1).replace(/'(?:\\'|"'")'/g, "'");

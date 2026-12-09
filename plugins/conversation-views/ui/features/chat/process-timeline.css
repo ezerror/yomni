@@ -312,8 +312,47 @@
   display: none;
 }
 
+.cli-live-tool-activity .yomni-agent-activity-toggle[aria-expanded="true"] {
+  display: none;
+}
+
 .process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-items {
   gap: 6px;
+}
+
+.cli-tool-group-toggle.yomni-button {
+  display: inline-flex;
+  justify-content: flex-start;
+  max-width: 100%;
+  min-height: 26px;
+  gap: 7px;
+  padding: 2px 5px;
+  color: var(--yomni-muted);
+  font-weight: inherit;
+  text-align: start;
+}
+
+.cli-tool-group-toggle > svg {
+  flex: none;
+}
+
+.cli-tool-group-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cli-tool-group-chevron {
+  transition: transform 160ms ease;
+}
+
+.cli-tool-group-toggle[aria-expanded="true"] .cli-tool-group-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cli-tool-group-chevron { transition: none; }
 }
 
 .process-turn[data-compact] .yomni-agent-activity .cli-tool-list {
@@ -332,6 +371,11 @@
 .cli-tool-list .yomni-tool-execution[data-variant="standard"] .yomni-tool-execution-badge svg {
   width: 14px;
   height: 14px;
+}
+
+.cli-tool-list .yomni-tool-execution[data-variant="standard"][data-kind="terminal"][data-state="done"]
+  .yomni-tool-execution-summary[aria-expanded="false"] .yomni-tool-execution-metric {
+  display: none;
 }
 
 .cli-tool-list .yomni-tool-execution[data-variant="standard"]:is([data-state="done"], [data-state="running"]) .yomni-tool-execution-indicator {

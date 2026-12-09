@@ -1,6 +1,13 @@
 import { expect, it } from "vitest";
 import type { ChatMessage } from "@yomni/contracts";
-import { displayCodexCommand, nativeCommandDetails } from "../ui/features/chat/commandDisplay";
+import { compactCommandPreview, displayCodexCommand, nativeCommandDetails } from "../ui/features/chat/commandDisplay";
+
+it("shortens the CLI activity preview while preserving the complete launch command in details", () => {
+  const command = String.raw`& "C:\Program Files\WindowsApps\ExampleRuntime\codex.exe" inspect`;
+  const call = { id: "cmd", name: "cli.commandExecution", input: { command } };
+  expect(compactCommandPreview(call)).toBe("codex.exe inspect");
+  expect(nativeCommandDetails(call)?.command).toBe(command);
+});
 
 it("shows the Windows wrapper payload as a readable multiline script", () => {
   const wrapper = String.raw`"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -Command`;

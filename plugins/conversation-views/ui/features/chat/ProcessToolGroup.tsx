@@ -7,7 +7,7 @@ import { ConversationDisclosureContext } from "./conversation-disclosure";
 
 export const ProcessToolGroup = memo(function ProcessToolGroup({
   sessionId,
-  compact,
+  compact = false,
   item,
   results,
   running,
@@ -25,19 +25,19 @@ export const ProcessToolGroup = memo(function ProcessToolGroup({
   revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
 }) {
   const choices = useContext(ConversationDisclosureContext);
-  const [open, setOpen] = useState(() => choices?.get("group", item.id) ?? true);
+  const [open, setOpen] = useState(() => choices?.get("group", item.id));
   useEffect(() => {
     if (revealTool) setOpen(true);
   }, [revealTool]);
   return (
     <ToolTimeline
       sessionId={sessionId}
-      compact={compact ?? false}
+      compact={compact}
       calls={item.calls}
       results={results}
       running={running}
-      recentCallLimit={3}
-      groupOpen={open}
+      {...(!compact ? { recentCallLimit: 3 } : {})}
+      groupOpen={open ?? !compact}
       onGroupOpenChange={(value) => {
         choices?.set("group", item.id, value);
         setOpen(value);

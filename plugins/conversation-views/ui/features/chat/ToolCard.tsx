@@ -19,7 +19,7 @@ import {
 } from "./toolPresentation";
 import { ToolIcon } from "./ToolIcon";
 import { ToolOutput } from "./ToolOutput";
-import { nativeCommandDetails } from "./commandDisplay";
+import { compactCommandPreview, nativeCommandDetails } from "./commandDisplay";
 import { codexFileChanges } from "./codex-file-changes";
 import { isLocalImage, MarkdownImage } from "./MarkdownImage";
 import type { ConversationFindMatch } from "./conversation-find-documents";
@@ -38,6 +38,7 @@ export function ToolCard({
   state,
   awaitingInput = false,
   awaitingApproval = false,
+  compact = false,
   zh,
   open,
   revealDiff,
@@ -53,6 +54,7 @@ export function ToolCard({
   state: ToolState;
   awaitingInput?: boolean;
   awaitingApproval?: boolean;
+  compact?: boolean;
   zh: boolean;
   open: boolean;
   revealDiff?: Pick<ConversationFindMatch, "fileIndex" | "diffPage"> | undefined;
@@ -109,7 +111,7 @@ export function ToolCard({
         })
       : undefined;
   const target =
-    command?.split(/\r?\n/, 1)[0] ??
+    (compact ? compactCommandPreview(call) : command?.split(/\r?\n/, 1)[0]) ??
     (nativeFiles.length === 1
       ? (nativeFiles[0]?.movePath ?? nativeFiles[0]?.path)
       : nativeFiles.length > 1

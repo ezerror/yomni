@@ -574,6 +574,7 @@ const ProcessTurn = memo(function ProcessTurn({
           <ProcessActivity
             turnId={turnId}
             compact={compact}
+            finalStarted={liveFinalAnswer}
             findMatch={findMatch}
             label={activityLabel}
             elapsed={elapsed}

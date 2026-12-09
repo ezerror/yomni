@@ -13,7 +13,7 @@ import type { ConversationFindMatch } from "./conversation-find-documents";
 import { failedToolIds } from "./process-tool-state";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
 import { cliToolPresentation } from "./cliToolPresentation";
-import { isNativeCommandTool, nativeCommandDetails } from "./commandDisplay";
+import { compactCommandPreview, isNativeCommandTool, nativeCommandDetails } from "./commandDisplay";
 import { toolGroupCounts } from "./tool-group-counts";
 import { usePendingToolCalls } from "./ToolApprovalScope";
 
@@ -28,6 +28,7 @@ export function ProcessActivity({
   turnId,
   elapsed,
   compact = false,
+  finalStarted = false,
   ...props
 }: Omit<AgentActivityProps, "items" | "failedToolCount" | "onInspectFailedTools"> & {
   items: readonly ProcessItem[];
@@ -39,6 +40,7 @@ export function ProcessActivity({
   findMatch?: ConversationFindMatch | undefined;
   turnId?: string | undefined;
   compact?: boolean;
+  finalStarted?: boolean;
 }) {
   const { tools } = usePluginUi();
   const { t, i18n } = useTranslation("core");
@@ -81,7 +83,7 @@ export function ProcessActivity({
     );
   const current = running ? entries.findLast(({ call }) => !results.has(call.id)) : undefined;
   const currentAction = current && (
-    nativeCommandDetails(current.call)?.command?.split(/\r?\n/, 1)[0] ||
+    (compact ? compactCommandPreview(current.call) : nativeCommandDetails(current.call)?.command?.split(/\r?\n/, 1)[0]) ||
     (current.definition && localizeMetadata(current.definition, i18n.language).title) ||
     current.cli?.label || current.call.title
   );
@@ -90,11 +92,12 @@ export function ProcessActivity({
   );
   const summary = currentAction || [...totals, elapsed].filter(Boolean).join(" · ");
   const compactLabel = awaitingInput ? t("conversations.activity.waiting")
-    : running ? t("conversations.activity.running")
-    : props.status === "complete" ? (elapsed ?? props.label)
+    : running && !finalStarted ? t("conversations.activity.running")
+    : props.status === "complete" || finalStarted ? (elapsed ?? props.label)
     : props.status === "denied" ? t("tools.activity.stopped")
     : props.label;
-  const open = awaitingInput ? true : revealed ?? savedOpen;
+  const open = awaitingInput ? true : revealed ?? savedOpen ??
+    (compact && finalStarted && props.collapseOnComplete !== false ? false : undefined);
   const recentStart = running ? Math.max(0, items.length - 3) : 0;
   const start = showEarlier ? 0 : Math.min(retainedStart ?? recentStart, recentStart);
   const showFailures = !running && filterFailures && failedCalls.length > 0;
@@ -108,9 +111,11 @@ export function ProcessActivity({
         );
       });
   const earlier = items.length - visibleItems.length;
+  const showLiveGroup = compact && !!current && !awaitingInput && !finalStarted;
   return (
     <AgentActivity
       {...props}
+      {...(showLiveGroup ? { className: "cli-live-tool-activity" } : {})}
       label={compact ? compactLabel : props.label}
       status={awaitingInput ? "waiting" : props.status}
       summary={compact ? currentAction : summary}
@@ -122,7 +127,7 @@ export function ProcessActivity({
         }}>
           {t(showEarlier ? "tools.group.showRecent" : "tools.activity.earlier")}
         </Button>
-      ) : !running && failedCalls.length > 0 ? (
+      ) : !compact && !running && failedCalls.length > 0 ? (
         <Button variant="ghost" size="small" className="process-trace-filter" aria-pressed={showFailures}
           onClick={() => setFilterFailures(!showFailures)}>
           {showFailures ? t("tools.activity.showAll") : t(commandExits ? "tools.activity.nonzero" : "tools.activity.failures", { count: failedCalls.length })}

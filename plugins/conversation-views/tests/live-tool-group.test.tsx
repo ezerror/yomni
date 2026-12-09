@@ -2,6 +2,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import type { ChatMessage, ToolCall } from "@yomni/contracts";
+import { UiProvider } from "@yomni/ui/provider";
 import { ConversationDisclosureContext } from "../ui/features/chat/conversation-disclosure";
 import { ToolTimeline } from "../ui/features/chat/ToolTimeline";
 
@@ -36,7 +37,7 @@ function render(ids: string[], pending: string[], props: Partial<ComponentProps<
     }]),
   );
   const html = renderToStaticMarkup(
-    <ConversationDisclosureContext.Provider value={{
+    <UiProvider locale="en"><ConversationDisclosureContext.Provider value={{
       get: (level, id) => level === "tool" && id === "reading" ? true : undefined,
       set: () => {},
     }}>
@@ -52,7 +53,7 @@ function render(ids: string[], pending: string[], props: Partial<ComponentProps<
         recentCallLimit={3}
         {...props}
       />
-    </ConversationDisclosureContext.Provider>,
+    </ConversationDisclosureContext.Provider></UiProvider>,
   );
   return { html, ids: Array.from(html.matchAll(/data-tool-call-id="([^"]+)"/g), (match) => match[1]) };
 }
@@ -78,7 +79,16 @@ it("keeps earlier approvals, questions, reader choices, and the current search h
   expect(result.html).toContain("match:open");
 });
 
-it("places CLI tools directly in the activity with the same search and review state", () => {
+it("shows a single group summary for settled CLI tools until details are opened", () => {
+  const ids = ["a", "b", "c", "d"];
+  const result = render(ids, [], { compact: true, running: false });
+  expect(result.html).toContain("Ran commands");
+  expect(result.html).toContain('aria-expanded="false"');
+  expect(result.ids).toEqual([]);
+  expect(render(ids, [], { compact: true, running: false, groupOpen: true }).ids).toEqual(ids);
+});
+
+it("keeps CLI approvals, questions and the search target reachable inside the group", () => {
   const ids = ["old", "approval", "question", "reading", "match", "a", "b", "c"];
   const result = render(ids, ["approval", "question"], {
     compact: true,
