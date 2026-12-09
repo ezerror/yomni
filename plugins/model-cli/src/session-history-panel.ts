@@ -162,6 +162,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
         openConversation(await ports.openChat(result.conversation, input.action !== "handoff", {
           ...resolved, projectId: targetProject,
         }, input.action === "handoff" ? input.modelId : undefined), targetProject, input.action !== "handoff");
+      else if (result.conversation) throw new Error("Open the original workspace before resuming in chat.");
       if (input.action === "delete") delete state.selected;
     },
     unmount(request, context) { views.delete(stateKey(request, context)); },

@@ -1,8 +1,13 @@
 import { resolve, join } from "node:path";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { PluginUiRequest, ToolContext } from "@yomni/contracts";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { ConversationRecordCreate } from "@yomni/contracts/conversation-records";
+import { ConnectionService } from "../src/connection-service";
+import { ConnectionStore } from "../src/connection-store";
+import { ModelCliOwner } from "../src/owner";
 import { sessionHistoryPanel, type HistoryPanelView } from "../src/session-history-panel";
 import { sessionRecord } from "../src/session-history";
 import { SessionHistory } from "../src/session-history-service";
@@ -205,7 +210,7 @@ test("continues the original chat or terminal and can jump to a worktree without
   }
 });
 
-test("routes a terminal-only history record to the main conversation workspace with its original session ID", async () => {
+test("opens terminal-only history in the main terminal only when explicitly requested", async () => {
   const directory = await mkdtemp(join(tmpdir(), "yomni-history-resume-"));
   const path = join(directory, "transcript.jsonl");
   await writeFile(path, "{}\n");
@@ -213,23 +218,92 @@ test("routes a terminal-only history record to the main conversation workspace w
     cwd: workspacePath, messages: [{ role: "user", text: "Continue in my original directory." }],
   });
   const history = new SessionHistory(async () => ({ records: [record], partial: false }));
+  const prepareTerminal = vi.fn<Parameters<typeof sessionHistoryPanel>[1]["prepareTerminal"]>(async ({ launch, currentWorktree, launchChatWorkspace }, scope, fork) => {
+    expect([launch?.args, launch?.cwd, scope.projectId]).toEqual([["resume", "original"], workspacePath, "project"]);
+    expect([currentWorktree, launchChatWorkspace, fork]).toEqual([true, undefined, false]);
+    return { conversationId: "main-workspace", projectId: "project" };
+  });
   const view = sessionHistoryPanel(history, {
     workspaces: async () => [],
-    prepareTerminal: async ({ launch, currentWorktree, launchChatWorkspace }, scope, fork) => {
-      expect([launch?.args, launch?.cwd, scope.projectId]).toEqual([["resume", "original"], workspacePath, "project"]);
-      expect([currentWorktree, launchChatWorkspace, fork]).toEqual([true, undefined, false]);
-      return { conversationId: "main-workspace", projectId: "project" };
-    },
+    prepareTerminal,
     reveal: async () => {}, openWorkspace: async () => {},
   });
   try {
     const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
     await view.render(request, context);
-    const action = { id: "session-action", value: JSON.stringify({ key: record.entry.key, action: "continue" }) };
-    await view.act!(action, context, request);
-    const rendered = await view.render({ ...request, action }, context);
+    const action = (action: string) => ({ id: "session-action", value: JSON.stringify({ key: record.entry.key, action }) });
+    await expect(view.act!(action("continue"), context, request)).rejects.toThrow("resuming in chat");
+    expect(prepareTerminal).not.toHaveBeenCalled();
+    await view.act!(action("resume"), context, request);
+    const rendered = await view.render({ ...request, action: action("resume") }, context);
     expect(rendered.data).toMatchObject({ effect: { conversationId: "main-workspace" } });
   } finally {
     history.close();
+  }
+});
+
+test("continues local Codex history as a bound chat without a saved connection", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "yomni-codex-history-connection-"));
+  const path = join(directory, "transcript.jsonl");
+  await writeFile(path, "{}\n");
+  const record = sessionRecord("codex", directory, path, "original-codex", new Date(), {
+    cwd: workspacePath, model: "fixture", messages: [{ role: "user", text: "Open in Chat." }], lastTurnId: "turn-1",
+  });
+  const history = new SessionHistory(async () => ({ records: [record], partial: false }));
+  const saved = new Map();
+  const create = vi.fn(async (_method: string, input: ConversationRecordCreate) => {
+    const result = { id: input.id, projectId: input.projectId, ...input.initial };
+    saved.set(result.id, result);
+    return result;
+  });
+  const publish = vi.fn(async () => {});
+  vi.stubEnv("CODEX_HOME", directory);
+  const discover = vi.spyOn(ConnectionService.prototype, "findAgentExecutable").mockReturnValue(process.execPath);
+  const owner = new ModelCliOwner({ storagePath: directory, pluginId: "yomni.model-cli", signal, services: {
+    registry: { call: publish }, recordsWrite: { call: create }, recordsQuery: {
+      call: async (method: string, input: { id?: string }) => method === "list" ? [...saved.values()] : saved.get(input.id),
+    },
+  } } as unknown as PluginContext);
+  const terminal = vi.fn(async () => { throw new Error("Unexpected terminal"); });
+  const pending: unknown[][] = [];
+  const store = new ConnectionStore(directory);
+  const view = sessionHistoryPanel(history, {
+    workspaces: async () => [{ path: workspacePath, projectId: "project", projectName: "Project" }],
+    chatSources: () => owner.historyChatSources(signal),
+    findChat: (record, projectId, signal) => owner.resumeBoundHistoryChat(record, projectId, signal),
+    openChat: (record, resume, context) => owner.openHistoryChat(record, resume, context),
+    queuePresentation: (...args) => { pending.push(args); }, prepareTerminal: terminal,
+    reveal: async () => {}, openWorkspace: async () => {},
+  });
+  try {
+    const request: PluginUiRequest = { id: view.id, sessionId: "session", locale: "en" };
+    expect((await view.render(request, context)).data).toMatchObject({ entries: [{ actions: expect.arrayContaining(["continue", "resume-chat"]) }] });
+    expect(await store.list()).toHaveLength(0);
+    const action = { id: "session-action", value: JSON.stringify({ key: record.entry.key, action: "continue" }) };
+    await view.act!(action, context, request);
+    const [profile] = await store.list();
+    const id = [...saved.keys()][0];
+    expect(profile).toMatchObject({ adapterId: "codex", authentication: "cli", models: ["fixture"], enabled: true });
+    expect(await store.loadConversationBinding(profile!.id, id, "project")).toMatchObject({ threadId: record.id, lastTurnId: "turn-1" });
+    expect(saved.get(id)?.preferences.modelSelection).toMatchObject({ profileId: profile!.id, model: "fixture" });
+    expect(pending[0]).toEqual([{ mode: "chat" }, id, "project"]);
+    await view.act!(action, context, request);
+    expect(create).toHaveBeenCalledOnce();
+    expect(publish).toHaveBeenCalledOnce();
+    expect(terminal).not.toHaveBeenCalled();
+
+    await store.save({ ...profile!, enabled: false });
+    const another = sessionRecord("codex", directory, path, "another-codex", new Date(), {
+      cwd: workspacePath, model: "fixture", messages: [{ role: "user", text: "Another old chat." }],
+    });
+    await expect(owner.openHistoryChat(another, true, { ...context, workspaces: [{ path: workspacePath, projectId: "project", projectName: "Project" }] }))
+      .rejects.toThrow("connect this agent");
+    expect(await store.list()).toEqual([expect.objectContaining({ id: profile!.id, enabled: false })]);
+  } finally {
+    owner.close();
+    history.close();
+    discover.mockRestore();
+    vi.unstubAllEnvs();
+    await rm(directory, { recursive: true, force: true });
   }
 });

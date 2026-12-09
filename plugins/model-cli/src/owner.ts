@@ -19,6 +19,7 @@ import type {
   ModelRequest,
   ModelProfile,
   ChatMessage,
+  AgentConnection,
 } from "@yomni/contracts";
 import type { ModelConversationOption } from "@yomni/contracts/model-profiles";
 import {
@@ -454,14 +455,14 @@ export class ModelCliOwner {
     });
     if (launch.surface === "terminal") return launch.ticket;
   }
-  private async historyChatConnections(includeDisabled = false) {
+  private historyChatConnections(connections: readonly AgentConnection[], includeDisabled = false) {
     const home = (override: string | undefined, fallback: string) =>
       override && isAbsolute(override) ? override : join(homedir(), fallback);
-    return (await this.store.list()).flatMap((connection) => {
+    return connections.flatMap((connection) => {
       if (!includeDisabled && (!connection.enabled || !connection.models.length)) return [];
       const agent = connection.adapterId;
       const root = agent === "codex" ?
-        codexAccountHome(this.store.root, connection) ?? home(process.env.CODEX_HOME, ".codex") :
+        codexAccountHome(this.store.root, connection) ?? this.systemCodexHome() :
         agent === "claude" ? home(process.env.CLAUDE_CONFIG_DIR, ".claude") :
         agent === "opencode" ? join(home(process.env.XDG_DATA_HOME, ".local/share"), "opencode") :
         agent === "kimi" ? home(process.env.KIMI_CODE_HOME, ".kimi-code") :
@@ -469,6 +470,15 @@ export class ModelCliOwner {
         undefined;
       return root ? [{ connection, agent, root }] : [];
     });
+  }
+  private systemCodexHome() {
+    const override = process.env.CODEX_HOME;
+    return override && isAbsolute(override) ? override : join(homedir(), ".codex");
+  }
+  private systemCodexHistorySource(connections: readonly AgentConnection[]) {
+    if (connections.some(({ adapterId, authentication }) => adapterId === "codex" && authentication === "cli")) return;
+    const executable = this.connections.findAgentExecutable("codex");
+    if (executable) return { agent: "codex", root: this.systemCodexHome(), executable };
   }
   private async historyPiProfiles(signal: AbortSignal) {
     const profiles = await this.host.services?.modelProfiles?.call("list", {}, { signal })
@@ -478,8 +488,10 @@ export class ModelCliOwner {
   }
   async historyChatSources(signal: AbortSignal): Promise<readonly HistoryChatSource[] | undefined> {
     if (!this.host.services?.recordsQuery || !this.host.services.recordsWrite) return undefined;
-    const [connections, piProfiles] = await Promise.all([this.historyChatConnections(), this.historyPiProfiles(signal)]);
-    const sources = connections.map(({ agent, root }) => ({ agent, root }));
+    const [connections, piProfiles] = await Promise.all([this.store.list(), this.historyPiProfiles(signal)]);
+    const sources = this.historyChatConnections(connections).map(({ agent, root }) => ({ agent, root }));
+    const system = this.systemCodexHistorySource(connections);
+    if (system) sources.push({ agent: system.agent, root: system.root });
     if (piProfiles.length) {
       sources.push({ agent: "pi", root: join(homedir(), ".pi", "agent") });
       const cliHome = process.env.PI_CODING_AGENT_DIR;
@@ -491,7 +503,7 @@ export class ModelCliOwner {
     const { recordsQuery: query, recordsWrite: write } = this.host.services ?? {};
     if (!query || !write || record.parentId) return;
     const pi = record.entry.agent === "pi";
-    const profileIds = new Set(pi ? [] : (await this.historyChatConnections(true))
+    const profileIds = new Set(pi ? [] : this.historyChatConnections(await this.store.list(), true)
       .filter((source) => matchesHistoryChatSource(record, source)).map(({ connection }) => connection.id));
     if (!pi && !profileIds.size) return;
     const candidates = await conversationRecordsClient({ query, write }).list({ projectId }, { projectId, signal });
@@ -562,9 +574,21 @@ export class ModelCliOwner {
     const boundChat = await this.resumeBoundHistoryChat(record, projectId, signal);
     if (boundChat) return boundChat;
     const pi = record.entry.agent === "pi";
-    const profiles = pi ? await this.historyPiProfiles(signal) : (await this.historyChatConnections())
+    const connections = pi ? [] : await this.store.list();
+    const profiles = pi ? await this.historyPiProfiles(signal) : this.historyChatConnections(connections)
       .filter((source) => matchesHistoryChatSource(record, source)).map(({ connection }) => connection);
-    const profile = profiles.find((item) => item.models.some((model) => model === record.entry.model)) ?? profiles[0];
+    let profile = profiles.find((item) => item.models.includes(record.entry.model ?? "")) ?? profiles[0];
+    if (!profile && codex && !record.parentId && messages.length) {
+      const system = this.systemCodexHistorySource(connections);
+      if (system && matchesHistoryChatSource(record, system)) {
+        const model = record.entry.model ?? (await this.connections.harnessModels("codex", system.executable))?.[0]?.id;
+        signal.throwIfAborted();
+        if (model) {
+          profile = await this.store.ensureSystemCodex(system.executable, model);
+          await this.publish();
+        }
+      }
+    }
     const model = profile?.models.find((item) => item === record.entry.model) ?? profile?.models[0];
     if (!profile || !model || !messages.length)
       throw new Error("Open the original workspace and connect this agent before resuming in chat");

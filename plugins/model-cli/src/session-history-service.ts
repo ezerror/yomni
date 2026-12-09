@@ -397,7 +397,7 @@ export class SessionHistory {
     const projectId = destination?.projectId ?? context.projectId;
     const existingChat = (action === "continue" || action === "resume") && projectId && !record.parentId ? { record, projectId } : undefined;
     const chatWorkspace = actions.includes("resume-chat") ? historyChatWorkspace(record, context) : undefined;
-    if (action === "resume" || action === "fork-terminal" || action === "continue" && !chatWorkspace) return {
+    if (action === "resume" || action === "fork-terminal") return {
       launch: action === "fork-terminal" ? sessionTerminalFork(record) : launch,
       launchRecord: record,
       launchWorkspace: destination,

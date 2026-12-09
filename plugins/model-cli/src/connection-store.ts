@@ -36,6 +36,24 @@ export class ConnectionStore {
     if (!item) throw new Error("Connection not found");
     return item;
   }
+  ensureSystemCodex(executable: string, model: string): Promise<AgentConnection> {
+    return this.mutate(async () => {
+      const rows = await this.list();
+      const existing = rows.filter(({ adapterId, authentication }) => adapterId === "codex" && authentication === "cli");
+      if (existing.length) {
+        const enabled = existing.filter((row) => row.enabled && row.models.length);
+        const connection = enabled.find((row) => row.models.includes(model)) ?? enabled[0];
+        if (!connection) throw new Error("Enable the local Codex connection before resuming in chat.");
+        return connection;
+      }
+      const created: AgentConnection = {
+        id: randomUUID(), name: "Codex", adapterId: "codex", authentication: "cli", executable,
+        enabled: true, models: [model], updatedAt: new Date().toISOString(),
+      };
+      await writeJson(join(this.root, "connections.json"), [...rows, created]);
+      return created;
+    });
+  }
   save(input: AgentConnectionInput): Promise<AgentConnection> {
     return this.mutate(async () => {
       const rows = await this.list();
