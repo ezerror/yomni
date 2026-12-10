@@ -162,6 +162,10 @@ test("Yomni command declarations match registration; panel is conversation-bound
     assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.list"));
     assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.change"));
     assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.run-new"));
+    const link = f.contributions.commands.find((command) => command.id === "yomni.terminal.link");
+    assert.ok(link.requiredPermissions.includes("yomni.fs.read"));
+    assert.ok(manifest.permissions.includes("yomni.fs.read"));
+    assert.ok(manifest.declarations.consumes.commands.some(({ id }) => id === "yomni.toast.show"));
     for (const command of f.contributions.commands) {
       if (!f.panel.commands.includes(command.id)) continue;
       for (const permission of command.requiredPermissions)

@@ -26,6 +26,7 @@
     "yomni.models.use",
     "yomni.models.generate",
     "yomni.process.spawn",
+    "yomni.fs.read",
     "yomni.composer.write"
   ],
   "extensions": [
@@ -1573,7 +1574,7 @@
           "title": "Resolve or open a terminal link",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": ["yomni.process.spawn"],
+          "requiredPermissions": ["yomni.process.spawn", "yomni.fs.read"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -1790,6 +1791,10 @@
         {
           "id": "yomni.files.open",
           "reason": "Open files selected from the terminal in the workspace"
+        },
+        {
+          "id": "yomni.toast.show",
+          "reason": "Show feedback when a terminal link or clipboard operation fails"
         },
         {
           "id": "yomni.host.browser.open",

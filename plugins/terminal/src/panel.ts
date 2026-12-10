@@ -303,6 +303,7 @@ export function registerTerminalPanel(
     nativeCapabilities: ["terminal"],
     requiredPermissions: [
       "yomni.process.spawn",
+      "yomni.fs.read",
       "yomni.storage.read",
       "yomni.storage.write",
     ],
