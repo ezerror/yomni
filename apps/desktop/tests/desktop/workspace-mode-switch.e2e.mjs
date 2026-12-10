@@ -66,7 +66,11 @@ const capture = async (name, keepPointer = false) => {
   await page.screenshot({ path, animations: "disabled" });
   result.screenshots.push(path);
 };
-const selected = (name) => expect(switcher()).toHaveText(name);
+const selected = async (name) => {
+  await expect(switcher()).toHaveText(name);
+  await expect(switcher().locator(".yomni-brand-wordmark")).toHaveCSS("width", "56px");
+  await expect(switcher().locator(".workspace-mode-name")).toHaveText(name.slice("Yomni ".length));
+};
 const groupGeometry = (button) =>
   button.evaluate((element) => {
     const row = element.parentElement.getBoundingClientRect();

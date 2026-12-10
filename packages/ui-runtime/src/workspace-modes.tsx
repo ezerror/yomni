@@ -8,7 +8,7 @@ import type {
 import { Button } from "@yomni/ui/primitives";
 import { ChevronDown } from "@yomni/ui/icons";
 import { Menu } from "@yomni/ui/menu";
-import { YomniBrand } from "@yomni/ui/yomni-brand";
+import { YomniBrand, YomniWordmark } from "@yomni/ui/yomni-brand";
 import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { DialogNotice } from "@yomni/ui/dialog";
 import { usePanels } from "./features/panels/PanelProvider";
@@ -74,12 +74,24 @@ export function WorkspaceModePicker({
 }) {
   const current = active ?? selectWorkspaceMode(entries);
   if (!current) return <YomniBrand className="app-sidebar-logo" />;
+  const brandPrefix = /^Yomni(?:\s+|$)/u.exec(current.title)?.[0];
+  const modeName = brandPrefix
+    ? current.title.slice(brandPrefix.length)
+    : current.title;
   const brand = (
     <span className="workspace-mode-brand">
       <YomniLogo className="workspace-mode-logo" aria-hidden="true" />
-      <span className="workspace-mode-name" dir="auto">
-        {current.title}
-      </span>
+      {brandPrefix && (
+        <>
+          <span className="yomni-visually-hidden">{brandPrefix}</span>
+          <YomniWordmark className="yomni-brand-wordmark" aria-hidden="true" />
+        </>
+      )}
+      {modeName && (
+        <span className="workspace-mode-name" dir="auto">
+          {modeName}
+        </span>
+      )}
     </span>
   );
   if (entries.length < 2) return brand;

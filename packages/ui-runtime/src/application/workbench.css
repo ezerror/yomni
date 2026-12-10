@@ -72,7 +72,11 @@
   height: 24px;
   flex: none;
 }
+.workspace-mode-brand > .yomni-brand-wordmark {
+  width: 56px;
+}
 .workspace-mode-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

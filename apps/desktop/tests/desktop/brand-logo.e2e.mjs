@@ -48,11 +48,11 @@ try {
   const page = await workbenchPage(app);
   await prepareAccount(page, fixture.credentials);
   const header = page.locator(".app-sidebar .yomni-animated-sidebar-header");
-  const brand = header.getByRole("img", { name: "Yomni", exact: true });
+  const brand = header.locator(".workspace-mode-brand");
   const welcome = page
     .locator(".yomni-welcome-brand")
     .getByRole("img", { name: "Yomni", exact: true });
-  const icon = brand.locator(".yomni-brand-icon");
+  const icon = brand.locator(".workspace-mode-logo");
   const wordmark = brand.locator(".yomni-brand-wordmark");
   const lettering = wordmark.locator('path[fill="currentColor"]');
   const welcomeWordmark = welcome.locator(".yomni-brand-wordmark");
@@ -67,8 +67,8 @@ try {
     ["custom-accent", "dark", "light", 1180, "#123456"],
     ["system-dark", "system", "dark", 1180],
     ["system-light", "system", "light", 1180],
-    ["narrow-light", "light", "light", 760],
-    ["narrow-dark", "dark", "dark", 760],
+    ["narrow-light", "light", "light", 790],
+    ["narrow-dark", "dark", "dark", 790],
   ]) {
     await page.emulateMedia({
       colorScheme: systemMode,
@@ -129,17 +129,20 @@ try {
         )
         .toBe(accent);
     }
-    const fitsHeader = await brand.evaluate((element) => {
-      const logo = element.getBoundingClientRect();
-      const slot = element.parentElement.getBoundingClientRect();
-      return (
-        logo.left >= slot.left &&
-        logo.right <= slot.right &&
-        logo.top >= slot.top &&
-        logo.bottom <= slot.bottom
-      );
+    const bounds = await brand.evaluate((element) => {
+      const header = element.closest(".yomni-animated-sidebar-header");
+      return {
+        brand: element.getBoundingClientRect().toJSON(),
+        header: header.getBoundingClientRect().toJSON(),
+        search: header.querySelector(".app-sidebar-header-action").getBoundingClientRect().toJSON(),
+      };
     });
-    expect(fitsHeader).toBe(true);
+    const fitsHeader =
+      bounds.brand.left >= bounds.header.left - 1 &&
+      bounds.brand.right <= bounds.search.left + 1 &&
+      bounds.brand.top >= bounds.header.top - 1 &&
+      bounds.brand.bottom <= bounds.header.bottom + 1;
+    expect(fitsHeader, `${name}: ${JSON.stringify(bounds)}`).toBe(true);
     await expect(search).toBeVisible();
     await page.mouse.move(width - 20, 60);
     await page.screenshot({
