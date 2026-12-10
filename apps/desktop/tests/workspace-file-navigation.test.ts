@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
 import type { Project, SessionId, ToolContext } from "@yomni/contracts";
 import type { WorkspaceResource } from "@yomni/contracts/workspace-resources";
+import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createWorkspaceFileNavigation } from "../src/main/plugins/navigation/workspace-file-navigation";
 
@@ -13,10 +14,27 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 });
 
 let directory: string;
+let stopRemote: () => void;
+const remoteRealpath = vi.fn<(path: string) => Promise<string>>();
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "yomni-worktree-navigation-"));
+  remoteRealpath.mockReset().mockImplementation(async (path) => path);
+  stopRemote = installRemoteWorkspaceTransport({
+    async file(operation, args) {
+      if (operation !== "realpath" || typeof args[0] !== "string")
+        throw new Error("Unexpected remote file operation");
+      return remoteRealpath(args[0]);
+    },
+    spawn() {
+      throw new Error("Unexpected remote process");
+    },
+    async pty() {
+      throw new Error("Unexpected remote terminal");
+    },
+  });
 });
 afterEach(async () => {
+  stopRemote();
   await rm(directory, { recursive: true, force: true });
 });
 
@@ -337,6 +355,50 @@ it("resolves a same-connection SSH workspace even when other hosts have the iden
   await expect(
     navigate(file, context("local", directory)),
   ).resolves.toBeUndefined();
+});
+
+it("uses the registered SSH worktree containing the canonical target of a link", async () => {
+  const source = resource("source", "ssh://ssh-a/home/source");
+  const target = resource("target", "ssh://ssh-a/home/target");
+  const link = `${source.path}/linked.ts`;
+  const file = `${target.path}/a.ts`;
+  remoteRealpath.mockResolvedValueOnce(file);
+  const navigate = createWorkspaceFileNavigation(
+    fixture(
+      [project("source", source, "ssh"), project("target", target, "ssh")],
+      [source, target],
+      [conversation("target-session", "target", target)],
+    ),
+  );
+  await expect(navigate(link, context("source", source.path))).resolves.toEqual(
+    {
+      projectId: "target",
+      sessionId: "target-session",
+      workspacePath: target.path,
+      path: file,
+    },
+  );
+  expect(remoteRealpath).toHaveBeenCalledExactlyOnceWith(link);
+});
+
+it("does not retarget an SSH file open when canonical lookup fails or changes connections", async () => {
+  const source = resource("source", "ssh://ssh-a/home/source");
+  const target = resource("target", "ssh://ssh-a/home/target");
+  const other = resource("other", "ssh://ssh-b/home/target");
+  const catalog = fixture(
+    [project("target", target, "ssh"), project("other", other, "ssh")],
+    [target, other],
+    [],
+  );
+  const create = vi.spyOn(catalog.bindings, "createConversation");
+  const navigate = createWorkspaceFileNavigation(catalog);
+  const scope = context("source", source.path);
+  const file = `${target.path}/a.ts`;
+  remoteRealpath.mockResolvedValueOnce(`${other.path}/a.ts`);
+  await expect(navigate(file, scope)).resolves.toBeUndefined();
+  remoteRealpath.mockRejectedValueOnce(new Error("Remote path unavailable"));
+  await expect(navigate(file, scope)).resolves.toBeUndefined();
+  expect(create).not.toHaveBeenCalled();
 });
 
 it("opens a registered worktree whose only conversation is archived in a fresh conversation", async () => {

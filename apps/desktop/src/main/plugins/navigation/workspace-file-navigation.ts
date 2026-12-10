@@ -1,8 +1,8 @@
-import { realpath } from "node:fs/promises";
 import type { Project, SessionId, ToolContext } from "@yomni/contracts";
 import type { ProjectWorktreeIdentities } from "@yomni/contracts/worktrees";
 import type { WorkspaceResource } from "@yomni/contracts/workspace-resources";
 import { abortable } from "@yomni/plugin-sdk";
+import { realpath } from "@yomni/plugin-sdk/workspace-fs";
 import {
   isAbsolute,
   isRemotePath,
@@ -129,10 +129,15 @@ export function createWorkspaceFileNavigation(
   ): Promise<WorkspaceFileDestination | undefined> => {
     const { signal, workspacePath: sourcePath } = context;
     if (!sourcePath || !sameFileExecutionHost(sourcePath, input)) return;
-    const path = isRemotePath(input)
-      ? input
-      : await realpath(input).catch(() => undefined);
-    if (!path) return;
+    signal.throwIfAborted();
+    let path: string;
+    try {
+      path = await abortable(realpath(input), signal);
+    } catch {
+      signal.throwIfAborted();
+      return;
+    }
+    if (!isAbsolute(path) || !sameFileExecutionHost(sourcePath, path)) return;
     signal.throwIfAborted();
     const entries = await Promise.all([
       catalog.projects(signal),
