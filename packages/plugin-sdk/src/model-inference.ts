@@ -37,6 +37,7 @@ export function modelInferenceError(error: ModelInferenceFailure): Error {
     return new ModelRequestFailedError(
       error.acceptance ?? "unknown",
       error.message,
+      { inputRejection: error.inputRejection },
     );
   if (error.kind === "interrupted")
     return new ModelStreamInterruptedError(

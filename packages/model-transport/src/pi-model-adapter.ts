@@ -11,6 +11,7 @@ import {
   ModelRequestFailedError,
   ModelStreamInterruptedError,
   isContextLimit,
+  type ModelInputRejection,
 } from "@yomni/contracts/model-inference";
 import type { ModelAdapter, ModelRequest } from "./types";
 import type { ModelInferenceOutputEvent as ModelStreamEvent } from "@yomni/contracts/model-inference";
@@ -22,6 +23,23 @@ import { PiToolCatalog } from "./pi-tool-catalog";
 
 /** OpenAI's function-tool protocol admits at most 128 definitions per request. */
 const OPENAI_MAX_FUNCTION_TOOLS = 128;
+
+function inputRejection(
+  status: number | undefined,
+  detail: string,
+): ModelInputRejection | undefined {
+  if (status === 413) return "payload-size";
+  if (
+    status === 400 &&
+    !/\b(?:daily|quota|per[-_ ]day|rate[-_ ]limit|insufficient[-_ ]quota|invalid[-_ ]api[-_ ]key)\b/i.test(
+      detail,
+    ) &&
+    /\b(?:too many images|maximum (?:number|count) of images|image count (?:limit )?exceeded|too_many_images|image_count_exceeded)\b/i.test(
+      detail,
+    )
+  )
+    return "image-count";
+}
 
 export interface PiStreamSource {
   streamSimple(
@@ -340,7 +358,11 @@ export class PiModelAdapter implements ModelAdapter {
         throw new ModelRequestFailedError(
           status !== undefined && status >= 400 ? "rejected" : "unknown",
           detail,
-          { cause: error, httpStatus: status },
+          {
+            cause: error,
+            httpStatus: status,
+            inputRejection: inputRejection(status, rejection || detail),
+          },
         );
       const calls =
         snapshot?.content?.filter((block) => block.type === "toolCall") ?? [];

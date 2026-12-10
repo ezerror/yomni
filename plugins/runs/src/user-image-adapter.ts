@@ -6,6 +6,10 @@ import type {
 } from "./domain";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import { formatCodeReviewAnnotation } from "@yomni/contracts/attachments";
+import {
+  MODEL_INPUT_MEDIA_LIMIT,
+  ModelRequestFailedError,
+} from "@yomni/contracts";
 
 /** Read only host-persisted metadata; renderer attachment objects are not authoritative. */
 export async function withAnnotationContext(
@@ -55,6 +59,7 @@ export function withUserImages(
     Partial<Pick<RunAttachmentPort, "resolve">>,
 ): ModelAdapter {
   const cache = new Map<string, Promise<ToolImage>>();
+  let reducedRun: ModelRequest["runId"] | undefined;
   const image = (id: string): Promise<ToolImage> => {
     let pending = cache.get(id);
     if (!pending) {
@@ -70,26 +75,90 @@ export function withUserImages(
             resolve: attachments.resolve.bind(attachments),
           })
         : request;
-      const messages = await Promise.all(
-        enriched.messages.map(async (message) => {
-          if (message.role !== "user") return message;
-          const ids =
-            message.attachments
-              ?.filter((file) => file.mimeType.startsWith("image/"))
-              .map((file) => file.id) ?? [];
-          return ids.length
-            ? {
-                ...message,
-                content: `${message.content}\n\n[The images are included directly in this message. Inspect them visually; do not use attachment_read or terminal OCR just to view them.]`,
-                images: [
-                  ...(message.images ?? []),
-                  ...(await Promise.all(ids.map(image))),
-                ],
-              }
-            : message;
-        }),
+      const latest = request.messages
+        .filter((message) => message.role === "user")
+        .at(-1);
+      const latestIndex = latest ? request.messages.lastIndexOf(latest) : -1;
+      const references = new Set(
+        Array.from(latest?.content.matchAll(/attachment:([\w-]+)/g) ?? [], ([, id]) => id),
       );
-      yield* adapter.stream({ ...request, messages });
+      for (const file of latest?.attachments ?? []) references.delete(file.id);
+
+      // Keep the most recent occurrence of each explicitly referenced older attachment.
+      const inputs = [...enriched.messages].reverse().map((message, offset) => {
+        const index = enriched.messages.length - 1 - offset;
+        const ids =
+          message.role === "user"
+            ? (message.attachments
+                ?.filter((file) => file.mimeType.startsWith("image/"))
+                .map((file) => file.id) ?? [])
+            : [];
+        const historical = message.role === "user" && index < latestIndex;
+        const retained = historical ? ids.filter((id) => references.delete(id)) : ids;
+        return { message, ids, retained, historical };
+      });
+      inputs.reverse();
+      const hasHistoricalImages = inputs.some(
+        ({ message, ids, retained, historical }) =>
+          historical && (ids.length > retained.length || message.images?.length),
+      );
+      const hasUserImages = inputs.some(
+        ({ message, ids }) =>
+          message.role === "user" && (ids.length || message.images?.length),
+      );
+
+      let reduced = reducedRun === request.runId;
+      for (;;) {
+        const messages = await Promise.all(
+          inputs.map(async ({ message, ids, retained, historical }) => {
+            const selected = reduced ? retained : ids;
+            const omitInline = reduced && historical && message.images?.length;
+            if (!selected.length)
+              return omitInline ? { ...message, images: [] } : message;
+            return {
+              ...message,
+              content: `${message.content}\n\n[The images are included directly in this message. Inspect them visually; do not use attachment_read or terminal OCR just to view them.]`,
+              images: [
+                ...(omitInline ? [] : (message.images ?? [])),
+                ...(await Promise.all(selected.map(image))),
+              ],
+            };
+          }),
+        );
+        let emitted = false;
+        try {
+          for await (const event of adapter.stream({ ...request, messages })) {
+            emitted = true;
+            yield event;
+          }
+          return;
+        } catch (error) {
+          request.signal.throwIfAborted();
+          if (
+            emitted ||
+            !hasUserImages ||
+            !(error instanceof ModelRequestFailedError) ||
+            error.acceptance !== "rejected" ||
+            (error.inputRejection !== "image-count" &&
+              error.inputRejection !== "payload-size")
+          )
+            throw error;
+
+          if (
+            reduced ||
+            !hasHistoricalImages ||
+            (request.recovery && !request.recovery.tryConsume("transport"))
+          )
+            throw new ModelRequestFailedError("rejected", MODEL_INPUT_MEDIA_LIMIT, {
+              cause: error,
+              inputRejection: error.inputRejection,
+            });
+
+          // Keep the reduced history for later model calls in this run, including tool follow-ups.
+          reduced = true;
+          reducedRun = request.runId;
+        }
+      }
     },
   };
 }

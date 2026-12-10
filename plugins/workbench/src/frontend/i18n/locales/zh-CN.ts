@@ -904,6 +904,8 @@ export const zhCN = {
     "模型请求未能完成。请检查连接后重试。",
   "conversation.modelError.MODEL_NO_VISIBLE_RESPONSE":
     "模型已结束，但没有返回可显示的答复。请在当前会话发送消息继续，或切换模型后重试。",
+  "conversation.modelError.MODEL_INPUT_MEDIA_LIMIT":
+    "本次请求超出了模型的请求大小或图片数量限制。请减少图片数量、缩小图片，或切换模型后重试。",
   "model.profile": "模型服务",
   "model.model": "模型",
   "model.reasoning": "思考强度",

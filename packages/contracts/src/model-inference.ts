@@ -1,8 +1,10 @@
 import type { ReasoningEffort } from "./model-profiles";
+import type { ModelInputRejection } from "./model-errors";
 export {
   MODEL_CONNECTION_ERRORS,
   modelConnectionError,
   type ModelConnectionError,
+  type ModelInputRejection,
   ModelLimitError,
   ModelRequestFailedError,
   ModelStreamInterruptedError,
@@ -90,6 +92,7 @@ export interface ModelInferenceFailure {
   readonly kind: "request" | "limit" | "interrupted" | "invalid";
   readonly message: string;
   readonly acceptance?: "rejected" | "unknown";
+  readonly inputRejection?: ModelInputRejection;
   readonly limit?: "context" | "output";
   readonly canContinueText?: boolean;
   readonly state?:

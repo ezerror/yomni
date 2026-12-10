@@ -957,6 +957,8 @@ export const en: Record<keyof typeof zhCN, string> &
     "The model request could not finish. Check the connection and try again.",
   "conversation.modelError.MODEL_NO_VISIBLE_RESPONSE":
     "The model finished without returning a visible reply. Send a message in this conversation to continue, or switch models and try again.",
+  "conversation.modelError.MODEL_INPUT_MEDIA_LIMIT":
+    "The request exceeds the model's size or image count limit. Try sending fewer or smaller images, or use a different model.",
   "model.profile": "Provider",
   "model.model": "Model",
   "model.reasoning": "Reasoning effort",

@@ -1,4 +1,8 @@
-import { MODEL_NO_VISIBLE_RESPONSE, reportedModelConnectionError } from "@yomni/contracts";
+import {
+  MODEL_INPUT_MEDIA_LIMIT,
+  MODEL_NO_VISIBLE_RESPONSE,
+  reportedModelConnectionError,
+} from "@yomni/contracts";
 import {
   modelConnectionError,
   type ModelConnectionError,
@@ -6,13 +10,18 @@ import {
 
 export function modelRunError(
   message?: string,
-): ModelConnectionError | "MODEL_NO_VISIBLE_RESPONSE" | undefined {
+): ModelConnectionError | "MODEL_NO_VISIBLE_RESPONSE" | typeof MODEL_INPUT_MEDIA_LIMIT | undefined {
   if (!message) return undefined;
   if (
     message === MODEL_NO_VISIBLE_RESPONSE ||
     message.endsWith(`: ${MODEL_NO_VISIBLE_RESPONSE}`)
   )
     return "MODEL_NO_VISIBLE_RESPONSE";
+  if (
+    message === MODEL_INPUT_MEDIA_LIMIT ||
+    message.endsWith(`: ${MODEL_INPUT_MEDIA_LIMIT}`)
+  )
+    return MODEL_INPUT_MEDIA_LIMIT;
   const known = reportedModelConnectionError(message);
   if (known) return known;
 

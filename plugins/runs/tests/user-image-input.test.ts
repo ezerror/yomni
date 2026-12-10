@@ -5,8 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
   ModelAdapter,
+  ModelInputRejection,
   ModelProfile,
   ModelRequest,
+} from "@yomni/contracts";
+import {
+  MODEL_INPUT_MEDIA_LIMIT,
+  ModelRequestFailedError,
 } from "@yomni/contracts";
 import {
   openAiMessages,
@@ -28,6 +33,157 @@ const user = {
   createdAt: new Date(0).toISOString(),
 };
 const image = { mimeType: "image/png" as const, data: "AQI=" };
+
+function imageMessage(id: string, content: string) {
+  return {
+    ...user,
+    id,
+    content,
+    attachments: [{ id, name: `${id}.png`, mimeType: "image/png", size: 2 }],
+  };
+}
+
+function modelRequest(messages: ModelRequest["messages"]): ModelRequest {
+  return {
+    sessionId: "session",
+    runId: "run",
+    signal: new AbortController().signal,
+    tools: [],
+    messages,
+  } as ModelRequest;
+}
+
+async function drain(adapter: ModelAdapter, request: ModelRequest) {
+  for await (const _ of adapter.stream(request)) {
+    /* consume */
+  }
+}
+
+describe("historical image recovery", () => {
+  const source = { image: async (id: string) => ({ ...image, data: id }) };
+  const historical = imageMessage("old", "An earlier image");
+  const referenced = imageMessage("keep", "An explicitly requested image");
+  const newest = imageMessage("new", "Compare with attachment:keep.");
+
+  it.each<ModelInputRejection>(["image-count", "payload-size"])(
+    "retries a confirmed %s rejection once and keeps the current media for subsequent model calls",
+    async (inputRejection) => {
+      const requests: ModelRequest[] = [];
+      const adapter = withUserImages(
+        {
+          async *stream(request) {
+            requests.push(request);
+            if (requests.length === 1)
+              throw new ModelRequestFailedError("rejected", "Rejected", {
+                inputRejection,
+              });
+            yield { type: "completed" };
+          },
+        },
+        source,
+      );
+      const earlierReference = { ...referenced, id: "earlier-mention" };
+      const messages = [historical, earlierReference, referenced, newest];
+      const request = modelRequest(messages);
+      const original = structuredClone(messages);
+      const tryConsume = vi.fn(() => true);
+      const recovery = {
+        limit: 2,
+        used: 0,
+        tryConsume,
+        resetAfterSuccess: vi.fn(),
+      };
+
+      await drain(adapter, { ...request, recovery });
+      await drain(adapter, { ...request, recovery });
+      await drain(adapter, {
+        ...request,
+        runId: "next-run" as ModelRequest["runId"],
+      });
+
+      const layout = requests.map(({ messages }) =>
+        messages.map((message) => message.images?.map(({ data }) => data) ?? []),
+      );
+      expect(layout).toEqual([
+        [["old"], ["keep"], ["keep"], ["new"]],
+        [[], [], ["keep"], ["new"]],
+        [[], [], ["keep"], ["new"]],
+        [["old"], ["keep"], ["keep"], ["new"]],
+      ]);
+      expect(requests[1]?.messages.map(({ attachments }) => attachments)).toEqual(
+        original.map(({ attachments }) => attachments),
+      );
+      expect(requests[1]?.messages[0]?.content).toBe(historical.content);
+      expect(requests[1]?.messages[3]?.content).toContain(newest.content);
+      expect(messages).toEqual(original);
+      expect(tryConsume).toHaveBeenCalledExactlyOnceWith("transport");
+    },
+  );
+
+  it.each([
+    {
+      name: "unclassified rejection",
+      acceptance: "rejected" as const,
+      inputRejection: undefined,
+      emitted: false,
+    },
+    {
+      name: "unknown acceptance",
+      acceptance: "unknown" as const,
+      inputRejection: "image-count" as const,
+      emitted: false,
+    },
+    {
+      name: "failure after a tool event",
+      acceptance: "rejected" as const,
+      inputRejection: "image-count" as const,
+      emitted: true,
+    },
+  ])("does not retry $name", async ({ acceptance, inputRejection, emitted }) => {
+    const rejection = new ModelRequestFailedError(acceptance, "Rejected", {
+      inputRejection,
+    });
+    const stream = vi.fn<ModelAdapter["stream"]>(async function* () {
+      if (emitted)
+        yield { type: "tool-call", id: "call", name: "tool", input: {} };
+      throw rejection;
+    });
+    await expect(
+      drain(withUserImages({ stream }, source), modelRequest([historical, newest])),
+    ).rejects.toBe(rejection);
+    expect(stream).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { hasHistory: false, allowRetry: true, attempts: 1 },
+    { hasHistory: true, allowRetry: true, attempts: 2 },
+    { hasHistory: true, allowRetry: false, attempts: 1 },
+  ])(
+    "guides the caller after a media limit with history=$hasHistory and budget=$allowRetry",
+    async ({ hasHistory, allowRetry, attempts }) => {
+      const rejection = new ModelRequestFailedError("rejected", "Rejected", {
+        inputRejection: "payload-size",
+      });
+      const stream = vi.fn<ModelAdapter["stream"]>(async function* () {
+        throw rejection;
+      });
+      const messages = hasHistory ? [historical, newest] : [newest];
+      const request = {
+        ...modelRequest(messages),
+        recovery: {
+          limit: 1,
+          used: Number(!allowRetry),
+          tryConsume: vi.fn(() => allowRetry),
+          resetAfterSuccess: vi.fn(),
+        },
+      };
+      await expect(
+        drain(withUserImages({ stream }, source), request),
+      ).rejects.toThrow(MODEL_INPUT_MEDIA_LIMIT);
+      expect(stream).toHaveBeenCalledTimes(attempts);
+    },
+  );
+});
 
 describe("direct image input", () => {
   it("serializes user images into both API model formats without an OCR step", async () => {

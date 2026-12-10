@@ -21,7 +21,12 @@ export function failure(error: unknown): ModelInferenceFailure {
         : {}),
     };
   if (error instanceof ModelRequestFailedError)
-    return { kind: "request", message, acceptance: error.acceptance };
+    return {
+      kind: "request",
+      message,
+      acceptance: error.acceptance,
+      ...(error.inputRejection ? { inputRejection: error.inputRejection } : {}),
+    };
   if (error instanceof ModelStreamInterruptedError)
     return {
       kind: "interrupted",

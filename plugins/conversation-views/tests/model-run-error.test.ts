@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { MODEL_NO_VISIBLE_RESPONSE } from "@yomni/contracts";
+import { MODEL_INPUT_MEDIA_LIMIT, MODEL_NO_VISIBLE_RESPONSE } from "@yomni/contracts";
 import { modelRunError } from "../ui/features/chat/model-run-error";
 
 describe("model run error presentation", () => {
   it("localizes the actionable message when the model finished without a visible reply", () => {
     expect(modelRunError(MODEL_NO_VISIBLE_RESPONSE)).toBe("MODEL_NO_VISIBLE_RESPONSE");
     expect(modelRunError(`Error: ${MODEL_NO_VISIBLE_RESPONSE}`)).toBe("MODEL_NO_VISIBLE_RESPONSE");
+  });
+  it("keeps a rejected image request distinct from a general model configuration error", () => {
+    expect(modelRunError(MODEL_INPUT_MEDIA_LIMIT)).toBe(MODEL_INPUT_MEDIA_LIMIT);
+    expect(modelRunError(`MODEL_REQUEST_REJECTED: ${MODEL_INPUT_MEDIA_LIMIT}`))
+      .toBe(MODEL_INPUT_MEDIA_LIMIT);
   });
   it("recognizes a saved API rejection with duplicate wrappers and a provider JSON body", () => {
     const message =

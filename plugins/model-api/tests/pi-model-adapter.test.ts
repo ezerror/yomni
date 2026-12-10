@@ -617,7 +617,7 @@ describe("shared pi-ai bridge", () => {
     expect(signal?.aborted).toBe(true);
   });
 
-  it.each([400, 401])(
+  it.each([400, 401, 413])(
     "classifies a pre-stream HTTP %s without losing context recovery",
     async (status) => {
       vi.stubGlobal(
@@ -636,8 +636,30 @@ describe("shared pi-ai bridge", () => {
       await expect(
         drain(await createApiModelAdapter(apiOptions)),
       ).rejects.toMatchObject(
-        status === 400 ? { kind: "context" } : { acceptance: "rejected" },
+        status === 401 ? { acceptance: "rejected" } : { kind: "context" },
       );
+    },
+  );
+
+  it.each([
+    [400, "Too many images in this request.", "image-count"],
+    [400, "Maximum number of images per day reached.", undefined],
+    [400, "Model does not support images.", undefined],
+    [401, "Too many images in this request.", undefined],
+    [413, "Request payload too large.", "payload-size"],
+  ])(
+    "classifies HTTP %s with %s for media recovery",
+    async (status, message, inputRejection) => {
+      const fetch = vi.fn(async () =>
+        new Response(JSON.stringify({ error: { message } }), { status }),
+      );
+      vi.stubGlobal("fetch", fetch);
+      const adapter = await createApiModelAdapter(apiOptions);
+
+      const failure = await drain(adapter).catch((error) => error);
+      expect(failure).toMatchObject({ acceptance: "rejected" });
+      expect(failure.inputRejection).toBe(inputRejection);
+      expect(fetch).toHaveBeenCalledTimes(1);
     },
   );
 

@@ -2,6 +2,9 @@ import type { TokenUsage } from "./session";
 
 export const MODEL_NO_VISIBLE_RESPONSE =
   "The model finished without returning a visible reply. Send a message in this conversation to continue, or switch models and try again.";
+export const MODEL_INPUT_MEDIA_LIMIT = "MODEL_INPUT_MEDIA_LIMIT";
+
+export type ModelInputRejection = "image-count" | "payload-size";
 
 export class ModelLimitError extends Error {
   readonly protocol = "yomni.model-error.v1";
@@ -31,13 +34,17 @@ export type ModelInterruptionState =
 export class ModelRequestFailedError extends Error {
   readonly protocol = "yomni.model-error.v1";
   readonly httpStatus?: number;
+  readonly inputRejection?: ModelInputRejection;
   static [Symbol.hasInstance](value: unknown): boolean {
     return isModelError(value, "ModelRequestFailedError");
   }
   constructor(
     readonly acceptance: "rejected" | "unknown",
     message: string,
-    options?: ErrorOptions & { readonly httpStatus?: number | undefined },
+    options?: ErrorOptions & {
+      readonly httpStatus?: number | undefined;
+      readonly inputRejection?: ModelInputRejection | undefined;
+    },
   ) {
     super(
       `MODEL_REQUEST_${acceptance === "rejected" ? "REJECTED" : "ACCEPTANCE_UNKNOWN"}: ${message}`,
@@ -45,6 +52,8 @@ export class ModelRequestFailedError extends Error {
     );
     this.name = "ModelRequestFailedError";
     if (options?.httpStatus !== undefined) this.httpStatus = options.httpStatus;
+    if (options?.inputRejection !== undefined)
+      this.inputRejection = options.inputRejection;
   }
 }
 

@@ -349,6 +349,7 @@ export async function createRunOwnerFixture(
                   limit?: string;
                   canContinueText?: boolean;
                   acceptance?: string;
+                  inputRejection?: string;
                 };
                 yield {
                   type: "error",
@@ -368,6 +369,9 @@ export async function createRunOwnerFixture(
                     ...(error.canContinueText ? { canContinueText: true } : {}),
                     ...(error.acceptance
                       ? { acceptance: error.acceptance }
+                      : {}),
+                    ...(error.inputRejection
+                      ? { inputRejection: error.inputRejection }
                       : {}),
                   },
                 };
