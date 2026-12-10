@@ -1,10 +1,15 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Project, SessionId, ToolContext } from "@yomni/contracts";
 import type { WorkspaceResource } from "@yomni/contracts/workspace-resources";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createWorkspaceFileNavigation } from "../src/main/plugins/navigation/workspace-file-navigation";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...actual, realpath: vi.fn(actual.realpath) };
+});
 
 let directory: string;
 beforeEach(async () => {
@@ -155,6 +160,61 @@ it("creates one conversation for simultaneous opens in a registered Git worktree
   ]);
   expect(create).toHaveBeenCalledOnce();
 });
+
+it.skipIf(process.platform !== "win32")(
+  "opens the deepest WSL worktree across UNC aliases",
+  async () => {
+    const parent = resource("parent", "\\\\wsl.localhost\\Debian\\home\\repo");
+    const child = resource("child", "\\\\wsl$\\debian\\home\\repo\\src");
+    const file = `${parent.path}\\src\\a.ts`;
+    vi.mocked(realpath).mockResolvedValueOnce(file);
+    const navigate = createWorkspaceFileNavigation(
+      fixture(
+        [project("parent", parent), project("child", child)],
+        [parent, child],
+        [conversation("child-session", "child", child)],
+      ),
+    );
+    await expect(
+      navigate(file, context("parent", parent.path)),
+    ).resolves.toEqual({
+      projectId: "child",
+      sessionId: "child-session",
+      workspacePath: child.path,
+      path: `${child.path}\\a.ts`,
+    });
+  },
+);
+
+it.skipIf(process.platform !== "win32")(
+  "distinguishes Linux directory case and WSL distributions",
+  async () => {
+    const upper = resource("upper", "\\\\wsl.localhost\\Debian\\home\\Repo");
+    const lower = resource("lower", "\\\\wsl.localhost\\Debian\\home\\repo");
+    const other = resource("other", "\\\\wsl.localhost\\Ubuntu\\home\\repo");
+    const file = `${lower.path}\\a.ts`;
+    vi.mocked(realpath).mockResolvedValueOnce(file);
+    const navigate = createWorkspaceFileNavigation(
+      fixture(
+        [
+          project("upper", upper),
+          project("other", other),
+          project("lower", lower),
+        ],
+        [upper, other, lower],
+        [conversation("lower-session", "lower", lower)],
+      ),
+    );
+    await expect(navigate(file, context("upper", upper.path))).resolves.toEqual(
+      {
+        projectId: "lower",
+        sessionId: "lower-session",
+        workspacePath: lower.path,
+        path: file,
+      },
+    );
+  },
+);
 
 it("resolves a same-connection SSH workspace even when other hosts have the identical path", async () => {
   const source = resource("source", "ssh://ssh-a/home/source");

@@ -5,8 +5,10 @@ import type { WorkspaceResource } from "@yomni/contracts/workspace-resources";
 import {
   isAbsolute,
   isRemotePath,
+  posix,
   relative,
   remotePath,
+  resolve,
 } from "@yomni/plugin-sdk/workspace-path";
 import type { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import type { ConversationService } from "../../services/conversation-service";
@@ -39,14 +41,32 @@ export function sameFileExecutionHost(left: string, right: string): boolean {
   return connection(left) === connection(right);
 }
 
-function within(root: string, path: string): boolean {
-  if (!sameFileExecutionHost(root, path)) return false;
-  const suffix = relative(root, path);
-  return !isAbsolute(suffix) && suffix !== ".." && !/^\.\.[/\\]/.test(suffix);
+function wslPath(path: string) {
+  if (process.platform !== "win32") return;
+  const match =
+    /^[\\/]{2}(?:wsl\.localhost|wsl\$)[\\/]([^\\/]+)([\\/].*)?$/i.exec(path);
+  if (!match) return;
+  return {
+    distribution: match[1]!.toLowerCase(),
+    guest: (match[2] ?? "/").replace(/\\/g, "/"),
+  };
+}
+
+function relativeWithin(root: string, path: string): string | undefined {
+  if (!sameFileExecutionHost(root, path)) return;
+  const from = wslPath(root);
+  const to = wslPath(path);
+  if (from?.distribution !== to?.distribution) return;
+  // The share and distribution are Windows names. Directories in the guest
+  // need Linux path comparison so case-distinct worktrees stay separate.
+  const suffix =
+    from && to ? posix.relative(from.guest, to.guest) : relative(root, path);
+  if (!isAbsolute(suffix) && suffix !== ".." && !/^\.\.[/\\]/.test(suffix))
+    return suffix;
 }
 
 function samePath(left: string, right: string): boolean {
-  return sameFileExecutionHost(left, right) && relative(left, right) === "";
+  return relativeWithin(left, right) === "";
 }
 
 type Conversation = Awaited<ReturnType<ConversationService["catalog"]>>[number];
@@ -113,18 +133,21 @@ export function createWorkspaceFileNavigation(
     const activeSessions = sessions.filter(
       (item) => available(item) && projectIds.has(item.projectId),
     );
-    const candidates = resources.filter((resource) =>
-      within(resource.path, path),
-    );
-    candidates.sort((a, b) => b.path.length - a.path.length);
-    const unbound = candidates.filter(
-      (resource) =>
-        !isRemotePath(resource.path) &&
-        !projects.some((project) => project.resourceId === resource.id) &&
-        !activeSessions.some(
-          (session) => session.workspaceBinding?.resourceId === resource.id,
-        ),
-    );
+    const candidates = resources.flatMap((resource) => {
+      const suffix = relativeWithin(resource.path, path);
+      return suffix === undefined ? [] : [{ resource, suffix }];
+    });
+    candidates.sort((a, b) => a.suffix.length - b.suffix.length);
+    const unbound = candidates
+      .map(({ resource }) => resource)
+      .filter(
+        (resource) =>
+          !isRemotePath(resource.path) &&
+          !projects.some((project) => project.resourceId === resource.id) &&
+          !activeSessions.some(
+            (session) => session.workspaceBinding?.resourceId === resource.id,
+          ),
+      );
     // Registered Git worktrees can be selected before they have a conversation.
     const discovered = unbound.length
       ? await Promise.all(
@@ -146,7 +169,7 @@ export function createWorkspaceFileNavigation(
       : [];
     signal.throwIfAborted();
 
-    for (const resource of candidates) {
+    for (const { resource, suffix } of candidates) {
       const bound = activeSessions.filter(
         (session) => session.workspaceBinding?.resourceId === resource.id,
       );
@@ -176,6 +199,12 @@ export function createWorkspaceFileNavigation(
         (projectId === context.projectId && samePath(sourcePath, resource.path))
       )
         return;
+      const destination = (sessionId: string, workspacePath: string) => ({
+        projectId,
+        sessionId,
+        workspacePath,
+        path: wslPath(workspacePath) ? resolve(workspacePath, suffix) : path,
+      });
       const existing = activeSessions
         .filter(
           (session) =>
@@ -192,8 +221,7 @@ export function createWorkspaceFileNavigation(
           resource,
           signal,
         );
-        if (workspacePath)
-          return { projectId, sessionId: session.id, workspacePath, path };
+        if (workspacePath) return destination(session.id, workspacePath);
       }
       const { sessionId } = await sessionFor(projectId, resource, signal);
       const workspacePath = await checkedWorkspace(
@@ -202,7 +230,7 @@ export function createWorkspaceFileNavigation(
         resource,
         signal,
       );
-      if (workspacePath) return { projectId, sessionId, workspacePath, path };
+      if (workspacePath) return destination(sessionId, workspacePath);
       return;
     }
   };
