@@ -75,6 +75,12 @@
 .workspace-mode-brand > .yomni-brand-wordmark {
   width: 56px;
 }
+.workspace-mode-wordmark {
+  --yomni-workspace-wordmark-accent: light-dark(#4141fd, #aca7ff);
+  flex: none;
+  width: auto;
+  height: 16.5px;
+}
 .workspace-mode-name {
   min-width: 0;
   overflow: hidden;

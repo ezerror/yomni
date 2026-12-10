@@ -2,6 +2,8 @@ import type { HTMLAttributes, SVGProps } from "react";
 import { YomniLogo } from "./yomni-logo.js";
 import { cx } from "./provider.js";
 
+export { YomniWorkspaceWordmark } from "./yomni-workspace-wordmark.js";
+
 /** Approved A letterforms: fixed geometry preserves the cut Y, kerning and violet i. */
 export function YomniWordmark(props: SVGProps<SVGSVGElement>) {
   return (

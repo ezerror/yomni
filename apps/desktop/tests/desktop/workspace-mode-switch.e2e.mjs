@@ -68,8 +68,29 @@ const capture = async (name, keepPointer = false) => {
 };
 const selected = async (name) => {
   await expect(switcher()).toHaveText(name);
-  await expect(switcher().locator(".yomni-brand-wordmark")).toHaveCSS("width", "56px");
-  await expect(switcher().locator(".workspace-mode-name")).toHaveText(name.slice("Yomni ".length));
+  await expect(switcher()).toHaveAccessibleName(new RegExp(`${name}$`));
+  await expect(switcher().locator(".yomni-brand-wordmark")).toHaveCSS(
+    "width",
+    "56px",
+  );
+  const artwork = switcher().locator("svg.workspace-mode-wordmark");
+  await expect(artwork).toBeVisible();
+  await expect(artwork).toHaveCSS("height", "16.5px");
+  await expect(artwork).toHaveAttribute("aria-hidden", "true");
+  await expect(artwork.locator("rect")).toHaveCount(
+    name === "Yomni Bots" ? 2 : 0,
+  );
+  const theme = await page
+    .locator(".desktop-appearance")
+    .first()
+    .getAttribute("data-theme");
+  const accent = artwork
+    .locator('[fill^="var(--yomni-workspace-wordmark-accent"]')
+    .first();
+  await expect(accent).toHaveCSS(
+    "fill",
+    theme === "dark" ? "rgb(172, 167, 255)" : "rgb(65, 65, 253)",
+  );
 };
 const groupGeometry = (button) =>
   button.evaluate((element) => {
@@ -332,8 +353,10 @@ try {
   await option("Yomni Code").hover();
   await capture("mode-menu-hover-light", true);
   await page.keyboard.press("Escape");
+  await selected("Yomni Bots");
   await capture("assistant-light-en");
   await choose("Yomni Code");
+  await selected("Yomni Code");
   await capture("coding-light-en");
   result.checks.push(
     "English labels and light theme update both mode workspaces",
@@ -357,6 +380,7 @@ try {
   await capture("mode-menu-narrow");
   await page.keyboard.press("Escape");
   await choose("Yomni Bots");
+  await selected("Yomni Bots");
   await sharedShell();
   await capture("assistant-light-zh-narrow");
   expect(
