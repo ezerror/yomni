@@ -308,6 +308,10 @@ export default function TerminalPanel({
         }),
         canRun: () => available() && !!id && !exited,
         run: (command) => terminal.input(quickCommandInput(command, shell)),
+        runInNew: ({ id: commandId, revision }) => commands.execute(
+          "yomni.terminal.quick-commands.run-new",
+          { id: commandId, revision, tabId: id },
+        ),
       },
       beforeOpen() {
         dismissHint();

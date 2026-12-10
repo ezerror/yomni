@@ -24,6 +24,8 @@ const labels = {
     manageQuickCommands: "Manage Quick Commands…",
     runQuickCommand: (label: string) => `Run ${label}`,
     insertQuickCommand: (label: string) => `Insert ${label}`,
+    runQuickCommandInNew: "Run in New Terminal",
+    quickCommandNewFailed: "Could not run the command in a new terminal. Check the shell setting and try again.",
     empty: "There is no terminal output to copy.",
     copiedContext: "Terminal context copied.",
     copyFailed: "Could not copy. Try again.",
@@ -45,6 +47,8 @@ const labels = {
     manageQuickCommands: "管理快捷命令…",
     runQuickCommand: (label: string) => `执行 ${label}`,
     insertQuickCommand: (label: string) => `填入 ${label}`,
+    runQuickCommandInNew: "在新终端执行",
+    quickCommandNewFailed: "无法在新终端执行命令。请检查终端 Shell 设置后重试。",
     empty: "当前终端没有可复制的输出。",
     copiedContext: "已复制终端上下文。",
     copyFailed: "复制失败，请重试。",
@@ -54,6 +58,7 @@ const labels = {
 
 const maxDraftLength = 96_000;
 const quickCommandPrefix = "quick-command:";
+const newQuickCommandPrefix = "new-quick-command:";
 
 export function createTerminalContextMenu(
   terminal: Terminal,
@@ -75,6 +80,7 @@ export function createTerminalContextMenu(
       manage(list: QuickCommandList): void;
       canRun(): boolean;
       run(command: QuickCommand): void;
+      runInNew(command: QuickCommand): Promise<unknown>;
     };
     beforeOpen(): void;
   },
@@ -192,6 +198,11 @@ export function createTerminalContextMenu(
                 { id: "manageQuickCommands", label: t.manageQuickCommands },
               ],
             }] : []),
+            ...(quickList?.commands.length ? [{
+              id: "newQuickCommands",
+              label: t.runQuickCommandInNew,
+              children: quickList.commands.map(({ id, label }) => ({ id: newQuickCommandPrefix + id, label })),
+            }] : []),
             { id: "clear", label: t.clear, disabled: !options.canClear() },
           ],
         });
@@ -226,7 +237,10 @@ export function createTerminalContextMenu(
             if (quickList) quick?.manage(quickList);
             break;
           default:
-            if (action?.startsWith(quickCommandPrefix) && quick?.canRun()) {
+            if (action?.startsWith(newQuickCommandPrefix) && quick) {
+              const command = quickList?.commands.find((item) => newQuickCommandPrefix + item.id === action);
+              if (command) await quick.runInNew(command).catch(() => notify(t.quickCommandNewFailed, "error"));
+            } else if (action?.startsWith(quickCommandPrefix) && quick?.canRun()) {
               const command = quickList?.commands.find((item) => quickCommandPrefix + item.id === action);
               if (command) quick.run(command);
             }

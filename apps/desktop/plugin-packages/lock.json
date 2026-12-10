@@ -1031,17 +1031,17 @@
       "id": "yomni.terminal",
       "version": "0.8.3",
       "directory": "terminal",
-      "package": "yomni.terminal-0.8.3-win32-x64-149-19e12f5563ee.yomni.tgz",
+      "package": "yomni.terminal-0.8.3-win32-x64-149-1fe3bf96e83f.yomni.tgz",
       "packageName": "@yomni/plugin-terminal",
-      "sha256": "0c9a501c70c0aa3be1f52bca676d8afdcb8575cb4adac062f87af1010a96183b",
-      "generation": "19e12f5563ee587310c1fb5a5ebeac6aa7280aa680108da57a54ceabf5b98bef",
+      "sha256": "0b1497665ff5bb78c839d77e79590192fa2c29da78120a1a970dd8be064368cd",
+      "generation": "1fe3bf96e83f359baacd25779658a3dd25d4655d7203fe0117e40dc5f495ed3e",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/terminal",
-        "commit": "6dc21d1c4f73560cb8b6bbb6226b573de45a1582",
+        "commit": "dcf569d399efb7a6cce4bceba37bbe6bc8d7d255",
         "dirty": true
       }
     },

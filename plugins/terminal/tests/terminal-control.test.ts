@@ -31,6 +31,73 @@ import { TerminalControl } from "../src/control";
 
 beforeEach(() => spawned.splice(0));
 
+it("runs a saved command once in the new terminal after shell readiness and panel acceptance", async () => {
+  const lifetime = new AbortController();
+  const cancelled = new AbortController();
+  const ptys: FakePty[] = [];
+  const markers: string[] = [];
+  let accept!: () => void;
+  const accepted = new Promise<void>((resolve) => { accept = resolve; });
+  const open = vi.fn(() => accepted);
+  const host = {
+    ...processHost(() => lifetime.signal, (input) => {
+      const pty = new FakePty();
+      ptys.push(pty);
+      markers.push(input.args[2] ?? "");
+      return pty;
+    }),
+    signal: lifetime.signal,
+    storagePath: "",
+    config: { read: async () => ({ values: { integratedShell: "cmd.exe" } }) },
+    panels: { open },
+  } as never;
+  const context = {
+    sessionId: "session",
+    projectId: "project",
+    runId: "run",
+    workspacePath: process.cwd(),
+    signal: lifetime.signal,
+  };
+  const command = {
+    id: "saved", revision: 1, label: "Show message", projectOnly: false,
+    command: "echo first\necho second", appendEnter: false,
+  };
+  const control = new TerminalControl(host);
+  try {
+    const origin = await control.open({}, context, false);
+    const opened = control.runQuickCommand(origin.tabId, command, context);
+    await vi.waitFor(() => expect(ptys[1]?.data).toBeDefined());
+    const marker = markers[1]!;
+    expect(marker).toMatch(/^\x1b]777;yomni-ready=/);
+    ptys[1]!.data?.("loading profile\r\n" + marker.slice(0, -2));
+    expect(open).not.toHaveBeenCalled();
+    expect(ptys[1]!.writes).toEqual([]);
+    ptys[1]!.data?.(marker.slice(-2));
+    await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+    expect(ptys[1]!.writes).toEqual([]);
+    accept();
+    const result = await opened;
+    expect(result.tabId).not.toBe(origin.tabId);
+    expect(result.panelTitle).toBe(command.label);
+    expect(ptys[0]!.writes).toEqual([]);
+    expect(ptys[1]!.writes).toEqual(["echo first & echo second\r"]);
+    ptys[1]!.data?.(marker);
+    expect(ptys[1]!.writes).toHaveLength(1);
+
+    const abandoned = control.runQuickCommand(origin.tabId, command, { ...context, signal: cancelled.signal });
+    const failed = expect(abandoned).rejects.toMatchObject({ name: "AbortError" });
+    await vi.waitFor(() => expect(ptys[2]?.data).toBeDefined());
+    cancelled.abort();
+    await failed;
+    ptys[2]!.data?.(markers[2]!);
+    expect(ptys[2]!.writes).toEqual([]);
+    expect(open).toHaveBeenCalledOnce();
+    expect(control.list(context).terminals).toHaveLength(2);
+  } finally {
+    lifetime.abort();
+  }
+});
+
 it("replays a clipped terminal escape without counting the prefix twice", async () => {
   const controller = new AbortController();
   const pty = new FakePty();

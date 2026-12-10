@@ -29,6 +29,8 @@ import { detectTerminalOptions } from "./terminal-detection";
 import { advanceTerminalEscapeBoundary } from "./terminal-partial-escape-tail";
 import { TerminalReplayBuffer } from "./terminal-replay-buffer";
 import { wslTerminalLaunch, type WslTerminalLocation } from "./wsl-terminal-path";
+import { prepareQuickCommandShell, waitForQuickCommandShell, type QuickCommandShell } from "./quick-command-shell";
+import { quickCommandInput, type QuickCommand } from "../shared/quick-commands";
 
 const PANEL_ID = "yomni.terminal.panel";
 import { resolveTerminalKeys } from "./terminal-keys";
@@ -50,6 +52,7 @@ interface ControlledTerminal {
   projectId: string | undefined;
   process: HostPty;
   title: string;
+  panelTitle?: string;
   shell: string;
   shiftEnter?: "escape-return" | "csi-u";
   cwd: string;
@@ -79,6 +82,7 @@ export interface OpenTerminalInput {
 }
 
 export type TerminalProgram = TerminalAgentLaunch | ManagedTerminalAgentLaunch;
+type TerminalLaunch = TerminalProgram | QuickCommandShell;
 
 function stripAnsi(value: string): string {
   return value
@@ -123,6 +127,7 @@ export class TerminalControl {
       tabId: item.id,
       pid: item.process.pid,
       title: item.title,
+      ...(item.panelTitle ? { panelTitle: item.panelTitle } : {}),
       cwd: item.cwd,
       root: item.root,
       projectId: item.projectId,
@@ -186,7 +191,7 @@ export class TerminalControl {
     context: ToolContext,
     show = true,
     panelResource?: string,
-    program?: TerminalProgram,
+    program?: TerminalLaunch,
   ) {
     const managed = program && "release" in program ? program : undefined;
     let released: Promise<void> | undefined;
@@ -208,7 +213,7 @@ export class TerminalControl {
     context: ToolContext,
     show: boolean,
     panelResource: string | undefined,
-    program: TerminalProgram | undefined,
+    program: TerminalLaunch | undefined,
     managed: ManagedTerminalAgentLaunch | undefined,
     release: () => Promise<void>,
     releaseInBackground: () => Promise<void>,
@@ -237,6 +242,7 @@ export class TerminalControl {
       throw new Error("At most 8 terminal tabs may be open");
     const cwd = program?.cwd ?? await workingDirectory(context.workspacePath, input.cwd || ".");
     const launch = program ?? (await this.shellProgram(input, context, cwd));
+    const agent = program && !("readyMarker" in program) ? program : undefined;
     const wsl = process.platform === "win32" && !isRemotePath(cwd)
       ? await wslTerminalLaunch(launch.executable, launch.args, cwd, AbortSignal.any([context.signal, resourceSignal]))
       : undefined;
@@ -280,8 +286,9 @@ export class TerminalControl {
       projectId: context.projectId,
       process: processHandle,
       title: launch.name,
+      ...(program && "readyMarker" in program ? { panelTitle: program.name } : {}),
       shell: launch.executable,
-      ...(program ? { shiftEnter: program.shiftEnter ?? "escape-return" } : {}),
+      ...(agent ? { shiftEnter: agent.shiftEnter ?? "escape-return" } : {}),
       cwd,
       wslLocation: wsl?.location,
       cols,
@@ -358,11 +365,37 @@ export class TerminalControl {
       this.kill(item);
       throw error;
     }
-    if (program?.onStarted)
-      void Promise.resolve().then(() => program.onStarted!()).catch((error) => {
+    if (agent?.onStarted)
+      void Promise.resolve().then(() => agent.onStarted!()).catch((error) => {
         console.warn("Could not record the conversation's terminal agent", error);
       });
     return this.metadata(item, context);
+  }
+  async runQuickCommand(tabId: string, command: QuickCommand, context: ToolContext) {
+    const source = this.owned(context, tabId);
+    if (!context.workspacePath || isRemotePath(context.workspacePath))
+      throw new Error("Quick command startup is unavailable in this workspace");
+    const cwd = await workingDirectory(context.workspacePath);
+    const shell = await this.shellProgram({}, context, cwd);
+    const launch = await prepareQuickCommandShell(shell, cwd, this.host.storagePath);
+    this.owned(context, source.id);
+    const tab = await this.open({}, context, false, undefined, { ...launch, name: command.label });
+    const item = this.sessions.get(tab.tabId);
+    if (!item) throw new Error("Terminal closed before startup completed");
+    try {
+      await waitForQuickCommandShell(this.port(item.id, context), launch.readyMarker, context.signal);
+      await this.show(item, context);
+      this.owned(context, item.id);
+      if (!item.alive) throw new Error("Terminal closed before startup completed");
+      item.process.write(quickCommandInput({ ...command, appendEnter: true }, item.shell));
+      return this.metadata(item, context);
+    } catch (error) {
+      const restore = this.focused.get(this.scope(context)) === item.id;
+      this.kill(item);
+      if (restore && this.sessions.get(source.id) === source)
+        this.focused.set(this.scope(context), source.id);
+      throw error;
+    }
   }
   async show(item: ControlledTerminal, context: ToolContext) {
     if (!this.host.panels) throw new Error("Terminal panel host unavailable");

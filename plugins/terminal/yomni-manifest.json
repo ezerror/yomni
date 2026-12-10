@@ -1654,6 +1654,23 @@
           }
         },
         {
+          "id": "yomni.terminal.quick-commands.run-new",
+          "title": "Run a terminal quick command in a new terminal",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.storage.read", "yomni.process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tabId": { "type": "string", "minLength": 1 },
+              "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "revision": { "type": "integer", "minimum": 1 }
+            },
+            "required": ["tabId", "id", "revision"]
+          }
+        },
+        {
           "id": "yomni.terminal.presentation.read",
           "title": "终端展示read",
           "visibility": "private",

@@ -154,13 +154,14 @@ test("Yomni command declarations match registration; panel is conversation-bound
     );
     assert.equal(f.panel.scope, "conversation");
     assert.equal(f.panel.act, undefined);
-    assert.equal(f.contributions.commands.length, 16);
+    assert.equal(f.contributions.commands.length, 17);
     assert.ok(f.panel.commands.includes("yomni.terminal.link"));
     assert.ok(f.panel.commands.includes("yomni.files.open"));
     assert.ok(f.panel.commands.includes("yomni.host.browser.open"));
     assert.ok(f.panel.commands.includes("yomni.terminal.scrollback"));
     assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.list"));
     assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.change"));
+    assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.run-new"));
   }));
 
 test("quick commands persist across activation and isolate project edits", async () => {
@@ -180,6 +181,8 @@ test("quick commands persist across activation and isolate project edits", async
         run("quick-commands.change", { ...b, ...global }, context("b")),
       ]);
       await assert.rejects(run("quick-commands.change", { ...a, ...save }), /changed/);
+      await assert.rejects(run("quick-commands.run-new", { ...a, id: "one", revision: 0 }), /changed or is unavailable/);
+      await assert.rejects(run("quick-commands.run-new", { ...b, id: "one", revision: 1 }, context("b")), /changed or is unavailable/);
       await assert.rejects(run("quick-commands.change", {
         ...b, action: "delete", id: "one", revision: 1,
       }, context("b")), /unavailable/);

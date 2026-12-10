@@ -89,6 +89,15 @@ export function registerTerminalPanel(
           case "yomni.terminal.quick-commands.change":
             control.assertOwned(String(value.tabId), context);
             return quickCommands.change(value as QuickCommandChange, context.projectId, context.signal);
+          case "yomni.terminal.quick-commands.run-new":
+            return (async () => {
+              const tabId = String(value.tabId);
+              control.assertOwned(tabId, context);
+              const { commands } = await quickCommands.list(context.projectId, context.signal);
+              const command = commands.find((item) => item.id === value.id && item.revision === value.revision);
+              if (!command) throw new Error("Quick command changed or is unavailable");
+              return control.runQuickCommand(tabId, command, context);
+            })();
           case "yomni.terminal.wait":
             return control.wait(
               value as Parameters<TerminalControl["wait"]>[0],
@@ -300,6 +309,7 @@ export function registerTerminalPanel(
       "yomni.host.browser.open",
       "yomni.terminal.quick-commands.list",
       "yomni.terminal.quick-commands.change",
+      "yomni.terminal.quick-commands.run-new",
     ],
     launcher: {
       multiple: true,
@@ -345,7 +355,7 @@ export function registerTerminalPanel(
         const tabId = await ensureTab(request, context);
         const terminal = control.read({ tabId }, context);
         return {
-          title: agentLaunch ? terminal.title : title,
+          title: terminal.panelTitle ?? (agentLaunch ? terminal.title : title),
           data: {
             tabId,
             binding,
