@@ -95,8 +95,7 @@ export function ProcessActivity({
   );
   const summary = currentAction || [...totals, elapsed].filter(Boolean).join(" · ");
   const compactLabel = awaitingInput ? t("conversations.activity.waiting")
-    : running && !finalStarted ? t("conversations.activity.running")
-    : props.status === "complete" || finalStarted ? (elapsed ?? props.label)
+    : running || props.status === "complete" || finalStarted ? (elapsed ?? props.label)
     : props.status === "denied" ? t("tools.activity.stopped")
     : props.label;
   const open = awaitingInput ? true : revealed ?? savedOpen ??
@@ -114,12 +113,7 @@ export function ProcessActivity({
         );
       });
   const earlier = items.length - visibleItems.length;
-  const lastItem = items.at(-1);
-  const showLiveGroup = compact && running && !awaitingInput && !finalStarted &&
-    (!!current || (lastItem?.kind === "tools" && lastItem.calls.at(-1)?.cliActivity?.kind !== "image-view"));
-  const activityClass = showLiveGroup ? "cli-live-tool-activity"
-    : compact && elapsed && compactLabel === elapsed ? "cli-elapsed-activity"
-    : undefined;
+  const activityClass = compact && elapsed && compactLabel === elapsed ? "cli-elapsed-activity" : undefined;
   return (
     <AgentActivity
       {...props}

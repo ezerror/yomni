@@ -317,20 +317,12 @@
   display: none;
 }
 
-.cli-live-tool-activity .yomni-agent-activity-heading:has(> .yomni-agent-activity-toggle[aria-expanded="true"]) {
-  display: none;
-}
-
 .process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-items {
   gap: 16px;
 }
 
 .process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-body {
   padding-block-start: 16px;
-}
-
-.process-turn[data-compact] .cli-live-tool-activity[data-variant="standard"] .yomni-agent-activity-body {
-  padding-block-start: 0;
 }
 
 .process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type] {
