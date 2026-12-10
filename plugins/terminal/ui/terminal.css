@@ -14,6 +14,23 @@ body,
   padding: 8px;
   box-sizing: border-box;
 }
+.terminal-link-hint-anchor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.yomni-tooltip:has(> .terminal-link-hint) {
+  pointer-events: auto;
+  border-radius: 8px;
+}
+.terminal-link-hint {
+  line-height: 1.45;
+}
+.terminal-link-hint-target {
+  font-family: var(--yomni-code-font, ui-monospace, Consolas, monospace);
+  margin-bottom: 2px;
+}
 .terminal-retry {
   position: absolute;
   right: 12px;

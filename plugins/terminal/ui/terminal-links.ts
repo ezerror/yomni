@@ -288,6 +288,10 @@ export function terminalFileCandidates(line: string): FileCandidate[] {
 export function terminalFileLinks(
   terminal: Terminal,
   activate: (event: MouseEvent, target: TerminalLinkTarget, row: number) => void,
+  pointer?: {
+    hover(event: MouseEvent, target: TerminalLinkTarget, row: number, current: () => boolean): void;
+    leave(): void;
+  },
 ) {
   return terminal.registerLinkProvider({
     provideLinks(line, done) {
@@ -314,6 +318,12 @@ export function terminalFileLinks(
         const start = Math.max(0, candidate.start - entry.offset);
         const end = Math.min(entry.row.text.length, candidate.end - entry.offset);
         if (start >= end) continue;
+        const firstRow = rows.find(({ offset, row }) =>
+          candidate.start >= offset && candidate.start < offset + row.text.length,
+        )?.row.index ?? target;
+        const file = { kind: "file" as const, location: candidate.location };
+        const current = () => terminal.buffer.active === buffer &&
+          rows.every(({ row }) => readRow(buffer, row.index, true)?.text === row.text);
         links.push({
           text: candidate.text,
           range: {
@@ -321,13 +331,10 @@ export function terminalFileLinks(
             end: { x: entry.row.cells[end - 1]!.end, y: line },
           },
           activate(event) {
-            if (terminal.buffer.active !== buffer ||
-              !rows.every(({ row }) => readRow(buffer, row.index, true)?.text === row.text)) return;
-            const firstRow = rows.find(({ offset, row }) =>
-              candidate.start >= offset && candidate.start < offset + row.text.length,
-            );
-            activate(event, { kind: "file", location: candidate.location }, firstRow?.row.index ?? target);
+            if (current()) activate(event, file, firstRow);
           },
+          hover(event) { pointer?.hover(event, file, firstRow, current); },
+          leave: pointer?.leave,
         });
       }
       done(links.length ? links : undefined);

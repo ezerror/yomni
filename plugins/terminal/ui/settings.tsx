@@ -272,6 +272,29 @@ function TerminalSettings() {
                     ]}
                   />
                 </FormItem>
+                <FormItem variant="inline" label={t("网址打开位置", "Open URLs in")}>
+                  <Select
+                    label={t("网址打开位置", "Open URLs in")}
+                    value={value("openWebLinksInYomni") === false ? "system" : "yomni"}
+                    onValueChange={(next) => set("openWebLinksInYomni", next === "yomni")}
+                    options={[
+                      { value: "yomni", label: "Yomni" },
+                      { value: "system", label: t("系统浏览器", "System browser") },
+                    ]}
+                  />
+                </FormItem>
+                {value("openWebLinksInYomni") === false && (
+                  <FormItem
+                    variant="inline"
+                    label={t("Shift+Ctrl/Cmd 点击网址时在 Yomni 中打开", "Open URLs in Yomni with Shift+Ctrl/Cmd+click")}
+                  >
+                    <Switch
+                      label={t("Shift+Ctrl/Cmd 点击网址时在 Yomni 中打开", "Open URLs in Yomni with Shift+Ctrl/Cmd+click")}
+                      checked={value("shiftOpensOtherWebBrowser") === true}
+                      onCheckedChange={(next) => set("shiftOpensOtherWebBrowser", next)}
+                    />
+                  </FormItem>
+                )}
                 <FormItem
                   variant="inline"
                   label={t("右键复制或粘贴", "Right-click to copy or paste")}

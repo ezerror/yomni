@@ -3,6 +3,7 @@ import { bindTerminalComposition } from "./terminal-composition";
 import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
 import { terminalFileLinks, terminalHttpLinks, terminalOscTarget, type TerminalLinkTarget } from "./terminal-links";
 import { createTerminalLinkActions, terminalLinkClickBehavior, type TerminalLinkApi } from "./terminal-link-actions";
+import { TerminalLinkHint, type TerminalLinkHintData } from "./terminal-link-hint";
 import { trackTerminalLinkDirectories } from "./terminal-link-directories";
 import { TerminalFind, terminalFindShortcut } from "./terminal-find";
 import { createTerminalContextMenu } from "./terminal-context-menu";
@@ -71,6 +72,8 @@ export default function TerminalPanel({
   const terminalRef = useRef<Terminal | null>(null);
   const linkActionsRef = useRef<ReturnType<typeof createTerminalLinkActions> | null>(null);
   const contextMenuRef = useRef<ReturnType<typeof createTerminalContextMenu> | null>(null);
+  const linkHintControls = useRef<{ hold(): void; leave(): void; close(): void } | null>(null);
+  const [linkHint, setLinkHint] = useState<TerminalLinkHintData | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
   const localeRef = useRef(snapshot.locale);
@@ -100,6 +103,12 @@ export default function TerminalPanel({
   linkClickRef.current = terminalLinkClickBehavior(values.linkClickBehavior);
   const middleLinkClickRef = useRef(terminalLinkClickBehavior(values.middleLinkClickBehavior, "open"));
   middleLinkClickRef.current = terminalLinkClickBehavior(values.middleLinkClickBehavior, "open");
+  const browserPreference = {
+    openInYomni: values.openWebLinksInYomni !== false,
+    shiftOpensOther: values.shiftOpensOtherWebBrowser === true,
+  };
+  const browserPreferenceRef = useRef(browserPreference);
+  browserPreferenceRef.current = browserPreference;
   const rightClickPasteRef = useRef(false);
   rightClickPasteRef.current = values.rightClickPaste === true;
   const copyOnSelectRef = useRef(false);
@@ -134,6 +143,7 @@ export default function TerminalPanel({
     const commands = api.command;
     setError("");
     let id = "";
+    let attachmentDirectory: string | undefined;
     const directories = trackTerminalLinkDirectories(terminal);
     const links = createTerminalLinkActions(terminal, api, clipboard, (row) =>
       id && activeRef.current ? {
@@ -142,19 +152,64 @@ export default function TerminalPanel({
         locale: localeRef.current,
         clickBehavior: linkClickRef.current,
         middleClickBehavior: middleLinkClickRef.current,
+        browserPreference: browserPreferenceRef.current,
       } : undefined,
     );
     linkActionsRef.current = links;
     let hoveredLink: { target: Extract<TerminalLinkTarget, { kind: "web" }>; current?: () => boolean } | undefined;
+    let hintTimer: ReturnType<typeof setTimeout> | undefined;
+    let leaveTimer: ReturnType<typeof setTimeout> | undefined;
+    let hintRevision = 0;
+    let overHint = false;
+    const cancelHintTimers = () => {
+      hintRevision++;
+      clearTimeout(hintTimer);
+      clearTimeout(leaveTimer);
+    };
+    const dismissHint = () => {
+      overHint = false;
+      cancelHintTimers();
+      setLinkHint(null);
+    };
+    const leaveHint = () => {
+      cancelHintTimers();
+      if (!overHint) leaveTimer = setTimeout(() => setLinkHint(null), 240);
+    };
+    linkHintControls.current = {
+      hold() { overHint = true; cancelHintTimers(); },
+      leave() { overHint = false; leaveHint(); },
+      close: dismissHint,
+    };
+    const hoverHint = (event: MouseEvent, target: TerminalLinkTarget, row?: number, current?: () => boolean) => {
+      leaveHint();
+      if (!id || !activeRef.current || terminal.hasSelection()) return;
+      const bounds = host.parentElement?.getBoundingClientRect();
+      if (!bounds) return;
+      const x = event.clientX - bounds.left;
+      const y = event.clientY - bounds.top;
+      const revision = hintRevision;
+      hintTimer = setTimeout(() => {
+        const capability = target.kind === "web" ? commands.isAvailable("yomni.host.browser.open") : Promise.resolve(false);
+        void capability.catch(() => false).then((inAppBrowser) => {
+          if (revision !== hintRevision || stopped || !activeRef.current || current?.() === false) return;
+          setLinkHint({ target, directory: directories.at(row) ?? attachmentDirectory, x, y, inAppBrowser });
+        });
+      }, 350);
+    };
     const urlPointer = {
-      hover(_event: MouseEvent, uri: string, current?: () => boolean) {
+      hover(event: MouseEvent, uri: string, current?: () => boolean) {
         const target = terminalOscTarget(uri);
         hoveredLink = target?.kind === "web" ? { target, current } : undefined;
+        if (target) hoverHint(event, target, undefined, current);
       },
-      leave() { hoveredLink = undefined; },
+      leave() { hoveredLink = undefined; leaveHint(); },
     };
     terminal.options.linkHandler = {
-      hover(event, uri) { urlPointer.hover(event, uri); },
+      hover(event, uri, range) {
+        const target = terminalOscTarget(uri);
+        hoveredLink = target?.kind === "web" ? { target } : undefined;
+        if (target) hoverHint(event, target, range.start.y - 1);
+      },
       leave: urlPointer.leave,
       allowNonHttpProtocols: true,
       activate(event, text, range) {
@@ -166,7 +221,10 @@ export default function TerminalPanel({
       const target = terminalOscTarget(url);
       if (target) void links.activate(event, target);
     }, urlPointer));
-    const fileLinks = terminalFileLinks(terminal, (event, target, row) => void links.activate(event, target, row));
+    const fileLinks = terminalFileLinks(terminal, (event, target, row) => void links.activate(event, target, row), {
+      hover: hoverHint, leave: leaveHint,
+    });
+    const hintScroll = terminal.onScroll(dismissHint);
     let cursor = 0;
     const outputPosition = new TerminalStreamPosition();
     let stopped = false;
@@ -199,6 +257,7 @@ export default function TerminalPanel({
       },
     }));
     const showFind = () => {
+      dismissHint();
       const selection = terminal.getSelection();
       setFind((current) =>
         current?.addon === search
@@ -219,7 +278,10 @@ export default function TerminalPanel({
       find: showFind,
       canClear: () => available() && !!id && !clearingScrollback,
       clear: () => void clearScrollback(),
-      beforeOpen: links.dismiss,
+      beforeOpen() {
+        dismissHint();
+        links.dismiss();
+      },
     });
     contextMenuRef.current = contextMenu;
     const rightClickPastes = (event: MouseEvent) =>
@@ -229,6 +291,7 @@ export default function TerminalPanel({
     let selectingWithMouse = false;
     let middlePress: { link: NonNullable<typeof hoveredLink>; x: number; y: number } | undefined;
     const captureMouseDown = (event: MouseEvent) => {
+      dismissHint();
       middlePress = undefined;
       const inScreen = event.target instanceof Element && !!event.target.closest(".xterm-screen");
       if (event.button === 1 && inScreen && available() && id && hoveredLink && middleLinkClickRef.current !== "none" &&
@@ -279,6 +342,7 @@ export default function TerminalPanel({
     window.addEventListener("mouseup", copyMouseSelection);
     host.addEventListener("contextmenu", openContext, true);
     terminal.attachCustomKeyEventHandler((event) => {
+      if (event.type === "keydown" && event.key === "Escape") dismissHint();
       if (event.type === "keydown" && terminalFindShortcut(event)) {
         event.preventDefault();
         event.stopPropagation();
@@ -528,6 +592,7 @@ export default function TerminalPanel({
         }).catch(() => undefined);
         if (stopped) return;
         id = info.id;
+        attachmentDirectory = info.cwd;
         scrollback.remember(state?.clearOffsets ?? []);
         if (info.raw) {
           replaying = true;
@@ -604,6 +669,9 @@ export default function TerminalPanel({
       setFind((current) => current?.addon === search ? null : current);
       links.dismiss();
       linkActionsRef.current = null;
+      dismissHint();
+      hintScroll.dispose();
+      linkHintControls.current = null;
       contextMenu.dismiss();
       contextMenuRef.current = null;
       fileLinks.dispose();
@@ -628,6 +696,7 @@ export default function TerminalPanel({
   }, [api, clipboard, startupError, shiftEnter, windowsInputRecords, retry]);
   useEffect(() => {
     if (!active) {
+      linkHintControls.current?.close();
       linkActionsRef.current?.dismiss();
       contextMenuRef.current?.dismiss();
     }
@@ -718,6 +787,15 @@ export default function TerminalPanel({
       >
         <main className="terminal-shell">
           <div ref={element} className="terminal-host" />
+          {active && linkHint && linkHintControls.current && (
+            <TerminalLinkHint
+              data={linkHint}
+              locale={locale}
+              clickBehavior={terminalLinkClickBehavior(values.linkClickBehavior)}
+              browserPreference={browserPreference}
+              {...linkHintControls.current}
+            />
+          )}
           {find && (
             <TerminalFind
               {...find}

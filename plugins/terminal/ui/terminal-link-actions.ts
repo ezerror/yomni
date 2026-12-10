@@ -18,6 +18,18 @@ export function terminalLinkClickBehavior(
   return value === "actions" || value === "open" || value === "none" ? value : fallback;
 }
 
+export interface TerminalBrowserPreference {
+  openInYomni: boolean;
+  shiftOpensOther: boolean;
+}
+
+export function terminalBrowserDestinations(available: boolean, preference: TerminalBrowserPreference) {
+  const primary = available && preference.openInYomni ? "browser" : "systemBrowser";
+  const alternate = available && primary === "systemBrowser" && preference.shiftOpensOther
+    ? "browser" : "systemBrowser";
+  return { primary, alternate };
+}
+
 const labels = {
   en: {
     browser: "Open in Yomni",
@@ -55,6 +67,7 @@ export function createTerminalLinkActions(
     locale: string;
     clickBehavior: ReturnType<typeof terminalLinkClickBehavior>;
     middleClickBehavior: ReturnType<typeof terminalLinkClickBehavior>;
+    browserPreference: TerminalBrowserPreference;
   } | undefined,
 ) {
   let revision = 0;
@@ -96,12 +109,18 @@ export function createTerminalLinkActions(
         if (target.kind === "web") {
           const { url } = target;
           const available = await api.command.isAvailable("yomni.host.browser.open");
-          if (available) add("browser", t.browser, () =>
+          const destination = terminalBrowserDestinations(available, current.browserPreference);
+          const inApp = () => add("browser", t.browser, () =>
             api.command.execute("yomni.host.browser.open", { url }).then(checkOpened));
-          add("systemBrowser", t.systemBrowser, () =>
-            api.command.execute("yomni.terminal.link", {
-              tabId: current.tabId, action: "system", url,
-            }));
+          const inSystem = () => add("systemBrowser", t.systemBrowser, () =>
+            api.command.execute("yomni.terminal.link", { tabId: current.tabId, action: "system", url }));
+          if (destination.primary === "browser") {
+            inApp();
+            inSystem();
+          } else {
+            inSystem();
+            if (available) inApp();
+          }
           add("copy", t.copy, async () => {
             try {
               await clipboard.writeText(url);
@@ -109,8 +128,7 @@ export function createTerminalLinkActions(
               await notify(t.copyFailed);
             }
           });
-          primary = available ? "browser" : "systemBrowser";
-          alternate = available ? "systemBrowser" : primary;
+          ({ primary, alternate } = destination);
         } else {
           const input = { tabId: current.tabId, cwd: current.cwd, path: target.location.path };
           const file = (await api.command.execute("yomni.terminal.link", {

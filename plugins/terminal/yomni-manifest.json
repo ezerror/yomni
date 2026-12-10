@@ -116,6 +116,18 @@
       "options": ["open", "actions", "none"],
       "locales": { "zh-CN": { "title": "中键点击网址" } }
     },
+    "openWebLinksInYomni": {
+      "type": "boolean",
+      "title": "Open terminal URLs in Yomni",
+      "default": true,
+      "locales": { "zh-CN": { "title": "在 Yomni 中打开终端网址" } }
+    },
+    "shiftOpensOtherWebBrowser": {
+      "type": "boolean",
+      "title": "Shift opens the other browser",
+      "default": false,
+      "locales": { "zh-CN": { "title": "按 Shift 在另一浏览器中打开网址" } }
+    },
     "rightClickPaste": {
       "type": "boolean",
       "title": "Right-click to copy or paste",
