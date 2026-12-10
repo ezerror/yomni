@@ -458,6 +458,12 @@ export class CliAgentLaunchService {
     return item;
   }
 
+  async harnessExecutable(adapterId: string) {
+    const preferences = await this.connections.store.agentLaunchPreferences(defaultLaunchPreferences);
+    const definition = (await this.definitions(preferences)).find(item => item.id === adapterId);
+    return definition && this.entry(definition, preferences).terminalExecutable;
+  }
+
   async managedTerminalExecutables(): Promise<ReadonlyMap<string, string>> {
     const preferences = await this.connections.store.agentLaunchPreferences(
       defaultLaunchPreferences,
@@ -535,10 +541,11 @@ export class CliAgentLaunchService {
         : definition.connections?.find(
             (entry) =>
               entry.enabled &&
+              !entry.launchManaged &&
               this.connections.findAgentExecutable(entry.executable),
           )?.executable;
     const detectedExecutable = this.connections.findAgentExecutable(
-      definition.executable,
+      definition.executable, definition.adapter?.id,
     );
     const defaultExecutable =
       detectedExecutable || !configuredTerminal
@@ -563,12 +570,12 @@ export class CliAgentLaunchService {
         : undefined;
     const terminalDefaultReady = Boolean(terminalExecutable);
     const terminalReady = terminalDefaultReady || Boolean(terminalHarnessId);
-    const connection = definition.connections?.find(
-      (entry) =>
-        entry.enabled &&
-        entry.models[0] &&
-        this.connections.findAgentExecutable(entry.executable),
+    const available = definition.connections?.filter(
+      (entry) => entry.enabled && entry.models[0] && this.connections.findAgentExecutable(entry.executable, adapter?.id),
     );
+    const connection = available?.find(entry =>
+      this.connections.findAgentExecutable(entry.executable, adapter?.id) === terminalExecutable,
+    ) ?? (override?.executable ? undefined : available?.[0]);
     const harnessChat = Boolean(terminalProvider && terminalHarnessId);
     const chatReady = !!connection || harnessChat;
     const installed =

@@ -80,6 +80,8 @@ export type ModelWorkerRoutes = Readonly<
 >;
 
 export interface ModelProfile {
+  /** Native connection for an alternate inference route owned by the same provider. */
+  readonly nativeProfileId?: string;
   /** Available harnesses. Metadata only; runtime authority is resolved per run. */
   readonly harnesses?: readonly AgentHarnessOption[];
   /** Provider-owned per-model endpoints. An absent entry offers no worker route. */

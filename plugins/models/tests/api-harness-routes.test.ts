@@ -5,6 +5,7 @@ import type {
   ModelProtocol,
 } from "@yomni/contracts/model-profiles";
 import {
+  pickerEngines,
   harnessEfforts,
   modelHarnesses,
   modelSupportsFastMode,
@@ -185,4 +186,23 @@ it("uses each model's native options on direct subscription routes", () => {
     ...account,
     workerRoutes: { one: { "openai-responses": "compatible" } },
   }, "one", "c")).toEqual(["low", "high"]);
+});
+
+it("keeps same-model switches on the owning native connection, including the return trip", () => {
+  const base = connection("openai-chat");
+  const native: ModelProfile = { ...base, id: "work-cli", harnesses: [],
+    connection: { kind: "agent", adapterId: "cli", instanceId: "work-cli", adapterName: "CLI" } };
+  const account: ModelProfile = { ...base, id: "work-account", nativeProfileId: native.id,
+    connection: { kind: "account", accountId: "work" }, harnesses: [harnesses[0]!] };
+  const other = { ...account, id: "personal-account", nativeProfileId: "personal-cli" };
+  const profiles = [other, account, native];
+  const initial = { profileId: native.id, model: "one", cliReasoning: "vendor-level", reasoningEffort: "none" as const };
+  const engines = pickerEngines(profiles, initial);
+  expect(engines.choices.map(item => item.label)).toEqual(["CLI", "Yomni"]);
+  const routed = engines.select(harnesses[0]!.id)!;
+  expect(routed.profileId).toBe(account.id);
+  expect(routed.cliReasoning).toBeUndefined();
+  expect(pickerEngines(profiles, routed).select("")).toMatchObject({ profileId: native.id, harness: undefined });
+  expect(pickerEngines([other, native], initial).choices).toHaveLength(1);
+  expect(pickerEngines([{ ...account, models: [] }, native], initial).choices).toHaveLength(1);
 });

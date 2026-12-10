@@ -61,6 +61,7 @@ export interface RuntimePorts {
 /** Domain operations only. Wire protocols never escape an adapter. */
 export interface ConnectionAdapter {
   descriptor: ConnectionAdapterDescriptor;
+  subscription?(connection: AgentConnection, model: string, reasoning: StartRunInput["selection"]["reasoningEffort"]): Promise<import("@yomni/model-transport").ModelAdapter>;
   versionMaintenance?: CliVersionMaintenanceDefinition;
   inspect(connection: AgentConnection, workspace?: string): Promise<ConnectionInspection>;
   redeemResetCredit?(connection: AgentConnection, token: string): Promise<CliResetOutcome>;

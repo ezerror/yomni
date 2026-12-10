@@ -18,6 +18,8 @@ export interface AgentConnectionInput {
   availableModels?: readonly string[] | undefined;
 }
 export interface AgentConnection extends AgentConnectionInput {
+  /** Created from Agent Launch; follow its executable and discovered model catalog. */
+  readonly launchManaged?: boolean;
   readonly inspection?: ConnectionInspection;
   id: string;
   updatedAt: string;
@@ -38,6 +40,7 @@ export interface ConnectionInspection {
     state: "connected" | "sign-in-required";
     label: string;
     managed: boolean;
+    subscription?: boolean;
   };
   models: readonly AgentModel[];
 }

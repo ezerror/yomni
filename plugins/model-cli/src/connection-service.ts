@@ -8,9 +8,11 @@ import { releaseRemoteAttachments } from "./protocols/local-attachments";
 import type {
   AgentConnectionInput,
   AgentConnection,
+  AgentLaunchCatalog,
   AgentRuntime,
   CliDiscoveryInput,
   CliInstallation,
+  ConnectionInspection,
   ModelProfile,
   StartRunInput,
   ToolContext,
@@ -87,8 +89,8 @@ export class ConnectionService {
   adapters() {
     return [...this.registry.values()].map((a) => a.descriptor);
   }
-  findAgentExecutable(command: string): string | undefined {
-    return findCli("", command, this.discoveryEnv).executable;
+  findAgentExecutable(command: string, adapterId = ""): string | undefined {
+    return findCli(adapterId, command, this.discoveryEnv).executable;
   }
   installAgent(
     id: string,
@@ -128,6 +130,47 @@ export class ConnectionService {
     if (input.authentication === "isolated-cli" && !capabilities.isolatedLogin)
       throw new Error("This CLI manages its own account");
     return this.store.save(input);
+  }
+  async syncLaunchModels(catalog: AgentLaunchCatalog, refresh: boolean, discover?: true | string) {
+    const rows = await this.store.list();
+    let changed = false;
+    for (const agent of catalog.agents) {
+      if (!agent.adapterId || agent.custom) continue;
+      const adapter = this.adapter(agent.adapterId);
+      if (!adapter.descriptor.capabilities.modelDiscovery) continue;
+      const configured = !!catalog.preferences.overrides[agent.id] ||
+        catalog.preferences.defaultAgentId === agent.id || discover === true || discover === agent.id;
+      const command = this.findAgentExecutable(agent.executable, agent.adapterId);
+      const native = rows.filter(row => row.adapterId === agent.adapterId);
+      const managed = native.find(row => row.launchManaged);
+      const manual = native.find(row => !row.launchManaged && row.authentication === "cli" &&
+        command && this.findAgentExecutable(row.executable, agent.adapterId) === command);
+      const targets = native.filter(row => !row.launchManaged && row.enabled && (
+        (row === manual && refresh) ||
+        (adapter.subscription && (refresh || row.inspection?.account.subscription === undefined))
+      ));
+      if (managed || (configured && agent.enabled && command && !manual)) {
+        const executable = command ?? agent.executable;
+        if (!managed || refresh || managed.executable !== executable || !command && managed.models.length)
+          targets.push({ id: managed?.id ?? randomUUID(), name: agent.name,
+            adapterId: agent.adapterId, executable, authentication: "cli",
+            enabled: true, models: managed?.models ?? [], launchManaged: true,
+            updatedAt: managed?.updatedAt ?? new Date().toISOString() });
+      }
+      for (const target of targets) {
+        let info: ConnectionInspection;
+        try {
+          if (!this.findAgentExecutable(target.executable, agent.adapterId)) throw new Error("CLI missing");
+          info = await adapter.inspect(target);
+        } catch {
+          if (!target.launchManaged || !managed) continue;
+          info = { connected: false, models: [], account: { state: "sign-in-required", label: agent.name, managed: false } };
+        }
+        if (await this.store.syncLaunchConnection(rows.find(row => row.id === target.id), target, info,
+          catalog.preferences.revision ?? 0)) changed = true;
+      }
+    }
+    return changed;
   }
   async inspect(id: string) {
     const connection = await this.store.get(id);
@@ -196,7 +239,7 @@ export class ConnectionService {
     if (
       cached?.reasoningOptions &&
       (connection.adapterId !== "codex" ||
-        cached.supportsFastMode !== undefined)
+        cached.supportsFastMode !== undefined && connection.inspection?.account.subscription !== undefined)
     )
       return cached;
     const info = await adapter.inspect({
@@ -219,6 +262,7 @@ export class ConnectionService {
     if (connection.authentication !== "isolated-cli" || !adapter.logout)
       throw new Error("CLI account is managed externally");
     await adapter.logout(connection);
+    await this.store.saveMetadata(id, { connected: false, account: { state: "sign-in-required", managed: true, label: connection.name }, models: [] });
   }
   async cancelLogin(id: string) {
     const connection = await this.store.get(id);
@@ -266,6 +310,34 @@ export class ConnectionService {
       }),
     );
   }
+  async subscriptionProfiles(native: readonly ModelProfile[]): Promise<ModelProfile[]> {
+    const profiles: ModelProfile[] = [];
+    for (const profile of native) {
+      if (!profile.enabled || profile.connection?.kind !== "agent") continue;
+      const info = await this.store.metadata(profile.id);
+      if (!info?.account.subscription || info.account.state !== "connected") continue;
+      const available = info.models.filter(model => profile.models.includes(model.id));
+      const models = available.map(model => model.id);
+      if (!models.length) continue;
+      const modelConfigurations = Object.fromEntries(available.map(model => {
+        const efforts = model.reasoningEfforts.filter(effort => effort !== "ultra");
+        return [model.id, { reasoningEfforts: efforts.length ? efforts : ["default" as const], supportsImages: model.images ?? false }];
+      }));
+      profiles.push({
+        ...profile, id: `subscription:${profile.id}`, nativeProfileId: profile.id, modelConfigurations,
+        connection: { kind: "account", accountId: profile.id }, models, defaultModel: models[0]!,
+      });
+    }
+    return profiles;
+  }
+  async subscriptionAdapter(profileId: string, model: string, effort: StartRunInput["selection"]["reasoningEffort"]) {
+    if (!profileId.startsWith("subscription:")) throw new Error("Unknown subscription connection");
+    const connection = await this.store.get(profileId.slice("subscription:".length));
+    const adapter = this.adapter(connection.adapterId);
+    if (!connection.enabled || !connection.models.includes(model) || !adapter.subscription)
+      throw new Error("Enable this CLI model and refresh the connection.");
+    return adapter.subscription(connection, model, effort);
+  }
   async runtime(
     id: string,
     input: StartRunInput,
@@ -301,17 +373,6 @@ export class ConnectionService {
       currentCliProcessScope()?.signal,
     );
     return { ...connection, executable, authentication: "cli" as const };
-  }
-  async harnessExecutable(adapter: ApiHarnessId): Promise<string | undefined> {
-    const configured = (await this.store.list())
-      .filter((item) => item.enabled && item.adapterId === adapter)
-      .map((item) => item.executable);
-    for (const candidate of new Set(configured)) {
-      const { executable } = findCli(adapter, candidate, this.discoveryEnv);
-      if (executable) return executable;
-    }
-    return this.installations.find((item) => item.adapterId === adapter)?.executable ??
-      findCli(adapter, this.adapter(adapter).descriptor.executable, this.discoveryEnv).executable;
   }
   async apiRuntime(
     adapter: ApiHarnessId,

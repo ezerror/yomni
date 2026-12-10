@@ -287,9 +287,13 @@ test("continues local Codex history as a bound chat without a saved connection",
     expect(await store.loadConversationBinding(profile!.id, id, "project")).toMatchObject({ threadId: record.id, lastTurnId: "turn-1" });
     expect(saved.get(id)?.preferences.modelSelection).toMatchObject({ profileId: profile!.id, model: "fixture" });
     expect(pending[0]).toEqual([{ mode: "chat" }, id, "project"]);
+    expect(publish).toHaveBeenCalledWith("publish", expect.objectContaining({
+      id: "connections", profiles: [expect.objectContaining({ id: profile!.id })],
+    }));
+    publish.mockClear();
     await view.act!(action, context, request);
     expect(create).toHaveBeenCalledOnce();
-    expect(publish).toHaveBeenCalledOnce();
+    expect(publish).not.toHaveBeenCalled();
     expect(terminal).not.toHaveBeenCalled();
 
     await store.save({ ...profile!, enabled: false });

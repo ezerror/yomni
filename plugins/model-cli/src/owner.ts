@@ -1,3 +1,13 @@
+import {
+  MODEL_INFERENCE_CONTRACT,
+  type ModelInferenceEvent,
+  type ModelInferenceRequest,
+} from "@yomni/contracts/model-inference";
+import {
+  modelInferenceRequestSchema,
+  modelInferenceFailure,
+  streamModelInference,
+} from "@yomni/model-transport";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { AGENT_RUNTIME_CONTRACT, type AgentRunInvocation } from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -87,6 +97,8 @@ export class ModelCliOwner {
   private readonly launcher: CliAgentLaunchService;
   private readonly connections: ConnectionService;
   private publication: Promise<unknown> = Promise.resolve();
+  private nextModelProbe = 0;
+  private launchModelSync: Promise<void> = Promise.resolve();
   private discovery: Promise<void> | undefined;
   private managedTerminalExecutables: ReadonlyMap<string, string> = new Map();
   private discoveryTimer?: ReturnType<typeof setInterval>;
@@ -260,10 +272,11 @@ export class ModelCliOwner {
   }
   async publish(): Promise<void> {
     const next = this.publication.then(async () => {
+      const native = await this.connections.profiles();
       await this.host.services!.registry!.call("publish", {
         id: "connections",
         kind: "cli",
-        profiles: await this.connections.profiles(),
+        profiles: native,
         service: {
           id: `${this.host.pluginId}.runtime`,
           ...MODEL_CLI_RUNTIME_CONTRACT,
@@ -272,6 +285,10 @@ export class ModelCliOwner {
           id: `${this.host.pluginId}.native-runtime`,
           ...AGENT_RUNTIME_CONTRACT,
         },
+      });
+      await this.host.services!.registry!.call("publish", {
+        id: "subscriptions", kind: "account", profiles: await this.connections.subscriptionProfiles(native),
+        service: { id: `${this.host.pluginId}.inference`, ...MODEL_INFERENCE_CONTRACT },
       });
     });
     this.publication = next.catch(() => undefined);
@@ -296,6 +313,21 @@ export class ModelCliOwner {
     if (!this.host.signal.aborted)
       for (const emit of this.discoveryListeners) emit({});
   }
+  private syncLaunchModels(refresh: boolean, discover?: true | string) {
+    const next = this.launchModelSync.then(async () => {
+      const scope = new CliProcessScope(AbortSignal.any([this.host.signal, AbortSignal.timeout(25_000)]));
+      this.calls.add(scope);
+      try {
+        const catalog = await this.launcher.catalog();
+        if (await scope.run(() => this.connections.syncLaunchModels(catalog, refresh, discover))) await this.publish();
+      } finally {
+        this.calls.delete(scope);
+        await scope.close();
+      }
+    });
+    this.launchModelSync = next.catch(() => undefined);
+    return next;
+  }
   private refreshDiscovery(): Promise<void> {
     if (this.discovery) return this.discovery;
     this.discovery = (async () => {
@@ -304,7 +336,12 @@ export class ModelCliOwner {
       const managed = await this.launcher.managedTerminalExecutables();
       const managedChanged = !isDeepStrictEqual(managed, this.managedTerminalExecutables);
       this.managedTerminalExecutables = managed;
+      const refreshModels = Date.now() >= this.nextModelProbe;
       if (changed || managedChanged) this.notifyDiscoveryChanged();
+      if (changed || managedChanged || refreshModels) {
+        this.nextModelProbe = Date.now() + 5 * 60_000;
+        await this.syncLaunchModels(refreshModels);
+      }
     })().finally(() => {
       this.discovery = undefined;
     });
@@ -718,7 +755,11 @@ export class ModelCliOwner {
     return this.invoke(context, async () => {
       if (method === "adapters") return this.connections.adapters();
       if (method === "launchCatalog") {
-        if (launchCatalogInput.parse(raw).refresh) await this.refreshDiscovery();
+        if (launchCatalogInput.parse(raw).refresh) {
+          this.requireProcess(context);
+          await this.refreshDiscovery();
+          await this.syncLaunchModels(true, true);
+        }
         return this.launcher.catalog();
       }
       if (method === "resolveLaunch")
@@ -860,6 +901,7 @@ export class ModelCliOwner {
       this.installations.set(agentId, installation);
     }
     await installation;
+    await this.syncLaunchModels(true, agentId);
     return this.launcher.catalog();
   }
 
@@ -887,13 +929,16 @@ export class ModelCliOwner {
     }
     return this.invoke(context, async () => {
       if (method === "saveLaunchPreferences") {
-        const catalog = await this.launcher.save(raw);
+        this.requireProcess(context);
+        await this.launcher.save(raw);
+        await this.syncLaunchModels(true);
         this.notifyDiscoveryChanged();
-        return catalog;
+        return this.launcher.catalog();
       }
       if (method === "save") {
         const input = connectionInput.parse(raw) as AgentConnectionInput;
         const result = await this.connections.save(input);
+        this.revoke(`subscription:${result.id}`);
         if (!result.enabled) {
           this.revoke(result.id);
           await this.endLogin(result.id);
@@ -903,6 +948,7 @@ export class ModelCliOwner {
       }
       const id = identifier.parse((raw as { id: string }).id);
       if (method === "cancelLogin") return this.endLogin(id);
+      if (method === "remove" || method === "logout") this.revoke(`subscription:${id}`);
       if (method === "remove") {
         this.revoke(id);
         await this.endLogin(id);
@@ -924,6 +970,67 @@ export class ModelCliOwner {
       await this.publish();
     });
   }
+  async *inference(
+    raw: unknown,
+    context: ServiceCallContext,
+  ): AsyncIterable<ModelInferenceEvent> {
+    assertServiceCallPermissions(context, ["yomni.models.generate"]);
+    const input = modelInferenceRequestSchema.parse(
+      raw,
+    ) as ModelInferenceRequest;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([
+      this.host.signal,
+      context.signal,
+      controller.signal,
+      ...(context.ownerSignal ? [context.ownerSignal] : []),
+      ...(context.authorizationSignal ? [context.authorizationSignal] : []),
+    ]);
+    const processScope = new CliProcessScope(signal);
+    this.calls.add(processScope);
+    let active = this.active.get(input.profileId);
+    if (!active) this.active.set(input.profileId, (active = new Set()));
+    active.add(controller);
+    const operation: Operation = {
+      context: { ...context, signal },
+      scope: { signal },
+      mode: "ask",
+    };
+    const within = <T>(callback: () => T) =>
+      processScope.run(() => this.operation.run(operation, callback));
+    let iterator: AsyncIterator<ModelInferenceEvent> | undefined;
+    try {
+      const adapter = await within(() =>
+        this.connections.subscriptionAdapter(
+          input.profileId,
+          input.model,
+          input.reasoningEffort,
+        ),
+      );
+      iterator = streamModelInference(adapter, input, signal)[
+        Symbol.asyncIterator
+      ]();
+      while (true) {
+        const next = await within(() => iterator!.next());
+        signal.throwIfAborted();
+        if (next.done) break;
+        yield next.value;
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+      yield { type: "error", error: modelInferenceFailure(error) };
+    } finally {
+      controller.abort();
+      try {
+        await iterator?.return?.();
+      } finally {
+        await processScope.close();
+        this.calls.delete(processScope);
+        active.delete(controller);
+        if (!active.size) this.active.delete(input.profileId);
+      }
+    }
+  }
   async *run(
     raw: unknown,
     context: ServiceCallContext,
@@ -936,7 +1043,7 @@ export class ModelCliOwner {
     yield* this.runSelected(input, context);
   }
   harnessExecutable(adapter: ApiHarnessId) {
-    return this.connections.harnessExecutable(adapter);
+    return this.launcher.harnessExecutable(adapter);
   }
   async *runNative({ dependencies, request }: AgentRunInvocation, context: ServiceCallContext) {
     const connection = dependencies.nativeConnection;
@@ -1103,6 +1210,7 @@ export class ModelCliOwner {
   async close(): Promise<void> {
     clearInterval(this.discoveryTimer);
     await this.discovery?.catch(() => undefined);
+    await this.launchModelSync;
     this.discoveryListeners.clear();
     for (const items of this.active.values())
       for (const value of items) value.abort();

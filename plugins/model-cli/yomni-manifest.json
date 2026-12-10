@@ -34,6 +34,10 @@
     "yomni.notifications.show"
   ],
   "provides": {
+    "yomni.model-cli.inference": {
+      "contract": "yomni.models.inference",
+      "apiVersion": 1
+    },
     "yomni.model-cli.session-history": {
       "contract": "yomni.agent.session-history",
       "apiVersion": 1,
@@ -1096,6 +1100,33 @@
               "zh": {
                 "title": "模型"
               }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.subscription.generate",
+          "title": "Generate model responses",
+          "description": "Generate model responses",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.inference",
+            "operation": "generate"
+          },
+          "locales": {
+            "zh": {
+              "title": "生成模型回复",
+              "description": "生成模型回复"
             }
           }
         },

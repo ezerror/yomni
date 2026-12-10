@@ -108,6 +108,7 @@ export const publicProfile = saveProfile
     enabled: z.boolean(),
     hasApiKey: z.boolean(),
     updatedAt: z.string().datetime(),
+    nativeProfileId: id.optional(),
     modelCatalog: z.record(catalogModel).optional(),
     workerRoutes: z
       .record(

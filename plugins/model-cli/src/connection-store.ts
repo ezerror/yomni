@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { createHash, randomUUID } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -52,6 +53,34 @@ export class ConnectionStore {
       };
       await writeJson(join(this.root, "connections.json"), [...rows, created]);
       return created;
+    });
+  }
+  async syncLaunchConnection(
+    previous: AgentConnection | undefined,
+    connection: AgentConnection,
+    info: ConnectionInspection,
+    revision: number,
+  ) {
+    return this.mutate(async () => {
+      const rows = await this.list();
+      const preferences = await readJson<{ revision?: number }>(join(this.root, "agent-launch.json"), {});
+      if ((preferences.revision ?? 0) !== revision) return false;
+      if (previous && !rows.some(row => row.id === previous.id && row.updatedAt === previous.updatedAt)) return false;
+      if (!previous && rows.some(row => row.adapterId === connection.adapterId &&
+          row.authentication === "cli" && (row.executable === connection.executable || row.launchManaged))) return false;
+      const { resetOffer: _offer, ...metadata } = info;
+      const models = info.account.state === "connected" ? info.models.map(model => model.id) : [];
+      const current = rows.find(row => row.id === connection.id);
+      if (current && isDeepStrictEqual(current.inspection, metadata) &&
+          (!connection.launchManaged || current.executable === connection.executable && isDeepStrictEqual(current.models, models))) return false;
+      await this.saveMetadata(connection.id, metadata);
+      if (connection.launchManaged) {
+        await writeJson(join(this.root, "connections.json"), [
+          ...rows.filter(row => row.id !== connection.id),
+          { ...connection, inspection: undefined, models, availableModels: models, updatedAt: new Date().toISOString() },
+        ]);
+      }
+      return true;
     });
   }
   save(input: AgentConnectionInput): Promise<AgentConnection> {

@@ -496,6 +496,12 @@ describe("native CLI owner", () => {
   });
 
   it("advertises the Pi engine only while its external executable is available", async () => {
+    const resolve = ConnectionService.prototype.findAgentExecutable;
+    const discovery = vi.spyOn(ConnectionService.prototype, "findAgentExecutable")
+      .mockImplementation(function (this: ConnectionService, command, adapterId) {
+        return command.endsWith("pi-external.cjs") ? resolve.call(this, command, adapterId) : undefined;
+      });
+    cleanup.push(async () => { discovery.mockRestore(); });
     const f = await fixture();
     const absent = join(f.root, "pi-external.cjs");
     const { preferences } = await f.client.launchCatalog({ refresh: true });

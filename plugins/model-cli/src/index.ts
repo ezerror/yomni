@@ -15,6 +15,7 @@ import {
   MODEL_CLI_TERMINAL_LAUNCH_CONTRACT,
   MODEL_CONNECTION_TASKS_CONTRACT,
 } from "@yomni/contracts/model-cli";
+import { modelInferenceService } from "@yomni/model-transport";
 import manifest from "../yomni-manifest.json";
 import { ModelCliOwner } from "./owner";
 import { sessionHistoryPanel } from "./session-history-panel";
@@ -167,6 +168,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       .permissions as PluginPermissionDefinition[],
     services: {
       ...pi.services,
+      [`${host.pluginId}.inference`]: modelInferenceService((input, context) => owner.inference(input, context)),
       ...apiHarnessServices(host, owner),
       [`${host.pluginId}.session-history`]: {
         ...AGENT_SESSION_HISTORY_CONTRACT,

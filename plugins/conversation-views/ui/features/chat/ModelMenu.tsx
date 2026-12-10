@@ -1,6 +1,7 @@
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import {
   modelLabel,
+  pickerEngines,
   modelHarnesses,
   modelSupportsFastMode,
   harnessEfforts,
@@ -64,6 +65,7 @@ export function ModelMenu({
   useEffect(() => setOptionError(""), [scopeKey]);
   const profile = profiles.find((item) => item.id === selection.profileId);
   const isCli = profile?.connection?.kind === "agent";
+  const engines = pickerEngines(profiles, selection);
   const routes = modelHarnesses(profile, selection.model);
   const initialHarness = routes[0]?.id;
   useEffect(() => {
@@ -157,8 +159,13 @@ export function ModelMenu({
             ? [selection.model]
             : []),
         ]),
-      ].map((model) => {
-        const harnesses = modelHarnesses(item, model);
+      ].filter(model => !item.nativeProfileId || !profiles.some(native => native.enabled &&
+        native.id === item.nativeProfileId && native.models.includes(model))).map((model) => {
+        const linked = selection.harness && profiles.find(candidate => candidate.enabled &&
+          candidate.nativeProfileId === item.id && candidate.models.includes(model) &&
+          modelHarnesses(candidate, model).some(route => route.id === selection.harness));
+        const target = linked || item;
+        const harnesses = modelHarnesses(target, model);
         const harness =
           harnesses.find((candidate) => candidate.id === selection.harness) ??
           harnesses[0];
@@ -186,7 +193,7 @@ export function ModelMenu({
             model,
             nativeCache[modelKey(item.id, model)],
           ),
-          profile: item,
+          profile: target,
           model,
         };
       }),
@@ -197,51 +204,13 @@ export function ModelMenu({
       showRuntime={!inline}
       onPendingChange={onPendingChange}
       models={models}
-      value={`${selection.profileId}/${selection.model}`}
-      harnessOptions={
-        isCli
-          ? [
-              {
-                value: "",
-                label:
-                  profile?.connection?.kind === "agent"
-                    ? (profile.connection.adapterName ?? profile.name)
-                    : "",
-              },
-            ]
-          : routes.map((item) => ({
-              value: item.id,
-              label: item.name,
-              mode: item.mode,
-            }))
-      }
+      value={`${engines.rowProfileId}/${selection.model}`}
+      harnessOptions={engines.choices}
       harnessValue={isCli ? "" : (selection.harness ?? initialHarness ?? "")}
-      onHarnessChange={
-        isCli
-          ? undefined
-          : (harness) => {
-              if (!profile) return;
-              const available = harnessEfforts(
-                profile,
-                selection.model,
-                harness,
-              );
-              onChange({
-                ...selection,
-                harness: harness || undefined,
-                fastMode: modelSupportsFastMode(
-                  profile,
-                  selection.model,
-                  harness,
-                )
-                  ? selection.fastMode
-                  : undefined,
-                reasoningEffort: available.includes(selection.reasoningEffort)
-                  ? selection.reasoningEffort
-                  : harnessDefaultEffort(profile, selection.model, harness),
-              });
-            }
-      }
+      onHarnessChange={(value) => {
+        const next = engines.select(value);
+        if (next) onChange(next);
+      }}
       fastMode={hasFastMode ? (selection.fastMode ?? false) : undefined}
       onFastModeChange={(fastMode) => onChange({ ...selection, fastMode })}
       reasoningOptions={reasoningOptions}

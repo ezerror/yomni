@@ -56,6 +56,10 @@ export class ModelProviders {
           claimed.add(profile.id);
     for (const profile of input.profiles) {
       validateModelHeaders(profile.headers);
+      if (profile.nativeProfileId && !(input.kind === "account" &&
+          [...this.entries.values()].some(entry => entry.reference.owner === context.caller &&
+            entry.publication.kind === "cli" && entry.publication.profiles.some(native => native.id === profile.nativeProfileId))))
+        throw new Error("Paired native connections must belong to the same provider");
       if (claimed.has(profile.id))
         throw new Error("Duplicate model profile owner");
       claimed.add(profile.id);
