@@ -12,13 +12,16 @@
   container: turn-changes / inline-size;
 }
 .turn-changes-header {
+  --turn-changes-header-face: color-mix(in srgb, var(--yomni-ink) 2%, var(--yomni-page));
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: 10px var(--turn-changes-inset);
   border-bottom: 1px solid var(--yomni-line);
-  background: color-mix(in srgb, var(--yomni-ink) 2%, var(--yomni-page));
+  background: var(--turn-changes-header-face);
+  transition: background-color calc(120ms * var(--yomni-motion-time-scale, 1)) ease;
 }
 .turn-changes:not(:has(.turn-changes-files)) .turn-changes-header {
   border-bottom: 0;
@@ -26,14 +29,17 @@
 .turn-changes-icon {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 8px;
   background: var(--yomni-soft);
   color: var(--yomni-muted);
 }
 .turn-changes .turn-changes-open.yomni-button.yomni-control-button[type] {
   --button-height: 42px;
+  --button-hover: transparent;
+  position: static;
+  isolation: auto;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -43,9 +49,15 @@
   padding: 0;
   text-align: start;
 }
+/* Extend the summary button to the header edges, under the separate actions. */
+.turn-changes-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
 .turn-changes-summary {
   display: grid;
-  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 .turn-changes-open strong {
@@ -55,18 +67,61 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.turn-changes-subtitle {
+  display: grid;
+  justify-items: start;
+  overflow: hidden;
+}
+.turn-changes-subtitle > span {
+  grid-area: 1 / 1;
+}
+.turn-changes-review-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--yomni-muted);
+  font: 400 13px/18px var(--turn-changes-font);
+  opacity: 0;
+}
+.turn-changes-header:has(.turn-changes-open:focus-visible) {
+  background: color-mix(in srgb, var(--yomni-ink) 9%, var(--turn-changes-header-face));
+}
+.turn-changes-header:has(:focus-visible) .turn-changes-subtitle > .turn-changes-counts {
+  opacity: 0;
+}
+.turn-changes-header:has(:focus-visible) .turn-changes-review-hint {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .turn-changes-header:hover:not(:has(.turn-changes-open:focus-visible)) {
+    background: color-mix(in srgb, var(--yomni-ink) 2.5%, var(--turn-changes-header-face));
+  }
+  .turn-changes-header:hover .turn-changes-subtitle > .turn-changes-counts {
+    opacity: 0;
+  }
+  .turn-changes-header:hover .turn-changes-review-hint {
+    opacity: 1;
+  }
+}
 .turn-changes-actions {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
+  pointer-events: none;
 }
 .turn-changes-actions > button > svg {
   width: 14px;
   height: 14px;
 }
 .turn-changes .turn-changes-actions > .yomni-button.yomni-control-button[type] {
+  --button-face: color-mix(in srgb, var(--yomni-ink) 3%, transparent);
+  --button-hover: color-mix(in srgb, var(--yomni-ink) 8%, transparent);
+  border-radius: 8px;
   font-size: 13px;
+  pointer-events: auto;
 }
 .turn-changes-counts {
   display: inline-flex;
@@ -87,10 +142,10 @@
 .yomni-scope[data-theme="dark"] .turn-changes .removed {
   color: #ec8990;
 }
-.turn-changes :is(.turn-changes-open, .turn-changes-file, .turn-changes-toggle).yomni-button.yomni-control-button[type] {
+.turn-changes :is(.turn-changes-file, .turn-changes-toggle).yomni-button.yomni-control-button[type] {
   --button-hover: var(--turn-changes-hover);
 }
-.turn-changes :is(.turn-changes-open, .turn-changes-file, .turn-changes-toggle):focus-visible {
+.turn-changes :is(.turn-changes-file, .turn-changes-toggle):focus-visible {
   --turn-changes-hover: color-mix(in srgb, var(--yomni-ink) 13%, transparent);
 }
 .turn-changes :is(.turn-changes-file, .turn-changes-toggle).yomni-button.yomni-control-button[type] {

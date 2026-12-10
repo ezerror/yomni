@@ -251,7 +251,7 @@ try {
     await card.screenshot({ path: join(artifacts, `turn-card-${mode}.png`) });
   }
   await preview.hover();
-  await expect(card.locator(".turn-changes-counts")).toBeVisible();
+  await expect(card.locator(".turn-changes-review-hint")).toHaveCSS("opacity", "1");
   await preview.press("Enter");
   await expect.poll(() => page.evaluate(() => window.commandCalls.at(-1))).toEqual({
     id: "yomni.git.review.open",
@@ -318,24 +318,61 @@ try {
     assert.equal(layout.rowFont, layout.toggleFont);
     assert.equal(layout.actionFont, "13px");
 
+    const header = card.locator(".turn-changes-header");
+    const summary = card.locator(".turn-changes-open");
+    const hint = summary.locator(".turn-changes-review-hint");
+    const totals = summary.locator(".turn-changes-counts");
+    const headerFace = await header.evaluate((node) => getComputedStyle(node).backgroundColor);
+    const buttonFace = (button) => scrollStyle(button, "::before", "backgroundColor");
+    const reviewFace = await buttonFace(viewChanges);
+    await expect(hint).toHaveCSS("opacity", "0");
+    await expect(totals).toHaveCSS("opacity", "1");
+    await header.hover({ position: { x: 3, y: 3 } });
+    await expect(hint).toHaveCSS("opacity", "1");
+    await expect(totals).toHaveCSS("opacity", "0");
+    await expect(header).not.toHaveCSS("background-color", headerFace);
+    assert.equal(await buttonFace(summary), "rgba(0, 0, 0, 0)");
+    assert.equal(await buttonFace(viewChanges), reviewFace);
+    await card.screenshot({
+      path: join(artifacts, `turn-card-hover-${mode}.png`),
+      animations: "disabled",
+    });
+    await viewChanges.hover();
+    await expect.poll(() => buttonFace(viewChanges)).not.toBe(reviewFace);
+    await expect(hint).toHaveCSS("opacity", "1");
+    await header.click({ position: { x: 3, y: 3 } });
+    await expect.poll(() => page.evaluate(() => window.commandCalls.at(-1))).toEqual({
+      id: "yomni.git.review.open",
+      input: { runId: "multi-file-run" },
+    });
+    await page.mouse.move(2, 2);
+    await expect(header).toHaveCSS("background-color", headerFace);
+    await expect(totals).toHaveCSS("opacity", "1");
+
     const row = rows.first();
-    const rowFace = (button) => scrollStyle(button, "::before", "backgroundColor");
-    const rest = await rowFace(rows.nth(1));
-    await expect.poll(() => rowFace(row)).toBe(rest);
+    const rest = await buttonFace(rows.nth(1));
+    await expect.poll(() => buttonFace(row)).toBe(rest);
     await row.hover();
-    await expect.poll(() => rowFace(row)).not.toBe(rest);
-    assert.equal(await rowFace(rows.nth(1)), rest);
+    await expect.poll(() => buttonFace(row)).not.toBe(rest);
+    assert.equal(await buttonFace(rows.nth(1)), rest);
     assert.equal((await row.boundingBox()).height, layout.rowHeight);
     await page.keyboard.press("Escape");
     await page.mouse.move(2, 2);
-    await expect.poll(() => rowFace(row)).toBe(rest);
+    await expect.poll(() => buttonFace(row)).toBe(rest);
 
-    await card.locator(".turn-changes-open").focus();
+    await summary.focus();
     await page.keyboard.press("Tab");
     await expect(viewChanges).toBeFocused();
+    await expect(hint).toHaveCSS("opacity", "1");
+    await page.keyboard.press("Shift+Tab");
+    await expect(summary).toBeFocused();
+    await expect(header).not.toHaveCSS("background-color", headerFace);
+    await expect(summary).toHaveAccessibleName(/795.*435/);
+    await page.keyboard.press("Tab");
     await page.keyboard.press("Tab");
     await expect(row).toBeFocused();
-    await expect.poll(() => rowFace(row)).not.toBe(rest);
+    await expect(hint).toHaveCSS("opacity", "0");
+    await expect.poll(() => buttonFace(row)).not.toBe(rest);
     await page.keyboard.press("Escape");
 
     await toggle.click();

@@ -1,6 +1,7 @@
 import React, { useId, useState } from "react";
 import { Button } from "@yomni/ui";
 import {
+  ArrowUpRight,
   ChevronDown,
   FileDiff,
   FileMinus2,
@@ -93,9 +94,15 @@ export function TurnChangesCard({
                       String(summary.files.length),
                     )}
               </strong>
-              <span className="turn-changes-counts">
-                <span className="added">+{summary.added}</span>
-                <span className="removed">−{summary.removed}</span>
+              <span className="turn-changes-subtitle">
+                <span className="turn-changes-counts">
+                  <span className="added">+{summary.added}</span>
+                  <span className="removed">−{summary.removed}</span>
+                </span>
+                <span className="turn-changes-review-hint" aria-hidden="true">
+                  {t("review.summary.view")}
+                  <ArrowUpRight size={13} />
+                </span>
               </span>
             </span>
           </Button>
