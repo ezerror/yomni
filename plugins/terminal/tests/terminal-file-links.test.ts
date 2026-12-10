@@ -45,11 +45,12 @@ test("resolves relative file links in the terminal's reported directory", async 
     const file = join(child, "index.html");
     await mkdir(child);
     await writeFile(file, "<title>Terminal link</title>");
-    expect(await resolveTerminalFile("./index.html", directory, child))
+    const signal = new AbortController().signal;
+    expect(await resolveTerminalFile("./index.html", directory, { workingDirectory: child, signal }))
       .toEqual({ path: await realpath(file), kind: "file" });
-    expect(await resolveTerminalFile("./index.html", directory, "relative"))
+    expect(await resolveTerminalFile("./index.html", directory, { workingDirectory: "relative", signal }))
       .toBeUndefined();
-    expect(await resolveTerminalFile(".", directory, child))
+    expect(await resolveTerminalFile(".", directory, { workingDirectory: child, signal }))
       .toEqual({ path: await realpath(child), kind: "directory" });
     expect(terminalOscDirectory("file://terminal-host/C:/My%20Project"))
       .toBe("C:/My Project");

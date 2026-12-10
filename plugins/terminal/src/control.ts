@@ -28,6 +28,7 @@ import {
 import { detectTerminalOptions } from "./terminal-detection";
 import { advanceTerminalEscapeBoundary } from "./terminal-partial-escape-tail";
 import { TerminalReplayBuffer } from "./terminal-replay-buffer";
+import { wslTerminalLaunch, type WslTerminalLocation } from "./wsl-terminal-path";
 
 const PANEL_ID = "yomni.terminal.panel";
 import { resolveTerminalKeys } from "./terminal-keys";
@@ -52,6 +53,7 @@ interface ControlledTerminal {
   shell: string;
   shiftEnter?: "escape-return" | "csi-u";
   cwd: string;
+  wslLocation?: WslTerminalLocation;
   cols: number;
   rows: number;
   output: TerminalReplayBuffer;
@@ -235,13 +237,16 @@ export class TerminalControl {
       throw new Error("At most 8 terminal tabs may be open");
     const cwd = program?.cwd ?? await workingDirectory(context.workspacePath, input.cwd || ".");
     const launch = program ?? (await this.shellProgram(input, context, cwd));
+    const wsl = process.platform === "win32" && !isRemotePath(cwd)
+      ? await wslTerminalLaunch(launch.executable, launch.args, cwd, AbortSignal.any([context.signal, resourceSignal]))
+      : undefined;
     const cols = Math.max(2, Math.min(500, Math.floor(input.cols ?? 100)));
     const rows = Math.max(1, Math.min(300, Math.floor(input.rows ?? 30)));
     check();
     managed?.signal.throwIfAborted();
     const processHandle = await createHostPty(this.host, context, {
       executable: launch.executable,
-      args: [...launch.args],
+      args: [...(wsl?.args ?? launch.args)],
       ...(launch.env ? { env: launch.env } : {}),
       cwd,
       cols,
@@ -278,6 +283,7 @@ export class TerminalControl {
       shell: launch.executable,
       ...(program ? { shiftEnter: program.shiftEnter ?? "escape-return" } : {}),
       cwd,
+      wslLocation: wsl?.location,
       cols,
       rows,
       output: new TerminalReplayBuffer(),
@@ -571,8 +577,9 @@ export class TerminalControl {
       item.checkingFinish = false;
     }
   }
-  linkDirectory(tabId: string, context: ToolContext) {
-    return this.owned(context, tabId).cwd;
+  linkEnvironment(tabId: string, context: ToolContext) {
+    const { cwd, wslLocation } = this.owned(context, tabId);
+    return { cwd, wslLocation };
   }
   async close(input: { tabId?: string }, context: ToolContext, hide = true) {
     const item = this.owned(context, input.tabId);

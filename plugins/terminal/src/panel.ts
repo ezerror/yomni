@@ -100,7 +100,7 @@ export function registerTerminalPanel(
               .then(() => ({ ok: true }));
           case "yomni.terminal.link":
             return (async () => {
-              const cwd = control.linkDirectory(String(value.tabId), context);
+              const { cwd, wslLocation } = control.linkEnvironment(String(value.tabId), context);
               const shell = yomni.context.services?.shell;
               if (typeof value.url === "string") {
                 const url = new URL(value.url);
@@ -113,8 +113,11 @@ export function registerTerminalPanel(
                 throw new Error("Open remote files and folders in Yomni");
               const target = await withWorkspaceOperation(yomni.context, context, () =>
                 resolveTerminalFile(
-                  String(value.path ?? ""), cwd,
-                  typeof value.cwd === "string" ? value.cwd : undefined,
+                  String(value.path ?? ""), cwd, {
+                    workingDirectory: typeof value.cwd === "string" ? value.cwd : undefined,
+                    wslLocation,
+                    signal: context.signal,
+                  },
                 ));
               context.signal.throwIfAborted();
               if (value.action !== "system") return target ?? null;
