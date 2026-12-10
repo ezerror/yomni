@@ -71,8 +71,9 @@ function samePath(left: string, right: string): boolean {
 }
 
 type Conversation = Awaited<ReturnType<ConversationService["catalog"]>>[number];
-const available = (item: Conversation) =>
-  !item.archived && !item.deletedAt && !item.hidden && !item.sideConversation;
+const visible = (item: Conversation) =>
+  !item.deletedAt && !item.hidden && !item.sideConversation;
+const available = (item: Conversation) => visible(item) && !item.archived;
 
 /** Resolve a registered directory by its longest matching ancestor and owning project. */
 export function createWorkspaceFileNavigation(
@@ -142,9 +143,10 @@ export function createWorkspaceFileNavigation(
     if (!entries) return;
     const [projects, resources, sessions] = entries;
     const projectIds = new Set(projects.map((project) => project.id));
-    const activeSessions = sessions.filter(
-      (item) => available(item) && projectIds.has(item.projectId),
+    const projectSessions = sessions.filter(
+      (item) => visible(item) && projectIds.has(item.projectId),
     );
+    const activeSessions = projectSessions.filter((item) => !item.archived);
     const candidates = resources.flatMap((resource) => {
       const suffix = relativeWithin(resource.path, path);
       return suffix === undefined ? [] : [{ resource, suffix }];
@@ -199,6 +201,21 @@ export function createWorkspaceFileNavigation(
           )
           .map(({ projectId }) => projectId),
       ]);
+      // Archives can establish the project for an otherwise unowned resource.
+      if (!owners.size) {
+        for (const {
+          archived,
+          projectId,
+          workspaceBinding,
+        } of projectSessions) {
+          if (
+            archived &&
+            workspaceBinding?.resourceId === resource.id &&
+            samePath(workspaceBinding.path, resource.path)
+          )
+            owners.add(projectId);
+        }
+      }
       if (!owners.size) continue;
       const projectId =
         context.projectId && owners.has(context.projectId)

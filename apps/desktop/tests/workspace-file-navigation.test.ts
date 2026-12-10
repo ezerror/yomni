@@ -339,6 +339,65 @@ it("resolves a same-connection SSH workspace even when other hosts have the iden
   ).resolves.toBeUndefined();
 });
 
+it("opens a registered worktree whose only conversation is archived in a fresh conversation", async () => {
+  const source = resource("source", "ssh://ssh-a/home/source");
+  const root = resource("root", "ssh://ssh-a/home/repo");
+  const target = resource("target", `${root.path}/release`);
+  const file = `${target.path}/a.ts`;
+  const archived = {
+    ...conversation("archived", "repo", target),
+    archived: true,
+  };
+  const deleted = {
+    ...conversation("deleted", "source", target),
+    archived: true,
+    deletedAt: "2026-01-01T00:00:00Z",
+  };
+  const stale = {
+    ...conversation("stale", "source", { ...target, path: `${root.path}/old` }),
+    archived: true,
+  };
+  const catalog = fixture(
+    [project("source", source, "ssh"), project("repo", root, "ssh")],
+    [source, root, target],
+    [conversation("root-session", "repo", root), archived, deleted, stale],
+  );
+  const navigate = createWorkspaceFileNavigation(catalog);
+  await expect(navigate(file, context("source", source.path))).resolves.toEqual(
+    {
+      projectId: "repo",
+      sessionId: "created-4",
+      workspacePath: target.path,
+      path: file,
+    },
+  );
+});
+
+it("does not use an archived binding to override a current worktree owner", async () => {
+  const root = resource("root", "ssh://ssh-a/home/repo");
+  const target = resource("target", `${root.path}/release`);
+  const archived = {
+    ...conversation("archived", "previous", target),
+    archived: true,
+  };
+  const current = conversation("current", "owner", target);
+  const catalog = fixture(
+    [project("previous", root, "ssh"), project("owner", target, "ssh")],
+    [root, target],
+    [archived, current],
+  );
+  const file = `${target.path}/a.ts`;
+  const navigate = createWorkspaceFileNavigation(catalog);
+  await expect(navigate(file, context("previous", root.path))).resolves.toEqual(
+    {
+      projectId: "owner",
+      sessionId: "current",
+      workspacePath: target.path,
+      path: file,
+    },
+  );
+});
+
 it("does not navigate to an unlisted project or guess between equal owners", async () => {
   const target = resource("target", "ssh://ssh-a/home/repo");
   const scope = context("source", "ssh://ssh-a/home/source");
