@@ -106,7 +106,7 @@ export class CodexTurnActivity {
     const text = (item.summary.some(Boolean) ? item.summary : item.content)
       .filter(Boolean)
       .join("\n\n");
-    if (text || done)
+    if (text || started || done)
       yield {
         type: "activity-message",
         id,

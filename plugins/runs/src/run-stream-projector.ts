@@ -7,7 +7,7 @@ import type {
 } from "./domain";
 import type { ConversationService } from "./conversation-service";
 import type { RunEventPublisher } from "./run-event-publisher";
-import { RunMetricsTracker } from "./run-metrics";
+import { estimateTokens, RunMetricsTracker } from "./run-metrics";
 import { isWindowsReplacementConflict } from "./atomic-file";
 
 type ProjectionStore = Pick<
@@ -53,6 +53,7 @@ export class RunStreamProjector {
   private reasoningValue: ChatMessage["reasoning"];
   private blocksValue: ChatMessage["modelBlocks"];
   private readonly activity = new Map<string, ChatMessage>();
+  private readonly reasoningStarts = new Map<string, number>();
   private lastMetricsAt = 0;
   private warnedDraftConflict = false;
   private visibleStep = false;
@@ -179,6 +180,21 @@ export class RunStreamProjector {
     } else if (event.type === "activity-message") {
       const id = `${this.runId}:activity:${event.id}`;
       const previous = this.activity.get(id);
+      let reasoning: ChatMessage["reasoning"];
+      if (event.kind === "reasoning") {
+        const now = performance.now();
+        const start = this.reasoningStarts.get(id);
+        if (!event.done) {
+          if (start === undefined) this.reasoningStarts.set(id, now);
+        } else {
+          this.reasoningStarts.delete(id);
+          if (start !== undefined && event.text) reasoning = {
+            durationMs: Math.max(0, now - start),
+            tokens: estimateTokens(event.text),
+            estimated: true,
+          };
+        }
+      }
       if (!event.text && !previous) return false;
       const message: ChatMessage = {
         id,
@@ -189,6 +205,7 @@ export class RunStreamProjector {
         createdAt: previous?.createdAt ?? new Date().toISOString(),
         content: event.kind === "commentary" ? event.text : "",
         ...(event.kind === "reasoning" ? { thinking: event.text } : {}),
+        ...(reasoning ? { reasoning } : {}),
       };
       const previousText = previous?.thinking ?? previous?.content ?? "";
       const added = event.text.slice(previousText.length);

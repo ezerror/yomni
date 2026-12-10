@@ -5,6 +5,7 @@ import type { Nodes } from "mdast";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { ChatAttachments, ChatMessageSurface } from "@yomni/ui/chat";
 import { AgentReasoning } from "@yomni/ui/agent-activity";
+import { useLabel } from "@yomni/ui/provider";
 import { AgentConsoleResult } from "@yomni/ui/agent-tool-results";
 import { messagePlainText } from "./message-plain-text";
 import { downloadMessage } from "./message-export";
@@ -37,6 +38,7 @@ import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { sentSkillParts } from "./sent-skill-content";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { MessageLinkContext } from "./message-link-context";
+import { ConversationDisclosureContext } from "./conversation-disclosure";
 import { conversationApi } from "../../app/conversation-api";
 
 const previewMarkdown = unified().use(remarkParse);
@@ -122,6 +124,7 @@ export const MessageView = memo(function MessageView({
   intermediate = false,
   showOutcome = true,
   sourceTarget = false,
+  cliReasoningId,
   reasoningOpen,
   reasoningMatch,
   summaryMetrics,
@@ -139,6 +142,7 @@ export const MessageView = memo(function MessageView({
   readonly intermediate?: boolean;
   readonly showOutcome?: boolean;
   readonly sourceTarget?: boolean;
+  readonly cliReasoningId?: string | undefined;
   readonly reasoningOpen?: boolean | undefined;
   readonly reasoningMatch?: ConversationFindMatch | undefined;
   readonly summaryMetrics?: ChatMessage["metrics"];
@@ -153,11 +157,21 @@ export const MessageView = memo(function MessageView({
     | undefined;
 }): React.JSX.Element {
   const { t, i18n } = useTranslation("core");
+  const label = useLabel();
+  const disclosures = useContext(ConversationDisclosureContext);
   const displayContent = displayMessageContent(message);
   const thinkingActive = live && !message.content;
+  const thinkingDuration = message.reasoning?.durationMs ??
+    (message.activityOrder === undefined ? message.metrics?.thinkingDurationMs : undefined);
+  const cliReasoningTitle = thinkingActive ? label("思考中", "Thinking")
+    : thinkingDuration === undefined || thinkingDuration <= 0 ? label("思考完毕", "Thought")
+    : thinkingDuration < 1000 ? label("思考用时不到 1 秒", "Thought for less than 1s")
+    : label(`思考用时 ${Math.floor(thinkingDuration / 1000)} 秒`, `Thought for ${Math.floor(thinkingDuration / 1000)}s`);
   const [copied, setCopied] = useState<"content" | "link">();
   const link = useContext(MessageLinkContext)?.(message.id);
   const [reasoningExpanded, setReasoningExpanded] = useState<boolean>();
+  const savedReasoningOpen = cliReasoningId ? disclosures?.get("reasoning", message.id) ??
+    disclosures?.get("reasoning", cliReasoningId) : undefined;
   const [copyError, setCopyError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editText, setEditText] = useState("");
@@ -170,6 +184,10 @@ export const MessageView = memo(function MessageView({
   useEffect(() => {
     if (reasoningMatch) setReasoningExpanded(true);
   }, [reasoningMatch]);
+  useEffect(() => {
+    if (cliReasoningId && cliReasoningId !== message.id && savedReasoningOpen !== undefined)
+      disclosures?.set("reasoning", message.id, savedReasoningOpen);
+  }, [cliReasoningId, disclosures, message.id, savedReasoningOpen]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(undefined), 1500);
@@ -252,12 +270,16 @@ export const MessageView = memo(function MessageView({
       />
       {message.thinking && (
         <AgentReasoning
-          defaultOpen={reasoningOpen ?? false}
-          open={reasoningExpanded}
-          onOpenChange={setReasoningExpanded}
-          preview={thinkingActive ? liveReasoningPreview(message.thinking) : undefined}
+          {...(cliReasoningId ? { variant: "standard" } : {})}
+          defaultOpen={cliReasoningId ? false : reasoningOpen ?? false}
+          open={reasoningExpanded ?? savedReasoningOpen}
+          onOpenChange={(open) => {
+            setReasoningExpanded(open);
+            if (cliReasoningId) disclosures?.set("reasoning", message.id, open);
+          }}
+          preview={thinkingActive && !cliReasoningId ? liveReasoningPreview(message.thinking) : undefined}
           title={
-            thinkingActive
+            cliReasoningId ? cliReasoningTitle : thinkingActive
               ? t("conversation.thinking")
               : message.activityOrder !== undefined
                 ? i18n.language.startsWith("zh")

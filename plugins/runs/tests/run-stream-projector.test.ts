@@ -58,6 +58,30 @@ function harness(external = false, persistCheckpoint = true) {
 }
 
 describe("RunStreamProjector", () => {
+  it("persists the observed duration of each reasoning item without emitting empty rows", async () => {
+    const { projector, store, publish } = harness(true);
+    const clock = vi.spyOn(performance, "now");
+    const thought = { type: "activity-message", id: "once", order: 0, kind: "reasoning" } as const;
+    try {
+      clock.mockReturnValue(200);
+      await projector.accept({ ...thought, text: "", done: false });
+      expect(publish).not.toHaveBeenCalled();
+      clock.mockReturnValue(1600);
+      await projector.accept({ ...thought, text: "Check assumptions", done: false });
+      clock.mockReturnValue(2700);
+      await projector.accept({ ...thought, text: "Check assumptions", done: true });
+      expect(store.appendToolTurn).toHaveBeenCalledWith(sessionId, [
+        expect.objectContaining({
+          id: "run:activity:once",
+          thinking: "Check assumptions",
+          reasoning: expect.objectContaining({ durationMs: 2500 }),
+        }),
+      ]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("settles live journal events before tool dispatch persistence and surfaces a failed stream batch", async () => {
     const { projector, flush, store } = harness();
     await projector.accept({

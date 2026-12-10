@@ -1,6 +1,6 @@
 import { createContext } from "react";
 
-type DisclosureLevel = "turn" | "group" | "tool";
+type DisclosureLevel = "turn" | "group" | "tool" | "reasoning";
 interface DisclosureChoices {
   get(level: DisclosureLevel, id: string): boolean | undefined;
   set(level: DisclosureLevel, id: string, open: boolean): void;

@@ -523,6 +523,9 @@ const ProcessTurn = memo(function ProcessTurn({
               <MessageView
                 sessionId={sessionId}
                 message={item.message}
+                cliReasoningId={compact && item.message.thinking
+                  ? identities.current.get(item.message.id) ?? item.message.id
+                  : undefined}
                 reasoningOpen={detail}
                 showReasoningMetrics={!compact}
                 reasoningMatch={matchingMessage?.part === "reasoning" ? matchingMessage : undefined}

@@ -113,6 +113,7 @@ class FixtureRpc implements AgentRpc {
           phase: "commentary",
           text: "Inspecting",
         });
+        item("started", { id: "reason-1", type: "reasoning", summary: [] });
         this.emit({
           method: "item/reasoning/summaryTextDelta",
           params: {
@@ -676,6 +677,14 @@ describe("Codex external runtime", () => {
         kind: "commentary",
         text: "Inspecting",
         done: true,
+      },
+      {
+        type: "activity-message",
+        id: "reason-1",
+        order: 1,
+        kind: "reasoning",
+        text: "",
+        done: false,
       },
       {
         type: "activity-message",
