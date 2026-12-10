@@ -158,6 +158,10 @@ try {
 
   await switcher().press("Enter");
   await expect(menu().getByRole("menuitemradio")).toHaveCount(2);
+  await expect(page.locator(".workspace-mode-menu:visible")).toHaveCSS("width", "248px");
+  await expect(option("Yomni Code")).toHaveCSS("min-height", "54px");
+  await expect(option("Yomni Code")).toHaveAccessibleDescription("编写代码、调试和管理项目");
+  await expect(option("Yomni Bots")).toHaveAccessibleDescription("与 Bot 对话、协作和处理任务");
   await expect(option("Yomni Code")).toHaveAttribute("aria-checked", "true");
   await expect(option("Yomni Bots")).toHaveAttribute("aria-checked", "false");
   await expect(option("Yomni Code")).toBeFocused();
@@ -258,6 +262,7 @@ try {
   await selected("Yomni Bots");
   await switcher().click();
   await expect(option("Yomni Bots")).toHaveAttribute("aria-checked", "true");
+  await expect(option("Yomni Bots")).toHaveAccessibleDescription("Chat and work with your bots");
   await capture("mode-menu-bots-light");
   await page.keyboard.press("Escape");
   await capture("assistant-light-en");
@@ -278,6 +283,12 @@ try {
     ),
   ).toBe(false);
   await capture("coding-light-zh-narrow");
+  await switcher().press("Enter");
+  await expect(option("Yomni Bots")).toBeVisible();
+  const narrowMenuBounds = await menu().boundingBox();
+  expect(narrowMenuBounds.x + narrowMenuBounds.width).toBeLessThan(790);
+  await capture("mode-menu-narrow");
+  await page.keyboard.press("Escape");
   await choose("Yomni Bots");
   await sharedShell();
   await capture("assistant-light-zh-narrow");

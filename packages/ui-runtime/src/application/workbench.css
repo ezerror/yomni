@@ -77,6 +77,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.yomni-menu-popover.workspace-mode-menu {
+  box-sizing: border-box;
+  width: min(248px, calc(100vw - 16px));
+  min-width: 0;
+  border-radius: 14px;
+}
+.yomni-menu-popover.workspace-mode-menu .yomni-menu-panel {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: 6px;
+}
+.yomni-menu-popover.workspace-mode-menu .yomni-menu-item {
+  min-height: 54px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 14px;
+  line-height: 20px;
+}
 .workspace-mode-status {
   display: flex;
   align-items: flex-start;

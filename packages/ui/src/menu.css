@@ -73,3 +73,18 @@
 .yomni-menu-item[data-menu-managed][data-menu-hovered], .yomni-menu-item[data-menu-managed][aria-expanded=true], .yomni-menu-item[data-menu-managed]:focus-visible { background: var(--yomni-soft); }
 .yomni-menu-popover .yomni-menu-item[data-menu-managed]:hover { background: transparent; }
 .yomni-menu-popover .yomni-menu-item[data-menu-managed][data-menu-hovered], .yomni-menu-popover .yomni-menu-item[data-menu-managed][aria-expanded=true], .yomni-menu-popover .yomni-menu-item[data-menu-managed]:focus-visible { background: var(--yomni-popup-hover); }
+
+.yomni-menu-item-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.yomni-menu-item-description {
+  color: var(--yomni-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 17px;
+}

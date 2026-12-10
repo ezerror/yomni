@@ -51,6 +51,7 @@ export interface WorkspaceModeEntry {
   readonly item: PluginSlotItem;
   readonly mount: PluginSlotMount;
   readonly title: string;
+  readonly description?: string;
   readonly order: number;
   readonly isDefault: boolean;
 }

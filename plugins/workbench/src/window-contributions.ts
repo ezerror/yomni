@@ -17,6 +17,7 @@ export const workspaceModeKinds = [
       additionalProperties: false,
       properties: {
         title: { type: "string", minLength: 1 },
+        description: { type: "string" },
         icon: { type: "string" },
         order: { type: "number" },
         default: { type: "boolean" },

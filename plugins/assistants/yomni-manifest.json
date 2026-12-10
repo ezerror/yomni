@@ -1149,9 +1149,15 @@
           },
           "content": {
             "title": "Yomni Bots",
+            "description": "Chat and work with your bots",
             "layout": "shared",
             "icon": "bot",
             "order": 20,
+            "locales": {
+              "zh-CN": {
+                "description": "与 Bot 对话、协作和处理任务"
+              }
+            },
             "component": {
               "module": "assistant-mode",
               "export": "default"

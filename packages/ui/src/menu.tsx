@@ -5,6 +5,7 @@ import {
   createContext,
   useContext,
   isValidElement,
+  useId,
   type CSSProperties,
   type HTMLAttributes,
   useLayoutEffect,
@@ -85,6 +86,7 @@ export interface MenuItem {
   checked?: boolean;
   role?: "menuitemradio";
   label: string;
+  description?: string | undefined;
   icon?: unknown;
   shortcut?: string;
   onSelect?: () => void;
@@ -332,6 +334,7 @@ export function MenuItems({
   onBack?: () => void;
   autoFocus?: boolean;
 }) {
+  const descriptionId = useId();
   const inheritedIcons = useContext(MenuIconColumn);
   const [submenu, setSubmenu] = useState<string | null>(null);
   const entries = useRef(new Map<string, HTMLDivElement>());
@@ -437,6 +440,10 @@ export function MenuItems({
           <button
             type="button"
             role={item.role ?? "menuitem"}
+            aria-label={item.description ? item.label : undefined}
+            aria-describedby={
+              item.description ? `${descriptionId}-${index}` : undefined
+            }
             aria-checked={
               item.role === "menuitemradio" ? Boolean(item.checked) : undefined
             }
@@ -475,7 +482,17 @@ export function MenuItems({
             <MenuIconSlot>
               {item.icon != null ? <MenuIcon icon={item.icon} /> : null}
             </MenuIconSlot>
-            <span>{item.label}</span>
+            <span className={item.description ? "yomni-menu-item-copy" : undefined}>
+              {item.label}
+              {item.description && (
+                <span
+                  className="yomni-menu-item-description"
+                  id={`${descriptionId}-${index}`}
+                >
+                  {item.description}
+                </span>
+              )}
+            </span>
             {item.shortcut && <kbd>{item.shortcut}</kbd>}
             {item.checked && <Check size={15} />}
             {item.children && <ChevronRight size={14} />}
@@ -518,6 +535,7 @@ export function Menu({
   onOpenChange,
   popupPlacement,
   popupAlign,
+  popupClassName,
   size = "default",
   contextOnly = false,
   disabled = false,
@@ -533,6 +551,7 @@ export function Menu({
   onOpenChange?: (open: boolean) => void;
   popupPlacement?: "above-start" | "right-end";
   popupAlign?: "start" | "end";
+  popupClassName?: string;
   size?: "default" | "compact";
   /** Reuse the same portal, keyboard navigation and theme for blank-space menus. */
   contextOnly?: boolean;
@@ -622,6 +641,7 @@ export function Menu({
           "yomni-menu-popover",
           "yomni-menu-" + origin,
           size === "compact" && "yomni-menu-compact",
+          popupClassName,
         )}
         open={open}
         onOpenChange={changeOpen}

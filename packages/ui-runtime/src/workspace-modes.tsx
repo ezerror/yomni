@@ -30,15 +30,19 @@ export function workspaceModeEntries(
     .map((item) => {
       const content = item.content;
       const locales = content.locales as
-        | Record<string, { title?: string }>
+        | Record<string, { title?: string; description?: string }>
         | undefined;
       const translated =
         locales?.[locale] ??
         (locale.startsWith("zh") ? locales?.["zh-CN"] : undefined);
+      const description = translated?.description || content.description;
       return {
         item,
         mount,
         title: translated?.title || String(content.title || "Workspace"),
+        ...(typeof description === "string" && description.trim()
+          ? { description: description.trim() }
+          : {}),
         order: Number(content.order) || 0,
         isDefault: content.default === true,
       };
@@ -82,7 +86,7 @@ export function WorkspaceModePicker({
   return (
     <Menu
       className="workspace-mode-switch"
-      size="compact"
+      popupClassName="workspace-mode-menu"
       label={`${locale.startsWith("zh") ? "切换工作区" : "Switch workspace"} · ${current.title}`}
       triggerContent={
         <>
@@ -92,6 +96,7 @@ export function WorkspaceModePicker({
       }
       items={entries.map((entry) => ({
         label: entry.title,
+        description: entry.description,
         role: "menuitemradio",
         checked: entry.item.id === current.item.id,
         onSelect: () => onSelect(entry.item.id),

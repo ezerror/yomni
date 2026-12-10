@@ -762,11 +762,17 @@
           },
           "content": {
             "title": "Yomni Code",
+            "description": "Build, debug, and manage projects",
             "layout": "shared",
             "icon": "terminal",
             "order": 0,
             "default": true,
             "conversationSource": "project",
+            "locales": {
+              "zh-CN": {
+                "description": "编写代码、调试和管理项目"
+              }
+            },
             "component": {
               "module": "mode",
               "export": "default"
