@@ -271,6 +271,13 @@ function TerminalSettings() {
                     onCheckedChange={(next) => set("rightClickPaste", next)}
                   />
                 </FormItem>
+                <FormItem variant="inline" label={t("选中即复制", "Copy on selection")}>
+                  <Switch
+                    label={t("选中即复制", "Copy on selection")}
+                    checked={value("copyOnSelect") === true}
+                    onCheckedChange={(next) => set("copyOnSelect", next)}
+                  />
+                </FormItem>
                 <FormItem variant="inline" label={t("输入时滚动到底部", "Scroll to bottom on input")}>
                   <Switch
                     label={t("输入时滚动到底部", "Scroll to bottom on input")}

@@ -99,6 +99,8 @@ export default function TerminalPanel({
   linkClickRef.current = terminalLinkClickBehavior(values.linkClickBehavior);
   const rightClickPasteRef = useRef(false);
   rightClickPasteRef.current = values.rightClickPaste === true;
+  const copyOnSelectRef = useRef(false);
+  copyOnSelectRef.current = values.copyOnSelect === true;
   useEffect(() => {
     const host = element.current;
     if (!host || !snapshot) return;
@@ -200,8 +202,21 @@ export default function TerminalPanel({
       available() && rightClickPasteRef.current && !event.defaultPrevented &&
       event.button === 2 && !event.ctrlKey && !event.shiftKey &&
       terminal.modes.mouseTrackingMode === "none";
-    const captureRightClick = (event: MouseEvent) => {
+    let selectingWithMouse = false;
+    const captureMouseDown = (event: MouseEvent) => {
       if (rightClickPastes(event) && terminal.hasSelection()) event.stopPropagation();
+      if (event.button === 0) {
+        selectingWithMouse = available() && copyOnSelectRef.current && !event.altKey &&
+          (terminal.modes.mouseTrackingMode === "none" || event.shiftKey) &&
+          event.target instanceof Element && !!event.target.closest(".xterm-screen");
+      }
+    };
+    const copyMouseSelection = (event: MouseEvent) => {
+      if (event.button !== 0 || !selectingWithMouse) return;
+      selectingWithMouse = false;
+      if (!available() || !copyOnSelectRef.current) return;
+      const selection = terminal.getSelection();
+      if (selection) void contextMenu.copy(selection);
     };
     const openContext = (event: MouseEvent) => {
       if (!available() || event.defaultPrevented) return;
@@ -213,7 +228,8 @@ export default function TerminalPanel({
       if (quickPaste) void contextMenu.copyOrPaste().catch(() => {});
       else void contextMenu.show(event.clientX, event.clientY).catch(() => {});
     };
-    host.addEventListener("mousedown", captureRightClick, true);
+    host.addEventListener("mousedown", captureMouseDown, true);
+    window.addEventListener("mouseup", copyMouseSelection);
     host.addEventListener("contextmenu", openContext, true);
     terminal.attachCustomKeyEventHandler((event) => {
       if (event.type === "keydown" && terminalFindShortcut(event)) {
@@ -513,7 +529,8 @@ export default function TerminalPanel({
       clipboardReports.dispose();
       unbindComposition?.();
       host.removeEventListener("paste", clipboardPaste, true);
-      host.removeEventListener("mousedown", captureRightClick, true);
+      host.removeEventListener("mousedown", captureMouseDown, true);
+      window.removeEventListener("mouseup", copyMouseSelection);
       host.removeEventListener("contextmenu", openContext, true);
       // Surface disposal closes the PTY; navigation and renderer cleanup do not.
       observer.disconnect();
