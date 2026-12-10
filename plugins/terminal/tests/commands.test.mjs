@@ -152,10 +152,40 @@ test("Yomni command declarations match registration; panel is conversation-bound
     );
     assert.equal(f.panel.scope, "conversation");
     assert.equal(f.panel.act, undefined);
-    assert.equal(f.contributions.commands.length, 13);
+    assert.equal(f.contributions.commands.length, 14);
     assert.ok(f.panel.commands.includes("yomni.terminal.link"));
     assert.ok(f.panel.commands.includes("yomni.files.open"));
     assert.ok(f.panel.commands.includes("yomni.host.browser.open"));
+    assert.ok(f.panel.commands.includes("yomni.terminal.scrollback"));
+  }));
+
+test("scrollback clear stays with the originating PTY and preserves its stream positions", () =>
+  fixture(async ({ run, context, panel, ptys }) => {
+    const tab = await run("open");
+    const input = { tabId: tab.tabId };
+    const earlier = "old output\r\n\x1b[31";
+    ptys[0].emit(earlier);
+    const snapshot = run("read", input);
+    assert.deepEqual(run("scrollback", input), { clearOffsets: [] });
+    assert.throws(() => run("scrollback", { ...input, clearThrough: snapshot.nextCursor + 1 }), /position/);
+    assert.throws(() => run("scrollback", { ...input, clearThrough: snapshot.nextCursor }, context("b")), /unavailable/);
+    assert.deepEqual(run("scrollback", { ...input, clearThrough: snapshot.nextCursor }), { clearOffsets: [earlier.length] });
+
+    const following = "mnew output\x1b[0m\r\n";
+    ptys[0].emit(following);
+    const resource = JSON.stringify(input);
+    const resumed = await panel.render({ locale: "en", resource }, context());
+    assert.equal(resumed.data.tabId, tab.tabId);
+    assert.equal(ptys.length, 1);
+    assert.deepEqual(run("scrollback", { ...input, clearThrough: 0 }), { clearOffsets: [earlier.length] });
+    const continued = run("read", { ...input, cursor: earlier.length });
+    assert.equal(continued.raw, following);
+    assert.equal(continued.nextCursor, earlier.length + following.length);
+    assert.equal(continued.alive, true);
+    assert.deepEqual(run("scrollback", { ...input, clearThrough: continued.nextCursor }), {
+      clearOffsets: [earlier.length, continued.nextCursor],
+    });
+    assert.equal(ptys[0].writes.length, 0);
   }));
 
 test("system links use the shell service only for a terminal in the caller's session", () =>

@@ -77,6 +77,8 @@ export function registerTerminalPanel(
             );
           case "yomni.terminal.resize":
             return control.resize(value as never, context);
+          case "yomni.terminal.scrollback":
+            return control.scrollback(value as Parameters<TerminalControl["scrollback"]>[0], context);
           case "yomni.terminal.wait":
             return control.wait(
               value as Parameters<TerminalControl["wait"]>[0],
@@ -276,7 +278,7 @@ export function registerTerminalPanel(
     // Temporary action transport: 65536 characters may expand sixfold in JSON.
     commandLimits: { maxInputChars: 400_000 },
     commands: [
-      ...["input", "resize", "close", "read", "list", "link"].map(
+      ...["input", "resize", "close", "read", "list", "link", "scrollback"].map(
         (name) => `yomni.terminal.${name}`,
       ),
       "yomni.files.open",

@@ -11,6 +11,7 @@ const labels = {
     selectAll: "Select All",
     copyContext: "Copy Terminal Context",
     find: "Find in Terminal",
+    clear: "Clear Scrollback",
     empty: "There is no terminal output to copy.",
     copiedContext: "Terminal context copied.",
     copyFailed: "Could not copy. Try again.",
@@ -22,6 +23,7 @@ const labels = {
     selectAll: "全选",
     copyContext: "复制终端上下文",
     find: "在终端中查找",
+    clear: "清除终端滚动历史",
     empty: "当前终端没有可复制的输出。",
     copiedContext: "已复制终端上下文。",
     copyFailed: "复制失败，请重试。",
@@ -39,6 +41,8 @@ export function createTerminalContextMenu(
     canPaste(): boolean;
     paste(text: string): void;
     find(): void;
+    canClear(): boolean;
+    clear(): void;
     beforeOpen(): void;
   },
 ) {
@@ -108,6 +112,7 @@ export function createTerminalContextMenu(
             { id: "separator", label: "", separator: true },
             { id: "copyContext", label: t.copyContext },
             { id: "find", label: t.find },
+            { id: "clear", label: t.clear, disabled: !options.canClear() },
           ],
         });
         if (request !== revision || !options.available()) return;
@@ -130,6 +135,9 @@ export function createTerminalContextMenu(
           }
           case "find":
             options.find();
+            break;
+          case "clear":
+            if (options.canClear()) options.clear();
             break;
         }
       } finally {

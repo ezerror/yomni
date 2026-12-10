@@ -6,6 +6,7 @@ import { createTerminalLinkActions, terminalLinkClickBehavior, type TerminalLink
 import { trackTerminalLinkDirectories } from "./terminal-link-directories";
 import { TerminalFind, terminalFindShortcut } from "./terminal-find";
 import { createTerminalContextMenu } from "./terminal-context-menu";
+import { createTerminalScrollback } from "./terminal-scrollback";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { createTerminalOscClipboard } from "./terminal-osc-clipboard";
 import {
@@ -158,6 +159,14 @@ export default function TerminalPanel({
     let stopped = false;
     let exited = false;
     let replaying = false;
+    let clearingScrollback = false;
+    const scrollback = createTerminalScrollback(terminal, () => {
+      if (stopped) return;
+      terminal.clearSelection();
+      search.clearDecorations();
+      terminal.clear();
+      terminal.scrollToBottom();
+    });
     const clipboardReports = terminal.parser.registerOscHandler(52, createTerminalOscClipboard({
       enabled: () => !stopped && tuiClipboardRef.current,
       replaying: () => replaying,
@@ -195,6 +204,8 @@ export default function TerminalPanel({
       canPaste: () => available() && !!id && !exited,
       paste: paste.paste,
       find: showFind,
+      canClear: () => available() && !!id && !clearingScrollback,
+      clear: () => void clearScrollback(),
       beforeOpen: links.dismiss,
     });
     contextMenuRef.current = contextMenu;
@@ -386,7 +397,7 @@ export default function TerminalPanel({
     };
     const apply = (event: TerminalOutputEvent) => {
       if (stopped) return;
-      if (!id) {
+      if (!id || clearingScrollback) {
         buffered.push(event);
         return;
       }
@@ -399,7 +410,8 @@ export default function TerminalPanel({
           directories.clear();
           replaying = true;
         });
-        terminal.write(event.data, () => {
+        scrollback.replay();
+        scrollback.write(event.data, cursor, () => {
           replaying = false;
           parsed(event.replayCursor!);
         });
@@ -421,14 +433,14 @@ export default function TerminalPanel({
         const admitted = outputPosition.admit(id, data, delivery);
         if (admitted !== null) {
           paste.output(admitted);
-          terminal.write(admitted, () => parsed(offset + event.data.length));
-        } else parsed(offset + event.data.length);
+          scrollback.write(admitted, offset + event.data.length, () => parsed(offset + event.data.length));
+        } else scrollback.write("", offset + event.data.length, () => parsed(offset + event.data.length));
       }
       cursor = Math.max(cursor, offset + event.data.length);
     };
     const exit = (event: TerminalExitEvent) => {
       if (stopped) return;
-      if (!id) {
+      if (!id || clearingScrollback) {
         pendingExit = event;
         return;
       }
@@ -437,26 +449,60 @@ export default function TerminalPanel({
       outputPosition.reset(id);
       terminal.writeln(`\r\n[process exited with code ${event.exitCode}]`);
     };
+    const drainOutput = () => {
+      for (const event of buffered.splice(0)) apply(event);
+      if (pendingExit) {
+        const event = pendingExit;
+        pendingExit = undefined;
+        exit(event);
+      }
+    };
+    async function clearScrollback() {
+      const clearThrough = cursor;
+      clearingScrollback = true;
+      try {
+        const result = await commands.execute<{ clearOffsets: number[] }>("yomni.terminal.scrollback", {
+          tabId: id, clearThrough,
+        });
+        if (stopped) return;
+        setFind((current) => current?.addon === search ? null : current);
+        scrollback.remember(result.clearOffsets);
+        scrollback.write("", clearThrough, () => {});
+      } catch {
+        if (stopped) return;
+        const text = localeRef.current.startsWith("zh")
+          ? "无法清除终端历史。请重试。"
+          : "Could not clear the terminal scrollback. Try again.";
+        void api.toast.show({ text, level: "error" }).catch(() => {});
+      } finally {
+        clearingScrollback = false;
+        if (!stopped) drainOutput();
+      }
+    }
     const stopOutput = stream.onOutput(apply);
     const stopExit = stream.onExit(exit);
     // Subscribe before replay to avoid losing output while attach is resolving.
     void (
       startupError ? Promise.reject(new Error(startupError)) : stream.attach(stream.acknowledge ? { flowControl: true } : undefined)
     )
-      .then((info) => {
+      .then(async (info) => {
+        if (stopped) return;
+        const state = await commands.execute<{ clearOffsets: number[] }>("yomni.terminal.scrollback", {
+          tabId: info.id,
+        }).catch(() => undefined);
         if (stopped) return;
         id = info.id;
+        scrollback.remember(state?.clearOffsets ?? []);
         if (info.raw) {
           replaying = true;
-          terminal.write(info.raw, () => {
+          scrollback.write(info.raw, info.nextCursor, () => {
             replaying = false;
             parsed(info.nextCursor);
           });
         } else parsed(info.nextCursor);
         cursor = info.nextCursor;
         outputPosition.anchor(id, cursor);
-        for (const event of buffered.splice(0)) apply(event);
-        if (pendingExit) exit(pendingExit);
+        drainOutput();
         if (!info.alive) exit({ id, exitCode: info.exitCode ?? -1 });
         if (info.alive) fitVisible();
       })

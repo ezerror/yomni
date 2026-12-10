@@ -75,6 +75,8 @@ function menuFixture() {
     canPaste: () => available,
     paste: vi.fn(),
     find: vi.fn(),
+    canClear: () => available,
+    clear: vi.fn(),
     beforeOpen: vi.fn(),
   };
   return {

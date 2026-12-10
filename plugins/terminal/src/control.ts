@@ -55,6 +55,7 @@ interface ControlledTerminal {
   cols: number;
   rows: number;
   output: TerminalReplayBuffer;
+  scrollbackClears?: number[];
   outputEscape: string;
   revision: number;
   delivered: number;
@@ -402,6 +403,18 @@ export class TerminalControl {
       lostOutput: requested < baseOffset,
       revision: item.revision,
     };
+  }
+  scrollback(input: { tabId: string; clearThrough?: number }, context: ToolContext) {
+    const item = this.owned(context, input.tabId);
+    const clearOffsets = item.scrollbackClears?.filter((offset) => offset >= item.output.baseOffset) ?? [];
+    const { clearThrough } = input;
+    if (clearThrough !== undefined) {
+      if (!Number.isSafeInteger(clearThrough) || clearThrough < 0 || clearThrough > item.output.nextCursor)
+        throw new Error("Terminal output position unavailable");
+      if (clearThrough > (clearOffsets.at(-1) ?? -1)) clearOffsets.push(clearThrough);
+    }
+    item.scrollbackClears = clearOffsets;
+    return { clearOffsets };
   }
   async writeRaw(tabId: string, data: string, context: ToolContext) {
     const item = this.owned(context, tabId);

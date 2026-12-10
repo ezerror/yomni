@@ -1562,6 +1562,22 @@
           }
         },
         {
+          "id": "yomni.terminal.scrollback",
+          "title": "Terminal: clear or read the scrollback boundary",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tabId": { "type": "string", "minLength": 1 },
+              "clearThrough": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["tabId"]
+          }
+        },
+        {
           "id": "yomni.terminal.detect",
           "title": "Detect installed terminals",
           "visibility": "private",
