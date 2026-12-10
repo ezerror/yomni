@@ -5,6 +5,9 @@ import { terminalFileLinks, terminalHttpLinks, terminalOscTarget } from "./termi
 import { createTerminalLinkActions, type TerminalLinkApi } from "./terminal-link-actions";
 import { trackTerminalLinkDirectories } from "./terminal-link-directories";
 import { TerminalFind, terminalFindShortcut } from "./terminal-find";
+import { createTerminalContextMenu } from "./terminal-context-menu";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { createTerminalOscClipboard } from "./terminal-osc-clipboard";
 import {
   streamDeliveryOf,
   TerminalStreamPosition,
@@ -15,10 +18,15 @@ import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef, useState } from "react";
 import React from "react";
+import { UiProvider } from "@yomni/ui";
 // @ts-expect-error Host renderer bundles CSS as text.
 import css from "./terminal.css";
 // @ts-expect-error Host renderer bundles CSS as text.
 import xtermCss from "@xterm/xterm/css/xterm.css";
+// @ts-expect-error Shared styles are embedded into the terminal ShadowRoot.
+import uiCss from "@yomni/ui/styles.css";
+// @ts-expect-error The host overlay mirrors shared menu styles from the terminal.
+import menuCss from "@yomni/ui/menu.css";
 import type {
   PluginFrontendApi,
   PluginSurfaceSnapshot,
@@ -45,6 +53,7 @@ export default function TerminalPanel({
   api,
   snapshot,
   active = true,
+  overlayRoot,
 }: {
   api: TerminalLinkApi & {
     terminal: Pick<
@@ -54,10 +63,15 @@ export default function TerminalPanel({
   };
   snapshot: PluginSurfaceSnapshot;
   active?: boolean;
+  overlayRoot?: HTMLElement;
 }) {
+  const { clipboard } = useApplicationPlatform();
   const element = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const linkActionsRef = useRef<ReturnType<typeof createTerminalLinkActions> | null>(null);
+  const contextMenuRef = useRef<ReturnType<typeof createTerminalContextMenu> | null>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
   const localeRef = useRef(snapshot.locale);
   localeRef.current = snapshot.locale;
   const [error, setError] = useState("");
@@ -79,6 +93,8 @@ export default function TerminalPanel({
     (snapshot?.view.data as { config?: Record<string, unknown> } | undefined)
       ?.config ?? {};
   const gpuRendering = values.gpuRendering !== false;
+  const tuiClipboardRef = useRef(true);
+  tuiClipboardRef.current = values.allowTuiClipboard !== false;
   useEffect(() => {
     const host = element.current;
     if (!host || !snapshot) return;
@@ -109,7 +125,7 @@ export default function TerminalPanel({
     setError("");
     let id = "";
     const directories = trackTerminalLinkDirectories(terminal);
-    const links = createTerminalLinkActions(terminal, api, (row) =>
+    const links = createTerminalLinkActions(terminal, api, clipboard, (row) =>
       id ? { tabId: id, cwd: directories.at(row), locale: localeRef.current } : undefined,
     );
     linkActionsRef.current = links;
@@ -129,21 +145,78 @@ export default function TerminalPanel({
     const outputPosition = new TerminalStreamPosition();
     let stopped = false;
     let exited = false;
+    let replaying = false;
+    const clipboardReports = terminal.parser.registerOscHandler(52, createTerminalOscClipboard({
+      enabled: () => !stopped && tuiClipboardRef.current,
+      replaying: () => replaying,
+      write: (text) => clipboard.writeText(text),
+      blocked: () => {
+        const text = localeRef.current.startsWith("zh")
+          ? "终端程序无法写入剪贴板。可在终端设置中启用此功能。"
+          : "The terminal app cannot write to your clipboard. Enable this in Terminal settings.";
+        void api.toast.show({ text, level: "info" }).catch(() => {});
+      },
+      failed: () => {
+        if (stopped) return;
+        const text = localeRef.current.startsWith("zh")
+          ? "终端程序无法复制文字。可选中文字后手动复制。"
+          : "The terminal app could not copy text. Select it and copy manually.";
+        void api.toast.show({ text, level: "error" }).catch(() => {});
+      },
+    }));
+    const showFind = () => {
+      const selection = terminal.getSelection();
+      setFind((current) =>
+        current?.addon === search
+          ? { ...current, focusRequest: current.focusRequest + 1 }
+          : {
+              addon: search,
+              initialQuery: /[\r\n]/.test(selection) ? "" : selection.slice(0, 512),
+              focusRequest: 0,
+            },
+      );
+    };
+    const available = () => !stopped && activeRef.current;
+    const contextMenu = createTerminalContextMenu(terminal, api, clipboard, {
+      available,
+      locale: () => localeRef.current,
+      canPaste: () => available() && !!id && !exited,
+      paste: paste.paste,
+      find: showFind,
+      beforeOpen: links.dismiss,
+    });
+    contextMenuRef.current = contextMenu;
+    const openContext = (event: MouseEvent) => {
+      if (!available() || !api.menu || event.defaultPrevented) return;
+      if (terminal.modes.mouseTrackingMode !== "none" && !event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void contextMenu.show(event.clientX, event.clientY).catch(() => {});
+    };
+    host.addEventListener("contextmenu", openContext, true);
     terminal.attachCustomKeyEventHandler((event) => {
       if (event.type === "keydown" && terminalFindShortcut(event)) {
         event.preventDefault();
         event.stopPropagation();
-        const selection = terminal.getSelection();
-        setFind((current) =>
-          current?.addon === search
-            ? { ...current, focusRequest: current.focusRequest + 1 }
-            : {
-                addon: search,
-                initialQuery: /[\r\n]/.test(selection) ? "" : selection.slice(0, 512),
-                focusRequest: 0,
-              },
-        );
+        showFind();
         return false;
+      }
+      if (event.type === "keydown" && !event.isComposing && event.keyCode !== 229) {
+        if (api.menu && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+          event.preventDefault();
+          event.stopPropagation();
+          const bounds = host.getBoundingClientRect();
+          void contextMenu.show(bounds.left + 12, bounds.top + 12, true).catch(() => {});
+          return false;
+        }
+        const mac = navigator.platform.startsWith("Mac");
+        const copy = mac ? event.metaKey : event.ctrlKey && event.shiftKey;
+        if (copy && !event.altKey && event.key.toLowerCase() === "c" && terminal.hasSelection()) {
+          event.preventDefault();
+          event.stopPropagation();
+          void contextMenu.copy(terminal.getSelection());
+          return false;
+        }
       }
       if (shiftEnter) {
         if (
@@ -285,8 +358,14 @@ export default function TerminalPanel({
         cursor = event.replayCursor;
         outputPosition.anchor(id, cursor);
         // In-band reset runs after any writes already queued in xterm.
-        terminal.write("\x18\x1bc", directories.clear);
-        terminal.write(event.data, () => parsed(event.replayCursor!));
+        terminal.write("\x18\x1bc", () => {
+          directories.clear();
+          replaying = true;
+        });
+        terminal.write(event.data, () => {
+          replaying = false;
+          parsed(event.replayCursor!);
+        });
         return;
       }
       const offset = event.offset ?? cursor;
@@ -330,8 +409,13 @@ export default function TerminalPanel({
       .then((info) => {
         if (stopped) return;
         id = info.id;
-        if (info.raw) terminal.write(info.raw, () => parsed(info.nextCursor));
-        else parsed(info.nextCursor);
+        if (info.raw) {
+          replaying = true;
+          terminal.write(info.raw, () => {
+            replaying = false;
+            parsed(info.nextCursor);
+          });
+        } else parsed(info.nextCursor);
         cursor = info.nextCursor;
         outputPosition.anchor(id, cursor);
         for (const event of buffered.splice(0)) apply(event);
@@ -401,10 +485,14 @@ export default function TerminalPanel({
       setFind((current) => current?.addon === search ? null : current);
       links.dismiss();
       linkActionsRef.current = null;
+      contextMenu.dismiss();
+      contextMenuRef.current = null;
       fileLinks.dispose();
       directories.dispose();
+      clipboardReports.dispose();
       unbindComposition?.();
       host.removeEventListener("paste", clipboardPaste, true);
+      host.removeEventListener("contextmenu", openContext, true);
       // Surface disposal closes the PTY; navigation and renderer cleanup do not.
       observer.disconnect();
       cancelAnimationFrame(motionFrame);
@@ -415,9 +503,12 @@ export default function TerminalPanel({
       terminal.dispose();
       if (terminalRef.current === terminal) terminalRef.current = null;
     };
-  }, [api, startupError, shiftEnter, windowsInputRecords, retry]);
+  }, [api, clipboard, startupError, shiftEnter, windowsInputRecords, retry]);
   useEffect(() => {
-    if (!active) linkActionsRef.current?.dismiss();
+    if (!active) {
+      linkActionsRef.current?.dismiss();
+      contextMenuRef.current?.dismiss();
+    }
   }, [active]);
   useEffect(() => {
     const terminal = terminalRef.current;
@@ -479,42 +570,51 @@ export default function TerminalPanel({
     values.scrollback,
     values.screenReaderMode,
   ]);
+  const { theme, locale } = snapshot;
+  const colors = theme?.colors;
+  const palette = Object.fromEntries(
+    (["page", "card", "control", "ink", "muted", "line", "soft"] as const)
+      .filter((key) => colors?.[key])
+      .map((key) => [`--yomni-${key}`, colors![key]]),
+  );
+  if (theme?.accent) palette["--yomni-accent"] = theme.accent;
+  const variables = Object.entries(palette).map(([key, value]) => `${key}:${value};`).join("");
   return (
-    <main
-      className="terminal-shell"
-      style={
-        {
-          "--yomni-page": snapshot.theme?.colors?.page,
-          "--yomni-ink": snapshot.theme?.colors?.ink,
-          "--yomni-control": snapshot.theme?.colors?.control,
-          "--yomni-muted": snapshot.theme?.colors?.muted,
-          "--yomni-line": snapshot.theme?.colors?.line,
-        } as React.CSSProperties
-      }
-    >
+    <>
       <style>
-        {xtermCss + css.replace(/html,\s*body,\s*#root,/g, ":host,")}
+        {uiCss + menuCss + xtermCss + css.replace(/html,\s*body,\s*#root,/g, ":host,") +
+          `:host{color-scheme:${theme?.mode ?? "light"};${variables}}`}
       </style>
-      <div ref={element} className="terminal-host" />
-      {find && (
-        <TerminalFind
-          {...find}
-          locale={snapshot.locale}
-          theme={snapshot.theme}
-          close={() => {
-            setFind(null);
-            terminalRef.current?.focus();
-          }}
-        />
-      )}
-      {error && !startup?.newLaunchRequired && (
-        <button
-          className="terminal-retry"
-          onClick={() => setRetry((value) => value + 1)}
-        >
-          {snapshot?.locale.startsWith("zh") ? "重试" : "Retry"}
-        </button>
-      )}
-    </main>
+      <UiProvider
+        density="compact"
+        portalContainer={overlayRoot}
+        theme={theme?.mode}
+        locale={locale.startsWith("zh") ? "zh-CN" : "en"}
+        style={{ height: "100%", ...palette } as React.CSSProperties}
+      >
+        <main className="terminal-shell">
+          <div ref={element} className="terminal-host" />
+          {find && (
+            <TerminalFind
+              {...find}
+              locale={locale}
+              theme={theme}
+              close={() => {
+                setFind(null);
+                terminalRef.current?.focus();
+              }}
+            />
+          )}
+          {error && !startup?.newLaunchRequired && (
+            <button
+              className="terminal-retry"
+              onClick={() => setRetry((value) => value + 1)}
+            >
+              {locale.startsWith("zh") ? "重试" : "Retry"}
+            </button>
+          )}
+        </main>
+      </UiProvider>
+    </>
   );
 }

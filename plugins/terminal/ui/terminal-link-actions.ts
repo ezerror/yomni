@@ -1,4 +1,5 @@
 import type { PanelMenuRequest, PluginFrontendApi } from "@yomni/contracts";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import type { Terminal } from "@xterm/xterm";
 import { readUiThemeTokens } from "@yomni/ui/provider";
 import type { TerminalLinkTarget } from "./terminal-links";
@@ -40,6 +41,7 @@ const labels = {
 export function createTerminalLinkActions(
   terminal: Terminal,
   api: TerminalLinkApi,
+  clipboard: Pick<ApplicationPlatform["clipboard"], "writeText">,
   scope: (row?: number) => { tabId: string; cwd?: string; locale: string } | undefined,
 ) {
   let revision = 0;
@@ -86,7 +88,7 @@ export function createTerminalLinkActions(
             }));
           add("copy", t.copy, async () => {
             try {
-              await navigator.clipboard.writeText(url);
+              await clipboard.writeText(url);
             } catch {
               await notify(t.copyFailed);
             }

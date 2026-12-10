@@ -224,6 +224,17 @@ function TerminalSettings() {
                 <FormItem
                   variant="inline"
                   span="full"
+                  label={t("允许终端程序写入剪贴板", "Allow TUI clipboard writes")}
+                >
+                  <Switch
+                    label={t("允许终端程序写入剪贴板", "Allow TUI clipboard writes")}
+                    checked={value("allowTuiClipboard") !== false}
+                    onCheckedChange={(next) => set("allowTuiClipboard", next)}
+                  />
+                </FormItem>
+                <FormItem
+                  variant="inline"
+                  span="full"
                   label={t("读屏支持", "Screen reader support")}
                 >
                   <Switch
