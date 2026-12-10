@@ -317,7 +317,7 @@
   display: none;
 }
 
-.cli-live-tool-activity .yomni-agent-activity-toggle[aria-expanded="true"] {
+.cli-live-tool-activity .yomni-agent-activity-heading:has(> .yomni-agent-activity-toggle[aria-expanded="true"]) {
   display: none;
 }
 
@@ -327,6 +327,10 @@
 
 .process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] .yomni-agent-activity-body {
   padding-block-start: 16px;
+}
+
+.process-turn[data-compact] .cli-live-tool-activity[data-variant="standard"] .yomni-agent-activity-body {
+  padding-block-start: 0;
 }
 
 .process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type] {
@@ -369,6 +373,26 @@
   color: var(--yomni-muted);
   font-size: var(--yomni-ui-size, 14px);
   line-height: 1.5;
+}
+
+.cli-startup-status {
+  margin: 8px 0 16px;
+  color: var(--yomni-muted);
+  font-size: var(--yomni-ui-size, 14px);
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(.yomni-scope:not([data-motion="reduced"])) [data-cli-running="true"] {
+    background: linear-gradient(110deg, currentColor 38%, var(--yomni-ink) 50%, currentColor 62%) 100% 0 / 230% 100%;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: cli-running-sweep calc(1.8s * var(--yomni-motion-time-scale, 1)) linear infinite;
+  }
+}
+
+@keyframes cli-running-sweep {
+  to { background-position-x: 0; }
 }
 
 .cli-activity-groups {

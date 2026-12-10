@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
-import { ChevronRight, LoaderCircle, Terminal } from "@yomni/ui/icons";
+import { ChevronRight, Terminal } from "@yomni/ui/icons";
 import { useLabel } from "@yomni/ui/provider";
 
 export function CliCommandActivity({
@@ -35,11 +35,9 @@ export function CliCommandActivity({
         aria-label={[label, preview, !open && status].filter(Boolean).join(" ")}
         onClick={() => onOpenChange(!open)}
       >
-        {state === "running" ? (
-          <LoaderCircle size={14} className="yomni-agent-spin" aria-hidden="true" />
-        ) : <Terminal size={14} aria-hidden="true" />}
+        <Terminal size={14} aria-hidden="true" />
         {state === "failed" && <span className="cli-command-status">{label}</span>}
-        <span className="cli-command-preview" dir="auto">{preview}</span>
+        <span className="cli-command-preview" dir="auto" data-cli-running={state === "running" || undefined}>{preview}</span>
         <ChevronRight size={12} className="cli-command-chevron" aria-hidden="true" />
       </button>
       <AgentDisclosure open={open} id={id} className="yomni-tool-execution-detail">

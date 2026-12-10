@@ -106,13 +106,30 @@ it("uses normalized progress as the group heading without showing its tool call"
     } },
     { id: "command", name: "cli.commandExecution", input: {} },
   ];
-  const running = render(["progress", "command"], ["progress", "command"], { calls, compact: true, groupOpen: true });
+  const running = render(["progress", "command"], ["command"], { calls, compact: true, groupOpen: true });
   expect(running.html).toContain("Checking workspace");
+  expect(running.html).not.toContain("Checked workspace");
   expect(running.ids).toEqual(["command"]);
+
+  const betweenCalls = render(["progress", "command"], [], { calls, compact: true, currentActivity: true });
+  expect(betweenCalls.html).toContain("Checking workspace");
+  expect(betweenCalls.html).not.toContain("Checked workspace");
+  expect(betweenCalls.html).toContain('data-cli-running="true"');
 
   const settled = render(["progress", "command"], [], { calls, compact: true, groupOpen: true, running: false });
   expect(settled.html).toContain("Checked workspace");
   expect(settled.ids).toEqual(["command"]);
+  expect(settled.html).not.toContain("data-cli-running");
+});
+
+it("uses the readable MCP name while a CLI call is running", () => {
+  const call: ToolCall = {
+    id: "search", name: "cli.codegraph/codegraph_explore", title: "codegraph/codegraph_explore",
+    executionOrigin: "external-mcp", input: {},
+  };
+  const active = render([call.id], [call.id], { calls: [call], compact: true });
+  expect(active.html).toContain("Codegraph explore");
+  expect(active.html).not.toContain("codegraph/codegraph_explore");
 });
 
 it("keeps CLI approvals, questions and the search target reachable inside the group", () => {

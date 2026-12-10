@@ -3323,7 +3323,7 @@ export function ChatWorkspace({
                   {...(conversation ? { sessionId: conversation.id } : {})}
                   onPendingChange={onTranscriptPendingChange}
                 />
-                {detailRunning &&
+                {transcriptMode !== "cli" && detailRunning &&
                   !stream.content &&
                   !stream.thinking &&
                   !stream.activityMessages?.length &&

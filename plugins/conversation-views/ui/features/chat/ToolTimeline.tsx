@@ -22,7 +22,7 @@ import { usePluginUi } from "@yomni/ui-runtime";
 import { localizeMetadata } from "@yomni/contracts";
 import { ToolCard } from "./ToolCard";
 import { CliActivityGroup } from "./CliActivityGroup";
-import { cliToolPresentation } from "./cliToolPresentation";
+import { cliMcpLabel, cliToolPresentation } from "./cliToolPresentation";
 import { compactCommandPreview, isNativeCommandTool } from "./commandDisplay";
 import { DelegationToolCard } from "./DelegationToolCard";
 import { parsedResult } from "./toolPresentation";
@@ -37,6 +37,7 @@ export function ToolTimeline({
   calls,
   results,
   running = false,
+  currentActivity = false,
   definitions,
   initiallyExpanded = false,
   renderResult,
@@ -52,6 +53,7 @@ export function ToolTimeline({
   calls: readonly ToolCall[];
   results?: ReadonlyMap<string, ChatMessage>;
   running?: boolean;
+  currentActivity?: boolean;
   definitions?: readonly ToolDefinition[];
   initiallyExpanded?: boolean;
   renderResult?: (call: ToolCall, fallback: React.ReactNode) => React.ReactNode;
@@ -123,6 +125,8 @@ export function ToolTimeline({
     } as const;
   });
   const awaitingDecision = entries.some((entry) => entry.awaitingInput || entry.awaitingApproval);
+  const active = compact ? entries.findLast((entry) => entry.state === "running") : undefined;
+  const activityRunning = !awaitingDecision && (!!active || (running && currentActivity));
   const visibleGroup = awaitingDecision || (onGroupOpenChange ? groupOpen : localGroupOpen);
   const changeGroupOpen = (value: boolean) => {
     if (onGroupOpenChange) onGroupOpenChange(value);
@@ -131,8 +135,8 @@ export function ToolTimeline({
   const progress = compact && !standalone && entries[0]?.call.cliActivity?.kind === "progress" &&
     (entries[0].state === "done" || entries[0].state === "running") ? entries[0] : undefined;
   const progressActivity = progress?.call.cliActivity;
-  const progressLabel = progressActivity?.kind === "progress"
-    ? progress?.state === "done" ? progressActivity.completedLabel : progressActivity.runningLabel : undefined;
+  const progressLabel = !awaitingDecision && progressActivity?.kind === "progress"
+    ? activityRunning ? progressActivity.runningLabel : progressActivity.completedLabel : undefined;
   let recentIds: Set<string> | undefined;
   if (running && recentCallLimit && entries.length > recentCallLimit) {
     const ordinary = entries.filter((entry) => !entry.pinned);
@@ -274,20 +278,25 @@ export function ToolTimeline({
   if (standalone)
     return <div className="tool-interaction-standalone">{content}</div>;
   if (compact) {
-    const active = entries.findLast((entry) => entry.state === "running");
     const command = active && compactCommandPreview(active.call);
     const activeLabel = active && (
       command ? label(`正在运行 ${command}`, `Running ${command}`)
         : active.definition ? localizeMetadata(active.definition, i18n.language).title
-        : active.cli?.label || active.call.title || label("正在调用工具", "Calling a tool")
+        : cliMcpLabel(active.call) || active.cli?.label || active.call.title || label("正在调用工具", "Calling a tool")
     );
-    const summary = progressLabel || activeLabel || cliToolGroupSummary(entries, label, zh ? "zh-CN" : "en");
+    const summary = progressLabel || activeLabel || (activityRunning
+      ? t("conversations.activity.running")
+      : cliToolGroupSummary(entries, label, zh ? "zh-CN" : "en"));
     if (progressLabel && entries.length === 1 && !revealTool && !awaitingDecision)
-      return <div className="cli-tool-group-note" dir="auto">{progressLabel}</div>;
+      return (
+        <div className="cli-tool-group-note" dir="auto" role={activityRunning ? "status" : undefined}>
+          <span data-cli-running={activityRunning || undefined}>{progressLabel}</span>
+        </div>
+      );
     return (
       <CliActivityGroup
         summary={summary}
-        running={!!active}
+        running={activityRunning}
         awaitingDecision={awaitingDecision}
         open={visibleGroup}
         onOpenChange={changeGroupOpen}

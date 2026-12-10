@@ -7,6 +7,7 @@ import { useProcessElapsed } from "./use-process-elapsed";
 import { memo, useMemo, useRef, useState } from "react";
 import { LoaderCircle, CheckCheck, GitBranch } from "@yomni/ui/icons";
 import { Button } from "@yomni/ui/primitives";
+import { useLabel } from "@yomni/ui/provider";
 import {
   AgentIdentity,
   type AgentIdentityProps,
@@ -115,6 +116,8 @@ export const ConversationMessages = memo(function ConversationMessages({
   const interruptedTurn = interruption && (
     turns.find((turn) => turn.id === interruption.startMessageId) ?? turns.at(-1)
   );
+  if (!turns.length && !live && running && mode === "cli")
+    return <CliStartupStatus />;
   if (!turns.length && live)
     return (
       <ConversationDisclosureContext.Provider value={disclosure}>
@@ -230,6 +233,11 @@ export const ConversationMessages = memo(function ConversationMessages({
     </ConversationDisclosureContext.Provider>
   );
 });
+
+function CliStartupStatus() {
+  const label = useLabel();
+  return <p className="cli-startup-status" role="status">{label("正在启动聊天", "Starting chat")}</p>;
+}
 
 function SetupActivityCard({
   activity,
@@ -468,6 +476,7 @@ const ProcessTurn = memo(function ProcessTurn({
     zh,
   });
   const failed = !running && !stopped && (failedByHost || last?.outcome === "failed");
+  const starting = compact && running && !items.length && !liveFinalAnswer && !final && !compaction;
   const hasActivity = items.length > 0 || running || failed ||
     (compact && !!compaction) || steps.some((message) => message.delegationReport);
   const activityLabel = i18n.t(failed ? "tools.activity.failed" : "tools.activity.title", { ns: "core" });
@@ -542,6 +551,7 @@ const ProcessTurn = memo(function ProcessTurn({
                 item={item}
                 results={results}
                 running={running}
+                currentActivity={compact && running && !liveFinalAnswer && item === items.at(-1)}
                 zh={zh}
                 definitions={definitions}
                 revealTool={matchingTool}
@@ -572,7 +582,7 @@ const ProcessTurn = memo(function ProcessTurn({
             className="conversation-agent-identity"
           />
         )}
-      {hasActivity && (
+      {starting ? <CliStartupStatus /> : hasActivity && (
         <ToolExecutionFilePaths paths={filePaths}>
           <ProcessActivity
             turnId={turnId}

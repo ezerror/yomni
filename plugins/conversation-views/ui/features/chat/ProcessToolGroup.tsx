@@ -20,6 +20,8 @@ export const ProcessToolGroup = memo(function ProcessToolGroup(props: ProcessToo
           {...props}
           key={calls[0]!.id}
           item={{ ...props.item, id: index === 0 ? props.item.id : `${props.item.id}:${calls[0]!.id}`, calls }}
+          currentActivity={props.currentActivity && index === groups.length - 1 &&
+            calls.some((call) => call.cliActivity?.kind !== "image-view")}
           revealTool={calls.some((call) => call.id === props.revealTool?.toolCallId) ? props.revealTool : undefined}
         />
       ))}
@@ -33,6 +35,7 @@ type ProcessToolGroupProps = {
   item: Extract<ProcessItem, { kind: "tools" }>;
   results: ReadonlyMap<string, ChatMessage>;
   running: boolean;
+  currentActivity?: boolean | undefined;
   zh: boolean;
   definitions?: readonly ToolDefinition[] | undefined;
   revealTool?: Pick<ConversationFindMatch, "toolCallId" | "fileIndex" | "diffPage"> | undefined;
@@ -62,6 +65,7 @@ function ProcessToolSubgroup({
   item,
   results,
   running,
+  currentActivity,
   definitions,
   revealTool,
 }: ProcessToolGroupProps) {
@@ -104,6 +108,7 @@ function ProcessToolSubgroup({
       calls={item.calls}
       results={results}
       running={running}
+      currentActivity={currentActivity ?? false}
       {...(!compact ? { recentCallLimit: 3 } : {})}
       groupOpen={open ?? !compact}
       onGroupOpenChange={changeOpen}

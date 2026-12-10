@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import type { ConversationFindMatch } from "./conversation-find-documents";
 import { failedToolIds } from "./process-tool-state";
 import { ConversationDisclosureContext } from "./conversation-disclosure";
-import { cliToolPresentation } from "./cliToolPresentation";
+import { cliMcpLabel, cliToolPresentation } from "./cliToolPresentation";
 import { compactCommandPreview, isNativeCommandTool, nativeCommandDetails } from "./commandDisplay";
 import { toolGroupCounts } from "./tool-group-counts";
 import { usePendingToolCalls } from "./ToolApprovalScope";
@@ -82,9 +82,12 @@ export function ProcessActivity({
       !results.has(call.id) && (pendingApproval?.has(call.id) || definition?.executionKind === "interaction"),
     );
   const current = running ? entries.findLast(({ call }) => !results.has(call.id)) : undefined;
+  const progress = current?.call.cliActivity;
   const currentAction = current && (
+    (compact && progress?.kind === "progress" ? progress.runningLabel : undefined) ||
     (compact ? compactCommandPreview(current.call) : nativeCommandDetails(current.call)?.command?.split(/\r?\n/, 1)[0]) ||
     (current.definition && localizeMetadata(current.definition, i18n.language).title) ||
+    (compact && cliMcpLabel(current.call)) ||
     current.cli?.label || current.call.title
   );
   const totals = [...counts].map(([category, count]) =>
@@ -98,7 +101,7 @@ export function ProcessActivity({
     : props.label;
   const open = awaitingInput ? true : revealed ?? savedOpen ??
     (compact && finalStarted && props.collapseOnComplete !== false ? false : undefined);
-  const recentStart = running ? Math.max(0, items.length - 3) : 0;
+  const recentStart = running && !compact ? Math.max(0, items.length - 3) : 0;
   const start = showEarlier ? 0 : Math.min(retainedStart ?? recentStart, recentStart);
   const showFailures = !running && filterFailures && failedCalls.length > 0;
   const visibleItems: readonly ProcessItem[] = showFailures
@@ -111,7 +114,9 @@ export function ProcessActivity({
         );
       });
   const earlier = items.length - visibleItems.length;
-  const showLiveGroup = compact && !!current && !awaitingInput && !finalStarted;
+  const lastItem = items.at(-1);
+  const showLiveGroup = compact && running && !awaitingInput && !finalStarted &&
+    (!!current || (lastItem?.kind === "tools" && lastItem.calls.at(-1)?.cliActivity?.kind !== "image-view"));
   const activityClass = showLiveGroup ? "cli-live-tool-activity"
     : compact && elapsed && compactLabel === elapsed ? "cli-elapsed-activity"
     : undefined;

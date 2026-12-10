@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
-import { ChevronRight, ListChecks, LoaderCircle } from "@yomni/ui/icons";
+import { ChevronRight, ListChecks } from "@yomni/ui/icons";
 import { Button } from "@yomni/ui/primitives";
 
 export function CliActivityGroup({
@@ -33,12 +33,10 @@ export function CliActivityGroup({
         aria-disabled={awaitingDecision || undefined}
         onClick={() => { if (!awaitingDecision) onOpenChange(!open); }}
       >
-        {running ? (
-          <LoaderCircle size={14} className="yomni-agent-spin" aria-hidden="true" />
-        ) : icon ?? (
+        {icon ?? (
           <ListChecks size={14} className="cli-tool-group-icon" aria-hidden="true" />
         )}
-        <span className="cli-tool-group-label" dir="auto">{summary}</span>
+        <span className="cli-tool-group-label" dir="auto" data-cli-running={running || undefined}>{summary}</span>
         <ChevronRight size={12} className="cli-tool-group-chevron" aria-hidden="true" />
       </Button>
       <AgentDisclosure open={open} id={id}>

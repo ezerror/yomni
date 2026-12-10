@@ -13,7 +13,10 @@ export function cliMcpLabel(call: ToolCall): string | undefined {
   const label = plain.toLowerCase().startsWith(`${server.toLowerCase()} `)
     ? plain
     : `${server.replace(/[_-]+/g, " ")} ${plain}`;
-  return call.title?.trim() || label.replace(/^./u, (letter) => letter.toUpperCase());
+  const title = call.title?.trim();
+  return title && title !== name && title !== call.name
+    ? title
+    : label.replace(/^./u, (letter) => letter.toUpperCase());
 }
 
 /** Display names stay in the UI; CLI protocol names remain unchanged in history. */
