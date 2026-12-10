@@ -2,6 +2,7 @@ import { realpath } from "node:fs/promises";
 import type { Project, SessionId, ToolContext } from "@yomni/contracts";
 import type { ProjectWorktreeIdentities } from "@yomni/contracts/worktrees";
 import type { WorkspaceResource } from "@yomni/contracts/workspace-resources";
+import { abortable } from "@yomni/plugin-sdk";
 import {
   isAbsolute,
   isRemotePath,
@@ -77,7 +78,7 @@ const available = (item: Conversation) =>
 export function createWorkspaceFileNavigation(
   catalog: WorkspaceNavigationCatalog,
 ) {
-  const pending = new Map<string, Promise<{ sessionId: string }>>();
+  const pending = new Map<string, Promise<{ sessionId: string } | undefined>>();
 
   async function sessionFor(
     projectId: string,
@@ -85,29 +86,40 @@ export function createWorkspaceFileNavigation(
     signal: AbortSignal,
   ) {
     const key = JSON.stringify([projectId, resource.id]);
-    const current = pending.get(key);
-    if (current) return current;
-    const operation = (async () => {
-      const sessions = await catalog.conversations.workspaceUsers(
-        projectId,
-        resource.id,
-      );
-      const existing = sessions
-        .filter(available)
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-      for (const { id } of existing) {
-        if (await checkedWorkspace(projectId, id, resource, signal))
-          return { sessionId: id };
-      }
+    while (true) {
       signal.throwIfAborted();
-      return catalog.bindings.createConversation(
-        projectId,
-        { resourceId: resource.id, path: resource.path },
-        { signal },
-      );
-    })().finally(() => pending.delete(key));
-    pending.set(key, operation);
-    return operation;
+      let operation = pending.get(key);
+      if (!operation) {
+        operation = (async () => {
+          try {
+            const sessions = await catalog.conversations.workspaceUsers(
+              projectId,
+              resource.id,
+            );
+            const existing = sessions
+              .filter(available)
+              .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+            for (const { id } of existing) {
+              if (await checkedWorkspace(projectId, id, resource, signal))
+                return { sessionId: id };
+            }
+            signal.throwIfAborted();
+          } catch (error) {
+            // No conversation was created. Let another open make its own attempt.
+            if (signal.aborted) return;
+            throw error;
+          }
+          // Keep the shared write in flight until it settles, even if a waiter leaves.
+          return catalog.bindings.createConversation(projectId, {
+            resourceId: resource.id,
+            path: resource.path,
+          });
+        })().finally(() => pending.delete(key));
+        pending.set(key, operation);
+      }
+      const session = await abortable(operation, signal);
+      if (session) return session;
+    }
   }
 
   return async (

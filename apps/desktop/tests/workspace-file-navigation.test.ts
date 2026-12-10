@@ -1,6 +1,7 @@
 import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import type { Project, SessionId, ToolContext } from "@yomni/contracts";
 import type { WorkspaceResource } from "@yomni/contracts/workspace-resources";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -54,6 +55,14 @@ const context = (projectId: string, workspacePath: string): ToolContext => ({
   runId: "ui",
   signal: new AbortController().signal,
 });
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((ready) => {
+    resolve = ready;
+  });
+  return { promise, resolve };
+}
 
 function fixture(
   projects: Project[],
@@ -159,6 +168,85 @@ it("creates one conversation for simultaneous opens in a registered Git worktree
     "created-0",
   ]);
   expect(create).toHaveBeenCalledOnce();
+});
+
+it("continues a concurrent file open when the first request is cancelled before creating the conversation", async () => {
+  const source = resource("source", "ssh://ssh-a/home/source");
+  const target = resource("target", "ssh://ssh-a/home/target");
+  const catalog = fixture([project("target", target, "ssh")], [target], []);
+  const users = catalog.conversations.workspaceUsers;
+  const lookupStarted = deferred();
+  const finishLookup = deferred();
+  catalog.conversations.workspaceUsers = async (...args) => {
+    lookupStarted.resolve();
+    await finishLookup.promise;
+    return users(...args);
+  };
+  const create = vi.spyOn(catalog.bindings, "createConversation");
+  const navigate = createWorkspaceFileNavigation(catalog);
+  const controller = new AbortController();
+  const cause = new Error("The first file open was cancelled");
+  const scope = context("source", source.path);
+  const first = navigate(`${target.path}/first.ts`, {
+    ...scope,
+    signal: controller.signal,
+  });
+  const stopped = expect(first).rejects.toBe(cause);
+  await lookupStarted.promise;
+  const second = navigate(`${target.path}/second.ts`, scope);
+  const surviving = expect(second).resolves.toMatchObject({
+    sessionId: "created-0",
+    path: `${target.path}/second.ts`,
+  });
+  await setImmediate();
+  controller.abort(cause);
+  finishLookup.resolve();
+  await Promise.all([stopped, surviving]);
+  expect(create).toHaveBeenCalledOnce();
+});
+
+it("cancels only the originating file open while conversation creation is already in flight", async () => {
+  const source = resource("source", "ssh://ssh-a/home/source");
+  const target = resource("target", "ssh://ssh-a/home/target");
+  const catalog = fixture([project("target", target, "ssh")], [target], []);
+  const create = catalog.bindings.createConversation;
+  const creationStarted = deferred();
+  const finishCreation = deferred();
+  catalog.bindings.createConversation = vi.fn(async (projectId, binding) => {
+    creationStarted.resolve();
+    await finishCreation.promise;
+    return create(projectId, binding);
+  });
+  const navigate = createWorkspaceFileNavigation(catalog);
+  const controller = new AbortController();
+  const cause = new Error("The first file open was cancelled");
+  const scope = context("source", source.path);
+  const first = navigate(`${target.path}/first.ts`, {
+    ...scope,
+    signal: controller.signal,
+  });
+  let stoppedWaiting = false;
+  const stopped = expect(first)
+    .rejects.toBe(cause)
+    .then(() => {
+      stoppedWaiting = true;
+    });
+  await creationStarted.promise;
+  controller.abort(cause);
+  const second = navigate(`${target.path}/second.ts`, scope);
+  const surviving = expect(second).resolves.toMatchObject({
+    sessionId: "created-0",
+    path: `${target.path}/second.ts`,
+  });
+  try {
+    await setImmediate();
+    expect(stoppedWaiting).toBe(true);
+    expect(catalog.bindings.createConversation).toHaveBeenCalledOnce();
+  } finally {
+    finishCreation.resolve();
+  }
+  await Promise.all([stopped, surviving]);
+  expect(catalog.bindings.createConversation).toHaveBeenCalledOnce();
 });
 
 it.skipIf(process.platform !== "win32")(
