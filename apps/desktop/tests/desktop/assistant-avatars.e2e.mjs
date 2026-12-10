@@ -6,7 +6,11 @@ import { promisify } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
-import { workbenchPage, nativeServiceCall } from "./native-services.mjs";
+import {
+  nativeServiceCall,
+  selectWorkspaceMode,
+  workbenchPage,
+} from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 const workspace = fileURLToPath(new URL("../../../../", import.meta.url));
 const appRoot = join(workspace, "apps/desktop");
@@ -72,12 +76,7 @@ try {
   await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await page.reload();
-  await page
-    .locator(".workspace-mode-switch")
-    .filter({ visible: true })
-    .first()
-    .getByRole("tab", { name: "伙伴", exact: true })
-    .click();
+  await selectWorkspaceMode(page, "Yomni Bots");
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   record(
     "Assistant mode opens in the real native workbench with isolated data",

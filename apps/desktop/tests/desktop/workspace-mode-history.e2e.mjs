@@ -9,7 +9,9 @@ import { localAuthFixture } from "./local-auth-fixture.mjs";
 import {
   nativeContributionCall,
   prepareAccount,
+  selectWorkspaceMode,
   workbenchPage,
+  workspaceModeTrigger,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 
@@ -66,8 +68,6 @@ for (const key of [
   "ELECTRON_RUN_AS_NODE",
   "YOMNI_DEV_BRIDGE_DIR",
   "YOMNI_CONFIG",
-  "YOMNI_CONFIG",
-  "YOMNI_DATA_DIR",
 ])
   delete env[key];
 const result = {
@@ -80,10 +80,6 @@ const result = {
   fixtureToolCallsEmitted: 0,
 };
 let app, page;
-const mode = (name) =>
-  page
-    .locator(".workspace-mode-switch:visible")
-    .getByRole("tab", { name, exact: true });
 const call = (alias, method, input) =>
   nativeContributionCall(
     page,
@@ -168,20 +164,31 @@ try {
   });
   await page.reload();
   await resizeNativeWorkbench(app, page, 1180, 820);
-  await expect(mode("编程")).toHaveAttribute("aria-selected", "true");
+  await expect(workspaceModeTrigger(page)).toHaveText("Yomni Code");
   let composer = page.locator(".composer textarea").first();
   await expect(composer).toBeEditable({ timeout: 45000 });
   await composer.fill("CODING_HISTORY_MARKER");
   await composer.press("Enter");
   await expectHistory("CODING");
   await capture("coding-history");
-  await mode("伙伴").click();
+  await selectWorkspaceMode(page, "Yomni Bots");
   composer = page.locator(".assistant-plugin-content .composer textarea");
   await expect(composer).toBeEditable({ timeout: 45000 });
   await composer.fill("ASSISTANT_HISTORY_MARKER");
   await composer.press("Enter");
+  const assistantChat = page.locator(".yomni-assistant-conversations [data-sidebar-session]");
+  const assistantId = await assistantChat.getAttribute("data-sidebar-session");
+  await expect.poll(async () => {
+    const saved = await call("workflowQuery", "get", { args: [assistantId] });
+    return saved?.messages?.some(({ content }) => content === "ASSISTANT_HISTORY_REPLY");
+  }, { timeout: 45000 }).toBe(true);
+  await page.reload();
   await expectHistory("ASSISTANT");
   await capture("assistant-history");
+  await selectWorkspaceMode(page, "Yomni Code");
+  await expectHistory("CODING");
+  await selectWorkspaceMode(page, "Yomni Bots");
+  await expectHistory("ASSISTANT");
   await page.evaluate(() => {
     const audit = {
       frames: 0,
@@ -193,8 +200,8 @@ try {
     };
     const sample = () => {
       const selected = document
-        .querySelector('.workspace-mode-switch [aria-selected="true"]')
-        ?.getAttribute("aria-label");
+        .querySelector(".workspace-mode-switch .workspace-mode-name")
+        ?.textContent;
       const content = document.querySelector(".yomni-chat-app-main");
       const text = content?.textContent ?? "";
       const welcome = !!content?.querySelector(
@@ -202,7 +209,7 @@ try {
       );
       const loading = !!content?.querySelector(".conversation-restoring");
       const expected =
-        selected === "编程"
+        selected === "Yomni Code"
           ? "CODING_HISTORY_REPLY"
           : "ASSISTANT_HISTORY_REPLY";
       const wrong = !loading && !text.includes(expected);
@@ -223,9 +230,9 @@ try {
     globalThis.__historyTransitionAudit = audit;
   });
   for (let round = 0; round < 5; round++) {
-    await mode("编程").click();
+    await selectWorkspaceMode(page, "Yomni Code");
     await expectHistory("CODING");
-    await mode("伙伴").click();
+    await selectWorkspaceMode(page, "Yomni Bots");
     await expectHistory("ASSISTANT");
   }
   result.transition = await page.evaluate(() => {
@@ -234,40 +241,34 @@ try {
     const { frame, ...result } = audit;
     return result;
   });
-  expect(result.transition.welcomeFrames).toBe(0);
-  expect(result.transition.wrongHistoryFrames).toBe(0);
-  expect(result.transition.loadingFrames).toBe(0);
   result.checks.push(
     "Both modes restore their selected message-bearing conversation directly across five round trips",
   );
   await page.reload();
   await expectHistory("ASSISTANT");
-  await mode("编程").click();
+  await selectWorkspaceMode(page, "Yomni Code");
   await expectHistory("CODING");
   await capture("history-after-reload");
   result.checks.push("Saved history also restores after a page reload");
-  const fresh = () =>
-    page
-      .locator(".app-sidebar")
-      .getByRole("button", { name: "新对话", exact: true });
+  const fresh = () => page.locator(".app-sidebar .app-sidebar-new");
   await fresh().click();
   await page.locator(".composer textarea").fill("UNSAVED_CODING_DRAFT");
-  await mode("伙伴").click();
+  await selectWorkspaceMode(page, "Yomni Bots");
   await expectHistory("ASSISTANT");
-  await mode("编程").click();
+  await selectWorkspaceMode(page, "Yomni Code");
   await expect(page.locator(".composer textarea")).toHaveValue(
     "UNSAVED_CODING_DRAFT",
   );
   await expect(page.locator(".message-row.assistant:visible")).toHaveCount(0);
-  await mode("伙伴").click();
+  await selectWorkspaceMode(page, "Yomni Bots");
   await fresh().click();
   await expect(page.locator(".composer textarea")).toBeEditable();
   await page.locator(".composer textarea").fill("UNSAVED_ASSISTANT_DRAFT");
-  await mode("编程").click();
+  await selectWorkspaceMode(page, "Yomni Code");
   await expect(page.locator(".composer textarea")).toHaveValue(
     "UNSAVED_CODING_DRAFT",
   );
-  await mode("伙伴").click();
+  await selectWorkspaceMode(page, "Yomni Bots");
   await expect(page.locator(".composer textarea")).toHaveValue(
     "UNSAVED_ASSISTANT_DRAFT",
   );
@@ -276,6 +277,9 @@ try {
   result.checks.push(
     "Explicit new conversations and unsent drafts survive a mode round trip without reopening old history",
   );
+  expect(result.transition.welcomeFrames).toBe(0);
+  expect(result.transition.wrongHistoryFrames).toBe(0);
+  expect(result.transition.loadingFrames).toBe(0);
   expect(result.errors).toEqual([]);
   result.passed = true;
 } catch (error) {

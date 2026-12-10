@@ -117,9 +117,9 @@ export function Sidebar({
   return (
     <>
       <AnimatedSidebarHeader>
-        <span className="app-sidebar-brand">
-          <YomniBrand className="app-sidebar-logo" />
-        </span>
+        <div className="app-sidebar-brand">
+          {modeControl ?? <YomniBrand className="app-sidebar-logo" />}
+        </div>
         {showNotifications && (
           <NotificationEntry anchored clientId={notificationClientId} />
         )}
@@ -134,7 +134,6 @@ export function Sidebar({
           </button>
         </Tooltip>
       </AnimatedSidebarHeader>
-      {modeControl && <div className="app-sidebar-mode">{modeControl}</div>}
       <Tooltip
         content={
           newProjectLabel

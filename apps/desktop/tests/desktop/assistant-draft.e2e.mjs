@@ -7,9 +7,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
-  workbenchPage,
-  nativeServiceCall,
   nativeContributionCall,
+  nativeServiceCall,
+  selectWorkspaceMode,
+  workbenchPage,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 const workspace = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -120,12 +121,7 @@ try {
       reasoningEffort: "none",
     },
   });
-  await page
-    .locator(".workspace-mode-switch")
-    .filter({ visible: true })
-    .first()
-    .getByRole("tab", { name: "伙伴", exact: true })
-    .click();
+  await selectWorkspaceMode(page, "Yomni Bots");
   const textbox = page.locator(".assistant-plugin-native .composer textarea");
   await expect(textbox).toBeEditable();
   const assistantHeader = page.locator(".assistant-controls");
@@ -379,12 +375,7 @@ try {
   record(
     "Batch archive, conversation delete/cancel, direct memory navigation, assistant removal/cancel passed",
   );
-  await page
-    .locator(".workspace-mode-switch")
-    .filter({ visible: true })
-    .first()
-    .getByRole("tab", { name: "编程", exact: true })
-    .click();
+  await selectWorkspaceMode(page, "Yomni Code");
   const codingInput = page
     .locator(".workspace .composer textarea")
     .filter({ visible: true })
@@ -425,12 +416,7 @@ try {
     await codingFold.click();
     await expect(codingRow).toBeVisible();
   }
-  await page
-    .locator(".workspace-mode-switch")
-    .filter({ visible: true })
-    .first()
-    .getByRole("tab", { name: "伙伴", exact: true })
-    .click();
+  await selectWorkspaceMode(page, "Yomni Bots");
   await expect(textbox).toBeEditable();
   await expect(row(firstId)).toBeVisible();
   await expect(

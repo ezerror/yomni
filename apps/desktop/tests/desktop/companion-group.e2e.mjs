@@ -9,6 +9,7 @@ import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
   nativeContributionCall,
   nativeServiceCall,
+  selectWorkspaceMode,
   workbenchPage,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
@@ -81,11 +82,7 @@ const launch = async () => {
 const screenshot = (name) =>
   page.screenshot({ path: join(evidence, name), animations: "disabled" });
 const enterCompanionMode = async (label) => {
-  const mode = page
-    .locator(".workspace-mode-switch")
-    .filter({ visible: true })
-    .first();
-  await mode.getByRole("tab", { name: label, exact: true }).click();
+  await selectWorkspaceMode(page, label);
 };
 const group = () => page.getByRole("region", { name: groupName, exact: true });
 const composer = () => group().getByLabel("Message group", { exact: true });
@@ -207,7 +204,7 @@ try {
   await setupModel("setDefault", {
     selection: { profileId: connection.id, model, reasoningEffort: "none" },
   });
-  await enterCompanionMode("Companion");
+  await enterCompanionMode("Yomni Bots");
   await createCompanion(
     "Lead",
     "You are the lead. Only summarize concrete evidence reported by Builder and Checker in the current group. Do not call tools when asked for the handoff summary.",
@@ -363,7 +360,7 @@ try {
   await app.close();
   await launch();
   const groupSidebar = page.getByRole("region", { name: "Group chats" });
-  if (!(await groupSidebar.isVisible())) await enterCompanionMode("Companion");
+  if (!(await groupSidebar.isVisible())) await enterCompanionMode("Yomni Bots");
   await groupSidebar
     .getByRole("button", { name: groupName, exact: true })
     .click();
@@ -381,7 +378,7 @@ try {
     name: "群聊",
     exact: true,
   });
-  if (!(await chineseSidebar.isVisible())) await enterCompanionMode("伙伴");
+  if (!(await chineseSidebar.isVisible())) await enterCompanionMode("Yomni Bots");
   await chineseSidebar
     .getByRole("button", { name: groupName, exact: true })
     .click();

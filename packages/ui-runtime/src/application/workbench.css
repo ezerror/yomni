@@ -38,45 +38,44 @@
 .workspace-mode-sidebar-region {
   min-width: 0;
 }
-.workspace-mode-switch.yomni-tabs {
-  width: fit-content;
-  min-width: 0;
+.workspace-mode-switch {
   max-width: 100%;
+  margin-inline-start: -4px;
 }
-.workspace-mode-switch.yomni-tabs .yomni-tabs-list {
-  gap: 1px;
-  padding: 2px;
-  border: 0;
+.workspace-mode-switch.yomni-menu-standalone > .yomni-menu-trigger {
+  min-width: 0;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 3px 6px 3px 3px;
+  gap: 6px;
+  border-radius: 8px;
+}
+.workspace-mode-switch > .yomni-menu-trigger:is(:focus-visible, [aria-expanded="true"]) {
   background: var(--yomni-soft);
 }
-.workspace-mode-switch.yomni-tabs .yomni-tabs-trigger {
-  min-width: 28px;
-  min-height: 28px;
-  padding: 5px 7px;
-  font-size: 12px;
-  line-height: 18px;
-  font-weight: 500;
+.workspace-mode-switch > .yomni-menu-trigger > svg {
+  flex: none;
+  color: var(--yomni-muted);
 }
-.workspace-mode-switch .workspace-mode-option {
+.workspace-mode-brand {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
+  color: var(--yomni-ink);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 22px;
 }
-.workspace-mode-switch .workspace-mode-name {
-  max-width: 116px;
+.workspace-mode-logo {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.workspace-mode-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.workspace-mode-switch.yomni-tabs .yomni-tabs-indicator {
-  background: var(--yomni-page);
-  border: 1px solid var(--yomni-line);
-  box-shadow: none;
-}
-.workspace-mode-switch .yomni-tabs-active-label {
-  pointer-events: none;
 }
 .workspace-mode-status {
   display: flex;

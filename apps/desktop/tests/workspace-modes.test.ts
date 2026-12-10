@@ -154,7 +154,7 @@ describe("workspace modes", () => {
     );
     expect(value.matches[0]?.contribution.content).toMatchObject({
       default: true,
-      title: "Coding",
+      title: "Yomni Code",
       icon: "terminal",
     });
     expect(value.matches[0]?.owner).toBe("yomni.app-projects");

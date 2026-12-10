@@ -11,7 +11,9 @@ import {
   nativeContributionCall,
   nativeServiceCall,
   prepareAccount,
+  selectWorkspaceMode,
   workbenchPage,
+  workspaceModeTrigger,
 } from "./native-services.mjs";
 
 const desktop = resolve(fileURLToPath(new URL("../../", import.meta.url)));
@@ -58,10 +60,6 @@ const call = (alias, method, input = {}) =>
     method,
     input,
   );
-const mode = (name) =>
-  page
-    .locator(".workspace-mode-switch:visible")
-    .getByRole("tab", { name, exact: true });
 const bar = () => page.locator(".composer-project-bar:visible");
 const executor = () =>
   bar().getByRole("button", {
@@ -115,7 +113,7 @@ try {
   await prepareAccount(page, auth.credentials);
   await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await page.reload();
-  await expect(mode("编程")).toHaveAttribute("aria-selected", "true");
+  await expect(workspaceModeTrigger(page)).toHaveText("Yomni Code");
   await resizeNativeWorkbench(app, page, 1180, 820);
   await expectHome("new draft");
 
@@ -138,10 +136,10 @@ try {
   await page.getByRole("menuitem", { name: "代码审查员", exact: true }).click();
   await expect(executor()).toHaveText("代码审查员");
 
-  await mode("伙伴").click();
-  await expect(mode("伙伴")).toHaveAttribute("aria-selected", "true");
+  await selectWorkspaceMode(page, "Yomni Bots");
+  await expect(workspaceModeTrigger(page)).toHaveText("Yomni Bots");
   await expect(bar()).toHaveCount(0);
-  await mode("编程").click();
+  await selectWorkspaceMode(page, "Yomni Code");
   await expect(executor()).toHaveText("代码审查员");
   await executor().click();
   await page.getByRole("menuitem", { name: "Yomni", exact: true }).click();

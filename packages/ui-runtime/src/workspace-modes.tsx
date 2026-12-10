@@ -6,13 +6,15 @@ import type {
   PluginWorkspaceModeProps,
 } from "@yomni/contracts";
 import { Button } from "@yomni/ui/primitives";
-import { Tabs, TabsList, TabsTrigger, Tooltip } from "@yomni/ui";
+import { ChevronDown } from "@yomni/ui/icons";
+import { Menu } from "@yomni/ui/menu";
+import { YomniBrand } from "@yomni/ui/yomni-brand";
+import { YomniLogo } from "@yomni/ui/yomni-logo";
 import { DialogNotice } from "@yomni/ui/dialog";
 import { usePanels } from "./features/panels/PanelProvider";
 import { usePluginUi } from "./features/plugin-ui/PluginUiProvider";
 import { useStableEvent } from "./hooks/useStableEvent";
 import type { WorkspaceModeEntry } from "@yomni/contracts/application-ui";
-import { panelIcon } from "./features/panels/panel-icons";
 import { WorkspaceModeLayoutFrame } from "./workspace-mode-layout";
 export type {
   WorkspaceModeEntry,
@@ -66,39 +68,35 @@ export function WorkspaceModePicker({
   onSelect(id: string): void;
   locale: string;
 }) {
+  const current = active ?? selectWorkspaceMode(entries);
+  if (!current) return <YomniBrand className="app-sidebar-logo" />;
+  const brand = (
+    <span className="workspace-mode-brand">
+      <YomniLogo className="workspace-mode-logo" aria-hidden="true" />
+      <span className="workspace-mode-name" dir="auto">
+        {current.title}
+      </span>
+    </span>
+  );
+  if (entries.length < 2) return brand;
   return (
-    <Tabs
-      value={active?.item.id ?? ""}
-      onValueChange={onSelect}
-      variant="pill"
-      tone="neutral"
-      size="small"
+    <Menu
       className="workspace-mode-switch"
-    >
-      <TabsList
-        aria-label={locale.startsWith("zh") ? "工作模式" : "Workspace mode"}
-      >
-        {entries.map((entry) => {
-          const Icon = panelIcon(String(entry.item.content.icon ?? ""));
-          return (
-            <TabsTrigger
-              key={entry.item.id}
-              value={entry.item.id}
-              aria-label={entry.title}
-            >
-              <Tooltip content={entry.title} side="bottom">
-                <span className="workspace-mode-option">
-                  <Icon size={16} aria-hidden="true" selected={false} />
-                  {entry.item.id === active?.item.id && (
-                    <span className="workspace-mode-name">{entry.title}</span>
-                  )}
-                </span>
-              </Tooltip>
-            </TabsTrigger>
-          );
-        })}
-      </TabsList>
-    </Tabs>
+      size="compact"
+      label={`${locale.startsWith("zh") ? "切换工作区" : "Switch workspace"} · ${current.title}`}
+      triggerContent={
+        <>
+          {brand}
+          <ChevronDown size={13} aria-hidden="true" />
+        </>
+      }
+      items={entries.map((entry) => ({
+        label: entry.title,
+        role: "menuitemradio",
+        checked: entry.item.id === current.item.id,
+        onSelect: () => onSelect(entry.item.id),
+      }))}
+    />
   );
 }
 

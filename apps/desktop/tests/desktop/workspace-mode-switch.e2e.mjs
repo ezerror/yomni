@@ -12,6 +12,8 @@ import {
 import {
   nativeServiceCall,
   prepareAccount,
+  selectWorkspaceMode,
+  workspaceModeTrigger,
   workbenchPage,
 } from "./native-services.mjs";
 
@@ -51,8 +53,11 @@ const result = {
   mainLogs: [],
 };
 let app, page;
-const switcher = () =>
-  page.locator(".workspace-mode-switch").filter({ visible: true }).first();
+const switcher = () => workspaceModeTrigger(page);
+const menu = () => page.getByRole("menu", { name: /^(切换工作区|Switch workspace)/ });
+const option = (name) => menu().getByRole("menuitemradio", { name, exact: true });
+const choose = (name) => selectWorkspaceMode(page, name);
+const accountMenu = () => page.locator(".yomni-status-bar:visible .account-menu button[aria-haspopup]");
 const capture = async (name) => {
   await page.mouse.move(600, 20);
   await page.waitForTimeout(500);
@@ -60,11 +65,7 @@ const capture = async (name) => {
   await page.screenshot({ path, animations: "disabled" });
   result.screenshots.push(path);
 };
-const selected = (name) =>
-  expect(switcher().getByRole("tab", { name, exact: true })).toHaveAttribute(
-    "aria-selected",
-    "true",
-  );
+const selected = (name) => expect(switcher()).toHaveText(name);
 const appearance = async (locale, mode, width = 1180) => {
   await nativeServiceCall(page, "appearance", "setMode", { mode });
   await page.evaluate(
@@ -87,14 +88,12 @@ const sharedShell = async () => {
   await expect(page.locator(".application-layout")).toHaveCount(1);
   await expect(page.locator(".yomni-chat-app")).toHaveCount(1);
   const sidebar = page.locator(".app-sidebar");
-  await expect(
-    sidebar.getByRole("img", { name: "Yomni", exact: true }),
-  ).toBeVisible();
+  await expect(sidebar.locator(".yomni-animated-sidebar-header .workspace-mode-logo")).toBeVisible();
   await expect(
     sidebar.getByRole("button", { name: "搜索对话", exact: true }),
   ).toBeVisible();
   await expect(
-    sidebar.getByRole("button", { name: "新对话", exact: true }),
+    sidebar.locator(".app-sidebar-new"),
   ).toBeVisible();
   await expect(
     sidebar.getByRole("button", { name: "插件", exact: true }),
@@ -102,9 +101,7 @@ const sharedShell = async () => {
   await expect(
     sidebar.getByRole("button", { name: "连接器", exact: true }),
   ).toBeVisible();
-  await expect(
-    sidebar.locator(".account-menu button[aria-haspopup]").first(),
-  ).toBeVisible();
+  await expect(accountMenu()).toBeVisible();
   return sidebar;
 };
 try {
@@ -125,9 +122,8 @@ try {
   await prepareAccount(page, fixture.credentials);
   await expect(switcher()).toBeVisible({ timeout: 60000 });
   await appearance("zh-CN", "dark");
-  await selected("编程");
+  await selected("Yomni Code");
   await expect(page.locator(".project-picker").first()).toBeVisible();
-  await expect(switcher().getByRole("tab")).toHaveCount(2);
   await sharedShell();
   await capture("coding-dark-zh");
   await page.evaluate(() => {
@@ -160,19 +156,17 @@ try {
     globalThis.__modeTransitionAudit = audit;
   });
 
-  const general = switcher().getByRole("tab", { name: "伙伴", exact: true });
-  await expect(general).toHaveText("");
-  await expect(async () => {
-    await page.mouse.move(600, 20);
-    await general.locator(".workspace-mode-option").first().hover();
-    await expect(
-      page.getByRole("tooltip", { name: "伙伴", exact: true }),
-    ).toBeVisible({ timeout: 1200 });
-  }).toPass({ timeout: 10000, intervals: [500] });
+  await switcher().press("Enter");
+  await expect(menu().getByRole("menuitemradio")).toHaveCount(2);
+  await expect(option("Yomni Code")).toHaveAttribute("aria-checked", "true");
+  await expect(option("Yomni Bots")).toHaveAttribute("aria-checked", "false");
+  await expect(option("Yomni Code")).toBeFocused();
+  await capture("mode-menu-code-dark");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
-  await general.click();
-  await selected("伙伴");
+  await expect(menu()).toHaveCount(0);
+  await expect(switcher()).toBeFocused();
+  await choose("Yomni Bots");
+  await selected("Yomni Bots");
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await expect(
     page.locator(".app-sidebar-work-scroll .yomni-assistant-list"),
@@ -184,7 +178,7 @@ try {
   await expect(page.locator(".plugins-workbench")).toBeVisible();
   await sharedShell();
   await capture("assistant-plugins-navigation");
-  await sidebar.getByRole("button", { name: "新对话", exact: true }).click();
+  await sidebar.locator(".app-sidebar-new").click();
   await expect(page.locator(".plugins-workbench:visible")).toHaveCount(0);
   await expect(page.locator(".assistant-plugin-native")).toBeVisible();
   await sidebar.getByRole("button", { name: /^伙伴操作:/ }).click();
@@ -192,10 +186,10 @@ try {
   await expect(page.locator(".yomni-assistant-profile")).toBeVisible();
   await sharedShell();
   await capture("assistant-profile");
-  await sidebar.getByRole("button", { name: "新对话", exact: true }).click();
+  await sidebar.locator(".app-sidebar-new").click();
   await expect(page.locator(".yomni-assistant-profile:visible")).toHaveCount(0);
   await expect(page.locator(".assistant-plugin-native")).toBeVisible();
-  await sidebar.locator(".account-menu button[aria-haspopup]").first().click();
+  await accountMenu().click();
   await expect(
     page.getByRole("menuitem", { name: /^(设置|Settings)/ }),
   ).toBeVisible();
@@ -209,19 +203,16 @@ try {
     "Assistant mode keeps the shared brand, search dialog, new chat, navigation and account menu",
   );
   for (let round = 0; round < 3; round++) {
-    await switcher().getByRole("tab", { name: "编程", exact: true }).click();
+    await choose("Yomni Code");
     await expect(page.locator(".project-picker").first()).toBeVisible();
-    await switcher().getByRole("tab", { name: "伙伴", exact: true }).click();
+    await choose("Yomni Bots");
     await expect(page.locator(".yomni-assistant-list")).toBeVisible();
   }
   for (let round = 0; round < 4; round++) {
-    await switcher().getByRole("tab", { name: "编程", exact: true }).click();
-    await switcher().getByRole("tab", { name: "伙伴", exact: true }).click();
+    await choose("Yomni Code");
+    await choose("Yomni Bots");
   }
-  await expect(switcher().locator(".yomni-tabs-scroll-button")).toHaveCount(0);
-  result.checks.push(
-    "Repeated mode switches do not create scroll arrows over tabs that fit",
-  );
+  await expect(menu()).toHaveCount(0);
   await expect(page.locator(".yomni-assistant-list")).toBeVisible();
   result.transition = await page.evaluate(() => {
     const audit = globalThis.__modeTransitionAudit;
@@ -241,36 +232,43 @@ try {
     "The same application shell and sidebar remain mounted through cold and repeated mode switches, with zero blank frames",
   );
   await page.reload();
-  await selected("伙伴");
+  await selected("Yomni Bots");
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await sharedShell();
   result.checks.push(
-    "Pointer switching, icon tooltip/Escape, and existing mode identity persisted through reload",
+    "The brand menu supports pointer selection, checked state, Escape and focus recovery; mode identity persists through reload",
   );
 
-  await switcher().getByRole("tab", { name: "伙伴", exact: true }).focus();
-  await page.keyboard.press("ArrowLeft");
-  await selected("编程");
-  await expect(page.locator(".project-picker").first()).toBeVisible();
-  await switcher().getByRole("tab", { name: "伙伴", exact: true }).focus();
+  await switcher().press("Enter");
+  await expect(option("Yomni Code")).toBeFocused();
   await page.keyboard.press("Enter");
-  await selected("伙伴");
+  await selected("Yomni Code");
+  await expect(page.locator(".project-picker").first()).toBeVisible();
+  await switcher().press("Enter");
+  await expect(option("Yomni Code")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(option("Yomni Bots")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await selected("Yomni Bots");
   result.checks.push(
     "Arrow keys and Enter switch the actual project and assistant workspaces",
   );
 
   await appearance("en", "light");
-  await selected("Companion");
+  await selected("Yomni Bots");
+  await switcher().click();
+  await expect(option("Yomni Bots")).toHaveAttribute("aria-checked", "true");
+  await capture("mode-menu-bots-light");
+  await page.keyboard.press("Escape");
   await capture("assistant-light-en");
-  await switcher().getByRole("tab", { name: "Coding", exact: true }).click();
-  await selected("Coding");
+  await choose("Yomni Code");
   await capture("coding-light-en");
   result.checks.push(
     "English labels and light theme update both mode workspaces",
   );
 
-  await appearance("zh-CN", "light", 760);
-  await selected("编程");
+  await appearance("zh-CN", "light", 790);
+  await selected("Yomni Code");
   const bounds = await switcher().boundingBox();
   expect(bounds.width).toBeLessThan(180);
   expect(bounds.height).toBeLessThanOrEqual(34);
@@ -280,8 +278,7 @@ try {
     ),
   ).toBe(false);
   await capture("coding-light-zh-narrow");
-  await switcher().getByRole("tab", { name: "伙伴", exact: true }).click();
-  await selected("伙伴");
+  await choose("Yomni Bots");
   await sharedShell();
   await capture("assistant-light-zh-narrow");
   expect(
@@ -305,10 +302,10 @@ try {
     .toBe(52);
   await expect(page.locator(".yomni-assistant-list:visible")).toHaveCount(0);
   await capture("assistant-sidebar-collapsed");
-  await page.getByRole("button", { name: "新对话", exact: true }).click();
+  await page.locator(".activity-bar").getByRole("button", { name: "新对话", exact: true }).click();
   await sharedShell();
   await expect(page.locator(".yomni-assistant-list")).toBeVisible();
-  await selected("伙伴");
+  await selected("Yomni Bots");
   result.checks.push(
     "Shared collapse/restore and new chat keep the assistant mode and sidebar contents",
   );

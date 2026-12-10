@@ -30,6 +30,16 @@ export function nativeServiceCall(page, alias, method, input = {}, options) {
   );
 }
 
+export function workspaceModeTrigger(page) {
+  return page.locator(".workspace-mode-switch > button:visible");
+}
+
+export async function selectWorkspaceMode(page, title) {
+  await workspaceModeTrigger(page).click();
+  await page.getByRole("menuitemradio", { name: title, exact: true }).click();
+  await expect(workspaceModeTrigger(page)).toHaveText(title);
+}
+
 /** Exercise the same contributor transport as the mounted UI, including nested ownership. */
 export function nativeContributionCall(
   page,

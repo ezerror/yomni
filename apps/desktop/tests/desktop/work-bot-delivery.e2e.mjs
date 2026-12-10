@@ -13,6 +13,7 @@ import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
   nativeContributionCall,
   nativeServiceCall,
+  selectWorkspaceMode,
   workbenchPage,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
@@ -202,11 +203,7 @@ async function setAppearance(mode, locale) {
 }
 
 async function chooseMode(label) {
-  await page
-    .locator(".workspace-mode-switch:visible")
-    .first()
-    .getByRole("tab", { name: label, exact: true })
-    .click();
+  await selectWorkspaceMode(page, label);
 }
 
 async function createCompanion(name, instructions, tools) {
@@ -431,7 +428,7 @@ async function botAuthors() {
 
 async function runGroup() {
   stage = "group-setup";
-  await chooseMode("Companion");
+  await chooseMode("Yomni Bots");
   await createCompanion(
     "Lead",
     "On new user intake, output only the single handoff line the user supplies. Do not add a second handoff or use any tool.",
@@ -528,7 +525,7 @@ async function runGroup() {
   await setAppearance("dark", "zh-CN");
   await resizeNativeWorkbench(app, page, 820, 720);
   const sidebar = page.getByRole("region", { name: "群聊" });
-  if (!(await sidebar.isVisible())) await chooseMode("伙伴");
+  if (!(await sidebar.isVisible())) await chooseMode("Yomni Bots");
   await button(sidebar, groupName).click();
   await expect(groupComposer(true)).toBeEnabled();
   await expect(groupPosts("user")).toHaveCount(2);
@@ -787,7 +784,7 @@ async function persistedDelegations() {
 async function runOrganization() {
   stage = "org-setup";
   await setAppearance("light", "en");
-  await chooseMode("Coding");
+  await chooseMode("Yomni Code");
   const workspace = join(evidence, "Release organization project");
   await mkdir(workspace);
   await installFixture(workspace);

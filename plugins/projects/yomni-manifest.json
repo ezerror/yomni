@@ -761,17 +761,12 @@
             "version": 1
           },
           "content": {
-            "title": "Coding",
+            "title": "Yomni Code",
             "layout": "shared",
             "icon": "terminal",
             "order": 0,
             "default": true,
             "conversationSource": "project",
-            "locales": {
-              "zh-CN": {
-                "title": "编程"
-              }
-            },
             "component": {
               "module": "mode",
               "export": "default"

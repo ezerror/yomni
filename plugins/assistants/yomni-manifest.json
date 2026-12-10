@@ -1148,15 +1148,10 @@
             "version": 1
           },
           "content": {
-            "title": "Companion",
+            "title": "Yomni Bots",
             "layout": "shared",
             "icon": "bot",
             "order": 20,
-            "locales": {
-              "zh-CN": {
-                "title": "伙伴"
-              }
-            },
             "component": {
               "module": "assistant-mode",
               "export": "default"

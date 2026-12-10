@@ -36,12 +36,12 @@ function inTriangle(p: Point, a: Point, b: Point, c: Point): boolean {
 function menuNavigation(event: React.KeyboardEvent<HTMLDivElement>) {
   if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
   const target = event.target as HTMLElement;
-  if (target.getAttribute("role") !== "menuitem") return;
+  if (!target.matches('[role="menuitem"], [role="menuitemradio"]')) return;
   const menu = target.closest('[role="menu"]');
   if (!menu || menu !== event.currentTarget) return;
   const buttons = Array.from(
     menu.querySelectorAll<HTMLButtonElement>(
-      '[role="menuitem"]:not(:disabled)',
+      ':is([role="menuitem"], [role="menuitemradio"]):not(:disabled)',
     ),
   ).filter((button) => button.closest('[role="menu"]') === menu);
   if (!buttons.length) return;
@@ -83,6 +83,7 @@ export const MenuSurface = forwardRef<
 /** `icon` stays package-agnostic so host apps can use their own icon package instance. */
 export interface MenuItem {
   checked?: boolean;
+  role?: "menuitemradio";
   label: string;
   icon?: unknown;
   shortcut?: string;
@@ -435,7 +436,10 @@ export function MenuItems({
           )}
           <button
             type="button"
-            role="menuitem"
+            role={item.role ?? "menuitem"}
+            aria-checked={
+              item.role === "menuitemradio" ? Boolean(item.checked) : undefined
+            }
             aria-haspopup={item.children ? "menu" : undefined}
             aria-expanded={item.children ? submenu === item.label : undefined}
             disabled={item.disabled}
