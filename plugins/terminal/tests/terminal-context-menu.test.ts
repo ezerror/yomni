@@ -1,4 +1,5 @@
 import type { IBuffer, Terminal } from "@xterm/xterm";
+import type { NativeMenuApi } from "@yomni/contracts/native-menu";
 import { expect, test, vi } from "vitest";
 import { createTerminalContextMenu } from "../ui/terminal-context-menu";
 import { terminalContextText } from "../ui/terminal-context-text";
@@ -48,7 +49,7 @@ test("copies visible and recent text, joining soft wraps before trimming", () =>
   expect(text).toMatch(/some words\nend 界\nmenu$/);
 });
 
-function menuFixture() {
+function menuFixture(withDrafts = true) {
   let available = true;
   const normal = buffer([{ text: "Recent terminal output" }]);
   const terminal = {
@@ -58,12 +59,19 @@ function menuFixture() {
     clearSelection: vi.fn(),
     focus: vi.fn(),
   };
+  const call = vi.fn(async (_alias: string, _method: string, _input: unknown) => ({
+    status: "staged",
+  }));
   const api = {
     menu: {
-      show: vi.fn(async () => "copyContext" as string | null),
+      show: vi.fn<NativeMenuApi["show"]>(async () => "copyContext"),
       dismiss: vi.fn(),
     },
     toast: { show: vi.fn(async () => ({ id: "test", close: async () => {} })) },
+    services: withDrafts
+      ? { call: async <Result>(alias: string, method: string, input: unknown) =>
+          (await call(alias, method, input)) as Result }
+      : undefined,
   };
   const clipboard = {
     readText: vi.fn(async () => "line one\nline two"),
@@ -80,7 +88,7 @@ function menuFixture() {
     beforeOpen: vi.fn(),
   };
   return {
-    api, clipboard, options, terminal, deactivate: () => { available = false; },
+    api, call, clipboard, options, terminal, deactivate: () => { available = false; },
     menu: createTerminalContextMenu(terminal as unknown as Terminal, api, clipboard, options),
   };
 }
@@ -92,6 +100,49 @@ test("copy context copies output while Copy uses the selected text", async () =>
   fixture.api.menu.show.mockResolvedValueOnce("copy");
   await fixture.menu.show(12, 24);
   expect(fixture.clipboard.writeText).toHaveBeenLastCalledWith("selected text");
+});
+
+test("adds only the terminal selection as an unsent code block in the bound draft", async () => {
+  const fixture = menuFixture();
+  fixture.api.menu.show.mockResolvedValueOnce("addToChat");
+  fixture.terminal.getSelection.mockReturnValueOnce("  selected\n```\n");
+  await fixture.menu.show(12, 24, true);
+  expect(fixture.call).toHaveBeenCalledExactlyOnceWith(
+    "composerDraftEdits",
+    "apply",
+    { text: "Terminal output\n\n````\n  selected\n```\n````" },
+  );
+  expect(fixture.api.toast.show).toHaveBeenCalledWith({ text: "Added to the conversation draft.", level: "success" });
+  expect(fixture.clipboard.writeText).not.toHaveBeenCalled();
+  expect(fixture.terminal.clearSelection).not.toHaveBeenCalled();
+});
+
+test("offers draft editing only for selected text when the frontend has services", async () => {
+  const available = menuFixture();
+  const withoutServices = menuFixture(false);
+  available.terminal.getSelection.mockReturnValue("   ");
+  for (const fixture of [available, withoutServices]) {
+    await fixture.menu.show(12, 24);
+    const items = fixture.api.menu.show.mock.calls[0]?.[0].items;
+    expect(items?.some((item) => item.id === "addToChat")).toBe(false);
+    expect(fixture.call).not.toHaveBeenCalled();
+  }
+});
+
+test("keeps oversized selections and unavailable drafts out of the success path", async () => {
+  const fixture = menuFixture();
+  fixture.api.menu.show.mockResolvedValue("addToChat");
+  fixture.terminal.getSelection.mockReturnValueOnce("x".repeat(96_000));
+  await fixture.menu.show(12, 24);
+  expect(fixture.call).not.toHaveBeenCalled();
+  expect(fixture.api.toast.show).toHaveBeenLastCalledWith({ text: "Choose a shorter terminal selection.", level: "info" });
+
+  fixture.call.mockRejectedValueOnce(new Error("service unavailable"));
+  await fixture.menu.show(12, 24);
+  expect(fixture.api.toast.show).toHaveBeenLastCalledWith({
+    text: "Could not add to the draft. Open the conversation and try again.",
+    level: "error",
+  });
 });
 
 test("paste uses the terminal's normal paste path while the originating pane is active", async () => {

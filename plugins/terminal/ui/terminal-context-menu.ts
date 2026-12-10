@@ -1,5 +1,7 @@
 import type { Terminal } from "@xterm/xterm";
 import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
+import type { ComposerDraftEditResult } from "@yomni/contracts/composer-drafts";
+import type { PluginFrontendApi } from "@yomni/contracts";
 import { readUiThemeTokens } from "@yomni/ui/provider";
 import type { TerminalLinkApi } from "./terminal-link-actions";
 import { terminalContextText } from "./terminal-context-text";
@@ -7,6 +9,11 @@ import { terminalContextText } from "./terminal-context-text";
 const labels = {
   en: {
     copy: "Copy",
+    addToChat: "Add to Chat Draft",
+    selectionSource: "Terminal output",
+    selectionAdded: "Added to the conversation draft.",
+    selectionTooLong: "Choose a shorter terminal selection.",
+    selectionFailed: "Could not add to the draft. Open the conversation and try again.",
     paste: "Paste",
     selectAll: "Select All",
     copyContext: "Copy Terminal Context",
@@ -19,6 +26,11 @@ const labels = {
   },
   zh: {
     copy: "复制",
+    addToChat: "添加到聊天草稿",
+    selectionSource: "终端输出",
+    selectionAdded: "已添加到会话草稿。",
+    selectionTooLong: "请选择较短的终端文本。",
+    selectionFailed: "无法添加到草稿。请打开对应会话后重试。",
     paste: "粘贴",
     selectAll: "全选",
     copyContext: "复制终端上下文",
@@ -31,9 +43,13 @@ const labels = {
   },
 };
 
+const maxDraftLength = 96_000;
+
 export function createTerminalContextMenu(
   terminal: Terminal,
-  api: Pick<TerminalLinkApi, "menu" | "toast">,
+  api: Pick<TerminalLinkApi, "menu" | "toast"> & {
+    services?: Pick<PluginFrontendApi["services"], "call">;
+  },
   clipboard: ApplicationPlatform["clipboard"],
   options: {
     locale(): string;
@@ -58,6 +74,33 @@ export function createTerminalContextMenu(
     } catch {
       await notify(strings().copyFailed, "error");
       return false;
+    }
+  }
+  async function addToChat(selection: string) {
+    const services = api.services;
+    if (!services || !selection.trim()) return;
+    const t = strings();
+    if (selection.length > maxDraftLength)
+      return notify(t.selectionTooLong, "info");
+
+    let fenceLength = 3;
+    for (const run of selection.matchAll(/`+/g))
+      fenceLength = Math.max(fenceLength, run[0].length + 1);
+    const fence = "`".repeat(fenceLength);
+    const text = `${t.selectionSource}\n\n${fence}\n${selection}${selection.endsWith("\n") ? "" : "\n"}${fence}`;
+    if (text.length > maxDraftLength)
+      return notify(t.selectionTooLong, "info");
+
+    try {
+      const result = await services.call<ComposerDraftEditResult>(
+        "composerDraftEdits",
+        "apply",
+        { text },
+      );
+      if (result.status === "staged")
+        await notify(t.selectionAdded, "success");
+    } catch {
+      await notify(t.selectionFailed, "error");
     }
   }
   async function paste(request: number) {
@@ -107,6 +150,9 @@ export function createTerminalContextMenu(
           tokens: terminal.element ? readUiThemeTokens(terminal.element) : undefined,
           items: [
             { id: "copy", label: t.copy, disabled: !selection },
+            ...(api.services && selection.trim()
+              ? [{ id: "addToChat", label: t.addToChat }]
+              : []),
             { id: "paste", label: t.paste, disabled: !options.canPaste() },
             { id: "selectAll", label: t.selectAll },
             { id: "separator", label: "", separator: true },
@@ -120,6 +166,9 @@ export function createTerminalContextMenu(
         switch (action) {
           case "copy":
             if (selection) await copy(selection);
+            break;
+          case "addToChat":
+            await addToChat(selection);
             break;
           case "paste":
             await paste(request);

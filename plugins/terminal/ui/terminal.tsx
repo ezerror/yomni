@@ -57,7 +57,7 @@ export default function TerminalPanel({
   active = true,
   overlayRoot,
 }: {
-  api: TerminalLinkApi & {
+  api: TerminalLinkApi & Pick<PluginFrontendApi, "services"> & {
     terminal: Pick<
       PluginFrontendApi["terminal"],
       "attach" | "write" | "writeMotion" | "acknowledge" | "onOutput" | "onExit"
