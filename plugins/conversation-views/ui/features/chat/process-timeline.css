@@ -294,7 +294,7 @@
 }
 
 .process-turn[data-compact] .yomni-agent-activity[data-variant="standard"] {
-  margin: 8px 0 14px;
+  margin: 8px 0 16px;
 }
 
 .process-turn[data-compact] .yomni-agent-activity-heading {
@@ -362,6 +362,34 @@
 
 .cli-tool-group-toggle > svg {
   flex: none;
+}
+
+.cli-tool-group-note {
+  color: var(--yomni-muted);
+  font-size: var(--yomni-ui-size, 14px);
+  line-height: 1.5;
+}
+
+.cli-activity-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cli-viewed-images {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.cli-viewed-images > div {
+  min-width: 0;
+  max-width: min(320px, 100%);
+}
+
+.cli-viewed-images .message-inline-image img {
+  max-height: 80px;
 }
 
 .cli-tool-group-label {

@@ -1,5 +1,20 @@
-import type { AgentEvent } from "@yomni/contracts";
+import type { AgentEvent, CliToolActivity } from "@yomni/contracts";
 type ToolEvent = Extract<AgentEvent, { type: "external-tool" }>;
+
+export function viewedImage(path: unknown): CliToolActivity | undefined {
+  if (typeof path === "string" && /\.(?:png|jpe?g|jfif|gif|webp|bmp|avif|svg|ico)$/i.test(path))
+    return { kind: "image-view", paths: [path] };
+}
+
+function codexActivity(item: Record<string, any>): CliToolActivity | undefined {
+  if (item.type === "imageView") return viewedImage(item.path);
+  if (item.type !== "mcpToolCall" || item.server !== "codex_app" || item.tool !== "update_running_summary") return;
+  const labels: unknown = item.arguments?.labels;
+  if (!Array.isArray(labels)) return;
+  const [running, completed] = labels;
+  if (typeof running === "string" && running.trim() && typeof completed === "string" && completed.trim())
+    return { kind: "progress", runningLabel: running.trim(), completedLabel: completed.trim() };
+}
 export function codexTool(
   method: string,
   params: Record<string, any>,
@@ -69,6 +84,7 @@ export function codexTool(
       (item.result ? JSON.stringify(item.result) : (item.error?.message ?? item.error ?? "")),
   );
   const patchDeclined = method === "item/completed" && item.type === "fileChange" && item.status === "declined";
+  const cliActivity = codexActivity(item);
   return {
     type: "external-tool",
     id: item.id,
@@ -85,6 +101,7 @@ export function codexTool(
           ? (item.tool ?? item.type)
           : item.type,
     ...(commandOutcome ? { commandOutcome } : {}),
+    ...(cliActivity ? { cliActivity } : {}),
     input: item.command
       ? {
           command: item.command,
@@ -150,11 +167,13 @@ export function acpTool(update: Record<string, any>): ToolEvent | undefined {
     )
     .filter(Boolean)
     .join("\n");
+  const cliActivity = update.kind === "read" ? viewedImage(update.rawInput?.file_path ?? update.rawInput?.path) : undefined;
   return {
     type: "external-tool",
     id: update.toolCallId,
     name: update.title ?? update.kind ?? "tool",
     input: update.rawInput,
+    ...(cliActivity ? { cliActivity } : {}),
     status:
       update.status === "completed"
         ? "completed"
@@ -168,7 +187,8 @@ export function claudeTools(message: Record<string, any>): ToolEvent[] {
   if (!["assistant", "user"].includes(message.type)) return [];
   if (!Array.isArray(message.message?.content)) return [];
   return message.message.content.flatMap((block: any): ToolEvent[] => {
-    if (block.type === "tool_use")
+    if (block.type === "tool_use") {
+      const cliActivity = block.name === "Read" ? viewedImage(block.input?.file_path) : undefined;
       return [
         {
           type: "external-tool",
@@ -176,9 +196,11 @@ export function claudeTools(message: Record<string, any>): ToolEvent[] {
           name: block.name,
           executionOrigin: claudeToolOrigin(block.name),
           input: block.input,
+          ...(cliActivity ? { cliActivity } : {}),
           status: "running",
         },
       ];
+    }
     if (block.type === "tool_result")
       return [
         {

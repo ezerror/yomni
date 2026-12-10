@@ -78,6 +78,7 @@ export class CliToolProjection {
         input: event.input ?? {},
         ...(event.order === undefined ? {} : { activityOrder: event.order }),
         ...(event.executionOrigin ? { executionOrigin: event.executionOrigin } : {}),
+        ...(event.cliActivity ? { cliActivity: event.cliActivity } : {}),
       };
       this.pending.set(event.id, call);
       await this.publish({
@@ -87,23 +88,29 @@ export class CliToolProjection {
         name: call.name,
         call,
       });
-    } else if (
-      event.input !== undefined &&
+    } else {
+      const inputChanged = event.input !== undefined &&
       (Object.keys(call.input ?? {}).length === 0 ||
         (call.name === "cli.fileChange" &&
           Array.isArray(changes) &&
           changes.length > 0 &&
-          JSON.stringify(patchChanges(call.input)) !== JSON.stringify(changes)))
-    ) {
-      call = { ...call, input: event.input };
-      this.pending.set(event.id, call);
-      await this.publish({
-        type: "tool.started",
-        sessionId: this.sessionId,
-        runId: this.runId,
-        name: call.name,
-        call,
-      });
+          JSON.stringify(patchChanges(call.input)) !== JSON.stringify(changes)));
+      const cliActivity = call.cliActivity ?? event.cliActivity;
+      if (inputChanged || cliActivity !== call.cliActivity) {
+        call = {
+          ...call,
+          input: inputChanged ? event.input : call.input,
+          ...(cliActivity ? { cliActivity } : {}),
+        };
+        this.pending.set(event.id, call);
+        await this.publish({
+          type: "tool.started",
+          sessionId: this.sessionId,
+          runId: this.runId,
+          name: call.name,
+          call,
+        });
+      }
     }
     if (event.status === "running") return;
     const streamed = this.output.get(event.id) ?? "";

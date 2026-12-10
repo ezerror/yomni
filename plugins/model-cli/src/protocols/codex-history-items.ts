@@ -4,7 +4,7 @@ import { externalToolCallIdentity, type ChatMessage } from "@yomni/contracts";
 import { codexTool } from "./tool-events";
 
 type Json = Record<string, any>;
-export type CodexHistoryTurn = { id: string; status: string; items: Json[]; startedAt?: number };
+export type CodexHistoryTurn = { id: string; status: string; items: Json[]; startedAt?: number; durationMs?: number };
 
 function textParts(parts: unknown, separator = "\n") {
   return Array.isArray(parts)
@@ -34,6 +34,7 @@ function itemMessages(item: Json, createdAt: string): ChatMessage[] {
     { id, createdAt, role: "assistant", content: "", toolCalls: [{
       ...call, input: tool.input,
       ...(tool.executionOrigin ? { executionOrigin: tool.executionOrigin } : {}),
+      ...(tool.cliActivity ? { cliActivity: tool.cliActivity } : {}),
     }] },
     { id: `${id}-result`, createdAt, role: "tool", content: tool.output ?? "", toolCallId: call.id,
       outcome: item.status === "interrupted" || item.status === "inProgress" ? "cancelled"
@@ -45,8 +46,15 @@ function itemMessages(item: Json, createdAt: string): ChatMessage[] {
 export function codexTurnMessages(turn: CodexHistoryTurn, saved: readonly ChatMessage[] = []): ChatMessage[] {
   const createdAt = new Date(turn.startedAt ? turn.startedAt * 1000 : Date.now()).toISOString();
   const messages = turn.items.flatMap((item) => itemMessages(item, createdAt));
+  retainTurnDuration(messages, turn.durationMs);
   if (turn.status === "interrupted") addInterruption(messages, turn.id, createdAt);
   return mergeCodexTools(messages, saved) ?? messages;
+}
+
+function retainTurnDuration(messages: ChatMessage[], duration: unknown) {
+  if (typeof duration !== "number" || !Number.isFinite(duration) || duration < 0) return;
+  const index = messages.findLastIndex((message) => message.role === "assistant");
+  if (index >= 0) messages[index] = { ...messages[index]!, turnDurationMs: duration };
 }
 
 function addInterruption(messages: ChatMessage[], turnId: string, createdAt: string) {
@@ -83,6 +91,7 @@ type SavedTurn = {
   responses: { message: ChatMessage; at: number }[];
   legacyText: { message: ChatMessage; at: number }[];
   interrupted: boolean;
+  durationMs?: number;
 };
 
 /** Read full tool history on demand without adding outputs to the sidebar index. */
@@ -124,6 +133,8 @@ export async function readCodexHistory(path: string, threadId: string, signal: A
         }
         const date = typeof row.timestamp === "string" ? row.timestamp : stat.mtime.toISOString();
         if (row.type === "event_msg" && payload.type === "turn_aborted") turn.interrupted = true;
+        if (row.type === "event_msg" && ["task_complete", "turn_aborted"].includes(payload.type) &&
+            typeof payload.duration_ms === "number") turn.durationMs = payload.duration_ms;
         if (row.type === "event_msg" && ["agent_message", "user_message"].includes(payload.type)) {
           const message = textMessage({ type: payload.type === "user_message" ? "userMessage" : "agentMessage",
             text: payload.message, id: `line-${at}`, phase: payload.phase }, date);
@@ -176,6 +187,7 @@ export async function readCodexHistory(path: string, threadId: string, signal: A
         if (messages.length) timeline.push({ messages, at });
       }
       const messages = timeline.sort((left, right) => left.at - right.at).flatMap((entry) => entry.messages);
+      retainTurnDuration(messages, turn.durationMs);
       if (turn.interrupted && messages.length) addInterruption(messages, id, messages.at(-1)!.createdAt);
       result.set(id, messages);
     }
@@ -214,7 +226,23 @@ export function mergeCodexTools(existing: readonly ChatMessage[], saved: readonl
   let filled = false;
   existing = existing.map((message) => {
     const source = savedById.get(message.id);
-    if (message.role !== "tool" || source?.role !== "tool" || (!source.content && !source.commandOutcome)) return message;
+    if (!source) return message;
+    const sourceActivities = new Map(source.toolCalls?.filter((call) => call.cliActivity).map((call) => [call.id, call.cliActivity!]) ?? []);
+    const calls = message.toolCalls;
+    const duration = message.turnDurationMs === undefined ? source.turnDurationMs : undefined;
+    const needsActivities = calls?.some((call) => !call.cliActivity && sourceActivities.has(call.id));
+    if (duration !== undefined || needsActivities) {
+      filled = true;
+      return {
+        ...message,
+        ...(duration === undefined ? {} : { turnDurationMs: duration }),
+        ...(needsActivities && calls ? { toolCalls: calls.map((call) => {
+          const cliActivity = sourceActivities.get(call.id);
+          return cliActivity && !call.cliActivity ? { ...call, cliActivity } : call;
+        }) } : {}),
+      };
+    }
+    if (message.role !== "tool" || source.role !== "tool" || (!source.content && !source.commandOutcome)) return message;
     const output = !message.content && source.content;
     const outcome = !message.commandOutcome && source.commandOutcome;
     if (!output && !outcome) return message;
@@ -225,6 +253,17 @@ export function mergeCodexTools(existing: readonly ChatMessage[], saved: readonl
   const source = saved.filter(isText);
   if (anchors.length !== source.length || !anchors.every((message, index) =>
     message.role === source[index]?.role && message.content.trim() === source[index]?.content.trim())) return filled ? [...existing] : undefined;
+
+  const durations = new Map(anchors.flatMap((message, index) => {
+    const duration = source[index]?.turnDurationMs;
+    return duration !== undefined && message.turnDurationMs === undefined ? [[message.id, duration] as const] : [];
+  }));
+  if (durations.size) {
+    filled = true;
+    existing = existing.map((message) => durations.has(message.id)
+      ? { ...message, turnDurationMs: durations.get(message.id)! }
+      : message);
+  }
 
   const existingById = new Map(existing.map((message) => [message.id, message]));
   const sourceIds = new Set(saved.map(({ id }) => id));

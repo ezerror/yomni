@@ -3184,7 +3184,7 @@ export function ChatWorkspace({
             />
           ) : !immersive ? (
             <div style={{ display: "contents" }}>
-              <ChatMessageList className="standard-conversation">
+              <ChatMessageList className="standard-conversation" data-transcript={transcriptMode}>
                 {conversation &&
                   (!workbenchView ||
                     detailFullConversation ||

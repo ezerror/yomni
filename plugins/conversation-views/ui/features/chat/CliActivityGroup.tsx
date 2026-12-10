@@ -6,17 +6,19 @@ import { Button } from "@yomni/ui/primitives";
 
 export function CliActivityGroup({
   summary,
-  running,
-  awaitingDecision,
-  failedCount,
+  running = false,
+  awaitingDecision = false,
+  failedCount = 0,
+  icon,
   open,
   onOpenChange,
   children,
 }: {
   summary: string;
-  running: boolean;
-  awaitingDecision: boolean;
-  failedCount: number;
+  running?: boolean;
+  awaitingDecision?: boolean;
+  failedCount?: number;
+  icon?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
@@ -36,7 +38,7 @@ export function CliActivityGroup({
       >
         {running ? (
           <LoaderCircle size={14} className="yomni-agent-spin" aria-hidden="true" />
-        ) : (
+        ) : icon ?? (
           <ListChecks size={14} className="cli-tool-group-icon" aria-hidden="true" />
         )}
         <span className="cli-tool-group-label" dir="auto">{summary}</span>

@@ -461,7 +461,9 @@ const ProcessTurn = memo(function ProcessTurn({
     ? live?.metrics ?? runMetrics ?? last?.metrics
     : last?.metrics ?? (stopped ? undefined : runMetrics);
   const elapsed = useProcessElapsed({
-    durationMs: metrics?.durationMs,
+    durationMs: metrics?.durationMs ?? (compact && !running
+      ? steps.findLast((message) => message.turnDurationMs !== undefined)?.turnDurationMs
+      : undefined),
     running,
     zh,
   });

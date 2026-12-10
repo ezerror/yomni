@@ -128,6 +128,11 @@ export function ToolTimeline({
     if (onGroupOpenChange) onGroupOpenChange(value);
     else setLocalGroupOpen(value);
   };
+  const progress = compact && !standalone && entries[0]?.call.cliActivity?.kind === "progress" &&
+    (entries[0].state === "done" || entries[0].state === "running") ? entries[0] : undefined;
+  const progressActivity = progress?.call.cliActivity;
+  const progressLabel = progressActivity?.kind === "progress"
+    ? progress?.state === "done" ? progressActivity.completedLabel : progressActivity.runningLabel : undefined;
   let recentIds: Set<string> | undefined;
   if (running && recentCallLimit && entries.length > recentCallLimit) {
     const ordinary = entries.filter((entry) => !entry.pinned);
@@ -156,6 +161,7 @@ export function ToolTimeline({
       {entries.map((entry, index) => {
         const { call, definition, cli, state, message, open, pinned, awaitingInput,
           awaitingApproval, nativeCommand, contributedTerminal } = entry;
+        if (entry === progress && call.id !== revealTool?.toolCallId && !awaitingInput && !awaitingApproval) return null;
         const hidden = !showEarlier && !pinned && !!recentIds && !recentIds.has(call.id);
         // Live plugin terminals publish searchable output while their summaries are hidden.
         if (hidden && !(contributedTerminal && state === "running")) return null;
@@ -275,7 +281,9 @@ export function ToolTimeline({
         : active.definition ? localizeMetadata(active.definition, i18n.language).title
         : active.cli?.label || active.call.title || label("正在调用工具", "Calling a tool")
     );
-    const summary = activeLabel || cliToolGroupSummary(entries, label, zh ? "zh-CN" : "en");
+    const summary = progressLabel || activeLabel || cliToolGroupSummary(entries, label, zh ? "zh-CN" : "en");
+    if (progressLabel && entries.length === 1 && !revealTool && !awaitingDecision)
+      return <div className="cli-tool-group-note" dir="auto">{progressLabel}</div>;
     return (
       <CliActivityGroup
         summary={summary}

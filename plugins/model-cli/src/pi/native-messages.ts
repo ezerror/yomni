@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ChatMessage } from "@yomni/contracts";
+import { viewedImage } from "../protocols/tool-events";
 
 export const emptyUsage = () => ({
   input: 0,
@@ -18,11 +19,10 @@ export function fromNative(value: any): ChatMessage {
     value.yomniCalls ??
     content
       .filter((part: any) => part.type === "toolCall")
-      .map((part: any) => ({
-        id: part.id,
-        name: part.name,
-        input: part.arguments,
-      }));
+      .map((part: any) => {
+        const cliActivity = part.name === "read" ? viewedImage(part.arguments?.path) : undefined;
+        return { id: part.id, name: part.name, input: part.arguments, ...(cliActivity ? { cliActivity } : {}) };
+      });
   const images = content
     .filter((part: any) => part.type === "image")
     .map((part: any) => ({ data: part.data, mimeType: part.mimeType }));

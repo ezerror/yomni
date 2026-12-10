@@ -154,6 +154,8 @@ export interface ChatMessage {
   readonly toolCallId?: string;
   readonly thinking?: string;
   readonly metrics?: RunMetrics;
+  /** Elapsed time reported for a restored CLI turn, independent of usage metrics. */
+  readonly turnDurationMs?: number;
   readonly outcome?: "completed" | "cancelled" | "failed";
   /** Runtime-reported metadata for a finished command. Tool content remains plain output. */
   readonly commandOutcome?: {
@@ -169,6 +171,8 @@ export interface RunInterruption {
 }
 
 export interface ToolCall {
+  /** Provider-normalized presentation data, separate from executable tool input. */
+  readonly cliActivity?: CliToolActivity;
   /** Position at which an external tool first appeared within its run. */
   readonly activityOrder?: number;
   /** Execution origin recorded by the host or external runtime. */
@@ -188,6 +192,10 @@ export interface ToolCall {
   readonly name: string;
   readonly input: unknown;
 }
+
+export type CliToolActivity =
+  | { readonly kind: "progress"; readonly runningLabel: string; readonly completedLabel: string }
+  | { readonly kind: "image-view"; readonly paths: readonly string[] };
 
 export interface SideConversationSource {
   readonly parentSessionId: SessionId;

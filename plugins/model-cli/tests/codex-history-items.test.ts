@@ -88,6 +88,29 @@ it("recovers legacy tool calls and upgrades existing terminal card names without
   expect(repaired[2]).toEqual(old[2]);
 });
 
+it("repairs historical activity metadata without replacing existing messages or adding token metrics", async () => {
+  const path = "file:///D:/fixture/capture.png";
+  const progress = { kind: "progress", runningLabel: "Checking files", completedLabel: "Checked files" };
+  const history = await fixture([
+    response("message", { id: "user", role: "user", content: [{ text: user.content }] }),
+    item("McpToolCall", "summary", { server: "codex_app", tool: "update_running_summary", arguments: { labels: [progress.runningLabel, progress.completedLabel] } }),
+    item("ImageView", "image", { path }),
+    response("message", { id: "assistant", role: "assistant", phase: "final_answer", content: [{ text: assistant.content }] }),
+    event("task_complete", { duration_ms: 8200 }),
+  ]);
+  const messages = history.get(turnId)!;
+  const previous = messages.map(({ turnDurationMs: _duration, ...message }) => ({ ...message,
+    ...(message.toolCalls ? { toolCalls: message.toolCalls.map(({ cliActivity: _activity, ...call }) => call) } : {}),
+  }));
+  const repaired = repairCodexHistory("chat", previous, history)!;
+  expect(repaired.map((message) => message.id)).toEqual(previous.map((message) => message.id));
+  expect(repaired[1]?.toolCalls?.[0]?.cliActivity).toEqual(progress);
+  expect(repaired[3]?.toolCalls?.[0]?.cliActivity).toEqual({ kind: "image-view", paths: [path] });
+  expect(repaired.at(-1)?.turnDurationMs).toBe(8200);
+  expect(repaired.at(-1)?.metrics).toBeUndefined();
+  expect(repairCodexHistory("chat", repaired, history)).toBeUndefined();
+});
+
 it("commits the terminal's tools once through handoff and checkpoints the interrupted turn", async () => {
   const dir = await mkdtemp(join(tmpdir(), "yomni-codex-handoff-"));
   const path = join(dir, "rollout.jsonl");

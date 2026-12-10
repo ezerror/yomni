@@ -88,6 +88,22 @@ it("shows a single group summary for settled CLI tools until details are opened"
   expect(render(ids, [], { compact: true, running: false, groupOpen: true }).ids).toEqual(ids);
 });
 
+it("uses normalized progress as the group heading without showing its tool call", () => {
+  const calls: ToolCall[] = [
+    { id: "progress", name: "cli.provider/progress", input: {}, cliActivity: {
+      kind: "progress", runningLabel: "Checking workspace", completedLabel: "Checked workspace",
+    } },
+    { id: "command", name: "cli.commandExecution", input: {} },
+  ];
+  const running = render(["progress", "command"], ["progress", "command"], { calls, compact: true, groupOpen: true });
+  expect(running.html).toContain("Checking workspace");
+  expect(running.ids).toEqual(["command"]);
+
+  const settled = render(["progress", "command"], [], { calls, compact: true, groupOpen: true, running: false });
+  expect(settled.html).toContain("Checked workspace");
+  expect(settled.ids).toEqual(["command"]);
+});
+
 it("keeps CLI approvals, questions and the search target reachable inside the group", () => {
   const ids = ["old", "approval", "question", "reading", "match", "a", "b", "c"];
   const result = render(ids, ["approval", "question"], {

@@ -839,7 +839,8 @@
 }
 
 .conversation-turn[data-transcript="cli"] .message-row.assistant .message-inline-image {
-  max-width: 100%;
+  width: max-content;
+  max-width: min(100% + 60px, max(100%, (100cqi + 100%) / 2 - var(--yomni-conversation-padding)));
 }
 
 .message-inline-image > button {
