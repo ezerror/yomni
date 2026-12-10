@@ -139,6 +139,28 @@ test("directory references display and read the referenced directory instead of 
     );
   }));
 
+test("opening the workspace root as a directory reference keeps project actions", () =>
+  fixture(async ({ a, run, contributions, lifetime }) => {
+    const resource = JSON.stringify({ path: a });
+    const context = { workspacePath: a, signal: lifetime.signal };
+    const view = await contributions.renderers[0].render(
+      { resource, locale: "en" },
+      context,
+    );
+    assert.equal(view.data.rootError, undefined);
+    assert.equal(view.data.resourceError, undefined);
+    assert.equal(view.data.allowPluginMenu, true);
+    assert.equal(view.data.menuBasePath, "");
+    await run(
+      "create",
+      { path: "new.txt", kind: "file" },
+      a,
+      lifetime.signal,
+      resource,
+    );
+    assert.equal(await readFile(join(a, "new.txt"), "utf8"), "");
+  }));
+
 async function fixture(operation, { statusPageSize, orderStatus } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "yomni-file-commands-"));
   const a = join(directory, "a"),

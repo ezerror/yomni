@@ -477,7 +477,7 @@ async function resourceTarget(
       throw error;
     return candidate;
   });
-  if (inside(root, target)) {
+  if (inside(root, target, true)) {
     const rel = relative(root, target).replace(/\\/g, "/");
     return { target, path: rel, external: false };
   }
