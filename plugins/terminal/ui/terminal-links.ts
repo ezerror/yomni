@@ -23,6 +23,10 @@ type Row = {
   cells: CellRange[];
 };
 type LinkFragment = { row: Row; offset: number; start: number; length: number };
+type HttpLinkPointer = {
+  hover(event: MouseEvent, uri: string, current?: () => boolean): void;
+  leave(): void;
+};
 
 function readRow(buffer: IBuffer, index: number, allowFrame = false): Row | undefined {
   const line = buffer.getLine(index);
@@ -98,6 +102,7 @@ function edgeLinks(
   buffer: IBuffer,
   lineNumber: number,
   activate: ILink["activate"],
+  pointer?: HttpLinkPointer,
 ): ILink[] {
   const target = lineNumber - 1;
   const line = buffer.getLine(target);
@@ -171,6 +176,7 @@ function edgeLinks(
     const destination = linkDestination(value);
     if (!destination || destination.length <= part.start) continue;
     const length = Math.min(part.length, destination.length - part.start);
+    const current = () => parts.every(({ row }) => readRow(buffer, row.index)?.text === row.text);
     return [
       {
         text: destination.url,
@@ -182,13 +188,10 @@ function edgeLinks(
           },
         },
         activate(event) {
-          if (
-            parts.every(
-              ({ row }) => readRow(buffer, row.index)?.text === row.text,
-            )
-          )
-            activate(event, destination.url);
+          if (current()) activate(event, destination.url);
         },
+        hover(event) { pointer?.hover(event, destination.url, current); },
+        leave: pointer?.leave,
       },
     ];
   }
@@ -196,8 +199,13 @@ function edgeLinks(
 }
 
 /** Let xterm handle ordinary links and soft wraps through its existing provider. */
-export function terminalHttpLinks(activate: ILink["activate"]): ITerminalAddon {
+export function terminalHttpLinks(
+  activate: ILink["activate"],
+  pointer?: HttpLinkPointer,
+): ITerminalAddon {
   const fallback = new WebLinksAddon(activate, {
+    hover(event, uri) { pointer?.hover(event, uri); },
+    leave: pointer?.leave,
     urlRegex:
       /(?<![\w])https?:\/\/[^\s"'!*(){}|\\^<>`]*[^\s"':,.!?{}|\\^~[\]`()<>]/i,
   });
@@ -209,7 +217,7 @@ export function terminalHttpLinks(activate: ILink["activate"]): ITerminalAddon {
           const buffer = terminal.buffer.active;
           const links = edgeLinks(buffer, line, (event, uri) => {
             if (terminal.buffer.active === buffer) activate(event, uri);
-          });
+          }, pointer);
           done(links.length ? links : undefined);
         },
       });

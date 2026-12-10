@@ -11,8 +11,11 @@ export type TerminalLinkApi = Pick<PluginFrontendApi, "command" | "toast"> & {
   };
 };
 
-export function terminalLinkClickBehavior(value: unknown): "actions" | "open" | "none" {
-  return value === "open" || value === "none" ? value : "actions";
+export function terminalLinkClickBehavior(
+  value: unknown,
+  fallback: "actions" | "open" = "actions",
+): "actions" | "open" | "none" {
+  return value === "actions" || value === "open" || value === "none" ? value : fallback;
 }
 
 const labels = {
@@ -51,6 +54,7 @@ export function createTerminalLinkActions(
     cwd?: string;
     locale: string;
     clickBehavior: ReturnType<typeof terminalLinkClickBehavior>;
+    middleClickBehavior: ReturnType<typeof terminalLinkClickBehavior>;
   } | undefined,
 ) {
   let revision = 0;
@@ -64,10 +68,12 @@ export function createTerminalLinkActions(
     dismiss,
     async activate(event: MouseEvent, target: TerminalLinkTarget, row?: number) {
       const current = scope(row);
-      if (!current || event.button !== 0 || event.altKey || terminal.hasSelection()) return;
+      const middle = event.type === "auxclick" && event.button === 1 && target.kind === "web";
+      if (!current || (event.button !== 0 && !middle) || event.altKey || terminal.hasSelection()) return;
       const platformMac = navigator.platform.startsWith("Mac");
-      const direct = platformMac ? event.metaKey : event.ctrlKey;
-      if (!direct && (event.shiftKey || event.ctrlKey || event.metaKey || current.clickBehavior === "none")) return;
+      const direct = !middle && (platformMac ? event.metaKey : event.ctrlKey);
+      const behavior = middle ? current.middleClickBehavior : current.clickBehavior;
+      if (!direct && (event.shiftKey || event.ctrlKey || event.metaKey || behavior === "none")) return;
       event.preventDefault();
       dismiss();
       const request = revision;
@@ -141,7 +147,7 @@ export function createTerminalLinkActions(
           }
         }
         if (request !== revision) return;
-        if (direct || current.clickBehavior === "open" || !api.menu) {
+        if (direct || behavior === "open" || !api.menu) {
           await actions.get(direct && event.shiftKey ? alternate : primary)?.();
           return;
         }

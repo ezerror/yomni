@@ -1,7 +1,7 @@
 import { usableTerminalLayout } from "./terminal-layout";
 import { bindTerminalComposition } from "./terminal-composition";
 import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
-import { terminalFileLinks, terminalHttpLinks, terminalOscTarget } from "./terminal-links";
+import { terminalFileLinks, terminalHttpLinks, terminalOscTarget, type TerminalLinkTarget } from "./terminal-links";
 import { createTerminalLinkActions, terminalLinkClickBehavior, type TerminalLinkApi } from "./terminal-link-actions";
 import { trackTerminalLinkDirectories } from "./terminal-link-directories";
 import { TerminalFind, terminalFindShortcut } from "./terminal-find";
@@ -98,6 +98,8 @@ export default function TerminalPanel({
   tuiClipboardRef.current = values.allowTuiClipboard !== false;
   const linkClickRef = useRef(terminalLinkClickBehavior(values.linkClickBehavior));
   linkClickRef.current = terminalLinkClickBehavior(values.linkClickBehavior);
+  const middleLinkClickRef = useRef(terminalLinkClickBehavior(values.middleLinkClickBehavior, "open"));
+  middleLinkClickRef.current = terminalLinkClickBehavior(values.middleLinkClickBehavior, "open");
   const rightClickPasteRef = useRef(false);
   rightClickPasteRef.current = values.rightClickPaste === true;
   const copyOnSelectRef = useRef(false);
@@ -139,10 +141,21 @@ export default function TerminalPanel({
         cwd: directories.at(row),
         locale: localeRef.current,
         clickBehavior: linkClickRef.current,
+        middleClickBehavior: middleLinkClickRef.current,
       } : undefined,
     );
     linkActionsRef.current = links;
+    let hoveredLink: { target: Extract<TerminalLinkTarget, { kind: "web" }>; current?: () => boolean } | undefined;
+    const urlPointer = {
+      hover(_event: MouseEvent, uri: string, current?: () => boolean) {
+        const target = terminalOscTarget(uri);
+        hoveredLink = target?.kind === "web" ? { target, current } : undefined;
+      },
+      leave() { hoveredLink = undefined; },
+    };
     terminal.options.linkHandler = {
+      hover(event, uri) { urlPointer.hover(event, uri); },
+      leave: urlPointer.leave,
       allowNonHttpProtocols: true,
       activate(event, text, range) {
         const target = terminalOscTarget(text);
@@ -152,7 +165,7 @@ export default function TerminalPanel({
     terminal.loadAddon(terminalHttpLinks((event, url) => {
       const target = terminalOscTarget(url);
       if (target) void links.activate(event, target);
-    }));
+    }, urlPointer));
     const fileLinks = terminalFileLinks(terminal, (event, target, row) => void links.activate(event, target, row));
     let cursor = 0;
     const outputPosition = new TerminalStreamPosition();
@@ -214,13 +227,35 @@ export default function TerminalPanel({
       event.button === 2 && !event.ctrlKey && !event.shiftKey &&
       terminal.modes.mouseTrackingMode === "none";
     let selectingWithMouse = false;
+    let middlePress: { link: NonNullable<typeof hoveredLink>; x: number; y: number } | undefined;
     const captureMouseDown = (event: MouseEvent) => {
+      middlePress = undefined;
+      const inScreen = event.target instanceof Element && !!event.target.closest(".xterm-screen");
+      if (event.button === 1 && inScreen && available() && id && hoveredLink && middleLinkClickRef.current !== "none" &&
+        !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && !terminal.hasSelection()) {
+        middlePress = { link: hoveredLink, x: event.clientX, y: event.clientY };
+        // Claim the button before xterm forwards a press to a mouse-aware TUI.
+        event.preventDefault();
+        event.stopPropagation();
+        terminal.focus();
+        return;
+      }
       if (rightClickPastes(event) && terminal.hasSelection()) event.stopPropagation();
       if (event.button === 0) {
         selectingWithMouse = available() && copyOnSelectRef.current && !event.altKey &&
           (terminal.modes.mouseTrackingMode === "none" || event.shiftKey) &&
-          event.target instanceof Element && !!event.target.closest(".xterm-screen");
+          inScreen;
       }
+    };
+    const activateMiddleClick = (event: MouseEvent) => {
+      if (event.button !== 1 || !middlePress) return;
+      const press = middlePress;
+      middlePress = undefined;
+      event.preventDefault();
+      event.stopPropagation();
+      if (press.link === hoveredLink && press.link.current?.() !== false &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) <= 6)
+        void links.activate(event, press.link.target);
     };
     const copyMouseSelection = (event: MouseEvent) => {
       if (event.button !== 0 || !selectingWithMouse) return;
@@ -240,6 +275,7 @@ export default function TerminalPanel({
       else void contextMenu.show(event.clientX, event.clientY).catch(() => {});
     };
     host.addEventListener("mousedown", captureMouseDown, true);
+    host.addEventListener("auxclick", activateMiddleClick, true);
     window.addEventListener("mouseup", copyMouseSelection);
     host.addEventListener("contextmenu", openContext, true);
     terminal.attachCustomKeyEventHandler((event) => {
@@ -576,6 +612,7 @@ export default function TerminalPanel({
       unbindComposition?.();
       host.removeEventListener("paste", clipboardPaste, true);
       host.removeEventListener("mousedown", captureMouseDown, true);
+      host.removeEventListener("auxclick", activateMiddleClick, true);
       window.removeEventListener("mouseup", copyMouseSelection);
       host.removeEventListener("contextmenu", openContext, true);
       // Surface disposal closes the PTY; navigation and renderer cleanup do not.

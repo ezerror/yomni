@@ -260,6 +260,18 @@ function TerminalSettings() {
                     ]}
                   />
                 </FormItem>
+                <FormItem variant="inline" label={t("中键点击网址", "Middle-click a URL")}>
+                  <Select
+                    label={t("中键点击网址", "Middle-click a URL")}
+                    value={terminalLinkClickBehavior(value("middleLinkClickBehavior"), "open")}
+                    onValueChange={(next) => set("middleLinkClickBehavior", next)}
+                    options={[
+                      { value: "open", label: t("直接打开", "Open directly") },
+                      { value: "actions", label: t("显示操作菜单", "Show actions") },
+                      { value: "none", label: t("交给终端", "Leave to terminal") },
+                    ]}
+                  />
+                </FormItem>
                 <FormItem
                   variant="inline"
                   label={t("右键复制或粘贴", "Right-click to copy or paste")}

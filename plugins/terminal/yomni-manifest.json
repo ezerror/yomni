@@ -109,6 +109,13 @@
       "options": ["actions", "open", "none"],
       "locales": { "zh-CN": { "title": "点击链接" } }
     },
+    "middleLinkClickBehavior": {
+      "type": "enum",
+      "title": "Middle-click a URL",
+      "default": "open",
+      "options": ["open", "actions", "none"],
+      "locales": { "zh-CN": { "title": "中键点击网址" } }
+    },
     "rightClickPaste": {
       "type": "boolean",
       "title": "Right-click to copy or paste",
