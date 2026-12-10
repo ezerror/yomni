@@ -331,6 +331,7 @@
 
 .process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type] {
   --button-ink: var(--yomni-muted);
+  --button-hover: transparent;
   display: inline-flex;
   justify-content: flex-start;
   max-width: 100%;
@@ -340,6 +341,10 @@
   font-weight: inherit;
   line-height: 1.5;
   text-align: start;
+}
+
+.process-turn[data-compact] .cli-tool-group-toggle.yomni-button.yomni-control-button[type]:is(:hover, :focus-visible) {
+  --button-ink: var(--yomni-ink);
 }
 
 @media (pointer: fine) {
@@ -352,12 +357,8 @@
   background: transparent;
 }
 
-.process-turn[data-compact] :is(.yomni-agent-activity-toggle, .cli-tool-group-toggle.yomni-button):is(:hover, :focus-visible) {
+.process-turn[data-compact] .yomni-agent-activity-toggle:is(:hover, :focus-visible) {
   color: var(--yomni-ink);
-}
-
-.process-turn[data-compact] .yomni-agent-tool-failure-count {
-  color: var(--yomni-muted);
 }
 
 .cli-tool-group-toggle > svg {

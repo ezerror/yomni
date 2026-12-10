@@ -95,14 +95,12 @@ import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef, 
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { PanelProvider, usePanels } from "@yomni/ui-runtime";
 import { useStableEvent } from "../features/chat/useStableEvent";
-import {
-  SIDEBAR_COLLAPSE_WIDTH,
-  useResponsivePanelVisibility,
-} from "@yomni/ui-runtime";
+import { useResponsivePanelVisibility } from "@yomni/ui-runtime";
 import { PanelDock } from "@yomni/ui-runtime";
 import {
   LEFT_SIDEBAR_MIN_WIDTH,
   LEFT_SIDEBAR_DEFAULT_WIDTH,
+  LEFT_SIDEBAR_COLLAPSE_WIDTH,
   leftSidebarWidth,
   leftSidebarDragWidth,
 } from "@yomni/ui-runtime";
@@ -1689,12 +1687,11 @@ function ProjectApp({
   const [sidebarManuallyCollapsed, setSidebarManuallyCollapsed] =
     useState(false);
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
-  const [sidebarWidth, setSidebarWidth] = useState(() =>
-    leftSidebarWidth(
-      Number(localStorage.getItem("yomni.sidebar.width")) ||
-        LEFT_SIDEBAR_DEFAULT_WIDTH,
-    ),
-  );
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const stored = Number(localStorage.getItem("yomni.sidebar.width"));
+    // Previous builds persisted their 232px default as soon as the sidebar mounted.
+    return leftSidebarWidth(stored === 232 || !stored ? LEFT_SIDEBAR_DEFAULT_WIDTH : stored);
+  });
   const shellRef = useRef<HTMLDivElement>(null);
   const [shellWidth, setShellWidth] = useState(Infinity);
   useEffect(() => {
@@ -1709,7 +1706,7 @@ function ProjectApp({
   const visibleSidebarWidth = leftSidebarWidth(sidebarWidth, shellWidth);
   const sidebarVisibility = useResponsivePanelVisibility(
     !sidebarManuallyCollapsed,
-    shellWidth <= SIDEBAR_COLLAPSE_WIDTH,
+    shellWidth <= LEFT_SIDEBAR_COLLAPSE_WIDTH,
   );
   const sidebarCollapsed = !sidebarVisibility.visible;
   const setSidebarCollapsed = useStableEvent(

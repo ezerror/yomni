@@ -8,7 +8,7 @@
     var(--yomni-font-ui-weight, 430)
   );
   --yomni-sidebar-row-height: 30px;
-  --yomni-sidebar-row-radius: 5px;
+  --yomni-sidebar-row-radius: 10px;
   --yomni-sidebar-hover: color-mix(in srgb, var(--yomni-ink) 8%, transparent);
   --yomni-sidebar-selected: var(--yomni-sidebar-hover);
   --yomni-sidebar-selected-color: color-mix(
@@ -159,7 +159,7 @@
   box-sizing: border-box;
   overflow: hidden;
   gap: 0;
-  padding: 0 12px;
+  padding: 0 8px;
 }
 .yomni-chat-app[data-variant="workspace"]
   .yomni-workspace-sidebar

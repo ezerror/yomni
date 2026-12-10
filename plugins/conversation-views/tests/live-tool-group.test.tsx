@@ -88,6 +88,17 @@ it("shows a single group summary for settled CLI tools until details are opened"
   expect(render(ids, [], { compact: true, running: false, groupOpen: true }).ids).toEqual(ids);
 });
 
+it("keeps failed calls in CLI activity details without a failure tally on the summary", () => {
+  const results = new Map<string, ChatMessage>([["command", {
+    id: "result", role: "tool", toolCallId: "command", content: "", createdAt: "", outcome: "failed",
+  }]]);
+  const settings = { compact: true, running: false, results };
+  const collapsed = render(["command"], [], settings);
+  expect(collapsed.html).toContain("Ran a command");
+  expect(collapsed.html).not.toContain("yomni-agent-tool-failure-count");
+  expect(render(["command"], [], { ...settings, groupOpen: true }).ids).toEqual(["command"]);
+});
+
 it("uses normalized progress as the group heading without showing its tool call", () => {
   const calls: ToolCall[] = [
     { id: "progress", name: "cli.provider/progress", input: {}, cliActivity: {

@@ -1,5 +1,4 @@
 import { useId, type ReactNode } from "react";
-import { AgentToolFailureCount } from "@yomni/ui/agent-activity";
 import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
 import { ChevronRight, ListChecks, LoaderCircle } from "@yomni/ui/icons";
 import { Button } from "@yomni/ui/primitives";
@@ -8,7 +7,6 @@ export function CliActivityGroup({
   summary,
   running = false,
   awaitingDecision = false,
-  failedCount = 0,
   icon,
   open,
   onOpenChange,
@@ -17,7 +15,6 @@ export function CliActivityGroup({
   summary: string;
   running?: boolean;
   awaitingDecision?: boolean;
-  failedCount?: number;
   icon?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -42,7 +39,6 @@ export function CliActivityGroup({
           <ListChecks size={14} className="cli-tool-group-icon" aria-hidden="true" />
         )}
         <span className="cli-tool-group-label" dir="auto">{summary}</span>
-        {!open && <AgentToolFailureCount count={failedCount} />}
         <ChevronRight size={12} className="cli-tool-group-chevron" aria-hidden="true" />
       </Button>
       <AgentDisclosure open={open} id={id}>

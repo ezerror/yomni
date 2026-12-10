@@ -289,7 +289,6 @@ export function ToolTimeline({
         summary={summary}
         running={!!active}
         awaitingDecision={awaitingDecision}
-        failedCount={visibleGroup ? 0 : failedToolIds(calls, results).length}
         open={visibleGroup}
         onOpenChange={changeGroupOpen}
       >

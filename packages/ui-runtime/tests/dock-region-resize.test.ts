@@ -119,11 +119,11 @@ describe("compact dock presentation", () => {
 
 describe("right region drag", () => {
   it("reserves 480px for the conversation when resizing either sidebar", () => {
-    expect(leftSidebarWidth(NaN)).toBe(232);
+    expect(leftSidebarWidth(NaN)).toBe(340);
     expect(leftSidebarWidth(700)).toBe(520);
     expect(leftSidebarWidth(400, 780)).toBe(300);
     expect(leftSidebarWidth(400, 1000)).toBe(400);
-    expect(leftSidebarWidth(400, 400)).toBe(200);
+    expect(leftSidebarWidth(400, 400)).toBe(290);
     expect(rightRegionBounds(1000)).toEqual({ minimum: 325, maximum: 512 });
     expect(rightRegionBounds(1200)).toEqual({ minimum: 325, maximum: 712 });
     expect(rightRegionBounds(2000)).toEqual({ minimum: 325, maximum: 1512 });
@@ -145,8 +145,8 @@ describe("right region drag", () => {
     expect(rightRegionDragWidth(162.5, 1200)).toBe(0);
     expect(rightRegionDragWidth(163, 1200)).toBe(325);
     expect(rightRegionDragWidth(600, 1200)).toBe(600);
-    expect(leftSidebarDragWidth(101)).toBe(200);
-    expect(leftSidebarDragWidth(100)).toBe(0);
+    expect(leftSidebarDragWidth(146)).toBe(290);
+    expect(leftSidebarDragWidth(145)).toBe(0);
     expect(leftSidebarDragWidth(300)).toBe(300);
   });
 });
