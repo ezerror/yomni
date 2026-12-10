@@ -5,6 +5,7 @@ import {
   screen,
   type IpcMainInvokeEvent,
 } from "electron";
+import { PANEL_LAUNCHER_ICONS } from "@yomni/contracts";
 import { z } from "zod";
 
 const requestSchema = z.object({
@@ -28,9 +29,7 @@ const requestSchema = z.object({
       label: z.string(),
       disabled: z.boolean().optional(),
       separator: z.boolean().optional(),
-      icon: z
-        .enum(["globe", "file", "terminal", "box", "folder", "git-diff"])
-        .optional(),
+      icon: z.enum(PANEL_LAUNCHER_ICONS).optional(),
       image: z
         .string()
         .regex(/^(https?:\/\/|data:image\/)/i)

@@ -81,7 +81,7 @@ export function sessionHistoryPanel(history: SessionHistory, ports: {
     restoreVersion: 1,
     frontend: "history",
     launcher: {
-      title: "Agent Session History", icon: "box", defaultRegion: "right", defaultOrder: 100,
+      title: "Agent Session History", icon: "history", defaultRegion: "right", defaultOrder: 100,
       locales: { zh: { title: "代理会话历史" } },
     },
     requiredPermissions: ["yomni.model-cli.session-history.read"],

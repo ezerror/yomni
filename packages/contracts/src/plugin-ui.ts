@@ -1,6 +1,17 @@
 import type { PluginCallRequest } from "./plugin-lifetime";
 import type { PluginPermission, ToolContext } from "./plugins";
 
+export const PANEL_LAUNCHER_ICONS = [
+  "globe",
+  "terminal",
+  "file",
+  "box",
+  "folder",
+  "git-diff",
+  "history",
+] as const;
+export type PanelLauncherIcon = (typeof PANEL_LAUNCHER_ICONS)[number];
+
 /** Plugin-owned header entry. The host supplies a location, authority and lifetime,
  * never a button or popup. This API is also available to trusted panel renderers. */
 export interface PluginHostEntryProps {
@@ -355,7 +366,7 @@ export interface PluginUiDescriptor {
     title: string;
     description?: string;
     locales?: import("./localization").MetadataLocales;
-    icon?: "globe" | "terminal" | "file" | "box" | "folder" | "git-diff";
+    icon?: PanelLauncherIcon;
     /** File-oriented panels can use the current content title for a file icon. */
     contentIcon?: "file";
     /** Default entry when this empty dock region is opened. Lower order wins. */

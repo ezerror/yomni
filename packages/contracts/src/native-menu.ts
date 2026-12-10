@@ -1,3 +1,5 @@
+import type { PanelLauncherIcon } from "./plugin-ui";
+
 export interface PanelMenuRequest {
   tabList?: {
     activeId: string;
@@ -19,7 +21,7 @@ export interface PanelMenuRequest {
     label: string;
     disabled?: boolean;
     separator?: boolean;
-    icon?: "globe" | "file" | "terminal" | "box" | "folder" | "git-diff";
+    icon?: PanelLauncherIcon;
     /** Passive image; the icon remains the fallback when loading fails. */
     image?: string;
     children?: { id: string; label: string; disabled?: boolean }[];

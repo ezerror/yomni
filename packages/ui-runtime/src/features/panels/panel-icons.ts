@@ -6,6 +6,7 @@ import {
   FileDiff,
   Folder,
   Globe,
+  History,
   Terminal,
 } from "@yomni/ui/icons";
 
@@ -17,6 +18,7 @@ const icons = {
   file: File,
   folder: Folder,
   globe: Globe,
+  history: History,
   terminal: Terminal,
   "git-diff": FileDiff,
 };

@@ -81,6 +81,7 @@ it("accepts large ordinary menus, companion actions, theme values and image data
     id: String(i),
     label,
   }));
+  Object.assign(items[1]!, { icon: "history" });
   Object.assign(items[0]!, {
     image,
     children: Array.from({ length: 40 }, (_, i) => ({
@@ -115,6 +116,7 @@ it("accepts large ordinary menus, companion actions, theme values and image data
   expect(snapshot.request.items).toHaveLength(10001);
   expect(snapshot.request.items[0]).toMatchObject({ image, label });
   expect(snapshot.request.items[0].children).toHaveLength(40);
+  expect(snapshot.request.items[1].icon).toBe("history");
   state.handlers.get("panel-menu:choose")!(popupEvent, snapshot.id, "child-39");
   await expect(selection).resolves.toBe("child-39");
   parent.destroy();

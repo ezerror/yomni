@@ -64,6 +64,24 @@ it("exposes file-capable panels for renderer routing", () => {
     owner: "example.files",
   });
 });
+it("registers a panel that declares the history launcher icon", () => {
+  const registry = new UiRegistry(() => true);
+  registry.register(
+    "example.history",
+    {
+      id: "example.history.panel",
+      slot: "yomni.ui.panel",
+      launcher: { title: "History", icon: "history", defaultRegion: "right" },
+      requiredPermissions: [],
+      render: async () => ({ title: "History", children: [] }),
+    },
+    context.signal,
+  );
+  expect(registry.list("p")[0]?.launcher).toMatchObject({
+    title: "History",
+    icon: "history",
+  });
+});
 it("a broken panel cannot unregister or poison other contributions", async () => {
   const registry = new UiRegistry(() => true);
   registry.register(

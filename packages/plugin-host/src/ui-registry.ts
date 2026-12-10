@@ -1,5 +1,6 @@
 import {
   legacyUiSlotId,
+  PANEL_LAUNCHER_ICONS,
   PLUGIN_UI_POSITIONS,
   UI_DESCRIPTOR_KIND,
 } from "@yomni/contracts";
@@ -1060,9 +1061,7 @@ export class UiRegistry {
             }),
           )
           .optional(),
-        icon: z
-          .enum(["globe", "terminal", "file", "box", "folder", "git-diff"])
-          .optional(),
+        icon: z.enum(PANEL_LAUNCHER_ICONS).optional(),
         contentIcon: z.literal("file").optional(),
         defaultRegion: z.enum(["right", "bottom"]).optional(),
         defaultOrder: z.number().int().optional(),
