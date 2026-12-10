@@ -200,6 +200,48 @@ test("system links use the shell service only for a terminal in the caller's ses
     assert.deepEqual(requests, [["openExternal", { url: "https://example.com/" }]]);
   }));
 
+test("SSH links use the terminal's connection, reported directory and remote home", () =>
+  fixture(async ({ run, context, host }) => {
+    const files = new Set([
+      "ssh://test/a/index.html",
+      "ssh://test/a/sub%20folder/index.html",
+      "ssh://test/home/dev/source.ts",
+      "ssh://test/a/sub%20folder",
+    ]);
+    const calls = [];
+    host.services.remoteWorkspaceRead = {
+      async call(method, { operation, args }, scope) {
+        assert.equal(method, "file");
+        assert.equal(scope.projectId, "a");
+        assert.equal(scope.sessionId, "session-a");
+        const path = args[0];
+        calls.push(path);
+        if (operation === "realpath" && path === "ssh://test/~") return "ssh://test/home/dev";
+        if (!files.has(path)) throw Object.assign(new Error("missing"), { code: "ENOENT" });
+        return operation === "realpath" ? path : {
+          isDirectory: () => path.endsWith("sub%20folder"),
+          isFile: () => !path.endsWith("sub%20folder"),
+        };
+      },
+    };
+    const tab = await run("open");
+    const resolve = (path, cwd) => run("link", { tabId: tab.tabId, action: "resolve", path, cwd });
+    assert.deepEqual(await resolve("./index.html"), { path: "ssh://test/a/index.html", kind: "file" });
+    assert.deepEqual(await resolve("./index.html", "/a/sub folder"), {
+      path: "ssh://test/a/sub%20folder/index.html", kind: "file",
+    });
+    assert.deepEqual(await resolve("//terminal-host/a/sub folder"), {
+      path: "ssh://test/a/sub%20folder", kind: "directory",
+    });
+    assert.deepEqual(await resolve("./~/source.ts"), { path: "ssh://test/home/dev/source.ts", kind: "file" });
+    assert.equal(await resolve("./missing.html"), null);
+    const previousCalls = calls.length;
+    assert.equal(await resolve("ssh://other/a/index.html"), null);
+    await assert.rejects(run("link", { tabId: tab.tabId, action: "resolve", path: "./index.html" }, context("b")), /unavailable/);
+    await assert.rejects(run("link", { tabId: tab.tabId, action: "system", path: "./index.html" }), /in Yomni/);
+    assert.equal(calls.length, previousCalls);
+  }));
+
 test("opening an agent terminal from an empty project defers launch to its conversation panel", () =>
   fixture(async ({ run, context, host, ptys }) => {
     const ticket = "48c9efcb-c501-42b1-92e4-bbd61e6f75c1";

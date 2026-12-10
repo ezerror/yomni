@@ -1,6 +1,7 @@
-import { realpath, stat } from "node:fs/promises";
+import { realpath, stat } from "@yomni/plugin-sdk/workspace-fs";
+import { isRemotePath, remotePath, resolve as resolveWorkspace, workspaceUri } from "@yomni/plugin-sdk/workspace-path";
 import { homedir } from "node:os";
-import { isAbsolute, resolve } from "node:path";
+import { isAbsolute, posix, resolve } from "node:path";
 
 export async function resolveTerminalFile(
   path: string,
@@ -8,14 +9,25 @@ export async function resolveTerminalFile(
   workingDirectory?: string,
 ) {
   if (!path || /[\0\r\n]/.test(path)) return;
-  const base = workingDirectory && isAbsolute(workingDirectory)
-    ? workingDirectory
-    : startupDirectory;
   const homeRelative = /^(?:\.[\\/])?~[\\/](.*)$/.exec(path);
-  const candidate = homeRelative
-    ? resolve(homedir(), homeRelative[1]!)
-    : resolve(base, path);
   try {
+    let candidate: string;
+    if (isRemotePath(startupDirectory)) {
+      if (path.includes("\\") || /^[a-z][\w+.-]*:/i.test(path)) return;
+      const { profileId } = remotePath(startupDirectory);
+      // An OSC file URL may carry the shell hostname. The PTY's connection
+      // determines where the path is resolved, including home-relative paths.
+      const remoteFile = path.replace(/^\/\/[^/]+(?=\/)/, "");
+      const base = homeRelative
+        ? await realpath(workspaceUri(profileId, "/~"))
+        : workingDirectory && posix.isAbsolute(workingDirectory)
+          ? workspaceUri(profileId, workingDirectory)
+          : startupDirectory;
+      candidate = resolveWorkspace(base, homeRelative?.[1] ?? remoteFile);
+    } else {
+      const base = workingDirectory && isAbsolute(workingDirectory) ? workingDirectory : startupDirectory;
+      candidate = homeRelative ? resolve(homedir(), homeRelative[1]!) : resolve(base, path);
+    }
     const canonical = await realpath(candidate);
     const details = await stat(canonical);
     if (details.isDirectory()) return { path: canonical, kind: "directory" as const };

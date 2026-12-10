@@ -118,8 +118,11 @@ export function createTerminalLinkActions(
           const system = () => api.command.execute("yomni.terminal.link", {
             tabId: current.tabId, path: file.path, action: "system",
           });
+          const remote = file.path.startsWith("ssh://");
           if (file.kind === "directory") {
-            add("folder", t.folder, system);
+            add("folder", t.folder, remote
+              ? () => api.command.execute("yomni.files.open", { path: file.path }).then(checkOpened)
+              : system);
             primary = alternate = "folder";
           } else {
             const location = { ...target.location, path: file.path };
@@ -129,8 +132,10 @@ export function createTerminalLinkActions(
             if (/\.html?$/i.test(file.path)) {
               add("preview", t.preview, () =>
                 api.command.execute("yomni.files.open", { path: file.path, preview: true }).then(checkOpened));
-              add("systemFile", t.systemFile, system);
-              if (!location.line) primary = "systemFile";
+              if (!remote) {
+                add("systemFile", t.systemFile, system);
+                if (!location.line) primary = "systemFile";
+              }
               alternate = "preview";
             }
           }

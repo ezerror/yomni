@@ -13,6 +13,7 @@ import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { basename, isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import type { TerminalControl, TerminalProgram } from "./control";
 import { resolveTerminalFile } from "./terminal-link-target";
+import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities & DesktopPluginCapabilities;
 
@@ -108,11 +109,13 @@ export function registerTerminalPanel(
                 await shell.call("openExternal", { url: url.href }, context);
                 return { opened: true };
               }
-              if (isRemotePath(cwd)) throw new Error("Local file links require a local terminal");
-              const target = await resolveTerminalFile(
-                String(value.path ?? ""), cwd,
-                typeof value.cwd === "string" ? value.cwd : undefined,
-              );
+              if (value.action === "system" && isRemotePath(cwd))
+                throw new Error("Open remote files and folders in Yomni");
+              const target = await withWorkspaceOperation(yomni.context, context, () =>
+                resolveTerminalFile(
+                  String(value.path ?? ""), cwd,
+                  typeof value.cwd === "string" ? value.cwd : undefined,
+                ));
               context.signal.throwIfAborted();
               if (value.action !== "system") return target ?? null;
               if (!shell || !target ||

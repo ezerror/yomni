@@ -1808,6 +1808,14 @@
       "autoBind": true,
       "bindingMode": "dynamic"
     },
+    "remoteWorkspaceRead": {
+      "contract": "yomni.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "remoteWorkspaceProcess": {
       "contract": "yomni.workspaces.remote-process",
       "apiVersion": 1,
