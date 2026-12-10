@@ -278,12 +278,14 @@ const run = (): RunLifecycle => ({
 
 it("projects the most recent chat or terminal agent without replacing other preferences", async () => {
   const { records, workflow } = await harness();
-  const created = await records.create({ title: "Same task" });
+  const modelSelection = { profileId: "native-codex", model: "gpt-6.2-sol", reasoningEffort: "default" };
+  const created = await records.create({ title: "Same task", initial: { preferences: { modelSelection } } });
   const id = created.id as SessionId;
   const first = { ...run(), agentName: "Codex", startedAt: "2026-12-01T01:00:00.000Z" };
   await workflow.beginRun(id, undefined, message("start chat"), first);
   await workflow.finishRun(id, undefined, first.runId, "completed");
   expect(await workflow.getSummary(id)).toHaveProperty("agent.name", "Codex");
+  expect(await workflow.get(id)).toHaveProperty("modelSelection", modelSelection);
 
   const stored = (await records.getSummary?.({ id }))!;
   await records.commit({
@@ -294,6 +296,7 @@ it("projects the most recent chat or terminal agent without replacing other pref
     } },
   });
   expect(await workflow.getSummary(id)).toHaveProperty("agent.name", "Pi");
+  expect(await workflow.getForDisplay(id)).toHaveProperty("modelSelection", modelSelection);
 
   const resumed = { ...run(), agentName: "Yomni", startedAt: "2026-12-01T03:00:00.000Z" };
   await workflow.beginRun(id, undefined, message("resume in chat"), resumed);

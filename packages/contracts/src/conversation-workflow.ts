@@ -10,7 +10,7 @@ import type {
   SessionId,
 } from "./session";
 import type { RunSnapshot } from "./models";
-import type { ModelProfile } from "./model-profiles";
+import type { ModelProfile, ModelSelection } from "./model-profiles";
 import type { ConversationRecordHistoryBase } from "./conversation-records";
 import type { ToolOutputPage } from "./tool-output";
 
@@ -59,6 +59,7 @@ export type ConversationWorkflowSnapshot = Omit<
 > & {
   readonly projectId?: string;
   readonly scheduledSource?: ConversationWorkflowScheduledSource;
+  readonly modelSelection?: ModelSelection;
   readonly recordRevision?: number;
   readonly runRevision?: number;
   readonly inputHistory?: ConversationRecordHistoryBase;

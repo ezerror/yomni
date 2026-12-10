@@ -175,6 +175,7 @@ const SettingsPage = region("settings");
 // replacing its application-scoped contribution mount on each navigation.
 const NotificationEntry = region("notification-entry", "application");
 export interface ApplicationWorkspaceProps {
+  readonly api: { readonly command: { execute(id: string, input: unknown): Promise<unknown> } };
   readonly accountKey?: string;
   readonly notificationClientId: string;
   readonly modes: WorkspaceModes;
@@ -269,6 +270,7 @@ function ConversationReadTracking({
 }
 
 export function ApplicationWorkspace({
+  api: { command },
   renderLayout,
   modes,
   accountKey = "",
@@ -737,6 +739,7 @@ export function ApplicationWorkspace({
         </div>
       )}
       <ProjectApp
+        surfaceCommands={command}
         renderLayout={renderLayout}
         accountKey={accountKey}
         notificationClientId={notificationClientId}
@@ -834,6 +837,7 @@ export function ApplicationWorkspace({
   );
 }
 function ProjectApp({
+  surfaceCommands,
   renderLayout,
   accountKey,
   notificationClientId,
@@ -854,6 +858,7 @@ function ProjectApp({
   onCancelNavigation,
   onNavigationApplied,
 }: {
+  surfaceCommands: ApplicationWorkspaceProps["api"]["command"];
   renderLayout: ApplicationWorkspaceProps["renderLayout"];
   accountKey: string;
   notificationClientId: string;
@@ -2212,6 +2217,7 @@ function ProjectApp({
     const renderTabs = showConversationTabs && !presentation.contextKey
       ? (submissionPending: boolean, composerSelection: import("@yomni/contracts").ModelSelection, canHandoff: boolean, surfaceActionTarget: HTMLElement | null) => (
                 <ConversationTabs
+                  surfaceCommands={surfaceCommands}
                   activeId={selectedTabId}
                   tabs={retained && active && !terminalSetupSessions.has(active.id) && !tabsWithTitles.some((tab) => tab.id === active.id)
                     ? [...tabsWithTitles, { id: active.id, sessionId: active.id, projectId, title: active.title }]
@@ -2219,6 +2225,7 @@ function ProjectApp({
                   projectIds={listProjects}
                   profiles={api.enabledProfiles}
                   preferredModel={composerSelection}
+                  savedModel={active?.modelSelection}
                   canHandoff={canHandoff || (active?.messages.length === 0 && !submissionPending)}
                   surfaceActionTarget={surfaceActionTarget}
                   onAgentReturned={async () => {

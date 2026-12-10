@@ -167,8 +167,10 @@ export interface TerminalAgentLaunch {
 export interface ManagedTerminalAgentLaunch extends TerminalAgentLaunch {
   readonly signal: AbortSignal;
   /** Ask a managed interactive agent to exit at its next safe boundary. */
-  /** True permits the host to close the PTY once the provider has saved its state. */
-  requestFinish?(): void | true | Promise<void | true>;
+  /** True permits closing the PTY. A busy provider rejects with MANAGED_TERMINAL_BUSY. */
+  requestFinish?(options?: {
+    interrupt?: boolean;
+  }): void | true | Promise<void | true>;
   release(): Promise<void>;
 }
 export const MANAGED_TERMINAL_PROVIDER_CONTRACT = {
@@ -180,6 +182,10 @@ export const MANAGED_TERMINAL_CONTROL_CONTRACT = {
   contract: "yomni.models.managed-terminal-control",
   apiVersion: 1,
 } as const;
+export const MANAGED_TERMINAL_BUSY = "managed-terminal-busy";
+export type ManagedTerminalFinishResult =
+  | { ok: true }
+  | { ok: false; reason: "busy" };
 export interface ManagedTerminalProviderRequest {
   readonly selection: ModelSelection;
   readonly lifetime: AbortSignal;

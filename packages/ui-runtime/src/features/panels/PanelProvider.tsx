@@ -61,6 +61,8 @@ export interface PanelTab {
   local?: boolean;
   transient?: boolean;
   mainOnly?: boolean;
+  /** Ephemeral failure handler for a panel opened in the main tab strip. */
+  onOpenFailure?: (() => void) | undefined;
   expandWhenNarrow?: boolean;
   stageId?: string;
   key: string;
@@ -76,7 +78,7 @@ interface MainPanelTab {
   readonly tab: PanelTab;
 }
 type PanelDestination = DockRegion | "main";
-type MainPanelOptions = { transient?: boolean; mainOnly?: boolean };
+type MainPanelOptions = Pick<PanelTab, "transient" | "mainOnly" | "onOpenFailure">;
 const Context = createContext({
   stageTargets: new Map<string, HTMLElement>(),
   setStageTarget: (_id: string, _element: HTMLElement | null) => {},
@@ -580,7 +582,11 @@ export function PanelProvider({
                     // An explicit open request admits a previously restored tab again.
                     restored: false,
                     frontend: Boolean(descriptor.frontend),
-                    ...(options?.mainOnly ? { mainOnly: true, transient: true } : {}),
+                    ...(options?.mainOnly ? {
+                      mainOnly: true,
+                      transient: true,
+                      onOpenFailure: options.onOpenFailure,
+                    } : {}),
                     ...(nativeSurfaceId ? { nativeSurfaceId } : {}),
                   }
                 : tab,
@@ -596,7 +602,7 @@ export function PanelProvider({
                 projectId,
                 frontend: Boolean(descriptor.frontend),
                 ...(options?.transient || options?.mainOnly ? { transient: true } : {}),
-                ...(options?.mainOnly ? { mainOnly: true } : {}),
+                ...(options?.mainOnly ? { mainOnly: true, onOpenFailure: options.onOpenFailure } : {}),
                 ...(nativeSurfaceId ? { nativeSurfaceId } : {}),
                 ...(descriptor.scope
                   ? {

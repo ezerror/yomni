@@ -6,8 +6,10 @@ import { access } from "@yomni/plugin-sdk/workspace-fs";
 import { constants } from "node:fs";
 import { basename } from "@yomni/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
+import { MANAGED_TERMINAL_BUSY } from "@yomni/contracts";
 import type {
   ManagedTerminalAgentLaunch,
+  ManagedTerminalFinishResult,
   TerminalAgentLaunch,
 } from "@yomni/contracts";
 import { createHostPty, type HostPty } from "./host-pty";
@@ -494,36 +496,48 @@ export class TerminalControl {
       timedOut: item.alive && Date.now() - started >= timeoutMs,
     };
   }
-  async finishAgent(panel: string, context: { sessionId?: string | undefined; projectId?: string | undefined; signal: AbortSignal }) {
+  async finishAgent(
+    panel: string,
+    context: { sessionId?: string | undefined; projectId?: string | undefined; signal: AbortSignal },
+    interrupt = false,
+  ): Promise<ManagedTerminalFinishResult> {
     const item = [...this.sessions.values()].find(
       (session) => session.panelResource === panel && session.ownerSession === context.sessionId && session.projectId === context.projectId,
     );
-    if (!item?.requestFinish) throw new Error("The agent terminal is unavailable.");
+    // The panel can be closed before a PTY is bound or after it is released.
+    if (!item) return { ok: true };
+    if (!item.requestFinish) throw new Error("The agent terminal is unavailable.");
     if (item.finishing) throw new Error("The agent terminal is already switching to Chat.");
     item.finishing = true;
     try {
       if (item.alive) {
         const signal = AbortSignal.any([context.signal, this.host.signal]);
-        await new Promise<void>((resolve, reject) => {
+        const ready = await new Promise<true | "busy">((resolve, reject) => {
           const done = () => {
             item.listeners.delete(listener);
             signal.removeEventListener("abort", canceled);
           };
-          const fail = (error: unknown) => { done(); reject(error); };
-          const exit = () => { done(); resolve(); };
+          const fail = (error: unknown) => {
+            done();
+            if (error && typeof error === "object" && "code" in error && error.code === MANAGED_TERMINAL_BUSY)
+              resolve("busy");
+            else reject(error);
+          };
+          const exit = () => { done(); resolve(true); };
           const listener = { output: () => {}, exit };
           const canceled = () => fail(signal.reason);
           signal.throwIfAborted();
           item.listeners.add(listener);
           signal.addEventListener("abort", canceled, { once: true });
           try {
-            const result = item.requestFinish!();
+            const result = item.requestFinish!({ interrupt });
             item.checkingFinish = result instanceof Promise;
             void Promise.resolve(result).then((ready) => { if (ready) exit(); }, fail);
           } catch (error) {
             fail(error);
           }
         });
+        if (ready === "busy") return { ok: false, reason: "busy" };
       }
       await item.releaseProgram?.();
       this.kill(item);

@@ -1788,6 +1788,10 @@
         {
           "id": "yomni.toast.show",
           "reason": "Show a brief error if the conversation cannot switch presentation"
+        },
+        {
+          "id": "yomni.dialog.confirm",
+          "reason": "Confirm stopping an active terminal turn when closing its conversation tab"
         }
       ],
       "access": [
@@ -1811,6 +1815,7 @@
       "slots": [
         {
           "id": "yomni.app-conversations.application",
+          "commands": ["yomni.toast.show", "yomni.dialog.confirm"],
           "target": {
             "slot": "yomni.app-shell.workspace",
             "version": 1

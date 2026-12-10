@@ -243,6 +243,7 @@ export const uiSlots = manifest.declarations.provides.slots as readonly PluginSl
 export const uiContributions: readonly PluginSlotContribution[] = [
   {
     "id": "yomni.app-conversations.application",
+    "commands": ["yomni.toast.show", "yomni.dialog.confirm"],
     "target": {
       "slot": "yomni.app-shell.workspace",
       "version": 1

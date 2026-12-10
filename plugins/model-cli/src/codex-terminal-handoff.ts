@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
+import { MANAGED_TERMINAL_BUSY } from "@yomni/contracts";
 import type {
   AgentLaunchApprovalMode, ChatMessage, ManagedTerminalAgentLaunch, ModelSelection, PluginContext, ServiceCallContext, TerminalAgentLaunch,
 } from "@yomni/contracts";
@@ -16,6 +17,14 @@ import { codexTurnMessages, readCodexHistory, repairCodexHistory, type CodexHist
 import { withoutCodexPermissionOverrides } from "./adapters/codex-permissions";
 
 type Thread = { id: string; path?: string; status: { type: string } };
+
+class CodexTerminalBusyError extends Error {
+  readonly code = MANAGED_TERMINAL_BUSY;
+
+  constructor() {
+    super("Wait for the Codex turn to finish before switching to Chat.");
+  }
+}
 
 export async function prepareCodexTerminalHandoff(
   host: PluginContext,
@@ -88,7 +97,7 @@ export async function prepareCodexTerminalHandoff(
       }
     };
     let synced = false;
-    const syncOnce = async () => {
+    const syncOnce = async (interrupt: boolean) => {
       if (synced) return;
       // The TUI creates the first rollout. Its private server can only contain
       // sessions opened by this terminal, so there is no global-history guess.
@@ -107,13 +116,21 @@ export async function prepareCodexTerminalHandoff(
       }
       const readThread = () => rpc.request<{ thread: Thread }>("thread/read", { threadId, includeTurns: false });
       let { thread: current } = await readThread();
+      if (interrupt && current.status.type === "active") {
+        const { data } = await rpc.request<{ data: CodexHistoryTurn[] }>("thread/turns/list", {
+          threadId, sortDirection: "desc", itemsView: "full", limit: 1,
+        });
+        const turn = data[0];
+        if (turn?.status === "inProgress")
+          await rpc.request("turn/interrupt", { threadId, turnId: turn.id });
+      }
       // Codex can draw the final text before persisting the last turn.
-      const deadline = Date.now() + 1600;
+      const deadline = Date.now() + (interrupt ? 5000 : 1600);
       while (current.status.type === "active" && Date.now() < deadline) {
         await delay(160, undefined, { signal: lifetime });
         ({ thread: current } = await readThread());
       }
-      if (current.status.type === "active") throw new Error("Wait for the Codex turn to finish before switching to Chat.");
+      if (current.status.type === "active") throw new CodexTerminalBusyError();
       // The CLI reserves IDs in memory before it has anything to persist.
       if (!binding && !(await stat(current.path ?? "").catch(() => undefined))?.isFile()) {
         synced = true;
@@ -128,7 +145,7 @@ export async function prepareCodexTerminalHandoff(
         });
         for (const turn of page.data) {
           if (turn.id === binding?.lastTurnId) { seenCheckpoint = true; break; }
-          if (turn.status === "inProgress") throw new Error("Wait for the Codex turn to finish before switching to Chat.");
+          if (turn.status === "inProgress") throw new CodexTerminalBusyError();
           turns.push(turn);
         }
         cursor = page.nextCursor;
@@ -162,7 +179,7 @@ export async function prepareCodexTerminalHandoff(
       synced = true;
     };
     let syncing: Promise<void> | undefined;
-    const sync = () => syncing ??= syncOnce().catch((error: unknown) => {
+    const sync = (interrupt = false) => syncing ??= syncOnce(interrupt).catch((error: unknown) => {
       syncing = undefined;
       throw error;
     });
@@ -183,7 +200,10 @@ export async function prepareCodexTerminalHandoff(
         ...withoutCodexPermissionOverrides(applyCodexTerminalModel(defaults, options))],
       env: { ...launch.env, [codexTerminalTokenEnv]: rpc.token },
       signal: lifetime,
-      requestFinish: async (): Promise<true> => { await sync(); return true; },
+      async requestFinish(options) {
+        await sync(options?.interrupt);
+        return true;
+      },
       release,
     };
   } catch (error) {

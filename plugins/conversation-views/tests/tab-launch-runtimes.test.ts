@@ -1,6 +1,7 @@
 import type { ModelProfile, ModelSelection } from "@yomni/contracts";
 import { expect, it } from "vitest";
 import {
+  conversationTerminalHandoff,
   piChatHarness,
   tabChatOptions,
   tabLaunchRuntimes,
@@ -68,4 +69,17 @@ it("only forwards a selected model on the terminal's own route", () => {
     }),
   ).toBeUndefined();
   expect(tabTerminalSelection(pi, [], preferred)).toBeUndefined();
+});
+
+it("switches restored Codex history with its saved connection even when the composer uses another model", () => {
+  const codex = { id: "codex", enabled: true, terminalHandoff: true, terminalModelAdapterId: "codex" };
+  const native: ModelProfile = {
+    ...profile, id: "native", models: ["gpt-6.2-sol"], defaultModel: "gpt-6.2-sol",
+    connection: { kind: "agent", adapterId: "codex", adapterName: "Codex", instanceId: "native" },
+  };
+  const saved: ModelSelection = { profileId: native.id, model: native.defaultModel, reasoningEffort: "default" };
+  const composer: ModelSelection = { profileId: profile.id, model: "model", reasoningEffort: "default" };
+  expect(conversationTerminalHandoff([codex], [profile, native], saved, composer)).toEqual({ agent: codex, selection: saved });
+  expect(conversationTerminalHandoff([codex], [profile], saved, composer)).toBeUndefined();
+  expect(conversationTerminalHandoff([codex], [profile, native], undefined, saved)).toEqual({ agent: codex, selection: saved });
 });

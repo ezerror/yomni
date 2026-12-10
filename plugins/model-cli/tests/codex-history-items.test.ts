@@ -111,7 +111,7 @@ it("repairs historical activity metadata without replacing existing messages or 
   expect(repairCodexHistory("chat", repaired, history)).toBeUndefined();
 });
 
-it("commits the terminal's tools once through handoff and checkpoints the interrupted turn", async () => {
+it.each([false, true])("commits the terminal's tools once after handoff or confirmed interruption (active: %s)", async (active) => {
   const dir = await mkdtemp(join(tmpdir(), "yomni-codex-handoff-"));
   const path = join(dir, "rollout.jsonl");
   const signal = new AbortController().signal;
@@ -125,16 +125,25 @@ it("commits the terminal's tools once through handoff and checkpoints the interr
   const close = vi.fn(async () => {});
   const relinquish = vi.fn();
   const save = vi.fn(async () => {});
+  let running = active;
+  const interrupt = vi.fn(() => { running = false; });
   vi.mocked(startCodexTerminalServer).mockResolvedValueOnce({
     endpoint: "ws://127.0.0.1:1", token: "fixture-token", close, subscribe: () => () => {},
-    request: async <T,>(method: string) => ({
+    request: async <T,>(method: string, input: unknown) => {
+      if (method === "turn/interrupt") {
+        expect(input).toEqual({ threadId: "original", turnId });
+        interrupt();
+        return {} as T;
+      }
+      return ({
       "thread/loaded/list": { data: ["original"] },
-      "thread/read": { thread: { id: "original", path, status: { type: "idle" } } },
+      "thread/read": { thread: { id: "original", path, status: { type: running ? "active" : "idle" } } },
       "thread/turns/list": { data: [
-        { id: turnId, status: "interrupted", items: [userItem, assistantItem, { ...command, type: "commandExecution" }] },
+        { id: turnId, status: running ? "inProgress" : "interrupted", items: [userItem, assistantItem, { ...command, type: "commandExecution" }] },
         { id: "previous-turn", status: "completed", items: [] },
       ] },
-    }[method]) as T,
+      }[method]) as T;
+    },
   });
   try {
     const rows = [{ type: "session_meta", payload: { id: "original" } }, event("task_started"),
@@ -161,7 +170,14 @@ it("commits the terminal's tools once through handoff and checkpoints the interr
       { model: "fixture", profileId: "profile", reasoningEffort: "none" },
       { projectId: "project", sessionId: "chat", signal } as ServiceCallContext,
       signal, "codex", { executable: "codex", name: "Codex", args: [] }, [], "own");
+    if (active) {
+      await expect(launch.requestFinish?.()).rejects.toMatchObject({ code: "managed-terminal-busy" });
+      expect(interrupt).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+      await expect(launch.requestFinish?.({ interrupt: true })).resolves.toBe(true);
+    }
     await Promise.all([launch.requestFinish?.(), launch.requestFinish?.(), launch.release?.()]);
+    expect(interrupt).toHaveBeenCalledTimes(active ? 1 : 0);
     expect(commit).toHaveBeenCalledOnce();
     expect(close).toHaveBeenCalledOnce();
     expect(relinquish).toHaveBeenCalledOnce();

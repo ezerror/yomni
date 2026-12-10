@@ -52,6 +52,7 @@ export function conversationModel(
       conversationModelKey(conversation.projectId, conversation.id),
     ) ??
     conversation.pendingObservations?.at(-1)?.selection ??
+    conversation.modelSelection ??
     fallback
   );
 }

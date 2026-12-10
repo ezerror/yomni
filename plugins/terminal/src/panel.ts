@@ -136,6 +136,7 @@ export function registerTerminalPanel(
       const value = JSON.parse(request.resource || "{}");
       return {
         tabId: typeof value?.tabId === "string" ? value.tabId : "",
+        handoffSession: typeof value?.handoffSession === "string" ? value.handoffSession : undefined,
         ticket:
           typeof value?.agentLaunchTicket === "string"
             ? value.agentLaunchTicket
@@ -283,7 +284,8 @@ export function registerTerminalPanel(
     },
     async render(request, context) {
       const title = request.locale.startsWith("zh") ? "终端" : "Terminal";
-      const agentLaunch = !!resourceInput(request).ticket;
+      const { ticket, handoffSession } = resourceInput(request);
+      const agentLaunch = !!ticket;
       const binding = {
         projectId: context.projectId,
         sessionId: context.sessionId,
@@ -310,6 +312,7 @@ export function registerTerminalPanel(
         };
       } catch (error) {
         console.warn("Terminal panel startup failed", error);
+        if (agentLaunch && handoffSession === context.sessionId) throw error;
         return {
           title,
           data: {

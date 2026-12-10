@@ -141,9 +141,11 @@ export function HostPanelRenderer({
   conversation,
   errorFallback,
   loadingFallback,
+  onOpenFailure,
 }: {
   errorFallback?: React.ReactNode;
   loadingFallback?: React.ReactNode;
+  onOpenFailure?: (() => void) | undefined;
   active?: boolean;
   workspace?: PanelWorkspaceApi;
   conversation?: import("@yomni/contracts").ConversationViewState;
@@ -170,6 +172,10 @@ export function HostPanelRenderer({
   const [selected, setSelected] = React.useState("");
   const [committed, setCommitted] = React.useState("");
   const [reload, setReload] = React.useState(0);
+  const openFailure = React.useRef(onOpenFailure);
+  React.useLayoutEffect(() => {
+    openFailure.current = onOpenFailure;
+  }, [onOpenFailure]);
   const lastProject = React.useRef<string | undefined>(undefined);
   const [error, setError] = React.useState("");
   const [theme, setTheme] = React.useState(pluginThemeSnapshot);
@@ -604,6 +610,7 @@ export function HostPanelRenderer({
           error,
         });
         setError(String(error));
+        openFailure.current?.();
       }
     });
     return () => {

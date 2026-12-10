@@ -38,6 +38,8 @@ test("existing conversations retain independent choices without changing new con
     expect(conversationModel(first, changed)).toEqual(defaults);
     expect(conversationModel(second, defaults)).toEqual(changed);
     expect(conversationModel(null, defaults)).toEqual(defaults);
+    expect(conversationModel({ ...first, id: "restored" as Conversation["id"], modelSelection: changed }, defaults)).toEqual(changed);
+    expect(conversationModel({ ...first, modelSelection: changed }, changed)).toEqual(defaults);
     expect(
       conversationModel({ ...second, projectId: "other" }, defaults),
     ).toEqual(defaults);

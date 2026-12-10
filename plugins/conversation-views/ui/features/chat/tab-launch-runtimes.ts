@@ -50,6 +50,22 @@ export function tabTerminalSelection(
     : undefined;
 }
 
+export function conversationTerminalHandoff(
+  agents: readonly Pick<AgentLaunchCatalogItem, "id" | "enabled" | "terminalHandoff" | "terminalModelAdapterId" | "terminalHarnessId">[],
+  profiles: readonly ModelProfile[],
+  savedModel: ModelSelection | undefined,
+  composerModel: ModelSelection,
+) {
+  for (const selection of [savedModel, composerModel]) {
+    if (!selection) continue;
+    const agent = agents.find((item) =>
+      item.enabled && item.terminalHandoff &&
+      (!item.terminalModelAdapterId || !selection.harness) &&
+      tabTerminalSelection(item, profiles, selection));
+    if (agent) return { agent, selection };
+  }
+}
+
 export function tabLaunchRuntimes(
   profiles: readonly ModelProfile[],
 ): LaunchRuntime[] {

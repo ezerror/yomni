@@ -134,10 +134,10 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               requiredPermissions: ["yomni.process.spawn"],
               timeoutMs: 0,
               call(raw, context) {
-                const { panel } = (raw ?? {}) as { panel?: unknown };
+                const { panel, interrupt } = (raw ?? {}) as { panel?: unknown; interrupt?: unknown };
                 if (typeof panel !== "string" || !panel || panel.length > 1024)
                   throw new Error("Choose an agent terminal.");
-                return control.finishAgent(panel, context);
+                return control.finishAgent(panel, context, interrupt === true);
               },
             },
           },

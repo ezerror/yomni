@@ -12,6 +12,16 @@ import type {
   RunSessionData,
   RunSessionSnapshot,
 } from "@yomni/contracts/run-state";
+import { z } from "zod";
+
+const modelSelection = z.object({
+  profileId: z.string().min(1),
+  model: z.string().min(1),
+  reasoningEffort: z.enum(["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "default"]),
+  harness: z.string().min(1).optional(),
+  fastMode: z.boolean().optional(),
+  cliReasoning: z.string().optional(),
+});
 
 export function recordFields(
   value: ConversationWorkflowSnapshot,
@@ -60,6 +70,7 @@ export function composeRecordHeader(
   record: ConversationRecordSummary,
 ): Omit<ConversationWorkflowSnapshot, "messages"> {
   const preferences = record.preferences;
+  const model = modelSelection.safeParse(preferences.modelSelection);
   const agent = selected(preferences.presentation?.lastAgent, ["name", "startedAt"]);
   const recordedAgent = typeof agent.name === "string" && agent.name.trim() &&
     typeof agent.startedAt === "string" && Number.isFinite(Date.parse(agent.startedAt))
@@ -108,6 +119,7 @@ export function composeRecordHeader(
     ...(executionBinding ? { executionBinding } : {}),
     ...(launchApproval ? { launchApproval } : {}),
     ...(recordedAgent ? { agent: recordedAgent } : {}),
+    ...(model.success ? { modelSelection: model.data } : {}),
     id: record.id as SessionId,
     ...(record.projectId ? { projectId: record.projectId } : {}),
     title: record.title,

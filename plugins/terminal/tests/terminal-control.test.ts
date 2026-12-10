@@ -246,7 +246,9 @@ it("returns a scoped agent terminal after graceful exit and history cleanup", as
     signal: scope.signal,
   };
   const agentPanel = JSON.stringify({ agentLaunchTicket: "a-redeemed-ticket" });
-  const requestFinish = vi.fn();
+  const requestFinish = vi.fn().mockRejectedValueOnce(
+    Object.assign(new Error("Agent is busy"), { code: "managed-terminal-busy" }),
+  );
   let finishCleanup!: () => void;
   const cleanup = new Promise<void>((resolve) => { finishCleanup = resolve; });
   const release = vi.fn(() => cleanup);
@@ -259,9 +261,12 @@ it("returns a scoped agent terminal after graceful exit and history cleanup", as
     release,
   });
   await expect(control.finishAgent(agentPanel, { ...context, sessionId: "other" }))
-    .rejects.toThrow("unavailable");
-  const returning = control.finishAgent(agentPanel, context);
-  expect(requestFinish).toHaveBeenCalledOnce();
+    .resolves.toEqual({ ok: true });
+  expect(requestFinish).not.toHaveBeenCalled();
+  await expect(control.finishAgent(agentPanel, context)).resolves.toEqual({ ok: false, reason: "busy" });
+  expect(release).not.toHaveBeenCalled();
+  const returning = control.finishAgent(agentPanel, context, true);
+  expect(requestFinish).toHaveBeenLastCalledWith({ interrupt: true });
   expect(release).not.toHaveBeenCalled();
   pty.exit?.({ exitCode: 0 });
   await vi.waitFor(() => expect(release).toHaveBeenCalledOnce());

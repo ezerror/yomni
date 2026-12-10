@@ -106,6 +106,12 @@ function PluginPanelContent({
           owner={descriptor.owner}
           active={active}
           workspace={stateRef.current}
+          onOpenFailure={
+            tab.onOpenFailure && (() => {
+              if (tab.instance) panels.closeMainPanel(tab.instance);
+              tab.onOpenFailure?.();
+            })
+          }
           request={{
             id: tab.id,
             sessionId,

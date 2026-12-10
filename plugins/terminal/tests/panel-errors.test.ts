@@ -15,6 +15,7 @@ it("returns a terminal view on PTY startup failure and permits retry before a ta
     withCallPolicy: (_policy: unknown, operation: () => unknown) => operation(),
     lifetime: new ResourceLifetime(controller.signal),
     catalog: { list: () => [], changes: async function* () {} },
+    services: { agentLaunch: { call: async () => ({ name: "Agent", executable: "agent", args: [] }) } },
   };
   const open = vi
     .spyOn(TerminalControl.prototype, "open")
@@ -40,6 +41,14 @@ it("returns a terminal view on PTY startup failure and permits retry before a ta
     expect(ui.commands).toContain("yomni.terminal.input");
     await ui.render(request, context);
     expect(open).toHaveBeenCalledTimes(2);
+
+    const agentLaunchTicket = "fixture-ticket";
+    await expect(ui.render({ ...request, resource: JSON.stringify({ agentLaunchTicket }) }, context))
+      .resolves.toMatchObject({ data: { newLaunchRequired: true } });
+    await expect(ui.render({
+      ...request,
+      resource: JSON.stringify({ agentLaunchTicket, handoffSession: context.sessionId }),
+    }, context)).rejects.toThrow("Cannot create process");
   } finally {
     controller.abort();
     await host.lifetime.dispose();
