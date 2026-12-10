@@ -5,6 +5,7 @@ import type { PluginFrontendApi } from "@yomni/contracts";
 import { readUiThemeTokens } from "@yomni/ui/provider";
 import type { TerminalLinkApi } from "./terminal-link-actions";
 import { terminalContextText } from "./terminal-context-text";
+import type { QuickCommand, QuickCommandList } from "../shared/quick-commands";
 
 const labels = {
   en: {
@@ -19,6 +20,10 @@ const labels = {
     copyContext: "Copy Terminal Context",
     find: "Find in Terminal",
     clear: "Clear Scrollback",
+    quickCommands: "Quick Commands",
+    manageQuickCommands: "Manage Quick Commands…",
+    runQuickCommand: (label: string) => `Run ${label}`,
+    insertQuickCommand: (label: string) => `Insert ${label}`,
     empty: "There is no terminal output to copy.",
     copiedContext: "Terminal context copied.",
     copyFailed: "Could not copy. Try again.",
@@ -36,6 +41,10 @@ const labels = {
     copyContext: "复制终端上下文",
     find: "在终端中查找",
     clear: "清除终端滚动历史",
+    quickCommands: "快捷命令",
+    manageQuickCommands: "管理快捷命令…",
+    runQuickCommand: (label: string) => `执行 ${label}`,
+    insertQuickCommand: (label: string) => `填入 ${label}`,
     empty: "当前终端没有可复制的输出。",
     copiedContext: "已复制终端上下文。",
     copyFailed: "复制失败，请重试。",
@@ -44,6 +53,7 @@ const labels = {
 };
 
 const maxDraftLength = 96_000;
+const quickCommandPrefix = "quick-command:";
 
 export function createTerminalContextMenu(
   terminal: Terminal,
@@ -60,6 +70,12 @@ export function createTerminalContextMenu(
     find(): void;
     canClear(): boolean;
     clear(): void;
+    quickCommands?: {
+      load(): Promise<QuickCommandList | undefined>;
+      manage(list: QuickCommandList): void;
+      canRun(): boolean;
+      run(command: QuickCommand): void;
+    };
     beforeOpen(): void;
   },
 ) {
@@ -145,6 +161,14 @@ export function createTerminalContextMenu(
       const t = strings();
       const selection = terminal.getSelection();
       try {
+        const quick = options.quickCommands;
+        const quickList = quick ? await quick.load().catch(() => undefined) : undefined;
+        if (request !== revision || !options.available()) return;
+        const commandItems = quickList?.commands.map((command) => ({
+          id: quickCommandPrefix + command.id,
+          label: command.appendEnter ? t.runQuickCommand(command.label) : t.insertQuickCommand(command.label),
+          disabled: !quick?.canRun(),
+        }));
         const action = await menu.show({
           x, y,
           variant: "context",
@@ -160,6 +184,14 @@ export function createTerminalContextMenu(
             { id: "separator", label: "", separator: true },
             { id: "copyContext", label: t.copyContext },
             { id: "find", label: t.find },
+            ...(commandItems ? [{
+              id: "quickCommands",
+              label: t.quickCommands,
+              children: [
+                ...commandItems,
+                { id: "manageQuickCommands", label: t.manageQuickCommands },
+              ],
+            }] : []),
             { id: "clear", label: t.clear, disabled: !options.canClear() },
           ],
         });
@@ -190,6 +222,14 @@ export function createTerminalContextMenu(
           case "clear":
             if (options.canClear()) options.clear();
             break;
+          case "manageQuickCommands":
+            if (quickList) quick?.manage(quickList);
+            break;
+          default:
+            if (action?.startsWith(quickCommandPrefix) && quick?.canRun()) {
+              const command = quickList?.commands.find((item) => quickCommandPrefix + item.id === action);
+              if (command) quick.run(command);
+            }
         }
       } finally {
         if (request === revision) open = false;

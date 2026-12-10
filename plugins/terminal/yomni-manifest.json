@@ -1617,6 +1617,43 @@
           }
         },
         {
+          "id": "yomni.terminal.quick-commands.list",
+          "title": "List terminal quick commands",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["yomni.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tabId": { "type": "string", "minLength": 1 }
+            },
+            "required": ["tabId"]
+          }
+        },
+        {
+          "id": "yomni.terminal.quick-commands.change",
+          "title": "Change a terminal quick command",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.storage.read", "yomni.storage.write"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tabId": { "type": "string", "minLength": 1 },
+              "action": { "enum": ["save", "delete"] },
+              "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "revision": { "type": "integer", "minimum": 0, "maximum": 9007199254740990 },
+              "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "command": { "type": "string", "minLength": 1, "maxLength": 4000 },
+              "appendEnter": { "type": "boolean" },
+              "projectOnly": { "type": "boolean" }
+            },
+            "required": ["tabId", "action", "id", "revision"]
+          }
+        },
+        {
           "id": "yomni.terminal.presentation.read",
           "title": "终端展示read",
           "visibility": "private",

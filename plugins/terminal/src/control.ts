@@ -581,6 +581,9 @@ export class TerminalControl {
     const { cwd, wslLocation } = this.owned(context, tabId);
     return { cwd, wslLocation };
   }
+  assertOwned(tabId: string, context: ToolContext): void {
+    this.owned(context, tabId);
+  }
   async close(input: { tabId?: string }, context: ToolContext, hide = true) {
     const item = this.owned(context, input.tabId);
     this.kill(item);

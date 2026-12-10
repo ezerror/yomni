@@ -8,6 +8,8 @@ import { trackTerminalLinkDirectories } from "./terminal-link-directories";
 import { TerminalFind, terminalFindShortcut } from "./terminal-find";
 import { createTerminalContextMenu } from "./terminal-context-menu";
 import { trimTerminalSelection } from "./terminal-selection-text";
+import { TerminalQuickCommandsDialog } from "./terminal-quick-commands";
+import { quickCommandInput, type QuickCommandChange, type QuickCommandList } from "../shared/quick-commands";
 import { createTerminalScrollback } from "./terminal-scrollback";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { createTerminalOscClipboard } from "./terminal-osc-clipboard";
@@ -81,6 +83,11 @@ export default function TerminalPanel({
   localeRef.current = snapshot.locale;
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [quickCommandsDialog, setQuickCommandsDialog] = useState<{
+    initial: QuickCommandList;
+    change(input: QuickCommandChange): Promise<QuickCommandList>;
+    reload(): Promise<QuickCommandList>;
+  } | null>(null);
   const [find, setFind] = useState<{
     addon: SearchAddon;
     initialQuery: string;
@@ -146,6 +153,7 @@ export default function TerminalPanel({
     const commands = api.command;
     setError("");
     let id = "";
+    let shell = "";
     let attachmentDirectory: string | undefined;
     const directories = trackTerminalLinkDirectories(terminal);
     const links = createTerminalLinkActions(terminal, api, clipboard, (row) =>
@@ -275,6 +283,10 @@ export default function TerminalPanel({
     const available = () => !stopped && activeRef.current;
     const selectionText = (selection: string) =>
       trimSelectionRef.current ? trimTerminalSelection(selection) : selection;
+    const readQuickCommands = () => {
+      if (!id || !available()) return Promise.reject(new Error("Terminal unavailable"));
+      return commands.execute<QuickCommandList>("yomni.terminal.quick-commands.list", { tabId: id });
+    };
     const contextMenu = createTerminalContextMenu(terminal, api, clipboard, {
       available,
       selectionText,
@@ -284,6 +296,19 @@ export default function TerminalPanel({
       find: showFind,
       canClear: () => available() && !!id && !clearingScrollback,
       clear: () => void clearScrollback(),
+      quickCommands: {
+        load: async () => id ? readQuickCommands() : undefined,
+        manage: (initial) => setQuickCommandsDialog({
+          initial,
+          change: (input) => {
+            if (!available()) return Promise.reject(new Error("Terminal unavailable"));
+            return commands.execute<QuickCommandList>("yomni.terminal.quick-commands.change", { ...input, tabId: id });
+          },
+          reload: readQuickCommands,
+        }),
+        canRun: () => available() && !!id && !exited,
+        run: (command) => terminal.input(quickCommandInput(command, shell)),
+      },
       beforeOpen() {
         dismissHint();
         links.dismiss();
@@ -609,6 +634,7 @@ export default function TerminalPanel({
         }).catch(() => undefined);
         if (stopped) return;
         id = info.id;
+        shell = info.shell ?? "";
         attachmentDirectory = info.cwd;
         scrollback.remember(state?.clearOffsets ?? []);
         if (info.raw) {
@@ -717,6 +743,7 @@ export default function TerminalPanel({
       linkHintControls.current?.close();
       linkActionsRef.current?.dismiss();
       contextMenuRef.current?.dismiss();
+      setQuickCommandsDialog(null);
     }
   }, [active]);
   useEffect(() => {
@@ -823,6 +850,13 @@ export default function TerminalPanel({
                 setFind(null);
                 terminalRef.current?.focus();
               }}
+            />
+          )}
+          {active && quickCommandsDialog && (
+            <TerminalQuickCommandsDialog
+              {...quickCommandsDialog}
+              locale={locale}
+              close={() => setQuickCommandsDialog(null)}
             />
           )}
           {error && !startup?.newLaunchRequired && (

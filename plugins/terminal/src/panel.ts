@@ -14,6 +14,8 @@ import { basename, isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import type { TerminalControl, TerminalProgram } from "./control";
 import { resolveTerminalFile } from "./terminal-link-target";
 import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
+import { TerminalQuickCommands } from "./quick-commands";
+import type { QuickCommandChange } from "../shared/quick-commands";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities & DesktopPluginCapabilities;
 
@@ -22,6 +24,7 @@ export function registerTerminalPanel(
   yomni: PluginRegistration<DomainPluginContext>,
   control: TerminalControl,
 ) {
+  const quickCommands = new TerminalQuickCommands(yomni.context.storagePath);
   for (const definition of manifest.declarations.provides.commands.filter(
     (c) => !c.id.startsWith("yomni.terminal.presentation."),
   )) {
@@ -80,6 +83,12 @@ export function registerTerminalPanel(
             return control.resize(value as never, context);
           case "yomni.terminal.scrollback":
             return control.scrollback(value as Parameters<TerminalControl["scrollback"]>[0], context);
+          case "yomni.terminal.quick-commands.list":
+            control.assertOwned(String(value.tabId), context);
+            return quickCommands.list(context.projectId, context.signal);
+          case "yomni.terminal.quick-commands.change":
+            control.assertOwned(String(value.tabId), context);
+            return quickCommands.change(value as QuickCommandChange, context.projectId, context.signal);
           case "yomni.terminal.wait":
             return control.wait(
               value as Parameters<TerminalControl["wait"]>[0],
@@ -190,7 +199,7 @@ export function registerTerminalPanel(
   const ensureTab = async (request: PluginUiRequest, context: ToolContext) => {
     const { tabId: explicit, ticket } = resourceInput(request);
     if (explicit) {
-      control.read({ tabId: explicit }, context);
+      control.assertOwned(explicit, context);
       return explicit;
     }
     const { tabs, pending, transfers, signal } = stateFor(context);
@@ -289,6 +298,8 @@ export function registerTerminalPanel(
       ),
       "yomni.files.open",
       "yomni.host.browser.open",
+      "yomni.terminal.quick-commands.list",
+      "yomni.terminal.quick-commands.change",
     ],
     launcher: {
       multiple: true,

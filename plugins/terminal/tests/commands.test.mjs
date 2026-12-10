@@ -2,7 +2,9 @@ import { test } from "node:test";
 import { processHost } from "./helpers/process-host.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 const require = createRequire(import.meta.url);
 const activate = (...args) => {
   const entry = require.resolve("../dist/index.cjs");
@@ -39,7 +41,7 @@ class FakePty {
     for (const fn of this.outputs) fn(data);
   }
 }
-async function fixture(work, create) {
+async function fixture(work, create, storagePath = "storage") {
   const lifetime = new AbortController(),
     scopes = new Map(),
     generations = new Map(),
@@ -61,7 +63,7 @@ async function fixture(work, create) {
     ),
     pluginId: "yomni.terminal",
     resourcePath: "resources",
-    storagePath: "storage",
+    storagePath,
     signal: lifetime.signal,
     grantedPermissions: new Set(["yomni.process.spawn", "yomni.terminal.control"]),
     withCallPolicy: (_policy, operation) => operation(),
@@ -152,12 +154,56 @@ test("Yomni command declarations match registration; panel is conversation-bound
     );
     assert.equal(f.panel.scope, "conversation");
     assert.equal(f.panel.act, undefined);
-    assert.equal(f.contributions.commands.length, 14);
+    assert.equal(f.contributions.commands.length, 16);
     assert.ok(f.panel.commands.includes("yomni.terminal.link"));
     assert.ok(f.panel.commands.includes("yomni.files.open"));
     assert.ok(f.panel.commands.includes("yomni.host.browser.open"));
     assert.ok(f.panel.commands.includes("yomni.terminal.scrollback"));
+    assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.list"));
+    assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.change"));
   }));
+
+test("quick commands persist across activation and isolate project edits", async () => {
+  const storage = await mkdtemp(join(tmpdir(), "yomni-terminal-quick-commands-"));
+  const save = {
+    action: "save", id: "one", revision: 0, label: "Project command",
+    command: "pwd", appendEnter: false, projectOnly: true,
+  };
+  try {
+    await fixture(async ({ run, context, ptys }) => {
+      const a = { tabId: (await run("open")).tabId };
+      const b = { tabId: (await run("open", {}, context("b"))).tabId };
+      const global = { ...save, id: "two", label: "Global command", projectOnly: false };
+      assert.throws(() => run("quick-commands.change", { ...a, ...save }, context("b")), /unavailable/);
+      await Promise.all([
+        run("quick-commands.change", { ...a, ...save }),
+        run("quick-commands.change", { ...b, ...global }, context("b")),
+      ]);
+      await assert.rejects(run("quick-commands.change", { ...a, ...save }), /changed/);
+      await assert.rejects(run("quick-commands.change", {
+        ...b, action: "delete", id: "one", revision: 1,
+      }, context("b")), /unavailable/);
+      assert.deepEqual((await run("quick-commands.list", a)).commands.map((item) => item.id), ["one", "two"]);
+      assert.deepEqual((await run("quick-commands.list", b, context("b"))).commands.map((item) => item.id), ["two"]);
+      assert.ok(ptys.every((pty) => !pty.writes.length));
+    }, undefined, storage);
+
+    await fixture(async ({ run }) => {
+      const a = { tabId: (await run("open")).tabId };
+      const changed = await run("quick-commands.change", {
+        ...a, ...save, revision: 1, label: "Renamed",
+      });
+      assert.equal(changed.commands[0].label, "Renamed");
+      assert.equal(changed.commands[0].revision, 2);
+      const removed = await run("quick-commands.change", {
+        ...a, action: "delete", revision: 2, id: save.id,
+      });
+      assert.deepEqual(removed.commands.map((item) => item.id), ["two"]);
+    }, undefined, storage);
+  } finally {
+    await rm(storage, { recursive: true, force: true });
+  }
+});
 
 test("scrollback clear stays with the originating PTY and preserves its stream positions", () =>
   fixture(async ({ run, context, panel, ptys }) => {
