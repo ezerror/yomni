@@ -70,6 +70,15 @@ function samePath(left: string, right: string): boolean {
   return relativeWithin(left, right) === "";
 }
 
+function matchesResource(
+  binding: { resourceId: string; path: string } | undefined,
+  resource: WorkspaceResource,
+) {
+  return (
+    binding?.resourceId === resource.id && samePath(binding.path, resource.path)
+  );
+}
+
 type Conversation = Awaited<ReturnType<ConversationService["catalog"]>>[number];
 const visible = (item: Conversation) =>
   !item.deletedAt && !item.hidden && !item.sideConversation;
@@ -162,9 +171,9 @@ export function createWorkspaceFileNavigation(
       .filter(
         (resource) =>
           !isRemotePath(resource.path) &&
-          !projects.some((project) => project.resourceId === resource.id) &&
-          !activeSessions.some(
-            (session) => session.workspaceBinding?.resourceId === resource.id,
+          !projects.some((project) => matchesResource(project, resource)) &&
+          !activeSessions.some((session) =>
+            matchesResource(session.workspaceBinding, resource),
           ),
       );
     // Registered Git worktrees can be selected before they have a conversation.
@@ -189,13 +198,11 @@ export function createWorkspaceFileNavigation(
     signal.throwIfAborted();
 
     for (const { resource, suffix } of candidates) {
-      const bound = activeSessions.filter(
-        (session) => session.workspaceBinding?.resourceId === resource.id,
+      const bound = activeSessions.filter((session) =>
+        matchesResource(session.workspaceBinding, resource),
       );
-      const roots = projects.filter(
-        (project) =>
-          project.resourceId === resource.id &&
-          samePath(project.path, resource.path),
+      const roots = projects.filter((project) =>
+        matchesResource(project, resource),
       );
       const owners = new Set([
         ...bound.map((session) => session.projectId),
@@ -213,11 +220,7 @@ export function createWorkspaceFileNavigation(
           projectId,
           workspaceBinding,
         } of projectSessions) {
-          if (
-            archived &&
-            workspaceBinding?.resourceId === resource.id &&
-            samePath(workspaceBinding.path, resource.path)
-          )
+          if (archived && matchesResource(workspaceBinding, resource))
             owners.add(projectId);
         }
       }
@@ -243,7 +246,7 @@ export function createWorkspaceFileNavigation(
         .filter(
           (session) =>
             session.projectId === projectId &&
-            (session.workspaceBinding?.resourceId === resource.id ||
+            (matchesResource(session.workspaceBinding, resource) ||
               (!session.workspaceBinding &&
                 roots.some((project) => project.id === projectId))),
         )

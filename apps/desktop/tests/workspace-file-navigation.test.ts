@@ -159,6 +159,75 @@ it("uses the deepest registered local workspace and selects its current conversa
   ).resolves.toBeUndefined();
 });
 
+it("ignores a stale active binding when an alias points into an owned nested workspace", async () => {
+  const root = resource("root", join(directory, "root"));
+  const nested = resource("nested", join(root.path, "nested"));
+  const alias = join(root.path, "alias");
+  const file = join(nested.path, "source.ts");
+  await mkdir(nested.path, { recursive: true });
+  await writeFile(file, "fixture");
+  const resolvedPath = await realpath(file);
+  const stale = conversation("stale", "source", { ...nested, path: root.path });
+  const current = conversation("nested-session", "owner", nested);
+  const catalog = fixture(
+    [project("source", root), project("owner", nested)],
+    [root, nested],
+    [stale, current],
+  );
+  const create = vi.spyOn(catalog.bindings, "createConversation");
+  vi.mocked(realpath).mockResolvedValueOnce(resolvedPath);
+  await expect(
+    createWorkspaceFileNavigation(catalog)(
+      join(alias, "source.ts"),
+      context("source", root.path),
+    ),
+  ).resolves.toEqual({
+    projectId: "owner",
+    sessionId: "nested-session",
+    workspacePath: nested.path,
+    path: resolvedPath,
+  });
+  expect(create).not.toHaveBeenCalled();
+});
+
+it("discovers a registered Git worktree despite a stale active binding", async () => {
+  const root = resource("root", join(directory, "root"));
+  const source = resource("source", join(directory, "source"));
+  const worktree = resource("registered", join(directory, "worktree"));
+  await mkdir(worktree.path);
+  const stale = conversation("stale", "source", {
+    ...worktree,
+    path: source.path,
+  });
+  const catalog = fixture(
+    [project("owner", root), project("source", source)],
+    [root, source, worktree],
+    [stale],
+  );
+  catalog.worktrees = async (id, paths) => ({
+    bindings:
+      id === "owner" && paths.includes(worktree.path)
+        ? [
+            {
+              path: worktree.path,
+              worktree: { name: "worktree", primary: false },
+            },
+          ]
+        : [],
+  });
+  await expect(
+    createWorkspaceFileNavigation(catalog)(
+      worktree.path,
+      context("source", source.path),
+    ),
+  ).resolves.toEqual({
+    projectId: "owner",
+    sessionId: "created-1",
+    workspacePath: worktree.path,
+    path: await realpath(worktree.path),
+  });
+});
+
 it("creates one conversation for simultaneous opens in a registered Git worktree", async () => {
   const parent = resource("project", join(directory, "project"));
   const worktree = resource("registered", join(directory, "worktree"));
