@@ -102,6 +102,25 @@
         }
       }
     },
+    "linkClickBehavior": {
+      "type": "enum",
+      "title": "Link click",
+      "default": "actions",
+      "options": ["actions", "open", "none"],
+      "locales": { "zh-CN": { "title": "点击链接" } }
+    },
+    "rightClickPaste": {
+      "type": "boolean",
+      "title": "Right-click to copy or paste",
+      "default": false,
+      "locales": { "zh-CN": { "title": "右键复制或粘贴" } }
+    },
+    "scrollOnUserInput": {
+      "type": "boolean",
+      "title": "Scroll to bottom on input",
+      "default": true,
+      "locales": { "zh-CN": { "title": "输入时滚动到底部" } }
+    },
     "screenReaderMode": {
       "type": "boolean",
       "title": "Screen reader support",

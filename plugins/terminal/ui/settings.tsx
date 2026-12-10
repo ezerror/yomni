@@ -19,6 +19,7 @@ import {
 import "@yomni/ui/styles.css";
 import { mountPlugin, useSettings } from "@yomni/plugin-sdk/react";
 import { yomni } from "@yomni/plugin-sdk";
+import { terminalLinkClickBehavior } from "./terminal-link-actions";
 
 interface Detection {
   shells: { id: string; label: string; path: string }[];
@@ -241,6 +242,40 @@ function TerminalSettings() {
                     label={t("读屏支持", "Screen reader support")}
                     checked={value("screenReaderMode") === true}
                     onCheckedChange={(next) => set("screenReaderMode", next)}
+                  />
+                </FormItem>
+              </Form>
+            </SettingsPanel>
+            <SettingsPanel title={t("终端交互", "Terminal interaction")}>
+              <Form>
+                <FormItem variant="inline" label={t("点击链接", "Link click")}>
+                  <Select
+                    label={t("点击链接", "Link click")}
+                    value={terminalLinkClickBehavior(value("linkClickBehavior"))}
+                    onValueChange={(next) => set("linkClickBehavior", next)}
+                    options={[
+                      { value: "actions", label: t("显示操作菜单", "Show actions") },
+                      { value: "open", label: t("直接打开", "Open directly") },
+                      { value: "none", label: t("仅组合键打开", "Open with Ctrl/Cmd") },
+                    ]}
+                  />
+                </FormItem>
+                <FormItem
+                  variant="inline"
+                  label={t("右键复制或粘贴", "Right-click to copy or paste")}
+                  help={t("按住 Shift 右键可打开终端菜单。", "Shift+right-click opens the terminal menu.")}
+                >
+                  <Switch
+                    label={t("右键复制或粘贴", "Right-click to copy or paste")}
+                    checked={value("rightClickPaste") === true}
+                    onCheckedChange={(next) => set("rightClickPaste", next)}
+                  />
+                </FormItem>
+                <FormItem variant="inline" label={t("输入时滚动到底部", "Scroll to bottom on input")}>
+                  <Switch
+                    label={t("输入时滚动到底部", "Scroll to bottom on input")}
+                    checked={value("scrollOnUserInput") !== false}
+                    onCheckedChange={(next) => set("scrollOnUserInput", next)}
                   />
                 </FormItem>
               </Form>

@@ -2,7 +2,7 @@ import { usableTerminalLayout } from "./terminal-layout";
 import { bindTerminalComposition } from "./terminal-composition";
 import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
 import { terminalFileLinks, terminalHttpLinks, terminalOscTarget } from "./terminal-links";
-import { createTerminalLinkActions, type TerminalLinkApi } from "./terminal-link-actions";
+import { createTerminalLinkActions, terminalLinkClickBehavior, type TerminalLinkApi } from "./terminal-link-actions";
 import { trackTerminalLinkDirectories } from "./terminal-link-directories";
 import { TerminalFind, terminalFindShortcut } from "./terminal-find";
 import { createTerminalContextMenu } from "./terminal-context-menu";
@@ -95,6 +95,10 @@ export default function TerminalPanel({
   const gpuRendering = values.gpuRendering !== false;
   const tuiClipboardRef = useRef(true);
   tuiClipboardRef.current = values.allowTuiClipboard !== false;
+  const linkClickRef = useRef(terminalLinkClickBehavior(values.linkClickBehavior));
+  linkClickRef.current = terminalLinkClickBehavior(values.linkClickBehavior);
+  const rightClickPasteRef = useRef(false);
+  rightClickPasteRef.current = values.rightClickPaste === true;
   useEffect(() => {
     const host = element.current;
     if (!host || !snapshot) return;
@@ -110,6 +114,7 @@ export default function TerminalPanel({
       lineHeight: Number(values.lineHeight ?? 1.2),
       scrollback: Number(values.scrollback ?? 5000),
       screenReaderMode: values.screenReaderMode === true,
+      scrollOnUserInput: values.scrollOnUserInput !== false,
       theme: terminalTheme(themeRef.current),
     });
     terminalRef.current = terminal;
@@ -126,7 +131,12 @@ export default function TerminalPanel({
     let id = "";
     const directories = trackTerminalLinkDirectories(terminal);
     const links = createTerminalLinkActions(terminal, api, clipboard, (row) =>
-      id ? { tabId: id, cwd: directories.at(row), locale: localeRef.current } : undefined,
+      id && activeRef.current ? {
+        tabId: id,
+        cwd: directories.at(row),
+        locale: localeRef.current,
+        clickBehavior: linkClickRef.current,
+      } : undefined,
     );
     linkActionsRef.current = links;
     terminal.options.linkHandler = {
@@ -186,13 +196,24 @@ export default function TerminalPanel({
       beforeOpen: links.dismiss,
     });
     contextMenuRef.current = contextMenu;
+    const rightClickPastes = (event: MouseEvent) =>
+      available() && rightClickPasteRef.current && !event.defaultPrevented &&
+      event.button === 2 && !event.ctrlKey && !event.shiftKey &&
+      terminal.modes.mouseTrackingMode === "none";
+    const captureRightClick = (event: MouseEvent) => {
+      if (rightClickPastes(event) && terminal.hasSelection()) event.stopPropagation();
+    };
     const openContext = (event: MouseEvent) => {
-      if (!available() || !api.menu || event.defaultPrevented) return;
+      if (!available() || event.defaultPrevented) return;
       if (terminal.modes.mouseTrackingMode !== "none" && !event.shiftKey) return;
+      const quickPaste = rightClickPastes(event);
+      if (!quickPaste && !api.menu) return;
       event.preventDefault();
       event.stopPropagation();
-      void contextMenu.show(event.clientX, event.clientY).catch(() => {});
+      if (quickPaste) void contextMenu.copyOrPaste().catch(() => {});
+      else void contextMenu.show(event.clientX, event.clientY).catch(() => {});
     };
+    host.addEventListener("mousedown", captureRightClick, true);
     host.addEventListener("contextmenu", openContext, true);
     terminal.attachCustomKeyEventHandler((event) => {
       if (event.type === "keydown" && terminalFindShortcut(event)) {
@@ -492,6 +513,7 @@ export default function TerminalPanel({
       clipboardReports.dispose();
       unbindComposition?.();
       host.removeEventListener("paste", clipboardPaste, true);
+      host.removeEventListener("mousedown", captureRightClick, true);
       host.removeEventListener("contextmenu", openContext, true);
       // Surface disposal closes the PTY; navigation and renderer cleanup do not.
       observer.disconnect();
@@ -562,6 +584,7 @@ export default function TerminalPanel({
       lineHeight: Number(values.lineHeight ?? 1.2),
       scrollback: Number(values.scrollback ?? 5000),
       screenReaderMode: values.screenReaderMode === true,
+      scrollOnUserInput: values.scrollOnUserInput !== false,
     };
   }, [
     values.fontFamily,
@@ -569,6 +592,7 @@ export default function TerminalPanel({
     values.lineHeight,
     values.scrollback,
     values.screenReaderMode,
+    values.scrollOnUserInput,
   ]);
   const { theme, locale } = snapshot;
   const colors = theme?.colors;

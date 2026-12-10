@@ -11,6 +11,10 @@ export type TerminalLinkApi = Pick<PluginFrontendApi, "command" | "toast"> & {
   };
 };
 
+export function terminalLinkClickBehavior(value: unknown): "actions" | "open" | "none" {
+  return value === "open" || value === "none" ? value : "actions";
+}
+
 const labels = {
   en: {
     browser: "Open in Yomni",
@@ -42,7 +46,12 @@ export function createTerminalLinkActions(
   terminal: Terminal,
   api: TerminalLinkApi,
   clipboard: Pick<ApplicationPlatform["clipboard"], "writeText">,
-  scope: (row?: number) => { tabId: string; cwd?: string; locale: string } | undefined,
+  scope: (row?: number) => {
+    tabId: string;
+    cwd?: string;
+    locale: string;
+    clickBehavior: ReturnType<typeof terminalLinkClickBehavior>;
+  } | undefined,
 ) {
   let revision = 0;
   let menuOpen = false;
@@ -58,6 +67,7 @@ export function createTerminalLinkActions(
       if (!current || event.button !== 0 || event.altKey || terminal.hasSelection()) return;
       const platformMac = navigator.platform.startsWith("Mac");
       const direct = platformMac ? event.metaKey : event.ctrlKey;
+      if (!direct && (event.shiftKey || event.ctrlKey || event.metaKey || current.clickBehavior === "none")) return;
       event.preventDefault();
       dismiss();
       const request = revision;
@@ -126,7 +136,7 @@ export function createTerminalLinkActions(
           }
         }
         if (request !== revision) return;
-        if (direct || !api.menu) {
+        if (direct || current.clickBehavior === "open" || !api.menu) {
           await actions.get(direct && event.shiftKey ? alternate : primary)?.();
           return;
         }

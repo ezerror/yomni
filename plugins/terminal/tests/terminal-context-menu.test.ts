@@ -54,9 +54,10 @@ function menuFixture() {
   const terminal = {
     cols: 33,
     buffer: { normal, active: normal },
-    getSelection: () => "selected text",
+    getSelection: vi.fn(() => "selected text"),
+    clearSelection: vi.fn(),
     focus: vi.fn(),
-  } as unknown as Terminal;
+  };
   const api = {
     menu: {
       show: vi.fn(async () => "copyContext" as string | null),
@@ -77,8 +78,8 @@ function menuFixture() {
     beforeOpen: vi.fn(),
   };
   return {
-    api, clipboard, options, deactivate: () => { available = false; },
-    menu: createTerminalContextMenu(terminal, api, clipboard, options),
+    api, clipboard, options, terminal, deactivate: () => { available = false; },
+    menu: createTerminalContextMenu(terminal as unknown as Terminal, api, clipboard, options),
   };
 }
 
@@ -106,4 +107,30 @@ test("paste uses the terminal's normal paste path while the originating pane is 
   finishRead("late clipboard contents");
   await pending;
   expect(fixture.options.paste).toHaveBeenCalledTimes(1);
+});
+
+test("right-click copies existing selection and pastes when the terminal has no selection", async () => {
+  const fixture = menuFixture();
+  await fixture.menu.copyOrPaste();
+  expect(fixture.clipboard.writeText).toHaveBeenCalledWith("selected text");
+  expect(fixture.terminal.clearSelection).toHaveBeenCalledOnce();
+  expect(fixture.clipboard.readText).not.toHaveBeenCalled();
+
+  fixture.terminal.getSelection.mockReturnValue("");
+  await fixture.menu.copyOrPaste();
+  expect(fixture.options.paste).toHaveBeenCalledWith("line one\nline two");
+  expect(fixture.api.menu.show).not.toHaveBeenCalled();
+});
+
+test("right-click keeps the selection after a failed copy or when the selection changes", async () => {
+  const fixture = menuFixture();
+  fixture.clipboard.writeText.mockRejectedValueOnce(new Error("clipboard unavailable"));
+  await fixture.menu.copyOrPaste();
+  expect(fixture.terminal.clearSelection).not.toHaveBeenCalled();
+
+  fixture.clipboard.writeText.mockImplementationOnce(async () => {
+    fixture.terminal.getSelection.mockReturnValue("another selection");
+  });
+  await fixture.menu.copyOrPaste();
+  expect(fixture.terminal.clearSelection).not.toHaveBeenCalled();
 });

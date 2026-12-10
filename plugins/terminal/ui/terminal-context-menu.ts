@@ -56,8 +56,32 @@ export function createTerminalContextMenu(
       return false;
     }
   }
+  async function paste(request: number) {
+    if (!options.canPaste()) return;
+    try {
+      const text = await clipboard.readText();
+      if (text && request === revision && options.canPaste()) options.paste(text);
+    } catch {
+      if (request === revision) await notify(strings().pasteFailed, "error");
+    }
+  }
   return {
     copy,
+    async copyOrPaste() {
+      if (!options.available()) return;
+      options.beforeOpen();
+      if (open) api.menu?.dismiss();
+      open = false;
+      const request = ++revision;
+      terminal.focus();
+      const selection = terminal.getSelection();
+      if (!selection) {
+        await paste(request);
+      } else if (await copy(selection) && request === revision &&
+        options.available() && terminal.getSelection() === selection) {
+        terminal.clearSelection();
+      }
+    },
     dismiss() {
       revision++;
       if (open) api.menu?.dismiss();
@@ -93,15 +117,7 @@ export function createTerminalContextMenu(
             if (selection) await copy(selection);
             break;
           case "paste":
-            if (options.canPaste()) {
-              try {
-                const text = await clipboard.readText();
-                if (text && request === revision && options.canPaste())
-                  options.paste(text);
-              } catch {
-                if (request === revision) await notify(t.pasteFailed, "error");
-              }
-            }
+            await paste(request);
             break;
           case "selectAll":
             terminal.selectAll();
