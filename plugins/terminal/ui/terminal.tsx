@@ -7,6 +7,7 @@ import { TerminalLinkHint, type TerminalLinkHintData } from "./terminal-link-hin
 import { trackTerminalLinkDirectories } from "./terminal-link-directories";
 import { TerminalFind, terminalFindShortcut } from "./terminal-find";
 import { createTerminalContextMenu } from "./terminal-context-menu";
+import { trimTerminalSelection } from "./terminal-selection-text";
 import { createTerminalScrollback } from "./terminal-scrollback";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { createTerminalOscClipboard } from "./terminal-osc-clipboard";
@@ -113,6 +114,8 @@ export default function TerminalPanel({
   rightClickPasteRef.current = values.rightClickPaste === true;
   const copyOnSelectRef = useRef(false);
   copyOnSelectRef.current = values.copyOnSelect === true;
+  const trimSelectionRef = useRef(true);
+  trimSelectionRef.current = values.trimSelectionGutter !== false;
   useEffect(() => {
     const host = element.current;
     if (!host || !snapshot) return;
@@ -270,8 +273,11 @@ export default function TerminalPanel({
       );
     };
     const available = () => !stopped && activeRef.current;
+    const selectionText = (selection: string) =>
+      trimSelectionRef.current ? trimTerminalSelection(selection) : selection;
     const contextMenu = createTerminalContextMenu(terminal, api, clipboard, {
       available,
+      selectionText,
       locale: () => localeRef.current,
       canPaste: () => available() && !!id && !exited,
       paste: paste.paste,
@@ -325,7 +331,7 @@ export default function TerminalPanel({
       selectingWithMouse = false;
       if (!available() || !copyOnSelectRef.current) return;
       const selection = terminal.getSelection();
-      if (selection) void contextMenu.copy(selection);
+      if (selection) void contextMenu.copySelection(selection);
     };
     const openContext = (event: MouseEvent) => {
       if (!available() || event.defaultPrevented) return;
@@ -362,7 +368,7 @@ export default function TerminalPanel({
         if (copy && !event.altKey && event.key.toLowerCase() === "c" && terminal.hasSelection()) {
           event.preventDefault();
           event.stopPropagation();
-          void contextMenu.copy(terminal.getSelection());
+          void contextMenu.copySelection(terminal.getSelection());
           return false;
         }
       }
@@ -388,6 +394,17 @@ export default function TerminalPanel({
       }
       return true;
     });
+    const clipboardCopy = (event: ClipboardEvent) => {
+      if (!available() || event.defaultPrevented || !event.clipboardData ||
+        !trimSelectionRef.current || !terminal.hasSelection()) return;
+      const selection = terminal.getSelection();
+      const text = selectionText(selection);
+      if (text === selection) return;
+      event.clipboardData.setData("text/plain", text);
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    host.addEventListener("copy", clipboardCopy, true);
     const clipboardPaste = (event: ClipboardEvent) => {
       const text = event.clipboardData?.getData("text/plain");
       if (!text || event.defaultPrevented || !id || exited) return;
@@ -678,6 +695,7 @@ export default function TerminalPanel({
       directories.dispose();
       clipboardReports.dispose();
       unbindComposition?.();
+      host.removeEventListener("copy", clipboardCopy, true);
       host.removeEventListener("paste", clipboardPaste, true);
       host.removeEventListener("mousedown", captureMouseDown, true);
       host.removeEventListener("auxclick", activateMiddleClick, true);

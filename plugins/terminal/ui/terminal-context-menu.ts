@@ -54,6 +54,7 @@ export function createTerminalContextMenu(
   options: {
     locale(): string;
     available(): boolean;
+    selectionText(selection: string): string;
     canPaste(): boolean;
     paste(text: string): void;
     find(): void;
@@ -76,6 +77,7 @@ export function createTerminalContextMenu(
       return false;
     }
   }
+  const copySelection = (selection: string) => copy(options.selectionText(selection));
   async function addToChat(selection: string) {
     const services = api.services;
     if (!services || !selection.trim()) return;
@@ -113,7 +115,7 @@ export function createTerminalContextMenu(
     }
   }
   return {
-    copy,
+    copySelection,
     async copyOrPaste() {
       if (!options.available()) return;
       options.beforeOpen();
@@ -124,7 +126,7 @@ export function createTerminalContextMenu(
       const selection = terminal.getSelection();
       if (!selection) {
         await paste(request);
-      } else if (await copy(selection) && request === revision &&
+      } else if (await copySelection(selection) && request === revision &&
         options.available() && terminal.getSelection() === selection) {
         terminal.clearSelection();
       }
@@ -165,10 +167,10 @@ export function createTerminalContextMenu(
         if (action || keyboard) terminal.focus();
         switch (action) {
           case "copy":
-            if (selection) await copy(selection);
+            if (selection) await copySelection(selection);
             break;
           case "addToChat":
-            await addToChat(selection);
+            await addToChat(options.selectionText(selection));
             break;
           case "paste":
             await paste(request);

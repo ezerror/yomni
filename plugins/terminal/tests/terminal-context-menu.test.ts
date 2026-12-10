@@ -3,6 +3,7 @@ import type { NativeMenuApi } from "@yomni/contracts/native-menu";
 import { expect, test, vi } from "vitest";
 import { createTerminalContextMenu } from "../ui/terminal-context-menu";
 import { terminalContextText } from "../ui/terminal-context-text";
+import { trimTerminalSelection } from "../ui/terminal-selection-text";
 
 function buffer(
   rows: { text: string; wrapped?: boolean; wideAtStart?: boolean; padAtEnd?: boolean }[],
@@ -51,6 +52,7 @@ test("copies visible and recent text, joining soft wraps before trimming", () =>
 
 function menuFixture(withDrafts = true) {
   let available = true;
+  let trimSelection = true;
   const normal = buffer([{ text: "Recent terminal output" }]);
   const terminal = {
     cols: 33,
@@ -80,6 +82,7 @@ function menuFixture(withDrafts = true) {
   const options = {
     locale: () => "en",
     available: () => available,
+    selectionText: (text: string) => trimSelection ? trimTerminalSelection(text) : text,
     canPaste: () => available,
     paste: vi.fn(),
     find: vi.fn(),
@@ -89,6 +92,7 @@ function menuFixture(withDrafts = true) {
   };
   return {
     api, call, clipboard, options, terminal, deactivate: () => { available = false; },
+    keepSelectionPadding: () => { trimSelection = false; },
     menu: createTerminalContextMenu(terminal as unknown as Terminal, api, clipboard, options),
   };
 }
@@ -100,6 +104,42 @@ test("copy context copies output while Copy uses the selected text", async () =>
   fixture.api.menu.show.mockResolvedValueOnce("copy");
   await fixture.menu.show(12, 24);
   expect(fixture.clipboard.writeText).toHaveBeenLastCalledWith("selected text");
+});
+
+test.each([
+  ["  command\r\n    输出\r\n \r\n  done\r\n", "command\r\n  输出\r\n\r\ndone\r\n"],
+  ["part of line\n  indented", "part of line\n  indented"],
+  ["  \r\n    ", "  \r\n    "],
+  ["   one row  ", "one row  "],
+  ["\tindented\n    aligned", "\tindented\n    aligned"],
+])("trims only shared terminal spaces in %j", (selected, expected) => {
+  expect(trimTerminalSelection(selected)).toBe(expected);
+});
+
+test("the selection preference applies to copy, right-click copy and chat drafts", async () => {
+  const fixture = menuFixture();
+  const selected = "  top\n    nested";
+  fixture.terminal.getSelection.mockReturnValue(selected);
+
+  fixture.api.menu.show.mockResolvedValueOnce("copy");
+  await fixture.menu.show(12, 24);
+  expect(fixture.clipboard.writeText).toHaveBeenLastCalledWith("top\n  nested");
+  await fixture.menu.copyOrPaste();
+  expect(fixture.clipboard.writeText).toHaveBeenLastCalledWith("top\n  nested");
+  expect(fixture.terminal.clearSelection).toHaveBeenCalledOnce();
+
+  fixture.api.menu.show.mockResolvedValue("addToChat");
+  await fixture.menu.show(12, 24);
+  expect(fixture.call).toHaveBeenLastCalledWith(
+    "composerDraftEdits", "apply", { text: "Terminal output\n\n```\ntop\n  nested\n```" },
+  );
+  fixture.keepSelectionPadding();
+  await fixture.menu.show(12, 24);
+  expect(fixture.call).toHaveBeenLastCalledWith(
+    "composerDraftEdits", "apply", { text: "Terminal output\n\n```\n  top\n    nested\n```" },
+  );
+  await fixture.menu.copySelection(selected);
+  expect(fixture.clipboard.writeText).toHaveBeenLastCalledWith(selected);
 });
 
 test("adds only the terminal selection as an unsent code block in the bound draft", async () => {

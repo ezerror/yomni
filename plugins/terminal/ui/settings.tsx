@@ -313,6 +313,13 @@ function TerminalSettings() {
                     onCheckedChange={(next) => set("copyOnSelect", next)}
                   />
                 </FormItem>
+                <FormItem variant="inline" label={t("复制时去除公共缩进", "Trim shared indentation when copying")}>
+                  <Switch
+                    label={t("复制时去除公共缩进", "Trim shared indentation when copying")}
+                    checked={value("trimSelectionGutter") !== false}
+                    onCheckedChange={(next) => set("trimSelectionGutter", next)}
+                  />
+                </FormItem>
                 <FormItem variant="inline" label={t("输入时滚动到底部", "Scroll to bottom on input")}>
                   <Switch
                     label={t("输入时滚动到底部", "Scroll to bottom on input")}

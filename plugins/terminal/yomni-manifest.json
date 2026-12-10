@@ -141,6 +141,12 @@
       "default": false,
       "locales": { "zh-CN": { "title": "选中即复制" } }
     },
+    "trimSelectionGutter": {
+      "type": "boolean",
+      "title": "Trim shared indentation when copying",
+      "default": true,
+      "locales": { "zh-CN": { "title": "复制时去除公共缩进" } }
+    },
     "scrollOnUserInput": {
       "type": "boolean",
       "title": "Scroll to bottom on input",
