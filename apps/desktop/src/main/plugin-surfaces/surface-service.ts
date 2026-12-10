@@ -39,7 +39,7 @@ import { redactHistory } from "../services/history-redaction";
 import { NativeConversationRequests } from "./native-conversation-requests";
 import type { ComposerClient } from "@yomni/plugin-sdk/composer-drafts";
 import { withNativeWindow } from "../platform/native-window-context";
-import { fileNavigationWindow } from "../plugins/navigation/file-navigation-service";
+import { filePanelNavigation } from "../plugins/navigation/file-navigation-service";
 import { writeClipboardText } from "../platform/clipboard";
 import type { ModelConversationClient } from "@yomni/plugin-sdk/model-profiles";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
@@ -1014,12 +1014,13 @@ export class SurfaceService {
       throw new Error(
         "Panel must belong to this plugin and support the source scope",
       );
-    const destination = fileNavigationWindow(
+    const navigation = filePanelNavigation(
       context.sessionId,
       context.projectId,
     );
-    const parent = destination ?? this.navigationWindow();
-    if (!parent) throw new Error("Application window unavailable");
+    const parent = navigation?.window ?? this.navigationWindow();
+    if (!parent || (navigation && parent.isDestroyed()))
+      throw new Error("Application window unavailable");
     // Conversation-bound panels opened from a project surface use the same
     // renderer-side session creation as the launcher, before any page is mounted.
     if (!context.sessionId && descriptor.scope !== "project") {
@@ -1049,8 +1050,8 @@ export class SurfaceService {
       context.signal,
     );
     context.signal.throwIfAborted();
-    if (destination && projectId) {
-      destination.webContents.send("surfaces:open-conversation", {
+    if (navigation?.switchConversation && projectId) {
+      parent.webContents.send("surfaces:open-conversation", {
         projectId,
         sessionId: context.sessionId,
         panel: { id, ...(resource ? { resource } : {}) },

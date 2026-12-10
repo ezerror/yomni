@@ -11,6 +11,7 @@ import {
   type PluginCommandExecution,
 } from "@yomni/contracts";
 import type { PluginRuntime } from "@yomni/plugin-host";
+import { findNativeWindow } from "../../platform/native-window-context";
 import {
   sameFileExecutionHost,
   type WorkspaceFileDestination,
@@ -22,21 +23,26 @@ type NavigateFile = (
 ) => Promise<
   (WorkspaceFileDestination & { window: BrowserWindow }) | undefined
 >;
-const activeFileDestination = new AsyncLocalStorage<
-  WorkspaceFileDestination & { window: BrowserWindow; active: boolean }
->();
+interface FilePanelNavigation {
+  window: BrowserWindow;
+  projectId: string | undefined;
+  sessionId: string;
+  switchConversation: boolean;
+  active: boolean;
+}
+const activeFileNavigation = new AsyncLocalStorage<FilePanelNavigation>();
 
-export function fileNavigationWindow(
+export function filePanelNavigation(
   sessionId: string,
   projectId?: string,
-): BrowserWindow | undefined {
-  const destination = activeFileDestination.getStore();
+): Pick<FilePanelNavigation, "window" | "switchConversation"> | undefined {
+  const navigation = activeFileNavigation.getStore();
   if (
-    destination?.active &&
-    destination?.sessionId === sessionId &&
-    destination.projectId === projectId
+    navigation?.active &&
+    navigation.sessionId === sessionId &&
+    navigation.projectId === projectId
   )
-    return destination.window;
+    return navigation;
 }
 
 /** File-specific path normalization; provider selection belongs entirely to the runtime. */
@@ -102,34 +108,45 @@ export function registerFileNavigation(
             !sameFileExecutionHost(workspace, path)
           )
             return { opened: false };
+          const sourceWindow = preferOwningWorktree
+            ? findNativeWindow()
+            : undefined;
           const destination = preferOwningWorktree
             ? await navigate?.(path, execution)
             : undefined;
-          if (!destination)
-            return open(execution.context, execution.request, path);
-          const { projectId, sessionId, workspacePath } = destination;
-          const context = {
-            ...execution.context,
-            projectId,
-            sessionId,
-            workspacePath,
+          const window = destination?.window ?? sourceWindow;
+          if (!window) return open(execution.context, execution.request, path);
+          const context = destination
+            ? {
+                ...execution.context,
+                projectId: destination.projectId,
+                sessionId: destination.sessionId,
+                workspacePath: destination.workspacePath,
+              }
+            : execution.context;
+          context.signal.throwIfAborted();
+          const navigation: FilePanelNavigation = {
+            window,
+            projectId: context.projectId,
+            sessionId: context.sessionId,
+            switchConversation: !!destination,
+            active: true,
           };
-          const request = {
-            id: "yomni.files.navigation",
-            projectId,
-            sessionId,
-            locale: execution.request.locale,
-          };
-          execution.context.signal.throwIfAborted();
-          const navigation = { ...destination, active: true };
           try {
-            return await activeFileDestination.run(navigation, () =>
-              runtime.commands.withRetargetedContext(
+            return await activeFileNavigation.run(navigation, () => {
+              if (!destination) return open(context, execution.request, path);
+              const request = {
+                id: "yomni.files.navigation",
+                projectId: destination.projectId,
+                sessionId: destination.sessionId,
+                locale: execution.request.locale,
+              };
+              return runtime.commands.withRetargetedContext(
                 execution.context,
                 context,
                 () => open(context, request, destination.path),
-              ),
-            );
+              );
+            });
           } finally {
             navigation.active = false;
           }

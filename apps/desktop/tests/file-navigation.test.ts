@@ -12,10 +12,20 @@ import { CommandRegistry } from "../../../packages/plugin-host/src/command-regis
 import { ProviderRegistry } from "../../../packages/plugin-host/src/provider-registry";
 import { DefaultProviderStore } from "../src/main/plugins/providers/default-provider-store";
 import {
-  fileNavigationWindow,
+  filePanelNavigation,
   registerFileNavigation,
 } from "../src/main/plugins/navigation/file-navigation-service";
 import { FILE_OPEN_CAPABILITY, localizeMetadata } from "@yomni/contracts";
+import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
+import { withNativeWindow } from "../src/main/platform/native-window-context";
+
+vi.mock("electron", () => ({
+  BrowserWindow: {},
+  WebContentsView: class {},
+  dialog: {},
+  session: {},
+}));
+
 let directory: string;
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "yomni-providers-"));
@@ -452,12 +462,12 @@ describe("generic capability providers", () => {
     const open = vi.fn<NonNullable<PluginCommandContribution["run"]>>(
       async (_input, execution) => {
         expect(
-          fileNavigationWindow(
+          filePanelNavigation(
             execution.context.sessionId,
             execution.context.projectId,
           ),
-        ).toBe(window);
-        expect(fileNavigationWindow("other", "sibling")).toBeUndefined();
+        ).toMatchObject({ window, switchConversation: true });
+        expect(filePanelNavigation("other", "sibling")).toBeUndefined();
         return { opened: true };
       },
     );
@@ -518,12 +528,112 @@ describe("generic capability providers", () => {
       workspacePath,
     });
     expect(f.approve.mock.calls[0]?.[0].source).toBe("caller");
-    expect(fileNavigationWindow("target", "sibling")).toBeUndefined();
+    expect(filePanelNavigation("target", "sibling")).toBeUndefined();
     await expect(run("ssh://other/home/file.ts")).resolves.toEqual({
       opened: false,
     });
     expect(navigate).toHaveBeenCalledOnce();
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  it("opens an opted-in in-worktree file in its source window even when another window is focused", async () => {
+    const f = await fixture(true);
+    const source = { isDestroyed: () => false, webContents: { send: vi.fn() } };
+    const otherWindow = { webContents: { send: vi.fn() } };
+    let focused: typeof source | typeof otherWindow = source;
+    const scope = context();
+    const path = join(scope.workspacePath!, "file.ts");
+    const panel = "one.files";
+    const surface = Object.assign(Object.create(SurfaceService.prototype), {
+      dataScope: async () => ({
+        projectId: scope.projectId,
+        path: scope.workspacePath,
+      }),
+      plugins: {
+        commandLocale: () => "en",
+        uiList: () => [
+          {
+            id: panel,
+            owner: "one",
+            slot: "yomni.ui.panel",
+            scope: "project",
+            accepts: "file",
+          },
+        ],
+      },
+      navigationWindow: () => focused,
+      requestUi: async () => ({ title: "File viewer" }),
+    }) as SurfaceService;
+    registerFileNavigation(
+      {
+        commands: f.commands,
+        providers: f.providers,
+      } as unknown as PluginRuntime,
+      async () => {
+        focused = otherWindow;
+        return undefined;
+      },
+    );
+    f.commands.register(
+      "one",
+      [
+        {
+          id: "one.file",
+          title: "File",
+          visibility: "public",
+          requiredPermissions: [],
+          inputSchema: FILE_OPEN_CAPABILITY.inputSchema,
+          run: async (_input, execution) => {
+            await surface.openPluginPanel(
+              "one",
+              execution.context,
+              panel,
+              path,
+            );
+            return { opened: true };
+          },
+        },
+      ],
+      scope.signal,
+    );
+    f.providers.register(
+      "one",
+      [],
+      [
+        {
+          id: "one.file-provider",
+          capability: "yomni.files.open",
+          version: 1,
+          title: "File viewer",
+          command: "one.file",
+        },
+      ],
+      scope.signal,
+    );
+
+    await expect(
+      withNativeWindow(source as unknown as Electron.BrowserWindow, () =>
+        f.commands.executeBound(
+          "caller",
+          "yomni.files.open",
+          { path, preferOwningWorktree: true },
+          scope,
+          request,
+          ["yomni.files.open"],
+        ),
+      ),
+    ).resolves.toEqual({ opened: true });
+    expect(source.webContents.send).toHaveBeenCalledExactlyOnceWith(
+      "surfaces:open-panel",
+      {
+        id: panel,
+        resource: path,
+        workspacePath: scope.workspacePath,
+        sessionId: scope.sessionId,
+        title: "File viewer",
+      },
+    );
+    expect(otherWindow.webContents.send).not.toHaveBeenCalled();
   });
 });
 
