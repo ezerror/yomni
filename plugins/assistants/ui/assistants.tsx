@@ -17,15 +17,15 @@ import {
   Brain,
   Folder,
   MessageSquare,
-  MessageSquarePlus,
   Pencil,
   Plus,
   Settings,
+  SquarePen,
   Trash2,
 } from "@yomni/ui/icons";
 import {
   Menu,
-  SidebarGroupToggle,
+  SidebarOverflowTitle,
   type MenuItem,
   Dialog,
   DialogNotice,
@@ -111,8 +111,6 @@ export interface AssistantListLabels {
   showMore: string;
   showLess: string;
   actions: string;
-  expand: string;
-  collapse: string;
 }
 
 export interface AssistantListProps {
@@ -167,8 +165,6 @@ export function AssistantList({
 }: AssistantListProps) {
   const copy = {
     actions: "Companion actions",
-    expand: "Expand chats",
-    collapse: "Collapse chats",
     title: "Companions",
     create: "New companion",
     empty: "No companions yet",
@@ -189,9 +185,11 @@ export function AssistantList({
       return {};
     }
   });
-  const toggle = (id: string) =>
+  const toggle = (id: string, expandOnly: boolean) =>
     setCollapsed((previous) => {
-      const next = { ...previous, [id]: !previous[id] };
+      const nextCollapsed = !expandOnly && !previous[id];
+      if (Boolean(previous[id]) === nextCollapsed) return previous;
+      const next = { ...previous, [id]: nextCollapsed };
       if (storageKey) localStorage.setItem(storageKey, JSON.stringify(next));
       return next;
     });
@@ -253,64 +251,45 @@ export function AssistantList({
           <div key={item.id} className="yomni-assistant-contact">
             <Menu
               label={`${copy.actions}: ${item.name}`}
-              items={itemMenu?.(item.id) ?? []}
-              className="yomni-assistant-contact-heading"
+              items={
+                itemMenu?.(item.id) ??
+                (onOpenProfile
+                  ? [{ label: copy.profile, icon: Settings, onSelect: () => onOpenProfile(item.id) }]
+                  : [])
+              }
+              className="yomni-assistant-contact-heading yomni-sidebar-group-row yomni-sidebar-title-row"
             >
-              <Tooltip
-                content={collapsed[item.id] ? copy.expand : copy.collapse}
-              >
-                <SidebarGroupToggle
-                  expanded={!collapsed[item.id]}
-                  label={`${collapsed[item.id] ? copy.expand : copy.collapse}: ${item.name}`}
-                  onToggle={() => toggle(item.id)}
-                />
-              </Tooltip>
-              <Button
-                variant="quiet"
-                className="yomni-assistant-list-item"
+              <button
+                type="button"
+                className="yomni-assistant-list-item yomni-sidebar-group-button"
                 aria-current={item.id === activeId ? "page" : undefined}
-                onClick={() => onSelect(item.id)}
+                aria-expanded={renderConversations || onSelectConversation ? !collapsed[item.id] : undefined}
+                onClick={() => {
+                  toggle(item.id, item.id !== activeId);
+                  onSelect(item.id);
+                }}
               >
                 <span className="yomni-assistant-avatar" aria-hidden="true">
-                  {item.avatar ?? <Bot size={17} />}
+                  {item.avatar ?? <Bot size={16} />}
                 </span>
                 <span className="yomni-assistant-list-copy">
-                  <span>{item.name}</span>
+                  <SidebarOverflowTitle>{item.name}</SidebarOverflowTitle>
                   {item.description && <small>{item.description}</small>}
                 </span>
-              </Button>
-              <div className="yomni-assistant-contact-actions">
-                {onNewConversation && (
-                  <Tooltip content={copy.newConversation}>
-                    <IconButton
-                      variant="quiet"
-                      size="icon"
-                      className={
-                        item.id === activeId
-                          ? "yomni-assistant-new-chat-active"
-                          : undefined
-                      }
-                      aria-label={`${copy.newConversation}: ${item.name}`}
-                      disabled={busy}
-                      onClick={() => onNewConversation(item.id)}
-                    >
-                      <MessageSquarePlus size={14} />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                {!itemMenu && onOpenProfile && (
-                  <Tooltip content={copy.profile}>
-                    <IconButton
-                      variant="quiet"
-                      size="icon"
-                      aria-label={`${copy.profile}: ${item.name}`}
-                      onClick={() => onOpenProfile(item.id)}
-                    >
-                      <Settings size={14} />
-                    </IconButton>
-                  </Tooltip>
-                )}
-              </div>
+              </button>
+              {onNewConversation && (
+                <Tooltip content={copy.newConversation}>
+                  <button
+                    type="button"
+                    className="yomni-sidebar-group-action"
+                    aria-label={`${copy.newConversation}: ${item.name}`}
+                    disabled={busy}
+                    onClick={() => onNewConversation(item.id)}
+                  >
+                    <SquarePen size={15} aria-hidden="true" />
+                  </button>
+                </Tooltip>
+              )}
             </Menu>
             {!collapsed[item.id] && renderConversations ? (
               <div className="yomni-assistant-conversations">

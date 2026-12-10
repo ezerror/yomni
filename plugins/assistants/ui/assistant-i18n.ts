@@ -2,8 +2,6 @@ import { i18n } from "./i18n";
 
 const en = {
   actions: "Companion actions",
-  collapseChats: "Collapse chats",
-  expandChats: "Expand chats",
   archivedChats: "Archived chats",
   activeChats: "Active chats",
   selectChats: "Select chats",
@@ -98,8 +96,6 @@ const en = {
 
 const zh: Record<keyof typeof en, string> = {
   actions: "伙伴操作",
-  collapseChats: "收起对话",
-  expandChats: "展开对话",
   archivedChats: "已归档对话",
   activeChats: "当前对话",
   selectChats: "选择对话",

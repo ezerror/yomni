@@ -22,7 +22,8 @@ const artifacts = join(
 );
 const data = join(artifacts, "profile");
 await mkdir(data, { recursive: true });
-const plugins = await prepareBundledPlugins();
+const plugins =
+  process.env.YOMNI_E2E_PLUGINS ?? (await prepareBundledPlugins());
 const config = join(artifacts, "default.yml");
 await writeFile(
   config,
@@ -197,6 +198,7 @@ try {
   const localNew = page
     .locator(".yomni-assistant-list")
     .getByRole("button", { name: /新聊天:/ });
+  await page.locator(".yomni-assistant-list-item").first().hover();
   await localNew.first().click();
   await expect(welcome).toBeVisible();
   await expect(textbox).toBeEditable();
@@ -217,14 +219,19 @@ try {
     .locator(".yomni-assistant-contact")
     .filter({ hasText: "My companion" })
     .first();
+  const companion = group.locator(".yomni-assistant-list-item");
   const action = async (id, name) => {
     await row(id).click({ button: "right" });
     await page.getByRole("menuitem", { name, exact: true }).click();
   };
-  const groupAction = async (name) => {
-    await group
-      .getByRole("button", { name: "伙伴操作: My assistant", exact: true })
+  const openGroupMenu = async (scope = group) => {
+    await scope.locator(".yomni-assistant-list-item").hover();
+    await scope
+      .getByRole("button", { name: /^(伙伴操作|Companion actions):/ })
       .click();
+  };
+  const groupAction = async (name) => {
+    await openGroupMenu();
     await page.getByRole("menuitem", { name, exact: true }).click();
   };
   await action(firstId, "重命名");
@@ -255,16 +262,15 @@ try {
     path: join(artifacts, "conversation-menu-light.png"),
   });
   await page.keyboard.press("Escape");
-  await group
-    .getByRole("button", { name: "收起对话: My assistant", exact: true })
-    .click();
+  await expect(companion).toHaveAttribute("aria-expanded", "true");
+  await companion.click();
+  await expect(companion).toHaveAttribute("aria-expanded", "false");
   await expect(row(firstId)).toHaveCount(0);
   await expect(
     page.locator(".assistant-plugin-native .message-row.user"),
   ).toContainText("Second assistant draft message");
-  await group
-    .getByRole("button", { name: "展开对话: My assistant", exact: true })
-    .click();
+  await companion.press("Enter");
+  await expect(companion).toHaveAttribute("aria-expanded", "true");
   await expect(row(firstId)).toBeVisible();
   await action(firstId, "归档");
   await expect(row(firstId)).toHaveCount(0);
@@ -295,16 +301,13 @@ try {
   const groupB = page
     .locator(".yomni-assistant-contact")
     .filter({ hasText: "Assistant B" });
-  await groupB.locator(".yomni-assistant-list-item").click();
+  const companionB = groupB.locator(".yomni-assistant-list-item");
+  await companionB.click();
   await expect(textbox).toHaveValue("Unsent draft belonging to B");
-  await groupB
-    .getByRole("button", { name: "收起对话: Assistant B", exact: true })
-    .click();
+  await companionB.click();
   await page.reload();
   await expect(textbox).toHaveValue("Unsent draft belonging to B");
-  await expect(
-    groupB.getByRole("button", { name: "展开对话: Assistant B", exact: true }),
-  ).toBeVisible();
+  await expect(companionB).toHaveAttribute("aria-expanded", "false");
   await group.locator(".yomni-assistant-list-item").click();
   await expect(textbox).toHaveValue("Unsent draft belonging to A");
   assert.equal((await list()).length, 2);
@@ -338,9 +341,7 @@ try {
   await expect.poll(async () => (await list()).length).toBe(1);
   await action(firstId, "取消归档");
   await groupAction("当前对话");
-  await group
-    .getByRole("button", { name: "伙伴操作: My assistant", exact: true })
-    .click();
+  await openGroupMenu();
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(artifacts, "assistant-menu-light.png") });
   await page.getByRole("menuitem", { name: "记忆", exact: true }).click();
@@ -350,9 +351,7 @@ try {
     .getByRole("button", { name: "返回聊天", exact: true })
     .click();
   await expect(textbox).toHaveValue("Unsent draft belonging to A");
-  await groupB
-    .getByRole("button", { name: "伙伴操作: Assistant B", exact: true })
-    .click();
+  await openGroupMenu(groupB);
   await page.getByRole("menuitem", { name: "移除伙伴", exact: true }).click();
   const removeAssistant = page.getByRole("dialog", {
     name: "移除伙伴",
@@ -363,9 +362,7 @@ try {
     .getByRole("button", { name: "取消", exact: true })
     .click();
   await expect(groupB).toBeVisible();
-  await groupB
-    .getByRole("button", { name: "伙伴操作: Assistant B", exact: true })
-    .click();
+  await openGroupMenu(groupB);
   await page.getByRole("menuitem", { name: "移除伙伴", exact: true }).click();
   await removeAssistant
     .getByRole("button", { name: "移除伙伴", exact: true })
@@ -376,12 +373,22 @@ try {
     "Batch archive, conversation delete/cancel, direct memory navigation, assistant removal/cancel passed",
   );
   await selectWorkspaceMode(page, "Yomni Code");
+  const codingProjectPath = join(artifacts, "coding-project");
+  await mkdir(codingProjectPath);
+  await call("projectOperations", "importDirectory", {
+    path: codingProjectPath,
+    displayName: "Coding project",
+  });
   const codingInput = page
     .locator(".workspace .composer textarea")
     .filter({ visible: true })
     .first();
+  const codingProject = page.locator(".project-tree").filter({ hasText: "Coding project" });
+  await codingProject.locator(".project-row").hover();
+  const codingProjectId = await codingProject.getAttribute("data-project-id");
+  assert.ok(codingProjectId);
+  await codingProject.locator(".project-new").click();
   await expect(codingInput).toBeEditable();
-  await fresh.click();
   assert.equal((await list()).length, 1);
   await expect(
     page.locator(`.app-sidebar [data-sidebar-session="${firstId}"]`),
@@ -392,11 +399,10 @@ try {
     page.locator(".workspace .message-row.assistant").last(),
   ).toContainText("DRAFT_OK", { timeout: 45000 });
   await expect(page.locator(".workspace .plugin-header-slot")).toHaveCount(1);
-  const codingChat = (await list()).find((chat) => !chat.hidden);
-  assert.ok(codingChat);
-  const codingRow = page
-    .locator(`.app-sidebar [data-sidebar-session="${codingChat.id}"]`)
-    .first();
+  const codingRow = codingProject.locator("[data-sidebar-session]").first();
+  await expect(codingRow).toBeVisible();
+  const codingId = await codingRow.getAttribute("data-sidebar-session");
+  assert.ok(codingId);
   await codingRow.click({ button: "right" });
   await page.getByRole("menuitem", { name: "重命名", exact: true }).click();
   await page.locator(".conversation-inline-edit input").fill("Coding renamed");
@@ -406,22 +412,17 @@ try {
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(artifacts, "coding-shared-menu.png") });
   await page.keyboard.press("Escape");
-  const codingFold = page
-    .locator(".conversation-list-tools .sidebar-group-toggle")
-    .filter({ visible: true })
-    .first();
-  if (await codingFold.count()) {
-    await codingFold.click();
-    await expect(codingRow).not.toBeVisible();
-    await codingFold.click();
-    await expect(codingRow).toBeVisible();
-  }
+  const codingFold = codingProject.locator(".project-select");
+  await codingFold.click();
+  await expect(codingRow).not.toBeVisible();
+  await codingFold.click();
+  await expect(codingRow).toBeVisible();
   await selectWorkspaceMode(page, "Yomni Bots");
   await expect(textbox).toBeEditable();
   await expect(row(firstId)).toBeVisible();
   await expect(
     page.locator(
-      `.yomni-assistant-conversations [data-sidebar-session="${codingChat.id}"]`,
+      `.yomni-assistant-conversations [data-sidebar-session="${codingId}"]`,
     ),
   ).toHaveCount(0);
   record(
@@ -431,7 +432,7 @@ try {
   await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(artifacts, "draft-dark.png") });
-  await page.getByRole("button", { name: "模型与思考设置" }).click();
+  await page.getByRole("button", { name: "模型与思考", exact: true }).click();
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(artifacts, "model-menu-dark.png") });
   await page.keyboard.press("Escape");
@@ -444,9 +445,7 @@ try {
       .evaluate((n) => n.scrollWidth <= n.clientWidth),
     true,
   );
-  await group
-    .getByRole("button", { name: "伙伴操作: My assistant", exact: true })
-    .click();
+  await openGroupMenu();
   await page.waitForTimeout(250);
   await page.screenshot({
     path: join(artifacts, "assistant-menu-dark-narrow.png"),
@@ -456,16 +455,10 @@ try {
   await page.reload();
   await expect(
     page.getByRole("button", {
-      name: "Assistant actions: My assistant",
-      exact: true,
+      name: /^Companion actions:/,
     }),
   ).toBeVisible();
-  await page
-    .getByRole("button", {
-      name: "Assistant actions: My assistant",
-      exact: true,
-    })
-    .click();
+  await openGroupMenu();
   await expect(
     page.getByRole("menuitem", { name: "Archived chats", exact: true }),
   ).toBeVisible();
@@ -477,12 +470,7 @@ try {
   record(
     "History reopening, assistant-local new chat, second send, dark theme, model menu/Escape and narrow window passed",
   );
-  await page
-    .getByRole("button", {
-      name: "Assistant actions: My assistant",
-      exact: true,
-    })
-    .click();
+  await openGroupMenu();
   await page
     .getByRole("menuitem", { name: "Remove companion", exact: true })
     .click();
@@ -502,7 +490,8 @@ try {
     .locator(".yomni-assistant-settings-dialog")
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
-  assert.equal((await list()).length, 2);
+  assert.equal((await list()).length, 1);
+  assert.equal((await call("workflowQuery", "list", { args: [codingProjectId] })).length, 1);
   record(
     "Removing the final assistant keeps conversation records and exposes a working create action",
   );

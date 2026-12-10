@@ -178,7 +178,7 @@ export function ProjectRow({
         />
       )}
       <Menu
-        className={`project-row yomni-sidebar-title-row ${active ? "active" : ""}`}
+        className={`project-row yomni-sidebar-group-row yomni-sidebar-title-row ${active ? "active" : ""}`}
         items={items}
         label={t("project.actions")}
         onOpenChange={(open) => {
@@ -190,7 +190,7 @@ export function ProjectRow({
         }}
       >
         <button
-          className="project-select"
+          className="project-select yomni-sidebar-group-button"
           aria-current={active ? "true" : undefined}
           disabled={busy}
           aria-expanded={expanded}
@@ -236,7 +236,7 @@ export function ProjectRow({
           >
             <button
               type="button"
-              className="project-new"
+              className="project-new yomni-sidebar-group-action"
               disabled={busy}
               aria-label={t("navigation.newInProject", {
                 project: project.name,

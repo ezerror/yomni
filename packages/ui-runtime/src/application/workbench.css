@@ -78,21 +78,28 @@
   white-space: nowrap;
 }
 .yomni-menu-popover.workspace-mode-menu {
+  --workspace-mode-menu-radius: 14px;
+  --workspace-mode-menu-inset: 3px;
+  --workspace-mode-menu-border: 1px;
   box-sizing: border-box;
   width: min(248px, calc(100vw - 16px));
   min-width: 0;
-  border-radius: 14px;
+  border-width: var(--workspace-mode-menu-border);
+  border-radius: var(--workspace-mode-menu-radius);
 }
 .yomni-menu-popover.workspace-mode-menu .yomni-menu-panel {
   box-sizing: border-box;
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
-  padding: 6px;
+  padding: var(--workspace-mode-menu-inset);
 }
 .yomni-menu-popover.workspace-mode-menu .yomni-menu-item {
   min-height: 54px;
-  padding: 7px 10px;
-  border-radius: 9px;
+  padding: 7px 12px;
+  border-radius: calc(
+    var(--workspace-mode-menu-radius) - var(--workspace-mode-menu-inset) -
+      var(--workspace-mode-menu-border)
+  );
   font-size: 14px;
   line-height: 20px;
 }

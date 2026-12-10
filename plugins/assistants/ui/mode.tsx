@@ -626,14 +626,15 @@ function AssistantWorkspace({
               <AssistantAvatar
                 identity={item.id}
                 avatar={item.avatar}
-                size={24}
+                size={16}
               />
             ),
           }))}
           activeId={showGroup ? undefined : active?.id}
           onSelect={(id) => {
             controls.closeProfile();
-            void openAssistant(id);
+            if (showGroup || openFailed || contextAssistant?.id !== id)
+              void openAssistant(id);
           }}
           onCreate={controls.openCreate}
           onNewConversation={(id) => {
@@ -679,8 +680,6 @@ function AssistantWorkspace({
           }}
           labels={{
             actions: t("actions"),
-            expand: t("expandChats"),
-            collapse: t("collapseChats"),
             title: t("assistants"),
             create: t("create"),
             empty: t("empty"),

@@ -10,6 +10,7 @@ import {
   resizeNativeWorkbench,
 } from "./native-window.mjs";
 import {
+  nativeContributionCall,
   nativeServiceCall,
   prepareAccount,
   selectWorkspaceMode,
@@ -58,14 +59,20 @@ const menu = () => page.getByRole("menu", { name: /^(切换工作区|Switch work
 const option = (name) => menu().getByRole("menuitemradio", { name, exact: true });
 const choose = (name) => selectWorkspaceMode(page, name);
 const accountMenu = () => page.locator(".yomni-status-bar:visible .account-menu button[aria-haspopup]");
-const capture = async (name) => {
-  await page.mouse.move(600, 20);
+const capture = async (name, keepPointer = false) => {
+  if (!keepPointer) await page.mouse.move(600, 20);
   await page.waitForTimeout(500);
   const path = join(artifacts, `${name}.png`);
   await page.screenshot({ path, animations: "disabled" });
   result.screenshots.push(path);
 };
 const selected = (name) => expect(switcher()).toHaveText(name);
+const groupGeometry = (button) =>
+  button.evaluate((element) => {
+    const row = element.parentElement.getBoundingClientRect();
+    const title = element.querySelector(".yomni-sidebar-overflow-text").getBoundingClientRect();
+    return { rowHeight: row.height, titleInset: title.x - row.x };
+  });
 const appearance = async (locale, mode, width = 1180) => {
   await nativeServiceCall(page, "appearance", "setMode", { mode });
   await page.evaluate(
@@ -124,8 +131,28 @@ try {
   await appearance("zh-CN", "dark");
   await selected("Yomni Code");
   await expect(page.locator(".project-picker").first()).toBeVisible();
-  await sharedShell();
+  const codeSidebar = await sharedShell();
+  const projectPath = join(artifacts, "sidebar-project");
+  await mkdir(projectPath);
+  await nativeContributionCall(page, ["yomni.app-shell.workspace"], "projectOperations", "importDirectory", {
+    path: projectPath,
+    displayName: "Sidebar project",
+  });
+  const project = codeSidebar.getByRole("button", { name: "Sidebar project", exact: true });
+  await expect(project).toBeVisible();
+  const projectGeometry = await groupGeometry(project);
+  const navigationLabel = codeSidebar.getByRole("button", { name: "插件", exact: true });
+  const newChat = codeSidebar.locator(".app-sidebar-new").first();
+  for (const property of ["font-family", "font-size", "font-weight", "line-height", "color"]) {
+    const expected = await navigationLabel.evaluate(
+      (button, property) => getComputedStyle(button).getPropertyValue(property),
+      property,
+    );
+    await expect(newChat).toHaveCSS(property, expected);
+  }
   await capture("coding-dark-zh");
+  await project.hover();
+  await capture("coding-project-hover-dark", true);
   await page.evaluate(() => {
     const shell = document.querySelector(".application-layout");
     const sidebar = document.querySelector(".app-sidebar");
@@ -166,6 +193,20 @@ try {
   await expect(option("Yomni Bots")).toHaveAttribute("aria-checked", "false");
   await expect(option("Yomni Code")).toBeFocused();
   await capture("mode-menu-code-dark");
+  const botsOption = option("Yomni Bots");
+  await botsOption.hover();
+  await expect(botsOption).toBeFocused();
+  const menuPanel = menu();
+  const popup = page.locator(".workspace-mode-menu:visible");
+  await expect(menuPanel).toHaveCSS("padding", "3px");
+  await expect(botsOption).toHaveCSS("border-radius", "10px");
+  await expect(popup).toHaveCSS("border-radius", "14px");
+  await expect(botsOption).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(option("Yomni Code")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await capture("mode-menu-hover-dark", true);
+  await page.keyboard.press("ArrowUp");
+  await expect(option("Yomni Code")).toBeFocused();
+  await expect(botsOption).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await page.keyboard.press("Escape");
   await expect(menu()).toHaveCount(0);
   await expect(switcher()).toBeFocused();
@@ -181,7 +222,21 @@ try {
   await expect(bot).toHaveCSS("font-size", "14px");
   await expect(bot).toHaveCSS("font-weight", "430");
   await expect(bot).toHaveCSS("line-height", "21px");
+  expect(await groupGeometry(bot)).toEqual(projectGeometry);
+  const botRow = bot.locator("..");
+  const botMenu = botRow.getByRole("button", { name: /^伙伴操作:/ });
+  await expect(botRow.locator(".yomni-sidebar-group-toggle")).toHaveCount(0);
+  await expect(botRow).toHaveCSS("height", "30px");
+  await expect(bot).toHaveAttribute("aria-expanded", "true");
   await capture("assistant-dark-zh");
+  await expect(botMenu).toHaveCSS("opacity", "0");
+  await bot.hover();
+  await expect(botMenu).toHaveCSS("opacity", "1");
+  await capture("assistant-row-hover-dark", true);
+  await bot.click();
+  await expect(bot).toHaveAttribute("aria-expanded", "false");
+  await bot.press("Enter");
+  await expect(bot).toHaveAttribute("aria-expanded", "true");
   await sidebar.getByRole("button", { name: "插件", exact: true }).click();
   await expect(page.locator(".plugins-workbench")).toBeVisible();
   await sharedShell();
@@ -189,7 +244,8 @@ try {
   await sidebar.locator(".app-sidebar-new").click();
   await expect(page.locator(".plugins-workbench:visible")).toHaveCount(0);
   await expect(page.locator(".assistant-plugin-native")).toBeVisible();
-  await sidebar.getByRole("button", { name: /^伙伴操作:/ }).click();
+  await bot.hover();
+  await botMenu.click();
   await page.getByRole("menuitem", { name: "个人档案", exact: true }).click();
   await expect(page.locator(".yomni-assistant-profile")).toBeVisible();
   await sharedShell();
@@ -252,6 +308,7 @@ try {
   await page.keyboard.press("Enter");
   await selected("Yomni Code");
   await expect(page.locator(".project-picker").first()).toBeVisible();
+  await expect(page.locator(".workspace-mode-menu")).toHaveCount(0);
   await switcher().press("Enter");
   await expect(option("Yomni Code")).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -268,6 +325,8 @@ try {
   await expect(option("Yomni Bots")).toHaveAttribute("aria-checked", "true");
   await expect(option("Yomni Bots")).toHaveAccessibleDescription("Chat and work with your bots");
   await capture("mode-menu-bots-light");
+  await option("Yomni Code").hover();
+  await capture("mode-menu-hover-light", true);
   await page.keyboard.press("Escape");
   await capture("assistant-light-en");
   await choose("Yomni Code");

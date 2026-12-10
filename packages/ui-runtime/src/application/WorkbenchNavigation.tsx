@@ -80,7 +80,9 @@ export function WorkbenchEntry({
     <button
       type="button"
       className={
-        sidebar ? "app-sidebar-new workbench-entry" : "workbench-entry"
+        sidebar
+          ? "app-sidebar-new workbench-entry yomni-sidebar-navigation-button"
+          : "workbench-entry"
       }
       aria-label={title}
       aria-current={active === id ? "page" : undefined}

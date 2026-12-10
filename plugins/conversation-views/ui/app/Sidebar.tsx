@@ -5,7 +5,6 @@ import {
 import { useSidebarLayout } from "./sidebar-preferences";
 import { domainProjectId } from "./project-scope";
 import { AnimatedSidebarHeader } from "@yomni/ui/animated-sidebar";
-import { Button } from "@yomni/ui/primitives";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { MessageSquarePlus, Search } from "@yomni/ui/icons";
 import { YomniBrand } from "@yomni/ui/yomni-brand";
@@ -141,18 +140,17 @@ export function Sidebar({
             : t("conversation.new")
         }
       >
-        <Button
+        <button
           type="button"
-          variant="quiet"
-          className="app-sidebar-new"
+          className="app-sidebar-new yomni-sidebar-navigation-button"
           aria-disabled={busy || undefined}
           onClick={() => {
             if (!busy) onNew();
           }}
         >
-          <MessageSquarePlus size={15} />
-          {t("conversation.new")}
-        </Button>
+          <MessageSquarePlus size={15} aria-hidden="true" />
+          <span>{t("conversation.new")}</span>
+        </button>
       </Tooltip>
       {navigation}
       <div className="app-sidebar-work-scroll">

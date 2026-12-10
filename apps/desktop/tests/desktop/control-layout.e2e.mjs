@@ -168,7 +168,7 @@ try {
     const newChat = page.locator(".app-sidebar-new:visible");
     const icon = await newChat.locator("svg").first().boundingBox();
     const navIcon = await page
-      .locator(".app-sidebar .yomni-sidebar-navigation-button:visible svg")
+      .locator(".app-sidebar .yomni-sidebar-navigation-button[data-workbench-id]:visible svg")
       .first()
       .boundingBox();
     assert(

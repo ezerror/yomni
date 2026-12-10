@@ -129,7 +129,7 @@ try {
 
   for (const label of [
     sidebar.locator(".app-sidebar-new").first(),
-    sidebar.locator(".yomni-sidebar-navigation-button").first(),
+    sidebar.locator(".yomni-sidebar-navigation-button[data-workbench-id]").first(),
     shortProjectButton,
   ]) {
     await expect(label).toHaveCSS("font-size", "14px");

@@ -24,6 +24,7 @@ import { hasTextLabel } from "./tooltip.js";
 
 const MENU_SAFE_LIMIT = 350;
 const MENU_SAFE_CHECK = 40;
+const menuMovementKeys = ["ArrowDown", "ArrowUp", "Home", "End"];
 type Point = { x: number; y: number };
 function inTriangle(p: Point, a: Point, b: Point, c: Point): boolean {
   const cross = (p1: Point, p2: Point, p3: Point) =>
@@ -35,7 +36,7 @@ function inTriangle(p: Point, a: Point, b: Point, c: Point): boolean {
 }
 
 function menuNavigation(event: React.KeyboardEvent<HTMLDivElement>) {
-  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  if (!menuMovementKeys.includes(event.key)) return;
   const target = event.target as HTMLElement;
   if (!target.matches('[role="menuitem"], [role="menuitemradio"]')) return;
   const menu = target.closest('[role="menu"]');
@@ -424,6 +425,15 @@ export function MenuItems({
           key={`${item.label}-${index}`}
           onPointerEnter={(event) => {
             if (event.pointerType === "touch") return;
+            const entry = event.currentTarget;
+            if (
+              item.role === "menuitemradio" &&
+              !item.disabled &&
+              entry.parentElement?.contains(entry.ownerDocument.activeElement)
+            )
+              entry.querySelector<HTMLButtonElement>(":scope > button")?.focus({
+                preventScroll: true,
+              });
             hover(item, pointer.current, {
               x: event.clientX,
               y: event.clientY,
@@ -454,6 +464,10 @@ export function MenuItems({
             data-menu-managed="true"
             data-menu-hovered={hovered === item.label || undefined}
             onKeyDown={(event) => {
+              if (item.role === "menuitemradio" && menuMovementKeys.includes(event.key)) {
+                cancel();
+                setHovered(null);
+              }
               if (event.key === "ArrowRight" && item.children) {
                 cancel();
                 event.preventDefault();
