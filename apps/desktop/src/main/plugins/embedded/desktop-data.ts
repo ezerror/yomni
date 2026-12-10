@@ -1,4 +1,7 @@
 import { WORKSPACE_BINDING_CONTRACT } from "@yomni/contracts/workspace-bindings";
+import { PROJECT_CATALOG_CONTRACT } from "@yomni/contracts/projects";
+import { WORKSPACE_RESOURCES_CONTRACT } from "@yomni/contracts/workspace-resources";
+import { WORKTREE_CATALOG_CONTRACT } from "@yomni/contracts/worktrees";
 import type { PluginSource } from "@yomni/plugin-host";
 import {
   CONVERSATION_WORKFLOW_QUERY,
@@ -79,10 +82,45 @@ export const desktopWorkspaceSource: PluginSource = {
     apiVersion: 1,
     version: "1.0.0",
     main: "embedded",
-    permissions: ["yomni.app-workspaces.read", "yomni.app-workspaces.write"],
+    permissions: [
+      "yomni.app-workspaces.read",
+      "yomni.app-workspaces.write",
+      "yomni.app-projects.read",
+      "yomni.workspace-resources.manage",
+      "yomni.worktrees.read",
+      "yomni.fs.read",
+      "yomni.process.spawn",
+      "yomni.storage.read",
+    ],
+    optionalPermissions: [
+      "yomni.app-projects.read",
+      "yomni.workspace-resources.manage",
+      "yomni.worktrees.read",
+      "yomni.fs.read",
+      "yomni.process.spawn",
+      "yomni.storage.read",
+    ],
     declarations: {},
     consumes: {
       workspaceBindings: { ...WORKSPACE_BINDING_CONTRACT, autoBind: true },
+      projects: {
+        ...PROJECT_CATALOG_CONTRACT,
+        autoBind: true,
+        optional: true,
+        bindingMode: "dynamic",
+      },
+      workspaceResources: {
+        ...WORKSPACE_RESOURCES_CONTRACT,
+        autoBind: true,
+        optional: true,
+        bindingMode: "dynamic",
+      },
+      worktreeCatalog: {
+        ...WORKTREE_CATALOG_CONTRACT,
+        autoBind: true,
+        optional: true,
+        bindingMode: "dynamic",
+      },
     },
   },
   load: async () => ({ activate: async () => ({}) }),

@@ -1041,11 +1041,9 @@ export function registerPluginUiIpc(
         );
       if (!descriptor.commands?.includes(call.id))
         throw new Error("Command not admitted by this panel");
-      const result = await plugins.uiCommand(
-        panel.request,
-        context,
-        call.id,
-        call.input,
+      const result = await withNativeWindow(
+        BrowserWindow.fromWebContents(event.sender)!,
+        () => plugins.uiCommand(panel.request, context, call.id, call.input),
       );
       signal.throwIfAborted();
       return result;
@@ -1105,11 +1103,8 @@ export function registerPluginUiIpc(
     if (!requestSignal) throw new Error("Native window source unavailable");
     const signal = requestSignal(event.sender);
     const bound = await bindUiRequest(value.request, signal, 150000);
-    return plugins.uiCommand(
-      bound.request,
-      bound.context,
-      value.id,
-      value.input,
+    return withNativeWindow(window, () =>
+      plugins.uiCommand(bound.request, bound.context, value.id, value.input),
     );
   });
   ipcMain.handle("plugins:ui-request", async (event, input: unknown) => {

@@ -39,6 +39,7 @@ import { redactHistory } from "../services/history-redaction";
 import { NativeConversationRequests } from "./native-conversation-requests";
 import type { ComposerClient } from "@yomni/plugin-sdk/composer-drafts";
 import { withNativeWindow } from "../platform/native-window-context";
+import { fileNavigationWindow } from "../plugins/navigation/file-navigation-service";
 import { writeClipboardText } from "../platform/clipboard";
 import type { ModelConversationClient } from "@yomni/plugin-sdk/model-profiles";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
@@ -1013,7 +1014,11 @@ export class SurfaceService {
       throw new Error(
         "Panel must belong to this plugin and support the source scope",
       );
-    const parent = this.navigationWindow();
+    const destination = fileNavigationWindow(
+      context.sessionId,
+      context.projectId,
+    );
+    const parent = destination ?? this.navigationWindow();
     if (!parent) throw new Error("Application window unavailable");
     // Conversation-bound panels opened from a project surface use the same
     // renderer-side session creation as the launcher, before any page is mounted.
@@ -1044,6 +1049,14 @@ export class SurfaceService {
       context.signal,
     );
     context.signal.throwIfAborted();
+    if (destination && projectId) {
+      destination.webContents.send("surfaces:open-conversation", {
+        projectId,
+        sessionId: context.sessionId,
+        panel: { id, ...(resource ? { resource } : {}) },
+      });
+      return;
+    }
     parent.webContents.send("surfaces:open-panel", {
       id,
       ...(resource ? { resource } : {}),
@@ -2335,19 +2348,21 @@ export class SurfaceService {
     try {
       if (lease) entry.panelBinding!.assert(lease.epoch);
       const workspace = await this.currentWorkspace(sender, epoch, false);
-      const result = await this.plugins.uiCommand(
-        request,
-        {
-          projectId: entry.projectId,
-          sessionId: request.sessionId,
-          runId: "user-interface",
-          ...(workspace ? { workspacePath: workspace.path } : {}),
-          signal:
-            lease?.signal ??
-            (entry.publicController ??= new AbortController()).signal,
-        },
-        id,
-        input,
+      const result = await withNativeWindow(entry.parent, () =>
+        this.plugins.uiCommand(
+          request,
+          {
+            projectId: entry.projectId,
+            sessionId: request.sessionId,
+            runId: "user-interface",
+            ...(workspace ? { workspacePath: workspace.path } : {}),
+            signal:
+              lease?.signal ??
+              (entry.publicController ??= new AbortController()).signal,
+          },
+          id,
+          input,
+        ),
       );
       if (lease) entry.panelBinding!.assert(lease.epoch);
       if (this.entries.get(entry.id) !== entry)

@@ -301,7 +301,11 @@ export function registerTerminalPanel(
     scope: "conversation",
     hostRenderer: "terminal",
     nativeCapabilities: ["terminal"],
-    requiredPermissions: ["yomni.process.spawn"],
+    requiredPermissions: [
+      "yomni.process.spawn",
+      "yomni.storage.read",
+      "yomni.storage.write",
+    ],
     // Temporary action transport: 65536 characters may expand sixfold in JSON.
     commandLimits: { maxInputChars: 400_000 },
     commands: [

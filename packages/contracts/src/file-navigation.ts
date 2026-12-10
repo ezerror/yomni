@@ -6,6 +6,8 @@ export interface OpenFileInput {
   endLine?: number;
   endColumn?: number;
   preview?: boolean;
+  /** On a user-facing surface, open in the registered workspace that owns the path. */
+  preferOwningWorktree?: boolean;
 }
 export interface OpenFileResult {
   opened: boolean;
@@ -23,6 +25,7 @@ export const FILE_OPEN_CAPABILITY: PluginCapabilityDefinition = {
     properties: {
       path: { type: "string", minLength: 1, maxLength: 4096 },
       preview: { type: "boolean" },
+      preferOwningWorktree: { type: "boolean" },
       ...Object.fromEntries(
         ["line", "column", "endLine", "endColumn"].map((key) => [
           key,

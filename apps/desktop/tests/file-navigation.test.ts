@@ -11,8 +11,11 @@ import type { PluginRuntime } from "@yomni/plugin-host";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { ProviderRegistry } from "../../../packages/plugin-host/src/provider-registry";
 import { DefaultProviderStore } from "../src/main/plugins/providers/default-provider-store";
-import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
-import { localizeMetadata } from "@yomni/contracts";
+import {
+  fileNavigationWindow,
+  registerFileNavigation,
+} from "../src/main/plugins/navigation/file-navigation-service";
+import { FILE_OPEN_CAPABILITY, localizeMetadata } from "@yomni/contracts";
 let directory: string;
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "yomni-providers-"));
@@ -40,7 +43,7 @@ const definition = {
   },
 };
 const refs = [{ id: definition.id, version: 1 }];
-async function fixture() {
+async function fixture(admitFileNavigation = false) {
   const enabled = new Set(["example", "caller", "one", "two"]);
   const grants = new Map<string, readonly PluginPermission[]>(
     ["caller", "one", "two"].map((owner) => [owner, ["yomni.fs.read"]]),
@@ -50,7 +53,9 @@ async function fixture() {
     (owner) => enabled.has(owner),
     (owner) => grants.get(owner) ?? [],
     undefined,
-    (owner, id) => id.startsWith(owner + "."),
+    (owner, id) =>
+      id.startsWith(owner + ".") ||
+      (admitFileNavigation && owner === "caller" && id === "yomni.files.open"),
   );
   const providers = new ProviderRegistry(
     commands,
@@ -424,6 +429,101 @@ describe("generic capability providers", () => {
         promptForConsent: false,
       }),
     ).toThrow();
+  });
+  it("retargets only an opted-in file request and keeps the original caller and location", async () => {
+    const f = await fixture(true);
+    const workspacePath = join(directory, "sibling");
+    const path = join(workspacePath, "file.ts");
+    const window = {} as import("electron").BrowserWindow;
+    const navigate = vi.fn(async () => ({
+      path,
+      workspacePath,
+      sessionId: "target",
+      projectId: "sibling",
+      window,
+    }));
+    registerFileNavigation(
+      {
+        commands: f.commands,
+        providers: f.providers,
+      } as unknown as PluginRuntime,
+      navigate,
+    );
+    const open = vi.fn<NonNullable<PluginCommandContribution["run"]>>(
+      async (_input, execution) => {
+        expect(
+          fileNavigationWindow(
+            execution.context.sessionId,
+            execution.context.projectId,
+          ),
+        ).toBe(window);
+        expect(fileNavigationWindow("other", "sibling")).toBeUndefined();
+        return { opened: true };
+      },
+    );
+    f.commands.register(
+      "one",
+      [
+        {
+          id: "one.file",
+          visibility: "public",
+          title: "File",
+          requiredPermissions: [],
+          inputSchema: FILE_OPEN_CAPABILITY.inputSchema,
+          run: open,
+        },
+      ],
+      context().signal,
+    );
+    f.providers.register(
+      "one",
+      [],
+      [
+        {
+          id: "one.file-provider",
+          capability: "yomni.files.open",
+          version: 1,
+          title: "File viewer",
+          command: "one.file",
+        },
+      ],
+      context().signal,
+    );
+    const run = (path: string) =>
+      f.commands.executeBound(
+        "caller",
+        "yomni.files.open",
+        {
+          path,
+          line: 8,
+          column: 3,
+          preview: true,
+          preferOwningWorktree: true,
+        },
+        context(),
+        request,
+        ["yomni.files.open"],
+      );
+
+    await expect(run(path)).resolves.toEqual({ opened: true });
+    expect(open.mock.calls[0]?.[0]).toEqual({
+      path,
+      line: 8,
+      column: 3,
+      preview: true,
+    });
+    expect(open.mock.calls[0]?.[1].context).toMatchObject({
+      projectId: "sibling",
+      sessionId: "target",
+      workspacePath,
+    });
+    expect(f.approve.mock.calls[0]?.[0].source).toBe("caller");
+    expect(fileNavigationWindow("target", "sibling")).toBeUndefined();
+    await expect(run("ssh://other/home/file.ts")).resolves.toEqual({
+      opened: false,
+    });
+    expect(navigate).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledOnce();
   });
 });
 

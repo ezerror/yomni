@@ -18,6 +18,7 @@ import {
 } from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { BrowserWindow, dialog } from "electron";
+import { findNativeWindow } from "../platform/native-window-context";
 import { writeClipboardText } from "../platform/clipboard";
 import { registerClipboardCommands } from "./clipboard/clipboard-command-service";
 import { localData } from "./local-data";
@@ -118,6 +119,13 @@ export interface PluginServiceOptions {
     projectId: string | undefined,
     sessionId?: string,
   ) => Promise<string | undefined>;
+  readonly workspaceFileNavigation?: (
+    path: string,
+    context: import("@yomni/contracts").ToolContext,
+  ) => Promise<
+    | import("./navigation/workspace-file-navigation").WorkspaceFileDestination
+    | undefined
+  >;
   readonly configurationScopeCommitted?: (
     projectId: string | null,
     sessionId?: string,
@@ -1475,7 +1483,21 @@ export class PluginService {
         true,
       ),
     );
-    registerFileNavigation(this.runtime);
+    registerFileNavigation(this.runtime, async (path, execution) => {
+      const source = this.publicCommandSources.getStore();
+      const window = source?.window ?? findNativeWindow();
+      if (
+        !window ||
+        window.isDestroyed() ||
+        (source && source.context.sessionId !== execution.context.sessionId)
+      )
+        return;
+      const destination = await this.options.workspaceFileNavigation?.(
+        path,
+        execution.context,
+      );
+      return destination && { ...destination, window };
+    });
     registerAttachmentCapabilities(this.runtime);
     registerBrowserNavigation(this.runtime);
     registerClipboardCommands(this.runtime, writeClipboardText);

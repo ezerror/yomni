@@ -154,24 +154,25 @@ export function createTerminalLinkActions(
           const system = (path = file.path) => api.command.execute("yomni.terminal.link", {
             tabId: current.tabId, path, action: "system",
           });
-          const browse = (path: string) => api.command.execute("yomni.files.open", { path }).then(checkOpened);
+          const openFile = (location: import("@yomni/contracts").OpenFileInput) =>
+            api.command.execute("yomni.files.open", { ...location, preferOwningWorktree: true }).then(checkOpened);
+          const browse = (path: string) => openFile({ path });
           const remote = file.path.startsWith("ssh://");
           if (file.kind === "directory") {
             add("folder", t.folder, remote ? () => browse(file.path) : system);
             if (!remote) add("browseFolder", t.browseFolder, () => browse(file.path));
-            primary = alternate = "folder";
+            primary = remote ? "folder" : "browseFolder";
+            alternate = "folder";
           } else {
             const location = { ...target.location, path: file.path };
-            add("editor", t.editor, () =>
-              api.command.execute("yomni.files.open", location).then(checkOpened));
+            add("editor", t.editor, () => openFile(location));
             primary = alternate = "editor";
             if (!remote) {
               add("systemFile", t.systemFile, system);
               alternate = "systemFile";
             }
             if (/\.html?$/i.test(file.path)) {
-              add("preview", t.preview, () =>
-                api.command.execute("yomni.files.open", { path: file.path, preview: true }).then(checkOpened));
+              add("preview", t.preview, () => openFile({ path: file.path, preview: true }));
               if (!remote && !location.line) primary = "systemFile";
               alternate = "preview";
             }

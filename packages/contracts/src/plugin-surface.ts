@@ -298,7 +298,12 @@ export interface PluginSurfaceApi {
   updateConversation(id: string, state: ConversationViewState): Promise<void>;
   rebindConversation(id: string, sessionId: string): Promise<void>;
   onOpenConversation(
-    listener: (value: { projectId: string; sessionId: string; messageId?: string }) => void,
+    listener: (value: {
+      projectId: string;
+      sessionId: string;
+      messageId?: string;
+      panel?: { id: string; resource?: string };
+    }) => void,
   ): () => void;
   stageDocument(request: { id: string; projectId: string }): Promise<string>;
   document(html: string): Promise<string>;

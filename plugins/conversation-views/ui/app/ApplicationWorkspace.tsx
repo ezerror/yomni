@@ -635,6 +635,7 @@ export function ApplicationWorkspace({
         void openConversation(value.sessionId, {
           messageId: value.messageId,
           expectedProjectId: value.projectId,
+          ...(value.panel ? { target: { type: "panel", sessionId: value.sessionId, ...value.panel } } : {}),
         });
       }),
     [projects.snapshot?.activeId, scope],

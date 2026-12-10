@@ -162,6 +162,11 @@ test("Yomni command declarations match registration; panel is conversation-bound
     assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.list"));
     assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.change"));
     assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.run-new"));
+    for (const command of f.contributions.commands) {
+      if (!f.panel.commands.includes(command.id)) continue;
+      for (const permission of command.requiredPermissions)
+        assert.ok(f.panel.requiredPermissions.includes(permission), `${command.id} requires ${permission}`);
+    }
   }));
 
 test("quick commands persist across activation and isolate project edits", async () => {

@@ -68,10 +68,12 @@ export class ConversationWorkspaceClient {
   createConversation(
     projectId: string | undefined,
     resource: ConversationWorkspaceBinding,
+    scope?: ServiceCallScope,
   ): Promise<{ sessionId: string }> {
-    return this.handle.call("createConversation", {
-      ...(projectId ? { projectId } : {}),
-      resource,
-    }) as Promise<{ sessionId: string }>;
+    return this.handle.call(
+      "createConversation",
+      { ...(projectId ? { projectId } : {}), resource },
+      scope,
+    ) as Promise<{ sessionId: string }>;
   }
 }

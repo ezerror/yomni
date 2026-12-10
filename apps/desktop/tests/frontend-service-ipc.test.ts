@@ -388,6 +388,41 @@ function hostPanelWindow(id: number) {
   });
 }
 
+it("keeps the admitted window when a native panel invokes a file command", async () => {
+  const host = await fixture();
+  const window = hostPanelWindow(12);
+  ipc.windows.set(host.sender.id, window);
+  const descriptors = host.plugins.uiList();
+  Object.assign(host.plugins, {
+    uiList: () =>
+      descriptors.map((item) => ({ ...item, commands: ["yomni.files.open"] })),
+    uiCommand: async () => {
+      await Promise.resolve();
+      return currentNativeWindow().id;
+    },
+  });
+  registerPluginUiIpc(host.plugins as never, {} as never);
+  const opened = await ipc.handlers.get("plugins:host-panel-open")!(
+    host.event,
+    {
+      id: "example.page.view",
+      projectId: "project",
+      sessionId: "",
+      locale: "en",
+    },
+  );
+  const run = ipc.handlers.get("plugins:host-panel-call")!;
+  const result = await run(host.event, {
+    token: opened.token,
+    operation: "yomni.command.execute",
+    input: {
+      id: "yomni.files.open",
+      input: { path: "main.ts", preferOwningWorktree: true },
+    },
+  });
+  expect(unwrapHostPanelReply(result)).toBe(window.id);
+});
+
 it("trusted panel services share the broker and revoke token channels on suspend, close and plugin removal", async () => {
   const host = await fixture();
   ipc.windows.set(host.sender.id, hostPanelWindow(host.sender.id));

@@ -13,6 +13,10 @@ import { ModelConversationClient } from "@yomni/plugin-sdk/model-profiles";
 import { ComposerInputsClient } from "@yomni/plugin-sdk/composer";
 import { configurationLifecycleSource } from "./platform/configuration-lifecycle-source";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import type { ProjectCatalogEvent } from "@yomni/contracts/projects";
+import type { ProjectWorktreeIdentities } from "@yomni/contracts/worktrees";
+import { createWorkspaceFileNavigation } from "./plugins/navigation/workspace-file-navigation";
 import { AsyncResource } from "node:async_hooks";
 import { commandsSource } from "./platform/commands-source";
 import { ComposerClient } from "@yomni/plugin-sdk/composer-drafts";
@@ -416,6 +420,35 @@ app.whenReady().then(async () => {
   const workspaceBindings = new ConversationWorkspaceClient(
     nativeHandle(DESKTOP_WORKSPACE_OWNER, "workspaceBindings"),
   );
+  const workspaceResources = new WorkspaceResourceClient(
+    nativeHandle(DESKTOP_WORKSPACE_OWNER, "workspaceResources"),
+  );
+  const projectCatalog = nativeHandle(DESKTOP_WORKSPACE_OWNER, "projects");
+  const worktreeCatalog = nativeHandle(
+    DESKTOP_WORKSPACE_OWNER,
+    "worktreeCatalog",
+  );
+  const workspaceFileNavigation = AsyncResource.bind(
+    createWorkspaceFileNavigation({
+      projects: async (signal) =>
+        (
+          (await projectCatalog.call(
+            "snapshot",
+            {},
+            { signal },
+          )) as ProjectCatalogEvent
+        ).snapshot.items,
+      resources: (signal) => workspaceResources.list({ signal }),
+      worktrees: (projectId, paths, signal) =>
+        worktreeCatalog.call(
+          "identities",
+          { paths },
+          { projectId, signal },
+        ) as Promise<ProjectWorktreeIdentities>,
+      conversations,
+      bindings: workspaceBindings,
+    }),
+  );
   let nativeWorkspaceBindings =
     (): readonly import("@yomni/contracts/ui-frames").NativeUiBinding[] => [];
   let terminalResourcePanels = (): ReturnType<TerminalService["resourcePanels"]> => new Map();
@@ -631,6 +664,7 @@ app.whenReady().then(async () => {
           }
         : {}),
       development: !releaseRuntime && !!process.env.YOMNI_DEV_BRIDGE_DIR,
+      workspaceFileNavigation,
       configurationWorkspace: async (projectId, sessionId) =>
         (
           await workspaceBindings.context({

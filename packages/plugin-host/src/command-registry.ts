@@ -455,6 +455,13 @@ export class CommandRegistry {
   authority(context: ToolContext): CommandAuthority | undefined {
     return this.dispatcher.authority(context);
   }
+  withRetargetedContext<T>(
+    source: ToolContext,
+    target: ToolContext,
+    operation: () => T,
+  ): T {
+    return this.dispatcher.withRetargetedContext(source, target, operation);
+  }
   currentContext(): ToolContext | undefined {
     return this.dispatcher.currentContext();
   }

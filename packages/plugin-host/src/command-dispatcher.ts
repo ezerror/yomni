@@ -87,6 +87,16 @@ export class CommandDispatcher {
   authority(context: ToolContext): CommandAuthority | undefined {
     return this.policies.get(context);
   }
+  /** Retarget a host operation while preserving the original caller and its restrictions. */
+  withRetargetedContext<T>(
+    source: ToolContext,
+    target: ToolContext,
+    operation: () => T,
+  ): T {
+    const authority = this.authority(source);
+    if (authority) this.policies.set(target, authority);
+    return this.invocations.run(target, operation);
+  }
   constructor(
     private readonly lookup: (id: string) => CommandEntry | undefined,
     private readonly available: (owner: string, projectId: string) => boolean,
