@@ -160,8 +160,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: var(--yomni-sidebar-row-height, 30px);
-  min-height: 30px;
+  min-height: var(--yomni-sidebar-row-height, 30px);
   min-width: 0;
   padding: 4px 30px 4px 8px;
   border: 0;
@@ -170,7 +169,7 @@
   background: transparent;
   color: var(--yomni-ink);
   font: inherit;
-  font-weight: var(--font-ui-weight, 430);
+  font-weight: var(--yomni-sidebar-font-weight, var(--font-ui-weight, 430));
   text-align: left;
   cursor: pointer;
   transition: background-color calc(0.18s * var(--yomni-motion-time-scale, 1));

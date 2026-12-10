@@ -36,22 +36,24 @@
   color: var(--yomni-ink);
   background: var(--yomni-soft);
 }
-.app-sidebar .app-sidebar-new {
+.yomni-chat-app[data-variant="workspace"] .app-sidebar button.app-sidebar-new[type] {
   display: flex;
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
   flex: none;
   min-height: var(--yomni-sidebar-row-height, 30px);
-  height: var(--yomni-sidebar-row-height, 30px);
   width: 100%;
   padding: 4.5px 8px;
+  border: 0;
+  border-radius: var(--yomni-sidebar-row-radius, 8px);
   corner-shape: superellipse(1.5);
   background: transparent;
-  color: var(--yomni-ink);
+  color: color-mix(in oklab, var(--yomni-ink) 85%, transparent);
   font: inherit;
   font-size: var(--font-sidebar);
-  font-weight: var(--font-ui-weight, 430);
+  font-weight: var(--yomni-sidebar-font-weight, 430);
+  line-height: var(--yomni-sidebar-line-height, 1.5);
   cursor: pointer;
 }
 .app-sidebar .app-sidebar-new.yomni-button:hover {
@@ -295,12 +297,6 @@
 .app-sidebar .project-picker .project-list {
   min-width: 0;
 }
-.app-sidebar .conversation-list-heading h2,
-.app-sidebar .yomni-animated-sidebar-group-label {
-  font-size: 12px;
-  font-weight: var(--font-ui-weight, 430);
-  color: var(--yomni-muted);
-}
 .app-sidebar .conversation-list-heading-text {
   padding: 5px 32px 5px 8px;
 }
@@ -331,10 +327,10 @@
   min-height: 30px;
   box-sizing: border-box;
   padding: 4px 8px;
-  font-family: var(--font-ui-family);
-  line-height: 19px;
+  font-family: inherit;
+  line-height: var(--yomni-sidebar-conversation-line-height, 1.4286);
   font-size: var(--font-sidebar);
-  font-weight: var(--font-ui-weight, 430);
+  font-weight: var(--yomni-sidebar-font-weight, 430);
   color: var(--yomni-ink);
 }
 .app-sidebar .conversation-row > .conversation:has(.yomni-sidebar-card-content[data-details]) {
@@ -362,10 +358,8 @@
   color: var(--yomni-ink);
 }
 .app-sidebar .conversation-row:not(.yomni-sidebar-conversation-card) > .conversation {
-  height: var(--yomni-sidebar-row-height, 30px);
-  min-height: var(--yomni-sidebar-row-height, 30px);
+  height: max(var(--yomni-sidebar-row-height, 30px), calc(1lh + 10px));
   padding-block: 5px;
-  line-height: 20px;
 }
 .app-sidebar .project-conversations [data-conversation-style="classic"] .conversation {
   padding-inline-start: 32px;
@@ -402,12 +396,12 @@
 }
 .app-sidebar .project-select {
   gap: 8px;
-  padding: 5px 8px;
+  padding: 4px 8px;
   color: var(--yomni-ink);
   font: inherit;
   font-size: var(--font-sidebar);
-  line-height: 20px;
-  height: var(--yomni-sidebar-row-height, 30px);
+  line-height: var(--yomni-sidebar-line-height, 1.5);
+  min-height: var(--yomni-sidebar-row-height, 30px);
   box-sizing: border-box;
 }
 .app-sidebar .project-select svg {
@@ -468,13 +462,10 @@
   justify-content: flex-start;
   gap: 5px;
   padding: 5px 8px;
-  font-size: var(--font-sidebar);
-  font-weight: var(--font-ui-weight, 430);
   letter-spacing: 0;
   text-transform: none;
 }
 .app-sidebar .conversation-list-heading h2 {
-  font-size: var(--font-sidebar);
   margin: 0;
 }
 .sidebar-group-toggle {
@@ -1041,18 +1032,11 @@
   display: none;
 }
 
-/* Measured from Codex's painted text leaves, rather than its 13px wrappers. */
-.yomni-chat-app .app-sidebar .app-sidebar-new {
-  border: 0;
-  border-radius: var(--yomni-sidebar-row-radius, 8px);
-  line-height: 1.5;
-  color: color-mix(in oklab, var(--yomni-ink) 85%, transparent);
-}
 .yomni-chat-app .app-sidebar .yomni-animated-sidebar-group-label,
 .app-sidebar .conversation-list-heading h2 {
   font-size: var(--font-sidebar);
-  font-weight: 500;
-  line-height: 1.5;
+  font-weight: var(--font-weight-medium, 500);
+  line-height: var(--yomni-sidebar-line-height, 1.5);
   color: color-mix(in srgb, var(--yomni-ink) 50%, transparent);
 }
 

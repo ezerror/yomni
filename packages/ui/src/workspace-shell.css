@@ -1,12 +1,12 @@
 /* Desktop workspace presentation shared by every ChatApp workspace mode. */
 .yomni-chat-app[data-variant="workspace"] {
-  --yomni-sidebar-font-size: calc(
-    var(--font-ui, var(--yomni-ui-size, 14px)) - 1px
-  );
+  --yomni-sidebar-font-size: var(--font-ui, var(--yomni-ui-size, 14px));
   --yomni-sidebar-font-weight: var(
     --font-ui-weight,
     var(--yomni-font-ui-weight, 430)
   );
+  --yomni-sidebar-line-height: 1.5;
+  --yomni-sidebar-conversation-line-height: calc(20 / 14);
   --yomni-sidebar-row-height: 30px;
   --yomni-sidebar-row-radius: 10px;
   --yomni-sidebar-hover: color-mix(in srgb, var(--yomni-ink) 8%, transparent);
@@ -151,7 +151,7 @@
   font-family: var(--font-ui-family, var(--yomni-font));
   font-size: var(--yomni-sidebar-font-size);
   font-weight: var(--yomni-sidebar-font-weight);
-  line-height: 20px;
+  line-height: var(--yomni-sidebar-line-height);
 }
 .yomni-chat-app[data-variant="workspace"]
   .yomni-workspace-sidebar

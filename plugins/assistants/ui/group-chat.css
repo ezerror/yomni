@@ -13,9 +13,11 @@
   padding: 0 4px 0 8px;
   color: var(--yomni-muted);
   font-size: var(--yomni-sidebar-font-size, 14px);
+  font-weight: var(--font-weight-medium, 500);
 }
 
 .yomni-group-sidebar-item.yomni-button {
+  --assistant-row-line-height: var(--yomni-sidebar-conversation-line-height, 1.4286);
   justify-content: flex-start;
   min-width: 0;
   min-height: var(--yomni-sidebar-row-height, 30px);
@@ -24,8 +26,6 @@
   border-radius: var(--yomni-sidebar-row-radius, 8px);
   background: transparent;
   color: var(--yomni-ink);
-  font-size: var(--yomni-sidebar-font-size, 14px);
-  font-weight: var(--yomni-sidebar-font-weight, 430);
 }
 
 .yomni-group-sidebar-item.yomni-button:hover {

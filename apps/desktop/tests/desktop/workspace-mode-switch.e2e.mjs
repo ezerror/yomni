@@ -177,6 +177,10 @@ try {
   ).toBeVisible();
   await expect(page.locator(".project-picker:visible")).toHaveCount(0);
   const sidebar = await sharedShell();
+  const bot = sidebar.locator(".yomni-assistant-list-item").first();
+  await expect(bot).toHaveCSS("font-size", "14px");
+  await expect(bot).toHaveCSS("font-weight", "430");
+  await expect(bot).toHaveCSS("line-height", "21px");
   await capture("assistant-dark-zh");
   await sidebar.getByRole("button", { name: "插件", exact: true }).click();
   await expect(page.locator(".plugins-workbench")).toBeVisible();

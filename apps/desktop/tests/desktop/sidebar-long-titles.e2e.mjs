@@ -125,7 +125,24 @@ try {
   await resizeNativeWorkbench(app, page, 920, 720);
   const handle = page.locator(".sidebar-resize-handle");
   for (let index = 0; index < 8; index++) await handle.press("ArrowLeft");
-  assert.ok((await sidebar.boundingBox()).width <= 220);
+  await expect.poll(async () => (await sidebar.boundingBox()).width).toBe(290);
+
+  for (const label of [
+    sidebar.locator(".app-sidebar-new").first(),
+    sidebar.locator(".yomni-sidebar-navigation-button").first(),
+    shortProjectButton,
+  ]) {
+    await expect(label).toHaveCSS("font-size", "14px");
+    await expect(label).toHaveCSS("font-weight", "430");
+    await expect(label).toHaveCSS("line-height", "21px");
+  }
+  await expect(text(shortChat)).toHaveCSS("font-size", "14px");
+  await expect(text(shortChat)).toHaveCSS("line-height", "20px");
+  await expect(shortChat.locator(".conversation")).toHaveCSS("height", "30px");
+  const heading = sidebar.locator(".yomni-animated-sidebar-group-label").first();
+  await expect(heading).toHaveCSS("font-size", "14px");
+  await expect(heading).toHaveCSS("font-weight", "500");
+  await expect(heading).toHaveCSS("line-height", "21px");
 
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await idle();

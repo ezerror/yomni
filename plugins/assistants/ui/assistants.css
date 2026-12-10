@@ -32,6 +32,7 @@
   padding: 0 4px 0 8px;
   color: var(--yomni-muted);
   font-size: var(--yomni-sidebar-font-size, 14px);
+  font-weight: var(--font-weight-medium, 500);
 }
 .yomni-assistant-list-heading .yomni-icon-button,
 .yomni-assistant-memory-actions .yomni-icon-button {
@@ -106,7 +107,15 @@
   min-width: 0;
   margin: 1px 0 8px;
 }
+.yomni-chat-app[data-variant="workspace"] .app-sidebar
+  :is(.yomni-assistant-list-item, .yomni-assistant-conversation, .yomni-group-sidebar-item).yomni-button[type] {
+  font-family: inherit;
+  font-size: var(--yomni-sidebar-font-size, 14px);
+  font-weight: var(--yomni-sidebar-font-weight, 430);
+  line-height: var(--assistant-row-line-height, var(--yomni-sidebar-line-height, 1.5));
+}
 .yomni-assistant-conversation.yomni-button {
+  --assistant-row-line-height: var(--yomni-sidebar-conversation-line-height, 1.4286);
   justify-content: flex-start;
   gap: 7px;
   min-width: 0;
@@ -116,9 +125,6 @@
   border-radius: var(--yomni-sidebar-row-radius, 12.5px);
   background: transparent;
   color: var(--yomni-ink);
-  font-size: var(--yomni-sidebar-font-size, 14px);
-  font-weight: var(--yomni-sidebar-font-weight, 430);
-  line-height: 20px;
   text-align: left;
 }
 .yomni-assistant-conversation.yomni-button > svg {
@@ -168,9 +174,6 @@
   background: transparent;
   color: var(--yomni-ink);
   text-align: left;
-  font-size: var(--yomni-sidebar-font-size, 14px);
-  font-weight: var(--yomni-sidebar-font-weight, 430);
-  line-height: 20px;
 }
 .yomni-assistant-list-item.yomni-button[aria-current="page"] {
   background: transparent;
