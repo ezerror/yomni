@@ -603,20 +603,20 @@
   background: var(--yomni-soft);
 }
 
-.cli-command-heading {
+:is(.cli-command-heading, .cli-tool-text-heading) {
   padding: 4px 9px;
   color: var(--yomni-muted);
   font-size: 0.875em;
 }
 
-.cli-command-body .yomni-agent-console {
+:is(.cli-command-body, .cli-tool-text-result) .yomni-agent-console {
   padding: 0;
   gap: 2px;
   border: 0;
   background: transparent;
 }
 
-.cli-command-body .yomni-agent-console pre {
+:is(.cli-command-body, .cli-tool-text-result) .yomni-agent-console pre {
   padding: 3px 9px;
   border: 0;
   background: transparent;
@@ -628,6 +628,43 @@
 
 .cli-command-body .yomni-agent-console pre:not(.yomni-agent-console-command) {
   max-height: 200px;
+}
+
+.cli-tool-text-result {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--yomni-line);
+  border-radius: 8px;
+}
+
+.cli-tool-text-heading {
+  display: grid;
+  align-content: center;
+  min-block-size: 36px;
+  font-size: calc(var(--yomni-ui-size, 14px) - 1px);
+}
+
+.yomni-tool-execution.cli-tool-text-execution .cli-tool-text-result .yomni-agent-console [data-console-text="output"] > pre {
+  max-block-size: min(15lh + 16px, 48dvh);
+  padding: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--yomni-ink);
+  font-size: calc(var(--yomni-code-size, 12px) + 2px);
+  line-height: 1.5;
+}
+
+.cli-tool-text-result .yomni-agent-console-text > .yomni-agent-console-copy {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 6px;
+  margin: 0;
+}
+
+.cli-tool-text-execution .yomni-tool-execution-raw {
+  display: none;
 }
 
 @property --cli-output-fade-start {
@@ -664,7 +701,8 @@
 }
 
 @media (hover: hover) {
-  .cli-command-body .yomni-agent-console-text:not(:hover, :focus-within) .yomni-agent-console-copy {
+  .cli-command-body .yomni-agent-console-text:not(:hover, :focus-within) .yomni-agent-console-copy,
+  .cli-tool-text-result:not(:hover, :focus-within) .yomni-agent-console-copy {
     opacity: 0;
     pointer-events: none;
   }

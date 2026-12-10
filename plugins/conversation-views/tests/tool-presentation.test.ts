@@ -4,9 +4,18 @@ import {
   toolResult,
   toolTarget,
   toolMetric,
+  toolPlainText,
   projectField,
 } from "../ui/features/chat/toolPresentation";
 import type { ChatMessage } from "@yomni/contracts";
+
+it("uses only text-only tool results for plain text presentation", () => {
+  const text = { type: "text", text: "a\nb" };
+  expect(toolPlainText({ content: [text, { type: "text", text: "c" }] })).toBe("a\nb\nc");
+  expect(toolPlainText({ content: [text, { type: "image", mimeType: "image/png" }] })).toBeUndefined();
+  expect(toolPlainText({ content: [text], structuredContent: { count: 1 } })).toBeUndefined();
+  expect(toolPlainText({ content: [text], isError: true })).toBeUndefined();
+});
 
 it("pairs results by call ID and projects generic tools without plugin-specific rules", () => {
   const result: ChatMessage = {

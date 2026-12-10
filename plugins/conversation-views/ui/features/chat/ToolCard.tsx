@@ -14,6 +14,7 @@ import type {
 import {
   parsedResult,
   toolMetric,
+  toolPlainText,
   toolResult,
   toolTarget,
 } from "./toolPresentation";
@@ -123,6 +124,9 @@ export function ToolCard({
           removed?: number;
         })
       : undefined;
+  const plainText = compact && state === "done" && !kind && !imagePath && !streamingPreview &&
+    nativeFiles.length === 0 && (call.name.startsWith("cli.") || call.executionOrigin === "external-mcp")
+    ? toolPlainText(output) : undefined;
   const target =
     (compact ? compactCommandPreview(call) : command?.split(/\r?\n/, 1)[0]) ??
     (nativeFiles.length === 1
@@ -155,6 +159,11 @@ export function ToolCard({
       followOutput={state === "running"}
       readOutput={hasPagedOutput ? readOutput : undefined}
     />
+  ) : plainText !== undefined ? (
+    <div className="cli-tool-text-result">
+      <div className="cli-tool-text-heading">{zh ? "纯文本" : "Plain text"}</div>
+      <AgentConsoleResult output={plainText} readOutput={hasPagedOutput ? readOutput : undefined} />
+    </div>
   ) : hasPagedOutput ? (
     <AgentConsoleResult output={message?.content} readOutput={readOutput} />
   ) : failure ? (
@@ -262,7 +271,8 @@ export function ToolCard({
   return (
     <ToolExecution
       name={call.name}
-      {...(reportedExit ? { className: "cli-command-exit-reported" } : {})}
+      {...(plainText !== undefined ? { className: "cli-tool-text-execution" } :
+        reportedExit ? { className: "cli-command-exit-reported" } : {})}
       kind={kind}
       title={mcpLabel ?? commandLabel}
       target={mcpLabel ? "" : target}

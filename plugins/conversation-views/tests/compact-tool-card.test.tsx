@@ -97,3 +97,31 @@ it.each(["cli.codegraph/codegraph_explore", "cli.mcp__codegraph__codegraph_explo
     expect(html).not.toContain(name);
   },
 );
+
+it.each([
+  ["cli.codegraph/codegraph_explore", "First line\n\n  ↳ <ToolCard>\nLast line"],
+  ["cli.mcp__codegraph__codegraph_explore", JSON.stringify([
+    { type: "text", text: "First line\n\n  ↳ <ToolCard>" },
+    { type: "text", text: "Last line" },
+  ])],
+])("preserves line breaks and indentation in expanded CLI tool text (%s)", (name, content) => {
+  const html = renderToStaticMarkup(
+    <I18nextProvider i18n={i18n}>
+      <UiProvider locale="en">
+        <ToolCard
+          call={{ id: "mcp-1", name, executionOrigin: "external-mcp", input: {} }}
+          message={{ id: "response", role: "tool", toolCallId: "mcp-1", content, createdAt: "" }}
+          label={name}
+          state="done"
+          compact
+          zh={false}
+          open
+          onToggle={() => {}}
+        />
+      </UiProvider>
+    </I18nextProvider>,
+  );
+  expect(html).toContain('class="cli-tool-text-heading">Plain text</div>');
+  expect(html).toContain("First line\n\n  ↳ &lt;ToolCard&gt;\nLast line");
+  expect(html).not.toContain("First line\\n");
+});

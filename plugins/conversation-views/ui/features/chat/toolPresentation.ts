@@ -13,6 +13,17 @@ export function parsedResult(message?: ChatMessage): unknown {
     return message.content;
   }
 }
+
+export function toolPlainText(value: unknown): string | undefined {
+  if (typeof value === "string") return value || undefined;
+  if (projectField(value, "structuredContent") !== undefined || projectField(value, "isError") === true)
+    return undefined;
+  const content: unknown = Array.isArray(value) ? value : projectField(value, "content");
+  if (!Array.isArray(content)) return undefined;
+  const texts = content.map((item) => projectField(item, "type") === "text" ? projectField(item, "text") : undefined);
+  return texts.every((text) => typeof text === "string") ? texts.join("\n") || undefined : undefined;
+}
+
 export function projectField(value: unknown, path: string): unknown {
   if (path === "$") return value;
   return path
