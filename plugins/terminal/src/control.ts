@@ -20,7 +20,11 @@ import type {
   TerminalOutputEvent,
   TerminalExitEvent,
 } from "@yomni/plugin-sdk/desktop";
-import { terminalConfiguration, workingDirectory } from "./shell";
+import {
+  powerShellTerminalDirectory,
+  terminalConfiguration,
+  workingDirectory,
+} from "./shell";
 import { detectTerminalOptions } from "./terminal-detection";
 import { advanceTerminalEscapeBoundary } from "./terminal-partial-escape-tail";
 import { TerminalReplayBuffer } from "./terminal-replay-buffer";
@@ -152,6 +156,7 @@ export class TerminalControl {
     const name = basename(shell);
     const lowerName = name.toLowerCase();
     const isWsl = lowerName === "wsl.exe" || lowerName === "wsl";
+    const isPowerShell = /^(?:powershell|pwsh)(?:\.exe)?$/.test(lowerName);
     const args = isWsl
       ? [
           ...(config.wslDistribution
@@ -160,11 +165,17 @@ export class TerminalControl {
           "--cd",
           cwd,
         ]
-      : process.platform === "win32"
-        ? lowerName.includes("bash")
-          ? ["--login"]
-          : []
-        : ["-l"];
+      : isPowerShell
+        ? [
+            "-NoExit",
+            "-EncodedCommand",
+            Buffer.from(powerShellTerminalDirectory, "utf16le").toString("base64"),
+          ]
+        : process.platform === "win32"
+          ? lowerName.includes("bash")
+            ? ["--login"]
+            : []
+          : ["-l"];
     return { name, executable: shell, args };
   }
   async open(
@@ -546,6 +557,9 @@ export class TerminalControl {
       item.finishing = false;
       item.checkingFinish = false;
     }
+  }
+  linkDirectory(tabId: string, context: ToolContext) {
+    return this.owned(context, tabId).cwd;
   }
   async close(input: { tabId?: string }, context: ToolContext, hide = true) {
     const item = this.owned(context, input.tabId);

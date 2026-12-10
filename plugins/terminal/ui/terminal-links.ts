@@ -1,5 +1,6 @@
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import type { IBuffer, ILink, ITerminalAddon, Terminal } from "@xterm/xterm";
+import { parseFileReference, type FileLocation } from "@yomni/ui/files";
 
 const maxUrlLength = 2048;
 const scheme = /(?<![\w])https?:\/\//gi;
@@ -23,7 +24,7 @@ type Row = {
 };
 type LinkFragment = { row: Row; offset: number; start: number; length: number };
 
-function readRow(buffer: IBuffer, index: number): Row | undefined {
+function readRow(buffer: IBuffer, index: number, allowFrame = false): Row | undefined {
   const line = buffer.getLine(index);
   if (!line) return;
   const cell = buffer.getNullCell();
@@ -40,7 +41,7 @@ function readRow(buffer: IBuffer, index: number): Row | undefined {
   }
   const writtenPadding = cell.getChars() === " ";
   text = text.trimEnd();
-  if (!text || verticalFrame.test(text)) return;
+  if (!text || (!allowFrame && verticalFrame.test(text))) return;
   return {
     index,
     text,
@@ -219,4 +220,109 @@ export function terminalHttpLinks(activate: ILink["activate"]): ITerminalAddon {
       fallback.dispose();
     },
   };
+}
+
+export type TerminalLinkTarget =
+  | { kind: "web"; url: string }
+  | { kind: "file"; location: FileLocation };
+
+export function terminalOscTarget(text: string): TerminalLinkTarget | undefined {
+  if (/^https?:\/\//i.test(text)) {
+    try {
+      const url = new URL(text);
+      if (!url.username && !url.password) return { kind: "web", url: url.href };
+    } catch {
+      return;
+    }
+    return;
+  }
+  if (/^[a-z][a-z\d+.-]*:\/\//i.test(text) && !/^file:/i.test(text)) return;
+  const location = parseFileReference(text, { literalPath: true });
+  if (location) return { kind: "file", location };
+}
+
+export function terminalOscDirectory(value: string): string | undefined {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "file:" || url.search || url.hash) return;
+    // OSC 7's authority names the shell host, even for a local shell.
+    const path = decodeURIComponent(url.pathname).replace(/^\/([a-z]:\/)/i, "$1");
+    if (/^(?:[a-z]:\/|\/)/i.test(path) && !/[\0\r\n]/.test(path)) return path;
+  } catch {
+    return;
+  }
+}
+
+type FileCandidate = { text: string; start: number; end: number; location: FileLocation };
+
+export function terminalFileCandidates(line: string): FileCandidate[] {
+  const candidates: FileCandidate[] = [];
+  // Read delimited paths before tokens so a space inside a quoted filename is preserved.
+  const tokens = /\[[^\]\r\n]+\]\(<?([^<>\r\n]+?)>?\)|(["'`])([^\r\n]+?)\2(?::\d+(?::\d+)?)?|(?:[a-z]:[\\/]|\.{1,2}[\\/]|~[\\/]|\/)[^"'\x60<>│┃║\r\n]*?\.[\p{L}\d_-]{1,24}(?::\d+(?::\d+)?)?(?=$|[\s),;!?])|[^\s"'\x60<>│┃║]+/giu;
+  for (const match of line.matchAll(tokens)) {
+    const raw = match[0];
+    const text = match[1] ?? (match[2]
+      ? match[3]! + raw.slice(match[3]!.length + 2)
+      : raw.replace(/^[([{,;]+|[),;.!?]+$/g, "").replace(/:$/, ""));
+    if (!text || text.length > 4096 || (text.includes("://") && !/^file:/i.test(text)))
+      continue;
+    if (!/^(?:file:|~[\\/]|[a-z]:[\\/]|[\\/]|\.{1,2}[\\/])/i.test(text) &&
+      !/[\\/]|\.[\p{L}\d_+-]{1,24}(?::\d|#L\d|$)/u.test(text)) continue;
+    const location = parseFileReference(text, { literalPath: !match[1] });
+    if (!location) continue;
+    const start = match.index + (match[1] ? 0 : match[2] ? 1 : raw.indexOf(text));
+    const end = match[1] ? match.index + raw.length : start + (match[2] ? raw.length - 1 : text.length);
+    candidates.push({ text, start, end, location });
+  }
+  return candidates;
+}
+
+export function terminalFileLinks(
+  terminal: Terminal,
+  activate: (event: MouseEvent, target: TerminalLinkTarget, row: number) => void,
+) {
+  return terminal.registerLinkProvider({
+    provideLinks(line, done) {
+      const buffer = terminal.buffer.active;
+      const target = line - 1;
+      let first = target;
+      let last = target;
+      while (first > 0 && target - first < 32 && buffer.getLine(first)?.isWrapped)
+        first--;
+      while (last - first < 32 && buffer.getLine(last + 1)?.isWrapped)
+        last++;
+      const rows: { row: Row; offset: number }[] = [];
+      let text = "";
+      for (let index = first; index <= last; index++) {
+        const row = readRow(buffer, index, true);
+        if (!row) break;
+        rows.push({ row, offset: text.length });
+        text += row.text;
+      }
+      const entry = rows.find(({ row }) => row.index === target);
+      if (!entry) return done(undefined);
+      const links: ILink[] = [];
+      for (const candidate of terminalFileCandidates(text)) {
+        const start = Math.max(0, candidate.start - entry.offset);
+        const end = Math.min(entry.row.text.length, candidate.end - entry.offset);
+        if (start >= end) continue;
+        links.push({
+          text: candidate.text,
+          range: {
+            start: { x: entry.row.cells[start]!.start + 1, y: line },
+            end: { x: entry.row.cells[end - 1]!.end, y: line },
+          },
+          activate(event) {
+            if (terminal.buffer.active !== buffer ||
+              !rows.every(({ row }) => readRow(buffer, row.index, true)?.text === row.text)) return;
+            const firstRow = rows.find(({ offset, row }) =>
+              candidate.start >= offset && candidate.start < offset + row.text.length,
+            );
+            activate(event, { kind: "file", location: candidate.location }, firstRow?.row.index ?? target);
+          },
+        });
+      }
+      done(links.length ? links : undefined);
+    },
+  });
 }

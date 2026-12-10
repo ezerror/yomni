@@ -1,12 +1,16 @@
 import { usableTerminalLayout } from "./terminal-layout";
 import { bindTerminalComposition } from "./terminal-composition";
 import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
-import { terminalHttpLinks } from "./terminal-links";
+import { terminalFileLinks, terminalHttpLinks, terminalOscTarget } from "./terminal-links";
+import { createTerminalLinkActions, type TerminalLinkApi } from "./terminal-link-actions";
+import { trackTerminalLinkDirectories } from "./terminal-link-directories";
+import { TerminalFind, terminalFindShortcut } from "./terminal-find";
 import {
   streamDeliveryOf,
   TerminalStreamPosition,
 } from "./terminal-stream-position";
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
 import { useEffect, useRef, useState } from "react";
@@ -42,7 +46,7 @@ export default function TerminalPanel({
   snapshot,
   active = true,
 }: {
-  api: Pick<PluginFrontendApi, "command"> & {
+  api: TerminalLinkApi & {
     terminal: Pick<
       PluginFrontendApi["terminal"],
       "attach" | "write" | "writeMotion" | "acknowledge" | "onOutput" | "onExit"
@@ -53,8 +57,16 @@ export default function TerminalPanel({
 }) {
   const element = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
+  const linkActionsRef = useRef<ReturnType<typeof createTerminalLinkActions> | null>(null);
+  const localeRef = useRef(snapshot.locale);
+  localeRef.current = snapshot.locale;
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [find, setFind] = useState<{
+    addon: SearchAddon;
+    initialQuery: string;
+    focusRequest: number;
+  } | null>(null);
   const themeRef = useRef(snapshot.theme);
   themeRef.current = snapshot.theme;
   const startup = snapshot?.view.data as
@@ -71,6 +83,8 @@ export default function TerminalPanel({
     const host = element.current;
     if (!host || !snapshot) return;
     const terminal = new Terminal({
+      // The search addon uses xterm's decoration API to highlight matches.
+      allowProposedApi: true,
       cursorBlink: true,
       convertEol: false,
       fontFamily: String(
@@ -84,25 +98,54 @@ export default function TerminalPanel({
     });
     terminalRef.current = terminal;
     const fit = new FitAddon();
+    const search = new SearchAddon();
     terminal.loadAddon(fit);
+    terminal.loadAddon(search);
     terminal.open(host);
     const unbindComposition = bindTerminalComposition(terminal);
     const paste = createTerminalPaste(terminal, shiftEnter, windowsInputRecords);
-    terminal.loadAddon(
-      terminalHttpLinks((_event, uri) => {
-        window.open(uri, "_blank", "noopener,noreferrer");
-      }),
-    );
     const stream = api.terminal;
     const commands = api.command;
     setError("");
     let id = "";
+    const directories = trackTerminalLinkDirectories(terminal);
+    const links = createTerminalLinkActions(terminal, api, (row) =>
+      id ? { tabId: id, cwd: directories.at(row), locale: localeRef.current } : undefined,
+    );
+    linkActionsRef.current = links;
+    terminal.options.linkHandler = {
+      allowNonHttpProtocols: true,
+      activate(event, text, range) {
+        const target = terminalOscTarget(text);
+        if (target) void links.activate(event, target, range.start.y - 1);
+      },
+    };
+    terminal.loadAddon(terminalHttpLinks((event, url) => {
+      const target = terminalOscTarget(url);
+      if (target) void links.activate(event, target);
+    }));
+    const fileLinks = terminalFileLinks(terminal, (event, target, row) => void links.activate(event, target, row));
     let cursor = 0;
     const outputPosition = new TerminalStreamPosition();
     let stopped = false;
     let exited = false;
-    if (shiftEnter) {
-      terminal.attachCustomKeyEventHandler((event) => {
+    terminal.attachCustomKeyEventHandler((event) => {
+      if (event.type === "keydown" && terminalFindShortcut(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        const selection = terminal.getSelection();
+        setFind((current) =>
+          current?.addon === search
+            ? { ...current, focusRequest: current.focusRequest + 1 }
+            : {
+                addon: search,
+                initialQuery: /[\r\n]/.test(selection) ? "" : selection.slice(0, 512),
+                focusRequest: 0,
+              },
+        );
+        return false;
+      }
+      if (shiftEnter) {
         if (
           !id ||
           exited ||
@@ -121,8 +164,9 @@ export default function TerminalPanel({
         if (event.type === "keydown")
           terminal.input(shiftEnterInput(shiftEnter));
         return false;
-      });
-    }
+      }
+      return true;
+    });
     const clipboardPaste = (event: ClipboardEvent) => {
       const text = event.clipboardData?.getData("text/plain");
       if (!text || event.defaultPrevented || !id || exited) return;
@@ -241,7 +285,8 @@ export default function TerminalPanel({
         cursor = event.replayCursor;
         outputPosition.anchor(id, cursor);
         // In-band reset runs after any writes already queued in xterm.
-        terminal.write(`\x18\x1bc${event.data}`, () => parsed(event.replayCursor!));
+        terminal.write("\x18\x1bc", directories.clear);
+        terminal.write(event.data, () => parsed(event.replayCursor!));
         return;
       }
       const offset = event.offset ?? cursor;
@@ -353,6 +398,11 @@ export default function TerminalPanel({
       stopped = true;
       stopOutput();
       stopExit();
+      setFind((current) => current?.addon === search ? null : current);
+      links.dismiss();
+      linkActionsRef.current = null;
+      fileLinks.dispose();
+      directories.dispose();
       unbindComposition?.();
       host.removeEventListener("paste", clipboardPaste, true);
       // Surface disposal closes the PTY; navigation and renderer cleanup do not.
@@ -366,6 +416,9 @@ export default function TerminalPanel({
       if (terminalRef.current === terminal) terminalRef.current = null;
     };
   }, [api, startupError, shiftEnter, windowsInputRecords, retry]);
+  useEffect(() => {
+    if (!active) linkActionsRef.current?.dismiss();
+  }, [active]);
   useEffect(() => {
     const terminal = terminalRef.current;
     if (!terminal || !active || !gpuRendering) return;
@@ -433,6 +486,8 @@ export default function TerminalPanel({
         {
           "--yomni-page": snapshot.theme?.colors?.page,
           "--yomni-ink": snapshot.theme?.colors?.ink,
+          "--yomni-control": snapshot.theme?.colors?.control,
+          "--yomni-muted": snapshot.theme?.colors?.muted,
           "--yomni-line": snapshot.theme?.colors?.line,
         } as React.CSSProperties
       }
@@ -441,6 +496,17 @@ export default function TerminalPanel({
         {xtermCss + css.replace(/html,\s*body,\s*#root,/g, ":host,")}
       </style>
       <div ref={element} className="terminal-host" />
+      {find && (
+        <TerminalFind
+          {...find}
+          locale={snapshot.locale}
+          theme={snapshot.theme}
+          close={() => {
+            setFind(null);
+            terminalRef.current?.focus();
+          }}
+        />
+      )}
       {error && !startup?.newLaunchRequired && (
         <button
           className="terminal-retry"

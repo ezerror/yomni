@@ -12,6 +12,7 @@ import type { PluginRegistration, PluginUiRequest } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { basename, isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import type { TerminalControl, TerminalProgram } from "./control";
+import { resolveTerminalFile } from "./terminal-link-target";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities & DesktopPluginCapabilities;
 
@@ -94,6 +95,31 @@ export function registerTerminalPanel(
             return control
               .writeRaw(String(value.tabId), String(value.data), context)
               .then(() => ({ ok: true }));
+          case "yomni.terminal.link":
+            return (async () => {
+              const cwd = control.linkDirectory(String(value.tabId), context);
+              const shell = yomni.context.services?.shell;
+              if (typeof value.url === "string") {
+                const url = new URL(value.url);
+                if (!shell || !["http:", "https:"].includes(url.protocol) ||
+                  url.username || url.password) throw new Error("Web link unavailable");
+                await shell.call("openExternal", { url: url.href }, context);
+                return { opened: true };
+              }
+              if (isRemotePath(cwd)) throw new Error("Local file links require a local terminal");
+              const target = await resolveTerminalFile(
+                String(value.path ?? ""), cwd,
+                typeof value.cwd === "string" ? value.cwd : undefined,
+              );
+              context.signal.throwIfAborted();
+              if (value.action !== "system") return target ?? null;
+              if (!shell || !target ||
+                (target.kind === "file" && !/\.html?$/i.test(target.path)))
+                throw new Error("System file opening unavailable");
+              const error = await shell.call("openPath", { path: target.path }, context);
+              if (error) throw new Error("Could not open the file");
+              return { opened: true };
+            })();
           default:
             throw new Error("Unknown terminal command");
         }
@@ -249,9 +275,13 @@ export function registerTerminalPanel(
     requiredPermissions: ["yomni.process.spawn"],
     // Temporary action transport: 65536 characters may expand sixfold in JSON.
     commandLimits: { maxInputChars: 400_000 },
-    commands: ["input", "resize", "close", "read", "list"].map(
-      (name) => `yomni.terminal.${name}`,
-    ),
+    commands: [
+      ...["input", "resize", "close", "read", "list", "link"].map(
+        (name) => `yomni.terminal.${name}`,
+      ),
+      "yomni.files.open",
+      "yomni.host.browser.open",
+    ],
     launcher: {
       multiple: true,
       defaultRegion: "bottom",

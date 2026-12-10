@@ -17,6 +17,7 @@ export type FileLocation = {
   endLine?: number;
   endColumn?: number;
   navigationId?: string;
+  preview?: boolean;
 };
 export type FileTab = {
   location?: FileLocation;
@@ -159,13 +160,16 @@ export function openFileLocation(
   preview: boolean,
   location?: FileLocation,
 ): TabsState {
-  const next = openTab(state, file, multiple, preview);
-  return location?.line
-    ? updateTab(next, file.path, (tab) => ({
-        ...tab,
-        preview: false,
-        location,
-        scroll: undefined,
-      }))
-    : next;
+  const requestedPreview = location?.preview;
+  const next = openTab(state, file, multiple, requestedPreview ?? preview);
+  if (location?.line)
+    return updateTab(next, file.path, (tab) => ({
+      ...tab,
+      preview: false,
+      location,
+      scroll: undefined,
+    }));
+  if (requestedPreview !== undefined)
+    return updateTab(next, file.path, (tab) => ({ ...tab, preview: requestedPreview }));
+  return next;
 }

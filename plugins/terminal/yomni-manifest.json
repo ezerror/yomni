@@ -1508,6 +1508,25 @@
           }
         },
         {
+          "id": "yomni.terminal.link",
+          "title": "Resolve or open a terminal link",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tabId": { "type": "string", "minLength": 1 },
+              "action": { "enum": ["resolve", "system"] },
+              "path": { "type": "string", "minLength": 1, "maxLength": 4096 },
+              "cwd": { "type": "string", "minLength": 1, "maxLength": 4096 },
+              "url": { "type": "string", "minLength": 1, "maxLength": 8192 }
+            },
+            "required": ["tabId", "action"]
+          }
+        },
+        {
           "id": "yomni.terminal.detect",
           "title": "Detect installed terminals",
           "visibility": "private",
@@ -1631,6 +1650,15 @@
       ],
       "commands": [
         {
+          "id": "yomni.files.open",
+          "reason": "Open files selected from the terminal in the workspace"
+        },
+        {
+          "id": "yomni.host.browser.open",
+          "reason": "Open web links selected from the terminal in the browser",
+          "optional": true
+        },
+        {
           "id": "yomni.process.start",
           "reason": "使用宿主进程资源与生命周期"
         },
@@ -1699,6 +1727,13 @@
     }
   ],
   "consumes": {
+    "shell": {
+      "contract": "yomni.platform.shell",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "connections": {
       "contract": "yomni.models.cli-catalog",
       "apiVersion": 1,

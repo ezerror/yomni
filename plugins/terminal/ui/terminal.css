@@ -132,3 +132,46 @@ body,
   min-height: 0;
   flex: 1;
 }
+.terminal-find {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 3px;
+  border: 1px solid var(--yomni-line);
+  border-radius: var(--yomni-radius, 6px);
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
+}
+.terminal-find-input {
+  min-width: 84px;
+  width: min(146px, 45vw);
+}
+.terminal-find-input .yomni-input {
+  min-height: 24px;
+  padding: 3px 6px;
+}
+.terminal-find-status {
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.terminal-find-actions {
+  display: flex;
+  align-items: center;
+}
+.terminal-find-actions .yomni-icon-button {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+}
+.terminal-find-actions [aria-pressed="true"] {
+  background: var(--yomni-control, var(--yomni-line));
+}

@@ -5,6 +5,7 @@ export interface OpenFileInput {
   column?: number;
   endLine?: number;
   endColumn?: number;
+  preview?: boolean;
 }
 export interface OpenFileResult {
   opened: boolean;
@@ -21,6 +22,7 @@ export const FILE_OPEN_CAPABILITY: PluginCapabilityDefinition = {
     type: "object",
     properties: {
       path: { type: "string", minLength: 1, maxLength: 4096 },
+      preview: { type: "boolean" },
       ...Object.fromEntries(
         ["line", "column", "endLine", "endColumn"].map((key) => [
           key,

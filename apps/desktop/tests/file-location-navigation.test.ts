@@ -22,4 +22,12 @@ it("normalizes only the path and forwards file positions to any provider", async
     column: 3,
     endLine: 152,
   });
+  await command.run(
+    { path: "index.html", preview: true },
+    { context: { workspacePath: "D:/project" }, request: {} },
+  );
+  expect(execute.mock.calls[1]?.[3]).toEqual({
+    path: "D:\\project\\index.html",
+    preview: true,
+  });
 });

@@ -756,6 +756,9 @@
           "inputSchema": {
             "type": "object",
             "properties": {
+              "preview": {
+                "type": "boolean"
+              },
               "path": {
                 "type": "string",
                 "minLength": 1,

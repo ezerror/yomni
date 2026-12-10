@@ -152,7 +152,22 @@ test("Yomni command declarations match registration; panel is conversation-bound
     );
     assert.equal(f.panel.scope, "conversation");
     assert.equal(f.panel.act, undefined);
-    assert.equal(f.contributions.commands.length, 12);
+    assert.equal(f.contributions.commands.length, 13);
+    assert.ok(f.panel.commands.includes("yomni.terminal.link"));
+    assert.ok(f.panel.commands.includes("yomni.files.open"));
+    assert.ok(f.panel.commands.includes("yomni.host.browser.open"));
+  }));
+
+test("system links use the shell service only for a terminal in the caller's session", () =>
+  fixture(async ({ run, context, host }) => {
+    const tab = await run("open");
+    const requests = [];
+    host.services.shell = { call: async (...args) => requests.push(args.slice(0, 2)) };
+    const input = { tabId: tab.tabId, action: "system", url: "https://example.com/" };
+    await run("link", input);
+    await assert.rejects(run("link", input, context("b")));
+    await assert.rejects(run("link", { ...input, url: "file:///C:/index.html" }));
+    assert.deepEqual(requests, [["openExternal", { url: "https://example.com/" }]]);
   }));
 
 test("opening an agent terminal from an empty project defers launch to its conversation panel", () =>

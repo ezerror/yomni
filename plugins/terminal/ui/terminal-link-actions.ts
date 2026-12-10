@@ -1,0 +1,148 @@
+import type { PanelMenuRequest, PluginFrontendApi } from "@yomni/contracts";
+import type { Terminal } from "@xterm/xterm";
+import { readUiThemeTokens } from "@yomni/ui/provider";
+import type { TerminalLinkTarget } from "./terminal-links";
+
+export type TerminalLinkApi = Pick<PluginFrontendApi, "command" | "toast"> & {
+  menu?: {
+    show(request: PanelMenuRequest): Promise<string | null>;
+    dismiss(): void;
+  };
+};
+
+const labels = {
+  en: {
+    browser: "Open in Yomni",
+    systemBrowser: "Open in system browser",
+    editor: "Open file",
+    preview: "Preview HTML",
+    systemFile: "Open with default app",
+    folder: "Open folder",
+    copy: "Copy link",
+    failed: "Could not open the link. Check the address and try again.",
+    missing: "File or folder not found. Check the path and try again.",
+    copyFailed: "Could not copy the link. Try again.",
+  },
+  zh: {
+    browser: "在 Yomni 中打开",
+    systemBrowser: "在系统浏览器中打开",
+    editor: "打开文件",
+    preview: "预览 HTML",
+    systemFile: "使用默认应用打开",
+    folder: "打开文件夹",
+    copy: "复制链接",
+    failed: "无法打开链接，请检查地址后重试。",
+    missing: "找不到文件或文件夹，请检查路径后重试。",
+    copyFailed: "无法复制链接，请重试。",
+  },
+};
+
+export function createTerminalLinkActions(
+  terminal: Terminal,
+  api: TerminalLinkApi,
+  scope: (row?: number) => { tabId: string; cwd?: string; locale: string } | undefined,
+) {
+  let revision = 0;
+  let menuOpen = false;
+  const dismiss = () => {
+    revision++;
+    if (menuOpen) api.menu?.dismiss();
+    menuOpen = false;
+  };
+  return {
+    dismiss,
+    async activate(event: MouseEvent, target: TerminalLinkTarget, row?: number) {
+      const current = scope(row);
+      if (!current || event.button !== 0 || event.altKey || terminal.hasSelection()) return;
+      const platformMac = navigator.platform.startsWith("Mac");
+      const direct = platformMac ? event.metaKey : event.ctrlKey;
+      event.preventDefault();
+      dismiss();
+      const request = revision;
+      const t = current.locale.startsWith("zh") ? labels.zh : labels.en;
+      const notify = (text: string) => api.toast.show({ text, level: "error" }).catch(() => {});
+      const items: PanelMenuRequest["items"] = [];
+      const actions = new Map<string, () => Promise<unknown>>();
+      const add = (id: string, label: string, run: () => Promise<unknown>) => {
+        items.push({ id, label });
+        actions.set(id, run);
+      };
+      const checkOpened = (result: unknown) => {
+        if ((result as { opened?: boolean } | null)?.opened === false)
+          throw new Error("Link destination unavailable");
+        return result;
+      };
+      let primary = "";
+      let alternate = "";
+      try {
+        if (target.kind === "web") {
+          const { url } = target;
+          const available = await api.command.isAvailable("yomni.host.browser.open");
+          if (available) add("browser", t.browser, () =>
+            api.command.execute("yomni.host.browser.open", { url }).then(checkOpened));
+          add("systemBrowser", t.systemBrowser, () =>
+            api.command.execute("yomni.terminal.link", {
+              tabId: current.tabId, action: "system", url,
+            }));
+          add("copy", t.copy, async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+            } catch {
+              await notify(t.copyFailed);
+            }
+          });
+          primary = available ? "browser" : "systemBrowser";
+          alternate = available ? "systemBrowser" : primary;
+        } else {
+          const input = { tabId: current.tabId, cwd: current.cwd, path: target.location.path };
+          const file = (await api.command.execute("yomni.terminal.link", {
+            ...input, action: "resolve",
+          })) as { path: string; kind: "file" | "directory" } | null;
+          if (request !== revision) return;
+          if (!file) {
+            await notify(t.missing);
+            return;
+          }
+          const system = () => api.command.execute("yomni.terminal.link", {
+            tabId: current.tabId, path: file.path, action: "system",
+          });
+          if (file.kind === "directory") {
+            add("folder", t.folder, system);
+            primary = alternate = "folder";
+          } else {
+            const location = { ...target.location, path: file.path };
+            add("editor", t.editor, () =>
+              api.command.execute("yomni.files.open", location).then(checkOpened));
+            primary = alternate = "editor";
+            if (/\.html?$/i.test(file.path)) {
+              add("preview", t.preview, () =>
+                api.command.execute("yomni.files.open", { path: file.path, preview: true }).then(checkOpened));
+              add("systemFile", t.systemFile, system);
+              if (!location.line) primary = "systemFile";
+              alternate = "preview";
+            }
+          }
+        }
+        if (request !== revision) return;
+        if (direct || !api.menu) {
+          await actions.get(direct && event.shiftKey ? alternate : primary)?.();
+          return;
+        }
+        menuOpen = true;
+        const action = await api.menu.show({
+          x: event.clientX,
+          y: event.clientY,
+          items,
+          tokens: terminal.element ? readUiThemeTokens(terminal.element) : undefined,
+        });
+        if (request !== revision) return;
+        terminal.focus();
+        if (action) await actions.get(action)?.();
+      } catch {
+        if (request === revision) await notify(t.failed);
+      } finally {
+        if (request === revision) menuOpen = false;
+      }
+    },
+  };
+}

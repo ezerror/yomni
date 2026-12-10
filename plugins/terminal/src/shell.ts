@@ -23,6 +23,22 @@ export const defaultTerminalConfiguration: TerminalConfiguration = {
   integratedShell: "auto",
 };
 
+// Wrap the existing prompt so user profiles keep control of its presentation.
+export const powerShellTerminalDirectory = String.raw`
+$global:YomniOriginalPrompt = $function:prompt
+function global:prompt {
+  $promptText = & $global:YomniOriginalPrompt
+  $location = Microsoft.PowerShell.Management\Get-Location
+  if ($location.Provider.Name -eq 'FileSystem') {
+    try {
+      $uri = [System.Uri]::new($location.ProviderPath).AbsoluteUri
+      [Console]::Write(('{0}]7;{1}{2}' -f [char]27, $uri, [char]7))
+    } catch {}
+  }
+  $promptText
+}
+`;
+
 export function terminalConfiguration(
   values: Record<string, string | boolean | number> | undefined,
 ): TerminalConfiguration {

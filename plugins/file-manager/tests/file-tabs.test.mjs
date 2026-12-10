@@ -79,3 +79,15 @@ test("line navigation preserves drafts and reopens Markdown as source", () => {
   assert.equal(state.tabs.length, 1);
   assert.equal(state.tabs[0].location.line, 20);
 });
+
+test("HTML preview navigation reuses the tab and keeps its draft", () => {
+  let state = openTab(initialTabs, file("index.html"), true);
+  state = updateTab(state, "index.html", (tab) => ({ ...tab, content: "draft" }));
+  state = openFileLocation(state, file("index.html"), true, false, { preview: true });
+  assert.equal(state.tabs.length, 1);
+  assert.equal(state.tabs[0].preview, true);
+  assert.equal(state.tabs[0].content, "draft");
+  state = openFileLocation(state, file("index.html"), true, false, { line: 4 });
+  assert.equal(state.tabs[0].preview, false);
+  assert.equal(state.tabs[0].location.line, 4);
+});
