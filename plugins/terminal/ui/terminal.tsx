@@ -203,7 +203,10 @@ export default function TerminalPanel({
         const capability = target.kind === "web" ? commands.isAvailable("yomni.host.browser.open") : Promise.resolve(false);
         void capability.catch(() => false).then((inAppBrowser) => {
           if (revision !== hintRevision || stopped || !activeRef.current || current?.() === false) return;
-          setLinkHint({ target, directory: directories.at(row) ?? attachmentDirectory, x, y, inAppBrowser });
+          setLinkHint({
+            target, directory: directories.at(row) ?? attachmentDirectory, x, y, inAppBrowser,
+            remote: attachmentDirectory?.startsWith("ssh://") === true,
+          });
         });
       }, 350);
     };

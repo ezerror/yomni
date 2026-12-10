@@ -10,6 +10,7 @@ export interface TerminalLinkHintData {
   x: number;
   y: number;
   inAppBrowser: boolean;
+  remote: boolean;
 }
 
 function displayPath(location: FileLocation, directory?: string) {
@@ -69,6 +70,8 @@ export function TerminalLinkHint({
       : (zh ? `${direct}+点击打开` : `${direct}+click to open`));
     if (/\.html?$/i.test(data.target.location.path)) {
       instructions.push(zh ? `${alternate}+点击预览` : `${alternate}+click to preview`);
+    } else if (!data.remote) {
+      instructions.push(zh ? `${alternate}+点击使用默认应用打开` : `${alternate}+click to open with the default app`);
     }
   }
 

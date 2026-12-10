@@ -10,7 +10,7 @@ import {
 import type { ModelCliTerminalLaunchRequest } from "@yomni/contracts/model-cli";
 import type { PluginRegistration, PluginUiRequest } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
-import { basename, isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import { basename, dirname, isRemotePath, remotePath } from "@yomni/plugin-sdk/workspace-path";
 import type { TerminalControl, TerminalProgram } from "./control";
 import { resolveTerminalFile } from "./terminal-link-target";
 import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
@@ -138,9 +138,12 @@ export function registerTerminalPanel(
                   },
                 ));
               context.signal.throwIfAborted();
-              if (value.action !== "system") return target ?? null;
-              if (!shell || !target ||
-                (target.kind === "file" && !/\.html?$/i.test(target.path)))
+              if (value.action !== "system") return target ? {
+                ...target,
+                copyPath: isRemotePath(target.path) ? remotePath(target.path).path : target.path,
+                ...(target.kind === "file" ? { containingFolder: dirname(target.path) } : {}),
+              } : null;
+              if (!shell || !target)
                 throw new Error("System file opening unavailable");
               const error = await shell.call("openPath", { path: target.path }, context);
               if (error) throw new Error("Could not open the file");

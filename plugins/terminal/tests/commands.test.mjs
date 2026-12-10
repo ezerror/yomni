@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { processHost } from "./helpers/process-host.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const require = createRequire(import.meta.url);
@@ -249,6 +249,36 @@ test("system links use the shell service only for a terminal in the caller's ses
     assert.deepEqual(requests, [["openExternal", { url: "https://example.com/" }]]);
   }));
 
+test("a local source link supports the default app and its containing folder", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "yomni-terminal-open-"));
+  try {
+    const file = join(directory, "source file.ts");
+    await writeFile(file, "export const count = 1;\n");
+    const path = await realpath(file);
+    const parent = await realpath(directory);
+    await fixture(async ({ run, context, host }) => {
+      const ctx = { ...context(), workspacePath: directory };
+      host.config.read = async () => ({ values: { integratedShell: "bash" } });
+      const tab = await run("open", {}, ctx);
+      const requests = [];
+      host.services.shell = {
+        async call(method, target) {
+          requests.push([method, target]);
+          return "";
+        },
+      };
+      assert.deepEqual(await run("link", { tabId: tab.tabId, action: "resolve", path: "./source file.ts" }, ctx), {
+        path, kind: "file", copyPath: path, containingFolder: parent,
+      });
+      await run("link", { tabId: tab.tabId, action: "system", path }, ctx);
+      await run("link", { tabId: tab.tabId, action: "system", path: parent }, ctx);
+      assert.deepEqual(requests, [["openPath", { path }], ["openPath", { path: parent }]]);
+    });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("SSH links use the terminal's connection, reported directory and remote home", () =>
   fixture(async ({ run, context, host }) => {
     const files = new Set([
@@ -275,14 +305,20 @@ test("SSH links use the terminal's connection, reported directory and remote hom
     };
     const tab = await run("open");
     const resolve = (path, cwd) => run("link", { tabId: tab.tabId, action: "resolve", path, cwd });
-    assert.deepEqual(await resolve("./index.html"), { path: "ssh://test/a/index.html", kind: "file" });
+    assert.deepEqual(await resolve("./index.html"), {
+      path: "ssh://test/a/index.html", kind: "file", copyPath: "/a/index.html", containingFolder: "ssh://test/a",
+    });
     assert.deepEqual(await resolve("./index.html", "/a/sub folder"), {
       path: "ssh://test/a/sub%20folder/index.html", kind: "file",
+      copyPath: "/a/sub folder/index.html", containingFolder: "ssh://test/a/sub%20folder",
     });
     assert.deepEqual(await resolve("//terminal-host/a/sub folder"), {
-      path: "ssh://test/a/sub%20folder", kind: "directory",
+      path: "ssh://test/a/sub%20folder", kind: "directory", copyPath: "/a/sub folder",
     });
-    assert.deepEqual(await resolve("./~/source.ts"), { path: "ssh://test/home/dev/source.ts", kind: "file" });
+    assert.deepEqual(await resolve("./~/source.ts"), {
+      path: "ssh://test/home/dev/source.ts", kind: "file",
+      copyPath: "/home/dev/source.ts", containingFolder: "ssh://test/home/dev",
+    });
     assert.equal(await resolve("./missing.html"), null);
     const previousCalls = calls.length;
     assert.equal(await resolve("ssh://other/a/index.html"), null);

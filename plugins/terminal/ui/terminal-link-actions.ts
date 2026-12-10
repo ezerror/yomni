@@ -38,7 +38,10 @@ const labels = {
     preview: "Preview HTML",
     systemFile: "Open with default app",
     folder: "Open folder",
+    browseFolder: "Browse folder in Yomni",
+    containingFolder: "Open containing folder",
     copy: "Copy link",
+    copyPath: "Copy path",
     failed: "Could not open the link. Check the address and try again.",
     missing: "File or folder not found. Check the path and try again.",
     copyFailed: "Could not copy the link. Try again.",
@@ -50,7 +53,10 @@ const labels = {
     preview: "预览 HTML",
     systemFile: "使用默认应用打开",
     folder: "打开文件夹",
+    browseFolder: "在 Yomni 中浏览文件夹",
+    containingFolder: "打开所在文件夹",
     copy: "复制链接",
+    copyPath: "复制路径",
     failed: "无法打开链接，请检查地址后重试。",
     missing: "找不到文件或文件夹，请检查路径后重试。",
     copyFailed: "无法复制链接，请重试。",
@@ -92,6 +98,13 @@ export function createTerminalLinkActions(
       const request = revision;
       const t = current.locale.startsWith("zh") ? labels.zh : labels.en;
       const notify = (text: string) => api.toast.show({ text, level: "error" }).catch(() => {});
+      const copy = async (text: string) => {
+        try {
+          await clipboard.writeText(text);
+        } catch {
+          await notify(t.copyFailed);
+        }
+      };
       const items: PanelMenuRequest["items"] = [];
       const actions = new Map<string, () => Promise<unknown>>();
       const add = (id: string, label: string, run: () => Promise<unknown>) => {
@@ -121,48 +134,53 @@ export function createTerminalLinkActions(
             inSystem();
             if (available) inApp();
           }
-          add("copy", t.copy, async () => {
-            try {
-              await clipboard.writeText(url);
-            } catch {
-              await notify(t.copyFailed);
-            }
-          });
+          add("copy", t.copy, () => copy(url));
           ({ primary, alternate } = destination);
         } else {
           const input = { tabId: current.tabId, cwd: current.cwd, path: target.location.path };
           const file = (await api.command.execute("yomni.terminal.link", {
             ...input, action: "resolve",
-          })) as { path: string; kind: "file" | "directory" } | null;
+          })) as {
+            path: string;
+            kind: "file" | "directory";
+            copyPath: string;
+            containingFolder?: string;
+          } | null;
           if (request !== revision) return;
           if (!file) {
             await notify(t.missing);
             return;
           }
-          const system = () => api.command.execute("yomni.terminal.link", {
-            tabId: current.tabId, path: file.path, action: "system",
+          const system = (path = file.path) => api.command.execute("yomni.terminal.link", {
+            tabId: current.tabId, path, action: "system",
           });
+          const browse = (path: string) => api.command.execute("yomni.files.open", { path }).then(checkOpened);
           const remote = file.path.startsWith("ssh://");
           if (file.kind === "directory") {
-            add("folder", t.folder, remote
-              ? () => api.command.execute("yomni.files.open", { path: file.path }).then(checkOpened)
-              : system);
+            add("folder", t.folder, remote ? () => browse(file.path) : system);
+            if (!remote) add("browseFolder", t.browseFolder, () => browse(file.path));
             primary = alternate = "folder";
           } else {
             const location = { ...target.location, path: file.path };
             add("editor", t.editor, () =>
               api.command.execute("yomni.files.open", location).then(checkOpened));
             primary = alternate = "editor";
+            if (!remote) {
+              add("systemFile", t.systemFile, system);
+              alternate = "systemFile";
+            }
             if (/\.html?$/i.test(file.path)) {
               add("preview", t.preview, () =>
                 api.command.execute("yomni.files.open", { path: file.path, preview: true }).then(checkOpened));
-              if (!remote) {
-                add("systemFile", t.systemFile, system);
-                if (!location.line) primary = "systemFile";
-              }
+              if (!remote && !location.line) primary = "systemFile";
               alternate = "preview";
             }
+            const folder = file.containingFolder;
+            if (folder) add("containingFolder", t.containingFolder, remote
+              ? () => browse(folder)
+              : () => system(folder));
           }
+          add("copyPath", t.copyPath, () => copy(file.copyPath));
         }
         if (request !== revision) return;
         if (direct || behavior === "open" || !api.menu) {
