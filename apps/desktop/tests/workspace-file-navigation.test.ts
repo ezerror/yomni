@@ -154,9 +154,14 @@ it("uses the deepest registered local workspace and selects its current conversa
     workspacePath: worktree.path,
     path: file,
   });
+  const aliasFile = join(worktree.path, "linked.ts");
+  const resolvedPath = await realpath(file);
+  vi.mocked(realpath).mockResolvedValueOnce(resolvedPath);
   await expect(
-    navigate(worktree.path, context("main", worktree.path)),
-  ).resolves.toBeUndefined();
+    navigate(aliasFile, context("main", worktree.path)),
+  ).resolves.toEqual({
+    path: resolvedPath,
+  });
 });
 
 it("ignores a stale active binding when an alias points into an owned nested workspace", async () => {

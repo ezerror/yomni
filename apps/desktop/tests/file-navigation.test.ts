@@ -536,13 +536,14 @@ describe("generic capability providers", () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
-  it("opens an opted-in in-worktree file in its source window even when another window is focused", async () => {
+  it("opens the canonical in-worktree file in its source window even when another window is focused", async () => {
     const f = await fixture(true);
     const source = { isDestroyed: () => false, webContents: { send: vi.fn() } };
     const otherWindow = { webContents: { send: vi.fn() } };
     let focused: typeof source | typeof otherWindow = source;
     const scope = context();
     const path = join(scope.workspacePath!, "file.ts");
+    const alias = join(scope.workspacePath!, "alias.ts");
     const panel = "one.files";
     const surface = Object.assign(Object.create(SurfaceService.prototype), {
       dataScope: async () => ({
@@ -571,7 +572,7 @@ describe("generic capability providers", () => {
       } as unknown as PluginRuntime,
       async () => {
         focused = otherWindow;
-        return undefined;
+        return { path, window: source as unknown as Electron.BrowserWindow };
       },
     );
     f.commands.register(
@@ -583,12 +584,12 @@ describe("generic capability providers", () => {
           visibility: "public",
           requiredPermissions: [],
           inputSchema: FILE_OPEN_CAPABILITY.inputSchema,
-          run: async (_input, execution) => {
+          run: async (input, execution) => {
             await surface.openPluginPanel(
               "one",
               execution.context,
               panel,
-              path,
+              JSON.stringify(input),
             );
             return { opened: true };
           },
@@ -616,7 +617,7 @@ describe("generic capability providers", () => {
         f.commands.executeBound(
           "caller",
           "yomni.files.open",
-          { path, preferOwningWorktree: true },
+          { path: alias, line: 12, column: 5, preferOwningWorktree: true },
           scope,
           request,
           ["yomni.files.open"],
@@ -627,7 +628,7 @@ describe("generic capability providers", () => {
       "surfaces:open-panel",
       {
         id: panel,
-        resource: path,
+        resource: JSON.stringify({ path, line: 12, column: 5 }),
         workspacePath: scope.workspacePath,
         sessionId: scope.sessionId,
         title: "File viewer",

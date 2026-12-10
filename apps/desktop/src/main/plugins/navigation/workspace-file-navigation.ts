@@ -14,12 +14,16 @@ import {
 import type { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import type { ConversationService } from "../../services/conversation-service";
 
-export interface WorkspaceFileDestination {
+interface WorkspaceFileDestination {
   path: string;
   workspacePath: string;
   projectId: string;
   sessionId: string;
 }
+
+export type WorkspaceFileTarget =
+  | WorkspaceFileDestination
+  | { path: string; sessionId?: never };
 
 interface WorkspaceNavigationCatalog {
   projects(signal: AbortSignal): Promise<readonly Project[]>;
@@ -135,7 +139,7 @@ export function createWorkspaceFileNavigation(
   return async (
     input: string,
     context: ToolContext,
-  ): Promise<WorkspaceFileDestination | undefined> => {
+  ): Promise<WorkspaceFileTarget | undefined> => {
     const { signal, workspacePath: sourcePath } = context;
     if (!sourcePath || !sameFileExecutionHost(sourcePath, input)) return;
     signal.throwIfAborted();
@@ -231,11 +235,14 @@ export function createWorkspaceFileNavigation(
           : owners.size === 1
             ? [...owners][0]
             : undefined;
+      if (!projectId) return;
       if (
-        !projectId ||
-        (projectId === context.projectId && samePath(sourcePath, resource.path))
+        projectId === context.projectId &&
+        samePath(sourcePath, resource.path)
       )
-        return;
+        return {
+          path: wslPath(sourcePath) ? resolve(sourcePath, suffix) : path,
+        };
       const destination = (sessionId: string, workspacePath: string) => ({
         projectId,
         sessionId,

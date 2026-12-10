@@ -123,7 +123,7 @@ export interface PluginServiceOptions {
     path: string,
     context: import("@yomni/contracts").ToolContext,
   ) => Promise<
-    | import("./navigation/workspace-file-navigation").WorkspaceFileDestination
+    | import("./navigation/workspace-file-navigation").WorkspaceFileTarget
     | undefined
   >;
   readonly configurationScopeCommitted?: (

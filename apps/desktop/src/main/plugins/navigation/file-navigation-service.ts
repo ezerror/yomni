@@ -14,15 +14,13 @@ import type { PluginRuntime } from "@yomni/plugin-host";
 import { findNativeWindow } from "../../platform/native-window-context";
 import {
   sameFileExecutionHost,
-  type WorkspaceFileDestination,
+  type WorkspaceFileTarget,
 } from "./workspace-file-navigation";
 
 type NavigateFile = (
   path: string,
   execution: PluginCommandExecution,
-) => Promise<
-  (WorkspaceFileDestination & { window: BrowserWindow }) | undefined
->;
+) => Promise<(WorkspaceFileTarget & { window: BrowserWindow }) | undefined>;
 interface FilePanelNavigation {
   window: BrowserWindow;
   projectId: string | undefined;
@@ -111,11 +109,15 @@ export function registerFileNavigation(
           const sourceWindow = preferOwningWorktree
             ? findNativeWindow()
             : undefined;
-          const destination = preferOwningWorktree
+          const target = preferOwningWorktree
             ? await navigate?.(path, execution)
             : undefined;
-          const window = destination?.window ?? sourceWindow;
-          if (!window) return open(execution.context, execution.request, path);
+          const targetPath = target?.path ?? path;
+          const destination =
+            target?.sessionId !== undefined ? target : undefined;
+          const window = target?.window ?? sourceWindow;
+          if (!window)
+            return open(execution.context, execution.request, targetPath);
           const context = destination
             ? {
                 ...execution.context,
@@ -134,7 +136,8 @@ export function registerFileNavigation(
           };
           try {
             return await activeFileNavigation.run(navigation, () => {
-              if (!destination) return open(context, execution.request, path);
+              if (!destination)
+                return open(context, execution.request, targetPath);
               const request = {
                 id: "yomni.files.navigation",
                 projectId: destination.projectId,
@@ -144,7 +147,7 @@ export function registerFileNavigation(
               return runtime.commands.withRetargetedContext(
                 execution.context,
                 context,
-                () => open(context, request, destination.path),
+                () => open(context, request, targetPath),
               );
             });
           } finally {
