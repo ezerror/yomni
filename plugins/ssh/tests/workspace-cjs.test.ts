@@ -3,6 +3,9 @@ import { mkdtemp, rm, writeFile, copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, isAbsolute, resolve } from "node:path";
 import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import { build } from "esbuild";
 import { PluginRuntime } from "@yomni/plugin-host";
 import {
@@ -17,6 +20,7 @@ import {
 } from "@yomni/plugin-sdk/ssh";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import { sshServer } from "./server";
+import { pluginCatalogFixture } from "./plugin-catalog-fixture";
 import {
   SkillsClient,
   SKILL_CATALOG_CONTRACT,
@@ -29,7 +33,15 @@ afterEach(async () => {
 });
 
 test("actual CJS plugin shares its explicit SDK workspace binding and uses real SSH files and processes", async () => {
-  const server = await sshServer();
+  const web = createServer((req, res) => res.end("remote browser " + req.url));
+  web.listen(0, "127.0.0.1");
+  await once(web, "listening");
+  cleanup.push(() => new Promise<void>((resolve) => {
+    web.close(resolve);
+    web.closeAllConnections();
+  }));
+  const webPort = (web.address() as AddressInfo).port;
+  const server = await sshServer(webPort);
   cleanup.push(server.close);
   server.files.set(
     "/workspace/.agents/skills/wire-skill/SKILL.md",
@@ -55,6 +67,7 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
       "example.consumer",
       "example.process",
       "example.ui",
+      pluginCatalogFixture.manifest.id,
     ]),
     runtime = new PluginRuntime(
       [],
@@ -63,6 +76,7 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
     );
   cleanup.push(() => runtime.close());
   runtime.add(await builtSource("ssh"));
+  runtime.add(pluginCatalogFixture);
   runtime.add(await builtSource("skills"));
   const output = join(root, "consumer.cjs");
   const result = await build({
@@ -78,6 +92,11 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
       return { services: { [host.pluginId + ".operations"]: { contract: host.pluginId + ".operations", apiVersion: 1, transport: "reference", methods: {
         permissions: { call: async () => [...host.grantedPermissions] },
         directory: { call: async ({root,input}) => remoteTransport().directory(root,input) },
+        browserPort: { call: async ({cwd,port}, context) => {
+          const pty = await remoteTransport().pty(cwd, 80, 24);
+          try { return await pty.forwardLoopback({host:"localhost",port}, context.signal); }
+          finally { pty.kill(); }
+        } },
         read: { call: async ({path}) => readFile(path,"utf8") },
         write: { call: async ({path,body}) => { await writeFile(path,body); const file=await open(path,"r"); try { return { body:await file.readFile("utf8"),regular:(await stat(path)).isFile() }; } finally { await file.close(); } } },
         exec: { call: async ({cwd}) => promisify(execFile)("printf",["hello"],{cwd}) },
@@ -291,7 +310,15 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
   expect((await skills.resource(discovered!.id, "companion.txt")).content).toBe(
     "remote companion",
   );
+  const forwardedPort = await processOnly.call("browserPort", {
+    cwd: workspaceUri(profile.id, "/workspace"), port: webPort,
+  });
+  const browse = () => fetch(`http://127.0.0.1:${forwardedPort}/docs?q=fixture`, {
+    signal: AbortSignal.timeout(3000),
+  });
+  expect(await (await browse()).text()).toBe("remote browser /docs?q=fixture");
   await client.disconnect(profile.id);
+  await expect(browse()).rejects.toThrow();
   expect(await workspace.call("connected", { id: profile.id })).toBe(false);
   lifetime.abort();
   await requests.return?.();

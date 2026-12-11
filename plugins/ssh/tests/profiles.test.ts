@@ -13,13 +13,16 @@ import {
 } from "@yomni/plugin-sdk/ssh";
 import { SECURE_STORAGE_CONTRACT } from "@yomni/contracts/secure-storage";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
+import { pluginCatalogFixture } from "./plugin-catalog-fixture";
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "yomni-ssh-owner-"));
-  const enabled = new Set(["yomni.ssh", "example.ui", "example.secure"]);
+  const enabled = new Set([
+    "yomni.ssh", "example.ui", "example.secure", pluginCatalogFixture.manifest.id,
+  ]);
   const runtime = new PluginRuntime(
     [],
     (id) => enabled.has(id),
@@ -33,6 +36,7 @@ async function fixture() {
     await rm(root, { recursive: true, force: true });
   });
   runtime.add(await builtSource("ssh"));
+  runtime.add(pluginCatalogFixture);
   runtime.add({
     manifest: {
       id: "example.secure",

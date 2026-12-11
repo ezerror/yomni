@@ -1,11 +1,12 @@
 import { generateKeyPairSync } from "node:crypto";
+import { connect } from "node:net";
 import { Server, type Connection, type SFTPStream } from "ssh2";
 
 const hostKey = generateKeyPairSync("rsa", {
   modulusLength: 2048,
 }).privateKey.export({ type: "pkcs1", format: "pem" });
 /** A local SSH/SFTP server exercises the real wire protocol without external infrastructure. */
-export async function sshServer() {
+export async function sshServer(webPort?: number) {
   const files = new Map<string, Buffer>([
     ["/workspace/report.txt", Buffer.from("original")],
   ]);
@@ -23,16 +24,35 @@ export async function sshServer() {
         context.accept();
       else context.reject();
     });
+    client.on("tcpip", (accept, reject, target) => {
+      if (webPort === undefined || target.destIP !== "localhost" || target.destPort !== webPort)
+        return reject();
+      const socket = connect(webPort, "127.0.0.1");
+      socket.once("error", reject);
+      socket.once("connect", () => {
+        socket.off("error", reject);
+        const channel = accept();
+        channel.on("error", () => socket.destroy());
+        channel.once("close", () => socket.destroy());
+        socket.on("error", () => channel.close());
+        socket.pipe(channel).pipe(socket);
+      });
+    });
     client.on("ready", () =>
       client.on("session", (accept) => {
         const session = accept();
+        let terminal = false;
         session.on("exec", (accept, _reject, input) => {
           commands.push(input.command);
           const stream = accept();
+          if (terminal) return;
           stream.exit(0);
           stream.end("remote-output\n");
         });
-        session.on("pty", (accept) => accept?.());
+        session.on("pty", (accept) => {
+          terminal = true;
+          accept?.();
+        });
         session.on("shell", (accept) => {
           const stream = accept();
           setTimeout(() => stream.write("remote-shell\n"), 10);
