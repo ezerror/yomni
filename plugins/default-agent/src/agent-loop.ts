@@ -143,39 +143,47 @@ export class AgentLoop implements AgentRuntime {
       const composed = transformed
         ? serializePromptDocument(transformed)
         : undefined;
-      const requestMessages = withSystemPolicy(
-        messages,
-        promptSections,
-        composed,
-      );
-      if (
-        context.needsCompaction({
+      let prepared: Awaited<ReturnType<ContextManager["prepare"]>>;
+      for (;;) {
+        const prompt = {
           ...request,
-          messages: requestMessages,
+          recovery,
+          messages: withSystemPolicy(messages, promptSections, composed),
           tools,
-        })
-      )
-        yield { type: "context-compacting" };
-      const prepared = await context.prepare(
-        { ...request, recovery, messages: requestMessages, tools },
-        (item, durationMs, estimatedConsumption) => {
-          budgetConsumption += item
-            ? item.inputTokens + item.outputTokens
-            : estimatedConsumption;
-          if (item) usage = addUsage(usage, item);
-          else allUsageKnown = false;
-          reportDiagnostic(this.#diagnostics, {
-            phase: "compaction",
-            step,
-            durationMs,
-            ...(item ? { usage: item } : {}),
-            outcome: "completed",
-          });
-          budget.check(step, budgetConsumption);
-        },
-      );
-      if (prepared.checkpoint)
+        };
+        if (context.needsCompaction(prompt))
+          yield { type: "context-compacting" };
+        prepared = await context.prepare(
+          prompt,
+          (item, durationMs, estimatedConsumption) => {
+            budgetConsumption += item
+              ? item.inputTokens + item.outputTokens
+              : estimatedConsumption;
+            if (item) usage = addUsage(usage, item);
+            else allUsageKnown = false;
+            reportDiagnostic(this.#diagnostics, {
+              phase: "compaction",
+              step,
+              durationMs,
+              ...(item ? { usage: item } : {}),
+              outcome: "completed",
+            });
+            budget.check(step, budgetConsumption);
+          },
+        );
+        if (!prepared.checkpoint) break;
         yield { type: "context-compacted", checkpoint: prepared.checkpoint };
+        request.signal.throwIfAborted();
+        // A summary can run long enough for the host to accept steering.
+        // Persist it before rebuilding the prompt against the new checkpoint.
+        const incoming = (await this.#takeInput?.(false)) ?? [];
+        if (incoming.length) {
+          messages.push(...incoming);
+          yield { type: "messages", messages: incoming };
+        }
+        request.signal.throwIfAborted();
+        if (!incoming.length) break;
+      }
       // Derived plugin context never enters persisted history or compaction input.
       // Reserve space using the same conservative estimator as normal context.
       const headroom =

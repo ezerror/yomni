@@ -365,17 +365,17 @@
       "id": "yomni.default-agent",
       "version": "0.1.2",
       "directory": "default-agent",
-      "package": "yomni.default-agent-0.1.2-win32-x64-149-cc21c0daddae.yomni.tgz",
+      "package": "yomni.default-agent-0.1.2-win32-x64-149-a1e73b16b30d.yomni.tgz",
       "packageName": "@yomni/plugin-default-agent",
-      "sha256": "257953e02a8031b03e9d58e06bc200bfe9a908d878628ca56844c078cd34ed8f",
-      "generation": "cc21c0daddae7b90209ba1bf19a18654357bead9f37ce8cd544b1fe6c4ca03e8",
+      "sha256": "810d8d0a03450c50487dc85a0f2ae6c4fdc4d78dd282a3841a674d62a532aca2",
+      "generation": "a1e73b16b30dc861b0b0d167437bfe1286ae1ec51b3c11b50230d335705ddb9a",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/default-agent",
-        "commit": "a769350f77fbfe7c7a762da371148b2fb00d6a26",
+        "commit": "1701719ecb893e87a6f2da402c78fe581a83d28d",
         "dirty": true
       }
     },

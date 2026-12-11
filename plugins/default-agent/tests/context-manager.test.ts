@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type {
   ChatMessage,
   ContextCheckpoint,
@@ -220,4 +220,115 @@ it("includes compaction usage and emits the checkpoint before resuming normal ou
       outputTokens: summaries * 2 + 3,
     },
   });
+});
+
+it.each(["during the summary", "when the checkpoint is emitted"])(
+  "persists steering accepted %s before the first ordinary request",
+  async (arrival) => {
+    const steer = message("steer", "user", "Do not run the fixture tool.");
+    const pending: ChatMessage[] = [];
+    const inputs: boolean[] = [];
+    const prompts: (readonly ChatMessage[])[] = [];
+    const events: import("../src/agent-loop").AgentEvent[] = [];
+    const agent = new AgentLoop({
+      context: { inputBudget: 12_000 },
+      takeInput: async (finishing) => {
+        inputs.push(finishing);
+        return pending.splice(0);
+      },
+      model: {
+        async *stream(input) {
+          if (input.messages[0]?.id === "handoff-policy") {
+            if (arrival === "during the summary") pending.push(steer);
+            yield { type: "text-delta", text: "Historical summary." };
+          } else {
+            prompts.push(input.messages);
+            expect(events.at(-2)).toEqual({
+              type: "messages",
+              messages: [steer],
+            });
+            yield { type: "text-delta", text: "Acknowledged." };
+          }
+          yield { type: "completed" };
+        },
+      },
+    });
+
+    for await (const event of agent.run({ ...request, messages: history() })) {
+      events.push(event);
+      if (
+        arrival === "when the checkpoint is emitted" &&
+        event.type === "context-compacted"
+      ) {
+        pending.push(steer);
+      }
+    }
+
+    expect(inputs).toEqual([false, false, true]);
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]?.filter(({ id }) => id === steer.id)).toEqual([steer]);
+    expect(prompts[0]?.at(-1)).toEqual(steer);
+    expect(prompts[0]?.some(({ id }) => id === "context-handoff")).toBe(true);
+    expect(events.filter(({ type }) => type === "messages")).toEqual([
+      { type: "messages", messages: [steer] },
+    ]);
+    expect(events.at(-1)?.type).toBe("completed");
+  },
+);
+
+it("does not claim queued steering or start a prompt after cancellation at the checkpoint", async () => {
+  const controller = new AbortController();
+  const takeInput = vi.fn(async () => []);
+  const { model } = summarizer();
+  const agent = new AgentLoop({
+    takeInput,
+    model: {
+      async *stream(input) {
+        expect(input.messages[0]?.id).toBe("handoff-policy");
+        yield* model.stream(input);
+      },
+    },
+    context: { inputBudget: 12_000 },
+  });
+  const run = async () => {
+    for await (const event of agent.run({
+      ...request,
+      signal: controller.signal,
+      messages: history(),
+    })) {
+      if (event.type === "context-compacted")
+        controller.abort(new Error("cancelled at checkpoint"));
+    }
+  };
+
+  await expect(run()).rejects.toThrow("cancelled at checkpoint");
+  expect(takeInput.mock.calls).toEqual([[false]]);
+});
+
+it("rechecks the context budget after persisting an oversized late steer", async () => {
+  const steer = message("steer", "user", "requirement ".repeat(16_000));
+  const pending: ChatMessage[] = [];
+  const events: import("../src/agent-loop").AgentEvent[] = [];
+  const { model } = summarizer();
+  const agent = new AgentLoop({
+    takeInput: async () => pending.splice(0),
+    model: {
+      async *stream(input) {
+        expect(input.messages[0]?.id).toBe("handoff-policy");
+        yield* model.stream(input);
+      },
+    },
+    context: { inputBudget: 12_000 },
+  });
+  const run = async () => {
+    for await (const event of agent.run({ ...request, messages: history() })) {
+      events.push(event);
+      if (event.type === "context-compacted") pending.push(steer);
+    }
+  };
+
+  await expect(run()).rejects.toThrow("CONTEXT_PROTECTED_INPUT_TOO_LARGE");
+  expect(events.filter(({ type }) => type === "messages")).toEqual([
+    { type: "messages", messages: [steer] },
+  ]);
 });
