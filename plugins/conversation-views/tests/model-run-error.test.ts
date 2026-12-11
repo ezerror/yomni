@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MODEL_INPUT_MEDIA_LIMIT, MODEL_NO_VISIBLE_RESPONSE } from "@yomni/contracts";
+import {
+  MODEL_INPUT_MEDIA_LIMIT,
+  MODEL_NO_VISIBLE_RESPONSE,
+  MODEL_RESPONSE_REFUSED,
+} from "@yomni/contracts";
 import { modelRunError } from "../ui/features/chat/model-run-error";
 
 describe("model run error presentation", () => {
@@ -16,6 +20,12 @@ describe("model run error presentation", () => {
     const message =
       'MODEL_REQUEST_REJECTED: MODEL_REQUEST_REJECTED: 402: {"message":"Insufficient Balance (request_id: test)","type":"insufficient_balance_error","code":"invalid_request_error"}';
     expect(modelRunError(message)).toBe("MODEL_CONNECTION_BALANCE");
+  });
+
+  it("localizes the terminal reason for an explicit structured refusal", () => {
+    expect(modelRunError(MODEL_RESPONSE_REFUSED)).toBe(MODEL_RESPONSE_REFUSED);
+    expect(modelRunError(`Error: ${MODEL_RESPONSE_REFUSED}`)).toBe(MODEL_RESPONSE_REFUSED);
+    expect(modelRunError("The fixture model declines this request.")).toBeUndefined();
   });
 
   it.each([

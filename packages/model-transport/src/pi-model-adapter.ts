@@ -9,6 +9,7 @@ import type {
 import {
   ModelLimitError,
   ModelRequestFailedError,
+  ModelResponseRefusedError,
   ModelStreamInterruptedError,
   isContextLimit,
   type ModelInputRejection,
@@ -20,6 +21,7 @@ import { fetchModel, readModelChunk } from "./model-transport";
 import { fetchChatCompletion } from "./chat-completion-request";
 import { piMessages, piReplay, piUsage } from "./pi-messages";
 import { PiToolCatalog } from "./pi-tool-catalog";
+import { OpenAiRefusal } from "./openai-refusal";
 
 /** OpenAI's function-tool protocol admits at most 128 definitions per request. */
 const OPENAI_MAX_FUNCTION_TOOLS = 128;
@@ -157,6 +159,13 @@ export class PiModelAdapter implements ModelAdapter {
     let phase: Phase | undefined;
     let wirePhase: Phase | undefined;
     const textPhases: (Phase | undefined)[] = [];
+    const refusal =
+      this.model.api === "openai-completions"
+        ? new OpenAiRefusal("chat")
+        : this.model.api === "openai-responses" ||
+            this.model.api === "openai-codex-responses"
+          ? new OpenAiRefusal("responses")
+          : undefined;
     try {
       const events = this.source.streamSimple(this.model, context, {
         ...this.options,
@@ -193,6 +202,7 @@ export class PiModelAdapter implements ModelAdapter {
         },
         onProviderStreamEvent: async (event, model) => {
           await this.options.onProviderStreamEvent?.(event, model);
+          refusal?.observe(event);
           const wire = event as {
             choices?: { delta?: { phase?: unknown; content?: unknown } }[];
           };
@@ -281,15 +291,12 @@ export class PiModelAdapter implements ModelAdapter {
             pending.delete(event.contentIndex);
           }
         }
-        if (event.type === "error")
-          throw new Error(event.error.errorMessage ?? "Model request failed");
-        if (event.type === "done") {
+        if (event.type === "done" || event.type === "error") {
+          const message = event.type === "done" ? event.message : event.error;
           const calls =
-            event.message.content?.filter(
-              (block) => block.type === "toolCall",
-            ) ?? [];
-          const usage = piUsage(event.message.usage);
-          if (event.reason === "length")
+            message.content?.filter((block) => block.type === "toolCall") ?? [];
+          const usage = piUsage(message.usage);
+          if (event.type === "done" && event.reason === "length")
             throw new ModelLimitError(
               "output",
               "MODEL_OUTPUT_LIMIT: response truncated; incomplete tool calls were not executed",
@@ -298,6 +305,13 @@ export class PiModelAdapter implements ModelAdapter {
                 usage,
               },
             );
+          if (refusal?.detected) {
+            const text = refusal.remainingText();
+            if (text) yield { type: "text-delta", text };
+            throw new ModelResponseRefusedError(usage);
+          }
+          if (event.type === "error")
+            throw new Error(event.error.errorMessage ?? "Model request failed");
           if (
             calls.some((call) => call.argumentsError || !call.id || !call.name)
           )
@@ -338,6 +352,7 @@ export class PiModelAdapter implements ModelAdapter {
       request.signal.throwIfAborted();
       if (
         error instanceof ModelLimitError ||
+        error instanceof ModelResponseRefusedError ||
         error instanceof ModelStreamInterruptedError
       )
         throw error;

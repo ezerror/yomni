@@ -16,6 +16,7 @@ import {
   MODEL_INFERENCE_CONTRACT,
   ModelLimitError,
   ModelRequestFailedError,
+  ModelResponseRefusedError,
   ModelStreamInterruptedError,
   type ModelInferenceEvent,
   type ModelInferenceFailure,
@@ -45,6 +46,7 @@ export function modelInferenceError(error: ModelInferenceFailure): Error {
       error.message,
       error.usage,
     );
+  if (error.kind === "refused") return new ModelResponseRefusedError(error.usage);
   return new Error(error.message);
 }
 export interface ModelInferenceClientOptions {

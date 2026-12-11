@@ -7,6 +7,7 @@ export {
   type ModelInputRejection,
   ModelLimitError,
   ModelRequestFailedError,
+  ModelResponseRefusedError,
   ModelStreamInterruptedError,
   isContextLimit,
 } from "./model-errors";
@@ -89,7 +90,7 @@ export type ModelInferenceOutputEvent =
     }
   | { readonly type: "completed"; readonly usage?: ModelInferenceUsage };
 export interface ModelInferenceFailure {
-  readonly kind: "request" | "limit" | "interrupted" | "invalid";
+  readonly kind: "request" | "limit" | "interrupted" | "refused" | "invalid";
   readonly message: string;
   readonly acceptance?: "rejected" | "unknown";
   readonly inputRejection?: ModelInputRejection;

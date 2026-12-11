@@ -1,6 +1,7 @@
 import {
   ModelLimitError,
   ModelRequestFailedError,
+  ModelResponseRefusedError,
   ModelStreamInterruptedError,
   type ModelInferenceFailure,
 } from "@yomni/contracts/model-inference";
@@ -32,6 +33,12 @@ export function failure(error: unknown): ModelInferenceFailure {
       kind: "interrupted",
       message,
       state: error.state,
+      ...(error.usage ? { usage: error.usage } : {}),
+    };
+  if (error instanceof ModelResponseRefusedError)
+    return {
+      kind: "refused",
+      message,
       ...(error.usage ? { usage: error.usage } : {}),
     };
   return { kind: "invalid", message };

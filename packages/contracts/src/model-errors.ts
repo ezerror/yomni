@@ -3,6 +3,7 @@ import type { TokenUsage } from "./session";
 export const MODEL_NO_VISIBLE_RESPONSE =
   "The model finished without returning a visible reply. Send a message in this conversation to continue, or switch models and try again.";
 export const MODEL_INPUT_MEDIA_LIMIT = "MODEL_INPUT_MEDIA_LIMIT";
+export const MODEL_RESPONSE_REFUSED = "MODEL_RESPONSE_REFUSED";
 
 export type ModelInputRejection = "image-count" | "payload-size";
 
@@ -106,6 +107,18 @@ export class ModelStreamInterruptedError extends Error {
   }
 }
 
+/** A provider explicitly declined the request after accepting it for inference. */
+export class ModelResponseRefusedError extends Error {
+  readonly protocol = "yomni.model-error.v1";
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isModelError(value, "ModelResponseRefusedError");
+  }
+  constructor(readonly usage?: TokenUsage) {
+    super(MODEL_RESPONSE_REFUSED);
+    this.name = "ModelResponseRefusedError";
+  }
+}
+
 export function isContextLimit(status: number, detail: string): boolean {
   return (
     [400, 413, 422].includes(status) &&
@@ -129,6 +142,8 @@ function isModelError(value: unknown, name: string): boolean {
     return error.kind === "context" || error.kind === "output";
   if (name === "ModelRequestFailedError")
     return error.acceptance === "rejected" || error.acceptance === "unknown";
+  if (name === "ModelResponseRefusedError")
+    return error.message === MODEL_RESPONSE_REFUSED;
   return [
     "stream-empty",
     "thinking-only",

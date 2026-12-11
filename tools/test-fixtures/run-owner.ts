@@ -361,7 +361,9 @@ export async function createRunOwnerFixture(
                           ? "limit"
                           : error.name === "ModelRequestFailedError"
                             ? "request"
-                            : "invalid",
+                            : error.name === "ModelResponseRefusedError"
+                              ? "refused"
+                              : "invalid",
                     message: error.message,
                     ...(error.state ? { state: error.state } : {}),
                     ...(error.usage ? { usage: error.usage } : {}),

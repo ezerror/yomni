@@ -10,6 +10,10 @@ import { streamSimple as anthropicStreamSimple } from "@earendil-works/pi-ai/api
 import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
 import type { ModelAdapter, ModelRequest } from "@yomni/model-transport";
 import type { ModelInferenceOutputEvent as ModelStreamEvent } from "@yomni/contracts/model-inference";
+import {
+  ModelLimitError,
+  ModelResponseRefusedError,
+} from "@yomni/contracts/model-inference";
 import { createApiModelAdapter, piApiModel } from "../src/pi-api-adapter";
 import { PiModelAdapter, type PiStreamSource } from "@yomni/model-transport";
 import { piMessages, piReplay, PiToolCatalog } from "@yomni/model-transport";
@@ -108,6 +112,201 @@ const drain = async (adapter: ModelAdapter, input = request()) => {
   for await (const event of adapter.stream(input)) events.push(event);
   return events;
 };
+
+const refusalPrefix = "Désolé, je ne peux pas ";
+const refusalSuffix = "traiter cette demande.";
+const refusalText = refusalPrefix + refusalSuffix;
+
+function chatChunk(
+  delta: Record<string, unknown>,
+  finishReason: string | null = null,
+): string {
+  return `data: ${JSON.stringify({
+    id: "chatcmpl-fixture",
+    choices: [{ index: 0, delta, finish_reason: finishReason }],
+  })}\n\n`;
+}
+
+function responseEvents(
+  form: "delta" | "done" | "part" | "item" | "completed",
+): string {
+  const id = "msg_fixture";
+  const part = { type: "refusal", refusal: refusalText };
+  const item = {
+    id,
+    type: "message",
+    role: "assistant",
+    status: "completed",
+    content: [part],
+  };
+  const position = { item_id: id, output_index: 0, content_index: 0 };
+  const frames = [
+    ...(form !== "completed"
+      ? [
+          {
+            type: "response.output_item.added",
+            output_index: 0,
+            item: { ...item, status: "in_progress", content: [] },
+          },
+        ]
+      : []),
+    ...(form === "delta"
+      ? [{ type: "response.refusal.delta", ...position, delta: refusalPrefix }]
+      : []),
+    ...(form === "delta" || form === "done"
+      ? [{ type: "response.refusal.done", ...position, refusal: refusalText }]
+      : []),
+    ...(form === "part"
+      ? [{ type: "response.content_part.done", ...position, part }]
+      : []),
+    ...(form === "delta" || form === "item"
+      ? [{ type: "response.output_item.done", output_index: 0, item }]
+      : []),
+    {
+      type: "response.completed",
+      response: {
+        id: "resp_fixture",
+        status: "completed",
+        output: form === "done" || form === "part" ? [] : [item],
+        usage: { input_tokens: 4, output_tokens: 3, total_tokens: 7 },
+      },
+    },
+  ];
+  return frames
+    .map((frame) => `event: ${frame.type}\ndata: ${JSON.stringify(frame)}\n\n`)
+    .join("");
+}
+
+function splitStream(payload: string): Response {
+  const bytes = new TextEncoder().encode(payload);
+  let offset = 0;
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (offset >= bytes.length) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(bytes.slice(offset, offset + 7));
+        offset += 7;
+      },
+    }),
+    { headers: { "content-type": "text/event-stream" } },
+  );
+}
+
+async function captureResponse(
+  protocol: "openai-chat" | "openai-responses",
+  payload: string,
+  input = request(),
+) {
+  const fetch = vi.fn(async () => splitStream(payload));
+  vi.stubGlobal("fetch", fetch);
+  const adapter = await createApiModelAdapter({ ...apiOptions, protocol });
+  const events: ModelStreamEvent[] = [];
+  let error: unknown;
+  try {
+    for await (const event of adapter.stream(input)) events.push(event);
+  } catch (failure) {
+    error = failure;
+  }
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const text = events
+    .flatMap((event) => (event.type === "text-delta" ? [event.text] : []))
+    .join("");
+  return { events, error, text };
+}
+
+describe("structured provider refusals", () => {
+  it.each(["stop", "content_filter"])(
+    "preserves a fragmented Chat refusal when the provider reports %s",
+    async (finish) => {
+      const result = await captureResponse(
+        "openai-chat",
+        chatChunk({ role: "assistant" }) +
+          chatChunk({ refusal: refusalPrefix }) +
+          chatChunk({ refusal: refusalSuffix }) +
+          chatChunk({}, finish) +
+          "data: [DONE]\n\n",
+      );
+      expect(result.error).toBeInstanceOf(ModelResponseRefusedError);
+      expect(result.text).toBe(refusalText);
+      expect(result.events.some(({ type }) => type === "completed")).toBe(false);
+    },
+  );
+
+  it.each(["delta", "done", "part", "item", "completed"] as const)(
+    "preserves Responses refusal text once from %s snapshots",
+    async (form) => {
+      const result = await captureResponse(
+        "openai-responses",
+        responseEvents(form),
+      );
+      expect(result.error).toBeInstanceOf(ModelResponseRefusedError);
+      expect(result.error).toMatchObject({
+        usage: { inputTokens: 4, outputTokens: 3 },
+      });
+      expect(result.text).toBe(refusalText);
+      expect(result.events.some(({ type }) => type === "completed")).toBe(false);
+    },
+  );
+
+  it("never commits a tool mixed into a refused response", async () => {
+    const result = await captureResponse(
+      "openai-chat",
+      chatChunk({ refusal: refusalText }) +
+        chatChunk(
+          {
+            tool_calls: [
+              {
+                index: 0,
+                id: "call_fixture",
+                type: "function",
+                function: { name: "lookup", arguments: "{}" },
+              },
+            ],
+          },
+          "tool_calls",
+        ) +
+        "data: [DONE]\n\n",
+      {
+        ...request(),
+        tools: [
+          {
+            id: "lookup",
+            description: "Fixture tool",
+            inputSchema: { type: "object" },
+          },
+        ],
+      },
+    );
+    expect(result.error).toBeInstanceOf(ModelResponseRefusedError);
+    expect(result.events.some(({ type }) => type === "tool-call")).toBe(false);
+    expect(result.text).toBe(refusalText);
+  });
+
+  it("does not infer a refusal from ordinary text", async () => {
+    const result = await captureResponse(
+      "openai-chat",
+      chatChunk({ content: refusalText }) + chatDone,
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.text).toBe(refusalText);
+    expect(result.events.at(-1)?.type).toBe("completed");
+  });
+
+  it("preserves the provider's explicit length limit", async () => {
+    const result = await captureResponse(
+      "openai-chat",
+      chatChunk({ content: "Partial visible text." }) +
+        chatChunk({ refusal: refusalText }, "length") +
+        "data: [DONE]\n\n",
+    );
+    expect(result.error).toBeInstanceOf(ModelLimitError);
+    expect(result.error).toMatchObject({ kind: "output" });
+    expect(result.text).toBe("Partial visible text.");
+  });
+});
 
 describe("shared pi-ai bridge", () => {
   it.each([

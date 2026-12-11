@@ -2,6 +2,7 @@ import { attachmentsFromChanges } from "./plugin-message-attachments";
 import { randomUUID } from "node:crypto";
 import {
   ModelLimitError,
+  ModelResponseRefusedError,
   ModelStreamInterruptedError,
   type ChatMessage,
   type RunId,
@@ -501,7 +502,8 @@ export class RunExecutionService {
         : undefined;
       this.delegation?.finishParent(runId);
       const failureUsage =
-        error instanceof ModelStreamInterruptedError
+        error instanceof ModelStreamInterruptedError ||
+        error instanceof ModelResponseRefusedError
           ? error.usage
           : error instanceof ModelLimitError
             ? error.recovery?.usage
@@ -518,7 +520,10 @@ export class RunExecutionService {
       );
       // Keep terminal timing even if all visible activity was already saved as steps.
       const partial =
-        hasPartial || cancelled || error instanceof NoVisibleModelResponseError
+        hasPartial ||
+        cancelled ||
+        error instanceof NoVisibleModelResponseError ||
+        error instanceof ModelResponseRefusedError
           ? ({
               id:
                 cancelled && !hasPartial ? cancellationReceiptId(runId) : randomUUID(),
