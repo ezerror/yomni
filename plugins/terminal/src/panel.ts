@@ -4,6 +4,8 @@ import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import manifest from "../yomni-manifest.json";
 import {
+  browserLoopbackTarget,
+  normalizeBrowserUrl,
   operationErrorDetail,
   type PluginCommandDeclaration,
 } from "@yomni/contracts";
@@ -118,13 +120,23 @@ export function registerTerminalPanel(
               .then(() => ({ ok: true }));
           case "yomni.terminal.link":
             return (async () => {
-              const { cwd, wslLocation } = control.linkEnvironment(String(value.tabId), context);
+              const { cwd, wslLocation, processId, alive } = control.linkEnvironment(String(value.tabId), context);
               const shell = yomni.context.services?.shell;
               if (typeof value.url === "string") {
-                const url = new URL(value.url);
-                if (!shell || !["http:", "https:"].includes(url.protocol) ||
-                  url.username || url.password) throw new Error("Web link unavailable");
-                await shell.call("openExternal", { url: url.href }, context);
+                const url = normalizeBrowserUrl(value.url);
+                const destination = value.action === "browser" ? "provider" : "system";
+                if (isRemotePath(cwd) && browserLoopbackTarget(new URL(url))) {
+                  if (!alive) throw new Error("The terminal's SSH connection has closed");
+                  return execution.command.execute("yomni.host.browser.open", {
+                    url,
+                    workspaceProcessId: processId,
+                    destination,
+                  });
+                }
+                if (destination === "provider")
+                  return execution.command.execute("yomni.host.browser.open", { url });
+                if (!shell) throw new Error("Web link unavailable");
+                await shell.call("openExternal", { url }, context);
                 return { opened: true };
               }
               if (value.action === "system" && isRemotePath(cwd))

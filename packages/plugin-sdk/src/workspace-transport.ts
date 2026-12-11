@@ -1,6 +1,7 @@
 import type * as fs from "node:fs/promises";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { BrowserLoopbackTarget } from "@yomni/contracts";
 import { isRemotePath, remotePath } from "./workspace-path";
 
 const optionalOperations = new AsyncLocalStorage<boolean>();
@@ -34,6 +35,8 @@ export interface WorkspacePty {
   readonly rows: number;
   write(data: string): void;
   resize(cols: number, rows: number): void;
+  /** Forward a browser loopback address through this PTY's existing connection. */
+  forwardLoopback?(target: BrowserLoopbackTarget, signal: AbortSignal): Promise<number>;
   kill(signal?: string): void;
   onData(listener: (data: string) => void): { dispose(): void };
   onExit(listener: (event: { exitCode: number; signal?: number }) => void): {

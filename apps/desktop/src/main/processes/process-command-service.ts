@@ -5,6 +5,7 @@ import {
   PROCESS_COMMAND_DEFINITIONS,
   PROCESS_PERMISSION_DEFINITIONS,
   type PluginCommandExecution,
+  type BrowserLoopbackTarget,
   type ProcessSnapshot,
   type ProcessReadResult,
   type ToolContext,
@@ -481,6 +482,35 @@ export class ProcessCommandService {
     item.handle.resize(Number(input.cols), Number(input.rows));
     return { cols: input.cols, rows: input.rows };
   }
+  /** A browser action may only use the connection of the caller's live workspace PTY. */
+  async forwardBrowserLoopback(
+    processId: string,
+    target: BrowserLoopbackTarget,
+    execution: PluginCommandExecution,
+    signal: AbortSignal,
+  ): Promise<number> {
+    const { context, callerPolicy, callers = [] } = execution;
+    if (!callers.length || callerPolicy?.readOnly ||
+      (callerPolicy?.permissionBudget && !callerPolicy.permissionBudget.includes("yomni.process.spawn")))
+      throw new Error("Workspace browser access requires an interactive process");
+    const item = this.resources.get(processId);
+    if (!item || item.mode !== "pty" || !isRemotePath(item.cwd) || !item.handle?.forwardLoopback)
+      throw new Error("Workspace terminal network unavailable");
+    const lifecycle = AbortSignal.any([signal, context.signal, item.lifetime]);
+    const assert = () => {
+      lifecycle.throwIfAborted();
+      this.assert(item, context, callers);
+      if (item.status !== "running") throw new Error("Workspace terminal has exited");
+    };
+    assert();
+    if (!(await this.bindingValid(context)))
+      throw new Error("Process workspace binding changed");
+    assert();
+    const port = await item.handle.forwardLoopback(target, lifecycle);
+    assert();
+    return port;
+  }
+
   /** Native PTY stream adapter. Cleanup remains valid after request cancellation/revocation. */
   port(
     owner: string,

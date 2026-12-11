@@ -5,6 +5,7 @@ import {
 } from "@yomni/plugin-sdk/workspace-process";
 import { isRemotePath, join } from "@yomni/plugin-sdk/workspace-path";
 import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
+import type { WorkspacePty } from "@yomni/plugin-sdk/workspace-transport";
 import * as pty from "node-pty";
 
 export interface ProcessStart {
@@ -29,6 +30,7 @@ export interface ProcessHandle {
   sendInput?(data: string, signal: AbortSignal): Promise<void>;
   closeStdin?(): void;
   resize(cols: number, rows: number): void;
+  forwardLoopback?: WorkspacePty["forwardLoopback"];
   setOutputPaused?(paused: boolean): void;
   stop(): void;
 }
@@ -134,6 +136,9 @@ export async function startProcess(
     });
     return {
       pid: raw.pid,
+      ...("forwardLoopback" in raw && raw.forwardLoopback
+        ? { forwardLoopback: raw.forwardLoopback.bind(raw) }
+        : {}),
       write: (data) => raw.write(data),
       ...(!remote && "pause" in raw && "resume" in raw ? {
         setOutputPaused: (paused: boolean) => {

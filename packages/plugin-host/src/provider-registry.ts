@@ -326,6 +326,8 @@ export class ProviderRegistry {
     allowed: readonly PluginCapabilityReference[],
     budget?: readonly PluginPermission[],
     sourceSignal: AbortSignal = context.signal,
+    /** Host preparation runs after consent has been granted for the original input. */
+    prepareInput?: (input: unknown, signal: AbortSignal) => Promise<unknown>,
   ): Promise<unknown> {
     const definition = this.definition(id, version, context);
     if (
@@ -429,11 +431,20 @@ export class ProviderRegistry {
       signal.throwIfAborted();
       if (!active() || !lease.active())
         throw new Error("Provider delegation expired");
+      let providerInput = selectedInput;
+      if (prepareInput) {
+        providerInput = structuredClone(await cancellable(prepareInput(selectedInput, signal), signal));
+        if (!definition.validate(providerInput))
+          throw new Error("Invalid prepared capability input");
+        signal.throwIfAborted();
+        if (!active() || !lease.active())
+          throw new Error("Provider delegation expired");
+      }
       const result = await this.commands.executeDelegatedProvider(
         owner,
         chosen.value.command,
         { id, version, provider: chosen.value.id },
-        selectedInput,
+        providerInput,
         context,
         request,
         this.host(owner),

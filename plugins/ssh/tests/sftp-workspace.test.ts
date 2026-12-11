@@ -334,7 +334,7 @@ describe("SFTP workspace", () => {
           channel.emit("data", Buffer.from(outputs.shift()!));
           channel.emit("close", 0);
         }, 0);
-        return channel;
+        return { channel };
       },
     );
     const identity = await (service as any).identity(

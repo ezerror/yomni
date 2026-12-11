@@ -161,6 +161,7 @@ export default function TerminalPanel({
       id && activeRef.current ? {
         tabId: id,
         cwd: directories.at(row, column),
+        terminalDirectory: attachmentDirectory,
         locale: localeRef.current,
         clickBehavior: linkClickRef.current,
         middleClickBehavior: middleLinkClickRef.current,

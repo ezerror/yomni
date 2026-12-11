@@ -17,7 +17,7 @@ import {
   publicCommandOperation,
 } from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { BrowserWindow, dialog } from "electron";
+import { BrowserWindow, dialog, shell } from "electron";
 import { findNativeWindow } from "../platform/native-window-context";
 import { writeClipboardText } from "../platform/clipboard";
 import { registerClipboardCommands } from "./clipboard/clipboard-command-service";
@@ -1499,7 +1499,6 @@ export class PluginService {
       return destination && { ...destination, window };
     });
     registerAttachmentCapabilities(this.runtime);
-    registerBrowserNavigation(this.runtime);
     registerClipboardCommands(this.runtime, writeClipboardText);
     this.processCommands = new ProcessCommandService(
       this.runtime,
@@ -1513,6 +1512,12 @@ export class PluginService {
       },
     );
     this.processCommands.register();
+    const processes = this.processCommands;
+    registerBrowserNavigation(this.runtime, {
+      forwardLoopback: (processId, target, execution, signal) =>
+        processes.forwardBrowserLoopback(processId, target, execution, signal),
+      openExternal: (url) => shell.openExternal(url),
+    });
     // Composition needs both stores, but each reads its own profile files.
     const stores = await Promise.allSettled([
       profileStartup("plugins.config", () => this.config.initialize()),

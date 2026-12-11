@@ -611,8 +611,8 @@ export class TerminalControl {
     }
   }
   linkEnvironment(tabId: string, context: ToolContext) {
-    const { cwd, wslLocation } = this.owned(context, tabId);
-    return { cwd, wslLocation };
+    const { cwd, wslLocation, process, alive } = this.owned(context, tabId);
+    return { cwd, wslLocation, processId: process.processId, alive };
   }
   assertOwned(tabId: string, context: ToolContext): void {
     this.owned(context, tabId);

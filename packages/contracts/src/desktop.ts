@@ -162,7 +162,10 @@ export interface DesktopApi {
             id: "yomni.files.open";
             input: import("./file-navigation").OpenFileInput;
           }
-        | { id: "yomni.host.browser.open"; input: { url: string } }
+        | {
+            id: "yomni.host.browser.open";
+            input: import("./browser-navigation").OpenBrowserCommandInput;
+          }
       ) & {
         locale?: string;
         projectId: string;

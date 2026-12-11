@@ -1,4 +1,4 @@
-import type { PanelMenuRequest, PluginFrontendApi } from "@yomni/contracts";
+import { browserLoopbackTarget, type PanelMenuRequest, type PluginFrontendApi } from "@yomni/contracts";
 import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import type { Terminal } from "@xterm/xterm";
 import { readUiThemeTokens } from "@yomni/ui/provider";
@@ -54,6 +54,7 @@ const labels = {
     copy: "Copy link",
     copyPath: "Copy path",
     failed: "Could not open the link. Check the address and try again.",
+    remoteBrowserFailed: "Could not open the remote page. Check the SSH connection and remote port, then try again.",
     missing: "File or folder not found. Check the path and try again.",
     copyFailed: "Could not copy the link. Try again.",
   },
@@ -69,6 +70,7 @@ const labels = {
     copy: "复制链接",
     copyPath: "复制路径",
     failed: "无法打开链接，请检查地址后重试。",
+    remoteBrowserFailed: "无法打开远程网页，请检查 SSH 连接和远端端口后重试。",
     missing: "找不到文件或文件夹，请检查路径后重试。",
     copyFailed: "无法复制链接，请重试。",
   },
@@ -81,6 +83,7 @@ export function createTerminalLinkActions(
   scope: (row?: number, column?: number) => {
     tabId: string;
     cwd?: string;
+    terminalDirectory?: string;
     locale: string;
     clickBehavior: ReturnType<typeof terminalLinkClickBehavior>;
     middleClickBehavior: ReturnType<typeof terminalLinkClickBehavior>;
@@ -131,15 +134,18 @@ export function createTerminalLinkActions(
       };
       let primary = "";
       let alternate = "";
+      let failure = t.failed;
       try {
         if (target.kind === "web") {
           const { url } = target;
+          if (current.terminalDirectory?.startsWith("ssh://") && browserLoopbackTarget(new URL(url)))
+            failure = t.remoteBrowserFailed;
           const available = await api.command.isAvailable("yomni.host.browser.open");
           const destination = terminalBrowserDestinations(available, current.browserPreference);
           const inApp = () => add("browser", t.browser, () =>
-            api.command.execute("yomni.host.browser.open", { url }).then(checkOpened));
+            api.command.execute("yomni.terminal.link", { tabId: current.tabId, action: "browser", url }).then(checkOpened));
           const inSystem = () => add("systemBrowser", t.systemBrowser, () =>
-            api.command.execute("yomni.terminal.link", { tabId: current.tabId, action: "system", url }));
+            api.command.execute("yomni.terminal.link", { tabId: current.tabId, action: "system", url }).then(checkOpened));
           if (destination.primary === "browser") {
             inApp();
             inSystem();
@@ -212,7 +218,7 @@ export function createTerminalLinkActions(
         terminal.focus();
         if (action) await actions.get(action)?.();
       } catch {
-        if (request === revision) await notify(t.failed);
+        if (request === revision) await notify(failure);
       } finally {
         if (request === revision) menuOpen = false;
       }

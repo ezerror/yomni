@@ -22,6 +22,7 @@ import { assertOptionalRemoteConnection } from "@yomni/plugin-sdk/workspace-tran
 import { remotePath } from "@yomni/plugin-sdk/workspace-path";
 import { readJson, writeJson } from "./atomic-json";
 import { RemoteFiles } from "./remote-files";
+import { BrowserLoopbackForwards } from "./browser-loopback-forwards";
 
 import {
   openChannel,
@@ -42,6 +43,7 @@ interface Connection {
   jump?: Client;
   files?: Promise<RemoteFiles>;
   channels: Set<ClientChannel>;
+  browserForwards?: BrowserLoopbackForwards;
 }
 export const shellQuote = (value: string): string =>
   "'" + value.replaceAll("'", "'\\''") + "'";
@@ -197,6 +199,7 @@ export class SshService implements RemoteWorkspaceTransport {
     const connection = this.connections.get(id);
     if (connection) {
       this.connections.delete(id);
+      connection.browserForwards?.close();
       for (const channel of connection.channels) terminateChannel(channel);
       connection.client.end();
       connection.jump?.end();
@@ -344,6 +347,7 @@ export class SshService implements RemoteWorkspaceTransport {
       this.retries.delete(id);
       this.errors.delete(id);
       connection.client.once("close", () => {
+        connection.browserForwards?.close();
         if (this.connections.get(id) === connection) {
           this.connections.delete(id);
           this.errors.set(id, "连接已断开，可重新连接");
@@ -612,7 +616,7 @@ export class SshService implements RemoteWorkspaceTransport {
     command: string,
     options: ExecOptions = {},
     signal?: AbortSignal,
-  ): Promise<ClientChannel> {
+  ) {
     signal?.throwIfAborted();
     assertOptionalRemoteConnection(this.connected(id));
     const connection = await this.connection(id);
@@ -636,7 +640,7 @@ export class SshService implements RemoteWorkspaceTransport {
     }
     connection.channels.add(channel);
     channel.once("close", () => connection.channels.delete(channel));
-    return channel;
+    return { channel, connection };
   }
   private async files(id: string): Promise<RemoteFiles> {
     assertOptionalRemoteConnection(this.connected(id));
@@ -708,7 +712,7 @@ export class SshService implements RemoteWorkspaceTransport {
     // Metadata comes from the named path, never from an SFTP handle.
     const flags = follow ? "-L " : "";
     const command = `stat ${flags}-c '%d|%i|%h|%s|%Y|%Z|%y|%z' -- ${shellQuote(path)} 2>/dev/null || stat ${flags}-f '%d|%i|%l|%z|%m|%c|%m|%c' ${shellQuote(path)} 2>/dev/null`;
-    const channel = await this.channel(id, command);
+    const { channel } = await this.channel(id, command);
     return new Promise<Record<string, number>>((resolve, reject) => {
       let output = "";
       const timer = setTimeout(() => {
@@ -882,7 +886,7 @@ export class SshService implements RemoteWorkspaceTransport {
     if (options.timeout && options.timeout > 0)
       timer = setTimeout(cancel, options.timeout);
     void this.channel(cwd.profileId, command, {}, controller.signal)
-      .then((stream) => {
+      .then(({ channel: stream }) => {
         channel = stream;
         if (stopped || options.signal?.aborted) {
           stream.close();
@@ -928,7 +932,7 @@ export class SshService implements RemoteWorkspaceTransport {
         : cwd.path.startsWith("/~/")
           ? '"$HOME"/' + shellQuote(cwd.path.slice(3))
           : shellQuote(cwd.path);
-    const stream = await this.channel(
+    const { channel: stream, connection } = await this.channel(
       cwd.profileId,
       `cd -- ${directory} && exec "\${SHELL:-/bin/sh}" -l`,
       { pty: { term: "xterm-256color", cols, rows } },
@@ -958,6 +962,13 @@ export class SshService implements RemoteWorkspaceTransport {
         stream.write(data);
       },
       resize: (width, height) => stream.setWindow(height, width, 0, 0),
+      forwardLoopback: (target, signal) => {
+        signal.throwIfAborted();
+        if (this.connections.get(cwd.profileId) !== connection)
+          throw new Error("The terminal's SSH connection has closed");
+        connection.browserForwards ??= new BrowserLoopbackForwards(connection.client);
+        return connection.browserForwards.open(target, signal);
+      },
       kill: () => stream.close(),
       onData: (listener) => subscribe("data", listener),
       onExit: (listener) => subscribe("exit", listener),

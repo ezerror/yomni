@@ -46,6 +46,7 @@ async function fixture(work, create, storagePath = "storage") {
     scopes = new Map(),
     generations = new Map(),
     ptys = [],
+    browserCalls = [],
     disposers = [];
   const scope = (id) => {
     if (!scopes.has(id)) scopes.set(id, new AbortController());
@@ -104,7 +105,13 @@ async function fixture(work, create, storagePath = "storage") {
     const run = (name, input = {}, ctx = context()) =>
       contributions.commands
         .find((c) => c.id === "yomni.terminal." + name)
-        .run(input, { context: ctx });
+        .run(input, {
+          context: ctx,
+          command: { async execute(id, value) {
+            browserCalls.push([id, value]);
+            return { opened: true };
+          } },
+        });
     const panel = contributions.renderers.find((c) => c.id === "yomni.terminal.panel");
     const cleanup = async (id = "a") => {
       const ctx = context(id);
@@ -132,6 +139,7 @@ async function fixture(work, create, storagePath = "storage") {
       panel,
       contributions,
       ptys,
+      browserCalls,
       scope,
       scopes,
       lifetime,
@@ -256,6 +264,30 @@ test("system links use the shell service only for a terminal in the caller's ses
     await assert.rejects(run("link", input, context("b")));
     await assert.rejects(run("link", { ...input, url: "file:///C:/index.html" }));
     assert.deepEqual(requests, [["openExternal", { url: "https://example.com/" }]]);
+  }));
+
+test("both browser destinations use the originating remote terminal's process for loopback URLs", () =>
+  fixture(async ({ run, context, ptys, browserCalls }) => {
+    const a = await run("open");
+    const b = await run("open", {}, context("b"));
+    const link = { tabId: a.tabId, url: "http://localhost:3000/guide?q=one#start" };
+    await run("link", { ...link, action: "browser" });
+    await run("link", { ...link, action: "system" });
+    await run("link", { ...link, tabId: b.tabId, action: "system" }, context("b"));
+    await assert.rejects(run("link", { ...link, action: "browser" }, context("b")));
+    const [inside, system, other] = browserCalls.map(([id, input]) => {
+      assert.equal(id, "yomni.host.browser.open");
+      assert.equal(input.url, link.url);
+      return input;
+    });
+    assert.equal(inside.destination, "provider");
+    assert.equal(system.destination, "system");
+    assert.equal(inside.workspaceProcessId, system.workspaceProcessId);
+    assert.notEqual(inside.workspaceProcessId, a.tabId);
+    assert.notEqual(inside.workspaceProcessId, other.workspaceProcessId);
+    for (const exit of ptys[0].exits) exit({ exitCode: 255 });
+    await assert.rejects(run("link", { ...link, action: "system" }), /SSH connection has closed/);
+    assert.equal(browserCalls.length, 3);
   }));
 
 test("a local source link supports the default app and its containing folder", async () => {
