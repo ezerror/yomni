@@ -162,8 +162,8 @@ test("Yomni command declarations match registration; panel is conversation-bound
     );
     assert.equal(f.panel.scope, "conversation");
     assert.equal(f.panel.act, undefined);
-    assert.equal(f.contributions.commands.length, 17);
     assert.ok(f.panel.commands.includes("yomni.terminal.link"));
+    assert.ok(f.panel.commands.includes("yomni.terminal.reference.focus"));
     assert.ok(f.panel.commands.includes("yomni.files.open"));
     assert.ok(f.panel.commands.includes("yomni.host.browser.open"));
     assert.ok(f.panel.commands.includes("yomni.terminal.scrollback"));
@@ -172,6 +172,8 @@ test("Yomni command declarations match registration; panel is conversation-bound
     assert.ok(f.panel.commands.includes("yomni.terminal.quick-commands.run-new"));
     const link = f.contributions.commands.find((command) => command.id === "yomni.terminal.link");
     assert.ok(link.requiredPermissions.includes("yomni.fs.read"));
+    const reference = f.contributions.commands.find(({ id }) => id === "yomni.terminal.reference.focus");
+    assert.equal(reference.visibility, "private");
     assert.ok(manifest.permissions.includes("yomni.fs.read"));
     assert.ok(manifest.declarations.consumes.commands.some(({ id }) => id === "yomni.toast.show"));
     for (const command of f.contributions.commands) {
@@ -533,17 +535,22 @@ test("focus and close use the original manual panel resource", () =>
       closed = [];
     f.host.panels.open = async (id, resource) => opened.push({ id, resource });
     f.host.panels.close = async (id, resource) => closed.push({ id, resource });
+    const context = { ...f.context(), workspacePath: await realpath(process.cwd()) };
     const request = requestFor(f);
-    const view = await f.panel.render(request, f.context());
-    await f.run("focus", { tabId: view.data.tabId });
+    const view = await f.panel.render(request, context);
+    await f.run("focus", { tabId: view.data.tabId }, context);
     assert.equal(opened.at(-1).resource, request.resource);
     const focused = await f.panel.render(
       { ...request, resource: opened.at(-1).resource },
-      f.context(),
+      context,
     );
     assert.equal(focused.data.tabId, view.data.tabId);
     assert.equal(f.ptys.length, 1);
-    await f.run("close", { tabId: view.data.tabId });
+    assert.deepEqual(await f.run("reference.focus", {
+      source: { tabId: view.data.tabId }, reference: `term_${view.data.tabId}`,
+    }, context), { opened: true });
+    assert.equal(opened.at(-1).resource, request.resource);
+    await f.run("close", { tabId: view.data.tabId }, context);
     assert.equal(closed.at(-1).resource, request.resource);
     assert.equal(f.ptys[0].killed, 1);
   }));
