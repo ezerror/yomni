@@ -79,6 +79,10 @@ export function trackTerminalLinkDirectories(terminal: Terminal) {
       reset(alternate);
     }
   });
+  const resize = terminal.onResize(() => {
+    // xterm reflows the inactive normal buffer too, before firing onResize.
+    if (normalCursor) normalCursor = position(terminal.buffer.normal);
+  });
   const fullReset = terminal.parser.registerEscHandler({ final: "c" }, () => {
     reset(normal, directory);
     reset(alternate);
@@ -109,6 +113,7 @@ export function trackTerminalLinkDirectories(terminal: Terminal) {
     },
     dispose() {
       screen.dispose();
+      resize.dispose();
       fullReset.dispose();
       report.dispose();
       clear();

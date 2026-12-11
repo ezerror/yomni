@@ -104,6 +104,7 @@ test("older scrollback keeps the directory in which its link was printed", () =>
       active: { type: "normal", baseY: 0, cursorY: 0, cursorX: 0, getLine() {} },
       onBufferChange() { return { dispose() {} }; },
     },
+    onResize() { return { dispose() {} }; },
     registerMarker() {
       return {
         line,
@@ -162,6 +163,30 @@ test("keeps file link directories across same-row changes, alternate screen and 
     ]);
   } finally {
     installed.dispose();
+    directories.dispose();
+    terminal.dispose();
+    vi.unstubAllGlobals();
+  }
+});
+
+test("keeps old link directories when the normal buffer reflows behind the alternate screen", async () => {
+  vi.stubGlobal("self", globalThis);
+  const { Terminal: Xterm } = createRequire(import.meta.url)("@xterm/xterm") as typeof import("@xterm/xterm");
+  const terminal = new Xterm({ cols: 80, rows: 12, allowProposedApi: true });
+  const directories = trackTerminalLinkDirectories(terminal);
+  const write = (text: string) => new Promise<void>((done) => terminal.write(text, done));
+  try {
+    await write("\x1b]7;file:///C:/before\x07first.ts\r\n" + "filler ".repeat(7) + "old.ts\r\n");
+    await write("\x1b[?1049h\x1b]7;file:///C:/after\x07inside.ts");
+    terminal.resize(35, 12);
+    await write("\x1b[?1049lnew.ts");
+
+    const buffer = terminal.buffer.active;
+    expect(buffer.getLine(2)?.translateToString(true)).toContain("old.ts");
+    expect(buffer.getLine(3)?.translateToString(true)).toBe("new.ts");
+    expect(directories.at(2, 14)).toBe("C:/before");
+    expect(directories.at(3, 0)).toBe("C:/after");
+  } finally {
     directories.dispose();
     terminal.dispose();
     vi.unstubAllGlobals();
