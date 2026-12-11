@@ -1,6 +1,7 @@
-import type { ILinkProvider, Terminal } from "@xterm/xterm";
-import { expect, it } from "vitest";
-import { terminalHttpLinks } from "../ui/terminal-links";
+import { createRequire } from "node:module";
+import type { ILink, ILinkProvider, Terminal } from "@xterm/xterm";
+import { expect, it, vi } from "vitest";
+import { terminalHttpLinks, terminalOscTarget } from "../ui/terminal-links";
 
 type Glyph = { chars: string; width: number };
 const cols = 40;
@@ -181,4 +182,96 @@ it("keeps a URL under the length limit when its last row also contains a label",
   const url = `${base}${"a".repeat(2020)}`;
   const rows = rowsOf(`${url} ${"L".repeat(159)}`, 200);
   expect(openAt(rows, 10, 1, 200)).toBe(url);
+});
+
+type ClickRange = { y: number; first: number; last: number; url: string };
+
+/** Run the same provider priority and target normalization as the terminal UI. */
+async function clicksOn(text: string, columns = 96): Promise<ClickRange[]> {
+  vi.stubGlobal("self", globalThis);
+  const { Terminal: Xterm } = createRequire(import.meta.url)("@xterm/xterm") as typeof import("@xterm/xterm");
+  const terminal = new Xterm({ cols: columns, rows: 8, allowProposedApi: true });
+  const providers: ILinkProvider[] = [];
+  let opened: string | undefined;
+  const addon = terminalHttpLinks((_event, value) => {
+    const target = terminalOscTarget(value);
+    opened = target?.kind === "web" ? target.url : undefined;
+  });
+
+  try {
+    addon.activate({
+      cols: columns,
+      buffer: terminal.buffer,
+      registerLinkProvider(provider: ILinkProvider) {
+        providers.push(provider);
+        return { dispose() {} };
+      },
+    } as unknown as Terminal);
+    await new Promise<void>((done) => terminal.write(text, done));
+    const clicks: ClickRange[] = [];
+    for (let y = 1; y <= terminal.buffer.active.length; y++) {
+      if (!terminal.buffer.active.getLine(y - 1)?.translateToString(true)) continue;
+      const layers = await Promise.all(providers.map((provider) =>
+        new Promise<ILink[] | undefined>((done) => provider.provideLinks(y, done)),
+      ));
+      for (let x = 1; x <= columns; x++) {
+        const hits = layers.map((links) => links?.find(({ range }) =>
+          y >= range.start.y && y <= range.end.y &&
+          (y !== range.start.y || x >= range.start.x) &&
+          (y !== range.end.y || x <= range.end.x),
+        ));
+        const link = hits.find(Boolean);
+        opened = undefined;
+        link?.activate({} as MouseEvent, link.text);
+        if (!opened) continue;
+        const previous = clicks.at(-1);
+        if (previous?.y === y && previous.last === x - 1 && previous.url === opened)
+          previous.last = x;
+        else clicks.push({ y, first: x, last: x, url: opened });
+      }
+    }
+    return clicks;
+  } finally {
+    addon.dispose();
+    terminal.dispose();
+    vi.unstubAllGlobals();
+  }
+}
+
+function clickRange(first: number, last: number, url: string, y = 1): ClickRange {
+  return { y, first, last, url };
+}
+
+it.each([
+  ["a host-only IPv6 address inside parentheses", "URL (http://[::1]).", 6, 17, "http://[::1]/"],
+  ["a host-only IPv6 address inside brackets", "[http://[2001:db8::3]]", 2, 21, "http://[2001:db8::3]/"],
+  ["a direct internationalized hostname", "See https://例え.テスト/status", 5, 30, "https://xn--r8jz45g.xn--zckzah/status"],
+  ["a Chinese period against a path", "请看 https://example.test/status。随后继续。", 6, 32, "https://example.test/status"],
+  ["a Chinese comma against a hostname", "网址 https://example.test，后续步骤", 6, 25, "https://example.test/"],
+  ["full-width enclosing parentheses", "目标（https://example.test/ready）", 7, 32, "https://example.test/ready"],
+  [
+    "Unicode and percent-encoded path segments",
+    "Read https://example.test/中文/%28note%29?q=a%20b#锚点",
+    6,
+    54,
+    "https://example.test/%E4%B8%AD%E6%96%87/%28note%29?q=a%20b#%E9%94%9A%E7%82%B9",
+  ],
+] as const)("opens exactly the terminal cells for %s", async (_name, text, first, last, url) => {
+  expect(await clicksOn(text)).toEqual([clickRange(first, last, url)]);
+});
+
+it("keeps adjacent URLs separated by a full-width comma independently clickable", async () => {
+  expect(await clicksOn("看 https://one.test/a，https://two.test/b")).toEqual([
+    clickRange(4, 21, "https://one.test/a"),
+    clickRange(24, 41, "https://two.test/b"),
+  ]);
+});
+
+it("recognizes a soft-wrapped IDN and Unicode path without including following Chinese text", async () => {
+  const displayed = "https://例え.テスト/中文/%28note%29?q=a%20b#锚点";
+  const url = "https://xn--r8jz45g.xn--zckzah/%E4%B8%AD%E6%96%87/%28note%29?q=a%20b#%E9%94%9A%E7%82%B9";
+  expect(await clicksOn(displayed + "。完成", 24)).toEqual([
+    clickRange(1, 24, url),
+    clickRange(1, 24, url, 2),
+  ]);
 });

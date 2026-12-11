@@ -1,4 +1,3 @@
-import { WebLinksAddon } from "@xterm/addon-web-links";
 import type { IBuffer, ILink, ITerminalAddon, Terminal } from "@xterm/xterm";
 import { parseFileReference, type FileLocation } from "@yomni/ui/files";
 
@@ -6,7 +5,9 @@ const maxUrlLength = 2048;
 const scheme = /(?<![\w])https?:\/\//gi;
 const containsScheme = /https?:\/\//i;
 const startsWithScheme = /^https?:\/\//i;
-const fragment = /^[^\s"'!*(){}|\\^<>`]+/u;
+// Non-ASCII sentence and quotation marks delimit prose. Letters and punctuation
+// used in paths, such as the middle dot, still belong to the URL.
+const linkTerminator = /[\s"'!*(){}|\\^<>`\u3001\u3002\uFF0C\uFF0E\uFF01\uFF1F\uFF1A\uFF1B\uFF61\uFF64\u2025\u2026\u2014]|(?![\x00-\x7f])[\p{Ps}\p{Pe}\p{Pi}\p{Pf}]/u;
 const verticalFrame = /[│┃║╎╏┆┇┊┋|]/u;
 const label = /^[^\s:][^:]*:\s/u;
 const shortLabel = /^(?:[^\s:][^:]*:|HTTP\/\d(?:\.\d)?:\d{3})$/iu;
@@ -85,13 +86,32 @@ function follows(
   );
 }
 
+function fragmentEnd(text: string, start: number) {
+  const boundary = text.slice(start).search(linkTerminator);
+  return boundary < 0 ? text.length : start + boundary;
+}
+
+function* httpCandidates(text: string) {
+  const schemes = new RegExp(scheme);
+  let match: RegExpExecArray | null;
+  while ((match = schemes.exec(text))) {
+    const end = fragmentEnd(text, schemes.lastIndex);
+    schemes.lastIndex = end;
+    yield { start: match.index, end };
+  }
+}
+
 function linkDestination(value: string) {
-  // Keep the closing bracket of a bare IPv6 authority.
-  const ipv6 = /^https?:\/\/\[[\da-f:.]+\]$/i.test(value);
-  const candidate = ipv6 ? value : value.replace(/[:,.!?~\[\]]+$/u, "");
+  if (value.length > maxUrlLength || /^https?:\/\/\//i.test(value)) return;
+  // Strip prose punctuation around a URL without removing its IPv6 host bracket.
+  const hostEnd = /^https?:\/\/\[[\da-f:.]+\]/i.exec(value)?.[0].length ?? 0;
+  const candidate = hostEnd
+    ? value.slice(0, hostEnd) + value.slice(hostEnd).replace(/[:,.!?~\[\]]+$/u, "")
+    : value.replace(/[:,.!?~\[\]]+$/u, "");
   try {
     const url = new URL(candidate);
-    if (url.protocol === "http:" || url.protocol === "https:")
+    if ((url.protocol === "http:" || url.protocol === "https:") &&
+        !url.username && !url.password)
       return { url: url.href, length: candidate.length };
   } catch {
     return undefined;
@@ -124,11 +144,11 @@ function edgeLinks(
     if (!containsScheme.test(candidate)) continue;
     const head = read(start);
     if (!head) break;
-    const headText = head.text.match(/\S+$/u)?.[0];
-    if (!headText) continue;
-    const match = [...headText.matchAll(scheme)].at(0);
-    if (!match) continue;
-    const startOffset = head.text.length - headText.length + match.index;
+    let startOffset: number | undefined;
+    for (const match of httpCandidates(head.text)) {
+      if (match.end === head.text.length) startOffset = match.start;
+    }
+    if (startOffset === undefined) continue;
     const continuation = read(start + 1);
     if (!continuation) continue;
     const leftPadding = continuation.padding;
@@ -153,7 +173,8 @@ function edgeLinks(
         break;
       const offset =
         index === start ? startOffset : row.wrapped ? 0 : leftPadding;
-      const token = fragment.exec(row.text.slice(offset))?.[0];
+      const end = fragmentEnd(row.text, offset);
+      const token = row.text.slice(offset, end);
       if (!token) break;
       parts.push({ row, offset, start: value.length, length: token.length });
       value += token;
@@ -161,7 +182,7 @@ function edgeLinks(
       previous = row;
       if (
         value.length > maxUrlLength ||
-        offset + token.length < row.text.length
+        end < row.text.length
       )
         break;
     }
@@ -198,34 +219,100 @@ function edgeLinks(
   return [];
 }
 
-/** Let xterm handle ordinary links and soft wraps through its existing provider. */
+/** Collect the logical line around an ordinary (possibly soft-wrapped) URL. */
+function ordinaryLinks(
+  buffer: IBuffer,
+  lineNumber: number,
+  activate: ILink["activate"],
+  pointer?: HttpLinkPointer,
+): ILink[] {
+  const target = lineNumber - 1;
+  const targetText = buffer.getLine(target)?.translateToString(true);
+  if (!targetText) return [];
+
+  const before: string[] = [];
+  let first = target;
+  let prefixLength = 0;
+  if (!targetText.startsWith(" ")) {
+    while (first > 0 && prefixLength < maxUrlLength && buffer.getLine(first)?.isWrapped) {
+      const previous = buffer.getLine(first - 1)?.translateToString(true);
+      if (!previous) break;
+      first--;
+      before.push(previous);
+      prefixLength += previous.length;
+      if (previous.includes(" ")) break;
+    }
+  }
+  const lines = [...before.reverse(), targetText];
+  let last = target;
+  let suffixLength = 0;
+  while (suffixLength < maxUrlLength) {
+    const next = buffer.getLine(last + 1);
+    const text = next?.isWrapped ? next.translateToString(true) : "";
+    if (!text) break;
+    last++;
+    lines.push(text);
+    suffixLength += text.length;
+    if (text.includes(" ")) break;
+  }
+  const logical = lines.join("");
+  if (!containsScheme.test(logical)) return [];
+
+  let offset = 0;
+  const offsets = lines.map((text) => {
+    const start = offset;
+    offset += text.length;
+    return start;
+  });
+  let head = 0;
+  const links: ILink[] = [];
+  for (const candidate of httpCandidates(logical)) {
+    if (candidate.start >= prefixLength + targetText.length) break;
+    if (candidate.end <= prefixLength) continue;
+    const destination = linkDestination(logical.slice(candidate.start, candidate.end));
+    if (!destination) continue;
+    const end = candidate.start + destination.length;
+    if (end <= prefixLength) continue;
+    while (head + 1 < offsets.length && offsets[head + 1]! <= candidate.start) head++;
+    let tail = head;
+    while (tail + 1 < offsets.length && offsets[tail + 1]! < end) tail++;
+    const startCell = readRow(buffer, first + head, true)?.cells[candidate.start - offsets[head]!];
+    const endCell = readRow(buffer, first + tail, true)?.cells[end - offsets[tail]! - 1];
+    if (!startCell || !endCell) continue;
+    links.push({
+      text: destination.url,
+      range: {
+        start: { x: startCell.start + 1, y: first + head + 1 },
+        end: { x: endCell.end, y: first + tail + 1 },
+      },
+      activate(event) { activate(event, destination.url); },
+      hover(event) { pointer?.hover(event, destination.url); },
+      leave: pointer?.leave,
+    });
+  }
+  return links;
+}
+
 export function terminalHttpLinks(
   activate: ILink["activate"],
   pointer?: HttpLinkPointer,
 ): ITerminalAddon {
-  const fallback = new WebLinksAddon(activate, {
-    hover(event, uri) { pointer?.hover(event, uri); },
-    leave: pointer?.leave,
-    urlRegex:
-      /(?<![\w])https?:\/\/[^\s"'!*(){}|\\^<>`]*[^\s"':,.!?{}|\\^~[\]`()<>]/i,
-  });
-  let registered: ReturnType<Terminal["registerLinkProvider"]> | undefined;
+  const providers: ReturnType<Terminal["registerLinkProvider"]>[] = [];
   return {
     activate(terminal) {
-      registered = terminal.registerLinkProvider({
-        provideLinks: (line, done) => {
-          const buffer = terminal.buffer.active;
-          const links = edgeLinks(buffer, line, (event, uri) => {
-            if (terminal.buffer.active === buffer) activate(event, uri);
-          }, pointer);
-          done(links.length ? links : undefined);
-        },
-      });
-      fallback.activate(terminal);
+      for (const findLinks of [edgeLinks, ordinaryLinks])
+        providers.push(terminal.registerLinkProvider({
+          provideLinks: (line, done) => {
+            const buffer = terminal.buffer.active;
+            const links = findLinks(buffer, line, (event, uri) => {
+              if (terminal.buffer.active === buffer) activate(event, uri);
+            }, pointer);
+            done(links.length ? links : undefined);
+          },
+        }));
     },
     dispose() {
-      registered?.dispose();
-      fallback.dispose();
+      for (const provider of providers.splice(0)) provider.dispose();
     },
   };
 }
