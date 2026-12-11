@@ -194,13 +194,22 @@ export function PanelProvider({
         id: string;
         title: string;
         resource?: string;
-        sessionId?: string;
         region?: PanelDestination;
         workspacePath?: string;
         options?: MainPanelOptions;
       }
     | undefined
   >(undefined);
+  const pendingPanelEvents = useRef<{
+    id: string;
+    sessionId: string;
+    projectId?: string | undefined;
+    title?: string | undefined;
+    resource?: string | undefined;
+    nativeSurfaceId?: string | undefined;
+    workspacePath?: string | undefined;
+    signal?: AbortSignal | undefined;
+  }[]>([]);
   const [launchError, setLaunchError] = useState("");
   const workspace = useWorkspacePanels(
     projectId,
@@ -679,7 +688,6 @@ export function PanelProvider({
     if (
       sessionId &&
       pending.current &&
-      (!pending.current.sessionId || pending.current.sessionId === sessionId) &&
       descriptors.some((item) => item.id === pending.current!.id)
     ) {
       const next = pending.current;
@@ -687,11 +695,43 @@ export function PanelProvider({
       open(next.id, next.title, next.resource, undefined, next.region, next.workspacePath, next.options);
     }
   }, [sessionId, descriptors]);
+  const flushPanelEvents = useStableEvent(() => {
+    const queued = pendingPanelEvents.current;
+    pendingPanelEvents.current = [];
+    for (const value of queued) {
+      if (value.signal?.aborted) continue;
+      if (value.sessionId !== sessionId || (value.projectId && value.projectId !== projectId)) {
+        if (value.signal) pendingPanelEvents.current.push(value);
+        continue;
+      }
+      const descriptor = descriptors.find((item) =>
+        item.id === value.id && uiDescriptorSlotId(item) === "yomni.app-conversations.panels");
+      if (!descriptor) {
+        pendingPanelEvents.current.push(value);
+        continue;
+      }
+      open(
+        value.id,
+        value.title ?? descriptor.launcher?.title ?? value.id,
+        value.resource,
+        value.nativeSurfaceId,
+        undefined,
+        value.workspacePath,
+      );
+    }
+  });
+  useEffect(() => {
+    flushPanelEvents();
+  }, [sessionId, descriptors, projectId, flushPanelEvents]);
   useEffect(
     () =>
       platform.surfaces.onOpenPanel((value) => {
         if (value.projectId && value.projectId !== projectId) return;
-        if (value.sessionId === sessionId)
+        if (value.sessionId !== sessionId) return;
+        if (value.sessionId) {
+          pendingPanelEvents.current.push({ ...value, sessionId: value.sessionId });
+          flushPanelEvents();
+        } else {
           open(
             value.id,
             value.title,
@@ -700,8 +740,9 @@ export function PanelProvider({
             undefined,
             value.workspacePath,
           );
+        }
       }),
-    [sessionId, descriptors, projectId],
+    [sessionId, projectId, open, flushPanelEvents],
   );
   useEffect(() => {
     const handler = (event: Event) => {
@@ -710,27 +751,16 @@ export function PanelProvider({
           id: string;
           resource?: string;
           sessionId: string;
+          signal?: AbortSignal;
         }>
       ).detail;
-      const descriptor = descriptors.find((item) => item.id === target.id);
-      if (target.sessionId === sessionId && descriptor)
-        open(
-          target.id,
-          descriptor.launcher?.title ?? target.id,
-          target.resource,
-        );
-      else
-        pending.current = {
-          id: target.id,
-          sessionId: target.sessionId,
-          title: descriptor?.launcher?.title ?? target.id,
-          ...(target.resource ? { resource: target.resource } : {}),
-        };
+      pendingPanelEvents.current.push(target);
+      flushPanelEvents();
     };
     window.addEventListener("yomni.notification-panel", handler);
     return () =>
       window.removeEventListener("yomni.notification-panel", handler);
-  }, [sessionId, descriptors]);
+  }, [flushPanelEvents]);
   useEffect(
     () =>
       platform.surfaces.onClosePanel((value) => {

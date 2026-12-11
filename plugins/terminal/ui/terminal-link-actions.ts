@@ -30,6 +30,17 @@ export function terminalBrowserDestinations(available: boolean, preference: Term
   return { primary, alternate };
 }
 
+export function terminalLinkDirectClick(event: MouseEvent) {
+  return navigator.platform.startsWith("Mac") ? event.metaKey : event.ctrlKey;
+}
+
+export function terminalPrimaryLinkClick(event: MouseEvent, behavior: ReturnType<typeof terminalLinkClickBehavior>) {
+  return event.button === 0 && !event.altKey && (
+    terminalLinkDirectClick(event) ||
+    (!event.shiftKey && !event.ctrlKey && !event.metaKey && behavior !== "none")
+  );
+}
+
 const labels = {
   en: {
     browser: "Open in Yomni",
@@ -85,14 +96,16 @@ export function createTerminalLinkActions(
   };
   return {
     dismiss,
-    async activate(event: MouseEvent, target: TerminalLinkTarget, row?: number) {
+    async activate(event: MouseEvent, target: TerminalLinkTarget, row?: number, claim?: () => void) {
       const current = scope(row);
       const middle = event.type === "auxclick" && event.button === 1 && target.kind === "web";
       if (!current || (event.button !== 0 && !middle) || event.altKey || terminal.hasSelection()) return;
-      const platformMac = navigator.platform.startsWith("Mac");
-      const direct = !middle && (platformMac ? event.metaKey : event.ctrlKey);
+      const direct = !middle && terminalLinkDirectClick(event);
       const behavior = middle ? current.middleClickBehavior : current.clickBehavior;
-      if (!direct && (event.shiftKey || event.ctrlKey || event.metaKey || behavior === "none")) return;
+      if (middle
+        ? event.shiftKey || event.ctrlKey || event.metaKey || behavior === "none"
+        : !terminalPrimaryLinkClick(event, behavior)) return;
+      claim?.();
       event.preventDefault();
       dismiss();
       const request = revision;

@@ -263,11 +263,20 @@ export function terminalOscDirectory(value: string): string | undefined {
 
 type FileCandidate = { text: string; start: number; end: number; location: FileLocation };
 
+const fileLinkLocation = String.raw`(?::\d+(?::\d+)?(?:[-–]\d+(?::\d+)?)?|#L\d+(?:C\d+)?(?:[-–]L?\d+(?:C\d+)?)?)?`;
+// A dotted directory can continue through spaces before its next separator.
+const directoryContinuation = String.raw`[ \t]+[^\s.:"'\x60<>│┃║/\\]+(?:[ \t]+[^\s:"'\x60<>│┃║/\\]+)*[/\\]`;
+const fileLinkTokens = new RegExp(
+  String.raw`\[[^\]\r\n]+\]\(<?([^<>\r\n]+?)>?\)|(["'\x60])([^\r\n]+?)\2` +
+    fileLinkLocation + String.raw`|(?:[a-z]:[\\/]|\.{1,2}[\\/]|~[\\/]|\/)[^"'\x60<>│┃║\r\n]*?\.[\p{L}\d_-]{1,24}` +
+    fileLinkLocation + String.raw`(?=$|[\s),;!?])(?!` + directoryContinuation + String.raw`)|[^\s"'\x60<>│┃║]+`,
+  "giu",
+);
+
 export function terminalFileCandidates(line: string): FileCandidate[] {
   const candidates: FileCandidate[] = [];
   // Read delimited paths before tokens so a space inside a quoted filename is preserved.
-  const tokens = /\[[^\]\r\n]+\]\(<?([^<>\r\n]+?)>?\)|(["'`])([^\r\n]+?)\2(?::\d+(?::\d+)?)?|(?:[a-z]:[\\/]|\.{1,2}[\\/]|~[\\/]|\/)[^"'\x60<>│┃║\r\n]*?\.[\p{L}\d_-]{1,24}(?::\d+(?::\d+)?)?(?=$|[\s),;!?])|[^\s"'\x60<>│┃║]+/giu;
-  for (const match of line.matchAll(tokens)) {
+  for (const match of line.matchAll(fileLinkTokens)) {
     const raw = match[0];
     const text = match[1] ?? (match[2]
       ? match[3]! + raw.slice(match[3]!.length + 2)
@@ -275,7 +284,7 @@ export function terminalFileCandidates(line: string): FileCandidate[] {
     if (!text || text.length > 4096 || (text.includes("://") && !/^file:/i.test(text)))
       continue;
     if (!/^(?:file:|~[\\/]|[a-z]:[\\/]|[\\/]|\.{1,2}[\\/])/i.test(text) &&
-      !/[\\/]|\.[\p{L}\d_+-]{1,24}(?::\d|#L\d|$)/u.test(text)) continue;
+      !/[\\/]|\.[\p{L}\d_+-]{1,24}(?::\d|#L\d|$)/iu.test(text)) continue;
     const location = parseFileReference(text, { literalPath: !match[1] });
     if (!location) continue;
     const start = match.index + (match[1] ? 0 : match[2] ? 1 : raw.indexOf(text));

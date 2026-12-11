@@ -2,7 +2,8 @@ import { usableTerminalLayout } from "./terminal-layout";
 import { bindTerminalComposition } from "./terminal-composition";
 import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
 import { terminalFileLinks, terminalHttpLinks, terminalOscTarget, type TerminalLinkTarget } from "./terminal-links";
-import { createTerminalLinkActions, terminalLinkClickBehavior, type TerminalLinkApi } from "./terminal-link-actions";
+import { createTerminalLinkActions, terminalLinkClickBehavior, terminalPrimaryLinkClick, type TerminalLinkApi } from "./terminal-link-actions";
+import { terminalLinkMouse } from "./terminal-link-mouse";
 import { TerminalLinkHint, type TerminalLinkHintData } from "./terminal-link-hint";
 import { trackTerminalLinkDirectories } from "./terminal-link-directories";
 import { TerminalFind, terminalFindShortcut } from "./terminal-find";
@@ -167,7 +168,12 @@ export default function TerminalPanel({
       } : undefined,
     );
     linkActionsRef.current = links;
-    let hoveredLink: { target: Extract<TerminalLinkTarget, { kind: "web" }>; current?: () => boolean } | undefined;
+    const linkMouse = terminalLinkMouse();
+    const activateLink = (event: MouseEvent, target: TerminalLinkTarget, row?: number) => {
+      if (!linkMouse.isDrag(event))
+        void links.activate(event, target, row, () => linkMouse.claim(event));
+    };
+    let hoveredLink: { target: TerminalLinkTarget; current?: () => boolean } | undefined;
     let hintTimer: ReturnType<typeof setTimeout> | undefined;
     let leaveTimer: ReturnType<typeof setTimeout> | undefined;
     let hintRevision = 0;
@@ -192,6 +198,7 @@ export default function TerminalPanel({
       close: dismissHint,
     };
     const hoverHint = (event: MouseEvent, target: TerminalLinkTarget, row?: number, current?: () => boolean) => {
+      hoveredLink = { target, current };
       leaveHint();
       if (!id || !activeRef.current || terminal.hasSelection()) return;
       const bounds = host.parentElement?.getBoundingClientRect();
@@ -213,7 +220,7 @@ export default function TerminalPanel({
     const urlPointer = {
       hover(event: MouseEvent, uri: string, current?: () => boolean) {
         const target = terminalOscTarget(uri);
-        hoveredLink = target?.kind === "web" ? { target, current } : undefined;
+        hoveredLink = undefined;
         if (target) hoverHint(event, target, undefined, current);
       },
       leave() { hoveredLink = undefined; leaveHint(); },
@@ -221,22 +228,22 @@ export default function TerminalPanel({
     terminal.options.linkHandler = {
       hover(event, uri, range) {
         const target = terminalOscTarget(uri);
-        hoveredLink = target?.kind === "web" ? { target } : undefined;
+        hoveredLink = undefined;
         if (target) hoverHint(event, target, range.start.y - 1);
       },
       leave: urlPointer.leave,
       allowNonHttpProtocols: true,
       activate(event, text, range) {
         const target = terminalOscTarget(text);
-        if (target) void links.activate(event, target, range.start.y - 1);
+        if (target) activateLink(event, target, range.start.y - 1);
       },
     };
     terminal.loadAddon(terminalHttpLinks((event, url) => {
       const target = terminalOscTarget(url);
-      if (target) void links.activate(event, target);
+      if (target) activateLink(event, target);
     }, urlPointer));
-    const fileLinks = terminalFileLinks(terminal, (event, target, row) => void links.activate(event, target, row), {
-      hover: hoverHint, leave: leaveHint,
+    const fileLinks = terminalFileLinks(terminal, activateLink, {
+      hover: hoverHint, leave: urlPointer.leave,
     });
     const hintScroll = terminal.onScroll(dismissHint);
     let cursor = 0;
@@ -330,9 +337,10 @@ export default function TerminalPanel({
     let middlePress: { link: NonNullable<typeof hoveredLink>; x: number; y: number } | undefined;
     const captureMouseDown = (event: MouseEvent) => {
       dismissHint();
+      linkMouse.blur();
       middlePress = undefined;
       const inScreen = event.target instanceof Element && !!event.target.closest(".xterm-screen");
-      if (event.button === 1 && inScreen && available() && id && hoveredLink && middleLinkClickRef.current !== "none" &&
+      if (event.button === 1 && inScreen && available() && id && hoveredLink?.target.kind === "web" && middleLinkClickRef.current !== "none" &&
         !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && !terminal.hasSelection()) {
         middlePress = { link: hoveredLink, x: event.clientX, y: event.clientY };
         // Claim the button before xterm forwards a press to a mouse-aware TUI.
@@ -341,6 +349,9 @@ export default function TerminalPanel({
         terminal.focus();
         return;
       }
+      if (inScreen && available() && id && hoveredLink && hoveredLink.current?.() !== false &&
+        terminal.modes.mouseTrackingMode !== "none" && !terminal.hasSelection() &&
+        terminalPrimaryLinkClick(event, linkClickRef.current)) linkMouse.begin(event);
       if (rightClickPastes(event) && terminal.hasSelection()) event.stopPropagation();
       if (event.button === 0) {
         selectingWithMouse = available() && copyOnSelectRef.current && !event.altKey &&
@@ -377,6 +388,9 @@ export default function TerminalPanel({
     };
     host.addEventListener("mousedown", captureMouseDown, true);
     host.addEventListener("auxclick", activateMiddleClick, true);
+    window.addEventListener("mousemove", linkMouse.move, true);
+    window.addEventListener("mouseup", linkMouse.release, true);
+    window.addEventListener("blur", linkMouse.blur);
     window.addEventListener("mouseup", copyMouseSelection);
     host.addEventListener("contextmenu", openContext, true);
     terminal.attachCustomKeyEventHandler((event) => {
@@ -682,7 +696,7 @@ export default function TerminalPanel({
       if (id && !exited && stream.writeMotion) stream.writeMotion(id, motion);
       else writeInput(motion);
     };
-    const input = terminal.onData((data) => {
+    const forwardInput = (data: string) => {
       // SGR mouse motion is replaceable until a key, click or release arrives.
       const mouse = /^\x1b\[<(\d+);\d+;\d+M$/.exec(data);
       if (mouse && (Number(mouse[1]) & 32)) {
@@ -693,7 +707,8 @@ export default function TerminalPanel({
       if (motionFrame) flushMotion();
       paste.input(data);
       writeInput(data);
-    });
+    };
+    const input = terminal.onData((data) => linkMouse.input(data, forwardInput));
     const observer = new ResizeObserver(() => {
       if (
         !element.current ||
@@ -732,6 +747,10 @@ export default function TerminalPanel({
       host.removeEventListener("paste", clipboardPaste, true);
       host.removeEventListener("mousedown", captureMouseDown, true);
       host.removeEventListener("auxclick", activateMiddleClick, true);
+      window.removeEventListener("mousemove", linkMouse.move, true);
+      window.removeEventListener("mouseup", linkMouse.release, true);
+      window.removeEventListener("blur", linkMouse.blur);
+      linkMouse.dispose();
       window.removeEventListener("mouseup", copyMouseSelection);
       host.removeEventListener("contextmenu", openContext, true);
       // Surface disposal closes the PTY; navigation and renderer cleanup do not.

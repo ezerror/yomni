@@ -255,8 +255,17 @@ interface ApplicationNavigation {
   readonly route?: ConversationRoute | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly resolving?: boolean | undefined;
+  readonly deferPanel?: boolean | undefined;
   readonly takeConversation?: () =>
     Awaited<ReturnType<typeof conversationApi.get>> | undefined;
+}
+
+type ConversationPanelTarget = Extract<import("@yomni/contracts").NotificationTarget, { type: "panel" }>;
+interface ConversationPanelBatch {
+  sessionId: string;
+  projectId?: string | undefined;
+  targets: ConversationPanelTarget[];
+  signal?: AbortSignal | undefined;
 }
 
 function ConversationReadTracking({
@@ -411,6 +420,7 @@ export function ApplicationWorkspace({
     changeScope,
   });
   const [navigation, setNavigation] = useState<ApplicationNavigation>();
+  const openingPanels = useRef<ConversationPanelBatch | undefined>(undefined);
   const openConversation = useStableEvent(
     async (
       sessionId: string,
@@ -422,9 +432,11 @@ export function ApplicationWorkspace({
         expectedProjectId?: string | undefined;
         childPanel?: boolean | undefined;
         link?: boolean | undefined;
+        panels?: ConversationPanelBatch | undefined;
       } = {},
     ): Promise<boolean> => {
       const request = routing.current.begin();
+      if (options.panels) options.panels.signal = request.signal;
       const reads = new Set<string>([sessionId]);
       navigationReads.current = reads;
       let availableSnapshot: Awaited<ReturnType<typeof conversationApi.get>> | undefined;
@@ -545,6 +557,7 @@ export function ApplicationWorkspace({
           messageMatchText: childSessionId ? undefined : options.messageMatchText,
           key: request.id,
           route,
+          deferPanel: !!options.panels,
           signal: request.signal,
           takeConversation: () => {
             const value = availableSnapshot;
@@ -557,6 +570,12 @@ export function ApplicationWorkspace({
           throw new ConversationRoutingError("unavailable");
         }
         request.signal.throwIfAborted();
+        for (const panel of options.panels?.targets ?? [])
+          window.dispatchEvent(
+            new CustomEvent("yomni.notification-panel", {
+              detail: { ...panel, signal: request.signal },
+            }),
+          );
         if (childSessionId)
           window.dispatchEvent(
             new CustomEvent("yomni.open-child", {
@@ -632,6 +651,22 @@ export function ApplicationWorkspace({
   useEffect(
     () =>
       platform.surfaces.onOpenConversation((value) => {
+        const { projectId, sessionId, panel } = value;
+        if (panel && !value.messageId) {
+          const target = { type: "panel" as const, sessionId, ...panel };
+          const current = openingPanels.current;
+          if (current?.sessionId === sessionId && current.projectId === projectId &&
+            !current.signal?.aborted) {
+            current.targets.push(target);
+            return;
+          }
+          const batch = { sessionId, projectId, targets: [target] };
+          openingPanels.current = batch;
+          void openConversation(sessionId, { expectedProjectId: projectId, target, panels: batch }).finally(() => {
+            if (openingPanels.current === batch) openingPanels.current = undefined;
+          });
+          return;
+        }
         void openConversation(value.sessionId, {
           messageId: value.messageId,
           expectedProjectId: value.projectId,
@@ -1802,9 +1837,11 @@ function ProjectApp({
         else onNavigationApplied(navigation.key, false);
       })
       .catch(() => onNavigationApplied(navigation.key, false));
-    if (target.type === "panel")
+    if (target.type === "panel" && !navigation.deferPanel)
       window.dispatchEvent(
-        new CustomEvent("yomni.notification-panel", { detail: target }),
+        new CustomEvent("yomni.notification-panel", {
+          detail: { ...target, signal: navigation.signal },
+        }),
       );
   }, [navigation, projectId, modeId, modeContext?.key]);
   useEffect(() => {

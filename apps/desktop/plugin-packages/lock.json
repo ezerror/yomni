@@ -77,17 +77,17 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-920d0822313d.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-1a12d0605fa9.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "c6cd37bb4bae50b7d4f4b2c057ced6dadba6bbb268d5a3b9c049596614c1adaf",
-      "generation": "920d0822313df48d2104dbeff7f56b43ef86633dc1a81d825bb05f6139529141",
+      "sha256": "3e810cab2210c162fc8a067d5a857905b17d3bac4d12cdeeccdd8f99455b2201",
+      "generation": "1a12d0605fa9991ffd14d0e91a8765c26537b8ba7636b2167fd3673dadc8a4ea",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "987497237cc2d6071292f5cba71249c5b538eb08",
+        "commit": "2374dff671b2492d9605b48bf1d75e42f53ffd2d",
         "dirty": true
       }
     },
@@ -1031,17 +1031,17 @@
       "id": "yomni.terminal",
       "version": "0.8.3",
       "directory": "terminal",
-      "package": "yomni.terminal-0.8.3-win32-x64-149-7e38c5ec92d0.yomni.tgz",
+      "package": "yomni.terminal-0.8.3-win32-x64-149-abe15d440583.yomni.tgz",
       "packageName": "@yomni/plugin-terminal",
-      "sha256": "1199868b02adc013ffad31be9e4269738ac797bdf1a8717f6215519c19ebde1d",
-      "generation": "7e38c5ec92d05dbfc5a7d3d1047ff5d9d22ee548fe1332914c920d261656a42e",
+      "sha256": "62674a2b9cc0fb9a4897a96f4f82280b12ba39092d092490606839364a5b728d",
+      "generation": "abe15d4405835530696be5a46f310d4c74bbdf22f8c3b0d7a359246fa40d000f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/terminal",
-        "commit": "1bbd45b146380e4787ca8a4edfacde5edd1eb311",
+        "commit": "2374dff671b2492d9605b48bf1d75e42f53ffd2d",
         "dirty": true
       }
     },

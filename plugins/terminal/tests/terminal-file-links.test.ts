@@ -38,6 +38,27 @@ test("uses the OSC 8 destination and keeps web paths out of the file provider", 
   expect(terminalOscTarget("javascript:alert(1)")).toBeUndefined();
 });
 
+test("keeps dotted directories with spaces together at either end of a link", () => {
+  const target = String.raw`C:\Task Folder\v1.2 reports\result.json`;
+  const row = `wrote ${target}#l11c4-13c7 and reviewed it`;
+  const [link] = terminalFileCandidates(row);
+  expect(link?.location).toEqual({ path: target, line: 11, column: 4, endLine: 13, endColumn: 7 });
+  expect(row.slice(link?.start, link?.end)).toBe(`${target}#l11c4-13c7`);
+  expect(terminalFileCandidates("wrote /tmp/v1.2 reports/result.json")).toHaveLength(1);
+});
+
+test("expands short and lowercase OSC 8 ranges without changing encoded filenames", () => {
+  expect(terminalOscTarget("file:///C:/v1.2%20reports/result.json#L11-13")).toEqual({
+    kind: "file", location: { path: "C:/v1.2 reports/result.json", line: 11, endLine: 13 },
+  });
+  expect(terminalOscTarget("./result.json#l11c4-l13c7")).toEqual({
+    kind: "file", location: { path: "./result.json", line: 11, column: 4, endLine: 13, endColumn: 7 },
+  });
+  expect(terminalOscTarget("file:///C:/v1.2%20reports/result%3A12")).toEqual({
+    kind: "file", location: { path: "C:/v1.2 reports/result:12" },
+  });
+});
+
 test("resolves relative file links in the terminal's reported directory", async () => {
   const directory = await mkdtemp(join(tmpdir(), "yomni-terminal-link-"));
   try {

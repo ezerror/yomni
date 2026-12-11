@@ -11,7 +11,7 @@ export function parseFileReference(
   { literalPath = false }: { literalPath?: boolean } = {},
 ): FileLocation | undefined {
   const match =
-    /^(.*?)(?::(\d+)(?::(\d+))?(?:[-–](\d+)(?::(\d+))?)?|#L(\d+)(?:C(\d+))?(?:-L(\d+)(?:C(\d+))?)?)$/.exec(
+    /^(.*?)(?::(\d+)(?::(\d+))?(?:[-–](\d+)(?::(\d+))?)?|#[Ll](\d+)(?:[Cc](\d+))?(?:[-–][Ll]?(\d+)(?:[Cc](\d+))?)?)$/.exec(
       href,
     );
   let path = match?.[1] ?? href;
