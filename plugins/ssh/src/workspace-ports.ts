@@ -330,6 +330,12 @@ export class WorkspacePorts {
               );
               const guarded: WorkspacePty = {
                 ...pty,
+                ...(pty.remoteConnection ? {
+                  remoteConnection: () => {
+                    this.guard(context, signal, "yomni.process.spawn");
+                    return pty.remoteConnection!();
+                  },
+                } : {}),
                 ...(pty.forwardLoopback ? {
                   forwardLoopback: (target, request) => {
                     this.guard(context, signal, "yomni.process.spawn");

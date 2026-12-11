@@ -40,6 +40,7 @@ interface Catalog {
 }
 interface Connection {
   client: Client;
+  identity?: object;
   jump?: Client;
   files?: Promise<RemoteFiles>;
   channels: Set<ClientChannel>;
@@ -938,6 +939,7 @@ export class SshService implements RemoteWorkspaceTransport {
       { pty: { term: "xterm-256color", cols, rows } },
     );
     const events = new EventEmitter();
+    const activeConnection = () => this.connections.get(cwd.profileId) === connection;
     let exitCode = 255;
     stream.setEncoding("utf8");
     stream.on("data", (data: string) => events.emit("data", data));
@@ -962,9 +964,10 @@ export class SshService implements RemoteWorkspaceTransport {
         stream.write(data);
       },
       resize: (width, height) => stream.setWindow(height, width, 0, 0),
+      remoteConnection: () => activeConnection() ? (connection.identity ??= {}) : undefined,
       forwardLoopback: (target, signal) => {
         signal.throwIfAborted();
-        if (this.connections.get(cwd.profileId) !== connection)
+        if (!activeConnection())
           throw new Error("The terminal's SSH connection has closed");
         connection.browserForwards ??= new BrowserLoopbackForwards(connection.client);
         return connection.browserForwards.open(target, signal);

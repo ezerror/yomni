@@ -548,6 +548,10 @@ export class ProcessCommandService {
         };
       },
       processId: item.id,
+      remoteConnection: () => {
+        assert();
+        return item.status === "running" ? item.handle?.remoteConnection?.() : undefined;
+      },
       pauseOutput: () => {
         writable();
         const handle = item.handle;

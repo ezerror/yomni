@@ -9,6 +9,7 @@ type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 export interface HostPty {
   processId: string;
   pid: number;
+  remoteConnection?(): object | undefined;
   write(data: string): void;
   resize(cols: number, rows: number): void;
   pauseOutput?(): (() => void) | undefined;
@@ -62,6 +63,7 @@ export async function createHostPty(
   return {
     processId: resource.processId,
     pid: resource.pid ?? 0,
+    remoteConnection: () => port.remoteConnection?.(),
     write: (value) => port.write(value),
     resize: (cols, rows) => port.resize(cols, rows),
     pauseOutput: () => port.pauseOutput?.(),

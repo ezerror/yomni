@@ -41,6 +41,74 @@ const context = (): ToolContext => ({
   signal: new AbortController().signal,
 });
 const request = { id: "caller.panel", sessionId: "session", locale: "en" };
+
+describe("revealing an owned panel in another conversation", () => {
+  const source = { projectId: "project" };
+  const targetId = "target-session";
+  const panel = { id: "caller.panel", owner: "caller", slot: "yomni.ui.panel" };
+  const resource = JSON.stringify({ instanceKey: "original-pane" });
+
+  function prepare(
+    target: typeof source & { deletedAt?: string; archived?: boolean } = source,
+    targetPath?: string,
+    descriptor: typeof panel & { scope?: string } = panel,
+  ) {
+    const origin = context();
+    const view = vi.fn();
+    const window = { isDestroyed: () => false, webContents: { send: view, isDestroyed: () => false } };
+    const host: SurfaceService = Object.create(SurfaceService.prototype);
+    Object.assign(host, {
+      conversations: {
+        get: async (id: string) => id === origin.sessionId ? source : target,
+      },
+      scopeResolver: {
+        context: async (scope: { sessionId: string }) => ({
+          path: scope.sessionId === targetId && targetPath ? targetPath : origin.workspacePath,
+        }),
+      },
+      plugins: {
+        uiList: vi.fn(() => [descriptor]),
+      },
+    });
+    const reveal = (assertAvailable?: () => void) => withNativeWindow(window as never, () =>
+      host.revealPluginPanel("caller", origin, panel.id, resource, {
+        sessionId: targetId,
+        ...(assertAvailable ? { assertAvailable } : {}),
+      }),
+    );
+    return { reveal, view };
+  }
+
+  it("sends the existing panel resource and target conversation to the issuing window", async () => {
+    const { reveal, view } = prepare();
+    const check = vi.fn();
+    await reveal(check);
+    expect(check).toHaveBeenCalledOnce();
+    expect(view).toHaveBeenCalledExactlyOnceWith("surfaces:open-conversation", {
+      projectId: source.projectId,
+      sessionId: targetId,
+      panel: { id: panel.id, resource },
+    });
+  });
+
+  it("rejects an unavailable conversation, workspace, panel owner or resource", async () => {
+    for (const { reveal, view } of [
+      prepare({ projectId: "another-project" }),
+      prepare({ ...source, archived: true }),
+      prepare({ ...source, deletedAt: "deleted" }),
+      prepare(source, "other-worktree"),
+      prepare(source, undefined, { ...panel, owner: "another-plugin" }),
+      prepare(source, undefined, { ...panel, scope: "project" }),
+    ]) {
+      await expect(reveal()).rejects.toThrow();
+      expect(view).not.toHaveBeenCalled();
+    }
+    const { reveal, view } = prepare();
+    await expect(reveal(() => { throw new Error("Closed resource"); })).rejects.toThrow("Closed resource");
+    expect(view).not.toHaveBeenCalled();
+  });
+});
+
 const definition = {
   id: "example.preview",
   version: 1,

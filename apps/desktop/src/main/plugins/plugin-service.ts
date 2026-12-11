@@ -257,6 +257,15 @@ export class PluginService {
         close?: boolean,
       ) => Promise<void>)
     | undefined;
+  revealPanel:
+    | ((
+        owner: string,
+        id: string,
+        resource: string | undefined,
+        context: import("@yomni/contracts").ToolContext,
+        target: import("@yomni/contracts").PluginPanelRevealTarget,
+      ) => Promise<void>)
+    | undefined;
   readonly config: PluginConfigStore;
   async updateConfig(input: import("@yomni/contracts").PluginConfigUpdate) {
     await this.config.update(input);
@@ -1227,6 +1236,15 @@ export class PluginService {
         context.signal.throwIfAborted();
         if (!this.panels) throw new Error("Panel host unavailable");
         return this.panels(id, panelId, resource, context);
+      },
+      reveal: async (panelId, resource, context, target) => {
+        if (!this.runtime.available(id) ||
+          this.runtime.commands.currentContext() !== context ||
+          this.runtime.commands.authority(context)?.readOnly)
+          throw new Error("Panel navigation requires an active interactive command");
+        context.signal.throwIfAborted();
+        if (!this.revealPanel) throw new Error("Panel navigation unavailable");
+        return this.revealPanel(id, panelId, resource, context, target);
       },
       close: async (panelId, resource, context) => {
         if (!this.runtime.available(id))

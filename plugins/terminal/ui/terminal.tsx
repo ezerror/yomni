@@ -1,7 +1,7 @@
 import { usableTerminalLayout } from "./terminal-layout";
 import { bindTerminalComposition } from "./terminal-composition";
 import { createTerminalPaste, shiftEnterInput } from "./terminal-paste";
-import { terminalFileLinks, terminalHttpLinks, terminalOscTarget, type TerminalLinkTarget } from "./terminal-links";
+import { terminalHttpLinks, terminalOscTarget, terminalOutputLinks, type TerminalLinkTarget } from "./terminal-links";
 import { createTerminalLinkActions, terminalLinkClickBehavior, terminalPrimaryLinkClick, type TerminalLinkApi } from "./terminal-link-actions";
 import { terminalLinkMouse } from "./terminal-link-mouse";
 import { TerminalLinkHint, type TerminalLinkHintData } from "./terminal-link-hint";
@@ -11,6 +11,7 @@ import { createTerminalContextMenu } from "./terminal-context-menu";
 import { trimTerminalSelection } from "./terminal-selection-text";
 import { TerminalQuickCommandsDialog } from "./terminal-quick-commands";
 import { quickCommandInput, type QuickCommandChange, type QuickCommandList } from "../shared/quick-commands";
+import { terminalReference } from "../shared/terminal-reference";
 import { createTerminalScrollback } from "./terminal-scrollback";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { createTerminalOscClipboard } from "./terminal-osc-clipboard";
@@ -243,7 +244,7 @@ export default function TerminalPanel({
       const target = terminalOscTarget(url);
       if (target) activateLink(event, target);
     }, urlPointer));
-    const fileLinks = terminalFileLinks(terminal, activateLink, {
+    const outputLinks = terminalOutputLinks(terminal, activateLink, {
       hover: hoverHint, leave: urlPointer.leave,
     });
     const hintScroll = terminal.onScroll(dismissHint);
@@ -301,6 +302,7 @@ export default function TerminalPanel({
     const contextMenu = createTerminalContextMenu(terminal, api, clipboard, {
       available,
       selectionText,
+      terminalReference: () => id ? terminalReference(id) : undefined,
       locale: () => localeRef.current,
       canPaste: () => available() && !!id && !exited,
       paste: paste.paste,
@@ -740,7 +742,7 @@ export default function TerminalPanel({
       linkHintControls.current = null;
       contextMenu.dismiss();
       contextMenuRef.current = null;
-      fileLinks.dispose();
+      outputLinks.dispose();
       directories.dispose();
       clipboardReports.dispose();
       unbindComposition?.();

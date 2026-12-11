@@ -31,6 +31,7 @@ import { TerminalReplayBuffer } from "./terminal-replay-buffer";
 import { wslTerminalLaunch, type WslTerminalLocation } from "./wsl-terminal-path";
 import { prepareQuickCommandShell, waitForQuickCommandShell, type QuickCommandShell } from "./quick-command-shell";
 import { quickCommandInput, type QuickCommand } from "../shared/quick-commands";
+import { terminalReferenceTabId } from "../shared/terminal-reference";
 
 const PANEL_ID = "yomni.terminal.panel";
 import { resolveTerminalKeys } from "./terminal-keys";
@@ -280,7 +281,7 @@ export class TerminalControl {
       ownerSession: context.sessionId,
       root: context.workspacePath,
       cleanup: () => {},
-      ...(panelResource ? { panelResource } : {}),
+      panelResource,
       requestFinish: managed?.requestFinish,
       releaseProgram: managed ? release : undefined,
       projectId: context.projectId,
@@ -645,6 +646,46 @@ export class TerminalControl {
     const item = this.owned(context, input.tabId);
     await this.show(item, context);
     return this.metadata(item, context);
+  }
+  async focusReference(
+    input: { source: { tabId: string }; reference: string },
+    context: ToolContext,
+  ) {
+    const source = this.owned(context, input.source.tabId);
+    const tabId = terminalReferenceTabId(input.reference);
+    const target = tabId ? this.sessions.get(tabId) : undefined;
+    if (!target || source.projectId !== target.projectId || source.root !== target.root)
+      throw new Error("Terminal reference unavailable");
+
+    const assertAvailable = () => {
+      context.signal.throwIfAborted();
+      this.host.signal.throwIfAborted();
+      if (this.sessions.get(source.id) !== source || this.sessions.get(target.id) !== target)
+        throw new Error("Terminal reference unavailable");
+      if (isRemotePath(source.root)) {
+        const connection = source.alive && source.process.remoteConnection?.();
+        if (!connection || !target.alive || target.process.remoteConnection?.() !== connection)
+          throw new Error("Terminal reference unavailable");
+      } else if (source !== target && (source.wslLocation || target.wslLocation)) {
+        const a = source.wslLocation;
+        const b = target.wslLocation;
+        if (!a?.distribution || a.distribution !== b?.distribution || a.user !== b.user)
+          throw new Error("Terminal reference unavailable");
+      }
+    };
+    assertAvailable();
+    const panels = this.host.panels;
+    if (!panels) throw new Error("Terminal panel navigation unavailable");
+    const resource = target.panelResource ?? JSON.stringify({ tabId: target.id });
+    if (target.ownerSession === source.ownerSession) {
+      await panels.open(PANEL_ID, resource, context);
+    } else {
+      if (!panels.reveal) throw new Error("Terminal panel navigation unavailable");
+      await panels.reveal(PANEL_ID, resource, context, { sessionId: target.ownerSession, assertAvailable });
+    }
+    assertAvailable();
+    this.focused.set(this.scope({ sessionId: target.ownerSession, projectId: target.projectId }), target.id);
+    return { opened: true };
   }
   list(context: ToolContext) {
     context.signal.throwIfAborted();

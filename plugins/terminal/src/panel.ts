@@ -18,6 +18,7 @@ import { resolveTerminalFile } from "./terminal-link-target";
 import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 import { TerminalQuickCommands } from "./quick-commands";
 import type { QuickCommandChange } from "../shared/quick-commands";
+import { terminalReferenceFocusCommand } from "../shared/terminal-reference";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities & DesktopPluginCapabilities;
 
@@ -112,6 +113,8 @@ export function registerTerminalPanel(
             );
           case "yomni.terminal.focus":
             return control.focus(value as never, context);
+          case terminalReferenceFocusCommand:
+            return control.focusReference(value as Parameters<TerminalControl["focusReference"]>[0], context);
           case "yomni.terminal.list":
             return control.list(context);
           case "yomni.terminal.input":
@@ -274,7 +277,7 @@ export function registerTerminalPanel(
             };
           }
         }
-        const tab = await control.open({}, context, false, request.resource, program);
+        const tab = await control.open({}, context, false, request.resource ?? "", program);
         if (ticket) {
           const port = control.port(tab.tabId, { ...context, signal });
           const abort = () => {
@@ -327,6 +330,7 @@ export function registerTerminalPanel(
       ),
       "yomni.files.open",
       "yomni.host.browser.open",
+      terminalReferenceFocusCommand,
       "yomni.terminal.quick-commands.list",
       "yomni.terminal.quick-commands.change",
       "yomni.terminal.quick-commands.run-new",

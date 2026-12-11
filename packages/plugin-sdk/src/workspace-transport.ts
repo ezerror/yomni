@@ -35,6 +35,8 @@ export interface WorkspacePty {
   readonly rows: number;
   write(data: string): void;
   resize(cols: number, rows: number): void;
+  /** Opaque identity of this PTY's current remote connection, if still open. */
+  remoteConnection?(): object | undefined;
   /** Forward a browser loopback address through this PTY's existing connection. */
   forwardLoopback?(target: BrowserLoopbackTarget, signal: AbortSignal): Promise<number>;
   kill(signal?: string): void;

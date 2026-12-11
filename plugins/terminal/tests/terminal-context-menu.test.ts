@@ -50,7 +50,7 @@ test("copies visible and recent text, joining soft wraps before trimming", () =>
   expect(text).toMatch(/some words\nend 界\nmenu$/);
 });
 
-function menuFixture(withDrafts = true) {
+function menuFixture(withDrafts = true, terminalReference?: () => string | undefined) {
   let available = true;
   let trimSelection = true;
   const normal = buffer([{ text: "Recent terminal output" }]);
@@ -83,6 +83,7 @@ function menuFixture(withDrafts = true) {
     locale: () => "en",
     available: () => available,
     selectionText: (text: string) => trimSelection ? trimTerminalSelection(text) : text,
+    terminalReference,
     canPaste: () => available,
     paste: vi.fn(),
     find: vi.fn(),
@@ -96,6 +97,24 @@ function menuFixture(withDrafts = true) {
     menu: createTerminalContextMenu(terminal as unknown as Terminal, api, clipboard, options),
   };
 }
+
+test("copies only the reference of the terminal that opened the menu", async () => {
+  let reference = "term_ab12cd34-de56-4f78-9abc-de0123456789";
+  const fixture = menuFixture(true, () => reference);
+  fixture.api.menu.show.mockResolvedValueOnce("copyReference");
+  await fixture.menu.show(12, 24);
+  expect(fixture.api.menu.show.mock.calls[0]?.[0].items).toContainEqual({
+    id: "copyReference", label: "Copy Terminal Reference",
+  });
+  expect(fixture.clipboard.writeText).toHaveBeenLastCalledWith(reference);
+
+  fixture.api.menu.show.mockImplementationOnce(async () => {
+    reference = "term_98765432-a1b2-4c3d-8e9f-123456789abc";
+    return "copyReference";
+  });
+  await fixture.menu.show(12, 24);
+  expect(fixture.clipboard.writeText).toHaveBeenCalledOnce();
+});
 
 test("copy context copies output while Copy uses the selected text", async () => {
   const fixture = menuFixture();

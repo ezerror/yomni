@@ -21,7 +21,10 @@ import type {
   PluginUiView,
   PluginSurfaceBounds,
   PluginSurfaceSnapshot,
+  PluginPanelRevealTarget,
   PluginTerminalPort,
+  SessionId,
+  ToolContext,
 } from "@yomni/contracts";
 import {
   isPublicCommand,
@@ -38,7 +41,7 @@ import { ResizeGuideService } from "./resize-guide";
 import { redactHistory } from "../services/history-redaction";
 import { NativeConversationRequests } from "./native-conversation-requests";
 import type { ComposerClient } from "@yomni/plugin-sdk/composer-drafts";
-import { withNativeWindow } from "../platform/native-window-context";
+import { currentNativeWindow, findNativeWindow, withNativeWindow } from "../platform/native-window-context";
 import { filePanelNavigation } from "../plugins/navigation/file-navigation-service";
 import { writeClipboardText } from "../platform/clipboard";
 import type { ModelConversationClient } from "@yomni/plugin-sdk/model-profiles";
@@ -1018,7 +1021,7 @@ export class SurfaceService {
       context.sessionId,
       context.projectId,
     );
-    const parent = navigation?.window ?? this.navigationWindow();
+    const parent = navigation?.window ?? findNativeWindow() ?? this.navigationWindow();
     if (!parent || (navigation && parent.isDestroyed()))
       throw new Error("Application window unavailable");
     // Conversation-bound panels opened from a project surface use the same
@@ -1066,6 +1069,45 @@ export class SurfaceService {
         : {}),
       sessionId: context.sessionId,
       title: view.title,
+    });
+  }
+  async revealPluginPanel(
+    owner: string,
+    context: ToolContext,
+    id: string,
+    resource: string | undefined,
+    target: PluginPanelRevealTarget,
+  ): Promise<void> {
+    context.signal.throwIfAborted();
+    const window = currentNativeWindow();
+    const { sessionId, workspacePath } = context;
+    const { sessionId: targetSessionId, assertAvailable } = target;
+    const projectId = context.projectId || "independent";
+    if (!sessionId || !targetSessionId || !workspacePath || !this.scopeResolver)
+      throw new Error("Panel navigation workspace unavailable");
+    const [source, destination, sourceScope, destinationScope] = await Promise.all([
+      this.conversations.get(sessionId as SessionId),
+      this.conversations.get(targetSessionId as SessionId),
+      this.dataScope(context),
+      this.dataScope({ ...context, sessionId: targetSessionId }),
+    ]);
+    if (!source || source.deletedAt || source.archived || source.projectId !== projectId ||
+      !destination || destination.deletedAt || destination.archived || destination.projectId !== projectId ||
+      sourceScope.path !== workspacePath || destinationScope.path !== workspacePath)
+      throw new Error("Panel navigation workspace changed");
+    const descriptor = this.plugins.uiList(projectId, targetSessionId).find((item) =>
+      item.owner === owner && item.id === id && item.slot === "yomni.ui.panel" &&
+      item.scope !== "project",
+    );
+    if (!descriptor) throw new Error("Panel navigation target unavailable");
+    context.signal.throwIfAborted();
+    if (window.isDestroyed() || window.webContents.isDestroyed())
+      throw new Error("Application window unavailable");
+    assertAvailable?.();
+    window.webContents.send("surfaces:open-conversation", {
+      projectId,
+      sessionId: targetSessionId,
+      panel: { id, ...(resource === undefined ? {} : { resource }) },
     });
   }
   async closePluginPanel(

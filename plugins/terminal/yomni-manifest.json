@@ -714,6 +714,7 @@
     "yomni.plugin.process.commands": 1,
     "yomni.context.command": 1,
     "yomni.context.processPort": 1,
+    "yomni.context.panels.reveal": 1,
     "yomni.command.settings": 1,
     "yomni.plugin.tools.workspaceEffects": 1,
     "yomni.services.callerAuthority": 1,
@@ -1567,6 +1568,27 @@
               "tabId",
               "data"
             ]
+          }
+        },
+        {
+          "id": "yomni.terminal.reference.focus",
+          "title": "Open a terminal reference",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "tabId": { "type": "string", "minLength": 36, "maxLength": 36 } },
+                "required": ["tabId"]
+              },
+              "reference": { "type": "string", "minLength": 41, "maxLength": 41 }
+            },
+            "required": ["source", "reference"]
           }
         },
         {

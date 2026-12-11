@@ -1,5 +1,6 @@
 import type { IBuffer, ILink, ITerminalAddon, Terminal } from "@xterm/xterm";
 import { parseFileReference, type FileLocation } from "@yomni/ui/files";
+import { terminalReferences, terminalReferenceTabId } from "../shared/terminal-reference";
 
 const maxUrlLength = 2048;
 const scheme = /(?<![\w])https?:\/\//gi;
@@ -319,6 +320,7 @@ export function terminalHttpLinks(
 
 export type TerminalLinkTarget =
   | { kind: "web"; url: string }
+  | { kind: "terminal"; reference: string }
   | { kind: "file"; location: FileLocation };
 
 export function terminalOscTarget(text: string): TerminalLinkTarget | undefined {
@@ -331,6 +333,7 @@ export function terminalOscTarget(text: string): TerminalLinkTarget | undefined 
     }
     return;
   }
+  if (terminalReferenceTabId(text)) return { kind: "terminal", reference: text };
   if (/^[a-z][a-z\d+.-]*:\/\//i.test(text) && !/^file:/i.test(text)) return;
   const location = parseFileReference(text, { literalPath: true });
   if (location) return { kind: "file", location };
@@ -372,7 +375,18 @@ export function terminalFileCandidates(line: string): FileCandidate[] {
   return candidates;
 }
 
-export function terminalFileLinks(
+function* terminalOutputCandidates(text: string) {
+  const files = terminalFileCandidates(text);
+  for (const file of files) {
+    yield { ...file, target: { kind: "file", location: file.location } as const };
+  }
+  for (const { reference, start, end } of terminalReferences(text)) {
+    if (files.some((file) => file.start < end && file.end > start)) continue;
+    yield { text: reference, start, end, target: { kind: "terminal", reference } as const };
+  }
+}
+
+export function terminalOutputLinks(
   terminal: Terminal,
   activate: (event: MouseEvent, target: TerminalLinkTarget, row: number, column: number) => void,
   pointer?: {
@@ -401,7 +415,9 @@ export function terminalFileLinks(
       const entry = rows.find(({ row }) => row.index === target);
       if (!entry) return done(undefined);
       const links: ILink[] = [];
-      for (const candidate of terminalFileCandidates(text)) {
+      const current = () => terminal.buffer.active === buffer &&
+        rows.every(({ row }) => readRow(buffer, row.index, true)?.text === row.text);
+      for (const candidate of terminalOutputCandidates(text)) {
         const start = Math.max(0, candidate.start - entry.offset);
         const end = Math.min(entry.row.text.length, candidate.end - entry.offset);
         if (start >= end) continue;
@@ -410,9 +426,6 @@ export function terminalFileLinks(
         ) ?? entry;
         const firstRow = first.row.index;
         const firstColumn = first.row.cells[candidate.start - first.offset]?.start ?? 0;
-        const file = { kind: "file" as const, location: candidate.location };
-        const current = () => terminal.buffer.active === buffer &&
-          rows.every(({ row }) => readRow(buffer, row.index, true)?.text === row.text);
         links.push({
           text: candidate.text,
           range: {
@@ -420,9 +433,9 @@ export function terminalFileLinks(
             end: { x: entry.row.cells[end - 1]!.end, y: line },
           },
           activate(event) {
-            if (current()) activate(event, file, firstRow, firstColumn);
+            if (current()) activate(event, candidate.target, firstRow, firstColumn);
           },
-          hover(event) { pointer?.hover(event, file, firstRow, current, firstColumn); },
+          hover(event) { pointer?.hover(event, candidate.target, firstRow, current, firstColumn); },
           leave: pointer?.leave,
         });
       }

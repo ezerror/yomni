@@ -18,6 +18,7 @@ const labels = {
     paste: "Paste",
     selectAll: "Select All",
     copyContext: "Copy Terminal Context",
+    copyReference: "Copy Terminal Reference",
     find: "Find in Terminal",
     clear: "Clear Scrollback",
     quickCommands: "Quick Commands",
@@ -28,6 +29,7 @@ const labels = {
     quickCommandNewFailed: "Could not run the command in a new terminal. Check the shell setting and try again.",
     empty: "There is no terminal output to copy.",
     copiedContext: "Terminal context copied.",
+    copiedReference: "Terminal reference copied.",
     copyFailed: "Could not copy. Try again.",
     pasteFailed: "Could not paste. Try the keyboard shortcut.",
   },
@@ -41,6 +43,7 @@ const labels = {
     paste: "粘贴",
     selectAll: "全选",
     copyContext: "复制终端上下文",
+    copyReference: "复制终端引用",
     find: "在终端中查找",
     clear: "清除终端滚动历史",
     quickCommands: "快捷命令",
@@ -51,6 +54,7 @@ const labels = {
     quickCommandNewFailed: "无法在新终端执行命令。请检查终端 Shell 设置后重试。",
     empty: "当前终端没有可复制的输出。",
     copiedContext: "已复制终端上下文。",
+    copiedReference: "已复制终端引用。",
     copyFailed: "复制失败，请重试。",
     pasteFailed: "无法粘贴，请使用键盘快捷键。",
   },
@@ -70,6 +74,7 @@ export function createTerminalContextMenu(
     locale(): string;
     available(): boolean;
     selectionText(selection: string): string;
+    terminalReference?(): string | undefined;
     canPaste(): boolean;
     paste(text: string): void;
     find(): void;
@@ -166,6 +171,7 @@ export function createTerminalContextMenu(
       open = true;
       const t = strings();
       const selection = terminal.getSelection();
+      const reference = options.terminalReference?.();
       try {
         const quick = options.quickCommands;
         const quickList = quick ? await quick.load().catch(() => undefined) : undefined;
@@ -189,6 +195,7 @@ export function createTerminalContextMenu(
             { id: "selectAll", label: t.selectAll },
             { id: "separator", label: "", separator: true },
             { id: "copyContext", label: t.copyContext },
+            ...(reference ? [{ id: "copyReference", label: t.copyReference }] : []),
             { id: "find", label: t.find },
             ...(commandItems ? [{
               id: "quickCommands",
@@ -227,6 +234,10 @@ export function createTerminalContextMenu(
             else if (await copy(text)) await notify(t.copiedContext, "success");
             break;
           }
+          case "copyReference":
+            if (reference && options.terminalReference?.() === reference && await copy(reference))
+              await notify(t.copiedReference, "success");
+            break;
           case "find":
             options.find();
             break;

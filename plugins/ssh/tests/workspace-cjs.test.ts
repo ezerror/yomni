@@ -18,6 +18,7 @@ import {
   REMOTE_WORKSPACE_WRITE,
   REMOTE_WORKSPACE_PROCESS,
 } from "@yomni/plugin-sdk/ssh";
+import type { WorkspacePty } from "@yomni/plugin-sdk/workspace-transport";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import { sshServer } from "./server";
 import { pluginCatalogFixture } from "./plugin-catalog-fixture";
@@ -92,6 +93,7 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
       return { services: { [host.pluginId + ".operations"]: { contract: host.pluginId + ".operations", apiVersion: 1, transport: "reference", methods: {
         permissions: { call: async () => [...host.grantedPermissions] },
         directory: { call: async ({root,input}) => remoteTransport().directory(root,input) },
+        pty: { call: async ({cwd}) => remoteTransport().pty(cwd, 80, 24) },
         browserPort: { call: async ({cwd,port}, context) => {
           const pty = await remoteTransport().pty(cwd, 80, 24);
           try { return await pty.forwardLoopback({host:"localhost",port}, context.signal); }
@@ -310,6 +312,30 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
   expect((await skills.resource(discovered!.id, "companion.txt")).content).toBe(
     "remote companion",
   );
+  const openPty = async (profileId: string) => {
+    const pty = await processOnly.call("pty", { cwd: workspaceUri(profileId, "/workspace") }) as WorkspacePty;
+    cleanup.push(async () => pty.kill());
+    return pty;
+  };
+  const firstPty = await openPty(profile.id);
+  const secondPty = await openPty(profile.id);
+  const originalConnection = firstPty.remoteConnection!();
+  expect(originalConnection).toBeDefined();
+  expect(secondPty.remoteConnection!()).toBe(originalConnection);
+
+  const otherProfile = await client.save({
+    name: "Second local SSH profile",
+    host: "127.0.0.1",
+    port: server.port,
+    username: "developer",
+    authMethod: "password",
+  });
+  await client.connect(otherProfile.id, "test");
+  const independentPty = await openPty(otherProfile.id);
+  const independentConnection = independentPty.remoteConnection!();
+  expect(independentConnection).toBeDefined();
+  expect(independentConnection).not.toBe(originalConnection);
+
   const forwardedPort = await processOnly.call("browserPort", {
     cwd: workspaceUri(profile.id, "/workspace"), port: webPort,
   });
@@ -320,6 +346,17 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
   await client.disconnect(profile.id);
   await expect(browse()).rejects.toThrow();
   expect(await workspace.call("connected", { id: profile.id })).toBe(false);
+  expect(firstPty.remoteConnection!()).toBeUndefined();
+  expect(secondPty.remoteConnection!()).toBeUndefined();
+  expect(independentPty.remoteConnection!()).toBe(independentConnection);
+
+  await client.connect(profile.id, "test");
+  const reconnectedPty = await openPty(profile.id);
+  const reconnected = reconnectedPty.remoteConnection!();
+  expect(reconnected).toBeDefined();
+  expect(reconnected).not.toBe(originalConnection);
+  expect(firstPty.remoteConnection!()).toBeUndefined();
+  expect(secondPty.remoteConnection!()).toBeUndefined();
   lifetime.abort();
   await requests.return?.();
   await trust.catch(() => {});

@@ -8,7 +8,7 @@ import { resolveTerminalFile } from "../src/terminal-link-target";
 import { trackTerminalLinkDirectories } from "../ui/terminal-link-directories";
 import {
   terminalFileCandidates,
-  terminalFileLinks,
+  terminalOutputLinks,
   terminalOscDirectory,
   terminalOscTarget,
 } from "../ui/terminal-links";
@@ -131,7 +131,7 @@ test("keeps file link directories across same-row changes, alternate screen and 
   const directories = trackTerminalLinkDirectories(terminal);
   let provider: import("@xterm/xterm").ILinkProvider | undefined;
   const used: (string | undefined)[] = [];
-  const installed = terminalFileLinks({
+  const installed = terminalOutputLinks({
     buffer: terminal.buffer,
     registerLinkProvider(value) {
       provider = value;

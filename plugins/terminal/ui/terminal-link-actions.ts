@@ -2,6 +2,7 @@ import { browserLoopbackTarget, type PanelMenuRequest, type PluginFrontendApi } 
 import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import type { Terminal } from "@xterm/xterm";
 import { readUiThemeTokens } from "@yomni/ui/provider";
+import { terminalReferenceFocusCommand } from "../shared/terminal-reference";
 import type { TerminalLinkTarget } from "./terminal-links";
 
 export type TerminalLinkApi = Pick<PluginFrontendApi, "command" | "toast"> & {
@@ -51,6 +52,9 @@ const labels = {
     folder: "Open folder",
     browseFolder: "Browse folder in Yomni",
     containingFolder: "Open containing folder",
+    terminal: "Focus terminal",
+    terminalMissing: "Could not focus this terminal. Check that it is still open in this workspace.",
+    copyReference: "Copy reference",
     copy: "Copy link",
     copyPath: "Copy path",
     failed: "Could not open the link. Check the address and try again.",
@@ -67,6 +71,9 @@ const labels = {
     folder: "打开文件夹",
     browseFolder: "在 Yomni 中浏览文件夹",
     containingFolder: "打开所在文件夹",
+    terminal: "切换到终端",
+    terminalMissing: "无法切换到该终端，请确认它仍在当前工作区中打开。",
+    copyReference: "复制引用",
     copy: "复制链接",
     copyPath: "复制路径",
     failed: "无法打开链接，请检查地址后重试。",
@@ -155,6 +162,14 @@ export function createTerminalLinkActions(
           }
           add("copy", t.copy, () => copy(url));
           ({ primary, alternate } = destination);
+        } else if (target.kind === "terminal") {
+          const { reference } = target;
+          failure = t.terminalMissing;
+          add("terminal", t.terminal, () => api.command.execute(terminalReferenceFocusCommand, {
+            source: { tabId: current.tabId }, reference,
+          }).then(checkOpened));
+          add("copyReference", t.copyReference, () => copy(reference));
+          primary = alternate = "terminal";
         } else {
           const input = { tabId: current.tabId, cwd: current.cwd, path: target.location.path };
           const file = (await api.command.execute("yomni.terminal.link", {

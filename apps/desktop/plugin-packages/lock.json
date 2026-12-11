@@ -977,17 +977,17 @@
       "id": "yomni.ssh",
       "version": "1.0.0",
       "directory": "ssh",
-      "package": "yomni.ssh-1.0.0-win32-x64-149-89f71b0f81b1.yomni.tgz",
+      "package": "yomni.ssh-1.0.0-win32-x64-149-87a24be804c2.yomni.tgz",
       "packageName": "@yomni/plugin-ssh",
-      "sha256": "22b9a3afb6aec4446071b6be4ee3374594c00ed69f52313f10b6d9c41d95f1a3",
-      "generation": "89f71b0f81b12a1cbdc3af535893ed80e947506f43c2f51f87a15b0b77508f05",
+      "sha256": "ec286811ede01219c8a0009fa4079b26af1da59e8826d5750ddae55bef9d19f6",
+      "generation": "87a24be804c2bd6c415eadaa09a03053aa31ffe6eb7b061ddf097847735fe2ab",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/ssh",
-        "commit": "66aa06e651901cfc638f3648149b012a1c7bcbf5",
+        "commit": "a9d1c5a50e517f0f0cea5c9b71345c2af06fd2d9",
         "dirty": true
       }
     },
@@ -1031,17 +1031,17 @@
       "id": "yomni.terminal",
       "version": "0.8.3",
       "directory": "terminal",
-      "package": "yomni.terminal-0.8.3-win32-x64-149-f17033012c31.yomni.tgz",
+      "package": "yomni.terminal-0.8.3-win32-x64-149-23d1d2589f0c.yomni.tgz",
       "packageName": "@yomni/plugin-terminal",
-      "sha256": "ff4e95c578a9b36af23dfafaad509d06a1d6971b115bf17f05a574d417f931b9",
-      "generation": "f17033012c3122825f84494fcacb83cf366fa09baa9815088fa865bdd9eedae2",
+      "sha256": "abf8d608543452a2578de6440aac7dd9495203cf722be628819166714cf9e29b",
+      "generation": "23d1d2589f0c43a887de563851c8c7cb44ef0890477d6a943c6eed04271e6090",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/terminal",
-        "commit": "922e21c0c1e3d5512e818a4b8a022e2ddb2c1d56",
+        "commit": "a9d1c5a50e517f0f0cea5c9b71345c2af06fd2d9",
         "dirty": true
       }
     },

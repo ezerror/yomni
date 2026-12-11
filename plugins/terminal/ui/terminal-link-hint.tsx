@@ -64,6 +64,10 @@ export function TerminalLinkHint({
       const otherName = other === "browser" ? "Yomni" : zh ? "系统浏览器" : "the system browser";
       instructions.push(zh ? `${alternate}+点击在 ${otherName} 中打开` : `${alternate}+click to open in ${otherName}`);
     }
+  } else if (data.target.kind === "terminal") {
+    label = zh ? "终端引用" : "Terminal reference";
+    instructions.push(clickBehavior === "open" ? (zh ? "点击切换到终端" : "Click to focus terminal")
+      : (zh ? `${direct}+点击切换到终端` : `${direct}+click to focus terminal`));
   } else {
     label = displayPath(data.target.location, data.directory);
     instructions.push(clickBehavior === "open" ? (zh ? "点击打开" : "Click to open")

@@ -30,6 +30,7 @@ export interface ProcessHandle {
   sendInput?(data: string, signal: AbortSignal): Promise<void>;
   closeStdin?(): void;
   resize(cols: number, rows: number): void;
+  remoteConnection?: WorkspacePty["remoteConnection"];
   forwardLoopback?: WorkspacePty["forwardLoopback"];
   setOutputPaused?(paused: boolean): void;
   stop(): void;
@@ -136,6 +137,9 @@ export async function startProcess(
     });
     return {
       pid: raw.pid,
+      ...("remoteConnection" in raw && raw.remoteConnection
+        ? { remoteConnection: raw.remoteConnection.bind(raw) }
+        : {}),
       ...("forwardLoopback" in raw && raw.forwardLoopback
         ? { forwardLoopback: raw.forwardLoopback.bind(raw) }
         : {}),
