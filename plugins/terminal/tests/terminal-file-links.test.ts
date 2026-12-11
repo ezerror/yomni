@@ -1,12 +1,14 @@
 import { mkdtemp, mkdir, realpath, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test } from "vitest";
+import { createRequire } from "node:module";
+import { expect, test, vi } from "vitest";
 import type { Terminal } from "@xterm/xterm";
 import { resolveTerminalFile } from "../src/terminal-link-target";
 import { trackTerminalLinkDirectories } from "../ui/terminal-link-directories";
 import {
   terminalFileCandidates,
+  terminalFileLinks,
   terminalOscDirectory,
   terminalOscTarget,
 } from "../ui/terminal-links";
@@ -45,6 +47,11 @@ test("keeps dotted directories with spaces together at either end of a link", ()
   expect(link?.location).toEqual({ path: target, line: 11, column: 4, endLine: 13, endColumn: 7 });
   expect(row.slice(link?.start, link?.end)).toBe(`${target}#l11c4-13c7`);
   expect(terminalFileCandidates("wrote /tmp/v1.2 reports/result.json")).toHaveLength(1);
+  expect(terminalFileCandidates("first ./note.ts:12:4 ; second ./note.ts:17:8").map(({ location }) => location))
+    .toEqual([
+      { path: "./note.ts", line: 12, column: 4 },
+      { path: "./note.ts", line: 17, column: 8 },
+    ]);
 });
 
 test("expands short and lowercase OSC 8 ranges without changing encoded filenames", () => {
@@ -85,12 +92,18 @@ test("older scrollback keeps the directory in which its link was printed", () =>
   let report!: (value: string) => boolean;
   const terminal = {
     parser: {
+      registerEscHandler() {
+        return { dispose() {} };
+      },
       registerOscHandler(_command: number, callback: typeof report) {
         report = callback;
         return { dispose() {} };
       },
     },
-    buffer: { active: { type: "normal" } },
+    buffer: {
+      active: { type: "normal", baseY: 0, cursorY: 0, cursorX: 0, getLine() {} },
+      onBufferChange() { return { dispose() {} }; },
+    },
     registerMarker() {
       return {
         line,
@@ -108,4 +121,49 @@ test("older scrollback keeps the directory in which its link was printed", () =>
   directories.clear();
   expect(directories.at(6)).toBeUndefined();
   directories.dispose();
+});
+
+test("keeps file link directories across same-row changes, alternate screen and RIS", async () => {
+  vi.stubGlobal("self", globalThis);
+  const { Terminal: Xterm } = createRequire(import.meta.url)("@xterm/xterm") as typeof import("@xterm/xterm");
+  const terminal = new Xterm({ cols: 80, rows: 10, allowProposedApi: true });
+  const directories = trackTerminalLinkDirectories(terminal);
+  let provider: import("@xterm/xterm").ILinkProvider | undefined;
+  const used: (string | undefined)[] = [];
+  const installed = terminalFileLinks({
+    buffer: terminal.buffer,
+    registerLinkProvider(value) {
+      provider = value;
+      return { dispose() {} };
+    },
+  } as Terminal, (_event, _file, row, column) => used.push(directories.at(row, column)));
+  const write = (text: string) => new Promise<void>((done) => terminal.write(text, done));
+  const report = (name: string) => `\x1b]7;file:///C:/${name}\x07`;
+  const clickRow = (row: number) =>
+    provider!.provideLinks(row, (links) => {
+      for (const link of links ?? []) link.activate({} as MouseEvent, link.text);
+    });
+  try {
+    await write(report("first") + "early ./note.ts:2:3 ; " + report("second") +
+      "middle ./note.ts:8:4\r\n");
+    await write("\x1b[?1049h" + report("full-screen") + "inside ./note.ts:1:1");
+    clickRow(2);
+    await write("\x1b[?1049l" + "back ./note.ts:3:5");
+    clickRow(1);
+    clickRow(2);
+    await write("\x1bcafter-reset ./note.ts:4:6");
+    clickRow(1);
+    expect(used).toEqual([
+      "C:/full-screen",
+      "C:/first",
+      "C:/second",
+      "C:/full-screen",
+      "C:/full-screen",
+    ]);
+  } finally {
+    installed.dispose();
+    directories.dispose();
+    terminal.dispose();
+    vi.unstubAllGlobals();
+  }
 });

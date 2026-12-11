@@ -157,10 +157,10 @@ export default function TerminalPanel({
     let shell = "";
     let attachmentDirectory: string | undefined;
     const directories = trackTerminalLinkDirectories(terminal);
-    const links = createTerminalLinkActions(terminal, api, clipboard, (row) =>
+    const links = createTerminalLinkActions(terminal, api, clipboard, (row, column) =>
       id && activeRef.current ? {
         tabId: id,
-        cwd: directories.at(row),
+        cwd: directories.at(row, column),
         locale: localeRef.current,
         clickBehavior: linkClickRef.current,
         middleClickBehavior: middleLinkClickRef.current,
@@ -169,9 +169,9 @@ export default function TerminalPanel({
     );
     linkActionsRef.current = links;
     const linkMouse = terminalLinkMouse();
-    const activateLink = (event: MouseEvent, target: TerminalLinkTarget, row?: number) => {
+    const activateLink = (event: MouseEvent, target: TerminalLinkTarget, row?: number, column?: number) => {
       if (!linkMouse.isDrag(event))
-        void links.activate(event, target, row, () => linkMouse.claim(event));
+        void links.activate(event, target, row, () => linkMouse.claim(event), column);
     };
     let hoveredLink: { target: TerminalLinkTarget; current?: () => boolean } | undefined;
     let hintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -197,7 +197,7 @@ export default function TerminalPanel({
       leave() { overHint = false; leaveHint(); },
       close: dismissHint,
     };
-    const hoverHint = (event: MouseEvent, target: TerminalLinkTarget, row?: number, current?: () => boolean) => {
+    const hoverHint = (event: MouseEvent, target: TerminalLinkTarget, row?: number, current?: () => boolean, column?: number) => {
       hoveredLink = { target, current };
       leaveHint();
       if (!id || !activeRef.current || terminal.hasSelection()) return;
@@ -211,7 +211,7 @@ export default function TerminalPanel({
         void capability.catch(() => false).then((inAppBrowser) => {
           if (revision !== hintRevision || stopped || !activeRef.current || current?.() === false) return;
           setLinkHint({
-            target, directory: directories.at(row) ?? attachmentDirectory, x, y, inAppBrowser,
+            target, directory: directories.at(row, column) ?? attachmentDirectory, x, y, inAppBrowser,
             remote: attachmentDirectory?.startsWith("ssh://") === true,
           });
         });
@@ -229,13 +229,13 @@ export default function TerminalPanel({
       hover(event, uri, range) {
         const target = terminalOscTarget(uri);
         hoveredLink = undefined;
-        if (target) hoverHint(event, target, range.start.y - 1);
+        if (target) hoverHint(event, target, range.start.y - 1, undefined, range.start.x - 1);
       },
       leave: urlPointer.leave,
       allowNonHttpProtocols: true,
       activate(event, text, range) {
         const target = terminalOscTarget(text);
-        if (target) activateLink(event, target, range.start.y - 1);
+        if (target) activateLink(event, target, range.start.y - 1, range.start.x - 1);
       },
     };
     terminal.loadAddon(terminalHttpLinks((event, url) => {

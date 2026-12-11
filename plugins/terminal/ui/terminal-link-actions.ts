@@ -78,7 +78,7 @@ export function createTerminalLinkActions(
   terminal: Terminal,
   api: TerminalLinkApi,
   clipboard: Pick<ApplicationPlatform["clipboard"], "writeText">,
-  scope: (row?: number) => {
+  scope: (row?: number, column?: number) => {
     tabId: string;
     cwd?: string;
     locale: string;
@@ -96,8 +96,8 @@ export function createTerminalLinkActions(
   };
   return {
     dismiss,
-    async activate(event: MouseEvent, target: TerminalLinkTarget, row?: number, claim?: () => void) {
-      const current = scope(row);
+    async activate(event: MouseEvent, target: TerminalLinkTarget, row?: number, claim?: () => void, column?: number) {
+      const current = scope(row, column);
       const middle = event.type === "auxclick" && event.button === 1 && target.kind === "web";
       if (!current || (event.button !== 0 && !middle) || event.altKey || terminal.hasSelection()) return;
       const direct = !middle && terminalLinkDirectClick(event);

@@ -249,23 +249,14 @@ export function terminalOscTarget(text: string): TerminalLinkTarget | undefined 
   if (location) return { kind: "file", location };
 }
 
-export function terminalOscDirectory(value: string): string | undefined {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "file:" || url.search || url.hash) return;
-    // OSC 7's authority names the shell host, even for a local shell.
-    const path = decodeURIComponent(url.pathname).replace(/^\/([a-z]:\/)/i, "$1");
-    if (/^(?:[a-z]:\/|\/)/i.test(path) && !/[\0\r\n]/.test(path)) return path;
-  } catch {
-    return;
-  }
-}
+export { terminalOscDirectory } from "../shared/terminal-osc-directory";
 
 type FileCandidate = { text: string; start: number; end: number; location: FileLocation };
 
 const fileLinkLocation = String.raw`(?::\d+(?::\d+)?(?:[-–]\d+(?::\d+)?)?|#L\d+(?:C\d+)?(?:[-–]L?\d+(?:C\d+)?)?)?`;
 // A dotted directory can continue through spaces before its next separator.
-const directoryContinuation = String.raw`[ \t]+[^\s.:"'\x60<>│┃║/\\]+(?:[ \t]+[^\s:"'\x60<>│┃║/\\]+)*[/\\]`;
+const directoryWord = String.raw`(?!\.{1,2}[/\\])[^\s:,"'\x60<>│┃║/\\;!?()[\]{}]+`;
+const directoryContinuation = String.raw`(?:[ \t]+` + directoryWord + String.raw`)+[/\\]`;
 const fileLinkTokens = new RegExp(
   String.raw`\[[^\]\r\n]+\]\(<?([^<>\r\n]+?)>?\)|(["'\x60])([^\r\n]+?)\2` +
     fileLinkLocation + String.raw`|(?:[a-z]:[\\/]|\.{1,2}[\\/]|~[\\/]|\/)[^"'\x60<>│┃║\r\n]*?\.[\p{L}\d_-]{1,24}` +
@@ -296,9 +287,9 @@ export function terminalFileCandidates(line: string): FileCandidate[] {
 
 export function terminalFileLinks(
   terminal: Terminal,
-  activate: (event: MouseEvent, target: TerminalLinkTarget, row: number) => void,
+  activate: (event: MouseEvent, target: TerminalLinkTarget, row: number, column: number) => void,
   pointer?: {
-    hover(event: MouseEvent, target: TerminalLinkTarget, row: number, current: () => boolean): void;
+    hover(event: MouseEvent, target: TerminalLinkTarget, row: number, current: () => boolean, column: number): void;
     leave(): void;
   },
 ) {
@@ -327,9 +318,11 @@ export function terminalFileLinks(
         const start = Math.max(0, candidate.start - entry.offset);
         const end = Math.min(entry.row.text.length, candidate.end - entry.offset);
         if (start >= end) continue;
-        const firstRow = rows.find(({ offset, row }) =>
+        const first = rows.find(({ offset, row }) =>
           candidate.start >= offset && candidate.start < offset + row.text.length,
-        )?.row.index ?? target;
+        ) ?? entry;
+        const firstRow = first.row.index;
+        const firstColumn = first.row.cells[candidate.start - first.offset]?.start ?? 0;
         const file = { kind: "file" as const, location: candidate.location };
         const current = () => terminal.buffer.active === buffer &&
           rows.every(({ row }) => readRow(buffer, row.index, true)?.text === row.text);
@@ -340,9 +333,9 @@ export function terminalFileLinks(
             end: { x: entry.row.cells[end - 1]!.end, y: line },
           },
           activate(event) {
-            if (current()) activate(event, file, firstRow);
+            if (current()) activate(event, file, firstRow, firstColumn);
           },
-          hover(event) { pointer?.hover(event, file, firstRow, current); },
+          hover(event) { pointer?.hover(event, file, firstRow, current, firstColumn); },
           leave: pointer?.leave,
         });
       }

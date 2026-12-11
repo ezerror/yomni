@@ -1,4 +1,5 @@
 import { advancePartialEscapeTail } from "./terminal-partial-escape-tail";
+import { terminalOscDirectory } from "../shared/terminal-osc-directory";
 
 const maxChars = 1_000_000;
 const chunkSize = 8_192;
@@ -10,6 +11,8 @@ export class TerminalReplayBuffer {
   private length = 0;
   private start = 0;
   private escapePrefix = "";
+  private replayDirectory = "";
+  private replayLink = "";
 
   get baseOffset() { return this.start; }
   get nextCursor() { return this.start + this.length; }
@@ -43,10 +46,24 @@ export class TerminalReplayBuffer {
   }
 
   private discard(data: string) {
-    this.escapePrefix = advancePartialEscapeTail(this.escapePrefix, data);
+    this.escapePrefix = advancePartialEscapeTail(this.escapePrefix, data, this.rememberContext);
     this.length -= data.length;
     this.start += data.length;
   }
+
+  private readonly rememberContext = (sequence: string) => {
+    if (sequence === "\x1bc") {
+      // RIS clears the emulator's hyperlink attribute while the shell keeps its cwd.
+      this.replayLink = "";
+    } else if (sequence.startsWith("\x1b]7;")) {
+      if (terminalOscDirectory(sequence.slice(4))) this.replayDirectory = sequence + "\x07";
+    } else if (sequence.startsWith("\x1b]8;")) {
+      const paramsEnd = sequence.indexOf(";", 4);
+      if (paramsEnd < 0) return;
+      if (paramsEnd < sequence.length - 1) this.replayLink = sequence + "\x07";
+      else if (!sequence.slice(4, paramsEnd).trim()) this.replayLink = "";
+    }
+  };
 
   slice(cursor: number) {
     let skip = Math.max(0, cursor - this.start);
@@ -59,6 +76,6 @@ export class TerminalReplayBuffer {
   }
 
   replay() {
-    return this.escapePrefix + this.slice(this.start);
+    return this.replayDirectory + this.replayLink + this.escapePrefix + this.slice(this.start);
   }
 }

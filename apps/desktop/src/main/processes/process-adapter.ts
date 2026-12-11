@@ -120,6 +120,7 @@ export async function startProcess(
           name: "xterm-256color",
           env: { ...env, TERM: "xterm-256color", COLORTERM: "truecolor" },
           useConpty: process.platform === "win32",
+          useConptyDll: process.platform === "win32",
         });
     let exited = false,
       stopping = false;

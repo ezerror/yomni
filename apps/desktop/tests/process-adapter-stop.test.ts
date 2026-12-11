@@ -66,6 +66,11 @@ function fixture() {
 it("stops one owned Windows PTY tree once, and waits for its actual exit callback", async () => {
   const f = fixture();
   const handle = await f.start();
+  expect(hooks.pty).toHaveBeenCalledExactlyOnceWith(
+    "shell",
+    [],
+    expect.objectContaining({ useConpty: true, useConptyDll: true }),
+  );
   handle.stop();
   handle.stop();
   expect(hooks.spawn).toHaveBeenCalledExactlyOnceWith(
@@ -146,8 +151,16 @@ it.each(["posix", "remote"])(
     expect(f.raw.kill).toHaveBeenCalledOnce();
     expect(hooks.spawn).not.toHaveBeenCalled();
     expect(process.kill).not.toHaveBeenCalled();
-    if (kind === "remote") expect(hooks.remotePty).toHaveBeenCalledOnce();
-    else expect(hooks.pty).toHaveBeenCalledOnce();
+    if (kind === "remote") {
+      expect(hooks.remotePty).toHaveBeenCalledOnce();
+      expect(hooks.pty).not.toHaveBeenCalled();
+    } else {
+      expect(hooks.pty).toHaveBeenCalledExactlyOnceWith(
+        "shell",
+        [],
+        expect.objectContaining({ useConptyDll: false }),
+      );
+    }
   },
 );
 

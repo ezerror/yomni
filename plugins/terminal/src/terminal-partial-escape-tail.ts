@@ -19,6 +19,9 @@ const ESC = 0x1b;
 const CAN = 0x18;
 const SUB = 0x1a;
 const BEL = 0x07;
+const OSC = 0x9d;
+const ST = 0x9c;
+const ESCAPE_START = /[\x1b\x9d]/;
 
 // Bound unterminated OSC/DCS memory and snapshot size; beyond the cap, carry an inert prefix instead of the sequence.
 export const MAX_PARTIAL_ESCAPE_TAIL_LENGTH = 4096;
@@ -36,7 +39,7 @@ const INERT_PREFIX_BY_STATE_PREFIX: Record<string, string> = {
 };
 const INERT_STRING_PREFIXES = new Set([INERT_OSC_PREFIX, INERT_DCS_PREFIX]);
 // oxlint-disable-next-line no-control-regex -- the C0 bytes that can end an open OSC/DCS string.
-const STRING_END_BYTE = /[\x07\x18\x1a\x1b]/;
+const STRING_END_BYTE = /[\x07\x18\x1a\x1b\x9c\x9d]/;
 
 /** ESC-state transition shared by the fresh-ESC and abort-reprocess paths. */
 function stateAfterEscByte(code: number): ScanState {
@@ -77,29 +80,39 @@ export function advanceTerminalEscapeBoundary(
   statePrefix: string,
   chunk: string,
 ): string {
-  if (!statePrefix && !chunk.includes("\x1b")) {
+  if (!statePrefix && !ESCAPE_START.test(chunk)) {
     return "";
   }
   return scanPartialEscapeTail(statePrefix + chunk, true);
 }
 
-function scanPartialEscapeTail(stream: string, stateOnly: boolean): string {
+function scanPartialEscapeTail(
+  stream: string,
+  stateOnly: boolean,
+  complete?: (sequence: string) => void,
+): string {
   let state: ScanState = "ground";
   let start = 0;
+  const nextEscape = /[\x1b\x9d]/g;
   for (let i = 0; i < stream.length; i++) {
     if (state === "ground") {
-      // Only ESC leaves ground; skip plain runs. Check dense-stream ESC directly to avoid indexOf setup per sequence.
-      const escape =
-        stream.charCodeAt(i) === ESC ? i : stream.indexOf("\x1b", i);
+      // Skip text runs while retaining both the ESC and C1 OSC introducers.
+      nextEscape.lastIndex = i;
+      const escape = nextEscape.exec(stream)?.index ?? -1;
       if (escape === -1) {
         return "";
       }
       start = escape;
       i = escape;
-      state = "esc";
+      state = stream.charCodeAt(i) === OSC ? "osc" : "esc";
       continue;
     }
     const code = stream.charCodeAt(i);
+    if (code === OSC) {
+      start = i;
+      state = "osc";
+      continue;
+    }
     if (
       code === ESC &&
       state !== "osc" &&
@@ -122,6 +135,7 @@ function scanPartialEscapeTail(stream: string, stateOnly: boolean): string {
     }
     switch (state) {
       case "esc":
+        if (code === 0x63) complete?.("\x1bc");
         state = stateAfterEscByte(code);
         break;
       case "escIntermediate":
@@ -139,7 +153,14 @@ function scanPartialEscapeTail(stream: string, stateOnly: boolean): string {
         // params/intermediates (0x20–0x3f), C0, DEL stay in-sequence.
         break;
       case "osc":
-        if (code === BEL || code === CAN || code === SUB) {
+        if (complete && (code === BEL || code === ESC || code === ST) &&
+          i - start <= MAX_PARTIAL_ESCAPE_TAIL_LENGTH) {
+          const sequence = stream.charCodeAt(start) === OSC
+            ? "\x1b]" + stream.slice(start + 1, i)
+            : stream.slice(start, i);
+          complete(sequence);
+        }
+        if (code === BEL || code === CAN || code === SUB || code === ST) {
           state = "ground";
         } else if (code === ESC) {
           state = "oscEsc";
@@ -149,6 +170,7 @@ function scanPartialEscapeTail(stream: string, stateOnly: boolean): string {
         if (code === 0x5c) {
           state = "ground"; // ESC \ = ST terminates the OSC
         } else {
+          if (code === 0x63) complete?.("\x1bc");
           // The ESC aborted the OSC and opened a new sequence at i-1 — except a
           // second ESC starts its own sequence at i, and CAN/SUB abort to ground.
           start = code === ESC ? i : i - 1;
@@ -161,7 +183,7 @@ function scanPartialEscapeTail(stream: string, stateOnly: boolean): string {
         }
         break;
       case "string":
-        if (code === CAN || code === SUB) {
+        if (code === CAN || code === SUB || code === ST) {
           state = "ground";
         } else if (code === ESC) {
           state = "stringEsc";
@@ -171,6 +193,7 @@ function scanPartialEscapeTail(stream: string, stateOnly: boolean): string {
         if (code === 0x5c) {
           state = "ground";
         } else {
+          if (code === 0x63) complete?.("\x1bc");
           start = code === ESC ? i : i - 1;
           state =
             code === ESC
@@ -197,16 +220,17 @@ function scanPartialEscapeTail(stream: string, stateOnly: boolean): string {
 export function advancePartialEscapeTail(
   pendingTail: string,
   chunk: string,
+  complete?: (sequence: string) => void,
 ): string {
-  // Only ESC leaves ground, so no tail + no ESC avoids concatenation and the full chunk walk.
-  if (pendingTail.length === 0 && !chunk.includes("\x1b")) {
+  // No pending state and no introducer avoids concatenation and the full chunk walk.
+  if (pendingTail.length === 0 && !ESCAPE_START.test(chunk)) {
     return "";
   }
   // An inert string stays inert until a byte that can end it, so large payloads skip the char walk.
   if (INERT_STRING_PREFIXES.has(pendingTail) && !STRING_END_BYTE.test(chunk)) {
     return pendingTail;
   }
-  return capPartialEscapeTail(extractPartialEscapeTail(pendingTail + chunk));
+  return capPartialEscapeTail(scanPartialEscapeTail(pendingTail + chunk, false, complete));
 }
 
 /** Past the cap, replace a tail with an inert prefix in the same parser state. */
