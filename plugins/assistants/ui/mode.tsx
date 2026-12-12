@@ -1,5 +1,6 @@
 import {
   Archive,
+  Plus,
   ListChecks,
   Bot,
   Brain,
@@ -21,6 +22,7 @@ import {
   Button,
   Dialog,
   DialogNotice,
+  Menu,
   IconButton,
   Tooltip,
   type MenuItem,
@@ -74,7 +76,23 @@ export default function AssistantMode(
   );
 }
 
+type SectionAction =
+  | { type: "create" }
+  | {
+      type:
+        | "open"
+        | "new"
+        | "group"
+        | "history"
+        | "workspace"
+        | "general"
+        | "memory"
+        | "remove";
+      id: string;
+    };
+
 function AssistantWorkspace({
+  section,
   api,
   snapshot,
   renderLayout,
@@ -82,7 +100,9 @@ function AssistantWorkspace({
   renderConversationList,
 }: PluginWorkspaceModeProps<React.ReactNode>) {
   const { t } = useTranslation("assistants");
-  const assistants = useAssistants();
+  const visible = section?.active ?? true;
+  const assistants = useAssistants({ signal: api.signal });
+  const pending = React.useRef<SectionAction | undefined>(undefined);
   const [groupView, setGroupView] = React.useState<string>();
   const [groupWorkspace, setGroupWorkspace] = React.useState<string>();
   const group = useGroupChats(api, groupView);
@@ -236,6 +256,17 @@ function AssistantWorkspace({
   );
   React.useEffect(() => {
     let alive = true;
+    if (!visible) {
+      navigation.current.cancel();
+      setOpening(false);
+      setDraftRequest(undefined);
+      setGroupView(undefined);
+      setGroupWorkspace(undefined);
+      setOwnership(undefined);
+      setPendingProfile(undefined);
+      setOverviewOpen(false);
+      return;
+    }
     const version = navigation.current.version;
     const location = {
       projectId: snapshot.projectId,
@@ -303,6 +334,7 @@ function AssistantWorkspace({
   ]);
   React.useEffect(() => {
     if (
+      visible &&
       !bootstrapStarted.current &&
       groupView === undefined &&
       initialOwnership.current &&
@@ -321,6 +353,7 @@ function AssistantWorkspace({
   ]);
   React.useEffect(() => {
     if (
+      visible &&
       !assistants.loading &&
       groupView === undefined &&
       selected &&
@@ -405,6 +438,7 @@ function AssistantWorkspace({
     if (activeId.current) await openAssistant(activeId.current, true);
   }, [openAssistant, controls.closeProfile]);
   React.useEffect(() => {
+    if (!visible) return;
     if (groupView !== undefined)
       api.setContext({
         key: `group:${groupView}`,
@@ -435,12 +469,15 @@ function AssistantWorkspace({
     assistants.loading,
   ]);
   React.useEffect(() => {
-    if (draftRequest && snapshot.context?.key === draftRequest.id) {
+    if (visible && draftRequest && snapshot.context?.key === draftRequest.id) {
       api.newDraft({ preserveInput: draftRequest.preserveInput ?? false });
       setDraftRequest(undefined);
     }
   }, [api, draftRequest, snapshot.context?.key]);
-  React.useEffect(() => () => api.setContext(null), [api]);
+  React.useEffect(() => {
+    if (visible) return () => api.setContext(null);
+    controls.closeProfile();
+  }, [api, visible]);
   React.useEffect(() => {
     if (
       externalLocation.current === locationKey ||
@@ -453,7 +490,7 @@ function AssistantWorkspace({
     }
   }, [locationKey, snapshot.navigation?.id]);
   React.useEffect(() => {
-    if (pendingProfile && pendingProfile.id === active?.id) {
+    if (visible && pendingProfile && pendingProfile.id === active?.id) {
       controls.openProfile(pendingProfile.section);
       setPendingProfile(undefined);
     }
@@ -491,31 +528,87 @@ function AssistantWorkspace({
       key: (previous?.key ?? 0) + 1,
     }));
   }
+  function dispatch(action: SectionAction) {
+    if (!visible) {
+      if (action.type === "history") {
+        void api.openConversation(action.id).catch((error) => {
+          if (!api.signal.aborted) reportOperationError(error);
+        });
+        return;
+      }
+      pending.current = action;
+      bootstrapStarted.current = true;
+      section?.activate();
+      return;
+    }
+    if (snapshot.view !== "conversation") section?.activate();
+    switch (action.type) {
+      case "create":
+        controls.openCreate();
+        break;
+      case "group":
+        selectGroup(action.id);
+        break;
+      case "general":
+      case "memory":
+        profile(action.id, action.type);
+        break;
+      case "workspace":
+        void openWorkspace(action.id);
+        break;
+      case "remove":
+        setRemoveFailed(false);
+        setRemoving(assistants.items.find((item) => item.id === action.id));
+        break;
+      case "history":
+        controls.closeProfile();
+        void openHistory(action.id);
+        break;
+      case "new":
+        manage(action.id, "active");
+        controls.closeProfile();
+        void openAssistant(action.id, true);
+        break;
+      case "open":
+        controls.closeProfile();
+        if (
+          groupView !== undefined ||
+          openFailed ||
+          contextAssistant?.id !== action.id ||
+          !snapshot.context
+        )
+          void openAssistant(action.id);
+        break;
+    }
+  }
+  React.useEffect(() => {
+    if (!visible || !pending.current) return;
+    const action = pending.current;
+    pending.current = undefined;
+    if (snapshot.navigation) return;
+    dispatch(action);
+  }, [visible]);
+
   const assistantMenu = (id: string): MenuItem[] => [
     {
       label: t("newChat"),
       icon: MessageSquarePlus,
-      onSelect: () => {
-        manage(id, "active");
-        void openAssistant(id, true);
-      },
+      onSelect: () => dispatch({ type: "new", id }),
     },
     {
       label: t("profileShort"),
       icon: Bot,
-      onSelect: () => profile(id, "general"),
+      onSelect: () => dispatch({ type: "general", id }),
     },
     {
       label: t("memoryShort"),
       icon: Brain,
-      onSelect: () => profile(id, "memory"),
+      onSelect: () => dispatch({ type: "memory", id }),
     },
     {
       label: t("workspace"),
       icon: Folder,
-      onSelect: () => {
-        void openWorkspace(id);
-      },
+      onSelect: () => dispatch({ type: "workspace", id }),
     },
     {
       label: t("activeChats"),
@@ -538,14 +631,12 @@ function AssistantWorkspace({
       label: t("removeAssistant"),
       icon: Trash2,
       separatorBefore: true,
-      onSelect: () => {
-        setRemoveFailed(false);
-        setRemoving(assistants.items.find((item) => item.id === id));
-      },
+      onSelect: () => dispatch({ type: "remove", id }),
     },
   ];
   React.useEffect(() => {
     if (
+      !visible ||
       !active ||
       opening ||
       draftRequest ||
@@ -574,7 +665,7 @@ function AssistantWorkspace({
     locationKey,
     draftKey,
   ]);
-  const home = snapshot.view === "conversation";
+  const home = visible && snapshot.view === "conversation";
   const showGroup = home && groupView !== undefined;
   const selectGroup = (id: string) => {
     controls.closeProfile();
@@ -630,36 +721,50 @@ function AssistantWorkspace({
               />
             ),
           }))}
-          activeId={showGroup ? undefined : active?.id}
-          onSelect={(id) => {
-            controls.closeProfile();
-            if (showGroup || openFailed || contextAssistant?.id !== id)
-              void openAssistant(id);
-          }}
-          onCreate={controls.openCreate}
-          onNewConversation={(id) => {
-            manage(id, "active");
-            controls.closeProfile();
-            if (active?.id === id) void openAssistant(id, true);
-            else {
-              setSelected(id);
-              void openAssistant(id, true);
-            }
-          }}
+          activeId={home && !showGroup ? active?.id : undefined}
+          onSelect={(id) => dispatch({ type: "open", id })}
+          onCreate={() => dispatch({ type: "create" })}
+          onNewConversation={(id) => dispatch({ type: "new", id })}
+          actions={
+            <Menu
+              label={t("addBotOrGroup")}
+              className="workspace-section-add"
+              triggerContent={<Plus size={15} />}
+              items={[
+                {
+                  label: t("create"),
+                  icon: Bot,
+                  onSelect: () => dispatch({ type: "create" }),
+                },
+                {
+                  label: t("groupNew"),
+                  icon: Users,
+                  onSelect: () => dispatch({ type: "group", id: "" }),
+                },
+              ]}
+            />
+          }
+          groups={
+            group.groups.length ? (
+              <GroupChatSidebar
+                groups={group.groups}
+                activeId={showGroup ? (groupView ?? null) : null}
+                onSelect={(id) => dispatch({ type: "group", id })}
+              />
+            ) : null
+          }
           storageKey={`yomni.assistants.collapsed:${snapshot.accountKey}`}
           reveal={management}
           itemMenu={assistantMenu}
           renderConversations={(id) => (
             <AssistantConversations
+              signal={api.signal}
               id={id}
               scopeKey={`assistant:${snapshot.accountKey}:${id}`}
               activeId={snapshot.sessionId}
               request={management?.id === id ? management : undefined}
               renderList={renderConversationList}
-              onSelect={(sessionId) => {
-                controls.closeProfile();
-                void openHistory(sessionId);
-              }}
+              onSelect={(id) => dispatch({ type: "history", id })}
               onUpdated={(sessionId, patch) => {
                 if (patch.archived && snapshot.sessionId === sessionId)
                   void openAssistant(id, true);
@@ -680,7 +785,7 @@ function AssistantWorkspace({
           }}
           labels={{
             actions: t("actions"),
-            title: t("assistants"),
+            title: t("botsSection"),
             create: t("create"),
             empty: t("empty"),
             loading: t("loading"),
@@ -693,239 +798,237 @@ function AssistantWorkspace({
             showLess: t("showFewerChats"),
           }}
         />
-        <GroupChatSidebar
-          groups={group.groups}
-          activeId={groupView ?? null}
-          onSelect={selectGroup}
-          onCreate={() => selectGroup("")}
-        />
       </>,
     ),
-    main: ownContent(
-      <div className="assistant-plugin-content">
-        {showGroup &&
-          (groupView === "" || group.room ? (
-            <GroupChatPanel
-              key={groupView}
-              group={group.room ?? null}
-              members={assistants.items}
-              selection={snapshot.selection}
-              onCreate={async (input) => {
-                const created = await client.groups.create(input);
-                setGroupView(created.id);
-              }}
-              onUpdate={async (input) => {
-                await client.groups.update(groupView, input);
-              }}
-              onDelete={async () => {
-                await client.groups.remove(groupView);
-                closeGroup();
-              }}
-              onSend={async (input) => {
-                await client.groups.send({
-                  ...input,
-                  id: groupView,
-                  selection: snapshot.selection,
-                });
-              }}
-              onRespond={(input) =>
-                client.groups.respond({ ...input, id: groupView })
-              }
-              onStop={() => client.groups.stop(groupView)}
-              onRetry={async (messageId) => {
-                await client.groups.retry(groupView, messageId);
-              }}
-              onOpenWorkspace={() => void openGroupWorkspace(groupView)}
-              onBack={closeGroup}
-            />
-          ) : (
-            <div className="assistant-plugin-empty" role="status">
-              {group.failed ? (
-                <DialogNotice>
-                  {t("loadFailed")}{" "}
-                  <Button variant="quiet" onClick={group.retry}>
-                    {t("retry")}
-                  </Button>
-                </DialogNotice>
-              ) : (
-                t("loading")
-              )}
-            </div>
-          ))}
-        <div
-          className="assistant-plugin-chat"
-          hidden={showGroup || (home && controls.profileOpen)}
-        >
-          {!active && !assistants.loading ? (
-            <div className="assistant-plugin-empty">
-              <Button onClick={controls.openCreate}>
-                <MessageSquarePlus size={15} />
-                {t("create")}
-              </Button>
-            </div>
-          ) : (
-            renderNativeConversation({
-              title: active?.name,
-              icon: (
-                <AssistantAvatar
-                  identity={active?.id}
-                  avatar={active?.avatar}
-                  size={22}
-                />
-              ),
-              welcomeIcon: (
-                <AssistantAvatar
-                  identity={active?.id}
-                  avatar={active?.avatar}
-                  size={56}
-                />
-              ),
-              headerActions: active ? (
-                <div className="assistant-controls">
-                  <Tooltip content={t("team")}>
-                    <IconButton
-                      variant="quiet"
-                      size="icon"
-                      aria-label={t("team")}
-                      onClick={() => {
-                        setOverviewOpen(false);
-                        controls.openProfile("subagents");
-                      }}
-                    >
-                      <Users size={16} />
-                    </IconButton>
-                  </Tooltip>
-                  <Tooltip content={t("overview")}>
-                    <IconButton
-                      variant="quiet"
-                      size="icon"
-                      aria-label={t("overview")}
-                      aria-pressed={overviewOpen}
-                      onClick={() => setOverviewOpen((value) => !value)}
-                    >
-                      <IdCard size={16} />
-                    </IconButton>
-                  </Tooltip>
-                </div>
-              ) : undefined,
-              welcomeTitle: null,
-              executor: contextAssistant?.executor,
-              defaultSelection: contextAssistant?.selection,
-              hidden: showGroup || (home && controls.profileOpen),
-              pending:
-                opening ||
-                !active ||
-                (snapshot.sessionId
-                  ? !assistantConversationReady(
-                      snapshot,
-                      ownership,
-                      active.executor,
-                    )
-                  : snapshot.context?.key !== active.id ||
-                    assistantNavigationPending(snapshot)),
-              showProjectSelector: false,
-              showHeaderContributions: false,
-              showSourceBadge: false,
-              showMetrics: false,
-              showWelcomeContributions: false,
-              className: "assistant-plugin-native",
-            })
-          )}
-          {home && active && overviewOpen && !controls.profileOpen && (
-            <div className="assistant-plugin-overview">{controls.overview}</div>
-          )}
-        </div>
-        {home && !showGroup && controls.profile}
-        {openFailed && (
-          <DialogNotice>
-            {t("openFailed")}{" "}
-            <Button
-              variant="quiet"
-              onClick={() => {
-                if (active) void openAssistant(active.id);
-              }}
-            >
-              {t("retry")}
-            </Button>
-          </DialogNotice>
-        )}
-        {workspaceFailed && (
-          <DialogNotice>
-            {t("workspaceUnavailable")}{" "}
-            <Button
-              variant="quiet"
-              onClick={() => {
-                void api
-                  .openFile(".")
-                  .then(() => setWorkspaceFailed(false))
-                  .catch(reportOperationError);
-              }}
-            >
-              {t("retry")}
-            </Button>
-          </DialogNotice>
-        )}
-        {operationFailed && !openFailed && !workspaceFailed && (
-          <DialogNotice>
-            {t("openFailed")}{" "}
-            <Button variant="quiet" onClick={() => setOperationFailed(false)}>
-              {t("close")}
-            </Button>
-          </DialogNotice>
-        )}
-        {removing && (
-          <Dialog
-            open
-            title={t("removeAssistant")}
-            size="compact"
-            onOpenChange={(open) => {
-              if (!open && !removeBusy) setRemoving(undefined);
-            }}
-            footer={
-              <>
-                <Button
-                  disabled={removeBusy}
-                  onClick={() => setRemoving(undefined)}
-                >
-                  {t("cancel")}
-                </Button>
-                <Button
-                  loading={removeBusy}
-                  disabled={removeBusy}
-                  onClick={() => {
-                    if (removeBusy) return;
-                    const target = removing;
-                    setRemoveBusy(true);
-                    setRemoveFailed(false);
-                    void assistants
-                      .remove(target.id)
-                      .then(() => {
-                        setRemoving(undefined);
-                        if (active?.id === target.id) {
-                          controls.closeProfile();
-                          api.newDraft();
-                          setSelected("");
-                        }
-                      })
-                      .catch(() => setRemoveFailed(true))
-                      .finally(() => setRemoveBusy(false));
-                  }}
-                >
-                  {t("removeAssistant")}
-                </Button>
-              </>
-            }
+    main:
+      visible &&
+      ownContent(
+        <div className="assistant-plugin-content">
+          {showGroup &&
+            (groupView === "" || group.room ? (
+              <GroupChatPanel
+                key={groupView}
+                group={group.room ?? null}
+                members={assistants.items}
+                selection={snapshot.selection}
+                onCreate={async (input) => {
+                  const created = await client.groups.create(input);
+                  setGroupView(created.id);
+                }}
+                onUpdate={async (input) => {
+                  await client.groups.update(groupView, input);
+                }}
+                onDelete={async () => {
+                  await client.groups.remove(groupView);
+                  closeGroup();
+                }}
+                onSend={async (input) => {
+                  await client.groups.send({
+                    ...input,
+                    id: groupView,
+                    selection: snapshot.selection,
+                  });
+                }}
+                onRespond={(input) =>
+                  client.groups.respond({ ...input, id: groupView })
+                }
+                onStop={() => client.groups.stop(groupView)}
+                onRetry={async (messageId) => {
+                  await client.groups.retry(groupView, messageId);
+                }}
+                onOpenWorkspace={() => void openGroupWorkspace(groupView)}
+                onBack={closeGroup}
+              />
+            ) : (
+              <div className="assistant-plugin-empty" role="status">
+                {group.failed ? (
+                  <DialogNotice>
+                    {t("loadFailed")}{" "}
+                    <Button variant="quiet" onClick={group.retry}>
+                      {t("retry")}
+                    </Button>
+                  </DialogNotice>
+                ) : (
+                  t("loading")
+                )}
+              </div>
+            ))}
+          <div
+            className="assistant-plugin-chat"
+            hidden={showGroup || (home && controls.profileOpen)}
           >
-            <p>{t("removeAssistantConfirm", { name: removing.name })}</p>
-            {removeFailed && (
-              <DialogNotice tone="error">
-                {t("removeAssistantFailed")}
-              </DialogNotice>
+            {!active && !assistants.loading ? (
+              <div className="assistant-plugin-empty">
+                <Button onClick={controls.openCreate}>
+                  <MessageSquarePlus size={15} />
+                  {t("create")}
+                </Button>
+              </div>
+            ) : (
+              renderNativeConversation({
+                title: active?.name,
+                icon: (
+                  <AssistantAvatar
+                    identity={active?.id}
+                    avatar={active?.avatar}
+                    size={22}
+                  />
+                ),
+                welcomeIcon: (
+                  <AssistantAvatar
+                    identity={active?.id}
+                    avatar={active?.avatar}
+                    size={56}
+                  />
+                ),
+                headerActions: active ? (
+                  <div className="assistant-controls">
+                    <Tooltip content={t("team")}>
+                      <IconButton
+                        variant="quiet"
+                        size="icon"
+                        aria-label={t("team")}
+                        onClick={() => {
+                          setOverviewOpen(false);
+                          controls.openProfile("subagents");
+                        }}
+                      >
+                        <Users size={16} />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip content={t("overview")}>
+                      <IconButton
+                        variant="quiet"
+                        size="icon"
+                        aria-label={t("overview")}
+                        aria-pressed={overviewOpen}
+                        onClick={() => setOverviewOpen((value) => !value)}
+                      >
+                        <IdCard size={16} />
+                      </IconButton>
+                    </Tooltip>
+                  </div>
+                ) : undefined,
+                welcomeTitle: null,
+                executor: contextAssistant?.executor,
+                defaultSelection: contextAssistant?.selection,
+                hidden: showGroup || (home && controls.profileOpen),
+                pending:
+                  opening ||
+                  !active ||
+                  (snapshot.sessionId
+                    ? !assistantConversationReady(
+                        snapshot,
+                        ownership,
+                        active.executor,
+                      )
+                    : snapshot.context?.key !== active.id ||
+                      assistantNavigationPending(snapshot)),
+                showProjectSelector: false,
+                showHeaderContributions: false,
+                showSourceBadge: false,
+                showMetrics: false,
+                showWelcomeContributions: false,
+                className: "assistant-plugin-native",
+              })
             )}
-          </Dialog>
-        )}
-        {controls.dialogs}
-      </div>,
-    ),
+            {home && active && overviewOpen && !controls.profileOpen && (
+              <div className="assistant-plugin-overview">
+                {controls.overview}
+              </div>
+            )}
+          </div>
+          {home && !showGroup && controls.profile}
+          {openFailed && (
+            <DialogNotice>
+              {t("openFailed")}{" "}
+              <Button
+                variant="quiet"
+                onClick={() => {
+                  if (active) void openAssistant(active.id);
+                }}
+              >
+                {t("retry")}
+              </Button>
+            </DialogNotice>
+          )}
+          {workspaceFailed && (
+            <DialogNotice>
+              {t("workspaceUnavailable")}{" "}
+              <Button
+                variant="quiet"
+                onClick={() => {
+                  void api
+                    .openFile(".")
+                    .then(() => setWorkspaceFailed(false))
+                    .catch(reportOperationError);
+                }}
+              >
+                {t("retry")}
+              </Button>
+            </DialogNotice>
+          )}
+          {operationFailed && !openFailed && !workspaceFailed && (
+            <DialogNotice>
+              {t("openFailed")}{" "}
+              <Button variant="quiet" onClick={() => setOperationFailed(false)}>
+                {t("close")}
+              </Button>
+            </DialogNotice>
+          )}
+          {removing && (
+            <Dialog
+              open
+              title={t("removeAssistant")}
+              size="compact"
+              onOpenChange={(open) => {
+                if (!open && !removeBusy) setRemoving(undefined);
+              }}
+              footer={
+                <>
+                  <Button
+                    disabled={removeBusy}
+                    onClick={() => setRemoving(undefined)}
+                  >
+                    {t("cancel")}
+                  </Button>
+                  <Button
+                    loading={removeBusy}
+                    disabled={removeBusy}
+                    onClick={() => {
+                      if (removeBusy) return;
+                      const target = removing;
+                      setRemoveBusy(true);
+                      setRemoveFailed(false);
+                      void assistants
+                        .remove(target.id)
+                        .then(() => {
+                          setRemoving(undefined);
+                          if (active?.id === target.id) {
+                            controls.closeProfile();
+                            api.newDraft();
+                            setSelected("");
+                          }
+                        })
+                        .catch(() => setRemoveFailed(true))
+                        .finally(() => setRemoveBusy(false));
+                    }}
+                  >
+                    {t("removeAssistant")}
+                  </Button>
+                </>
+              }
+            >
+              <p>{t("removeAssistantConfirm", { name: removing.name })}</p>
+              {removeFailed && (
+                <DialogNotice tone="error">
+                  {t("removeAssistantFailed")}
+                </DialogNotice>
+              )}
+            </Dialog>
+          )}
+          {controls.dialogs}
+        </div>,
+      ),
   });
 }

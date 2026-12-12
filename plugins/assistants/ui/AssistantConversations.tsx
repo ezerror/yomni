@@ -13,6 +13,7 @@ import type { ConversationSummary } from "../shared/types";
 
 export function AssistantConversations({
   id,
+  signal,
   scopeKey,
   activeId,
   request,
@@ -22,6 +23,7 @@ export function AssistantConversations({
   onUpdated,
 }: {
   id: string;
+  signal: AbortSignal;
   scopeKey: string;
   activeId?: string | undefined;
   request?: NativeConversationListPresentation["managementRequest"];
@@ -58,7 +60,7 @@ export function AssistantConversations({
       version.current++;
       stop();
     };
-  }, [refresh]);
+  }, [refresh, signal]);
   return (
     <>
       {failed && (

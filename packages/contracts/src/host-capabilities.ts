@@ -13,6 +13,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.ui.workspace-mode": 1,
   "yomni.ui.workspace-mode.conversation-routing": 1,
   "yomni.ui.workspace-mode.layout": 2,
+  "yomni.ui.workspace-mode.sidebar-section": 1,
   "yomni.plugin.connectors": 1,
   "yomni.conversations.history.inheritedOrigins": 1,
   "yomni.conversations.executors": 1,
@@ -282,6 +283,8 @@ export function requiredHostCapabilities(
         : entry.target.kind === WORKSPACE_MODE_KIND,
     ) ?? [];
   if (workspaceModes.length) result["yomni.ui.workspace-mode"] = 1;
+  if (workspaceModes.some((entry) => entry.content.sidebarSection === true))
+    result["yomni.ui.workspace-mode.sidebar-section"] = 1;
   if (workspaceModes.some((entry) => entry.content.layout === "shared"))
     result["yomni.ui.workspace-mode.layout"] = 2;
   if (
@@ -402,6 +405,7 @@ export const HOST_CAPABILITY_TYPES: Readonly<
 export const HOST_CAPABILITY_MEMBERS: Readonly<
   Record<string, readonly string[]>
 > = {
+  "PluginWorkspaceModeProps.section": ["yomni.ui.workspace-mode.sidebar-section"],
   "PluginWorkspaceModeProps.renderLayout": ["yomni.ui.workspace-mode.layout"],
   "PluginContext.tasks": ["yomni.tasks.start"],
   ...Object.fromEntries(

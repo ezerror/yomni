@@ -9,7 +9,8 @@ import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
   nativeContributionCall,
   nativeServiceCall,
-  selectWorkspaceMode,
+  openFirstBot,
+  openBotCreation,
   workbenchPage,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
@@ -122,7 +123,7 @@ try {
       reasoningEffort: "none",
     },
   });
-  await selectWorkspaceMode(page, "Yomni Bots");
+  await openFirstBot(page);
   const textbox = page.locator(".assistant-plugin-native .composer textarea");
   await expect(textbox).toBeEditable();
   const assistantHeader = page.locator(".assistant-controls");
@@ -152,16 +153,20 @@ try {
   await expect(welcome.locator("button")).toHaveCount(0);
   const list = () => call("workflowQuery", "list", { args: [] });
   assert.equal((await list()).length, 0);
-  const fresh = page.getByText("新对话", { exact: true }).first();
+  const fresh = async () => {
+    const row = page.locator(".yomni-assistant-contact-heading").first();
+    await row.hover();
+    await row.locator(".yomni-sidebar-group-action").click();
+  };
   for (let i = 0; i < 3; i++) {
-    await fresh.click();
+    await fresh();
     await expect(textbox).toBeEditable();
   }
   assert.equal((await list()).length, 0);
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(artifacts, "draft-light.png") });
   record(
-    "Initial entry and repeated global new chat create no persisted sessions; welcome title/actions absent",
+    "Initial entry and repeated bot new chat create no persisted sessions; welcome title/actions absent",
   );
   await textbox.fill("First assistant draft message");
   await textbox.press("Enter");
@@ -185,7 +190,7 @@ try {
   );
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(artifacts, "conversation.png") });
-  await fresh.click();
+  await fresh();
   await expect(welcome).toBeVisible();
   assert.equal((await list()).length, 1);
   await page
@@ -287,9 +292,9 @@ try {
   record(
     "Shared row right-click rename, pin order, collapse without navigation, archive and restore passed",
   );
-  await fresh.click();
+  await fresh();
   await textbox.fill("Unsent draft belonging to A");
-  await page.locator(".yomni-assistant-list-heading button").click();
+  await openBotCreation(page, "新建伙伴");
   const create = page.locator(".yomni-assistant-settings-dialog");
   await create.getByLabel("名称", { exact: true }).fill("Assistant B");
   await create.getByRole("button", { name: "保存", exact: true }).click();
@@ -372,7 +377,6 @@ try {
   record(
     "Batch archive, conversation delete/cancel, direct memory navigation, assistant removal/cancel passed",
   );
-  await selectWorkspaceMode(page, "Yomni Code");
   const codingProjectPath = join(artifacts, "coding-project");
   await mkdir(codingProjectPath);
   await call("projectOperations", "importDirectory", {
@@ -391,7 +395,7 @@ try {
   await expect(codingInput).toBeEditable();
   assert.equal((await list()).length, 1);
   await expect(
-    page.locator(`.app-sidebar [data-sidebar-session="${firstId}"]`),
+    page.locator(`.project-tree [data-sidebar-session="${firstId}"]`),
   ).toHaveCount(0);
   await codingInput.fill("Coding sidebar regression");
   await codingInput.press("Enter");
@@ -417,7 +421,7 @@ try {
   await expect(codingRow).not.toBeVisible();
   await codingFold.click();
   await expect(codingRow).toBeVisible();
-  await selectWorkspaceMode(page, "Yomni Bots");
+  await openFirstBot(page);
   await expect(textbox).toBeEditable();
   await expect(row(firstId)).toBeVisible();
   await expect(
@@ -428,7 +432,7 @@ try {
   record(
     "Programming mode uses the same row/menu and rename control; source visibility and mode round trip passed",
   );
-  await fresh.click();
+  await fresh();
   await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(artifacts, "draft-dark.png") });

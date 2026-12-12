@@ -9,7 +9,7 @@ import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
   nativeContributionCall,
   nativeServiceCall,
-  selectWorkspaceMode,
+  openFirstBot,
   workbenchPage,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
@@ -77,7 +77,7 @@ try {
   await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await page.reload();
-  await selectWorkspaceMode(page, "Yomni Bots");
+  await openFirstBot(page);
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   record(
     "Assistant mode opens in the real native workbench with isolated data",

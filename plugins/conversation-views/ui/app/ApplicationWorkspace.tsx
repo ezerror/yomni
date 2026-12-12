@@ -67,7 +67,7 @@ import type {
   WorkspaceModeContext,
   PluginWorkspaceModeProps,
 } from "@yomni/contracts";
-import { WorkspaceModePicker, WorkspaceModeRenderer } from "@yomni/ui-runtime";
+import { isWorkspaceSection, WorkspaceModePicker, WorkspaceModeRenderer, type WorkspaceSidebarSection } from "@yomni/ui-runtime";
 import { reportOperationError } from "../features/errors/operation-error-events";
 import { ActivityBar, SidebarFooter } from "@yomni/ui-runtime";
 import {
@@ -421,6 +421,19 @@ export function ApplicationWorkspace({
   });
   const [navigation, setNavigation] = useState<ApplicationNavigation>();
   const openingPanels = useRef<ConversationPanelBatch | undefined>(undefined);
+  const rememberModeLocation = useStableEvent(() => {
+    if (modes.active && projects.snapshot)
+      modeLocations.current.set(modes.active.item.id, {
+        projectId: projects.snapshot.activeId,
+        scope,
+      });
+    try {
+      localStorage.setItem(
+        modeLocationsKey,
+        JSON.stringify([...modeLocations.current]),
+      );
+    } catch {}
+  });
   const openConversation = useStableEvent(
     async (
       sessionId: string,
@@ -516,6 +529,7 @@ export function ApplicationWorkspace({
           descriptors,
           request.signal,
         );
+        if (route.modeId !== modes.active?.item.id) rememberModeLocation();
         const resolvedConversation = conversation;
         await routing.current.selectProject(request.signal, async () => {
           request.signal.throwIfAborted();
@@ -610,17 +624,7 @@ export function ApplicationWorkspace({
     modeProjectRequest.current = request.id;
     setRoutingBusy(false);
     setRoutingFailure(undefined);
-    if (modes.active && projects.snapshot)
-      modeLocations.current.set(modes.active.item.id, {
-        projectId: projects.snapshot.activeId,
-        scope,
-      });
-    try {
-      localStorage.setItem(
-        modeLocationsKey,
-        JSON.stringify([...modeLocations.current]),
-      );
-    } catch {}
+    rememberModeLocation();
     const previous = modeLocations.current.get(id);
     setModeProject(projects.snapshot.activeId);
     try {
@@ -800,6 +804,7 @@ export function ApplicationWorkspace({
         }}
         scope={scope}
         projectItems={projects.snapshot.items}
+        selectedProjectId={projectState.snapshot?.activeId}
         onScopeChange={changeScope}
         onOpenConversation={(
           item,
@@ -844,6 +849,7 @@ export function ApplicationWorkspace({
             slot="yomni.app-conversations.project-navigation"
             fallback={
               <>
+                {presentation?.sections?.map(({ id, content }) => <div key={id}>{content}</div>)}
                 {presentation?.before}
                 {presentation?.after}
               </>
@@ -859,10 +865,17 @@ export function ApplicationWorkspace({
                 setScope(value);
               },
               selectedProject:
+                (modes.active && isWorkspaceSection(modes.active)) ||
                 projects.snapshot.activeId === "independent"
                   ? undefined
                   : projects.snapshot.activeId,
-              onSelectProject: changeScope,
+              onSelectProject: async (id: string) => {
+                if (await changeScope(id)) {
+                  const project = modes.entries.find((entry) => entry.item.content.conversationSource === "project");
+                  if (project && modes.active && isWorkspaceSection(modes.active))
+                    modes.select(project.item.id);
+                }
+              },
               renderConversations,
               onNew,
             }}
@@ -882,6 +895,7 @@ function ProjectApp({
   onModeChange,
   scope,
   projectItems,
+  selectedProjectId,
   onScopeChange,
   onOpenConversation,
   projectId,
@@ -905,6 +919,7 @@ function ProjectApp({
   onModeChange: (id: string) => void;
   scope: string;
   projectItems: import("@yomni/contracts").ProjectSnapshot["items"];
+  selectedProjectId?: string | undefined;
   onScopeChange: (value: string) => Promise<boolean>;
   onOpenConversation: (
     item: Pick<
@@ -948,6 +963,8 @@ function ProjectApp({
     [projectItems],
   );
   const modeId = modes.active?.item.id ?? "";
+  const projectMode = modes.entries.find((entry) => entry.item.content.conversationSource === "project");
+  const inSection = !!projectMode && !!modes.active && isWorkspaceSection(modes.active);
   const [boundContext, setBoundContext] = useState<{
     mode: string;
     handle: string;
@@ -1091,6 +1108,27 @@ function ProjectApp({
     window.dispatchEvent(new Event("yomni.conversation-created-draft"));
     return true;
   });
+  // A project action must never reuse the outgoing section's draft scope.
+  const draftTarget = inSection ? selectedProjectId || projectId : projectId;
+  const [pendingProjectDraft, setPendingProjectDraft] = useState<string>();
+  const newProjectDraft = useStableEvent((id = draftTarget) => {
+    setSourceTarget(undefined);
+    setSettings(null);
+    setWorkbench("home");
+    if (!inSection || !projectMode) {
+      void newDraft(id);
+      return;
+    }
+    onCancelNavigation();
+    setPendingProjectDraft(id);
+    modes.select(projectMode.item.id);
+  });
+  useEffect(() => {
+    if (pendingProjectDraft === undefined || projectBusy) return;
+    setPendingProjectDraft(undefined);
+    if (modeId === projectMode?.item.id && !navigation)
+      void newDraft(pendingProjectDraft, true);
+  }, [pendingProjectDraft, modeId, projectMode?.item.id, navigation, projectBusy, newDraft]);
   function requestProjectForComposer(draft?: ComposerDraft) {
     setProjectChoice({
       select: async (id) => {
@@ -1270,7 +1308,7 @@ function ProjectApp({
   }
   function selectSidebarConversation(id: import("@yomni/contracts").SessionId) {
     const item = conversations.items.find((entry) => entry.id === id);
-    const tab = showConversationTabs && !tabsPending && !tabTransitionLock.current
+    const tab = !inSection && showConversationTabs && !tabsPending && !tabTransitionLock.current
       ? conversationTabs.find((entry) => entry.sessionId === id && entry.projectId === projectId)
       : undefined;
     if (item && !item.deletedAt && !item.archived && !item.hidden && !tabTransitionLock.current &&
@@ -1864,12 +1902,7 @@ function ProjectApp({
   ]);
   useEffect(() => {
     const toggleSidebar = () => setSidebarCollapsed((value) => !value);
-    const newConversation = () => {
-      setWorkbench("home");
-      setSourceTarget(undefined);
-      newDraft();
-      setSettings(null);
-    };
+    const newConversation = () => newProjectDraft();
     const openSettings = (event: Event) => {
       const pluginId = (event as CustomEvent<{ pluginId?: string }>).detail
         ?.pluginId;
@@ -1884,7 +1917,7 @@ function ProjectApp({
       window.removeEventListener("yomni.new-conversation", newConversation);
       window.removeEventListener("yomni.open-settings", openSettings);
     };
-  }, [newDraft]);
+  }, [newProjectDraft]);
   const sidebarVisible =
     !pageSettings && !(sidebarCollapsed && sidebarDragWidth === null);
   const detailedSidebar = conversationStyle === "cards";
@@ -2026,27 +2059,51 @@ function ProjectApp({
       window.dispatchEvent(new Event("yomni.conversation-created-draft"));
     },
   );
+  // Sidebar controllers use their own contribution handle even when another
+  // controller owns the main view. All listeners end with the view lifetime.
+  function modeClient(entry: WorkspaceModes["active"]): Pick<
+    PluginWorkspaceModeProps["api"],
+    "signal" | "command" | "openConversation" | "onChanged"
+  > {
+    const { signal } = modeController;
+    return {
+      signal,
+      command: {
+        execute: async <T,>(command: string, input: unknown) => {
+          signal.throwIfAborted();
+          if (!entry) throw new Error("Workspace mode unavailable");
+          return entry.mount.invoke(entry.item, { command, input }) as Promise<T>;
+        },
+      },
+      openConversation: async (id) => {
+        signal.throwIfAborted();
+        await openModeConversation(id);
+      },
+      onChanged: (listener) => {
+        signal.throwIfAborted();
+        const stopUi = observePluginChanges((event) => {
+          if (!event.owner || event.owner === entry?.item.owner)
+            listener();
+        });
+        const stopConversations = services.conversations.onChanged(() =>
+          listener(),
+        );
+        const stop = () => {
+          stopUi();
+          stopConversations();
+          signal.removeEventListener("abort", stop);
+        };
+        signal.addEventListener("abort", stop, { once: true });
+        return stop;
+      },
+    };
+  }
   const workspaceApi = useMemo<
     PluginWorkspaceModeProps<React.ReactNode>["api"]
   >(
     () => ({
-      signal: modeController.signal,
-      command: {
-        execute: async <T,>(id: string, input: unknown) => {
-          modeController.signal.throwIfAborted();
-          const entry = modes.active;
-          if (!entry) throw new Error("Workspace mode unavailable");
-          return entry.mount.invoke(entry.item, {
-            command: id,
-            input,
-          }) as Promise<T>;
-        },
-      },
+      ...modeClient(modes.active),
       newDraft: openModeDraft,
-      openConversation: async (id) => {
-        modeController.signal.throwIfAborted();
-        await openModeConversation(id);
-      },
       openSettings: (page) => {
         modeController.signal.throwIfAborted();
         openModeSettings(page);
@@ -2057,23 +2114,6 @@ function ProjectApp({
       },
       openPanel: async () => {
         throw new Error("Panel navigation is not mounted");
-      },
-      onChanged: (listener) => {
-        modeController.signal.throwIfAborted();
-        const stopUi = observePluginChanges((event) => {
-          if (!event.owner || event.owner === modes.active?.item.owner)
-            listener();
-        });
-        const stopConversations = services.conversations.onChanged(() =>
-          listener(),
-        );
-        const stop = () => {
-          stopUi();
-          stopConversations();
-          modeController.signal.removeEventListener("abort", stop);
-        };
-        modeController.signal.addEventListener("abort", stop, { once: true });
-        return stop;
       },
       setContext: (value) => {
         if (!modeController.signal.aborted) updateModeContext(value);
@@ -2111,6 +2151,25 @@ function ProjectApp({
       updateModeContext,
     ],
   );
+  const inactiveApis = useMemo(() => {
+    const result = new Map<string, PluginWorkspaceModeProps["api"]>();
+    const inactive = (): never => {
+      throw new Error("Activate this workspace section first");
+    };
+    for (const entry of modes.entries.filter(isWorkspaceSection)) {
+      result.set(entry.item.handle, {
+        ...modeClient(entry),
+        newDraft: inactive,
+        openSettings: inactive,
+        openFile: inactive,
+        openPanel: inactive,
+        setContext: inactive,
+        selectExecutor: inactive,
+        setDefaultSelection: inactive,
+      });
+    }
+    return result;
+  }, [modes.entries, modeController, services, openModeConversation]);
   const publicProfiles = useMemo(
     () =>
       api.enabledProfiles.map(
@@ -2182,7 +2241,7 @@ function ProjectApp({
         : undefined,
       context: modeContext,
       navigation:
-        navigation &&
+        navigation && !navigation.resolving &&
         (!navigation.route || navigation.route.modeId === modeId) &&
         navigation.target.type !== "settings" &&
         !navigation.signal?.aborted
@@ -2627,6 +2686,7 @@ function ProjectApp({
   };
   const renderWorkspaceLayout = (
     content?: import("@yomni/contracts").WorkspaceModeLayout<React.ReactNode>,
+    sections?: readonly WorkspaceSidebarSection[],
   ) =>
     renderLayout({
       statusBar: {
@@ -2719,11 +2779,8 @@ function ProjectApp({
               }
               active={settings ? "settings" : workbench}
               onNewConversation={() => {
-                setSourceTarget(undefined);
-                void newDraft(projectId);
+                newProjectDraft();
                 setSidebarCollapsed(false);
-                setWorkbench("home");
-                setSettings(null);
               }}
               onSettings={() => setSettings("general")}
               onWorkbench={openWorkbenchNavigation}
@@ -2733,7 +2790,8 @@ function ProjectApp({
       ),
       sidebar: (
         <Sidebar
-          workspaceContent={content?.sidebar}
+          workspaceContent={inSection ? undefined : content?.sidebar}
+          sections={sections}
           modeControl={modeSwitcher}
           conversationView={conversations.view}
           notificationClientId={notificationClientId}
@@ -2799,7 +2857,7 @@ function ProjectApp({
                         !item.deletedAt,
                     )}
                     activeId={undefined}
-                    conversationView={settings === null ? conversations.view : undefined}
+                    conversationView={!inSection && settings === null ? conversations.view : undefined}
                     archived={false}
                     onArchiveView={() => {}}
                     onSelect={selectSidebarConversation}
@@ -2808,18 +2866,14 @@ function ProjectApp({
                   />
                 </ApplicationPlatformProvider>
               ),
-              (id) => {
-                setSourceTarget(undefined);
-                void newDraft(id);
-                setSettings(null);
-              },
+              newProjectDraft,
               conversations.items,
               statusIds,
               presentation,
             )
           }
           items={conversations.items}
-          settingsOpen={settings !== null || workbench !== "home"}
+          settingsOpen={inSection || settings !== null || workbench !== "home"}
           archived={conversations.archived}
           onArchiveView={conversations.setArchived}
           onUpdate={conversations.update}
@@ -2827,12 +2881,7 @@ function ProjectApp({
           newProjectLabel={
             content ? undefined : newProject ? newProject.name : undefined
           }
-          onNew={() => {
-            setSourceTarget(undefined);
-            void newDraft(projectId);
-            setWorkbench("home");
-            setSettings(null);
-          }}
+          onNew={() => newProjectDraft()}
           onSearch={() =>
             window.dispatchEvent(new Event("yomni.open-command-palette"))
           }
@@ -2932,11 +2981,12 @@ function ProjectApp({
   );
   const renderSharedLayout = (
     content?: import("@yomni/contracts").WorkspaceModeLayout<React.ReactNode>,
+    sections?: readonly WorkspaceSidebarSection[],
   ) => {
-    if (content === undefined) return defaultLayout;
+    if (content === undefined && !sections?.length) return defaultLayout;
     return nativeContent(
       <ApplicationPlatformProvider platform={platform}>
-        {renderWorkspaceLayout(content)}
+        {renderWorkspaceLayout(content, sections)}
       </ApplicationPlatformProvider>,
     );
   };
@@ -3042,11 +3092,7 @@ function ProjectApp({
               category: t("navigation.conversations"),
               keywords: ["new", "chat", "新建"],
               kind: "action",
-              run: () => {
-                setWorkbench("home");
-                setSettings(null);
-                newDraft();
-              },
+              run: () => newProjectDraft(),
             },
             {
               id: "builtin.settings",
@@ -3170,6 +3216,31 @@ function ProjectApp({
                 entries={modes.entries}
                 renderSharedLayout={renderSharedLayout}
                 props={modeProps(active)}
+                sectionProps={(entry, selected) => {
+                  const base = modeProps(selected ? active : null);
+                  const api = selected ? base.api : inactiveApis.get(entry.item.handle)!;
+                  return {
+                    ...base,
+                    api,
+                    snapshot: selected ? base.snapshot : {
+                      accountKey: workspaceAccount, locale: i18n.language,
+                      view: "conversation", models: publicProfiles, selection,
+                    },
+                    section: {
+                      active: selected,
+                      activate: () => {
+                        if (api.signal.aborted) return;
+                        onCancelNavigation();
+                        setSettings(null);
+                        setWorkbench("home");
+                        setSourceTarget(undefined);
+                        setAttentionTarget(undefined);
+                        if (!selected) onModeChange(entry.item.id);
+                      },
+                    },
+                    renderNativeConversation: selected ? renderNativeConversation : () => null,
+                  };
+                }}
               />
             )} />
           </div>

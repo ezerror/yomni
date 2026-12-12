@@ -25,6 +25,16 @@ it("requires shared-layout support for a mode opting into a persistent shell", (
   );
   expect(hostCompatibilityIssues(mode(), oldHost)).toEqual([]);
 });
+it("only requires sidebar section support for explicitly shared navigation", () => {
+  const capability = "yomni.ui.workspace-mode.sidebar-section";
+  const section = mode({ layout: "shared", sidebarSection: true });
+  const oldHost = { ...HOST_CAPABILITIES };
+  delete oldHost[capability];
+  expect(hostCompatibilityIssues(section, oldHost)).toContain(
+    `Unsupported host capability: ${capability}@1`,
+  );
+  expect(hostCompatibilityIssues(mode({ layout: "shared" }), oldHost)).toEqual([]);
+});
 it("admits shared and legacy mode content through the published workspace kind", async () => {
   const manifest = JSON.parse(
     await readFile(
@@ -38,6 +48,7 @@ it("admits shared and legacy mode content through the published workspace kind",
   const validate = new Ajv({ strict: false }).compile(kind.contentSchema);
   const content = mode().declarations.consumes.slots[0].content;
   expect(validate(content)).toBe(true);
+  expect(validate({ ...content, layout: "shared", sidebarSection: true })).toBe(true);
   expect(validate({ ...content, layout: "shared" })).toBe(true);
 });
 const mode = (

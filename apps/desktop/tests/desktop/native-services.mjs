@@ -30,14 +30,21 @@ export function nativeServiceCall(page, alias, method, input = {}, options) {
   );
 }
 
-export function workspaceModeTrigger(page) {
-  return page.locator(".workspace-mode-switch > button:visible");
+export async function openFirstBot(page) {
+  await page.locator(".yomni-assistant-list-item").first().click();
+  await expect(page.locator(".assistant-plugin-content")).toBeVisible();
 }
 
-export async function selectWorkspaceMode(page, title) {
-  await workspaceModeTrigger(page).click();
-  await page.getByRole("menuitemradio", { name: title, exact: true }).click();
-  await expect(workspaceModeTrigger(page)).toHaveText(title);
+export async function openBotCreation(page, title) {
+  await page.locator(".yomni-assistant-list").getByRole("button", {
+    name: /New bot or group|新建伙伴或群聊/,
+  }).click();
+  await page.getByRole("menuitem", { name: title, exact: true }).click();
+}
+
+export async function openProjectDraft(page) {
+  await page.locator(".app-sidebar-new").click();
+  await expect(page.locator(".assistant-plugin-content")).toHaveCount(0);
 }
 
 /** Exercise the same contributor transport as the mounted UI, including nested ownership. */

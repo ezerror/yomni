@@ -22,6 +22,7 @@ interface ProjectUiProps {
   readonly onLayout?: (value: string) => void;
   readonly conversationStyle?: "classic" | "cards";
   readonly onConversationStyle?: (style: "classic" | "cards") => void;
+  readonly sections?: readonly { id: string; content: ReactNode }[];
   readonly before?: ReactNode;
   readonly after?: ReactNode;
   readonly renderConversations?: (
@@ -35,6 +36,9 @@ export function ProjectNavigation(props: ProjectUiProps) {
   const state = useProjects();
   return (
     <>
+      {props.sections?.map(({ id, content }) => (
+        <SidebarSection key={id} id={`workspace:${id}`}>{content}</SidebarSection>
+      ))}
       {props.before && (
         <SidebarSection id="pinned">{props.before}</SidebarSection>
       )}

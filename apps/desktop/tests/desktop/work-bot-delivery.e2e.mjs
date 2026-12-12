@@ -13,7 +13,9 @@ import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
   nativeContributionCall,
   nativeServiceCall,
-  selectWorkspaceMode,
+  openFirstBot,
+  openBotCreation,
+  openProjectDraft,
   workbenchPage,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
@@ -202,12 +204,9 @@ async function setAppearance(mode, locale) {
   await page.reload();
 }
 
-async function chooseMode(label) {
-  await selectWorkspaceMode(page, label);
-}
 
 async function createCompanion(name, instructions, tools) {
-  await button(page, "New companion").click();
+  await openBotCreation(page, "New companion");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name", { exact: true }).fill(name);
   await dialog
@@ -311,7 +310,7 @@ function verificationRuns(events) {
 }
 
 async function createGroup() {
-  await button(page, "New group chat").click();
+  await openBotCreation(page, "New group chat");
   await page.getByLabel("Group name", { exact: true }).fill(groupName);
   const editor = page.locator(".yomni-group-editor");
   for (const name of ["Lead", "Builder", "Checker"])
@@ -428,7 +427,7 @@ async function botAuthors() {
 
 async function runGroup() {
   stage = "group-setup";
-  await chooseMode("Yomni Bots");
+  await openFirstBot(page);
   await createCompanion(
     "Lead",
     "On new user intake, output only the single handoff line the user supplies. Do not add a second handoff or use any tool.",
@@ -525,7 +524,7 @@ async function runGroup() {
   await setAppearance("dark", "zh-CN");
   await resizeNativeWorkbench(app, page, 820, 720);
   const sidebar = page.getByRole("region", { name: "群聊" });
-  if (!(await sidebar.isVisible())) await chooseMode("Yomni Bots");
+  if (!(await sidebar.isVisible())) await openFirstBot(page);
   await button(sidebar, groupName).click();
   await expect(groupComposer(true)).toBeEnabled();
   await expect(groupPosts("user")).toHaveCount(2);
@@ -784,7 +783,7 @@ async function persistedDelegations() {
 async function runOrganization() {
   stage = "org-setup";
   await setAppearance("light", "en");
-  await chooseMode("Yomni Code");
+  await openProjectDraft(page);
   const workspace = join(evidence, "Release organization project");
   await mkdir(workspace);
   await installFixture(workspace);

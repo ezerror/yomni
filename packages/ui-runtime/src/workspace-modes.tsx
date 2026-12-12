@@ -76,6 +76,22 @@ export function WorkspaceModePicker({
   onSelect(id: string): void;
   locale: string;
 }) {
+  const project = entries.find(
+    (entry) => entry.item.content.conversationSource === "project",
+  );
+  if (project) {
+    entries = entries
+      .filter((entry) => !isWorkspaceSection(entry))
+      .map((entry) =>
+        entry === project
+          ? { ...entry, title: "Yomni", description: "" }
+          : entry,
+      );
+    if (entries.length === 1)
+      return <YomniBrand className="app-sidebar-logo" />;
+    if (active && (isWorkspaceSection(active) || active === project))
+      active = entries.find((entry) => entry.item.id === project.item.id);
+  }
   const current = active ?? selectWorkspaceMode(entries);
   if (!current) return <YomniBrand className="app-sidebar-logo" />;
   const brandPrefix = /^Yomni(?:\s+|$)/u.exec(current.title)?.[0];
@@ -134,21 +150,112 @@ export function WorkspaceModePicker({
   );
 }
 
+type ModeProps = PluginWorkspaceModeProps<React.ReactNode>;
+type ModeLayout =
+  import("@yomni/contracts").WorkspaceModeLayout<React.ReactNode>;
+
+export function isWorkspaceSection(entry: WorkspaceModeEntry) {
+  const content = entry.item.content;
+  return (
+    content.layout === "shared" &&
+    content.sidebarSection === true &&
+    content.conversationSource !== "project"
+  );
+}
+
+export interface WorkspaceSidebarSection {
+  id: string;
+  content: React.ReactNode;
+}
+
 export function WorkspaceModeRenderer({
   entry,
+  entries = [],
   props,
   renderSharedLayout,
+  sectionProps,
 }: {
   entry?: WorkspaceModeEntry | undefined;
   entries?: readonly WorkspaceModeEntry[];
-  props: PluginWorkspaceModeProps<React.ReactNode>;
+  props: ModeProps;
+  sectionProps?: (entry: WorkspaceModeEntry, active: boolean) => ModeProps;
   renderSharedLayout?: (
-    content?: import("@yomni/contracts").WorkspaceModeLayout<React.ReactNode>,
+    content?: ModeLayout,
+    sections?: readonly WorkspaceSidebarSection[],
   ) => React.ReactNode;
+}) {
+  if (!renderSharedLayout || (entry && entry.item.content.layout !== "shared"))
+    return entry ? (
+      <ModeController entry={entry} props={props} />
+    ) : (
+      <>{props.defaultLayout}</>
+    );
+  const sections =
+    sectionProps &&
+    entries.some((item) => item.item.content.conversationSource === "project")
+      ? entries.filter(isWorkspaceSection)
+      : [];
+  const activeSection = sections.some(
+    (item) => item.item.handle === entry?.item.handle,
+  );
+  return (
+    <WorkspaceModeLayoutFrame
+      renderLayout={(content, layout) =>
+        renderSharedLayout(
+          content,
+          sections.map((section) => {
+            const active = section.item.handle === entry?.item.handle;
+            return {
+              id: section.item.id,
+              content: (
+                <ModeController
+                  key={section.item.handle}
+                  entry={section}
+                  shared
+                  props={{
+                    ...sectionProps!(section, active),
+                    defaultLayout: active ? layout.defaultLayout : null,
+                    renderLayout: ({ sidebar, main }) => (
+                      <>
+                        {sidebar}
+                        {active && layout.renderLayout({ sidebar: null, main })}
+                      </>
+                    ),
+                  }}
+                />
+              ),
+            };
+          }),
+        )
+      }
+    >
+      {(layout) =>
+        entry && !activeSection ? (
+          <ModeController
+            entry={entry}
+            shared
+            props={{ ...props, ...layout }}
+          />
+        ) : null
+      }
+    </WorkspaceModeLayoutFrame>
+  );
+}
+
+function ModeController({
+  entry,
+  props,
+  shared = false,
+}: {
+  entry: WorkspaceModeEntry;
+  props: ModeProps;
+  shared?: boolean;
 }) {
   const panels = usePanels();
   const { descriptors } = usePluginUi();
   const openPanel = useStableEvent(async (id: string, resource?: string) => {
+    if (props.section && !props.section.active)
+      throw new Error("Inactive workspace section");
     props.api.signal.throwIfAborted();
     const descriptor = descriptors.find(
       (item) =>
@@ -214,10 +321,13 @@ export function WorkspaceModeRenderer({
         if (alive)
           setLoaded((previous) => {
             const cached = previous.get(item.handle);
-            if (cached?.component === value && cached?.mount === mount) return previous;
+            if (cached?.component === value && cached?.mount === mount)
+              return previous;
             return new Map(previous).set(item.handle, {
               mount,
-              component: value as React.ComponentType<PluginWorkspaceModeProps<React.ReactNode>>,
+              component: value as React.ComponentType<
+                PluginWorkspaceModeProps<React.ReactNode>
+              >,
             });
           });
       })
@@ -230,19 +340,11 @@ export function WorkspaceModeRenderer({
       alive = false;
     };
   }, [entry?.mount, entry?.item.handle, attempt]);
-  if (!entry) {
-    // Keep the initial shell mounted when the default shared mode is discovered.
-    return renderSharedLayout ? (
-      <WorkspaceModeLayoutFrame renderLayout={renderSharedLayout}>
-        {() => null}
-      </WorkspaceModeLayoutFrame>
-    ) : <>{props.defaultLayout}</>;
-  }
   const Component =
     loaded.get(entry.item.handle)?.mount === entry.mount
       ? loaded.get(entry.item.handle)!.component
       : undefined;
-  const shared = entry.item.content.layout === "shared" && !!renderSharedLayout;
+
   const zh = props.snapshot.locale.startsWith("zh");
   const fallback = (
     <div className="workspace-mode-status">
@@ -255,32 +357,26 @@ export function WorkspaceModeRenderer({
       <Button onClick={retry}>{zh ? "重试" : "Retry"}</Button>
     </div>
   );
-  const renderMode = (viewProps: PluginWorkspaceModeProps<React.ReactNode>) => {
-    if (failed === entry.item.handle)
-      return shared
-        ? viewProps.renderLayout({ sidebar: null, main: fallback })
-        : fallback;
-    return Component ? (
-      <WorkspaceModeBoundary
-        key={`${entry.item.handle}:${attempt}`}
-        fallback={
-          shared
-            ? viewProps.renderLayout({ sidebar: null, main: fallback })
-            : fallback
-        }
-      >
-        <Component {...viewProps} api={api} />
-      </WorkspaceModeBoundary>
-    ) : shared ? null : (
+  const errorView = shared
+    ? props.renderLayout({
+        sidebar: props.section && !props.section.active ? fallback : null,
+        main: fallback,
+      })
+    : fallback;
+  if (failed === entry.item.handle) return errorView;
+  if (!Component)
+    return shared ? (
+      props.defaultLayout
+    ) : (
       <div className="workspace-mode-status">{props.modeSwitcher}</div>
     );
-  };
-  return shared ? (
-    <WorkspaceModeLayoutFrame renderLayout={renderSharedLayout!}>
-      {(layoutProps) => renderMode({ ...props, ...layoutProps })}
-    </WorkspaceModeLayoutFrame>
-  ) : (
-    renderMode(props)
+  return (
+    <WorkspaceModeBoundary
+      key={`${entry.item.handle}:${attempt}`}
+      fallback={errorView}
+    >
+      <Component {...props} api={api} />
+    </WorkspaceModeBoundary>
   );
 }
 

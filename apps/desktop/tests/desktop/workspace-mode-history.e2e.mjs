@@ -9,9 +9,9 @@ import { localAuthFixture } from "./local-auth-fixture.mjs";
 import {
   nativeContributionCall,
   prepareAccount,
-  selectWorkspaceMode,
+  openFirstBot,
+  openProjectDraft,
   workbenchPage,
-  workspaceModeTrigger,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 
@@ -164,30 +164,48 @@ try {
   });
   await page.reload();
   await resizeNativeWorkbench(app, page, 1180, 820);
-  await expect(workspaceModeTrigger(page)).toHaveText("Yomni Code");
+  await expect(page.locator(".project-picker").first()).toBeVisible();
   let composer = page.locator(".composer textarea").first();
   await expect(composer).toBeEditable({ timeout: 45000 });
   await composer.fill("CODING_HISTORY_MARKER");
   await composer.press("Enter");
   await expectHistory("CODING");
   await capture("coding-history");
-  await selectWorkspaceMode(page, "Yomni Bots");
+  const codingRow = page.locator(".app-sidebar [data-sidebar-session]").first();
+  const codingId = await codingRow.getAttribute("data-sidebar-session");
+  const openCoding = () =>
+    page
+      .locator(`[data-sidebar-session="${codingId}"]:visible`)
+      .first()
+      .click();
+  await openFirstBot(page);
   composer = page.locator(".assistant-plugin-content .composer textarea");
   await expect(composer).toBeEditable({ timeout: 45000 });
   await composer.fill("ASSISTANT_HISTORY_MARKER");
   await composer.press("Enter");
-  const assistantChat = page.locator(".yomni-assistant-conversations [data-sidebar-session]");
+  const assistantChat = page.locator(
+    ".yomni-assistant-conversations [data-sidebar-session]",
+  );
   const assistantId = await assistantChat.getAttribute("data-sidebar-session");
-  await expect.poll(async () => {
-    const saved = await call("workflowQuery", "get", { args: [assistantId] });
-    return saved?.messages?.some(({ content }) => content === "ASSISTANT_HISTORY_REPLY");
-  }, { timeout: 45000 }).toBe(true);
+  await expect
+    .poll(
+      async () => {
+        const saved = await call("workflowQuery", "get", {
+          args: [assistantId],
+        });
+        return saved?.messages?.some(
+          ({ content }) => content === "ASSISTANT_HISTORY_REPLY",
+        );
+      },
+      { timeout: 45000 },
+    )
+    .toBe(true);
   await page.reload();
   await expectHistory("ASSISTANT");
   await capture("assistant-history");
-  await selectWorkspaceMode(page, "Yomni Code");
+  await openCoding();
   await expectHistory("CODING");
-  await selectWorkspaceMode(page, "Yomni Bots");
+  await openFirstBot(page);
   await expectHistory("ASSISTANT");
   await page.evaluate(() => {
     const audit = {
@@ -199,9 +217,9 @@ try {
       frame: 0,
     };
     const sample = () => {
-      const selected = document
-        .querySelector(".workspace-mode-switch .workspace-mode-name")
-        ?.textContent;
+      const selected = document.querySelector(".assistant-plugin-content")
+        ? "Yomni Bots"
+        : "Yomni Code";
       const content = document.querySelector(".yomni-chat-app-main");
       const text = content?.textContent ?? "";
       const welcome = !!content?.querySelector(
@@ -217,7 +235,7 @@ try {
       if (welcome) audit.welcomeFrames++;
       if (loading) audit.loadingFrames++;
       if (wrong) audit.wrongHistoryFrames++;
-      if ((welcome || wrong) && audit.samples.length < 12)
+      if ((loading || welcome || wrong) && audit.samples.length < 12)
         audit.samples.push({
           selected,
           welcome,
@@ -230,9 +248,10 @@ try {
     globalThis.__historyTransitionAudit = audit;
   });
   for (let round = 0; round < 5; round++) {
-    await selectWorkspaceMode(page, "Yomni Code");
+    await openCoding();
     await expectHistory("CODING");
-    await selectWorkspaceMode(page, "Yomni Bots");
+    if (round % 2) await assistantChat.click();
+    else await openFirstBot(page);
     await expectHistory("ASSISTANT");
   }
   result.transition = await page.evaluate(() => {
@@ -246,29 +265,31 @@ try {
   );
   await page.reload();
   await expectHistory("ASSISTANT");
-  await selectWorkspaceMode(page, "Yomni Code");
+  await openCoding();
   await expectHistory("CODING");
   await capture("history-after-reload");
   result.checks.push("Saved history also restores after a page reload");
   const fresh = () => page.locator(".app-sidebar .app-sidebar-new");
   await fresh().click();
   await page.locator(".composer textarea").fill("UNSAVED_CODING_DRAFT");
-  await selectWorkspaceMode(page, "Yomni Bots");
+  await openFirstBot(page);
   await expectHistory("ASSISTANT");
-  await selectWorkspaceMode(page, "Yomni Code");
+  await openProjectDraft(page);
   await expect(page.locator(".composer textarea")).toHaveValue(
     "UNSAVED_CODING_DRAFT",
   );
   await expect(page.locator(".message-row.assistant:visible")).toHaveCount(0);
-  await selectWorkspaceMode(page, "Yomni Bots");
-  await fresh().click();
+  const botRow = page.locator(".yomni-assistant-contact-heading").first();
+  await botRow.hover();
+  await botRow.locator(".yomni-sidebar-group-action").click();
+  await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await expect(page.locator(".composer textarea")).toBeEditable();
   await page.locator(".composer textarea").fill("UNSAVED_ASSISTANT_DRAFT");
-  await selectWorkspaceMode(page, "Yomni Code");
+  await openProjectDraft(page);
   await expect(page.locator(".composer textarea")).toHaveValue(
     "UNSAVED_CODING_DRAFT",
   );
-  await selectWorkspaceMode(page, "Yomni Bots");
+  await openFirstBot(page);
   await expect(page.locator(".composer textarea")).toHaveValue(
     "UNSAVED_ASSISTANT_DRAFT",
   );

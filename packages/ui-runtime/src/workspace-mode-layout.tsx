@@ -37,7 +37,10 @@ export function WorkspaceModeLayoutFrame({
   renderLayout,
   children,
 }: {
-  renderLayout(content?: Content): React.ReactNode;
+  renderLayout(
+    content: Content | undefined,
+    layout: LayoutProps,
+  ): React.ReactNode;
   children(props: LayoutProps): React.ReactNode;
 }) {
   const [custom, setCustom] = React.useState(false);
@@ -55,7 +58,7 @@ export function WorkspaceModeLayoutFrame({
     [],
   );
   return (
-    <>
+    <Targets.Provider value={targets}>
       {renderLayout(
         custom
           ? {
@@ -70,10 +73,9 @@ export function WorkspaceModeLayoutFrame({
               ),
             }
           : undefined,
+        layoutProps,
       )}
-      <Targets.Provider value={targets}>
-        {children(layoutProps)}
-      </Targets.Provider>
-    </>
+      {children(layoutProps)}
+    </Targets.Provider>
   );
 }

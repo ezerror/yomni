@@ -13,8 +13,7 @@ import {
   nativeContributionCall,
   nativeServiceCall,
   prepareAccount,
-  selectWorkspaceMode,
-  workspaceModeTrigger,
+  openFirstBot,
   workbenchPage,
 } from "./native-services.mjs";
 
@@ -54,11 +53,14 @@ const result = {
   mainLogs: [],
 };
 let app, page;
-const switcher = () => workspaceModeTrigger(page);
-const menu = () => page.getByRole("menu", { name: /^(切换工作区|Switch workspace)/ });
-const option = (name) => menu().getByRole("menuitemradio", { name, exact: true });
-const choose = (name) => selectWorkspaceMode(page, name);
-const accountMenu = () => page.locator(".yomni-status-bar:visible .account-menu button[aria-haspopup]");
+const brand = () => page.locator(".app-sidebar-brand .app-sidebar-logo");
+const bots = () => page.locator(".yomni-assistant-list");
+const projects = () => page.locator(".project-picker").first();
+const botPanel = () => page.locator(".assistant-plugin-content");
+const add = () =>
+  bots().getByRole("button", { name: /新建伙伴或群聊|New bot or group/ });
+const accountMenu = () =>
+  page.locator(".yomni-status-bar:visible .account-menu button[aria-haspopup]");
 const capture = async (name, keepPointer = false) => {
   if (!keepPointer) await page.mouse.move(600, 20);
   await page.waitForTimeout(500);
@@ -66,36 +68,12 @@ const capture = async (name, keepPointer = false) => {
   await page.screenshot({ path, animations: "disabled" });
   result.screenshots.push(path);
 };
-const selected = async (name) => {
-  await expect(switcher()).toHaveText(name);
-  await expect(switcher()).toHaveAccessibleName(new RegExp(`${name}$`));
-  await expect(switcher().locator(".yomni-brand-wordmark")).toHaveCSS(
-    "width",
-    "56px",
-  );
-  const artwork = switcher().locator("svg.workspace-mode-wordmark");
-  await expect(artwork).toBeVisible();
-  await expect(artwork).toHaveCSS("height", "16.5px");
-  await expect(artwork).toHaveAttribute("aria-hidden", "true");
-  await expect(artwork.locator("rect")).toHaveCount(
-    name === "Yomni Bots" ? 2 : 0,
-  );
-  const theme = await page
-    .locator(".desktop-appearance")
-    .first()
-    .getAttribute("data-theme");
-  const accent = artwork
-    .locator('[fill^="var(--yomni-workspace-wordmark-accent"]')
-    .first();
-  await expect(accent).toHaveCSS(
-    "fill",
-    theme === "dark" ? "rgb(172, 167, 255)" : "rgb(65, 65, 253)",
-  );
-};
 const groupGeometry = (button) =>
   button.evaluate((element) => {
     const row = element.parentElement.getBoundingClientRect();
-    const title = element.querySelector(".yomni-sidebar-overflow-text").getBoundingClientRect();
+    const title = element
+      .querySelector(".yomni-sidebar-overflow-text")
+      .getBoundingClientRect();
     return { rowHeight: row.height, titleInset: title.x - row.x };
   });
 const appearance = async (locale, mode, width = 1180) => {
@@ -110,7 +88,7 @@ const appearance = async (locale, mode, width = 1180) => {
   );
   await resizeNativeWorkbench(app, page, width, 820);
   await page.reload();
-  await expect(switcher()).toBeVisible({ timeout: 45000 });
+  await expect(bots()).toBeVisible({ timeout: 45000 });
   await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(
     "data-theme",
     mode,
@@ -120,13 +98,11 @@ const sharedShell = async () => {
   await expect(page.locator(".application-layout")).toHaveCount(1);
   await expect(page.locator(".yomni-chat-app")).toHaveCount(1);
   const sidebar = page.locator(".app-sidebar");
-  await expect(sidebar.locator(".yomni-animated-sidebar-header .workspace-mode-logo")).toBeVisible();
+  await expect(brand()).toBeVisible();
   await expect(
     sidebar.getByRole("button", { name: "搜索对话", exact: true }),
   ).toBeVisible();
-  await expect(
-    sidebar.locator(".app-sidebar-new"),
-  ).toBeVisible();
+  await expect(sidebar.locator(".app-sidebar-new")).toBeVisible();
   await expect(
     sidebar.getByRole("button", { name: "插件", exact: true }),
   ).toBeVisible();
@@ -152,23 +128,41 @@ try {
     if (message.type() === "error") result.consoleErrors.push(message.text());
   });
   await prepareAccount(page, fixture.credentials);
-  await expect(switcher()).toBeVisible({ timeout: 60000 });
+  await expect(bots()).toBeVisible({ timeout: 60000 });
   await appearance("zh-CN", "dark");
-  await selected("Yomni Code");
+  await expect(page.locator(".workspace-mode-switch")).toHaveCount(0);
   await expect(page.locator(".project-picker").first()).toBeVisible();
   const codeSidebar = await sharedShell();
   const projectPath = join(artifacts, "sidebar-project");
   await mkdir(projectPath);
-  await nativeContributionCall(page, ["yomni.app-shell.workspace"], "projectOperations", "importDirectory", {
-    path: projectPath,
-    displayName: "Sidebar project",
+  await nativeContributionCall(
+    page,
+    ["yomni.app-shell.workspace"],
+    "projectOperations",
+    "importDirectory",
+    {
+      path: projectPath,
+      displayName: "Sidebar project",
+    },
+  );
+  const project = codeSidebar.getByRole("button", {
+    name: "Sidebar project",
+    exact: true,
   });
-  const project = codeSidebar.getByRole("button", { name: "Sidebar project", exact: true });
   await expect(project).toBeVisible();
   const projectGeometry = await groupGeometry(project);
-  const navigationLabel = codeSidebar.getByRole("button", { name: "插件", exact: true });
+  const navigationLabel = codeSidebar.getByRole("button", {
+    name: "插件",
+    exact: true,
+  });
   const newChat = codeSidebar.locator(".app-sidebar-new").first();
-  for (const property of ["font-family", "font-size", "font-weight", "line-height", "color"]) {
+  for (const property of [
+    "font-family",
+    "font-size",
+    "font-weight",
+    "line-height",
+    "color",
+  ]) {
     const expected = await navigationLabel.evaluate(
       (button, property) => getComputedStyle(button).getPropertyValue(property),
       property,
@@ -208,40 +202,18 @@ try {
     globalThis.__modeTransitionAudit = audit;
   });
 
-  await switcher().press("Enter");
-  await expect(menu().getByRole("menuitemradio")).toHaveCount(2);
-  await expect(page.locator(".workspace-mode-menu:visible")).toHaveCSS("width", "248px");
-  await expect(option("Yomni Code")).toHaveCSS("min-height", "54px");
-  await expect(option("Yomni Code")).toHaveAccessibleDescription("编写代码、调试和管理项目");
-  await expect(option("Yomni Bots")).toHaveAccessibleDescription("与 Bot 对话、协作和处理任务");
-  await expect(option("Yomni Code")).toHaveAttribute("aria-checked", "true");
-  await expect(option("Yomni Bots")).toHaveAttribute("aria-checked", "false");
-  await expect(option("Yomni Code")).toBeFocused();
-  await capture("mode-menu-code-dark");
-  const botsOption = option("Yomni Bots");
-  await botsOption.hover();
-  await expect(botsOption).toBeFocused();
-  const menuPanel = menu();
-  const popup = page.locator(".workspace-mode-menu:visible");
-  await expect(menuPanel).toHaveCSS("padding", "3px");
-  await expect(botsOption).toHaveCSS("border-radius", "10px");
-  await expect(popup).toHaveCSS("border-radius", "14px");
-  await expect(botsOption).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(option("Yomni Code")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await capture("mode-menu-hover-dark", true);
-  await page.keyboard.press("ArrowUp");
-  await expect(option("Yomni Code")).toBeFocused();
-  await expect(botsOption).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const toggle = bots().locator(".yomni-animated-sidebar-group-label");
+  await toggle.press("Enter");
+  await expect(bots().locator(".yomni-assistant-list-item")).toHaveCount(0);
+  await expect(project).toBeVisible();
+  await toggle.press("Enter");
+  await add().press("Enter");
+  await expect(page.getByRole("menuitem", { name: "新建群聊" })).toBeVisible();
+  await capture("create-menu-dark-zh");
   await page.keyboard.press("Escape");
-  await expect(menu()).toHaveCount(0);
-  await expect(switcher()).toBeFocused();
-  await choose("Yomni Bots");
-  await selected("Yomni Bots");
-  await expect(page.locator(".assistant-plugin-content")).toBeVisible();
-  await expect(
-    page.locator(".app-sidebar-work-scroll .yomni-assistant-list"),
-  ).toBeVisible();
-  await expect(page.locator(".project-picker:visible")).toHaveCount(0);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await openFirstBot(page);
+  await expect(project).toBeVisible();
   const sidebar = await sharedShell();
   const bot = sidebar.locator(".yomni-assistant-list-item").first();
   await expect(bot).toHaveCSS("font-size", "14px");
@@ -253,6 +225,10 @@ try {
   await expect(botRow.locator(".yomni-sidebar-group-toggle")).toHaveCount(0);
   await expect(botRow).toHaveCSS("height", "30px");
   await expect(bot).toHaveAttribute("aria-expanded", "true");
+  const botBounds = await bot.boundingBox();
+  const projectBounds = await project.boundingBox();
+  expect(botBounds.x).toBe(projectBounds.x);
+  expect(botBounds.width).toBe(projectBounds.width);
   await capture("assistant-dark-zh");
   await expect(botMenu).toHaveCSS("opacity", "0");
   await bot.hover();
@@ -266,7 +242,8 @@ try {
   await expect(page.locator(".plugins-workbench")).toBeVisible();
   await sharedShell();
   await capture("assistant-plugins-navigation");
-  await sidebar.locator(".app-sidebar-new").click();
+  await bot.hover();
+  await botRow.locator(".yomni-sidebar-group-action").click();
   await expect(page.locator(".plugins-workbench:visible")).toHaveCount(0);
   await expect(page.locator(".assistant-plugin-native")).toBeVisible();
   await bot.hover();
@@ -275,7 +252,8 @@ try {
   await expect(page.locator(".yomni-assistant-profile")).toBeVisible();
   await sharedShell();
   await capture("assistant-profile");
-  await sidebar.locator(".app-sidebar-new").click();
+  await bot.hover();
+  await botRow.locator(".yomni-sidebar-group-action").click();
   await expect(page.locator(".yomni-assistant-profile:visible")).toHaveCount(0);
   await expect(page.locator(".assistant-plugin-native")).toBeVisible();
   await accountMenu().click();
@@ -291,18 +269,13 @@ try {
   result.checks.push(
     "Assistant mode keeps the shared brand, search dialog, new chat, navigation and account menu",
   );
-  for (let round = 0; round < 3; round++) {
-    await choose("Yomni Code");
-    await expect(page.locator(".project-picker").first()).toBeVisible();
-    await choose("Yomni Bots");
-    await expect(page.locator(".yomni-assistant-list")).toBeVisible();
-  }
   for (let round = 0; round < 4; round++) {
-    await choose("Yomni Code");
-    await choose("Yomni Bots");
+    await newChat.click();
+    await expect(botPanel()).toHaveCount(0);
+    await expect(project).toBeVisible();
+    await bot.press("Enter");
+    await expect(botPanel()).toBeVisible();
   }
-  await expect(menu()).toHaveCount(0);
-  await expect(page.locator(".yomni-assistant-list")).toBeVisible();
   result.transition = await page.evaluate(() => {
     const audit = globalThis.__modeTransitionAudit;
     audit.observer.disconnect();
@@ -321,73 +294,97 @@ try {
     "The same application shell and sidebar remain mounted through cold and repeated mode switches, with zero blank frames",
   );
   await page.reload();
-  await selected("Yomni Bots");
-  await expect(page.locator(".assistant-plugin-content")).toBeVisible();
+  await expect(botPanel()).toBeVisible();
   await sharedShell();
-  result.checks.push(
-    "The brand menu supports pointer selection, checked state, Escape and focus recovery; mode identity persists through reload",
+  await expect(project).toBeVisible();
+  const sectionOrder = () =>
+    page.locator(".sidebar-section").evaluateAll((sections) =>
+      sections
+        .filter((item) =>
+          item.querySelector(".yomni-assistant-list,.project-picker"),
+        )
+        .sort(
+          (a, b) => a.getBoundingClientRect().y - b.getBoundingClientRect().y,
+        )
+        .map((item) =>
+          item.querySelector(".project-picker") ? "projects" : "bots",
+        ),
+    );
+  await toggle.dragTo(project);
+  await expect.poll(sectionOrder).toEqual(["projects", "bots"]);
+  await page.reload();
+  await expect(botPanel()).toBeVisible();
+  await expect.poll(sectionOrder).toEqual(["projects", "bots"]);
+  await toggle.dragTo(
+    projects().locator(".yomni-animated-sidebar-group-label"),
   );
-
-  await switcher().press("Enter");
-  await expect(option("Yomni Code")).toBeFocused();
-  await page.keyboard.press("Enter");
-  await selected("Yomni Code");
-  await expect(page.locator(".project-picker").first()).toBeVisible();
-  await expect(page.locator(".workspace-mode-menu")).toHaveCount(0);
-  await switcher().press("Enter");
-  await expect(option("Yomni Code")).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(option("Yomni Bots")).toBeFocused();
-  await page.keyboard.press("Enter");
-  await selected("Yomni Bots");
+  await expect.poll(sectionOrder).toEqual(["bots", "projects"]);
   result.checks.push(
-    "Arrow keys and Enter switch the actual project and assistant workspaces",
+    "Dragging the Bots heading changes the order and survives reload",
   );
-
+  await project.hover();
+  await page
+    .locator(".project-tree")
+    .filter({ hasText: "Sidebar project" })
+    .locator(".project-new")
+    .click();
+  await expect(botPanel()).toHaveCount(0);
+  await expect(bots()).toBeVisible();
+  await add().click();
+  await page.getByRole("menuitem", { name: "新建伙伴" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("名称", { exact: true }).fill("Reviewer");
+  await dialog.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(bots().getByText("Reviewer", { exact: true })).toBeVisible();
+  await newChat.click();
+  await expect(botPanel()).toHaveCount(0);
+  await add().click();
+  await page.getByRole("menuitem", { name: "新建群聊" }).click();
+  await expect(page.locator(".yomni-group-editor")).toBeVisible();
+  const editor = page.locator(".yomni-group-editor");
+  await editor.getByLabel("群名称", { exact: true }).fill("Design review");
+  for (const name of ["My companion", "Reviewer"])
+    await editor.getByRole("button", { name, exact: true }).click();
+  await capture("group-editor-dark");
+  await editor.getByRole("button", { name: "创建群聊", exact: true }).click();
+  const group = page.getByRole("region", {
+    name: "Design review",
+    exact: true,
+  });
+  await expect(group).toBeVisible();
+  await newChat.click();
+  await expect(botPanel()).toHaveCount(0);
+  await bots()
+    .getByRole("button", { name: "Design review", exact: true })
+    .click();
+  await expect(group).toBeVisible();
+  await capture("group-reopened-dark");
+  result.checks.push(
+    "Created a companion and group, returned to projects and reopened the same group",
+  );
+  await newChat.click();
+  await expect(botPanel()).toHaveCount(0);
   await appearance("en", "light");
-  await selected("Yomni Bots");
-  await switcher().click();
-  await expect(option("Yomni Bots")).toHaveAttribute("aria-checked", "true");
-  await expect(option("Yomni Bots")).toHaveAccessibleDescription("Chat and work with your bots");
-  await capture("mode-menu-bots-light");
-  await option("Yomni Code").hover();
-  await capture("mode-menu-hover-light", true);
+  await expect(project).toBeVisible();
+  await add().click();
+  await expect(
+    page.getByRole("menuitem", { name: "New companion" }),
+  ).toBeVisible();
+  await capture("create-menu-light-en");
   await page.keyboard.press("Escape");
-  await selected("Yomni Bots");
+  await bot.click();
+  await expect(botPanel()).toBeVisible();
   await capture("assistant-light-en");
-  await choose("Yomni Code");
-  await selected("Yomni Code");
-  await capture("coding-light-en");
-  result.checks.push(
-    "English labels and light theme update both mode workspaces",
-  );
-
   await appearance("zh-CN", "light", 790);
-  await selected("Yomni Code");
-  const bounds = await switcher().boundingBox();
-  expect(bounds.width).toBeLessThan(180);
-  expect(bounds.height).toBeLessThanOrEqual(34);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth > innerWidth,
-    ),
-  ).toBe(false);
-  await capture("coding-light-zh-narrow");
-  await switcher().press("Enter");
-  await expect(option("Yomni Bots")).toBeVisible();
-  const narrowMenuBounds = await menu().boundingBox();
-  expect(narrowMenuBounds.x + narrowMenuBounds.width).toBeLessThan(790);
-  await capture("mode-menu-narrow");
-  await page.keyboard.press("Escape");
-  await choose("Yomni Bots");
-  await selected("Yomni Bots");
+  await expect(botPanel()).toBeVisible();
   await sharedShell();
-  await capture("assistant-light-zh-narrow");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth > innerWidth,
     ),
   ).toBe(false);
+  await capture("assistant-light-zh-narrow");
   await page.getByRole("button", { name: "切换侧边栏", exact: true }).click();
   await expect(page.locator(".activity-bar:visible")).toHaveCount(1);
   await expect(page.locator(".activity-bar:visible")).toHaveCSS(
@@ -404,12 +401,15 @@ try {
     .toBe(52);
   await expect(page.locator(".yomni-assistant-list:visible")).toHaveCount(0);
   await capture("assistant-sidebar-collapsed");
-  await page.locator(".activity-bar").getByRole("button", { name: "新对话", exact: true }).click();
+  await page
+    .locator(".activity-bar")
+    .getByRole("button", { name: "新对话", exact: true })
+    .click();
   await sharedShell();
   await expect(page.locator(".yomni-assistant-list")).toBeVisible();
-  await selected("Yomni Bots");
+  await expect(project).toBeVisible();
   result.checks.push(
-    "Shared collapse/restore and new chat keep the assistant mode and sidebar contents",
+    "Shared collapse/restore keeps the project and bot sections accessible",
   );
   result.checks.push(
     "Compact control and both workspaces fit a narrow window without horizontal page overflow",
@@ -452,7 +452,7 @@ try {
           window.webContents.getURL().startsWith("yomni-application:") &&
           window.webContents.getURL().includes("index.html"),
       );
-      window?.setTitle("Yomni 模式切换预览");
+      window?.setTitle("Yomni 统一侧栏预览");
       window?.show();
       window?.focus();
     });

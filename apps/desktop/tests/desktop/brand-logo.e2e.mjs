@@ -48,11 +48,11 @@ try {
   const page = await workbenchPage(app);
   await prepareAccount(page, fixture.credentials);
   const header = page.locator(".app-sidebar .yomni-animated-sidebar-header");
-  const brand = header.locator(".workspace-mode-brand");
+  const brand = header.locator(".app-sidebar-logo");
   const welcome = page
     .locator(".yomni-welcome-brand")
     .getByRole("img", { name: "Yomni", exact: true });
-  const icon = brand.locator(".workspace-mode-logo");
+  const icon = brand.locator(".yomni-brand-icon");
   const wordmark = brand.locator(".yomni-brand-wordmark");
   const lettering = wordmark.locator('path[fill="currentColor"]');
   const welcomeWordmark = welcome.locator(".yomni-brand-wordmark");

@@ -11,7 +11,8 @@ import {
   nativeContributionCall,
   nativeServiceCall,
   workbenchPage,
-  selectWorkspaceMode,
+  openFirstBot,
+  openBotCreation,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 
@@ -412,11 +413,9 @@ try {
   });
   await expect.poll(() => delivered.length, { timeout: 30000 }).toBe(2);
   await resizeNativeWorkbench(app, page, 1180, 820);
-  await selectWorkspaceMode(page, "Yomni Bots");
+  await openFirstBot(page);
   for (const name of ["Designer", "Reviewer"]) {
-    await page
-      .getByRole("button", { name: "New companion", exact: true })
-      .click();
+    await openBotCreation(page, "New companion");
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name", { exact: true }).fill(name);
     await dialog
@@ -425,9 +424,7 @@ try {
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
     await expect(dialog).toBeHidden();
   }
-  await page
-    .getByRole("button", { name: "New group chat", exact: true })
-    .click();
+  await openBotCreation(page, "New group chat");
   await page.getByLabel("Group name", { exact: true }).fill("Design review");
   const editor = page.locator(".yomni-group-editor");
   for (const name of ["Designer", "Reviewer"])

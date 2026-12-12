@@ -1,4 +1,5 @@
 import * as React from "react";
+import { AnimatedSidebarGroup } from "@yomni/ui/animated-sidebar";
 ("use client");
 
 import {
@@ -114,6 +115,8 @@ export interface AssistantListLabels {
 }
 
 export interface AssistantListProps {
+  actions?: ReactNode;
+  groups?: ReactNode;
   storageKey?: string;
   reveal?: { id: string; key: number } | undefined;
   itemMenu?: (id: string) => readonly MenuItem[];
@@ -140,6 +143,8 @@ export interface AssistantListProps {
 }
 
 export function AssistantList({
+  actions,
+  groups,
   storageKey,
   reveal,
   itemMenu,
@@ -218,164 +223,167 @@ export function AssistantList({
       aria-label={copy.title}
       aria-busy={busy || loading || undefined}
     >
-      <div className="yomni-assistant-list-heading">
-        <span>{copy.title}</span>
-        <Tooltip content={copy.create}>
-          <IconButton
-            variant="quiet"
-            size="icon"
-            aria-label={copy.create}
-            onClick={onCreate}
-            disabled={busy}
-          >
-            <Plus size={15} />
-          </IconButton>
-        </Tooltip>
-      </div>
-      <div className="yomni-assistant-list-items">
-        {error && (
-          <div className="yomni-assistant-list-error" role="alert">
-            <span>{error}</span>
-            {onRetry && (
-              <Button
+      <AnimatedSidebarGroup
+        className="workspace-sidebar-group"
+        label={copy.title}
+        collapsible
+        actions={
+          actions ?? (
+            <Tooltip content={copy.create}>
+              <IconButton
                 variant="quiet"
-                onClick={onRetry}
-                disabled={busy || loading}
+                size="icon"
+                aria-label={copy.create}
+                onClick={onCreate}
+                disabled={busy}
               >
-                {copy.retry}
-              </Button>
-            )}
-          </div>
-        )}
-        {items.map((item) => (
-          <div key={item.id} className="yomni-assistant-contact">
-            <Menu
-              label={`${copy.actions}: ${item.name}`}
-              items={
-                itemMenu?.(item.id) ??
-                (onOpenProfile
-                  ? [{ label: copy.profile, icon: Settings, onSelect: () => onOpenProfile(item.id) }]
-                  : [])
-              }
-              className="yomni-assistant-contact-heading yomni-sidebar-group-row yomni-sidebar-title-row"
-            >
-              <button
-                type="button"
-                className="yomni-assistant-list-item yomni-sidebar-group-button"
-                aria-current={item.id === activeId ? "page" : undefined}
-                aria-expanded={renderConversations || onSelectConversation ? !collapsed[item.id] : undefined}
-                onClick={() => {
-                  toggle(item.id, item.id !== activeId);
-                  onSelect(item.id);
-                }}
-              >
-                <span className="yomni-assistant-avatar" aria-hidden="true">
-                  {item.avatar ?? <Bot size={16} />}
-                </span>
-                <span className="yomni-assistant-list-copy">
-                  <SidebarOverflowTitle>{item.name}</SidebarOverflowTitle>
-                  {item.description && <small>{item.description}</small>}
-                </span>
-              </button>
-              {onNewConversation && (
-                <Tooltip content={copy.newConversation}>
-                  <button
-                    type="button"
-                    className="yomni-sidebar-group-action"
-                    aria-label={`${copy.newConversation}: ${item.name}`}
-                    disabled={busy}
-                    onClick={() => onNewConversation(item.id)}
-                  >
-                    <SquarePen size={15} aria-hidden="true" />
-                  </button>
-                </Tooltip>
-              )}
-            </Menu>
-            {!collapsed[item.id] && renderConversations ? (
-              <div className="yomni-assistant-conversations">
-                {renderConversations(item.id)}
-              </div>
-            ) : (
-              !collapsed[item.id] &&
-              item.id === activeId &&
-              onSelectConversation && (
-                <div
-                  className="yomni-assistant-conversations"
-                  role="group"
-                  aria-label={`${copy.conversations}: ${item.name}`}
-                  aria-busy={conversationsLoading || undefined}
+                <Plus size={15} />
+              </IconButton>
+            </Tooltip>
+          )
+        }
+      >
+        <div className="yomni-assistant-list-items">
+          {error && (
+            <div className="yomni-assistant-list-error" role="alert">
+              <span>{error}</span>
+              {onRetry && (
+                <Button
+                  variant="quiet"
+                  onClick={onRetry}
+                  disabled={busy || loading}
                 >
-                  {conversationsError && (
-                    <div
-                      className="yomni-assistant-conversations-status"
-                      role="alert"
+                  {copy.retry}
+                </Button>
+              )}
+            </div>
+          )}
+          {items.map((item) => (
+            <div key={item.id} className="yomni-assistant-contact">
+              <Menu
+                label={`${copy.actions}: ${item.name}`}
+                items={
+                  itemMenu?.(item.id) ??
+                  (onOpenProfile
+                    ? [{ label: copy.profile, icon: Settings, onSelect: () => onOpenProfile(item.id) }]
+                    : [])
+                }
+                className="yomni-assistant-contact-heading yomni-sidebar-group-row yomni-sidebar-title-row"
+              >
+                <button
+                  type="button"
+                  className="yomni-assistant-list-item yomni-sidebar-group-button"
+                  aria-current={item.id === activeId ? "page" : undefined}
+                  aria-expanded={renderConversations || onSelectConversation ? !collapsed[item.id] : undefined}
+                  onClick={() => {
+                    toggle(item.id, item.id !== activeId);
+                    onSelect(item.id);
+                  }}
+                >
+                  <span className="yomni-assistant-avatar" aria-hidden="true">
+                    {item.avatar ?? <Bot size={16} />}
+                  </span>
+                  <span className="yomni-assistant-list-copy">
+                    <SidebarOverflowTitle>{item.name}</SidebarOverflowTitle>
+                    {item.description && <small>{item.description}</small>}
+                  </span>
+                </button>
+                {onNewConversation && (
+                  <Tooltip content={copy.newConversation}>
+                    <button
+                      type="button"
+                      className="yomni-sidebar-group-action"
+                      aria-label={`${copy.newConversation}: ${item.name}`}
+                      disabled={busy}
+                      onClick={() => onNewConversation(item.id)}
                     >
-                      <span>{conversationsError}</span>
-                      {onRetryConversations && (
+                      <SquarePen size={15} aria-hidden="true" />
+                    </button>
+                  </Tooltip>
+                )}
+              </Menu>
+              {!collapsed[item.id] && renderConversations ? (
+                <div className="yomni-assistant-conversations">
+                  {renderConversations(item.id)}
+                </div>
+              ) : (
+                !collapsed[item.id] &&
+                item.id === activeId &&
+                onSelectConversation && (
+                  <div
+                    className="yomni-assistant-conversations"
+                    role="group"
+                    aria-label={`${copy.conversations}: ${item.name}`}
+                    aria-busy={conversationsLoading || undefined}
+                  >
+                    {conversationsError && (
+                      <div
+                        className="yomni-assistant-conversations-status"
+                        role="alert"
+                      >
+                        <span>{conversationsError}</span>
+                        {onRetryConversations && (
+                          <Button
+                            variant="quiet"
+                            size="small"
+                            disabled={conversationsLoading}
+                            onClick={onRetryConversations}
+                          >
+                            {copy.retry}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    {visibleConversations.map((conversation) => (
+                      <Tooltip
+                        key={conversation.id}
+                        content={conversation.title || copy.newConversation}
+                      >
                         <Button
                           variant="quiet"
-                          size="small"
-                          disabled={conversationsLoading}
-                          onClick={onRetryConversations}
+                          className="yomni-assistant-conversation"
+                          aria-current={
+                            conversation.id === activeConversationId
+                              ? "page"
+                              : undefined
+                          }
+                          onClick={() => onSelectConversation(conversation.id)}
                         >
-                          {copy.retry}
+                          <MessageSquare size={13} />
+                          <span>
+                            {conversation.title || copy.newConversation}
+                          </span>
                         </Button>
-                      )}
-                    </div>
-                  )}
-                  {visibleConversations.map((conversation) => (
-                    <Tooltip
-                      key={conversation.id}
-                      content={conversation.title || copy.newConversation}
-                    >
+                      </Tooltip>
+                    ))}
+                    {!conversations.length && !conversationsError && (
+                      <span
+                        className="yomni-assistant-conversations-status"
+                        role="status"
+                      >
+                        {conversationsLoading
+                          ? copy.loading
+                          : copy.emptyConversations}
+                      </span>
+                    )}
+                    {conversations.length > 8 && (
                       <Button
                         variant="quiet"
-                        className="yomni-assistant-conversation"
-                        aria-current={
-                          conversation.id === activeConversationId
-                            ? "page"
-                            : undefined
-                        }
-                        onClick={() => onSelectConversation(conversation.id)}
+                        size="small"
+                        className="yomni-assistant-conversations-more"
+                        onClick={() => setShowAll((value) => !value)}
                       >
-                        <MessageSquare size={13} />
-                        <span>
-                          {conversation.title || copy.newConversation}
-                        </span>
+                        {showAll ? copy.showLess : copy.showMore}
                       </Button>
-                    </Tooltip>
-                  ))}
-                  {!conversations.length && !conversationsError && (
-                    <span
-                      className="yomni-assistant-conversations-status"
-                      role="status"
-                    >
-                      {conversationsLoading
-                        ? copy.loading
-                        : copy.emptyConversations}
-                    </span>
-                  )}
-                  {conversations.length > 8 && (
-                    <Button
-                      variant="quiet"
-                      size="small"
-                      className="yomni-assistant-conversations-more"
-                      onClick={() => setShowAll((value) => !value)}
-                    >
-                      {showAll ? copy.showLess : copy.showMore}
-                    </Button>
-                  )}
-                </div>
-              )
-            )}
-          </div>
-        ))}
-        {!items.length && !error && (
-          <div className="yomni-assistant-empty" role="status">
-            {loading ? copy.loading : copy.empty}
-          </div>
-        )}
-      </div>
+                    )}
+                  </div>
+                )
+              )}
+            </div>
+          ))}
+          {groups}
+        </div>
+      </AnimatedSidebarGroup>
     </nav>
   );
 }

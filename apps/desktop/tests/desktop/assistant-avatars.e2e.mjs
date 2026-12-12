@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
   nativeServiceCall,
-  selectWorkspaceMode,
+  openFirstBot,
+  openBotCreation,
   workbenchPage,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
@@ -76,13 +77,13 @@ try {
   await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await page.reload();
-  await selectWorkspaceMode(page, "Yomni Bots");
+  await openFirstBot(page);
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   record(
     "Assistant mode opens in the real native workbench with isolated data",
   );
   const sidebar = page.locator(".yomni-assistant-list");
-  await sidebar.locator(".yomni-assistant-list-heading button").click();
+  await openBotCreation(page, "新建伙伴");
   const dialog = page.locator(".yomni-assistant-settings-dialog");
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("名称", { exact: true }).fill("音乐搭档");
@@ -225,7 +226,7 @@ try {
   await profilePanel
     .getByRole("button", { name: "返回聊天", exact: true })
     .click();
-  await sidebar.locator(".yomni-assistant-list-heading button").click();
+  await openBotCreation(page, "新建伙伴");
   await dialog.getByRole("button", { name: "选择头像", exact: true }).click();
   await page.waitForTimeout(200);
   await page.screenshot({
@@ -262,7 +263,7 @@ try {
   await resizeNativeWorkbench(application, page, 1180, 820);
   await page.reload();
   await expect(sidebar).toBeVisible();
-  await sidebar.locator(".yomni-assistant-list-heading button").click();
+  await openBotCreation(page, "New companion");
   await dialog
     .getByRole("button", { name: "Choose avatar", exact: true })
     .click();

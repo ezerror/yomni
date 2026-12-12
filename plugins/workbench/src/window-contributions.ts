@@ -24,6 +24,7 @@ export const workspaceModeKinds = [
         resolveConversation: { type: "string", minLength: 1 },
         conversationSource: { const: "project" },
         layout: { const: "shared" },
+        sidebarSection: { const: true },
         locales: { type: "object" },
         component: {
           type: "object",

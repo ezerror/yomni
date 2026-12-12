@@ -9,7 +9,8 @@ import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
   nativeContributionCall,
   nativeServiceCall,
-  selectWorkspaceMode,
+  openFirstBot,
+  openBotCreation,
   workbenchPage,
 } from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
@@ -81,17 +82,12 @@ const launch = async () => {
 };
 const screenshot = (name) =>
   page.screenshot({ path: join(evidence, name), animations: "disabled" });
-const enterCompanionMode = async (label) => {
-  await selectWorkspaceMode(page, label);
-};
 const group = () => page.getByRole("region", { name: groupName, exact: true });
 const composer = () => group().getByLabel("Message group", { exact: true });
 const botPosts = () => group().locator('[data-author="companion"]');
 
 async function createCompanion(name, prompt, tools) {
-  await page
-    .getByRole("button", { name: "New companion", exact: true })
-    .click();
+  await openBotCreation(page, "New companion");
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name", { exact: true }).fill(name);
   await dialog
@@ -204,7 +200,7 @@ try {
   await setupModel("setDefault", {
     selection: { profileId: connection.id, model, reasoningEffort: "none" },
   });
-  await enterCompanionMode("Yomni Bots");
+  await openFirstBot(page);
   await createCompanion(
     "Lead",
     "You are the lead. Only summarize concrete evidence reported by Builder and Checker in the current group. Do not call tools when asked for the handoff summary.",
@@ -220,9 +216,7 @@ try {
     "Independently verify deliverables with the requested terminal command in the current workspace. Report its actual output and exit code verbatim.",
     ["Execute terminal command"],
   );
-  await page
-    .getByRole("button", { name: "New group chat", exact: true })
-    .click();
+  await openBotCreation(page, "New group chat");
   await page.getByLabel("Group name", { exact: true }).fill(groupName);
   const editor = page.locator(".yomni-group-editor");
   const create = editor.getByRole("button", {
@@ -360,7 +354,7 @@ try {
   await app.close();
   await launch();
   const groupSidebar = page.getByRole("region", { name: "Group chats" });
-  if (!(await groupSidebar.isVisible())) await enterCompanionMode("Yomni Bots");
+  if (!(await groupSidebar.isVisible())) await openFirstBot(page);
   await groupSidebar
     .getByRole("button", { name: groupName, exact: true })
     .click();
@@ -378,7 +372,7 @@ try {
     name: "群聊",
     exact: true,
   });
-  if (!(await chineseSidebar.isVisible())) await enterCompanionMode("Yomni Bots");
+  if (!(await chineseSidebar.isVisible())) await openFirstBot(page);
   await chineseSidebar
     .getByRole("button", { name: groupName, exact: true })
     .click();

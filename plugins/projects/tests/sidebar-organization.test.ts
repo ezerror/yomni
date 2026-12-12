@@ -8,6 +8,17 @@ import {
 } from "../ui/app/sidebar-organization";
 import { projectDropIntent } from "../ui/app/sidebar-drag";
 
+it("keeps the position of contributed sections across restart without treating them as project folders", () => {
+  const section = "workspace:example.research";
+  const saved = parseOrganization(JSON.stringify({
+    ...defaultOrganization,
+    sectionOrder: ["projects", section, "recent"],
+    projectSections: { a: section },
+  }));
+  expect(saved.sectionOrder).toEqual(["projects", section, "recent", "pinned"]);
+  expect(saved.projectSections).toEqual({});
+});
+
 it("keeps all projects and changes section membership when reordering across sections", () => {
   const ids = ["a", "b", "c", "d", "new"];
   const grouped = createProjectSection(

@@ -72,6 +72,9 @@
               "conversationSource": {
                 "const": "project"
               },
+              "sidebarSection": {
+                "const": true
+              },
               "layout": {
                 "const": "shared"
               },

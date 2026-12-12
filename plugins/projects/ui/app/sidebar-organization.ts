@@ -45,7 +45,9 @@ export function parseOrganization(raw: string | null): SidebarOrganization {
       sections,
       sectionOrder: [
         ...new Set([
-          ...strings(value.sectionOrder).filter((id) => allowed.includes(id)),
+          ...strings(value.sectionOrder).filter(
+            (id) => allowed.includes(id) || id.startsWith("workspace:"),
+          ),
           ...allowed,
         ]),
       ],

@@ -260,10 +260,13 @@
   max-height: none;
   padding: 0;
 }
-.yomni-chat-app .app-sidebar .project-picker {
+.yomni-chat-app .app-sidebar :is(.project-picker, .workspace-sidebar-group) {
   flex: none;
   min-width: 0;
   margin: 12px 0 0;
+}
+.yomni-chat-app .app-sidebar .sidebar-section .workspace-sidebar-group {
+  margin: 0;
 }
 .yomni-chat-app
   .app-sidebar
@@ -271,10 +274,10 @@
   > :is(.project-picker, .yomni-chat-sidebar-section) {
   margin-top: 0;
 }
-.app-sidebar .project-picker .yomni-animated-sidebar-group-items {
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-items {
   grid-template-columns: minmax(0, 1fr);
 }
-.app-sidebar .project-picker .project-list {
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .project-list {
   min-width: 0;
 }
 .app-sidebar .conversation-list-heading-text {
@@ -428,12 +431,12 @@
 .app-sidebar .conversation-list[hidden] {
   display: none;
 }
-.app-sidebar .project-group-menu {
+.app-sidebar :is(.project-group-menu, .workspace-section-add) {
   position: relative;
   width: 24px;
   height: 24px;
 }
-.app-sidebar .project-group-menu > .yomni-menu-trigger {
+.app-sidebar :is(.project-group-menu, .workspace-section-add) > .yomni-menu-trigger {
   position: static;
   transform: none;
   width: 24px;
@@ -475,29 +478,29 @@
   color: var(--yomni-ink);
 }
 @media (pointer: coarse) {
-  .app-sidebar .project-group-menu > .yomni-menu-trigger {
+  .app-sidebar :is(.project-group-menu, .workspace-section-add) > .yomni-menu-trigger {
     opacity: 1;
   }
 }
 
-.app-sidebar .project-picker .yomni-animated-sidebar-group-heading {
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-heading {
   min-height: 32px;
   align-items: center;
 }
-.app-sidebar .project-picker .yomni-animated-sidebar-group-actions {
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-actions {
   display: flex;
   align-items: center;
   gap: 4px;
   flex: none;
 }
-.app-sidebar .project-picker .yomni-animated-sidebar-group-actions > button {
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-actions > button {
   width: 24px;
   height: 24px;
   padding: 0;
   display: grid;
   place-items: center;
 }
-.app-sidebar .project-picker .yomni-animated-sidebar-group-label > span {
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-label > span {
   display: inline-block;
   flex: none;
   width: 6px;
@@ -508,17 +511,17 @@
   transform: rotate(-45deg);
 }
 .app-sidebar
-  .project-picker
+  :is(.project-picker, .workspace-sidebar-group)
   .yomni-animated-sidebar-group-label[aria-expanded="true"]
   > span {
   transform: translateY(-2px) rotate(45deg);
 }
 
 /* Shared action grid: 24px controls, 5px trailing inset, 4px between columns. */
-.app-sidebar .project-picker .yomni-animated-sidebar-group-heading {
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-heading {
   padding-right: 5px;
 }
-.app-sidebar .project-picker .yomni-animated-sidebar-group-actions > button,
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-actions > button,
 .app-sidebar .conversation-list-heading > .yomni-menu-trigger,
 .app-sidebar .conversation-row > .yomni-menu-trigger {
   width: 24px;
@@ -536,7 +539,7 @@
 }
 
 /* Pointer focus must not keep row actions visible after the mouse leaves. */
-.app-sidebar .project-picker .yomni-animated-sidebar-group-actions,
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-actions,
 .app-sidebar .conversation-list-heading > .yomni-menu-trigger {
   opacity: 0;
 }
@@ -563,12 +566,12 @@
 .app-sidebar .conversation-row.active .conversation {
   font-weight: inherit;
 }
-.app-sidebar .project-picker .yomni-animated-sidebar-group-items {
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-items {
   gap: 0;
 }
 
 .app-sidebar .sidebar-group-toggle > svg,
-.app-sidebar .project-picker .yomni-animated-sidebar-group-label > span {
+.app-sidebar :is(.project-picker, .workspace-sidebar-group) .yomni-animated-sidebar-group-label > span {
   opacity: 0;
 }
 .app-sidebar .conversation-list-heading:hover .sidebar-group-toggle > svg,
@@ -577,12 +580,12 @@
   .sidebar-group-toggle
   > svg,
 .app-sidebar
-  .project-picker
+  :is(.project-picker, .workspace-sidebar-group)
   .yomni-animated-sidebar-group-heading:hover
   .yomni-animated-sidebar-group-label
   > span,
 .app-sidebar
-  .project-picker
+  :is(.project-picker, .workspace-sidebar-group)
   .yomni-animated-sidebar-group-heading:has(:focus-visible)
   .yomni-animated-sidebar-group-label
   > span {
@@ -595,13 +598,13 @@
 
 .app-sidebar .conversation-row > .yomni-menu-trigger,
 .app-sidebar .conversation-row .conversation-pin,
-.app-sidebar .project-group-menu > .yomni-menu-trigger,
+.app-sidebar :is(.project-group-menu, .workspace-section-add) > .yomni-menu-trigger,
 .app-sidebar .yomni-animated-sidebar-group-actions > button,
 .app-sidebar .conversation-list-heading > .yomni-menu-trigger {
   background: transparent !important;
 }
 .app-sidebar .yomni-chat-sidebar-section:hover .sidebar-group-toggle > svg,
-.app-sidebar .project-picker:hover .yomni-animated-sidebar-group-label > span {
+.app-sidebar :is(.project-picker, .workspace-sidebar-group):hover .yomni-animated-sidebar-group-label > span {
   opacity: 1;
 }
 

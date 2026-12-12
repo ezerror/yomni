@@ -1160,6 +1160,7 @@
             "title": "Yomni Bots",
             "description": "Chat and work with your bots",
             "layout": "shared",
+            "sidebarSection": true,
             "icon": "bot",
             "order": 20,
             "locales": {
@@ -1293,6 +1294,7 @@
     "yomni.ui.workspace-mode": 1,
     "yomni.ui.workspace-mode.conversation-routing": 1,
     "yomni.ui.workspace-mode.layout": 2,
+    "yomni.ui.workspace-mode.sidebar-section": 1,
     "yomni.conversations.executors.policy-mode": 1,
     "yomni.conversations.executors.resolve": 1,
     "yomni.services.callerAuthority": 1,

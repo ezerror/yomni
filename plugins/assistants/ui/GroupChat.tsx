@@ -4,7 +4,6 @@ import {
   FolderOpen,
   LoaderCircle,
   Pencil,
-  Plus,
   ShieldAlert,
   Square,
   Trash2,
@@ -69,22 +68,14 @@ export function GroupChatSidebar({
   groups,
   activeId,
   onSelect,
-  onCreate,
 }: {
   groups: readonly GroupSummary[];
   activeId?: string | null;
   onSelect(id: string): void;
-  onCreate(): void;
 }) {
   const { t } = useTranslation("assistants");
   return (
     <section className="yomni-group-sidebar" aria-label={t("groupChats")}>
-      <div className="yomni-group-sidebar-heading">
-        <span>{t("groupChats")}</span>
-        <GroupIconButton label={t("groupNew")} onClick={onCreate}>
-          <Plus size={15} aria-hidden />
-        </GroupIconButton>
-      </div>
       {groups.map((group) => (
         <Button
           key={group.id}

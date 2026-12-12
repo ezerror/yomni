@@ -11,9 +11,8 @@ import {
   nativeContributionCall,
   nativeServiceCall,
   prepareAccount,
-  selectWorkspaceMode,
+  openFirstBot,
   workbenchPage,
-  workspaceModeTrigger,
 } from "./native-services.mjs";
 
 const desktop = resolve(fileURLToPath(new URL("../../", import.meta.url)));
@@ -113,7 +112,7 @@ try {
   await prepareAccount(page, auth.credentials);
   await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await page.reload();
-  await expect(workspaceModeTrigger(page)).toHaveText("Yomni Code");
+  await expect(page.locator(".project-picker").first()).toBeVisible();
   await resizeNativeWorkbench(app, page, 1180, 820);
   await expectHome("new draft");
 
@@ -136,10 +135,10 @@ try {
   await page.getByRole("menuitem", { name: "代码审查员", exact: true }).click();
   await expect(executor()).toHaveText("代码审查员");
 
-  await selectWorkspaceMode(page, "Yomni Bots");
-  await expect(workspaceModeTrigger(page)).toHaveText("Yomni Bots");
+  await openFirstBot(page);
+  await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await expect(bar()).toHaveCount(0);
-  await selectWorkspaceMode(page, "Yomni Code");
+  await open(empty.id);
   await expect(executor()).toHaveText("代码审查员");
   await executor().click();
   await page.getByRole("menuitem", { name: "Yomni", exact: true }).click();

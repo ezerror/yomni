@@ -20,6 +20,8 @@ export type WorkspaceConversationResolutionResult =
 
 /** Optional content fields on a workspace-mode contribution; slot and kind remain version 1. */
 export interface WorkspaceModeConversationRouting {
+  /** Keep this shared mode's navigation alongside project navigation. */
+  readonly sidebarSection?: true | undefined;
   /** A declared read-only command admitted by this contribution's commands list. */
   readonly resolveConversation?: string | undefined;
   /** The ordinary project mode handles conversations unclaimed by other sources. */
@@ -106,6 +108,11 @@ export interface WorkspaceModeLayout<TNode = unknown> {
 
 /** Same trusted UI-module lifecycle as existing host renderers. TNode is the host framework's node. */
 export interface PluginWorkspaceModeProps<TNode = unknown> {
+  /** Inactive sections can use own commands, subscriptions and routed conversation links. Activate for drafts or custom views. */
+  readonly section?: {
+    readonly active: boolean;
+    activate(): void;
+  } | undefined;
   readonly api: {
     readonly signal: AbortSignal;
     readonly command: {

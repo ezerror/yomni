@@ -13,6 +13,7 @@ import "./assistant-i18n";
 import type { AssistantErrorAction } from "./assistant-i18n";
 
 export interface UseAssistantsOptions {
+  signal?: AbortSignal;
   onError?: (
     action: AssistantErrorAction,
     cause: unknown,
@@ -21,7 +22,7 @@ export interface UseAssistantsOptions {
 }
 
 /** Long-lived identities use the same host-result boundary as ordinary conversations. */
-export function useAssistants({ onError }: UseAssistantsOptions = {}) {
+export function useAssistants({ onError, signal }: UseAssistantsOptions = {}) {
   const { t } = useTranslation("assistants");
   const [items, setItems] = useState<readonly AssistantSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,7 +76,7 @@ export function useAssistants({ onError }: UseAssistantsOptions = {}) {
       version.current++;
       unsubscribe();
     };
-  }, [refresh]);
+  }, [refresh, signal]);
 
   const perform = useCallback(
     async <T>(

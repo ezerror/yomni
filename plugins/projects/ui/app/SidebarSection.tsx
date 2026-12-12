@@ -89,7 +89,9 @@ export function SidebarSection({
           updateOrganization((state) => ({
             ...state,
             sectionOrder: insertSidebarEntry(
-              state.sectionOrder,
+              state.sectionOrder.includes(id)
+                ? state.sectionOrder
+                : [id, ...state.sectionOrder],
               section,
               id,
               edge,

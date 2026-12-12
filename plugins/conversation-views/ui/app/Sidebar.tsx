@@ -28,7 +28,9 @@ import {
   type ConversationListProps,
 } from "../features/conversations/ConversationList";
 import "./sidebar.css";
+type SidebarSections = readonly import("@yomni/ui-runtime").WorkspaceSidebarSection[];
 export interface SidebarProjectPresentation {
+  readonly sections?: SidebarSections | undefined;
   readonly layout: string;
   readonly onLayout: (value: string) => void;
   readonly conversationStyle: "classic" | "cards";
@@ -39,6 +41,7 @@ export interface SidebarProjectPresentation {
 interface Props extends Omit<ConversationListProps, "activeId"> {
   readonly modeControl?: React.ReactNode;
   readonly workspaceContent?: React.ReactNode;
+  readonly sections?: SidebarSections | undefined;
   readonly conversationView: ConversationViewStore;
   readonly notificationClientId: string;
   readonly showNotifications?: boolean;
@@ -62,6 +65,7 @@ interface Props extends Omit<ConversationListProps, "activeId"> {
 export function Sidebar({
   modeControl,
   workspaceContent,
+  sections,
   conversationView,
   notificationClientId,
   showNotifications = true,
@@ -160,6 +164,7 @@ export function Sidebar({
           <ProjectSections
             render={(statusIds) =>
               projects(statusIds, {
+                sections,
                 layout,
                 onLayout: setLayout,
                 conversationStyle: detailed ? "cards" : "classic",
