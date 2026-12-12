@@ -66,7 +66,11 @@ export interface ScheduledRunSnapshot extends ScheduledRunResult {
 }
 
 /** Extra workflow tools do not modify the user's saved role definition. */
+export const SCHEDULED_ROLE_START_REJECTED = "SCHEDULED_ROLE_START_REJECTED";
 export interface ScheduledRoleOptions {
+  /** Select the named direct report from this caller's committed team in the same project.
+   * The provider resolves the frozen role and intersects its grants with the worker's current catalog. */
+  readonly teamSessionId?: string;
   /** Start an unrestricted native worktree conversation through the ordinary agent pipeline.
    * Requires a native Git worktree source, inherited tools and no role limits. */
   readonly nativeExecution?: boolean;
@@ -111,6 +115,8 @@ export interface TaskSourcePresentation {
 export interface ScheduledTaskSource {
   readonly taskId: string;
   readonly workbenchId: string;
+  /** Recover this exact owner/task/workbench conversation on repeated allocation. */
+  readonly reuseSession?: boolean;
   /** Optional display metadata for a plugin-owned task conversation. */
   readonly presentation?: TaskSourcePresentation;
   /** Ignored by the plugin API; bound to the calling plugin by the host. */

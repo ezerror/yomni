@@ -17,6 +17,11 @@ export interface PluginPanelRevealTarget {
   assertAvailable?(): void;
 }
 
+export interface PluginTaskPanelIdentity {
+  readonly taskId: string;
+  readonly workbenchId: string;
+}
+
 /** Owner-bound panel navigation available to trusted plugin backends. */
 export interface PluginPanelsApi {
   open(
@@ -32,6 +37,8 @@ export interface PluginPanelsApi {
     context: ToolContext,
     target: PluginPanelRevealTarget,
   ): Promise<void>;
+  /** A panel provider may navigate to its service caller's scheduled task from that caller's interactive UI. */
+  revealTask?(id: string, resource: string | undefined, task: PluginTaskPanelIdentity): Promise<void>;
   close(
     id: string,
     resource: string | undefined,

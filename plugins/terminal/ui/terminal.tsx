@@ -98,9 +98,10 @@ export default function TerminalPanel({
   const themeRef = useRef(snapshot.theme);
   themeRef.current = snapshot.theme;
   const startup = snapshot?.view.data as
-    | { startupError?: string; newLaunchRequired?: boolean; restartable?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean }
+    | { kind?: "conversation"; startupError?: string; newLaunchRequired?: boolean; restartable?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean }
     | undefined;
   const startupError = startup?.startupError;
+  const shellControls = startup?.kind !== "conversation";
   const shiftEnter = startup?.shiftEnter;
   const windowsInputRecords = startup?.windowsInputRecords === true;
   const restartableRef = useRef(false);
@@ -305,12 +306,12 @@ export default function TerminalPanel({
     const contextMenu = createTerminalContextMenu(terminal, api, clipboard, {
       available,
       selectionText,
-      terminalReference: () => id ? terminalReference(id) : undefined,
+      terminalReference: () => shellControls && id ? terminalReference(id) : undefined,
       locale: () => localeRef.current,
       canPaste: () => available() && !!id && !exited,
       paste: paste.paste,
       find: showFind,
-      canSplit: () => available() && !!id && !exited,
+      canSplit: () => shellControls && available() && !!id && !exited,
       split: (axis) => {
         const cwd = directories.at();
         return commands.execute("yomni.terminal.split", { tabId: id, axis, ...(cwd ? { cwd } : {}) });
@@ -325,10 +326,10 @@ export default function TerminalPanel({
           restarting = false;
         }
       },
-      canClear: () => available() && !!id && !clearingScrollback,
+      canClear: () => shellControls && available() && !!id && !clearingScrollback,
       clear: () => void clearScrollback(),
       quickCommands: {
-        load: async () => id ? readQuickCommands() : undefined,
+        load: async () => shellControls && id ? readQuickCommands() : undefined,
         manage: (initial) => setQuickCommandsDialog({
           initial,
           change: (input) => {
@@ -519,6 +520,8 @@ export default function TerminalPanel({
         });
     };
     const resizePty = () => {
+      // A conversation transcript wraps in xterm and has no operating-system PTY to resize.
+      if (!shellControls) return;
       const host = element.current;
       if (
         stopped ||
@@ -671,9 +674,9 @@ export default function TerminalPanel({
     )
       .then(async (info) => {
         if (stopped) return;
-        const state = await commands.execute<{ clearOffsets: number[] }>("yomni.terminal.scrollback", {
+        const state = shellControls ? await commands.execute<{ clearOffsets: number[] }>("yomni.terminal.scrollback", {
           tabId: info.id,
-        }).catch(() => undefined);
+        }).catch(() => undefined) : undefined;
         if (stopped) return;
         id = info.id;
         shell = info.shell ?? "";
@@ -784,7 +787,7 @@ export default function TerminalPanel({
       terminal.dispose();
       if (terminalRef.current === terminal) terminalRef.current = null;
     };
-  }, [api, clipboard, startupError, shiftEnter, windowsInputRecords, retry]);
+  }, [api, clipboard, shellControls, startupError, shiftEnter, windowsInputRecords, retry]);
   useEffect(() => {
     if (!active) {
       linkHintControls.current?.close();

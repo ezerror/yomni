@@ -73,9 +73,16 @@ export const activate: PluginModule["activate"] = async (host) => {
           settings: method("yomni.agent-tools.read", (input, context) =>
             owner.settings(input, context),
           ),
-          approvals: method("yomni.agent-tools.read", () =>
-            owner.approvals.snapshot(),
-          ),
+          approvals: method("yomni.agent-tools.read", (input, context) => {
+            const runId = (input as {runId?: unknown} | undefined)?.runId;
+            if (runId === undefined) return owner.approvals.snapshot();
+            if (typeof runId !== "string" || !runId || !context.sessionId)
+              throw new Error("Choose a conversation and run before reading its approvals.");
+            return owner.approvals.snapshot({
+              ...(context.projectId ? { projectId: context.projectId } : {}),
+              sessionId: context.sessionId, runId,
+            });
+          }),
           view: method("yomni.agent-tools.read", (input, context) =>
             owner.view(input, context),
           ),

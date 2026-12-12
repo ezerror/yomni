@@ -2088,6 +2088,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         (current.scheduledSource.owner !== source.owner ||
           current.scheduledSource.taskId !== source.taskId ||
           current.scheduledSource.workbenchId !== source.workbenchId ||
+          current.scheduledSource.originSessionId !== source.originSessionId ||
           current.scheduledSource.projectId !== source.projectId ||
           current.scheduledSource.baseCommit !== source.baseCommit ||
           current.scheduledSource.presentation?.label !==
@@ -2498,6 +2499,14 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       const current = await this.get(id);
       if (!current || current.projectId !== projectId)
         throw new Error("Conversation unavailable");
+      const existing = [...(current.pendingInputs ?? []), ...current.messages].find(
+        (item) => item.id === message.id,
+      );
+      if (existing) {
+        if (existing.role !== message.role || existing.content !== message.content)
+          throw new Error("Queued message identity conflicts with an existing message");
+        return;
+      }
       const before = messageAttachmentIds(current.pendingInputs ?? []);
       await this.attachments.change(
         id,

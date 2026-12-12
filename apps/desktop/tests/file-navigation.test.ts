@@ -17,7 +17,7 @@ import {
 } from "../src/main/plugins/navigation/file-navigation-service";
 import { FILE_OPEN_CAPABILITY, localizeMetadata } from "@yomni/contracts";
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
-import { withNativeWindow } from "../src/main/platform/native-window-context";
+import { currentNativeWindow, withNativeWindow } from "../src/main/platform/native-window-context";
 
 vi.mock("electron", () => ({
   BrowserWindow: {},
@@ -48,6 +48,31 @@ describe("revealing an owned panel in another conversation", () => {
   const panel = { id: "caller.panel", owner: "caller", slot: "yomni.ui.panel" };
   const resource = JSON.stringify({ instanceKey: "original-pane" });
 
+  it("concurrent registered commands retain the window that issued each request throughout async dispatch", async () => {
+    const host: SurfaceService = Object.create(SurfaceService.prototype);
+    const windows = [1, 2].map(id => ({id, isDestroyed: () => false}));
+    const entries = windows.map(parent => ({
+      id: String(parent.id), projectId: "project", owner: "scheduler", request,
+      parent, view: { webContents: {} },
+    }));
+    Object.assign(host, {
+      entries: new Map(entries.map(entry => [entry.id, entry])),
+      plugins: {
+        uiList: () => [],
+        publicSource: (_owner: string, _context: unknown, request: unknown, window: unknown) => ({request, window}),
+        sourceCommand: async () => {
+          await new Promise(resolve => setImmediate(resolve));
+          return currentNativeWindow().id;
+        },
+      },
+    });
+    expect(await Promise.all(entries.map(entry => host.executeRegisteredHostCommand(
+      entry.view.webContents as never, "registered.command", {}, 0,
+    )))).toEqual([1, 2]);
+    await expect(host.executeRegisteredHostCommand({} as never, "registered.command", {}, 0)).rejects.toThrow();
+    expect(() => currentNativeWindow()).toThrow();
+  });
+
   function prepare(
     target: typeof source & { deletedAt?: string; archived?: boolean } = source,
     targetPath?: string,
@@ -76,7 +101,7 @@ describe("revealing an owned panel in another conversation", () => {
         ...(assertAvailable ? { assertAvailable } : {}),
       }),
     );
-    return { reveal, view };
+    return { reveal, view, host, origin, window };
   }
 
   it("sends the existing panel resource and target conversation to the issuing window", async () => {
@@ -106,6 +131,27 @@ describe("revealing an owned panel in another conversation", () => {
     const { reveal, view } = prepare();
     await expect(reveal(() => { throw new Error("Closed resource"); })).rejects.toThrow("Closed resource");
     expect(view).not.toHaveBeenCalled();
+  });
+
+  it("opens an owned worker in its own worktree only from the issuing scheduler conversation", async () => {
+    const target = { ...source, workspaceBinding: { path: "worktree" }, scheduledSource: {
+      owner: "scheduler", projectId: "project", originSessionId: "session", taskId: "attempt", workbenchId: "team",
+    }};
+    const { host, view, window, origin } = prepare(target, "worktree");
+    Object.assign(host, {entries: new Map([["screen", {
+      parent: window, owner: "scheduler", projectId: "project", request: {id: "scheduler.panel", sessionId: "session"},
+    }]])});
+    const issue = {caller: "scheduler", surface: "scheduler.panel", taskId: "attempt", workbenchId: "team"};
+    const open = (request = issue) => withNativeWindow(window as never, () =>
+      host.revealPluginPanel("caller", origin, panel.id, resource, {sessionId: targetId}, request));
+    await open();
+    for (const field of ["caller", "surface", "taskId", "workbenchId"] as const)
+      await expect(open({...issue, [field]: "other"})).rejects.toThrow();
+    target.scheduledSource.originSessionId = "unrelated";
+    await expect(open()).rejects.toThrow();
+    expect(view).toHaveBeenCalledExactlyOnceWith("surfaces:open-conversation", {
+      projectId: "project", sessionId: targetId, panel: {id: panel.id, resource},
+    });
   });
 });
 

@@ -852,8 +852,8 @@ app.whenReady().then(async () => {
     close
       ? surfaces.closePluginPanel(owner, context, id, resource)
       : surfaces.openPluginPanel(owner, context, id, resource, options);
-  plugins.revealPanel = (owner, id, resource, context, target) =>
-    surfaces.revealPluginPanel(owner, context, id, resource, target);
+  plugins.revealPanel = (owner, id, resource, context, target, task) =>
+    surfaces.revealPluginPanel(owner, context, id, resource, target, task);
   let closing = false;
   let closed = false;
   const shutdownMark = (phase: string) => {

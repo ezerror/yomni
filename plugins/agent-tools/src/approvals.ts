@@ -79,13 +79,16 @@ export class ToolApprovals {
     private readonly changed: () => void,
     private readonly readOnlyPermission: (permission: string) => boolean,
   ) {}
-  snapshot(): AgentToolsApprovalSnapshot {
+  snapshot(scope?: Pick<ToolContext, "projectId" | "sessionId" | "runId">): AgentToolsApprovalSnapshot {
+    const pending = [...this.pending.values()].filter(item => !scope ||
+      (!item.context.signal.aborted && item.context.projectId === scope.projectId &&
+        item.context.sessionId === scope.sessionId && item.context.runId === scope.runId));
     return {
       mode: this.preferences.mode,
-      pending: [...this.pending.values()].map((value) =>
+      pending: pending.map((value) =>
         structuredClone(value.request),
       ),
-      remembered: this.preferences.remembered(),
+      remembered: scope ? [] : this.preferences.remembered(),
     };
   }
   private lowRisk(call: ToolCall, registry = this.registry()) {

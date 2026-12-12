@@ -285,6 +285,8 @@ export interface Conversation extends ConversationSummary {
     readonly owner: string;
     readonly taskId: string;
     readonly workbenchId: string;
+    /** Conversation from which the scheduler prepared this worker. */
+    readonly originSessionId?: string;
     readonly projectId: string;
     readonly presentation?: import("./plugin-scheduling").TaskSourcePresentation;
     readonly baseCommit?: string;

@@ -1,0 +1,271 @@
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+.orch-root {
+  min-height: 100dvh;
+  background: var(--yomni-page);
+  color: var(--yomni-ink);
+}
+.orch-board {
+  container-type: inline-size;
+  margin-inline: auto;
+  max-width: 58rem;
+  padding: 8px 14px 24px;
+  font-size: 13px;
+}
+.orch-board *,
+.orch-dialog * {
+  box-sizing: border-box;
+}
+.orch-board h2,
+.orch-board h3,
+.orch-dialog h3 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.orch-board h3,
+.orch-dialog h3 {
+  font-weight: 600;
+}
+.orch-toolbar,
+.orch-toolbar-buttons,
+.orch-subhead,
+.orch-title,
+.orch-machine-row,
+.orch-actions,
+.orch-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.orch-toolbar {
+  min-height: 34px;
+  border-bottom: 1px solid var(--yomni-line);
+  padding-bottom: 4px;
+}
+.orch-toolbar > .yomni-select-trigger {
+  flex: 1;
+  min-width: 0;
+  max-width: 24rem;
+}
+.orch-toolbar-buttons {
+  margin-inline-start: auto;
+  gap: 1px;
+}
+.orch-subhead {
+  margin-block: 12px 6px;
+}
+.orch-subhead h2 {
+  flex: 1;
+}
+.orch-board .yomni-icon-button {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 3px;
+}
+.orch-empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 9px;
+  padding: 32px 8px;
+  color: var(--yomni-muted);
+  text-align: center;
+}
+.orch-task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.orch-task-list li + li {
+  border-top: 1px solid var(--yomni-line);
+}
+.orch-task-list .yomni-button {
+  width: 100%;
+  height: auto;
+  min-height: 35px;
+  display: flex;
+  gap: 8px;
+  text-align: start;
+  white-space: normal;
+}
+.orch-task-list strong {
+  overflow-wrap: anywhere;
+  margin-inline-end: auto;
+  font-weight: 500;
+}
+.orch-status,
+.orch-muted,
+.orch-meta,
+.orch-record small,
+.orch-node small {
+  color: var(--yomni-muted);
+}
+.orch-status {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.orch-status[data-status="failed"],
+.orch-error {
+  color: var(--yomni-danger, var(--yomni-ink));
+}
+.orch-error {
+  margin-block: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.orch-detail {
+  padding-block-start: 6px;
+}
+.orch-detail .orch-title {
+  justify-content: space-between;
+  align-items: baseline;
+  margin-block: 8px 4px;
+}
+.orch-detail h2 {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.orch-spec,
+.orch-record p {
+  margin: 5px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.orch-transcript {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.orch-transcript li {
+  padding-block: 6px;
+}
+.orch-transcript li + li {
+  border-top: 1px solid var(--yomni-line);
+}
+.orch-transcript p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.orch-meta {
+  font-size: 12px;
+  flex-wrap: wrap;
+  margin-block: 6px 12px;
+}
+.orch-meta > span + span::before {
+  content: "·";
+  margin-inline-end: 6px;
+}
+.orch-actions {
+  flex-wrap: wrap;
+}
+.orch-detail section {
+  border-top: 1px solid var(--yomni-line);
+  margin-top: 12px;
+  padding-top: 9px;
+}
+.orch-detail section > h3 {
+  margin-bottom: 6px;
+}
+.orch-record {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  padding-block: 6px;
+}
+.orch-record > * {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.orch-machine-row {
+  justify-content: space-between;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.orch-machine-row strong,
+.orch-record > strong {
+  font-weight: 500;
+}
+.orch-machine-group + button {
+  margin-block: 4px 12px;
+}
+.orch-machine-group h3 {
+  margin-block: 6px;
+}
+.orch-fields {
+  display: grid;
+  gap: 10px;
+}
+.orch-fields > label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  font-size: 12px;
+}
+.orch-fields .yomni-select-trigger {
+  width: 100%;
+  max-width: 100%;
+}
+.orch-dialog {
+  max-width: calc(100dvw - 16px);
+}
+.orch-graph-scroll {
+  overflow: auto;
+  max-height: 60dvh;
+  border: 1px solid var(--yomni-line);
+  border-radius: 5px;
+}
+.orch-graph {
+  position: relative;
+}
+.orch-graph svg {
+  position: absolute;
+  inset: 0;
+  color: var(--yomni-muted);
+  pointer-events: none;
+}
+.orch-node-position {
+  position: absolute;
+}
+.orch-graph .orch-node {
+  width: 136px;
+  height: 44px;
+  display: grid;
+  align-content: center;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 0;
+  background: var(--yomni-card);
+}
+.orch-node strong,
+.orch-node small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.orch-node strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+@container (max-width: 300px) {
+  .orch-title,
+  .orch-machine-row {
+    flex-wrap: wrap;
+  }
+  .orch-subhead {
+    flex-wrap: wrap;
+  }
+  .orch-task-list .yomni-button {
+    gap: 4px;
+  }
+}

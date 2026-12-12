@@ -27,6 +27,9 @@ export class SessionInputQueue {
   ) {}
 
   async enqueue(input: EnqueueInput): Promise<void> {
+    if (input.messageId !== undefined &&
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.messageId))
+      throw new Error("Invalid queued message identity");
     const active = this.active(input.runId);
     const content = input.content.trim();
     if (
@@ -64,7 +67,7 @@ export class SessionInputQueue {
         false,
       );
     await this.conversations.queueInput(input.sessionId, input.projectId, {
-      id: randomUUID(),
+      id: input.messageId ?? randomUUID(),
       role: "user",
       content,
       createdAt: new Date().toISOString(),

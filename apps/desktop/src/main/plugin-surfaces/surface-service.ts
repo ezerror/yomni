@@ -24,6 +24,7 @@ import type {
   PluginPanelOpenOptions,
   PluginPanelSplitSource,
   PluginPanelRevealTarget,
+  PluginTaskPanelIdentity,
   PluginTerminalPort,
   SessionId,
   ToolContext,
@@ -59,6 +60,11 @@ import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 
 // Ordinary page snapshots/actions preserve request order until closed.
 // Terminal output uses a stream; terminal input uses registered commands.
+
+export interface ScheduledPanelOrigin extends PluginTaskPanelIdentity {
+  readonly caller: string;
+  readonly surface: string;
+}
 
 export interface Surface {
   publicController?: AbortController;
@@ -134,7 +140,8 @@ export class SurfaceService {
     epoch: number,
   ) {
     const source = await this.publicCommandSource(sender, epoch);
-    return this.plugins.sourceCommand(source, id, input);
+    if (!source.window || source.window.isDestroyed()) throw new Error("Frontend window unavailable");
+    return withNativeWindow(source.window, () => this.plugins.sourceCommand(source, id, input));
   }
   async executePageNativeCommand(
     page: {
@@ -1143,6 +1150,7 @@ export class SurfaceService {
     id: string,
     resource: string | undefined,
     target: PluginPanelRevealTarget,
+    task?: ScheduledPanelOrigin,
   ): Promise<void> {
     context.signal.throwIfAborted();
     const window = currentNativeWindow();
@@ -1159,8 +1167,17 @@ export class SurfaceService {
     ]);
     if (!source || source.deletedAt || source.archived || source.projectId !== projectId ||
       !destination || destination.deletedAt || destination.archived || destination.projectId !== projectId ||
-      sourceScope.path !== workspacePath || destinationScope.path !== workspacePath)
+      sourceScope.path !== workspacePath || (!task && destinationScope.path !== workspacePath))
       throw new Error("Panel navigation workspace changed");
+    if (task) {
+      const issued = [...this.entries.values()].some(entry => entry.parent === window && entry.owner === task.caller &&
+        entry.projectId === projectId && entry.request.id === task.surface && entry.request.sessionId === sessionId);
+      const scheduled = destination.scheduledSource;
+      if (!issued || !destinationScope.path || destinationScope.path !== destination.workspaceBinding?.path ||
+        !scheduled || scheduled.owner !== task.caller || scheduled.projectId !== projectId ||
+        scheduled.originSessionId !== sessionId || scheduled.taskId !== task.taskId || scheduled.workbenchId !== task.workbenchId)
+        throw new Error("The task does not belong to this conversation and provider.");
+    }
     const descriptor = this.plugins.uiList(projectId, targetSessionId).find((item) =>
       item.owner === owner && item.id === id && item.slot === "yomni.ui.panel" &&
       item.scope !== "project",

@@ -4,12 +4,20 @@
   "category": "productivity",
   "icon": "bot",
   "permissions": [
+    "yomni.runs.schedule",
+    "yomni.conversation-workflow.read",
+    "yomni.runs.execute",
+    "yomni.runs.interact",
     "yomni.storage.read",
     "yomni.storage.write",
     "yomni.runs.delegate",
     "yomni.executors.read"
   ],
-  "extensions": ["yomni.ui.settings"],
+  "extensions": [
+    "yomni.ui.settings",
+    "yomni.conversation.before-composer",
+    "yomni.ui.panel"
+  ],
   "locales": {
     "zh-CN": {
       "name": "智能体",
@@ -17,6 +25,10 @@
     }
   },
   "requiresHost": {
+    "yomni.plugin.slots": 1,
+    "yomni.extension.conversation.before-composer": 1,
+    "yomni.extension.ui.panel": 1,
+    "yomni.ui.named-slots": 1,
     "yomni.conversations.executors": 1,
     "yomni.conversations.executors.settings": 1,
     "yomni.conversations.executors.identity": 1,
@@ -26,6 +38,166 @@
     "yomni.context.selectService": 1
   },
   "tools": [
+    {
+      "id": "agent_orchestrate",
+      "title": "Coordinate team tasks",
+      "description": "Use for supervised or cross-machine work in a team conversation. Read the current run, role IDs and tasks with type=read. Use peers for paired execution machines and their role IDs, createRun with title, then createTask with runId, title, spec, deps and target {kind,peerId?,mode,worktree,roleId}. Start ready tasks by taskId in parallel. The coordinator receives results and worker questions; answer by messageId, resolve gates and dispatch newly ready tasks. Only an active attempt can report completion. A receiving team accepts an incoming task on its own machine.",
+      "contextCategory": "agents",
+      "requiredPermissions": ["yomni.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "read",
+              "peers",
+              "createRun",
+              "createTask",
+              "start",
+              "retry",
+              "stop",
+              "answer",
+              "send",
+              "openGate",
+              "resolveGate",
+              "ack"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "spec": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "taskId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "dispatchId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "messageId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "gateId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32000
+          },
+          "resolution": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32000
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32000
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "deps": {
+            "type": "array",
+            "maxItems": 128,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": ["local", "peer"]
+              },
+              "peerId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "worktree": {
+                "enum": ["current", "new"]
+              },
+              "mode": {
+                "enum": ["chat", "terminal"]
+              },
+              "roleId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            "required": ["kind", "worktree", "mode"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["type"],
+        "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "编排团队任务"
+        }
+      }
+    },
+    {
+      "id": "agent_worker_event",
+      "title": "Report to coordinator",
+      "description": "In an assigned worker session, send progress (type=send), ask a question then yield until the answer arrives (type=ask), or report the final outcome succeeded or failed (type=report). Include body. The host supplies the active assignment.",
+      "contextCategory": "agents",
+      "requiredPermissions": [],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": ["send", "ask", "report"]
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32000
+          },
+          "outcome": {
+            "enum": ["succeeded", "failed"]
+          }
+        },
+        "required": ["type", "body"],
+        "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "向协调者报告"
+        }
+      }
+    },
     {
       "id": "agent_roles",
       "contextCategory": "agents",
@@ -154,6 +326,136 @@
   "declarations": {
     "provides": {
       "access": [
+        {
+          "id": "yomni.agents.orchestration.read",
+          "title": "Read orchestration",
+          "description": "Read orchestration",
+          "locales": {
+            "zh-CN": {
+              "title": "读取任务编排",
+              "description": "读取任务编排"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh-CN": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.agents.orchestration.read"
+          }
+        },
+        {
+          "id": "yomni.agents.orchestration.mutate",
+          "title": "Manage orchestration",
+          "description": "Manage orchestration",
+          "locales": {
+            "zh-CN": {
+              "title": "管理任务编排",
+              "description": "管理任务编排"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh-CN": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.agents.orchestration.mutate"
+          }
+        },
+        {
+          "id": "yomni.agents.orchestration.peers",
+          "title": "List paired machines",
+          "description": "List paired machines",
+          "locales": {
+            "zh-CN": {
+              "title": "查看已配对机器",
+              "description": "查看已配对机器"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh-CN": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.agents.orchestration.peers"
+          }
+        },
+        {
+          "id": "yomni.agents.orchestration.pairing",
+          "title": "Pair execution machines",
+          "description": "Pair execution machines",
+          "locales": {
+            "zh-CN": {
+              "title": "配对执行机器",
+              "description": "配对执行机器"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh-CN": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.agents.orchestration.pairing"
+          }
+        },
+        {
+          "id": "yomni.agents.orchestration.open",
+          "title": "Open current worker",
+          "description": "Open current worker",
+          "locales": {
+            "zh-CN": {
+              "title": "打开当前执行者",
+              "description": "打开当前执行者"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh-CN": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.agents.orchestration.open"
+          }
+        },
         {
           "id": "yomni.agents.settings.read",
           "title": "Read agent settings",
@@ -507,6 +809,253 @@
       ],
       "commands": [
         {
+          "id": "yomni.agents.orchestration.read",
+          "title": "Read orchestration",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.runs.delegate",
+            "yomni.conversation-workflow.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.agents.orchestration.mutate",
+          "title": "Manage orchestration",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.storage.write",
+            "yomni.runs.delegate",
+            "yomni.runs.schedule",
+            "yomni.conversation-workflow.read",
+            "yomni.runs.execute",
+            "yomni.runs.interact"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
+                  "createRun",
+                  "createTask",
+                  "start",
+                  "retry",
+                  "stop",
+                  "answer",
+                  "send",
+                  "openGate",
+                  "resolveGate",
+                  "ack"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "spec": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100000
+              },
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "taskId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "dispatchId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "messageId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "gateId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32000
+              },
+              "resolution": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32000
+              },
+              "body": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32000
+              },
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "deps": {
+                "type": "array",
+                "maxItems": 128,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              },
+              "target": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": ["local", "peer"]
+                  },
+                  "peerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  },
+                  "worktree": {
+                    "enum": ["current", "new"]
+                  },
+                  "mode": {
+                    "enum": ["chat", "terminal"]
+                  },
+                  "roleId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": ["kind", "worktree", "mode"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["type"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.agents.orchestration.peers",
+          "title": "List paired machines",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.runs.delegate",
+            "yomni.conversation-workflow.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.agents.orchestration.pairing",
+          "title": "Pair execution machines",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.storage.write",
+            "yomni.runs.delegate",
+            "yomni.runs.schedule",
+            "yomni.conversation-workflow.read",
+            "yomni.runs.execute",
+            "yomni.runs.interact"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": ["invite", "connect", "remove", "revoke"]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "host": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "port": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535
+              },
+              "invitation": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2048
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            "required": ["type"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.agents.orchestration.open",
+          "title": "Open current worker",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.storage.write",
+            "yomni.runs.delegate",
+            "yomni.runs.schedule",
+            "yomni.conversation-workflow.read",
+            "yomni.runs.execute",
+            "yomni.runs.interact"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "taskId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "dispatchId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            "required": ["taskId"],
+            "additionalProperties": false
+          }
+        },
+        {
           "id": "yomni.agents.settings.read",
           "title": "读取智能体设置",
           "visibility": "private",
@@ -640,6 +1189,7 @@
                           "high",
                           "xhigh",
                           "max",
+                          "ultra",
                           "default"
                         ]
                       },
@@ -721,7 +1271,35 @@
       ]
     },
     "consumes": {
-      "slots": []
+      "commands": [
+        { "id": "yomni.frontend.open-conversation", "reason": "Open the selected worker conversation in this project." },
+        { "id": "yomni.frontend.copy-text", "reason": "Copy a team pairing invitation at the user's request." }
+      ],
+      "access": [
+        { "id": "yomni.terminal.agent-control.open-conversation", "reason": "Open the execution terminal for a worker owned by this team.", "optional": true }
+      ],
+      "slots": [
+        {
+          "id": "yomni.agents.orchestration.entry",
+          "target": {
+            "slot": "yomni.composer.before-input",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.agents.orchestration.entry"
+          }
+        },
+        {
+          "id": "yomni.agents.orchestration.panel",
+          "target": {
+            "slot": "yomni.app-conversations.panels",
+            "version": 1
+          },
+          "content": {
+            "renderer": "yomni.agents.orchestration.panel"
+          }
+        }
+      ]
     }
   },
   "settings": {
@@ -736,12 +1314,48 @@
     }
   },
   "frontends": {
+    "orchestration": { "root": "dist/ui", "entry": "orchestration.html" },
     "settings": {
       "root": "dist/ui",
       "entry": "settings.html"
     }
   },
   "consumes": {
+    "runScheduling": {
+      "contract": "yomni.runs.scheduling",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workerConversations": {
+      "contract": "yomni.conversations.workflow.query",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workerInput": {
+      "contract": "yomni.conversations.runs",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workerControl": {
+      "contract": "yomni.runs.control",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workerTerminal": {
+      "contract": "yomni.models.managed-terminal-control",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "toolAuthorizations": {
       "contract": "yomni.tools.authorizations",
       "apiVersion": 1,

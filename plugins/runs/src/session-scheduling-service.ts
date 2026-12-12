@@ -21,6 +21,7 @@ export class SessionSchedulingService {
       "get" | "hasActiveSession" | "isStarting" | "cancel"
     >,
     private readonly live?: Pick<RunLiveState, "read">,
+    private readonly approvalPending?: (target: ScheduledRunTarget, runId: string) => Promise<boolean>,
   ) {}
 
   async inspect(
@@ -155,6 +156,8 @@ export class SessionSchedulingService {
     if (conversation.run?.runId !== runId)
       return { outcome: "unknown", text: "", tools: [] };
     const inspected = await this.inspect(target, runId, owner);
+    const waiting = inspected.waitingForInput ||
+      (inspected.outcome === "running" && await this.approvalPending?.(target, runId));
     const live = this.live?.read(target.sessionId, runId);
     const result =
       inspected.outcome === "running"
@@ -188,7 +191,7 @@ export class SessionSchedulingService {
       ...(live?.eventSequence !== undefined
         ? { eventSequence: live.eventSequence }
         : {}),
-      ...(inspected.waitingForInput ? { waitingForInput: true } : {}),
+      ...(waiting && current.run.status === "running" ? { waitingForInput: true } : {}),
       tools: (live?.toolCalls ?? []).map((call) => ({
         id: call.id,
         name: call.name,

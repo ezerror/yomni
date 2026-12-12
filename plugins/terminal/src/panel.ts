@@ -14,6 +14,7 @@ import type { PluginRegistration, PluginUiRequest } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { basename, dirname, isRemotePath, remotePath } from "@yomni/plugin-sdk/workspace-path";
 import type { TerminalControl, TerminalProgram } from "./control";
+import type { ConversationTerminals } from "./conversation-terminal";
 import { resolveTerminalFile } from "./terminal-link-target";
 import { withWorkspaceOperation } from "@yomni/plugin-sdk/workspace-services";
 import { TerminalQuickCommands } from "./quick-commands";
@@ -26,6 +27,7 @@ type DomainPluginContext = PluginContext & AgentPluginCapabilities & DesktopPlug
 export function registerTerminalPanel(
   yomni: PluginRegistration<DomainPluginContext>,
   control: TerminalControl,
+  conversationTerminals?: ConversationTerminals,
 ) {
   const quickCommands = new TerminalQuickCommands(yomni.context.storagePath);
   for (const definition of manifest.declarations.provides.commands.filter(
@@ -250,6 +252,7 @@ export function registerTerminalPanel(
       const value = JSON.parse(request.resource || "{}");
       return {
         tabId: typeof value?.tabId === "string" ? value.tabId : "",
+        conversationTerminal: typeof value?.conversationTerminal === "string" ? value.conversationTerminal : undefined,
         handoffSession: typeof value?.handoffSession === "string" ? value.handoffSession : undefined,
         ticket:
           typeof value?.agentLaunchTicket === "string"
@@ -355,6 +358,8 @@ export function registerTerminalPanel(
       if (pending.get(scope) === opening) pending.delete(scope);
     }
   };
+  const conversationViews = new Map<string, Awaited<ReturnType<ConversationTerminals["prepare"]>>>();
+  yomni.context.signal.addEventListener("abort", () => conversationViews.clear(), { once: true });
   yomni.ui.renderer({
     id: "yomni.terminal.panel",
     scope: "conversation",
@@ -395,6 +400,18 @@ export function registerTerminalPanel(
       },
     },
     bindTerminal(request, context) {
+      if (resourceInput(request).conversationTerminal) {
+        const view = conversationViews.get(key(request, context));
+        if (!view) throw new Error("Open the terminal in its task conversation.");
+        const port = view.port(request.locale.startsWith("zh"));
+        return { snapshot: () => port.snapshot(), write: (value) => port.write(value),
+          resize: () => port.resize(), subscribe: (output) => port.subscribe(output),
+          close: () => {
+            port.close();
+            const binding = key(request, context);
+            if (conversationViews.get(binding) === view) conversationViews.delete(binding);
+          } };
+      }
       const { tabs, transfers } = stateFor(context);
       const resource = key(request, context);
       const tabId = resourceInput(request).tabId || tabs.get(resource);
@@ -411,6 +428,17 @@ export function registerTerminalPanel(
       };
     },
     async render(request, context) {
+      const conversationId = resourceInput(request).conversationTerminal;
+      if (conversationId) {
+        if (!conversationTerminals) throw new Error("Enable the task terminal provider.");
+        const prepared = await conversationTerminals.prepare(conversationId, context);
+        conversationViews.set(key(request, context), prepared);
+        return { title: request.locale.startsWith("zh") ? "任务终端" : "Task terminal",
+          data: { kind: "conversation", tabId: prepared.id, cwd: context.workspacePath, restartable: false,
+            config: (await yomni.context.config?.read())?.values ?? {},
+            binding: { projectId: context.projectId, sessionId: context.sessionId, root: context.workspacePath } },
+          children: [] };
+      }
       const title = request.locale.startsWith("zh") ? "终端" : "Terminal";
       const { ticket, handoffSession } = resourceInput(request);
       const agentLaunch = !!ticket;

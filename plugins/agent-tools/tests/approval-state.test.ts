@@ -75,6 +75,17 @@ async function fixture() {
   };
 }
 
+it("only reports pending approvals for the exact project, conversation and run", async () => {
+  const f = await fixture();
+  const decision = f.approvals.request(f.call, f.context);
+  expect(f.approvals.snapshot(f.context).pending).toHaveLength(1);
+  for (const key of ["projectId", "sessionId", "runId"] as const)
+    expect(f.approvals.snapshot({ ...f.context, [key]: "unrelated" }).pending).toHaveLength(0);
+  await f.decide(true);
+  expect(await decision).toBe(true);
+  expect(f.approvals.snapshot(f.context).pending).toHaveLength(0);
+});
+
 it("distinguishes refusal from timeout and removes the pending request", async () => {
   const f = await fixture();
   vi.useFakeTimers();

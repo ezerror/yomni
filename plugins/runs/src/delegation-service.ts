@@ -466,7 +466,7 @@ export class DelegationService {
     input: DelegateDefinition,
     fallback: import("./domain").ModelSelection,
     context: ToolContext,
-    workflow?: { owner: string; tools?: readonly string[] },
+    workflow?: { owner: string; tools?: readonly string[]; frozenTeamMember?: boolean },
     bindingRole?: "primary" | "member",
   ): Promise<DelegateExecution> {
     if (context.runId)
@@ -495,7 +495,7 @@ export class DelegationService {
     input: DelegateDefinition,
     fallback: import("./domain").ModelSelection,
     context: ToolContext,
-    workflow?: { owner: string; tools?: readonly string[] },
+    workflow?: { owner: string; tools?: readonly string[]; frozenTeamMember?: boolean },
     bindingRole?: "primary" | "member",
   ): Promise<DelegateExecution> {
     const definition = structuredClone(input);
@@ -568,7 +568,7 @@ export class DelegationService {
     )
       throw new Error("Invalid subagent tool selection");
     if (
-      Array.isArray(requested) &&
+      !workflow?.frozenTeamMember && Array.isArray(requested) &&
       requested.some((id) => !catalog.some((tool) => tool.id === id))
     )
       throw new Error(

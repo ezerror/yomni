@@ -1,4 +1,6 @@
 import { prepareConversationExecution } from "./conversation-execution";
+import { SCHEDULED_ROLE_START_REJECTED } from "@yomni/contracts";
+import { directReports, reportingManagers } from "./team-reporting";
 import {
   matchesToolWait,
   type PersistedToolWait,
@@ -471,7 +473,7 @@ export class RunService {
     optionsInput?: import("./domain").ScheduledRoleOptions,
   ): Promise<StartedRun> {
     const target = structuredClone(targetInput);
-    const role = structuredClone(roleInput);
+    let role = structuredClone(roleInput);
     const options =
       optionsInput === undefined ? undefined : structuredClone(optionsInput);
     if (
@@ -526,6 +528,7 @@ export class RunService {
         "Role task is already starting",
         true,
       );
+    let preflight = false;
     try {
       const conversation = await this.scheduling.owned(target, owner);
       if (conversation.scheduledSource?.workspace?.released)
@@ -542,6 +545,21 @@ export class RunService {
         throw new Error(
           "Role execution requires a fresh task-owned conversation",
         );
+      // Having verified the exact owner and a fresh session under its reservation, all
+      // failures before startReserved are a definite refusal of this launch.
+      preflight = true;
+      if (options?.teamSessionId !== undefined) {
+        const parent = typeof options.teamSessionId === "string" && options.teamSessionId
+          ? await this.conversations.get(options.teamSessionId as SessionId) : undefined;
+        const team = parent?.executionBinding;
+        if (!parent || parent.archived || parent.deletedAt || parent.delegationSource || parent.delegateExecution ||
+          parent.projectId !== target.projectId || !team || team.owner !== owner || team.kind !== "team" ||
+          scope !== target.projectId || options.nativeExecution)
+          throw new Error("The local team is unavailable for this worker.");
+        const member = directReports(team.members, reportingManagers(team, team.reference.id)).find((item) => item.id === role?.id);
+        if (!member || !Array.isArray(member.tools)) throw new Error("Choose a direct report of the local team.");
+        role = { ...member, selection: member.selection ?? team.execution.selection };
+      }
       const workspacePath = await this.workspacePath(
         target.projectId,
         sessionId,
@@ -580,6 +598,7 @@ export class RunService {
             : {}),
         };
         authorize();
+        preflight = false;
         return await this.startReserved(
           input,
           undefined,
@@ -599,7 +618,7 @@ export class RunService {
           signal,
           ...(workspacePath ? { workspacePath } : {}),
         },
-        { owner, ...(options ? { tools: options.workflowTools } : {}) },
+        { owner, ...(options ? { tools: options.workflowTools } : {}), ...(options?.teamSessionId ? { frozenTeamMember: true } : {}) },
       );
       const input: StartRunInput = {
         ...(target.projectId ? { projectId: target.projectId } : {}),
@@ -640,6 +659,7 @@ export class RunService {
                 : {}),
             }
           : undefined;
+        preflight = false;
         return await this.startReserved(
           input,
           message,
@@ -652,6 +672,10 @@ export class RunService {
         this.delegation.settled(sessionId);
         throw error;
       }
+    } catch (error) {
+      if (preflight && options?.teamSessionId)
+        throw new Error(`${SCHEDULED_ROLE_START_REJECTED}: ${error instanceof Error ? error.message : "Role preparation failed."}`, { cause: error });
+      throw error;
     } finally {
       this.registry.release(sessionId, token);
     }
@@ -862,6 +886,7 @@ export class RunService {
     },
     private readonly launchOwned: <T>(operation: () => T) => T = (operation) =>
       operation(),
+    approvalPending?: (target: import("./domain").ScheduledRunTarget, runId: string) => Promise<boolean>,
   ) {
     this.delegation = new DelegationService(
       conversations,
@@ -887,6 +912,7 @@ export class RunService {
       conversations,
       this.registry,
       this.live,
+      approvalPending,
     );
     this.queue = new SessionInputQueue(
       conversations,

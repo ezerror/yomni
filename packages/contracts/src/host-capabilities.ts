@@ -216,6 +216,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.context.panels.open": 1,
   "yomni.context.panels.splitPlacement": 1,
   "yomni.context.panels.reveal": 1,
+  "yomni.context.panels.revealTask": 1,
   "yomni.context.panels.close": 1,
   "yomni.context.config.read": 1,
   "yomni.context.promptDocuments.inspect": 1,

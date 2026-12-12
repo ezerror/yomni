@@ -24,6 +24,7 @@ import { TerminalSessions, sessionDefinition } from "./sessions";
 import { InteractiveCommands } from "./interactive";
 import { TerminalControl } from "./control";
 import { registerTerminalPanel } from "./panel";
+import { ConversationTerminals } from "./conversation-terminal";
 
 type DomainPluginContext = PluginContext &
   AgentPluginCapabilities &
@@ -48,13 +49,14 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     const sessions = new TerminalSessions(host);
     const interactive = new InteractiveCommands(host);
     const control = new TerminalControl(host);
+    const conversationTerminals = new ConversationTerminals(host);
     const controlDefinitions = new Map(
       declaredTools(manifest)
         .filter((item) => item.id.startsWith("terminal_"))
         .map((item) => [item.id, item]),
     );
     const registered = await definePlugin<DomainPluginContext>((yomni) => {
-      registerTerminalPanel(yomni, control);
+      registerTerminalPanel(yomni, control, conversationTerminals);
       registerTerminalPresentation(yomni, sessions, interactive);
     }).activate(host);
     const plans = new Map<string, Plan>();
@@ -130,6 +132,12 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         "yomni.terminal.agent-control": {
           ...MANAGED_TERMINAL_CONTROL_CONTRACT,
           methods: {
+            openConversation: {
+              requiredPermissions: ["yomni.runs.schedule"],
+              call(raw, context) {
+                return conversationTerminals.open(context, (raw as { reveal?: boolean } | null)?.reveal === true);
+              },
+            },
             finish: {
               requiredPermissions: ["yomni.process.spawn"],
               timeoutMs: 0,

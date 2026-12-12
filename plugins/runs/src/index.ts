@@ -535,6 +535,14 @@ export const activate: PluginModule["activate"] = async (host) => {
       },
     },
     launchOwned,
+    async (target, runId) => {
+      if (!host.services?.toolsCatalog) return false;
+      const client = new AgentToolsClient({ catalog: service("toolsCatalog") }).withScope({
+        ...(target.projectId ? { projectId: target.projectId } : {}),
+        sessionId: target.sessionId, signal: host.signal,
+      });
+      return (await client.approvals(runId)).pending.some(item => item.sessionId === target.sessionId && item.runId === runId);
+    },
   );
   run.delegation.backgroundTasks = async (child) => {
     if (!host.services?.taskCatalog || !child.run) return undefined;

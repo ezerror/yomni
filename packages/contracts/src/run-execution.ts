@@ -76,6 +76,8 @@ export type RunExecutionObservation = Omit<
   "projectId"
 > & { readonly projectId?: string | undefined };
 export interface RunQueueInput {
+  /** Stable UUID for a replayed transport delivery. Omit for an ordinary composer submission. */
+  readonly messageId?: string;
   readonly runId: RunId;
   readonly sessionId: SessionId;
   readonly projectId?: string | undefined;

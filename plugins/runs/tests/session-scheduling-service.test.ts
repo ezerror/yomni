@@ -133,6 +133,11 @@ describe("SessionSchedulingService", () => {
       registry,
       live,
     );
+    const pending = vi.fn(async () => true);
+    const withApproval = new SessionSchedulingService({ get: async () => conversation }, registry, live, pending);
+    expect((await withApproval.snapshot(target, runId, "owner")).waitingForInput).toBe(true);
+    await expect(withApproval.snapshot(target, runId, "unrelated")).rejects.toThrow();
+    expect(pending).toHaveBeenCalledExactlyOnceWith(target, runId);
     expect(await service.snapshot(target, runId, "owner")).toEqual({
       outcome: "running",
       text: "Draft [REDACTED]",

@@ -18,6 +18,10 @@
     }
   },
   "permissions": [
+    "yomni.conversation-workflow.read",
+    "yomni.runs.schedule",
+    "yomni.runs.execute",
+    "yomni.runs.interact",
     "yomni.storage.read",
     "yomni.storage.write",
     "yomni.agent-support.read",
@@ -715,6 +719,7 @@
     "yomni.context.command": 1,
     "yomni.context.processPort": 1,
     "yomni.context.panels.reveal": 1,
+    "yomni.context.panels.revealTask": 1,
     "yomni.context.panels.splitPlacement": 1,
     "yomni.command.settings": 1,
     "yomni.plugin.tools.workspaceEffects": 1,
@@ -1041,6 +1046,15 @@
             "kind": "command",
             "id": "yomni.terminal.presentation.act"
           }
+        },
+        {
+          "id": "yomni.terminal.agent-control.open-conversation",
+          "title": "Open task terminal",
+          "description": "Open an interactive terminal for a task conversation owned by the calling plugin.",
+          "locales": { "zh-CN": { "title": "打开任务终端", "description": "打开调用插件所属任务会话的交互终端。" } },
+          "group": { "id": "yomni.terminal", "title": "Terminal", "locales": { "zh-CN": { "title": "终端" } } },
+          "effect": "execute", "scope": "conversation",
+          "target": { "kind": "service-method", "contract": "yomni.models.managed-terminal-control", "operation": "openConversation" }
         },
         {
           "id": "yomni.terminal.agent-control.finish",
@@ -1923,6 +1937,9 @@
     }
   ],
   "consumes": {
+    "terminalConversations": { "contract": "yomni.conversations.workflow.query", "apiVersion": 1, "optional": true, "autoBind": true, "bindingMode": "dynamic" },
+    "terminalConversationInput": { "contract": "yomni.conversations.runs", "apiVersion": 1, "optional": true, "autoBind": true, "bindingMode": "dynamic" },
+    "terminalConversationControl": { "contract": "yomni.runs.control", "apiVersion": 1, "optional": true, "autoBind": true, "bindingMode": "dynamic" },
     "composerDraftEdits": {
       "contract": "yomni.composer.draft-edits",
       "apiVersion": 1,
@@ -1998,6 +2015,10 @@
     }
   },
   "optionalPermissions": [
+    "yomni.conversation-workflow.read",
+    "yomni.runs.schedule",
+    "yomni.runs.execute",
+    "yomni.runs.interact",
     "yomni.composer.write",
     "yomni.agent-support.read",
     "yomni.agent-support.manage",

@@ -67,6 +67,7 @@ const sourceSchema = z
     owner: z.string().optional(),
     taskId: z.string().min(1),
     workbenchId: z.string().min(1),
+    reuseSession: z.boolean().optional(),
     workspace: z.literal("git-worktree").optional(),
     baseCommit: z
       .string()
@@ -224,6 +225,24 @@ export class TaskCoordinator {
       source?.taskId ?? target.sessionId,
     ]);
     return this.locked(key, async () => {
+      if (source?.reuseSession) {
+        const prior = (await this.ownedTasks(owner, scope, source.taskId)).filter(
+          (item) => this.sameTask(item.scheduledSource, owner, scope, source.taskId, source.workbenchId),
+        );
+        if (prior.length > 1)
+          throw new Error("Multiple task conversations exist for this identity");
+        if (prior[0]) {
+          const found = prior[0];
+          if (found.archived || found.projectId !== target.projectId ||
+            (found.scheduledSource?.originSessionId && found.scheduledSource.originSessionId !== target.sessionId) ||
+            found.scheduledSource?.workspace?.released ||
+            found.scheduledSource?.baseCommit !== source.baseCommit ||
+            (found.scheduledSource?.workspace?.kind ?? undefined) !== source.workspace)
+            throw new Error("Task conversation is no longer available in this workspace");
+          return this.target(target.projectId, found.id, target.selection,
+            target.authorizationProjectId, found.workspaceBinding?.resourceId);
+        }
+      }
       // Resolve the original conversation before fresh allocation, retaining its resource reference.
       const validated = await this.target(
         target.projectId,
@@ -335,6 +354,8 @@ export class TaskCoordinator {
             owner,
             taskId: source.taskId,
             workbenchId: source.workbenchId,
+            ...(actual.scheduledSource?.originSessionId ? { originSessionId: actual.scheduledSource.originSessionId } :
+              fresh && validated.sessionId && validated.sessionId !== conversation.id ? { originSessionId: validated.sessionId } : {}),
             ...(scope ? { projectId: scope } : {}),
             ...(retained ? { workspace: retained } : {}),
             ...(source.baseCommit ? { baseCommit: source.baseCommit } : {}),

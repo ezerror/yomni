@@ -265,6 +265,7 @@ export class PluginService {
         resource: string | undefined,
         context: import("@yomni/contracts").ToolContext,
         target: import("@yomni/contracts").PluginPanelRevealTarget,
+        task?: import("../plugin-surfaces/surface-service").ScheduledPanelOrigin,
       ) => Promise<void>)
     | undefined;
   readonly config: PluginConfigStore;
@@ -1258,6 +1259,26 @@ export class PluginService {
         context.signal.throwIfAborted();
         if (!this.revealPanel) throw new Error("Panel navigation unavailable");
         return this.revealPanel(id, panelId, resource, context, target);
+      },
+      revealTask: async (panelId, resource, task) => {
+        const command = this.runtime.commands.currentContext();
+        const authority = command && this.runtime.commands.authority(command);
+        const call = this.runtime.currentServiceCall(id);
+        if (!this.runtime.available(id) || !command || !authority?.originRequest ||
+          authority.readOnly || call?.callerAuthority?.readOnly || !call?.caller || !call.sessionId ||
+          !command.projectId || call.projectId !== command.projectId ||
+          authority.originRequest.sessionId !== command.sessionId ||
+          !this.canSchedule(call.caller, command.projectId) || !this.revealPanel)
+          throw new Error("Open the scheduled task from its managing conversation.");
+        const verify = () => {
+          command.signal.throwIfAborted();
+          call.signal.throwIfAborted();
+          if (this.runtime.currentServiceCall(id) !== call)
+            throw new Error("Task provider invocation expired.");
+        };
+        await this.revealPanel(id, panelId, resource, command, { sessionId: call.sessionId, assertAvailable: verify }, {
+          caller: call.caller, surface: authority.originRequest.id, taskId: task.taskId, workbenchId: task.workbenchId,
+        });
       },
       close: async (panelId, resource, context) => {
         if (!this.runtime.available(id))

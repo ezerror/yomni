@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import { mkdir, mkdtemp, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { randomUUID } from "node:crypto";
 import type {
   DelegateDefinition,
   ModelAdapter,
@@ -1448,6 +1449,38 @@ test("default read-only task roles receive explicit workflow tools without inher
   } finally {
     await h.dispose();
   }
+});
+
+test("scheduled team runs resolve the local member and intersect its frozen grants with the worker catalog", async () => {
+  const h = await harness("success", true);
+  try {
+    const parent = await h.conversations.create(h.target.projectId);
+    const now = new Date().toISOString();
+    const parentRunId = randomUUID() as import("@yomni/contracts").RunId;
+    await h.conversations.beginRun(parent.id, h.target.projectId, {
+      id: randomUUID(), role: "user", content: "Start team", createdAt: now,
+    }, {
+      version: 1, runId: parentRunId, status: "running",
+      phase: "model", startedAt: now, updatedAt: now,
+    }, undefined, undefined, {
+      owner, reference: { source: "test.source", id: "team" }, kind: "team", name: "Local team",
+      revision: "1", execution: { prompt: "", toolIds: [], selection: h.target.selection, limits: {} },
+      members: [{ ...role, tools: ["read_fixture", "parent-only"] }, { ...role, id: "indirect", tools: [] }],
+      reportsTo: [{ memberId: "indirect", managerId: role.id }],
+    });
+    await h.conversations.finishRun(parent.id, h.target.projectId, parentRunId, "completed");
+    const options = { teamSessionId: parent.id, workflowTools: ["workflow_report"] };
+    await expect(h.api.startRole(h.target, { ...role, id: "indirect" }, "Task", h.lifetime.signal, options))
+      .rejects.toThrow("SCHEDULED_ROLE_START_REJECTED");
+    const forged = { ...role, tools: ["write_fixture"], prompt: "Injected prompt" };
+    const started = await h.api.startRole(h.target, forged, "Task", h.lifetime.signal, options);
+    expect((await h.settle(started.runId)).outcome).toBe("completed");
+    const actual = (await h.conversations.get(h.target.sessionId as SessionId))!.delegateExecution!;
+    expect(actual.prompt).toBe(role.prompt);
+    expect(actual.toolIds).toEqual(expect.arrayContaining(["read_fixture", "workflow_report"]));
+    expect(actual.toolIds).not.toContain("write_fixture");
+    expect(actual.toolIds).not.toContain("parent-only");
+  } finally { await h.dispose(); }
 });
 
 test("implementation and review use the same persisted task workspace across fresh conversations and host restart", async () => {

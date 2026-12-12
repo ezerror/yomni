@@ -13,13 +13,35 @@ import { settingsCommands } from "./ui.ts";
 import { describeRoles } from "./role-catalog.ts";
 import { delegation, executionContext } from "./delegation.ts";
 import { createExecutorSource } from "@yomni/plugin-sdk/executors";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
+import { OrchestrationExecution } from "./orchestration-execution.ts";
+import { OrchestrationService } from "./orchestration-service.ts";
+import {
+  orchestrationRenderers,
+  orchestrationSlotContributions,
+} from "./orchestration-ui.ts";
+import type { ToolContext } from "@yomni/contracts";
+import type { PairAction } from "./orchestration-peers.ts";
 
-type DomainPluginContext = PluginContext;
+type DomainPluginContext = PluginContext &
+  Pick<DesktopPluginCapabilities, "panels">;
+const orchestrationPrefix = "yomni.agents.orchestration.";
+function teamScope(context: ToolContext) {
+  if (!context.projectId || !context.sessionId)
+    throw new Error("Open a project team conversation.");
+  return { projectId: context.projectId, sessionId: context.sessionId };
+}
 
 const activateContributions: PluginModule<DomainPluginContext>["activate"] =
   async (host) => {
     const store = new AgentStore(host.storagePath);
     await store.load();
+    const orchestration = new OrchestrationService(
+      host.storagePath,
+      new OrchestrationExecution(host),
+    );
+    await orchestration.load();
+    host.lifetime.defer(() => orchestration.close());
     const commands: PluginCommandContribution[] = settingsCommands(
       host,
       store,
@@ -27,13 +49,66 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         .filter((command) => command.id.startsWith("yomni.agents.settings."))
         .map((command) => ({ ...command, visibility: "private" as const })),
     );
+    for (const definition of manifest.declarations.provides.commands.filter(
+      (c) => c.id.startsWith(orchestrationPrefix),
+    )) {
+      commands.push({
+        ...definition,
+        visibility: "private",
+        async run(input, execution) {
+          const scope = teamScope(execution.context);
+          const action = definition.id.slice(orchestrationPrefix.length);
+          if (action === "mutate")
+            return orchestration.mutate(
+              scope,
+              input as Parameters<typeof orchestration.mutate>[1],
+              true,
+            );
+          if (action === "open")
+            return orchestration.open(
+              scope,
+              (input as { taskId: string }).taskId,
+            );
+          await orchestration.roles(scope);
+          if (action === "peers") return orchestration.peers.view(scope);
+          if (action === "pairing")
+            return orchestration.peers.pair(scope, input as PairAction);
+          return orchestration.snapshot(scope);
+        },
+      });
+    }
     const tools: ToolContribution[] = manifest.tools.map((definition) => ({
       definition: {
         ...definition,
         contextCategory: "agents",
-        requiredPermissions: ["yomni.runs.delegate"],
+        requiredPermissions: definition.requiredPermissions,
       },
       async execute(input, context) {
+        if (definition.id === "agent_worker_event") {
+          if (!context.toolCallId)
+            throw new Error("Use the active worker conversation.");
+          return orchestration.worker(
+            teamScope(context),
+            input as Parameters<typeof orchestration.worker>[1],
+            context.runId + "/" + context.toolCallId,
+          );
+        }
+        if (definition.id === "agent_orchestrate") {
+          const scope = teamScope(context);
+          const action = input as { type: string };
+          if (action.type === "read" || action.type === "peers") {
+            const roles = await orchestration.roles(scope);
+            return action.type === "read"
+              ? { ...orchestration.snapshot(scope), roles }
+              : { peers: orchestration.peers.view(scope).peers };
+          }
+          if (!context.toolCallId)
+            throw new Error("Use the active team conversation.");
+          return orchestration.mutate(scope, {
+            ...(input as Parameters<typeof orchestration.mutate>[1]),
+            requestId: context.runId + "/" + context.toolCallId,
+          });
+        }
         const runs = delegation(host, context);
         const request = executionContext(context);
         const value = input as {
@@ -76,8 +151,14 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       },
     }));
     return {
-      commands,
+      commands: manifest.declarations.provides.commands.map(
+        ({ id }) => commands.find((command) => command.id === id)!,
+      ),
       tools,
+      slotContributions: orchestrationSlotContributions,
+      renderers: orchestrationRenderers(host, (context) =>
+        orchestration.roles(teamScope(context)).catch(() => []),
+      ),
       services: {
         "yomni.agents.source": createExecutorSource(host, {
           subscribe: (listener, scope) =>

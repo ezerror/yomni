@@ -95,10 +95,10 @@ export class AgentToolsClient {
       ...("scope" in input ? input.scope : {}),
     }) as Promise<AgentToolsSettings>;
   }
-  approvals(): Promise<AgentToolsApprovalSnapshot> {
+  approvals(runId?: string): Promise<AgentToolsApprovalSnapshot> {
     return this.handle("catalog").call(
       "approvals",
-      {},
+      runId === undefined ? {} : { runId },
       this.scope,
     ) as Promise<AgentToolsApprovalSnapshot>;
   }
