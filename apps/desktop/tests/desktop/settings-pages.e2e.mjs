@@ -41,7 +41,8 @@ for (const entry of lock.plugins) {
   );
   if (manifest.settings) pages.push({ id: entry.id, ...manifest.settings });
 }
-const plugins = process.env.YOMNI_TEST_BUNDLED_PLUGINS || await prepareBundledPlugins();
+const plugins =
+  process.env.YOMNI_TEST_BUNDLED_PLUGINS || (await prepareBundledPlugins());
 const env = {
   ...process.env,
   YOMNI_TEST_DATA: profile,
@@ -197,8 +198,12 @@ async function capture(label, mode, surface) {
           padding: s.padding,
         };
       };
+      const column = nodes.find(
+        (n) => n.matches(".yomni-settings-page") && visible(n),
+      );
       return {
         viewport: [innerWidth, innerHeight],
+        column: column && detail(column),
         headings: nodes
           .filter(
             (n) =>
@@ -245,6 +250,21 @@ async function capture(label, mode, surface) {
   await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
   expect(stats.headings.length, `${label}: one page heading`).toBe(1);
   expect(stats.headings[0].font, label).toBe("21px");
+  if (/^(page|modal)-(light|dark)-/.test(mode)) {
+    const workspace = await page.locator(".settings-content").boundingBox();
+    const left = (current.bounds?.x ?? 0) + stats.column.x - workspace.x;
+    const right = workspace.width - left - stats.column.width;
+    // Native plugin bounds are rounded to device-independent pixels.
+    expect(Math.abs(left - right), label).toBeLessThanOrEqual(2);
+    expect(stats.column.width, label).toBeLessThanOrEqual(808);
+    expect(stats.column.width, label).toBeGreaterThanOrEqual(
+      Math.min(workspace.width - 12, 808),
+    );
+    expect(
+      Math.abs(stats.headings[0].x - stats.column.x - 20),
+      label,
+    ).toBeLessThanOrEqual(1);
+  }
   expect(stats.overflow, label).toEqual([]);
   expect(
     stats.clippedPreviews,
@@ -254,6 +274,13 @@ async function capture(label, mode, surface) {
   return current;
 }
 async function open(presentation) {
+  // Close the previous dialog through the shell before reloading the fixture.
+  // This also releases any active native plugin view at the old dialog bounds.
+  const dialog = page.locator(".settings-dialog");
+  if (await dialog.isVisible()) {
+    await dialog.locator(".yomni-dialog-close").click();
+    await expect(dialog).toBeHidden();
+  }
   await page.evaluate(
     (value) => localStorage.setItem("yomni.settingsPresentation", value),
     presentation,
@@ -319,8 +346,9 @@ try {
   });
   await resizeNativeWorkbench(app, page, 1320, 900);
   await open("page");
-  await expect(page.locator(".settings-nav .yomni-animated-sidebar-item").nth(20))
-    .toBeVisible({ timeout: 15000 });
+  await expect(
+    page.locator(".settings-nav .yomni-animated-sidebar-item").nth(20),
+  ).toBeVisible({ timeout: 15000 });
   report.labels = (
     await page
       .locator(".settings-nav .yomni-animated-sidebar-item")

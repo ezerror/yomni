@@ -104,7 +104,7 @@ async function capture(name) {
             (node) =>
               visible(node) &&
               node.matches(
-                ".yomni-settings-page,.yomni-settings-split-layout,.connector-custom-form",
+                ".yomni-settings-page,.yomni-settings-split-layout,.yomni-settings-split-detail,.model-connection-detail,.connector-custom-form",
               ) &&
               node.scrollWidth > node.clientWidth + 1,
           )
@@ -212,24 +212,51 @@ try {
     });
   await resizeNativeWorkbench(app, page, 1320, 900);
   await open("page");
-  for (const label of ["常规", "外观", "网络", "模型", "连接器", "插件"]) {
+  for (const label of [
+    "常规",
+    "外观",
+    "网络",
+    "模型",
+    "执行引擎",
+    "连接器",
+    "插件",
+  ]) {
     await select(label);
     await capture(`page-light-${label}`);
   }
-  const ordinary = report.screenshots.filter((s) => s.name !== "page-light-模型");
-  const origins = ordinary.map((s) => s.headings[0]?.x);
+  const origins = report.screenshots.map((s) => s.headings[0]?.x);
   expect(Math.max(...origins) - Math.min(...origins)).toBeLessThanOrEqual(1);
-  for (const { column } of ordinary)
+  for (const { column } of report.screenshots)
     expect(column.width - column.leftInset - column.rightInset).toBe(768);
-  const models = report.screenshots.find((s) => s.name === "page-light-模型");
-  expect(models.column.width).toBeGreaterThan(808);
-  expect(models.column.width).toBeLessThanOrEqual(1280);
-  expect(models.headings[0].x).toBeLessThan(Math.min(...origins));
   check(
-    "Five standard pages share a 768px column and the provider workspace uses the wider layout",
+    "Settings, models and execution engines share a 768px column and title baseline",
   );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.evaluate(() => {
+    const container = document.querySelector(".settings-content");
+    window.settingsAnimations = [];
+    container.addEventListener("animationstart", (event) => {
+      if (event.animationName.startsWith("yomni-settings-"))
+        window.settingsAnimations.push(event.animationName);
+    });
+  });
   await select("模型");
   await expect(page.locator(".yomni-settings-split-back")).toBeHidden();
+  await expect
+    .poll(() => page.evaluate(() => window.settingsAnimations))
+    .toEqual(
+      expect.arrayContaining(["yomni-settings-enter", "yomni-settings-reveal"]),
+    );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => {
+    window.settingsAnimations = [];
+  });
+  await select("执行引擎");
+  await select("模型");
+  await expect(page.locator(".model-connection-detail")).toBeVisible();
+  expect(await page.evaluate(() => window.settingsAnimations)).toEqual([]);
+  await page.emulateMedia({ reducedMotion: null });
+  check("Page and detail transitions run normally and respect reduced motion");
 
   await select("网络");
   await page.getByRole("combobox", { name: "代理模式", exact: true }).click();

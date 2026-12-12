@@ -20,6 +20,11 @@
   min-block-size: 50px;
   padding-block: 7px;
   scroll-margin-block: 24px;
+  transition: background-color var(--yomni-settings-feedback-time) ease-out;
+}
+
+.agent-launch-list-row:hover {
+  background-color: var(--yomni-settings-row-hover);
 }
 
 .agent-launch-list-row + .agent-launch-list-row {

@@ -112,22 +112,18 @@ async function expectProviderAlignment() {
       return { x, right, width };
     };
     return {
-      navigation: rect(".settings-nav"),
+      workspace: rect(".settings-content"),
       heading: rect(".model-connections-v2 .yomni-settings-heading"),
       search: rect(".model-connections-sidebar"),
       page: rect(".model-connections-v2 > .yomni-settings-page"),
     };
   });
-  assert.ok(
-    bounds.search.x - bounds.navigation.right >= 0 &&
-      bounds.search.x - bounds.navigation.right <= 32,
-    "Provider workspace stays next to settings navigation as the window grows",
-  );
+  const left = bounds.heading.x - bounds.workspace.x;
+  const right = bounds.workspace.right - bounds.heading.right;
+  assert.ok(Math.abs(left - right) <= 1, "Model settings stay centered");
   assert.ok(Math.abs(bounds.heading.x - bounds.search.x) <= 1);
-  assert.ok(
-    bounds.page.width <= 1280,
-    "Model details keep a readable maximum width",
-  );
+  assert.equal(bounds.page.width, 808);
+  assert.equal(bounds.heading.width, 768);
 }
 try {
   app = await electron.launch({
@@ -415,7 +411,7 @@ try {
   await resizeNativeWorkbench(app, page, 1320, 900);
   await expectProviderAlignment();
   report.checks.push(
-    "Provider workspace stays beside settings navigation with a bounded detail width in ordinary and maximized windows",
+    "Models share the centered settings column in ordinary and maximized windows",
   );
   await expect(
     page

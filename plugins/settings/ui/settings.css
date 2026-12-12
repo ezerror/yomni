@@ -68,9 +68,7 @@
   min-width: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-}
-.desktop-settings-ui .settings-content-ui {
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
 }
 .desktop-settings-ui.yomni-settings-codex .settings-nav {
   display: flex;
@@ -141,7 +139,12 @@
 }
 .desktop-settings-ui .settings-nav .yomni-animated-sidebar-item-icon {
   color: color-mix(in srgb, var(--yomni-ink) 76%, var(--yomni-page));
+  transition: color var(--yomni-settings-feedback-time) ease-out;
 }
+.desktop-settings-ui
+  .settings-nav
+  .yomni-animated-sidebar-item:hover
+  .yomni-animated-sidebar-item-icon,
 .desktop-settings-ui
   .settings-nav
   [aria-current="page"]
@@ -168,6 +171,7 @@
 }
 .settings-nav .yomni-animated-sidebar-group-actions {
   opacity: 0;
+  transition: opacity var(--yomni-settings-feedback-time) ease-out;
 }
 .settings-nav
   .yomni-animated-sidebar-group-heading:hover

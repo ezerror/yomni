@@ -367,7 +367,7 @@ function ModelConnections({
           setEditorRevision((value) => value + 1);
         }}
       />
-      <SettingsPage title={zh ? "模型" : "Models"} width="wide">
+      <SettingsPage title={zh ? "模型" : "Models"}>
         {error && (
           <DialogNotice tone="error">
             {error}
@@ -499,7 +499,11 @@ function ModelConnections({
             </aside>
           }
         >
-          <main className="model-connection-detail" ref={detail}>
+          <main
+            className="model-connection-detail"
+            key={current?.key}
+            ref={detail}
+          >
             {current ? (
               <>
                 <header className="model-connection-detail-heading">
