@@ -1,4 +1,5 @@
 import {
+  MODEL_INPUT_IMAGE_BUDGET,
   MODEL_INPUT_MEDIA_LIMIT,
   MODEL_NO_VISIBLE_RESPONSE,
   MODEL_RESPONSE_REFUSED,
@@ -14,6 +15,7 @@ export function modelRunError(
 ):
   | ModelConnectionError
   | "MODEL_NO_VISIBLE_RESPONSE"
+  | typeof MODEL_INPUT_IMAGE_BUDGET
   | typeof MODEL_INPUT_MEDIA_LIMIT
   | typeof MODEL_RESPONSE_REFUSED
   | undefined {
@@ -23,7 +25,11 @@ export function modelRunError(
     message.endsWith(`: ${MODEL_NO_VISIBLE_RESPONSE}`)
   )
     return "MODEL_NO_VISIBLE_RESPONSE";
-  const terminal = [MODEL_INPUT_MEDIA_LIMIT, MODEL_RESPONSE_REFUSED] as const;
+  const terminal = [
+    MODEL_INPUT_IMAGE_BUDGET,
+    MODEL_INPUT_MEDIA_LIMIT,
+    MODEL_RESPONSE_REFUSED,
+  ] as const;
   const code = terminal.find(
     (value) => message === value || message.endsWith(`: ${value}`),
   );

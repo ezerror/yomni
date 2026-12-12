@@ -911,6 +911,8 @@ export const zhCN = {
     "模型已结束，但没有返回可显示的答复。请在当前会话发送消息继续，或切换模型后重试。",
   "conversation.modelError.MODEL_INPUT_MEDIA_LIMIT":
     "本次请求超出了模型的请求大小或图片数量限制。请减少图片数量、缩小图片，或切换模型后重试。",
+  "conversation.modelError.MODEL_INPUT_IMAGE_BUDGET":
+    "本次请求需要的图片超出了可用上下文。请减少图片数量，或换用上下文更大的模型。",
   "conversation.modelError.MODEL_RESPONSE_REFUSED":
     "模型拒绝了本次请求。你可以修改消息后重新发送。",
   "model.profile": "模型服务",

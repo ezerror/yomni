@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MODEL_INPUT_IMAGE_BUDGET,
   MODEL_INPUT_MEDIA_LIMIT,
   MODEL_NO_VISIBLE_RESPONSE,
   MODEL_RESPONSE_REFUSED,
@@ -15,6 +16,11 @@ describe("model run error presentation", () => {
     expect(modelRunError(MODEL_INPUT_MEDIA_LIMIT)).toBe(MODEL_INPUT_MEDIA_LIMIT);
     expect(modelRunError(`MODEL_REQUEST_REJECTED: ${MODEL_INPUT_MEDIA_LIMIT}`))
       .toBe(MODEL_INPUT_MEDIA_LIMIT);
+  });
+  it("localizes the local context budget error for required images", () => {
+    expect(modelRunError(MODEL_INPUT_IMAGE_BUDGET)).toBe(MODEL_INPUT_IMAGE_BUDGET);
+    expect(modelRunError(`Error: ${MODEL_INPUT_IMAGE_BUDGET}`))
+      .toBe(MODEL_INPUT_IMAGE_BUDGET);
   });
   it("recognizes a saved API rejection with duplicate wrappers and a provider JSON body", () => {
     const message =

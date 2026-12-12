@@ -68,11 +68,30 @@ export interface ModelRequest {
   readonly sessionId: SessionId;
   readonly runId: RunId;
   readonly messages: readonly ChatMessage[];
+  /** Transient model input projection. The conversation and its attachments stay unchanged. */
+  readonly userImages?: UserImageInputPlan;
   readonly tools: readonly ToolDefinition[];
   readonly signal: AbortSignal;
 }
 
+export interface UserImageSelection {
+  readonly attachmentIds: readonly string[];
+  readonly includeInline: boolean;
+}
+
+export type UserImageInput = ReadonlyMap<string, UserImageSelection>;
+
+export interface UserImageInputPlan {
+  readonly selected: UserImageInput;
+  /** Current images and explicitly referenced images that a budget fallback must retain. */
+  readonly protected: UserImageInput;
+}
+
 export interface ModelAdapter {
+  planUserImages?(
+    request: Pick<ModelRequest, "messages" | "runId">,
+    history: readonly ChatMessage[],
+  ): UserImageInputPlan;
   stream(request: ModelRequest): AsyncIterable<ModelStreamEvent>;
 }
 

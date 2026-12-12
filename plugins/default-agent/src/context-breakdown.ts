@@ -5,6 +5,7 @@ import {
   type ContextBreakdown,
   type PromptDocumentBlock,
   type ToolDefinition,
+  type UserImageInputPlan,
 } from "@yomni/contracts";
 import { estimateContext, estimateTextTokens } from "./context-manager";
 
@@ -13,6 +14,7 @@ export function estimateContextBreakdown(
   messages: readonly ChatMessage[],
   tools: readonly ToolDefinition[],
   policyBlocks: readonly PromptDocumentBlock[] = [],
+  userImages?: UserImageInputPlan,
 ): ContextBreakdown {
   const counts = new Map<ContextCategory, number>();
   const add = (category: ContextCategory, tokens: number) =>
@@ -20,7 +22,7 @@ export function estimateContextBreakdown(
   // estimateContext([], []) includes the empty tool-list envelope once.
   const emptyTools = estimateContext([]);
   messages.forEach((message, index) => {
-    const cost = estimateContext([message]) - emptyTools;
+    const cost = estimateContext([message], [], userImages) - emptyTools;
     if (index === 0 && message.role === "system" && policyBlocks.length) {
       const spans: { block: PromptDocumentBlock; start: number }[] = [];
       for (const block of policyBlocks) {

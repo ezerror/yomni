@@ -9,10 +9,7 @@ import {
   type ContextOptions,
 } from "./context-manager";
 import { addUsage } from "./token-usage";
-import {
-  ModelLimitError,
-  ModelStreamInterruptedError,
-} from "@yomni/contracts";
+import { ModelLimitError, ModelStreamInterruptedError } from "@yomni/contracts";
 import { ContinuingModel } from "./model-continuation";
 import { RunBudget, type RunLimits } from "./run-budget";
 import type { ChatMessage, TokenUsage } from "@yomni/contracts";
@@ -187,7 +184,9 @@ export class AgentLoop implements AgentRuntime {
       // Derived plugin context never enters persisted history or compaction input.
       // Reserve space using the same conservative estimator as normal context.
       const headroom =
-        context.inputBudget - estimateContext(prepared.messages, tools) - 256;
+        context.inputBudget -
+        estimateContext(prepared.messages, tools, prepared.userImages) -
+        256;
       if (this.#collectContext && headroom > 0) {
         const snippets = await this.#collectContext({
           sessionId: request.sessionId,
@@ -227,7 +226,10 @@ export class AgentLoop implements AgentRuntime {
           if (latestUserIndex >= 0) {
             const withContext = [...prepared.messages];
             withContext.splice(latestUserIndex, 0, contextMessage);
-            if (estimateContext(withContext, tools) <= context.inputBudget)
+            if (
+              estimateContext(withContext, tools, prepared.userImages) <=
+              context.inputBudget
+            )
               prepared.messages = withContext;
           }
         }
@@ -249,6 +251,7 @@ export class AgentLoop implements AgentRuntime {
         prepared.messages,
         tools,
         transformed ?? policyBlocks,
+        prepared.userImages,
       );
       const contextInput = breakdown.estimatedTokens;
       yield {
@@ -264,6 +267,7 @@ export class AgentLoop implements AgentRuntime {
             ...request,
             recovery,
             messages: prepared.messages,
+            ...(prepared.userImages ? { userImages: prepared.userImages } : {}),
             tools,
           }),
           request.signal,
@@ -289,7 +293,7 @@ export class AgentLoop implements AgentRuntime {
             roundUsage = event.usage;
             budgetConsumption += event.usage
               ? event.usage.inputTokens + event.usage.outputTokens
-              : estimateContext(prepared.messages, tools) +
+              : contextInput +
                 estimateTextTokens(
                   JSON.stringify({ content, thinking, calls, blocks }),
                 );
@@ -335,7 +339,7 @@ export class AgentLoop implements AgentRuntime {
           recovery.tryConsume("context")
         ) {
           contextRetries++;
-          context.reduceBudget(estimateContext(prepared.messages, tools));
+          context.reduceBudget(contextInput);
           continue;
         }
         if (error instanceof ModelStreamInterruptedError) {
@@ -440,7 +444,12 @@ export class AgentLoop implements AgentRuntime {
       // Hosts commit this intent before advancing into any side-effecting call.
       yield { type: "tool-round-prepared", assistant: turn[0]! };
       const resultBudget = context.resultTokenBudget(
-        { ...request, messages: prepared.messages, tools },
+        {
+          ...request,
+          messages: prepared.messages,
+          ...(prepared.userImages ? { userImages: prepared.userImages } : {}),
+          tools,
+        },
         turn[0]!,
       );
       for (const batch of toolBatches(calls, toolCatalog)) {

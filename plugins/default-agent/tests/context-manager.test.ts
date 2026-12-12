@@ -38,7 +38,12 @@ it("bounds serialized summary requests including escaped handoff text", async ()
   expect(result.checkpoint).toBeDefined();
 });
 import { AgentLoop } from "../src/agent-loop";
-import { type ModelAdapter } from "@yomni/contracts";
+import {
+  MODEL_INPUT_IMAGE_BUDGET,
+  type ModelAdapter,
+  type ModelRequest,
+  type UserImageSelection,
+} from "@yomni/contracts";
 
 const request = {
   sessionId: "s" as SessionId,
@@ -83,6 +88,97 @@ function summarizer(): { model: ModelAdapter; calls: number[] } {
     },
   };
 }
+
+it("budgets the planned image count and drops only unneeded historical uploads before inference", async () => {
+  const raw = [
+    message("old", "user", "Keep this earlier text"),
+    message("current", "user", "Compare these two images"),
+  ];
+  const old = { attachmentIds: ["old-image"], includeInline: true };
+  const current = { attachmentIds: ["first", "second"], includeInline: true };
+  const selected = new Map<string, UserImageSelection>([
+    ["old", old],
+    ["current", current],
+  ]);
+  const protectedImages = new Map([
+    ["old", { attachmentIds: [], includeInline: false }],
+    ["current", current],
+  ]);
+  const forwarded: ModelRequest[] = [];
+  const loop = new AgentLoop({
+    model: {
+      planUserImages: () => ({ selected, protected: protectedImages }),
+      async *stream(input) {
+        forwarded.push(input);
+        yield { type: "text-delta", text: "Compared." };
+        yield { type: "completed" };
+      },
+    },
+    context: { inputBudget: 12_000 },
+  });
+  const events = [];
+  for await (const event of loop.run({ ...request, messages: raw }))
+    events.push(event);
+  expect(forwarded).toHaveLength(1);
+  expect(forwarded[0]?.userImages?.selected).toBe(protectedImages);
+  expect(forwarded[0]?.messages.slice(-2)).toEqual(raw);
+  expect(events.some((event) => event.type === "context-compacting")).toBe(
+    false,
+  );
+  const usage = events.find(
+    (event) => event.type === "context-usage" && event.phase === "start",
+  );
+  expect(usage).toMatchObject({
+    inputTokens: estimateContext(forwarded[0]!.messages) + 8_192,
+    breakdown: {
+      parts: expect.arrayContaining([
+        {
+          category: "user",
+          tokens: estimateContext(raw) - estimateContext([]) + 8_192,
+        },
+      ]),
+    },
+  });
+});
+
+it("reports the protected image budget before calling the model even with a trailing delegate report", async () => {
+  const stream = vi.fn<ModelAdapter["stream"]>(async function* () {
+    yield { type: "completed" };
+  });
+  const images = new Map([
+    [
+      "current",
+      { attachmentIds: ["first", "second", "third"], includeInline: true },
+    ],
+  ]);
+  const context = new ContextManager(
+    {
+      stream,
+      planUserImages: () => ({ selected: images, protected: images }),
+    },
+    { inputBudget: 12_000 },
+  );
+  const report: ChatMessage = {
+    ...message("delegation", "user", "Delegated result."),
+    delegationReport: {
+      name: "Fixture",
+      status: "completed",
+      report: "Complete",
+      sessionId: request.sessionId,
+      parentRunId: request.runId,
+    },
+  };
+  await expect(
+    context.prepare({
+      ...request,
+      messages: [
+        message("current", "user", "Compare these three images"),
+        report,
+      ],
+    }),
+  ).rejects.toThrow(MODEL_INPUT_IMAGE_BUDGET);
+  expect(stream).not.toHaveBeenCalled();
+});
 
 it("compacts without mutating history, preserving exact user requirements and recent context", async () => {
   const raw = history();

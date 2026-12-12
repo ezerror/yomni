@@ -10,11 +10,16 @@ import { addUsage } from "./token-usage";
 
 /** Continue text or regenerate incomplete tool calls before any complete call is emitted. */
 export class ContinuingModel implements ModelAdapter {
+  readonly planUserImages?: NonNullable<ModelAdapter["planUserImages"]>;
+
   constructor(
     private readonly model: ModelAdapter,
     private readonly maxContinuations = 2,
     private readonly inputBudget = Infinity,
-  ) {}
+  ) {
+    if (model.planUserImages)
+      this.planUserImages = model.planUserImages.bind(model);
+  }
 
   async *stream(request: ModelRequest): AsyncIterable<ModelStreamEvent> {
     let text = "";
@@ -79,7 +84,8 @@ export class ContinuingModel implements ModelAdapter {
         : request.messages;
       if (
         attempt &&
-        estimateContext(messages, request.tools) > this.inputBudget
+        estimateContext(messages, request.tools, request.userImages) >
+          this.inputBudget
       )
         throw new Error("MODEL_CONTINUATION_CONTEXT_BUDGET_EXCEEDED");
       try {

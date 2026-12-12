@@ -3,6 +3,7 @@ import type { TokenUsage } from "./session";
 export const MODEL_NO_VISIBLE_RESPONSE =
   "The model finished without returning a visible reply. Send a message in this conversation to continue, or switch models and try again.";
 export const MODEL_INPUT_MEDIA_LIMIT = "MODEL_INPUT_MEDIA_LIMIT";
+export const MODEL_INPUT_IMAGE_BUDGET = "MODEL_INPUT_IMAGE_BUDGET";
 export const MODEL_RESPONSE_REFUSED = "MODEL_RESPONSE_REFUSED";
 
 export type ModelInputRejection = "image-count" | "payload-size";

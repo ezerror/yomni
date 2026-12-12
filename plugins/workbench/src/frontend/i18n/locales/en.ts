@@ -964,6 +964,8 @@ export const en: Record<keyof typeof zhCN, string> &
     "The model finished without returning a visible reply. Send a message in this conversation to continue, or switch models and try again.",
   "conversation.modelError.MODEL_INPUT_MEDIA_LIMIT":
     "The request exceeds the model's size or image count limit. Try sending fewer or smaller images, or use a different model.",
+  "conversation.modelError.MODEL_INPUT_IMAGE_BUDGET":
+    "The images required for this request exceed the available context. Send fewer images or switch to a model with a larger context window.",
   "conversation.modelError.MODEL_RESPONSE_REFUSED":
     "The model declined this request. You can revise your message and send it again.",
   "model.profile": "Provider",

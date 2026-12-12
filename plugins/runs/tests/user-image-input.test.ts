@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
+  ChatMessage,
   ModelAdapter,
   ModelInputRejection,
   ModelProfile,
@@ -64,6 +65,46 @@ describe("historical image recovery", () => {
   const historical = imageMessage("old", "An earlier image");
   const referenced = imageMessage("keep", "An explicitly requested image");
   const newest = imageMessage("new", "Compare with attachment:keep.");
+
+  it("restores one reference from outside the compacted request while protecting current uploads", async () => {
+    const requests: ModelRequest[] = [];
+    const wrapped = withUserImages(
+      {
+        async *stream(request) {
+          requests.push(request);
+          yield { type: "completed" };
+        },
+      },
+      source,
+    );
+    const report: ChatMessage = {
+      ...user,
+      id: "report",
+      delegationReport: {
+        name: "Fixture",
+        status: "completed",
+        report: "Complete",
+        sessionId: "session" as ModelRequest["sessionId"],
+        parentRunId: "run" as ModelRequest["runId"],
+      },
+    };
+    const request = modelRequest([historical, newest, report]);
+    const history = [referenced, ...request.messages];
+    const plan = wrapped.planUserImages!(request, history);
+    await drain(wrapped, {
+      ...request,
+      userImages: { ...plan, selected: plan.protected },
+    });
+    expect(
+      requests[0]?.messages.map(
+        ({ images }) => images?.map(({ data }) => data) ?? [],
+      ),
+    ).toEqual([[], ["new", "keep"], []]);
+    expect(referenced).not.toHaveProperty("images");
+    expect(
+      request.messages.find(({ id }) => id === newest.id)?.images,
+    ).toBeUndefined();
+  });
 
   it.each<ModelInputRejection>(["image-count", "payload-size"])(
     "retries a confirmed %s rejection once and keeps the current media for subsequent model calls",
