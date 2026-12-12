@@ -1,6 +1,8 @@
 {
   "category": "productivity",
   "permissions": [
+    "yomni.fs.write",
+    "yomni.fs.read",
     "yomni.app-assistants.read",
     "yomni.app-assistants.write",
     "yomni.runs.delegate",
@@ -1128,6 +1130,13 @@
     "consumes": {
       "access": [
         {
+          "id": "yomni.interaction.question-files.draft",
+          "reason": "Restore and save a pending answer"
+        },
+        {"id": "yomni.fs.write", "reason": "Import files selected for a question answer"},
+        {"id": "yomni.fs.read", "reason": "Import files selected for a question answer"},
+        {"id": "yomni.interaction.question-files.pick", "reason": "Choose files for a pending question"},
+        {
           "id": "yomni.runs.execute",
           "reason": "Run messages addressed to companions in a group chat"
         },
@@ -1188,6 +1197,13 @@
     }
   },
   "consumes": {
+    "questionFiles": {
+      "contract": "yomni.questions.attachments",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "projects": {
       "contract": "yomni.projects.catalog",
       "apiVersion": 1,
@@ -1289,6 +1305,8 @@
   },
   "contributions": ["permissions", "commands", "slotContributions", "services"],
   "optionalPermissions": [
+    "yomni.fs.write",
+    "yomni.fs.read",
     "yomni.agent-support.read",
     "yomni.agent-support.manage",
     "yomni.agent-support.observe",

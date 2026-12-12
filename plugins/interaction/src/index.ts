@@ -18,7 +18,11 @@ const activateContributions: PluginModule["activate"] = async (host) => {
           executionTimeoutMs: 1800000,
         };
       },
-      execute: (input, context) => questions.ask(input, context),
+      async execute(input, context) {
+        const answer = await questions.ask(input, context);
+        const userAttachments = answer.responses.flatMap(response => response.attachments ?? []);
+        return userAttachments.length ? { ...answer, userAttachments } : answer;
+      },
     },
   ];
   const registered = await definePlugin((yomni) => {
@@ -46,6 +50,14 @@ const activateContributions: PluginModule["activate"] = async (host) => {
             request.toolCallId,
             presentationContext,
           );
+          if (declaration.id.endsWith(".pick-files") || declaration.id.endsWith(".draft")) {
+            const { draftId } = input as { draftId: string };
+            if (request.tool.result !== undefined || !snapshot?.question.questions.some(q => q.attachmentDraftId === draftId))
+              throw new Error("This question has ended.");
+            if (declaration.id.endsWith(".draft"))
+              return questions.draft(draftId, (input as {answer?:unknown}).answer);
+            return questions.pickFiles(draftId, () => execution.command.execute("yomni.picker.files", { multiple: true }));
+          }
           if (declaration.id.endsWith(".respond")) {
             if (request.tool.result !== undefined)
               throw new Error("Interaction is no longer pending");
@@ -77,6 +89,23 @@ const activateContributions: PluginModule["activate"] = async (host) => {
     ...registered,
     services: {
       ...registered?.services,
+      "yomni.interaction.question-files": {
+        contract: "yomni.questions.attachments", apiVersion: 1,
+        methods: { draft: {
+          requiredPermissions: ["yomni.fs.read", "yomni.fs.write"],
+          async call(input) {
+            const {draftId, answer} = input as {draftId:string; answer?:unknown};
+            return questions.draft(draftId,answer);
+          }
+        }, pick: {
+          requiredPermissions: ["yomni.fs.read", "yomni.fs.write"],
+          async call(input) {
+            const { draftId } = input as { draftId?: string };
+            if (typeof draftId !== "string" || !host.command) throw new Error("Choose files in the active question.");
+            return questions.pickFiles(draftId, () => host.command!().execute("yomni.picker.files", { multiple: true }));
+          }
+        }}
+      },
       "yomni.interaction.notification-requests": {
         ...NOTIFICATION_REQUESTS,
         methods: {

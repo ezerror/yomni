@@ -34,7 +34,10 @@ import {
 import type { PiPackageStore } from "./package-store";
 import { PiSessionFile, piConversationDirectory, readPiChatBinding, savePiChatBinding } from "./session-file";
 
+import { toolResultImages } from "../protocols/tool-result-images";
+
 export interface NativePiOptions {
+  readImage?: (id: string) => Promise<import("@yomni/contracts").ToolImage>;
   storage: string;
   assets: string;
   packages: PiPackageStore;
@@ -351,7 +354,7 @@ export class NativePiRuntime implements AgentRuntime {
             request.sessionId,
             call.id,
           );
-          return reply(response, { content, images: details?.images, details });
+          return reply(response, { content, images: await toolResultImages(details, options.readImage), details });
         }
         if (incoming.url === "/approve")
           return reply(response, {

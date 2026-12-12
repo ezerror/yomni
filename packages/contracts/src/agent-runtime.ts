@@ -233,6 +233,8 @@ export interface AgentToolExecutor {
     callId: string,
   ):
     | {
+        /** Managed files explicitly supplied with a user interaction. Binary data stays in the content store. */
+        readonly attachments?: NonNullable<ChatMessage["attachments"]>;
         readonly toolProvenance?: NonNullable<ChatMessage["toolProvenance"]>;
         readonly images?: readonly ToolImage[];
       }

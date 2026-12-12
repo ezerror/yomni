@@ -129,3 +129,30 @@
 .yomni-question-interaction[data-variant="embedded"] .yomni-question-review {
   top: 0;
 }
+
+.yomni-reference-ask .yomni-question-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 16px;
+}
+.yomni-reference-ask .yomni-question-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding-inline: 6px;
+  border: 1px solid var(--yomni-line);
+  border-radius: 4px;
+  font-size: 12px;
+}
+.yomni-reference-ask .yomni-question-attachment > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yomni-question-readonly .yomni-question-files-only textarea {
+  display: none;
+}

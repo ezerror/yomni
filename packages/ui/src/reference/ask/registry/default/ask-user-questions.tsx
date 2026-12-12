@@ -101,6 +101,8 @@ export interface AskUserQuestionsProps
   onSkip?: (questionId: string, currentIndex: number) => void;
   skipLabel?: string;
   labels?: { progress?: (current: number, total: number) => string; back?: string; finish?: string; continue?: string; other?: string; otherPlaceholder?: string; freeTextPlaceholder?: string };
+  answerSupplement?: React.ReactNode;
+  hasSupplement?: boolean;
   headingLevel?: 2 | 3;
   otherLeadingIcon?: React.ReactNode;
   /** Pins the flow to one step of the size ladder (default 36px, compact
@@ -145,6 +147,8 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
       onSkip,
       skipLabel = "Skip",
       labels,
+      answerSupplement,
+      hasSupplement = false,
       headingLevel = 3,
       otherLeadingIcon,
       size,
@@ -516,7 +520,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
       // answersRef (not render-scope `answers`) keeps this read consistent
       // with writeAnswers below — see handleSingleSelect.
       const text = (answersRef.current[qId]?.otherText ?? "").trim();
-      if (!text) return;
+      if (!text && !hasSupplement) return;
       // freeText questions may validate on submit; a returned message blocks
       // navigation and surfaces in the footer.
       if (question.freeText && question.freeTextValidate) {
@@ -537,7 +541,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
         },
       }));
       goNext(snapshot);
-    }, [question, qId, writeAnswers, goNext]);
+    }, [question, qId, writeAnswers, goNext, hasSupplement]);
 
     const handleSkip = useCallback(() => {
       if (!question) return;
@@ -545,8 +549,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
         ...prev,
         [qId]: {
           questionId: qId,
-          selectedIds: prev[qId]?.selectedIds ?? [],
-          otherText: prev[qId]?.otherText,
+          selectedIds: [],
           skipped: true,
         },
       }));
@@ -728,10 +731,10 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
       if (!mod || !(isMulti || isFreeText)) return;
       e.preventDefault(); // keep a focused button/row from also activating
       if (isFreeText) {
-        if (otherText.trim().length > 0) handleOtherSubmit();
+        if ((otherText.trim().length > 0 || hasSupplement)) handleOtherSubmit();
         return;
       }
-      const hasAnswer = selectedIds.length > 0 || otherText.trim().length > 0;
+      const hasAnswer = selectedIds.length > 0 || (otherText.trim().length > 0 || hasSupplement);
       if (hasAnswer) handleMultiNext();
     };
 
@@ -780,9 +783,9 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
       options.forEach((opt, i) => {
         if (selectedIds.includes(optionKey(opt, i))) set.add(i);
       });
-      if (allowOther && otherText.length > 0) set.add(otherIndex);
+      if (allowOther && (otherText.length > 0 || hasSupplement)) set.add(otherIndex);
       return set;
-    }, [options, selectedIds, allowOther, otherText, otherIndex]);
+    }, [options, selectedIds, allowOther, otherText, otherIndex, hasSupplement]);
 
     const selectedGroups = useMemo(() => {
       const runs: { start: number; end: number }[] = [];
@@ -823,7 +826,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
     const showBack = total > 1 && safeIndex > 0;
     const showSkip = total > 1 && isSkippable;
     // freeText commits through the same bottom submit button as multi-select.
-    const showSubmit = isMulti || isFreeText;
+    const showSubmit = isMulti || isFreeText || hasSupplement;
     const showFooter = showBack || showSkip || showSubmit;
 
     // ── Roving tabindex ──────────────────────────────────────────
@@ -1132,12 +1135,12 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
             index={otherIndex}
             registerItem={registerItem}
             role={null}
-            isSelected={otherText.length > 0}
+            isSelected={(otherText.length > 0 || hasSupplement)}
             tabIndex={-1}
             onClick={() => otherInputRef.current?.focus()}
             shape={shape}
             chipContent={otherIndex + 1}
-            chipFilled={otherText.length > 0}
+            chipFilled={(otherText.length > 0 || hasSupplement)}
             leadingIcon={otherLeadingIcon}
             isMulti={isMulti}
             // Other body is a textarea that may grow past one line;
@@ -1153,7 +1156,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
               !isMulti &&
               (focusedIndex === otherIndex ||
                 activeIndex === otherIndex) &&
-              otherText.trim().length > 0
+              (otherText.trim().length > 0 || hasSupplement)
             }
             arrowIcon={
               <ArrowRight
@@ -1163,7 +1166,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
               />
             }
             onArrowClick={
-              !isMulti && otherText.trim().length > 0
+              !isMulti && (otherText.trim().length > 0 || hasSupplement)
                 ? handleOtherSubmit
                 : undefined
             }
@@ -1338,7 +1341,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
                     // hint. Once it has text it fills with the same bg-active
                     // overlay the selected option rows use (focus-within comes
                     // after hover in the cascade, so focusing wins over hovering).
-                    otherText.length > 0
+                    (otherText.length > 0 || hasSupplement)
                       ? "bg-active"
                       : "hover:bg-hover focus-within:bg-card focus-within:ring-1 focus-within:ring-inset focus-within:ring-border"
                   )}
@@ -1412,6 +1415,8 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
             </div>
             </div>
           </motion.div>
+
+          {answerSupplement}
 
           {/* Footer — outside the morphing region, so the animating height never
               clips it. Because the height is a real layout value (not a
@@ -1543,9 +1548,9 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
                           }
                           disabled={
                             isFreeText
-                              ? otherText.trim().length === 0
+                              ? (otherText.trim().length === 0 && !hasSupplement)
                               : selectedIds.length === 0 &&
-                                otherText.trim().length === 0
+                                (otherText.trim().length === 0 && !hasSupplement)
                           }
                           // The shortcut chip acts as a trailing icon, so tighten
                           // the right padding to match the Button's iconRight on

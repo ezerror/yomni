@@ -39,6 +39,7 @@
     }
   },
   "requiresHost": {
+    "yomni.frontend.services": 1,
     "yomni.command.callable": 1,
     "yomni.command.dispatch": 1,
     "yomni.context.command": 1,
@@ -936,6 +937,15 @@
       ]
     },
     "consumes": {
+      "access": [
+        {
+          "id": "yomni.interaction.question-files.draft",
+          "reason": "Restore and save a pending answer"
+        },
+        {"id": "yomni.fs.write", "reason": "Import files selected for a question answer"},
+        {"id": "yomni.fs.read", "reason": "Import files selected for a question answer"},
+        {"id": "yomni.interaction.question-files.pick", "reason": "Choose files for a pending question"}
+      ],
       "slots": [
         {
           "id": "yomni.notifications.settings",
@@ -1007,6 +1017,13 @@
     }
   },
   "consumes": {
+    "questionFiles": {
+      "contract": "yomni.questions.attachments",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "toolAuthorizations": {
       "contract": "yomni.tools.authorizations",
       "apiVersion": 1,
@@ -1124,6 +1141,8 @@
     "permissions"
   ],
   "permissions": [
+    "yomni.fs.write",
+    "yomni.fs.read",
     "yomni.notifications.show",
     "yomni.notifications.read",
     "yomni.notifications.manage",
@@ -1139,6 +1158,8 @@
     }
   },
   "optionalPermissions": [
+    "yomni.fs.write",
+    "yomni.fs.read",
     "yomni.plugins.presentation.read",
     "yomni.runs.read",
     "yomni.conversation-workflow.read",

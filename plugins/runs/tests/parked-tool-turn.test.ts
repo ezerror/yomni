@@ -139,6 +139,7 @@ it("never calls the provider again for a durable answer or an approval with unkn
         decision: {
           type: "answer" as const,
           answer: { answered: true, response: "Blue" },
+          attachments: [{id:"b58de834-436f-4e30-a4ae-8dd412c75332",name:"blue.png",mimeType:"image/png",size:2}],
         },
       },
     },
@@ -150,6 +151,7 @@ it("never calls the provider again for a durable answer or an approval with unkn
     f.tools,
     f.projection,
   );
+  expect(messages.at(-1)?.attachments).toEqual(answered.data.toolWait.decision.attachments);
   expect(JSON.parse(messages.at(-1)!.content)).toEqual({
     answered: true,
     response: "Blue",

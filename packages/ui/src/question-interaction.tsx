@@ -11,6 +11,7 @@ import { IconButton } from "./primitives.js";
 import {
   AskUserQuestions,
   type AskUserQuestion,
+  type AskUserQuestionsProps,
   type AskUserAnswer,
 } from "./ask-user-questions.js";
 
@@ -26,6 +27,8 @@ export interface QuestionInteractionProps {
   error?: string;
   input?: unknown;
   output?: unknown;
+  draftAnswer?: AskUserQuestionsProps["draftAnswer"];
+  pickAttachments?: AskUserQuestionsProps["pickAttachments"];
   onComplete?: (answers: Record<string, AskUserAnswer>) => Promise<boolean>;
 }
 
@@ -41,6 +44,8 @@ export function QuestionInteraction({
   busy,
   error,
   onComplete,
+  pickAttachments,
+  draftAnswer,
 }: QuestionInteractionProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
@@ -98,6 +103,8 @@ export function QuestionInteraction({
             otherLeadingIcon={otherLeadingIcon}
             currentIndex={currentIndex}
             onCurrentIndexChange={setCurrentIndex}
+            draftAnswer={draftAnswer}
+            pickAttachments={pickAttachments}
             inert={busy || submitting || submitted || !onComplete}
             onComplete={async (values) => {
               if (busy || submitting || submitted || !onComplete) return;

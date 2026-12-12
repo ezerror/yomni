@@ -20,6 +20,18 @@ for (const { project, file, sha256 } of sources) {
       "",
     )
     .replace("      labels,\n", "")
+    // User-answer supplements are supplied by the public UI adapter.
+    .replace("  answerSupplement?: React.ReactNode;\n  hasSupplement?: boolean;\n", "")
+    .replace("      answerSupplement,\n      hasSupplement = false,\n", "")
+    .replace("          {answerSupplement}\n\n", "")
+    .replace("if (!text && !hasSupplement) return;", "if (!text) return;")
+    .replace("}, [question, qId, writeAnswers, goNext, hasSupplement]);", "}, [question, qId, writeAnswers, goNext]);")
+    .replaceAll("(otherText.length > 0 || hasSupplement)", "otherText.length > 0")
+    .replace("[options, selectedIds, allowOther, otherText, otherIndex, hasSupplement]", "[options, selectedIds, allowOther, otherText, otherIndex]")
+    .replaceAll("(otherText.trim().length > 0 || hasSupplement)", "otherText.trim().length > 0")
+    .replaceAll("(otherText.trim().length === 0 && !hasSupplement)", "otherText.trim().length === 0")
+    .replace("const showSubmit = isMulti || isFreeText || hasSupplement;", "const showSubmit = isMulti || isFreeText;")
+    .replace("          selectedIds: [],\n          skipped: true,", "          selectedIds: prev[qId]?.selectedIds ?? [],\n          otherText: prev[qId]?.otherText,\n          skipped: true,")
     .replace("  headingLevel?: 2 | 3;\n", "")
     .replace("      headingLevel = 3,\n", "")
     .replace(

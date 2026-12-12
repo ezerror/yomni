@@ -1154,7 +1154,8 @@ export class ModelCliOwner {
       } as StartRunInput;
       const request = { ...input.request, signal } as ModelRequest;
       if (tools && !isRemotePath(request.workspacePath))
-        gateway = new HostToolGateway(request, tools.executor, tools.maxResultTokens);
+        gateway = new HostToolGateway(request, tools.executor, tools.maxResultTokens,
+          id => within(() => this.attachments().image(id)));
       const endpoint = await gateway?.open();
       const runtime = await within(() =>
         api

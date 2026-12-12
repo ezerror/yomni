@@ -6,7 +6,7 @@ import TodoPanel from "../../../plugins/todo/ui/todo-panel";
 import {
   normalizeQuestion,
   type Answer,
-} from "../../../plugins/interaction/src/questions";
+} from "../../../plugins/interaction/shared/question";
 import type { AskUserAnswer } from "@yomni/ui";
 import "@yomni/ui/styles.css";
 
@@ -46,13 +46,17 @@ const question = normalizeQuestion({
     },
   ],
 });
+const attachmentPreview = new URLSearchParams(window.location.search).has("attachments");
+if (attachmentPreview) {
+  for (const item of question.questions) if (item.allowOther || item.freeText) item.attachmentDraftId = item.id;
+}
 function Preview() {
   const [answer, setAnswer] = useState<Answer>();
   const [failed, setFailed] = useState(false);
   const [dark, setDark] = useState(false);
   const [cancelled, setCancelled] = useState(false);
   return (
-    <UiProvider theme={dark ? "dark" : "light"}>
+    <UiProvider locale="zh-CN" theme={dark ? "dark" : "light"}>
       <main
         style={{
           maxWidth: 720,
@@ -68,6 +72,9 @@ function Preview() {
         <p>为了确认交付范围，请回答下面几个问题。</p>
         <QuestionResult
           call={{ id: "questions", name: "ask_user_question", input: question }}
+          pickAttachments={attachmentPreview ? async draftId => [{
+            id: crypto.randomUUID(), name: `${draftId}.txt`, size: 12, mimeType: "text/plain",
+          }] : undefined}
           state={cancelled ? "interrupted" : answer ? "done" : "running"}
           title="询问用户"
           locale="zh"
@@ -95,6 +102,7 @@ function Preview() {
                   (id) => q.options?.find((o) => o.id === id)?.title ?? id,
                 ),
                 otherText: answers[q.id]?.otherText ?? "",
+                attachments: answers[q.id]?.attachments,
                 skipped: answers[q.id]?.skipped ?? false,
               })),
             } as Answer);

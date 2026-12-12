@@ -1,6 +1,8 @@
 {
   "title": "User Interaction",
   "permissions": [
+    "yomni.fs.write",
+    "yomni.fs.read",
     "yomni.runs.interact",
     "yomni.notifications.show",
     "yomni.agent-support.read",
@@ -9,6 +11,10 @@
     "yomni.run-state.tool-wait"
   ],
   "provides": {
+    "yomni.interaction.question-files": {
+      "contract": "yomni.questions.attachments",
+      "apiVersion": 1
+    },
     "yomni.interaction.questions": {
       "contract": "yomni.run.questions",
       "apiVersion": 1
@@ -44,7 +50,7 @@
   "tools": [
     {
       "id": "ask_user_question",
-      "description": "Ask one question or up to 12 related questions in one call. Always provide questions: [{id,title,options:[{id,title,description}],multiSelect,allowOther,skippable,freeText,freeTextPlaceholder,freeTextMultiline,otherPlaceholder,nextLabel,layout,chipPosition}]. Omitted options means free text. allowOther and skippable default true. layout: inline/stacked; chipPosition: left/right. The user navigates questions and submits all answers together. Returns responses with questionId, selectedIds, selectedOptions, otherText and skipped. A single question also uses a one-element questions array. Wait for the real response without polling. Skipping/cancellation is not consent or operation approval. Maximum wait 30 minutes.",
+      "description": "Ask one question or up to 12 related questions in one call. Always provide questions: [{id,title,options:[{id,title,description}],multiSelect,allowOther,skippable,freeText,freeTextPlaceholder,freeTextMultiline,otherPlaceholder,nextLabel,layout,chipPosition}]. Omitted options means free text. allowOther and skippable default true. layout: inline/stacked; chipPosition: left/right. The user navigates questions and submits all answers together. Returns responses with questionId, selectedIds, selectedOptions, otherText, skipped and optional attachments. Read documents and text with attachment_read using the attachment ID. Supported images accompany the tool result visually. A single question also uses a one-element questions array. Wait for the real response without polling. Skipping/cancellation is not consent or operation approval. Maximum wait 30 minutes.",
       "locales": {
         "en": {
           "title": "Ask the user"
@@ -198,6 +204,76 @@
   "declarations": {
     "provides": {
       "access": [
+        {
+          "id": "yomni.interaction.presentation.draft",
+          "title": "Edit a question draft",
+          "description": "Restore or save an answer before submission",
+          "effect": "write",
+          "scope": "conversation",
+          "locales": {
+            "zh-CN": {
+              "title": "编辑回答草稿",
+              "description": "提交前恢复或保存回答"
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.interaction.presentation.draft"
+          }
+        },
+        {
+          "id": "yomni.interaction.question-files.draft",
+          "title": "Edit a question draft",
+          "description": "Restore or save an answer before submission",
+          "effect": "write",
+          "scope": "conversation",
+          "locales": {
+            "zh-CN": {
+              "title": "编辑回答草稿",
+              "description": "提交前恢复或保存回答"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.questions.attachments",
+            "operation": "draft"
+          }
+        },
+        {
+          "id": "yomni.interaction.question-files.pick",
+          "title": "Attach files to an answer",
+          "description": "Choose files for the active question",
+          "effect": "write",
+          "scope": "conversation",
+          "locales": {
+            "zh-CN": {
+              "title": "添加回答附件",
+              "description": "为当前问题选择附件"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.questions.attachments",
+            "operation": "pick"
+          }
+        },
+        {
+          "id": "yomni.interaction.presentation.pick-files",
+          "title": "Attach files to an answer",
+          "description": "Choose files for the active question",
+          "effect": "write",
+          "scope": "conversation",
+          "locales": {
+            "zh-CN": {
+              "title": "添加回答附件",
+              "description": "为当前问题选择附件"
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.interaction.presentation.pick-files"
+          }
+        },
         {
           "id": "yomni.interaction.presentation.read",
           "title": "Read question or approval",
@@ -631,6 +707,53 @@
       ],
       "commands": [
         {
+          "id": "yomni.interaction.presentation.draft",
+          "title": "Edit a question draft",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.fs.read",
+            "yomni.fs.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "draftId": {
+                "type": "string"
+              },
+              "answer": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "draftId"
+            ]
+          }
+        },
+        {
+          "id": "yomni.interaction.presentation.pick-files",
+          "title": "Attach files",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.fs.read",
+            "yomni.fs.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "draftId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "draftId"
+            ]
+          }
+        },
+        {
           "id": "yomni.interaction.presentation.read",
           "title": "presentation.read",
           "visibility": "private",
@@ -683,17 +806,31 @@
           },
           "commands": [
             "yomni.interaction.presentation.read",
+            "yomni.interaction.presentation.draft",
+            "yomni.interaction.presentation.pick-files",
             "yomni.interaction.presentation.respond"
           ]
         }
       ],
       "commands": [
         {
+          "id": "yomni.picker.files",
+          "reason": "Choose files for an answer"
+        },
+        {
           "id": "yomni.frontend.context",
           "reason": "使用已声明前端的宿主能力"
         }
       ],
       "access": [
+        {
+          "id": "yomni.fs.write",
+          "reason": "Import files selected for a question answer"
+        },
+        {
+          "id": "yomni.fs.read",
+          "reason": "Import files selected for a question answer"
+        },
         {
           "id": "yomni.run-state.tool-wait",
           "reason": "Save the question before waiting and claim the explicit answer once"
@@ -721,6 +858,20 @@
     }
   ],
   "consumes": {
+    "attachmentContent": {
+      "contract": "yomni.attachments.content",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentImports": {
+      "contract": "yomni.attachments.imports",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
     "runToolWait": {
       "contract": "yomni.runs.tool-wait",
       "apiVersion": 1,
@@ -746,6 +897,8 @@
     }
   },
   "optionalPermissions": [
+    "yomni.fs.write",
+    "yomni.fs.read",
     "yomni.agent-support.read",
     "yomni.notifications.read",
     "yomni.notifications.manage",

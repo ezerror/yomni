@@ -63,6 +63,7 @@ export interface SubmittedRunStatus {
 }
 
 export interface ConversationRunQuestion {
+  readonly attachmentDraftId?: string;
   readonly id: string;
   readonly title: string;
   readonly options: readonly {

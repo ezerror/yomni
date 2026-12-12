@@ -23,7 +23,9 @@ const provenance = {
   version: "1.0.0",
 };
 
+const reviewedImage = {id:"3cd4024d-f89d-47da-ac52-ae99a33dfb53", name:"review.png",mimeType:"image/png",size:2};
 const outcomes = [
+  { scenario:"question screenshot", toolContent: JSON.stringify({responses:[{questionId:"layout",attachments:[reviewedImage]}]}), attachment:reviewedImage, trusted:true, isError:undefined },
   {
     scenario: "success",
     toolContent: "Search result",
@@ -60,6 +62,7 @@ it.each(outcomes)(
 
 async function exerciseHostToolGateway({
   toolContent,
+  attachment,
   trusted,
   isError,
 }: (typeof outcomes)[number]) {
@@ -90,8 +93,8 @@ async function exerciseHostToolGateway({
         : [],
     execute,
     title: (name) => name,
-    completedCall: () => (trusted ? { toolProvenance: provenance } : undefined),
-  });
+    completedCall: () => (trusted ? { toolProvenance: provenance, ...(attachment ? {attachments:[attachment]}:{}) } : undefined),
+  }, undefined, async id => {expect(id).toBe(reviewedImage.id); return {mimeType:"image/png",data:"AQI="};});
   const { url, token } = await gateway.open();
   const send = (
     id: number,
@@ -153,7 +156,7 @@ async function exerciseHostToolGateway({
     for (const response of await Promise.all([reply, retry])) {
       const body = await response.json();
       expect(body).toMatchObject({
-        result: { content: [{ text: toolContent }] },
+        result: { content: [{ text: toolContent }, ...(attachment ? [{type:"image",data:"AQI=",mimeType:"image/png"}] : [])] },
       });
       expect(body.result.isError).toBe(isError);
     }

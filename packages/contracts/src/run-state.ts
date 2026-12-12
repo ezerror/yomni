@@ -67,7 +67,7 @@ export interface PersistedToolWait extends ToolWaitIntent {
 }
 
 export type ToolWaitDecision =
-  | { readonly type: "answer"; readonly answer: unknown }
+  | { readonly type: "answer"; readonly answer: unknown; readonly attachments?: readonly import("./session").Attachment[] }
   | { readonly type: "allow" | "deny" | "cancel" };
 
 export function matchesToolWait(

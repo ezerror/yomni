@@ -76,6 +76,13 @@ export function assistantUi(
           const { memberIds, ...input } = groupSend.parse(value.input);
           return rooms.send({ ...input, ...(memberIds ? { memberIds } : {}) });
         }
+        case "groupQuestionDraft":
+        case "groupPickQuestionFiles": {
+          const input = z.object({draftId:z.string().uuid(), answer:z.unknown().optional()}).strict().parse(value.input);
+          const picker = host.services?.questionFiles;
+          if (!picker) throw new Error("File selection is unavailable.");
+          return picker.call(value.operation === "groupQuestionDraft" ? "draft" : "pick", input, {signal});
+        }
         case "groupRespond":
           return rooms.respond(
             operationTarget

@@ -165,7 +165,7 @@ export const toolWaitIdentity = z.object({
   callId: z.string().min(1),
 });
 export const toolWaitDecision = z.union([
-  z.object({ type: z.literal("answer"), answer: object }).strict(),
+  z.object({ type: z.literal("answer"), answer: object, attachments: z.array(z.object({ id, name: z.string().min(1), mimeType: z.string().min(1), size: z.number().int().nonnegative() })).optional() }).strict(),
   z.object({ type: z.enum(["allow", "deny", "cancel"]) }).strict(),
 ]);
 const toolWaitProof = toolWaitIdentity.extend({

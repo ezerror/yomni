@@ -35,6 +35,7 @@ import {
   type GroupSend,
   type GroupSummary,
 } from "../shared/group-chat";
+import { client } from "./client";
 import { GroupChatComposer } from "./GroupChatComposer";
 import "./group-chat-i18n";
 
@@ -714,6 +715,8 @@ function GroupRequest({
         status="waiting"
         locale={i18n.language.startsWith("zh") ? "zh" : "en"}
         busy={busy}
+        draftAnswer={client.groups.questionDraft}
+        pickAttachments={client.groups.pickQuestionFiles}
         onComplete={(answers) => onRespond(JSON.stringify({ answers }))}
       />
     );

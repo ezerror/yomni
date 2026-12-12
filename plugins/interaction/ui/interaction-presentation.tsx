@@ -87,6 +87,8 @@ export default function InteractionPresentation({
       busy={busy}
       error={error}
       act={act}
+      draftAnswer={(draftId, answer) => api.command.execute("yomni.interaction.presentation.draft", {draftId, ...(answer ? {answer} : {})})}
+      pickAttachments={(draftId) => api.command.execute("yomni.interaction.presentation.pick-files", {draftId})}
       locale={context.locale.startsWith("zh") ? "zh" : "en"}
       {...presentation}
     />

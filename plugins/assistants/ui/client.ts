@@ -80,6 +80,8 @@ export const client = {
       call<GroupChat>("groupUpdate", { id, ...input }),
     remove: (id: string) => call<void>("groupRemove", { id }),
     send: (input: GroupSend) => call<GroupChat>("groupSend", input),
+    questionDraft: (draftId: string, answer?: import("@yomni/ui").AskUserAnswer) => call<import("@yomni/ui").AskUserAnswer | null>("groupQuestionDraft", {draftId, ...(answer ? {answer} : {})}),
+    pickQuestionFiles: (draftId: string) => call<readonly import("@yomni/contracts").Attachment[]>("groupPickQuestionFiles", {draftId}),
     respond: (input: GroupInteractionInput) =>
       call<void>("groupRespond", input),
     stop: (id: string) => call<void>("groupStop", { id }),

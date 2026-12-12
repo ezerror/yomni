@@ -6,7 +6,7 @@ import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-
 import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
-async function fixture() {
+async function fixture(attachmentRole: "user" | "tool" = "user") {
   const sessionId = randomUUID(),
     resourceId = randomUUID(),
     attachmentId = randomUUID();
@@ -24,7 +24,7 @@ async function fixture() {
         return {
           id: sessionId,
           workspaceBinding: { resourceId },
-          messages: [{ role: "user", attachments: [{ id: attachmentId }] }],
+          messages: [{ role: attachmentRole, attachments: [{ id: attachmentId }] }],
         };
       if (alias === "attachments" && method === "read")
         return {
@@ -145,8 +145,8 @@ it("routes connector plans to their owner and lists current workspace skills", a
   }
 });
 
-it("reads a conversation attachment through the content owner with its continuation offset", async () => {
-  const f = await fixture();
+it.each(["user","tool"] as const)("reads a %s message attachment through the content owner with its continuation offset", async (role) => {
+  const f = await fixture(role);
   try {
     expect(
       await f.invoke(
@@ -155,6 +155,7 @@ it("reads a conversation attachment through the content owner with its continuat
         f.context,
       ),
     ).toEqual({ content: "Document page", nextOffset: null, offset: 24 });
+    await expect(f.invoke("attachment_read",{attachmentId:randomUUID()},f.context)).rejects.toThrow(/attachment from this conversation/);
     expect(
       f.calls.find((call) => call.alias === "attachments")?.scope,
     ).toMatchObject({ sessionId: f.context.sessionId });

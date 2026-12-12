@@ -31,6 +31,7 @@ export async function restoreParkedToolTurn(
   if (!wait || !toolExecution || !call || !matchesToolWait(state.data, wait))
     throw new ParkedToolWaitUnavailable();
 
+  let answerAttachments = wait.decision?.type === "answer" ? wait.decision.attachments : undefined;
   let content: string;
   if (wait.decision?.type === "answer") {
     content = JSON.stringify(wait.decision.answer);
@@ -52,6 +53,7 @@ export async function restoreParkedToolTurn(
       const decided = (await lookup())?.data.toolWait;
       if (!sameDecisionScope(wait, decided) || !decided?.decision)
         throw new ParkedToolWaitUnavailable();
+      if (decided.decision.type === "answer") answerAttachments = decided.decision.attachments;
     } catch (error) {
       context.signal.throwIfAborted();
       throw new ParkedToolWaitUnavailable(error);
@@ -65,6 +67,7 @@ export async function restoreParkedToolTurn(
     toolCallId: call.id,
     createdAt: new Date().toISOString(),
     content,
+    ...(answerAttachments?.length ? { attachments: answerAttachments } : {}),
     ...(completed?.images ? { images: completed.images } : {}),
     ...(completed?.toolProvenance
       ? { toolProvenance: completed.toolProvenance }

@@ -83,6 +83,7 @@ export const notificationInputSchema = z
               allowOther: z.boolean().optional(),
               skippable: z.boolean().optional(),
               freeText: z.boolean().optional(),
+              attachmentDraftId: z.string().uuid().optional(),
             }),
           )
           .min(1)

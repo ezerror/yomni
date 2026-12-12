@@ -5,9 +5,10 @@ import {
   parseToolOutput,
   type AskUserQuestion,
   type AskUserAnswer,
+  type QuestionInteractionProps,
 } from "@yomni/ui";
 import type { PluginToolRendererProps } from "@yomni/plugin-sdk/agent";
-import type { Question, Answer } from "../src/questions";
+import type { Question, Answer } from "../shared/question";
 
 export default function QuestionResult({
   call,
@@ -21,7 +22,9 @@ export default function QuestionResult({
   busy,
   error,
   act,
-}: PluginToolRendererProps) {
+  pickAttachments,
+  draftAnswer,
+}: PluginToolRendererProps & Pick<QuestionInteractionProps, "pickAttachments" | "draftAnswer">) {
   const snapshot = data as { question?: Question; answer?: Answer } | undefined;
   const input = snapshot?.question ?? (call.input as Question);
   const answer =
@@ -49,6 +52,7 @@ export default function QuestionResult({
               selectedIds: r.selectedIds,
               otherText: r.otherText,
               skipped: r.skipped,
+              ...(r.attachments?.length ? { attachments: r.attachments } : {}),
             },
           ]),
         )
@@ -88,6 +92,8 @@ export default function QuestionResult({
         locale={locale}
         busy={busy}
         error={error}
+        draftAnswer={draftAnswer}
+        pickAttachments={pickAttachments}
         onComplete={(values) =>
           act?.("answer", JSON.stringify({ answers: values })) ??
           Promise.resolve(false)

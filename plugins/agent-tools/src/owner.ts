@@ -406,6 +406,13 @@ export class AgentToolsOwner {
         write: (operation) =>
           this.writeSessionResult(data.sessionId, operation),
       },
+      (source) => {
+        const provider = this.host.catalog?.list(source.ownerPluginId)[0];
+        return Boolean(provider?.available && ["yomni.fs.read", "yomni.fs.write"].every(
+          permission => provider.grantedPermissions.includes(permission) &&
+            (!caller.permissionBudget || caller.permissionBudget.includes(permission)),
+        ) && !caller.readOnly);
+      },
     );
     scope = {
       sessionId: data.sessionId,
@@ -1028,6 +1035,7 @@ export class AgentToolsOwner {
                       toolProvenance: structuredClone(completed.toolProvenance),
                     }
                   : {}),
+                ...(completed.attachments ? { attachments: structuredClone(completed.attachments) } : {}),
                 ...(completed.images
                   ? { images: structuredClone(completed.images) }
                   : {}),

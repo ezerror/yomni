@@ -97,7 +97,7 @@ export function resourceServices(
         !/^[a-f0-9-]{36}$/i.test(id) ||
         ![...current.messages, ...(current.pendingInputs ?? [])].some(
           (message) =>
-            message.role === "user" &&
+            (message.role === "user" || message.role === "tool") &&
             message.attachments?.some((file) => file.id === id),
         )
       )

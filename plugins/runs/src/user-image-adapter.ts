@@ -102,13 +102,13 @@ export function withUserImages(
         const messages = await Promise.all(
           enriched.messages.map(async (message) => {
             const planned = selected.get(message.id);
-            if (!planned || message.role !== "user") return message;
+            if (!planned || (message.role !== "user" && message.role !== "tool")) return message;
             const omitInline = !planned.includeInline && message.images?.length;
             if (!planned.attachmentIds.length)
               return omitInline ? { ...message, images: [] } : message;
             return {
               ...message,
-              content: `${message.content}\n\n[The images are included directly in this message. Inspect them visually; do not use attachment_read or terminal OCR just to view them.]`,
+              content: message.role === "tool" ? message.content : `${message.content}\n\n[The images are included directly in this message. Inspect them visually; do not use attachment_read or terminal OCR just to view them.]`,
               images: [
                 ...(omitInline ? [] : (message.images ?? [])),
                 ...(await Promise.all(planned.attachmentIds.map(image))),
@@ -210,6 +210,21 @@ function planImages(
     selected.set(latest.id, current);
     protectedImages.set(latest.id, current);
   }
+  // Files chosen in tool questions arrive after the initiating user message.
+  // Keep their structured tool result intact while supplying the actual pixels.
+  const latestUser = latest ? messages.indexOf(latest) : -1;
+  for (const [index, message] of messages.entries()) {
+    if (message.role !== "tool") continue;
+    const ids = message.attachments?.filter(file =>
+      file.mimeType === "image/png" || file.mimeType === "image/jpeg",
+    ).map(file => file.id);
+    if (!ids?.length) continue;
+    selected.set(message.id, {attachmentIds: ids, includeInline: true});
+    protectedImages.set(message.id, {
+      attachmentIds: index > latestUser ? ids : ids.filter(id => references.has(id)),
+      includeInline: true,
+    });
+  }
   return { selected, protected: protectedImages };
 }
 
@@ -219,7 +234,7 @@ function countUserImages(
 ): number {
   return messages.reduce((total, message) => {
     const selection = input.get(message.id);
-    return message.role === "user" && selection
+    return selection
       ? total +
           selection.attachmentIds.length +
           (selection.includeInline ? (message.images?.length ?? 0) : 0)

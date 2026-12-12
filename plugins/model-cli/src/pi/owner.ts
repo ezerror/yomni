@@ -6,6 +6,7 @@ import type {
   ServiceCallContext,
   ToolCall,
 } from "@yomni/contracts";
+import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { NativePiRuntime } from "./native-runtime";
 import { PiPackageStore } from "./package-store";
@@ -50,6 +51,7 @@ export class PiOwner {
       storage: this.storage,
       assets: this.assets,
       packages: this.packages,
+      readImage: id => new AttachmentClient({catalog: this.host.services?.content}, this.scope(request)).image(id),
       approve: async (call: ToolCall, request: ModelRequest) => {
         if (!dependencies.externalToolsAllowed) return false;
         const read = ["read", "grep", "find", "ls"].includes(call.name);

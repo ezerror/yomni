@@ -501,28 +501,14 @@ export class AgentLoop implements AgentRuntime {
           const toolCategory = toolCatalog.find(
             (tool) => tool.id === call.name,
           )?.contextCategory;
+          const details = this.#executor!.completedCall(request.sessionId, call.id);
           const message: ChatMessage = {
             ...(toolCategory ? { contextCategory: toolCategory } : {}),
             id: randomUUID(),
             role: "tool",
-            ...(this.#executor!.completedCall(request.sessionId, call.id)
-              ?.toolProvenance
-              ? {
-                  toolProvenance: this.#executor!.completedCall(
-                    request.sessionId,
-                    call.id,
-                  )!.toolProvenance!,
-                }
-              : {}),
-            ...(this.#executor!.completedCall(request.sessionId, call.id)
-              ?.images
-              ? {
-                  images: this.#executor!.completedCall(
-                    request.sessionId,
-                    call.id,
-                  )!.images!,
-                }
-              : {}),
+            ...(details?.attachments ? { attachments: details.attachments } : {}),
+            ...(details?.toolProvenance ? { toolProvenance: details.toolProvenance } : {}),
+            ...(details?.images ? { images: details.images } : {}),
             toolCallId: call.id,
             content: result,
             createdAt: new Date().toISOString(),

@@ -687,6 +687,9 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                   >
                     {liveQuestions?.length ? (
                       <QuestionInteraction
+                        key={selected.id}
+                        draftAnswer={(draftId, answer) => props.api.services.call("questionFiles", "draft", {draftId, ...(answer ? {answer} : {})})}
+                        pickAttachments={(draftId) => props.api.services.call("questionFiles", "pick", {draftId})}
                         variant="embedded"
                         questions={liveQuestions.map((question) => ({
                           ...question,

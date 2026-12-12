@@ -1,4 +1,9 @@
 import { expect, it, vi } from "vitest";
+import { join } from "node:path";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { ATTACHMENT_CATALOG_CONTRACT } from "@yomni/contracts/attachments";
+
 import { readPluginManifest } from "@yomni/plugin-host/testing";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
@@ -394,4 +399,54 @@ it("interaction metadata cannot suppress approval for tools with operation permi
     "Interaction tools cannot declare operation permissions",
   );
   expect(execute).not.toHaveBeenCalled();
+});
+
+
+it("imports only a native-picked file, restores the draft and sends readable bytes through the ordinary tool executor", async () => {
+  const folder = await mkdtemp(join(tmpdir(),"question-file-"));
+  const path = join(folder,"notes.txt");
+  await writeFile(path,"Evidence typed into the selected document.");
+  const controller = new AbortController();
+  const f = await agentToolsRuntime({
+    sources: [builtOwnerSource("interaction"), builtOwnerSource("content")],
+    consumerPermissions: ["yomni.fs.read", "yomni.fs.write"],
+    consumes: { files: {...ATTACHMENT_CATALOG_CONTRACT,autoBind:true} },
+    configure: runtime => {
+      runtime.commands.register("yomni.host.interactions", [{
+        id:"yomni.picker.files", visibility:"public", title:"Choose files", requiredPermissions:[], readOnly:false,
+        inputSchema:{type:"object"}, run: async () => [path],
+      }],controller.signal,true);
+    },
+  });
+  try {
+    const executor = await f.client.openExecutor(context);
+    const tool = {id:"file-ask", name:"ask_user_question", input:{questions:[{id:"notes",title:"Notes?"}]}};
+    const waiting = executor.execute(tool,context);
+    void waiting.catch(() => {});
+    const request = {id:"yomni.interaction.result",sessionId:context.sessionId,toolCallId:tool.id,locale:"en",tool};
+    const slot = manifest.declarations!.consumes!.slots![0]!;
+    const command = <T,>(name:string,input:unknown) =>
+      f.runtime.commands.executeBound(manifest.id,"yomni.interaction.presentation."+name,input,context,request,slot.commands!) as Promise<T>;
+    const state = await vi.waitFor(async () => {
+      const value = await command<{question:{questions:{attachmentDraftId:string}[]}}>("read",{});
+      expect(value.question.questions[0].attachmentDraftId).toBeTruthy();
+      return value;
+    });
+    const draftId = state.question.questions[0].attachmentDraftId;
+    const [attachment] = await command<import("@yomni/contracts").Attachment[]>("pick-files",{draftId});
+    expect(attachment.name).toBe("notes.txt");
+    const draft = await command<{attachments:unknown[]}>("draft",{draftId});
+    expect(draft.attachments).toEqual([attachment]);
+    await command("respond",{action:"answer",value:JSON.stringify({answers:{notes:{questionId:"notes",selectedIds:[],attachments:[attachment]}}})});
+    const modelResult = JSON.parse(await waiting);
+    expect(modelResult.responses[0].attachments).toEqual([attachment]);
+    expect(modelResult.userAttachments).toBeUndefined();
+    expect(executor.completedCall(context.sessionId,tool.id)?.attachments).toEqual([attachment]);
+    const page = await f.host.services!.files!.call("read",{id:attachment.id},context) as {content:string};
+    expect(page.content).toBe("Evidence typed into the selected document.");
+  } finally {
+    controller.abort();
+    await f.close();
+    await rm(folder,{recursive:true,force:true});
+  }
 });

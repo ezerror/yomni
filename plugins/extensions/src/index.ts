@@ -75,7 +75,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     if (
       ![...record.messages, ...(record.pendingInputs ?? [])].some(
         (message) =>
-          message.role === "user" &&
+          (message.role === "user" || message.role === "tool") &&
           message.attachments?.some((attachment) => attachment.id === id),
       )
     )

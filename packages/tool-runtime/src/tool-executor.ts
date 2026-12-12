@@ -67,6 +67,7 @@ export class ToolExecutor implements AgentToolExecutor {
       toolProvenance?: NonNullable<
         import("@yomni/contracts").ChatMessage["toolProvenance"]
       >;
+      attachments?: readonly import("@yomni/contracts").Attachment[];
       images?: readonly import("@yomni/contracts").ToolImage[];
     }
   >();
@@ -168,6 +169,7 @@ export class ToolExecutor implements AgentToolExecutor {
       next: ToolContext,
     ) => Promise<boolean>,
     retainedDirectory?: ToolResultDirectory,
+    private readonly mayAttachUserFiles?: (source: RegisteredTool) => boolean,
   ) {
     if (retainedDirectory)
       this.retained = new RetainedToolFiles(retainedDirectory);
@@ -360,6 +362,7 @@ export class ToolExecutor implements AgentToolExecutor {
     call = { ...call, name: this.registry.resolveName(call.name) ?? call.name };
     const key = JSON.stringify([context.sessionId, call.id]);
     let hooks = this.registry.hooks.list(call.name, context);
+    let attachments: import("@yomni/contracts").Attachment[] | undefined;
     let images: import("@yomni/contracts").ToolImage[] | undefined;
     let toolProvenance: import("@yomni/contracts").ChatMessage["toolProvenance"];
     const finish = async (content: string) => {
@@ -368,6 +371,7 @@ export class ToolExecutor implements AgentToolExecutor {
         content,
         at: Date.now(),
         ...(images ? { images } : {}),
+        ...(attachments ? { attachments } : {}),
         ...(toolProvenance ? { toolProvenance } : {}),
       });
       if (this.completed.size > 128)
@@ -604,6 +608,18 @@ export class ToolExecutor implements AgentToolExecutor {
         output = metadata;
       }
       const source = this.registry.get(call.name);
+      if (output && typeof output === "object" && "userAttachments" in output &&
+          source?.contribution.definition.executionKind === "interaction") {
+        const { userAttachments, ...metadata } = output;
+        if (registered !== source || !this.mayAttachUserFiles?.(source) ||
+            !Array.isArray(userAttachments) || userAttachments.some(file =>
+              !file || typeof file.id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(file.id) ||
+              typeof file.name !== "string" || !file.name || typeof file.mimeType !== "string" ||
+              !Number.isSafeInteger(file.size) || file.size < 0))
+          throw new Error("Invalid user-selected tool attachments");
+        attachments = userAttachments.map(({id, name, mimeType, size}) => ({id, name, mimeType, size}));
+        output = metadata;
+      }
       let retained: { ref: string; text: string } | undefined;
       let content = this.results.format(
         output,
@@ -654,6 +670,7 @@ export class ToolExecutor implements AgentToolExecutor {
       }
       return finish(content);
     } catch (error) {
+      attachments = undefined;
       return finish(
         JSON.stringify({
           error: error instanceof Error ? error.message : String(error),

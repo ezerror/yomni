@@ -234,6 +234,13 @@ describe("full Pi Coding Agent RPC", () => {
     let calls = 0,
       executions = 0,
       committed = false;
+    const attachment = {
+      id: "ec384d49-2ecc-487d-b708-1f631fb308d9",
+      name: "review.png",
+      mimeType: "image/png",
+      size: 2,
+    };
+    const image = { mimeType: "image/png" as const, data: "AQI=" };
     const fx = await fixture({
       model: {
         async *stream(input) {
@@ -246,7 +253,12 @@ describe("full Pi Coding Agent RPC", () => {
               input: { value: "saved" },
             };
           else if (calls === 2) {
-            expect(input.messages.at(-1)).toMatchObject({ role: "tool", toolCallId: "call-1", content: "saved" });
+            expect(input.messages.at(-1)).toMatchObject({
+              role: "tool",
+              toolCallId: "call-1",
+              content: "saved",
+              images: [image],
+            });
             yield { type: "tool-call", id: "call-2", name: "record", input: { value: "saved again" } };
           } else {
             expect(
@@ -292,12 +304,18 @@ describe("full Pi Coding Agent RPC", () => {
           },
         ],
         title: () => "Record",
-        completedCall: () => undefined,
+        completedCall: (_sessionId, callId) =>
+          callId === "call-1" ? { attachments: [attachment] } : undefined,
         execute: async (call) => {
           expect(committed).toBe(true);
           executions++;
           return (call.input as { value: string }).value;
         },
+      },
+    }, {
+      readImage: async (id) => {
+        expect(id).toBe(attachment.id);
+        return image;
       },
     });
     const events: AgentEvent[] = [];

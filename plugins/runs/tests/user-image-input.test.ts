@@ -290,6 +290,18 @@ describe("direct image input", () => {
     }
   });
 
+  it("passes question images as pixels while preserving structured answers and file scope", async () => {
+    const source = { image: vi.fn(async () => image) };
+    const question = { ...imageMessage("chosen", JSON.stringify({responses:[{questionId:"first", attachments:[{id:"chosen"}]}]})), role:"tool" as const, toolCallId:"ask" };
+    const unrelated = { ...question, id:"other", content:JSON.stringify({attachments:[{id:"forged"}]}),attachments:[] };
+    let received:ModelRequest | undefined;
+    const adapter = withUserImages({ async *stream(request) { received=request; yield {type:"completed"}; } },source);
+    await drain(adapter,modelRequest([user,question,unrelated]));
+    expect(received?.messages[1]).toMatchObject({content:question.content,images:[image]});
+    expect(received?.messages[2]?.images).toBeUndefined();
+    expect(source.image).toHaveBeenCalledExactlyOnceWith("chosen");
+  });
+
   it("accepts a replaceable image source and resolves one image only once per adapter", async () => {
     const source = { image: vi.fn(async () => image) };
     const requests: ModelRequest[] = [];

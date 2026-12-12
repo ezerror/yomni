@@ -14,6 +14,7 @@ import type {
   ToolDefinition,
 } from "@yomni/contracts";
 import { isToolSetupRequiredResult } from "@yomni/contracts/tool-provider";
+import { toolResultImages } from "./tool-result-images";
 import { EventQueue } from "../transport/event-queue";
 
 export const hostToolServerName = "yomni";
@@ -90,6 +91,7 @@ export class HostToolGateway {
     private readonly request: ModelRequest,
     private readonly executor: AgentToolExecutor,
     private readonly maxResultTokens?: number,
+    private readonly readImage?: (id: string) => Promise<import("@yomni/contracts").ToolImage>,
   ) {
     const { sessionId, projectId, runId, workspacePath, messages } = request;
     const user = [...messages]
@@ -301,7 +303,7 @@ export class HostToolGateway {
       ...(failed ? { isError: true } : {}),
       content: [
         { type: "text", text: content },
-        ...(result.images ?? []).map(({ mimeType, data }) => ({
+        ...(await toolResultImages(result, this.readImage)).map(({ mimeType, data }) => ({
           type: "image" as const,
           mimeType,
           data,

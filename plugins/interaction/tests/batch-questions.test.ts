@@ -258,3 +258,43 @@ it("rejects the retired single-question format and mixed inputs", async () => {
     ).rejects.toThrow("questions array");
   }
 });
+
+it("binds imported files to individual answers and rejects IDs from other drafts", async () => {
+  const files = [{id:"159e57fe-311a-4b82-a650-7deec87c2424", name:"first.txt", mimeType:"text/plain",size:5},
+    {id:"b58de834-436f-4e30-a4ae-8dd412c75332", name:"second.png",mimeType:"image/png",size:9}];
+  const remove = vi.fn(async () => {});
+  const imports = vi.fn(async (_method, input:{paths:string[]}) => input.paths.map(p => files.find(f => f.name === p)!));
+  const source = new Questions({...host, grantedPermissions:new Set(["yomni.fs.read","yomni.fs.write"]),
+    services:{attachmentImports:{call:imports} as never,attachmentContent:{call:remove} as never}});
+  const run = {...context,toolCallId:"files"};
+  const pending = source.ask(batch,run);
+  const [first, second, third] = source.snapshot(run.toolCallId,run)!.question.questions;
+  expect(first.attachmentDraftId).toBeUndefined();
+  const [a] = await source.pickFiles(second.attachmentDraftId!,async () => ["first.txt"]);
+  expect(source.draft(second.attachmentDraftId!)).toMatchObject({attachments:[a]});
+  source.draft(second.attachmentDraftId!, {questionId:second.id,selectedIds:[], otherText:"Started in the Inbox",attachments:[a]});
+  const reopenedToken = source.relayList(run.projectId, run.sessionId, run.runId).find(i => i.questions?.[0]?.id === second.id)?.questions?.[0]?.attachmentDraftId;
+  expect(source.draft(reopenedToken!)).toMatchObject({otherText:"Started in the Inbox",attachments:[a]});
+  const [b] = await source.pickFiles(third.attachmentDraftId!,async () => ["second.png"]);
+  const submitted = {...answers, text:{questionId:"text",selectedIds:[],attachments:[a]},
+    optional:{questionId:"optional",selectedIds:[],otherText:"See screenshot",attachments:[b]}};
+  expect(() => source.respond("files",JSON.stringify({answers:{...submitted,text:{...submitted.text,attachments:[b]}}}),run)).toThrow(/this question/);
+  // A group interaction exposes a single question from the original batch on each surface.
+  for (const entry of [first,second,third]) {
+    const relay = source.relayList(run.projectId,run.sessionId,run.runId).find(q=>q.questions?.[0]?.id===entry.id)!;
+    await source.relayRespond(run.projectId,run.sessionId,run.runId,relay.id,JSON.stringify({answers:{[entry.id]:submitted[entry.id as keyof typeof submitted]}}),run.signal);
+  }
+  const answer = await pending;
+  expect(answer.responses.map(q=>q.attachments ?? [])).toEqual([[],[a],[b]]);
+  expect(answer.responses[1].otherText).toBe("");
+  expect(source.snapshot("files",run)?.answer).toEqual(answer);
+  expect(remove).not.toHaveBeenCalled();
+  await expect(source.pickFiles(second.attachmentDraftId!,async () => ["second.png"])).rejects.toThrow(/ended/);
+  const run2 = {...run,toolCallId:"cancel-files"};
+  const cancelled = source.ask(batch,run2);
+  const draft = source.snapshot(run2.toolCallId,run2)!.question.questions[1].attachmentDraftId!;
+  await source.pickFiles(draft,async()=>["first.txt"]);
+  await source.respond(run2.toolCallId,undefined,run2,true);
+  expect((await cancelled).cancelled).toBe(true);
+  expect(remove).toHaveBeenCalledWith("remove",{ids:[a.id]},expect.anything());
+});

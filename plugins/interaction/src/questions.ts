@@ -1,142 +1,29 @@
 import type { PluginContext } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { AsyncResource } from "node:async_hooks";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { AttachmentClient, type Attachment } from "@yomni/plugin-sdk/attachments";
 import { NotificationPendingClient } from "@yomni/plugin-sdk/notifications";
 import { RunToolWaitClient } from "@yomni/plugin-sdk/run-state";
 
-export interface Question {
-  questions: BatchQuestion[];
-}
-export interface BatchQuestion {
-  id: string;
-  title: string;
-  options: { id: string; title: string; description?: string }[];
-  multiSelect: boolean;
-  allowOther: boolean;
-  skippable: boolean;
-  freeText: boolean;
-  layout?: "inline" | "stacked";
-  chipPosition?: "left" | "right";
-  otherPlaceholder?: string;
-  freeTextPlaceholder?: string;
-  freeTextMultiline?: boolean;
-  nextLabel?: string;
-}
-export interface Answer {
-  question: string;
-  answered: boolean;
-  cancelled: boolean;
-  selectedOptions: string[];
-  customAnswer: string;
-  answers: string[];
-  responses: {
-    questionId: string;
-    question: string;
-    selectedIds: string[];
-    selectedOptions: string[];
-    otherText: string;
-    skipped: boolean;
-  }[];
+import { normalizeQuestion, type Question, type BatchQuestion, type Answer } from "../shared/question";
+export { normalizeQuestion, type Question, type BatchQuestion, type Answer } from "../shared/question";
+interface QuestionDraft {
+  questionId: string;
+  selectedIds: string[];
+  otherText?: string;
+  attachments?: Attachment[];
+  skipped?: boolean;
 }
 interface Pending {
   question: Question;
   context: ToolContext;
   description?: string;
   relayAnswers: Record<string, unknown>;
+  files: Map<string, Attachment[]>;
+  drafts: Map<string, QuestionDraft>;
   decide?(answer: Answer): Promise<void>;
   finish(answer: Answer): void;
-}
-export function normalizeQuestion(raw: unknown): Question {
-  if (
-    !raw ||
-    typeof raw !== "object" ||
-    Array.isArray(raw) ||
-    Object.keys(raw).some((key) => key !== "questions")
-  )
-    throw new Error(
-      "Use the questions array; legacy question/options/multiple is not supported",
-    );
-  const list = (raw as { questions?: unknown }).questions;
-  if (!Array.isArray(list) || !list.length || list.length > 12)
-    throw new Error("Provide 1 to 12 questions");
-  const questions = list.map((value, index): BatchQuestion => {
-    if (!value || typeof value !== "object")
-      throw new Error("Invalid question");
-    const q = value as Record<string, unknown>;
-    const string = (value: unknown, max: number) => {
-      if (typeof value !== "string" || !value.trim() || value.length > max)
-        throw new Error("Invalid question text or ID");
-      return value.trim();
-    };
-    for (const name of [
-      "multiSelect",
-      "allowOther",
-      "skippable",
-      "freeText",
-      "freeTextMultiline",
-    ])
-      if (q[name] !== undefined && typeof q[name] !== "boolean")
-        throw new Error(`Invalid ${name}`);
-    if (
-      q.layout !== undefined &&
-      !["inline", "stacked"].includes(String(q.layout))
-    )
-      throw new Error("Invalid layout");
-    if (
-      q.chipPosition !== undefined &&
-      !["left", "right"].includes(String(q.chipPosition))
-    )
-      throw new Error("Invalid chipPosition");
-    const rawOptions = q.options ?? [];
-    if (!Array.isArray(rawOptions) || rawOptions.length > 16)
-      throw new Error("Invalid options");
-    const options = rawOptions.map((option, i) => {
-      const o =
-        typeof option === "string"
-          ? { title: option }
-          : (option as Record<string, unknown>);
-      if (!o || typeof o !== "object") throw new Error("Invalid options");
-      return {
-        id: o.id === undefined ? `o-${i}` : string(o.id, 100),
-        title: string(o.title, 200),
-        ...(o.description === undefined
-          ? {}
-          : { description: string(o.description, 1000) }),
-      };
-    });
-    if (new Set(options.map((o) => o.id)).size !== options.length)
-      throw new Error("Duplicate option IDs");
-    const freeText = q.freeText === true || !options.length;
-    return {
-      id: q.id === undefined ? `q-${index}` : string(q.id, 100),
-      title: string(q.title, 2000),
-      options: freeText ? [] : options,
-      multiSelect: q.multiSelect === true,
-      allowOther: q.allowOther !== false,
-      skippable: q.skippable !== false,
-      freeText,
-      ...(q.layout === undefined
-        ? {}
-        : { layout: q.layout as BatchQuestion["layout"] }),
-      ...(q.chipPosition === undefined
-        ? {}
-        : { chipPosition: q.chipPosition as BatchQuestion["chipPosition"] }),
-      ...(q.freeTextMultiline === undefined
-        ? {}
-        : { freeTextMultiline: q.freeTextMultiline as boolean }),
-      ...Object.fromEntries(
-        ["otherPlaceholder", "freeTextPlaceholder", "nextLabel"]
-          .filter((key) => q[key] !== undefined)
-          .map((key) => [key, string(q[key], 200)]),
-      ),
-    };
-  });
-  if (new Set(questions.map((q) => q.id)).size !== questions.length)
-    throw new Error("Duplicate question IDs");
-  if (JSON.stringify(questions).length > 90000)
-    throw new Error("Questions exceed the total text budget");
-  return { questions };
 }
 /** Only UI actions can settle these promises; model arguments never contain answers. */
 export class Questions {
@@ -218,6 +105,44 @@ export class Questions {
   private pending = new Map<string, Pending>();
   private finished = new Map<string, { question: Question; answer: Answer }>();
   constructor(private host: PluginContext) {}
+  private attachmentClient(context: ToolContext) {
+    return new AttachmentClient({
+      imports: this.host.services?.attachmentImports,
+      content: this.host.services?.attachmentContent,
+    }, {...(context.projectId ? {projectId:context.projectId} : {}), sessionId:context.sessionId, signal:this.host.signal});
+  }
+  async pickFiles(draftId: string, pick: () => Promise<unknown>): Promise<Attachment[]> {
+    const item = [...this.pending.values()].find(entry => entry.files.has(draftId));
+    if (!item || item.context.signal.aborted) throw new Error("This question has ended.");
+    const paths = await pick();
+    if (paths === null || (Array.isArray(paths) && !paths.length)) return [];
+    if (!Array.isArray(paths) || !paths.every(path => typeof path === "string"))
+      throw new Error("Select files to attach.");
+    if (!this.pending.has(this.key(item.context.toolCallId!, item.context))) throw new Error("This question has ended.");
+    const client = this.attachmentClient(item.context);
+    const added = await client.importFiles(paths);
+    if (item.context.signal.aborted || !this.pending.has(this.key(item.context.toolCallId!,item.context))) {
+      await client.remove(added.map(file=>file.id));
+      throw new Error("This question has ended.");
+    }
+    item.files.get(draftId)!.push(...added);
+    const questionId = item.question.questions.find(q => q.attachmentDraftId === draftId)!.id;
+    const existing = item.drafts.get(draftId);
+    item.drafts.set(draftId, {...existing, questionId, selectedIds: existing?.selectedIds ?? [], skipped:false,
+      attachments: [...(existing?.attachments ?? []), ...added]});
+    return added;
+  }
+  draft(draftId: string, value?: unknown): QuestionDraft | null {
+    const item = [...this.pending.values()].find(entry => entry.files.has(draftId));
+    if (!item || item.context.signal.aborted) throw new Error("This question has ended.");
+    if (value === undefined) return item.drafts.get(draftId) ?? null;
+    const q = item.question.questions.find(entry => entry.attachmentDraftId === draftId)!;
+    const answer = this.responseFor(item, q, value, true);
+    const draft = {questionId:q.id, selectedIds:answer.selectedIds, otherText:answer.otherText,
+      skipped:answer.skipped, ...(answer.attachments?.length ? {attachments:answer.attachments}: {})};
+    item.drafts.set(draftId,draft);
+    return draft;
+  }
   private key(
     callId: string,
     context: {
@@ -302,6 +227,14 @@ export class Questions {
     signal.throwIfAborted();
     if (this.pending.has(key) || this.finished.has(key))
       throw new Error("Question already exists in this run");
+    const files = new Map<string, Attachment[]>();
+    if (this.host.services?.attachmentImports && this.host.services?.attachmentContent &&
+      this.host.grantedPermissions.has("yomni.fs.read") && this.host.grantedPermissions.has("yomni.fs.write")) {
+      for (const entry of question.questions) if (entry.freeText || entry.allowOther) {
+        entry.attachmentDraftId = randomUUID();
+        files.set(entry.attachmentDraftId, []);
+      }
+    }
     let activity: { close(): Promise<void> } | undefined;
     const notifications = this.host.services?.notificationPending;
     let settled = false;
@@ -309,6 +242,10 @@ export class Questions {
       const finish = (answer: Answer) => {
         if (!this.pending.delete(key)) return;
         settled = true;
+        const used = new Set(answer.responses.flatMap(r=>r.attachments?.map(f=>f.id) ?? []));
+        const discarded = [...files.values()].flat().filter(f=>!used.has(f.id));
+        if (discarded.length) void this.notificationOperation(() =>
+          this.attachmentClient(context).remove(discarded.map(f=>f.id))).catch(error=>console.warn("Question draft cleanup failed",error));
         if (activity) void activity.close();
         signal.removeEventListener("abort", cancelled);
         if (this.finished.size >= 32)
@@ -324,13 +261,15 @@ export class Questions {
         finish,
         context,
         relayAnswers: {},
+        files,
+        drafts: new Map(),
         ...(wait && waitClient
           ? {
               decide: async (answer: Answer) => {
                 if (
                   !(await waitClient.decide(
                     wait,
-                    { type: "answer", answer },
+                    { type: "answer", answer, ...(answer.responses.some(r=>r.attachments?.length) ? {attachments:answer.responses.flatMap(r=>r.attachments??[])} : {}) },
                     scope,
                   ))
                 )
@@ -438,8 +377,17 @@ export class Questions {
     // Full structured answers remain available for multiselect or richer clients.
     if (typeof value === "string" && value.trim().startsWith("{")) {
       const parsed = JSON.parse(value) as { answers?: unknown };
-      if (parsed.answers) {
-        return this.respond(callId, value, item.context);
+      if (parsed.answers && typeof parsed.answers === "object" && !Array.isArray(parsed.answers)) {
+        const batch = parsed.answers as Record<string, unknown>;
+        if (Object.keys(batch).length !== 1 || !(questionId in batch))
+          return this.respond(callId, value, item.context);
+        this.responseFor(item, question, batch[questionId]);
+        const answers = { ...item.relayAnswers, [questionId]: batch[questionId] };
+        if (Object.keys(answers).length === item.question.questions.length)
+          return this.respond(callId, JSON.stringify({answers}), item.context);
+        item.relayAnswers = answers;
+        this.changed();
+        return;
       }
     }
     const text =
@@ -498,12 +446,32 @@ export class Questions {
         )
       )
         throw new Error("Answer every question or skip it");
-      const responses = questions.map((q) => {
-        const raw = input.answers![q.id] as {
+      const responses = questions.map((q) => this.responseFor(item, q, input.answers![q.id]));
+      const answer = {
+        question: item.question.questions.map((q) => q.title).join("\n"),
+        answered: responses.some((r) => !r.skipped),
+        cancelled: false,
+        selectedOptions: responses.flatMap((r) => r.selectedOptions),
+        customAnswer: responses
+          .map((r) => r.otherText)
+          .filter(Boolean)
+          .join("\n"),
+        answers: responses.flatMap((r) => [
+          ...r.selectedOptions,
+          ...(r.otherText ? [r.otherText] : []),
+        ]),
+        responses,
+      };
+      return item.decide ? item.decide(answer) : item.finish(answer);
+    }
+  }
+  private responseFor(item: Pending, q: BatchQuestion, value: unknown, draft = false): Answer["responses"][number] {
+    const raw = value as {
           questionId?: unknown;
           selectedIds?: unknown;
           otherText?: unknown;
           skipped?: unknown;
+          attachments?: unknown;
         };
         if (
           !raw ||
@@ -529,13 +497,23 @@ export class Questions {
         )
           throw new Error("Invalid custom answer");
         const text = ((raw.otherText ?? "") as string).trim();
+        const requested = raw.attachments ?? [];
+        if (!Array.isArray(requested)) throw new Error("Invalid answer attachments");
+        const available = q.attachmentDraftId ? item.files.get(q.attachmentDraftId) : undefined;
+        const attachments = requested.map(ref => {
+          const file = available?.find(f=>f.id === ref?.id);
+          if (!file) throw new Error("Choose an attachment added to this question.");
+          return file;
+        });
+        if (new Set(attachments.map(f=>f.id)).size !== attachments.length)
+          throw new Error("Duplicate answer attachment");
         if (text && !q.allowOther && !q.freeText)
           throw new Error("Custom answer not allowed");
-        if (raw.skipped && (!q.skippable || selected.length || text))
+        if (raw.skipped && (!q.skippable || selected.length || text || attachments.length))
           throw new Error(
             "Question cannot be skipped or skipped answer has content",
           );
-        if (!raw.skipped && !selected.length && !text)
+        if (!draft && !raw.skipped && !selected.length && !text && !attachments.length)
           throw new Error("Answer required");
         return {
           questionId: q.id,
@@ -545,26 +523,9 @@ export class Questions {
             (id) => q.options.find((o) => o.id === id)!.title,
           ),
           otherText: text,
+          ...(attachments.length ? {attachments}:{}),
           skipped: raw.skipped === true,
         };
-      });
-      const answer = {
-        question: item.question.questions.map((q) => q.title).join("\n"),
-        answered: responses.some((r) => !r.skipped),
-        cancelled: false,
-        selectedOptions: responses.flatMap((r) => r.selectedOptions),
-        customAnswer: responses
-          .map((r) => r.otherText)
-          .filter(Boolean)
-          .join("\n"),
-        answers: responses.flatMap((r) => [
-          ...r.selectedOptions,
-          ...(r.otherText ? [r.otherText] : []),
-        ]),
-        responses,
-      };
-      return item.decide ? item.decide(answer) : item.finish(answer);
-    }
   }
   private cancelled(question: Question): Answer {
     return {
