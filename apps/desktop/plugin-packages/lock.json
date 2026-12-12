@@ -473,17 +473,17 @@
       "id": "yomni.git",
       "version": "0.1.2",
       "directory": "git",
-      "package": "yomni.git-0.1.2-win32-x64-149-7d37cee831dc.yomni.tgz",
+      "package": "yomni.git-0.1.2-win32-x64-149-d40b78ccc36c.yomni.tgz",
       "packageName": "@yomni/plugin-git",
-      "sha256": "5fe32fd1a1cd621dcea3325509235c524ac382ba6f23cd612f381f30f030e99a",
-      "generation": "7d37cee831dcc6e5da7bff1c5d9256855eafdece09e67b799ba8959ed5d60bb0",
+      "sha256": "092c6290650398e0eaf35044a982910f47dcaae980585fac56554c72396787a9",
+      "generation": "d40b78ccc36c172468104e61a7037df4bed81b5767067301830e781e00c8610e",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/git",
-        "commit": "5cee854f3e9f63d310b5a45871f847ccdffd30ef",
+        "commit": "67990f3b9184d8fd6ceb1cc80d0ae8a0719157fa",
         "dirty": true
       }
     },
@@ -833,17 +833,17 @@
       "id": "yomni.project-actions",
       "version": "0.3.0",
       "directory": "project-actions",
-      "package": "yomni.project-actions-0.3.0-win32-x64-149-6f5b219375de.yomni.tgz",
+      "package": "yomni.project-actions-0.3.0-win32-x64-149-5d96a7edec2e.yomni.tgz",
       "packageName": "@yomni/plugin-project-actions",
-      "sha256": "1561127799d1fb44772e08c41f9c64c8dd197b9f99a88d7559f413576d5075af",
-      "generation": "6f5b219375de84879ad64d005b68663718ddc9244ff5acff9c8f53c7ed5c1f66",
+      "sha256": "003bc0fb4daff0954d4038044bb8fd548f6d15a631d02fefb58ca3a0a115f0ea",
+      "generation": "5d96a7edec2ebcc3e2b0a8b99daf843dd8c170ecc44fe1f45786fb76973a481a",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/project-actions",
-        "commit": "58ebea714b4e981dcec5784b99e547adb0465bc4",
+        "commit": "67990f3b9184d8fd6ceb1cc80d0ae8a0719157fa",
         "dirty": true
       }
     },
