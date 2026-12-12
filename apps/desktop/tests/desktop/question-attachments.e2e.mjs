@@ -227,6 +227,7 @@ async function choose(form, file) {
     process.platform === "win32" &&
     process.env.YOMNI_QA_FILE_DIALOG_FIXTURE !== "1"
   ) {
+    const pid = await app.evaluate(() => process.pid);
     const picker = promisify(execFile)(
       "powershell.exe",
       [
@@ -240,7 +241,7 @@ async function choose(form, file) {
         timeout: 28000,
         env: {
           ...process.env,
-          YOMNI_QA_DIALOG_PROCESS: String(app.process().pid),
+          YOMNI_QA_DIALOG_PROCESS: String(pid),
           YOMNI_QA_DIALOG_FILE: file,
         },
       },
