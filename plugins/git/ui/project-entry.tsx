@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Button, Tooltip } from "@yomni/ui";
 import { FileDiff } from "@yomni/ui/icons";
+import { PullRequestEntry } from "./PullRequestEntry";
 interface Api {
   signal: AbortSignal;
   command: { execute<T>(id: string, input: unknown): Promise<T> };
@@ -82,6 +83,7 @@ export default function ProjectReviewEntry({ api }: { api: Api }) {
           </span>
         </Button>
       </Tooltip>
+      {summary?.repository && <PullRequestEntry api={api} />}
       {error && (
         <p
           role="alert"

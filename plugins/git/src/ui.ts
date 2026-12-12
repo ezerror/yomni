@@ -20,7 +20,9 @@ export function registerReviewPanel(
     messagePresentation: true,
     restoreVersion: 1,
     commands: [
-      ...manifest.declarations.provides.commands.map((command) => command.id),
+      ...manifest.declarations.provides.commands
+        .filter(({ id }) => id.startsWith("yomni.git.review.") || id.startsWith("yomni.git.project."))
+        .map(({ id }) => id),
       "yomni.clipboard.write",
       "yomni.files.open",
     ],

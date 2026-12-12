@@ -9,7 +9,16 @@ import { ReviewCommands, type ReviewInput } from "./commands/review";
 import { WorkspaceChangeReview } from "./run-changes";
 import { registerReviewPanel } from "./ui";
 import { withCommands as executeWithCommands } from "./adapters/host";
-import { repository } from "./git-backend";
+import { git, repository } from "./git-backend";
+import { join } from "node:path";
+import { networkFetch } from "@yomni/plugin-sdk/network-transport";
+import { NotificationPublisherClient } from "@yomni/plugin-sdk/notifications";
+import {
+  githubRepository,
+  pullRequestNumber,
+  readPullRequest,
+} from "./github-pull-request";
+import { PullRequestWatches } from "./pull-request-watches";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { ReviewAnnotations } from "./review-annotations";
 
@@ -20,12 +29,78 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     const changes = new WorkspaceChangeReview(host.storagePath);
     const commands = new ReviewCommands(changes);
     const annotations = new ReviewAnnotations(host, changes);
+    const watches = new PullRequestWatches(
+      join(host.storagePath, "pull-request-watches"),
+      async (watch, signal) => {
+        const handle = host.services?.network;
+        if (!handle) throw new Error("Enable network access to read GitHub");
+        const transport = networkFetch(handle, {
+          projectId: watch.projectId,
+          sessionId: watch.sessionId,
+          signal,
+        });
+        return readPullRequest(
+          transport,
+          watch.repository,
+          watch.number,
+          signal,
+        );
+      },
+      async (watch, input) => {
+        const handle = host.services?.notificationPublisher;
+        if (!handle) throw new Error("Enable Notifications to receive updates");
+        await new NotificationPublisherClient(handle, {
+          projectId: watch.projectId,
+          sessionId: watch.sessionId,
+          signal: host.signal,
+        }).publish(input);
+      },
+      host.signal,
+    );
+    watches.start();
+    host.lifetime.defer(() => watches.close());
     const plugin = definePlugin<DomainPluginContext>((yomni) => {
       for (const definition of manifest.declarations.provides.commands) {
         yomni.command.register({
           ...definition,
           visibility: definition.visibility as "public" | "private",
           run: async (input, execution) => {
+            if (definition.id.startsWith("yomni.git.pull-request.")) {
+              const context = execution.context;
+              if (definition.id === "yomni.git.pull-request.stop") {
+                await watches.remove(context.sessionId);
+                return null;
+              }
+              const remote = context.workspacePath
+                ? await executeWithCommands(execution.command, () =>
+                    git(
+                      context.workspacePath!,
+                      ["remote", "get-url", "origin"],
+                      context.signal,
+                    ),
+                  ).catch(() => "")
+                : "";
+              const repo = githubRepository(remote);
+              if (definition.id === "yomni.git.pull-request.status")
+                return {
+                  repository: repo,
+                  watch: await watches.get(context.sessionId),
+                };
+              const value = input as { value: string; locale: string };
+              if (!repo || !host.services?.notificationPublisher)
+                throw new Error("GitHub or Notifications unavailable");
+              const number = pullRequestNumber(value.value, repo);
+              return watches.follow(
+                {
+                  repository: repo,
+                  number,
+                  locale: value.locale,
+                  projectId: context.projectId,
+                  sessionId: context.sessionId,
+                },
+                context.signal,
+              );
+            }
             if (definition.id === "yomni.git.project.load")
               return executeWithCommands(execution.command, async () => {
                 const root = await repository(execution.context).catch(
@@ -90,6 +165,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       ...(await plugin.activate(host)),
       services: { "yomni.git.review-annotations": annotations.service() },
       async sessionDeleted(event, signal) {
+        await watches.remove(event.sessionId);
         await changes.deleteSession(event.sessionId, signal);
         host.invalidateUi?.(event.sessionId);
       },
