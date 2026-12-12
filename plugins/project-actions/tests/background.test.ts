@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { activate, type ProjectState } from "../src/index";
@@ -13,6 +13,11 @@ test("header snapshots return while Git is deferred, and refresh does not duplic
   const signal = new AbortController().signal;
   const tasks: ((signal: AbortSignal) => Promise<void>)[] = [];
   const calls: string[] = [];
+  const commands: { id: string; input: unknown }[] = [];
+  await mkdir(join(directory, ".yomni"));
+  await writeFile(join(directory, ".yomni", "actions.json"), JSON.stringify({
+    scripts: [{ name: "Dev", command: "npm run dev", previewUrl: "http://localhost:5173" }],
+  }));
   let args: string[] = [];
   const host = {
     pluginId: "yomni.project-actions",
@@ -47,6 +52,9 @@ test("header snapshots return while Git is deferred, and refresh does not duplic
     command: () => ({
       execute: async (id: string, input: unknown) => {
         calls.push(id);
+        commands.push({ id, input });
+        if (id === "yomni.terminal.open") return { tabId: "project-terminal" };
+        if (id === "yomni.terminal.send" || id === "yomni.browser.open") return {};
         if (id.endsWith("start")) {
           args = (input as { args: string[] }).args;
           return { processId: "one" };
@@ -100,9 +108,19 @@ test("header snapshots return while Git is deferred, and refresh does not duplic
   const next = (await header.render(request, context)).data as ProjectState;
   assert.equal(next.git.branch, "main");
   assert.equal(next.job?.state, "done");
+  const dev = next.scripts.find((item) => item.name === "Dev");
+  assert.ok(dev);
+  assert.equal(dev.source, "repository");
   assert.equal(tasks.length, 1);
   assert.equal(
     calls.filter((id) => id.endsWith("start")).length,
     calls.filter((id) => id.endsWith("release")).length,
   );
+  await header.act!({ id: "run-script", value: dev.id }, context, request);
+  await tasks[1](signal);
+  assert.deepEqual(commands.filter(({ id }) => /^(yomni\.terminal|yomni\.browser)/.test(id)), [
+    { id: "yomni.terminal.open", input: { cwd: directory } },
+    { id: "yomni.terminal.send", input: { tabId: "project-terminal", input: "npm run dev" } },
+    { id: "yomni.browser.open", input: { url: "http://localhost:5173" } },
+  ]);
 });

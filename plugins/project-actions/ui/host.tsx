@@ -226,6 +226,9 @@ function ProjectCard({
     active,
   });
   const [script, setScript] = useState<Partial<ProjectScript>>();
+  const [setup, setSetup] = useState<ProjectScript>();
+  const setupEnabled = Boolean(setup && data.worktreeSetup?.includes(setup.id));
+  const setupTitle = label("工作树初始化", "Worktree setup");
   const [commit, setCommit] = useState<{ push: boolean }>();
   const [message, setMessage] = useState("");
   const [includeAll, setIncludeAll] = useState(false);
@@ -245,6 +248,7 @@ function ProjectCard({
     setSaving(false);
     if (data.job?.state === "done") {
       setScript(undefined);
+      setSetup(undefined);
       setCommit(undefined);
       setDeleting(false);
     }
@@ -265,6 +269,7 @@ function ProjectCard({
       setSaving(false);
       if (job?.state === "done") {
         setScript(undefined);
+        setSetup(undefined);
         setCommit(undefined);
         setDeleting(false);
       }
@@ -483,7 +488,15 @@ function ProjectCard({
                 >
                   {item.name}
                 </MenuAction>
-                <Tooltip content={`编辑 ${item.name}`}>
+                {item.runOnWorktreeCreate ? (
+                  <Tooltip content={setupTitle}>
+                    <Button variant="ghost" size="icon" disabled={busy}
+                      aria-label={`${setupTitle} · ${item.name}`}
+                      onClick={() => { setScriptMenu(false); setSetup(item); }}>
+                      {data.worktreeSetup?.includes(item.id) ? <Check size={14} /> : <Wrench size={14} />}
+                    </Button>
+                  </Tooltip>
+                ) : item.source !== "repository" && <Tooltip content={`编辑 ${item.name}`}>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -495,7 +508,7 @@ function ProjectCard({
                   >
                     <Settings size={14} />
                   </Button>
-                </Tooltip>
+                </Tooltip>}
               </div>
             ))}
             <MenuAction
@@ -562,6 +575,19 @@ function ProjectCard({
           </MenuPanel>
         </MenuSurface>
       </PopoverMorph>
+      <Dialog
+        open={setup !== undefined}
+        onOpenChange={(open) => { if (!open && !saving) setSetup(undefined); }}
+        title={setupTitle}
+        size="compact"
+        footer={<Button disabled={saving || busy || !setup} onClick={() => void submit(
+          "set-worktree-setup", JSON.stringify({ id: setup?.id, enabled: !setupEnabled }),
+        )}>{setupEnabled ? label("关闭自动运行", "Turn off automatic runs") : label("在工作树中启用", "Enable for worktrees")}</Button>}
+      >
+        <p>{label("首次使用关联工作树时，在模型开始前运行此命令。", "Run this command before the agent starts in each linked worktree.")}</p>
+        <pre>{setup?.command}</pre>
+        {data.error && <p role="alert">{data.error}</p>}
+      </Dialog>
       <Dialog
         open={script !== undefined}
         onOpenChange={(value) => {

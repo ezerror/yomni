@@ -18,7 +18,9 @@
     "yomni.process.spawn",
     "yomni.storage.read",
     "yomni.storage.write",
-    "yomni.agent-support.manage"
+    "yomni.agent-support.manage",
+    "yomni.agent-support.intercept",
+    "yomni.runs.intercept"
   ],
   "tools": [],
   "hostRenderers": {
@@ -39,7 +41,8 @@
     "yomni.context.withCallPolicy": 1,
     "yomni.services.callerAuthority": 1,
     "yomni.ui.workbench.hostRenderer": 2,
-    "yomni.ui.named-slots": 1
+    "yomni.ui.named-slots": 1,
+    "yomni.plugin.runHooks": 1
   },
   "declarations": {
     "provides": {
@@ -96,6 +99,60 @@
             "contract": "yomni.agent-support.cleanup-provider",
             "operation": "deliver"
           }
+        },
+        {
+          "id": "yomni.project-actions.support.prompt-hook-provider.catalog",
+          "title": "Read prompt hooks",
+          "description": "Read prompt hooks",
+          "locales": {
+            "zh": {
+              "title": "读取消息拦截声明",
+              "description": "读取消息拦截声明"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-hook-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.project-actions.support.prompt-hook-provider.before-prompt",
+          "title": "Evaluate a prompt hook",
+          "description": "Evaluate a prompt hook",
+          "locales": {
+            "zh": {
+              "title": "检查消息拦截条件",
+              "description": "检查消息拦截条件"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-hook-provider",
+            "operation": "beforePrompt"
+          }
         }
       ]
     },
@@ -124,6 +181,11 @@
           "optional": true
         },
         {
+          "id": "yomni.browser.open",
+          "reason": "Open the selected project action's preview URL",
+          "optional": true
+        },
+        {
           "id": "yomni.toast.show",
           "reason": "操作反馈",
           "optional": true
@@ -131,6 +193,16 @@
         {
           "id": "yomni.host.interaction.close",
           "reason": "释放提示资源",
+          "optional": true
+        },
+        {
+          "id": "yomni.terminal.wait",
+          "reason": "Monitor or cancel the worktree setup terminal",
+          "optional": true
+        },
+        {
+          "id": "yomni.terminal.close",
+          "reason": "Monitor or cancel the worktree setup terminal",
           "optional": true
         }
       ],
@@ -157,9 +229,14 @@
     "yomni.project-actions.agent-support.cleanups": {
       "contract": "yomni.agent-support.cleanup-provider",
       "apiVersion": 1
+    },
+    "yomni.project-actions.agent-support.hooks": {
+      "contract": "yomni.agent-support.prompt-hook-provider",
+      "apiVersion": 1
     }
   },
   "optionalPermissions": [
-    "yomni.agent-support.manage"
+    "yomni.agent-support.manage",
+    "yomni.agent-support.intercept"
   ]
 }

@@ -17,6 +17,7 @@ import {
   type GitState,
 } from "./git";
 import { ScriptStore, type ProjectScript } from "./scripts";
+import { WorktreeSetup } from "./worktree-setup";
 import manifest from "../yomni-manifest.json";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import type { TaskHandle } from "@yomni/contracts";
@@ -28,6 +29,7 @@ export interface ProjectState {
   git: GitState;
   scripts: ProjectScript[];
   preferredScript?: string;
+  worktreeSetup?: string[];
   job?: {
     id: string;
     action: string;
@@ -48,11 +50,13 @@ const labels: Record<string, string> = {
   "save-script": "保存脚本",
   "delete-script": "删除脚本",
   "run-script": "运行脚本",
+  "set-worktree-setup": "Configure worktree setup",
 };
 
 const activateContributions: PluginModule<DomainPluginContext>["activate"] =
   async (host) => {
     const store = new ScriptStore(join(host.storagePath, "scripts"));
+    const setup = new WorktreeSetup(host.storagePath);
     const states = new Map<string, ProjectState>();
     const running = new Map<
       string,
@@ -77,6 +81,10 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     };
     host.signal.addEventListener("abort", () => states.clear(), { once: true });
     return {
+      runHooks: [{
+        id: "initialize-worktree",
+        beforePrompt: (request) => setup.prepare(host, request),
+      }],
       async sessionDeleted(event) {
         const tasks = [...running.values()].filter(
           (entry) =>
@@ -116,7 +124,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               data: get(context),
             };
           },
-          async act(action, context) {
+          async act(action, context, request) {
             if (
               !labels[action.id] ||
               !context.workspacePath ||
@@ -208,8 +216,14 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                         id: action.value,
                         remove: true,
                       });
-                    else if (action.id === "run-script") {
-                      const script = (await store.read(project)).find(
+                    else if (action.id === "set-worktree-setup") {
+                      const selection = JSON.parse(action.value ?? "{}");
+                      const script = (await store.list(project, root, request.locale)).find((item) => item.id === selection.id);
+                      if (!script?.runOnWorktreeCreate || typeof selection.enabled !== "boolean")
+                        throw new ActionError(request.locale.startsWith("zh") ? "请刷新并重新选择初始化脚本。" : "Refresh and select the setup script again.");
+                      await setup.select(project, script, selection.enabled, request.locale);
+                    } else if (action.id === "run-script") {
+                      const script = (await store.list(project, root, request.locale)).find(
                         (item) => item.id === action.value,
                       );
                       if (!script)
@@ -223,6 +237,15 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                         input: script.command,
                       });
                       state.preferredScript = script.id;
+                      if (script.previewUrl) {
+                        try {
+                          await client.execute("yomni.browser.open", { url: script.previewUrl });
+                        } catch {
+                          throw new ActionError(request.locale.startsWith("zh")
+                            ? "脚本已启动。请启用浏览器插件，或在浏览器中打开预览地址。"
+                            : "The script started. Enable the browser plugin or open the preview URL in a browser.");
+                        }
+                      }
                     }
                   } catch (error) {
                     failed = true;
@@ -236,13 +259,15 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                   }
                   try {
                     signal.throwIfAborted();
-                    state.scripts = await store.read(project);
+                    state.scripts = await store.list(project, root, request.locale);
+                    state.worktreeSetup = [...await setup.enabled(project)];
                     state.git = await readGit(git);
                   } catch (error) {
                     console.warn("Project actions: refresh", error);
                     failed = true;
-                    state.error ??=
-                      "无法刷新状态，请检查 Git 安装、工作目录和插件权限后重试。";
+                    state.error ??= error instanceof ActionError
+                      ? error.message
+                      : "无法刷新状态，请检查 Git 安装、工作目录和插件权限后重试。";
                   } finally {
                     job.state = failed ? "error" : "done";
                     host.invalidateUi?.(current.sessionId);
