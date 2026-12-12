@@ -9,6 +9,7 @@ import { storageSource } from "../src/main/platform/storage-source";
 import { resourceUsageSource } from "../src/main/platform/resource-usage-source";
 import { WorkPower } from "../src/main/platform/work-power";
 import { workPowerSource } from "../src/main/platform/work-power-source";
+import { globalShortcutsSource } from "../src/main/platform/global-shortcuts-source";
 import { uiFramesSource } from "../src/main/platform/ui-frames-source";
 import { pluginPlatformSource } from "../src/main/platform/plugin-platform-source";
 import { describe, expect, it } from "vitest";
@@ -50,6 +51,7 @@ const sources = [
     applicationMetrics: () => [],
   }),
   workPowerSource(new WorkPower({ start: () => 0, stop: () => {} })),
+  globalShortcutsSource({ isRegistered: () => false, register: () => true, unregister: () => {} }),
   uiFramesSource({
     snapshot: async () => ({}) as never,
     action: async () => ({}) as never,

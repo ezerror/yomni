@@ -7,6 +7,7 @@ import {
 import { developmentProfileLocation } from "./infrastructure/development-profile.mjs";
 import { nativeStorageManagement } from "./platform/storage-management";
 import { WindowDelivery } from "./platform/window-delivery";
+import { globalShortcutsSource } from "./platform/global-shortcuts-source";
 import branding from "../../config/branding.json";
 import consoleNode from "../../console-node.json";
 import { ModelConversationClient } from "@yomni/plugin-sdk/model-profiles";
@@ -64,6 +65,7 @@ import {
   app,
   dialog,
   BrowserWindow,
+  globalShortcut,
   Menu,
   safeStorage,
   screen,
@@ -474,6 +476,7 @@ app.whenReady().then(async () => {
         desktopComposerSource,
         networkSource(nativeNetwork),
         workPowerSource(workPower),
+        globalShortcutsSource(globalShortcut),
         resourceUsageSource({
           applicationMetrics: () => app.getAppMetrics(),
           processInventory: () => {

@@ -328,6 +328,11 @@
       "import": "./dist/directory-grants.js",
       "require": "./dist/directory-grants.cjs"
     },
+    "./global-shortcuts": {
+      "types": "./dist/types/global-shortcuts.d.ts",
+      "import": "./dist/global-shortcuts.js",
+      "require": "./dist/global-shortcuts.cjs"
+    },
     "./resource-content": {
       "types": "./dist/types/resource-content.d.ts",
       "import": "./dist/resource-content.js",
