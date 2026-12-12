@@ -45,7 +45,7 @@ for (const key of [
 ])
   delete env[key];
 const report = { artifacts, plugins, checks: [], screenshots: [], errors: [] };
-let app, page, nativePid;
+let app, page, nativePid, electronProcess;
 const group = (id) => page.locator(`[data-sidebar-group="${id}"]`);
 const nav = (name) =>
   page.locator(".settings-nav").getByRole("button", { name, exact: true });
@@ -97,6 +97,7 @@ try {
     env,
     timeout: 60000,
   });
+  electronProcess = app.process();
   nativePid = await app.evaluate(() => process.pid);
   app
     .process()
@@ -121,6 +122,7 @@ try {
             items: [
               "builtin:general",
               "builtin:theme",
+              "slot:yomni.user-accounts.settings",
               "slot:yomni.storage-usage.settings",
             ],
           },
@@ -141,17 +143,16 @@ try {
   await resizeNativeWorkbench(app, page, 1100, 1020);
   await expect
     .poll(() => labels("application"))
-    .toEqual([
-      "常规",
-      "外观",
-      "通知",
-      "网络",
-      "个人账户",
-      "桌面宠物",
-      "存储",
-      "用量统计",
-    ]);
-  assert.deepEqual(await labels("models"), ["模型", "插件", "连接器"]);
+    .toEqual(["常规", "外观", "通知", "网络", "桌面宠物", "存储", "用量统计"]);
+  await expect(nav("个人账户")).toHaveCount(0);
+  await expect(page.locator(".account-settings")).toBeVisible();
+  assert.deepEqual(await labels("models"), [
+    "模型",
+    "执行引擎",
+    "插件",
+    "连接器",
+    "远程连接",
+  ]);
   assert.deepEqual(await labels("plugins"), [
     "浏览器设置",
     "终端设置",
@@ -255,18 +256,13 @@ try {
     .click();
   await expect
     .poll(() => labels("application"))
-    .toEqual([
-      "常规",
-      "外观",
-      "通知",
-      "网络",
-      "个人账户",
-      "桌面宠物",
-      "存储",
-      "用量统计",
-    ]);
+    .toEqual(["常规", "外观", "通知", "网络", "桌面宠物", "存储", "用量统计"]);
   await capture("reference-layout-dark");
-  await page.locator(".yomni-settings-page").getByRole("combobox").nth(1).click();
+  await page
+    .locator(".yomni-settings-page")
+    .getByRole("combobox")
+    .nth(1)
+    .click();
   await page.getByRole("option", { name: "English", exact: true }).click();
   await expect(page.locator(".composer textarea")).toBeVisible({
     timeout: 30000,
@@ -317,7 +313,7 @@ try {
         if (error.code !== "ESRCH") throw error;
       }
     }
-    if (app.process().exitCode === null) app.process().kill();
+    if (electronProcess?.exitCode === null) electronProcess.kill();
   }
   await auth.close();
 }

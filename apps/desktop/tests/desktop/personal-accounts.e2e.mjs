@@ -190,8 +190,14 @@ const appearance = async (locale, mode, width = 1100) => {
   await page.reload();
   await expect(page.locator(".account-login-card")).toBeVisible();
   await expect(page.locator(".account-login-close")).toHaveCount(0);
-  await expect(page.locator(".window-caption-controls").getByRole("button")).toHaveCount(3);
-  await expect(page.locator(".window-caption-controls").getByRole("button", { name: /^(Close window|关闭窗口)$/ })).toHaveCount(1);
+  await expect(
+    page.locator(".window-caption-controls").getByRole("button"),
+  ).toHaveCount(3);
+  await expect(
+    page
+      .locator(".window-caption-controls")
+      .getByRole("button", { name: /^(Close window|关闭窗口)$/ }),
+  ).toHaveCount(1);
   await expect
     .poll(async () =>
       page.locator(".account-login-card").evaluate((element) => {
@@ -226,21 +232,25 @@ const readSession = () =>
 const openSettings = async () => {
   await page.locator(".account-menu button[aria-haspopup]").first().click();
   await page.getByRole("menuitem", { name: /^(Settings|设置)/ }).click();
-  const account = /^(Account|个人账户)$/;
-  const compact = page
-    .locator(".yomni-settings-compact-navigation")
-    .getByRole("combobox");
+  const card = page.locator(".account-settings");
+  await expect(card).toBeVisible({ timeout: 15000 });
   await expect(
-    compact
-      .or(page.getByRole("button", { name: account }))
-      .filter({ visible: true })
-      .first(),
-  ).toBeVisible();
-  if (await compact.isVisible()) {
-    await compact.click();
-    await page.getByRole("option", { name: account }).click();
-  } else await page.getByRole("button", { name: account }).click();
-  await expect(page.locator(".account-settings")).toBeVisible();
+    page
+      .locator(".settings-nav")
+      .getByRole("button", { name: /^(Account|个人账户)$/ }),
+  ).toHaveCount(0);
+  const box = await card.boundingBox();
+  const firstPanel = await page
+    .locator(".yomni-settings-panel")
+    .first()
+    .boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(firstPanel.y);
+  expect(Math.abs(box.x - firstPanel.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(box.width - firstPanel.width)).toBeLessThanOrEqual(1);
+};
+const accountAction = async (action) => {
+  await page.locator(".account-profile-menu button[aria-haspopup]").click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
 };
 const guestWorkspace = async () => {
   const project = join(artifacts, "Guest project");
@@ -292,6 +302,7 @@ const guestWorkspace = async () => {
   await page.getByRole("button", { name: "Skip sign-in" }).click();
   await openSettings();
   await expect(page.locator(".account-settings input")).toHaveCount(0);
+  await capture("guest-general");
   await page
     .locator(".account-settings")
     .getByRole("button", { name: "Sign in" })
@@ -436,13 +447,34 @@ try {
       "Registration, verification, expired code, resend, enter workspace",
     );
     await openSettings();
+    const editName = page.getByRole("button", {
+      name: "Edit display name",
+      exact: true,
+    });
+    await expect(editName).toContainText("Personal preview");
+    await editName.click();
+    const displayName = page.getByLabel("Display name", { exact: true });
+    await displayName.fill("Discard this");
+    await displayName.press("Escape");
+    await expect(editName).toContainText("Personal preview");
+    await editName.click();
+    await displayName.fill("Updated personal name");
+    await capture("edit-name");
+    await displayName.press("Enter");
+    await expect(editName).toContainText("Updated personal name");
     await page
-      .getByLabel("Display name", { exact: true })
-      .fill("Updated personal name");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+      .getByRole("button", { name: "Account actions", exact: true })
+      .click();
+    await capture("profile-menu");
+    await page.keyboard.press("Escape");
+    await accountAction("Change password");
     await expect(
-      page.getByRole("status").filter({ hasText: "Saved" }),
+      page.getByRole("dialog", { name: "Change password" }),
     ).toBeVisible();
+    await capture("change-password");
+    await page.keyboard.press("Escape");
+    await expect(editName).toBeVisible();
+    await accountAction("Change password");
     await page
       .getByLabel("Current password", { exact: true })
       .fill("preview-password-123");
@@ -454,8 +486,8 @@ try {
       .fill("new-preview-password");
     await page.getByRole("button", { name: "Save password" }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Saved" }),
-    ).toBeVisible();
+      page.getByRole("dialog", { name: "Change password" }),
+    ).toHaveCount(0);
     const avatarPicker = page.waitForEvent("filechooser");
     await page
       .getByRole("button", { name: "Edit avatar", exact: true })
@@ -464,9 +496,7 @@ try {
     await expect(
       page.locator(".account-avatar-editor .user-avatar img"),
     ).toBeVisible();
-    await page
-      .getByRole("button", { name: "Use default avatar", exact: true })
-      .click();
+    await accountAction("Use default avatar");
     await expect(
       page.locator(".account-avatar-editor .user-avatar img"),
     ).toHaveCount(0);
@@ -505,9 +535,9 @@ try {
         timeout: 45000,
       });
       await openSettings();
-      await expect(
-        page.getByLabel("Display name", { exact: true }),
-      ).toHaveValue("Updated personal name");
+      await expect(page.locator(".account-profile-name")).toHaveText(
+        "Updated personal name",
+      );
       report.checks.push(
         "Encrypted session survives restart and server-validates identity",
       );
@@ -517,12 +547,12 @@ try {
         timeout: 45000,
       });
       await openSettings();
-      await expect(
-        page.getByLabel("Display name", { exact: true }),
-      ).toHaveValue("Updated personal name");
+      await expect(page.locator(".account-profile-name")).toHaveText(
+        "Updated personal name",
+      );
       report.checks.push("Public session and profile survive renderer reload");
     }
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await accountAction("Sign out");
     await expect(page.locator(".account-login-card")).toBeVisible();
     await page.getByRole("button", { name: "Forgot password?" }).click();
     await capture("forgot-password-light-en");
@@ -544,7 +574,7 @@ try {
       "Sign out, recovery code, reset password and return to workspace",
     );
     await openSettings();
-    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await accountAction("Sign out");
     await expect(page.locator(".account-login-card")).toBeVisible();
     await application.evaluate(({ shell }) => {
       shell.openExternal = async (value) => {
@@ -589,6 +619,39 @@ try {
       )
       .toBe("dark");
     await capture("personal-profile-dark-zh-narrow");
+    await page.getByRole("button", { name: "编辑头像", exact: true }).hover();
+    await capture("avatar-hover-dark");
+    await page.getByRole("button", { name: "账户操作", exact: true }).click();
+    const passwordAction = page.getByRole("menuitem", {
+      name: "修改密码",
+      exact: true,
+    });
+    await expect(passwordAction).toBeVisible();
+    await capture("profile-menu-dark");
+    await passwordAction.click();
+    await page.getByRole("button", { name: "忘记密码？", exact: true }).click();
+    const reset = page.getByRole("dialog", { name: "重置密码", exact: true });
+    await expect(reset).toBeVisible();
+    await capture("profile-recovery-dark");
+    await reset.getByLabel("验证码", { exact: true }).fill("123456");
+    await reset
+      .getByLabel("新密码", { exact: true })
+      .fill("preview-password-456");
+    const confirmation = reset.getByLabel("确认密码", { exact: true });
+    const savePassword = reset.getByRole("button", {
+      name: "保存密码",
+      exact: true,
+    });
+    await confirmation.fill("preview-password-457");
+    await savePassword.click();
+    await expect(reset.getByText("两次输入的密码不一致。")).toBeVisible();
+    await confirmation.fill("preview-password-456");
+    await savePassword.click();
+    await expect(reset).toBeHidden();
+    await expect(page.locator(".account-profile-name")).toBeVisible();
+    report.checks.push(
+      "Profile dialog recovery, mismatch feedback and confirmed reset in Chinese",
+    );
     await resizeNativeWorkbench(application, page, 1100, 800);
     await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
     await page.evaluate(() => {

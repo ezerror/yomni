@@ -107,9 +107,9 @@ it("connects the shipped application regions through their public declarations",
       "project",
     );
     expect(highlightExamples.diagnostics).toEqual([]);
-    expect(highlightExamples.matches.map((item) => item.contribution.id)).toEqual([
-      "yomni.model-cli.history-example",
-    ]);
+    expect(
+      highlightExamples.matches.map((item) => item.contribution.id),
+    ).toEqual(["yomni.model-cli.history-example"]);
     const sections = slots.resolve(
       "yomni.settings",
       "yomni.settings.sections",
@@ -117,16 +117,32 @@ it("connects the shipped application regions through their public declarations",
       "project",
     );
     expect(sections.diagnostics).toEqual([]);
-    expect(sections.matches.map((item) => item.contribution.id).sort()).toEqual([
-      "yomni.connectors.settings",
-      "yomni.models.agent-launch-settings",
-      "yomni.models.settings",
-      "yomni.network-proxy.settings",
-      "yomni.notifications.settings",
-      "yomni.plugin-manager.settings",
-      "yomni.storage-usage.settings",
-      "yomni.user-accounts.settings",
-    ]);
+    expect(sections.matches.map((item) => item.contribution.id).sort()).toEqual(
+      [
+        "yomni.connectors.settings",
+        "yomni.models.agent-launch-settings",
+        "yomni.models.settings",
+        "yomni.network-proxy.settings",
+        "yomni.notifications.settings",
+        "yomni.plugin-manager.settings",
+        "yomni.storage-usage.settings",
+      ],
+    );
+    const panels = slots.resolve(
+      "yomni.settings",
+      "yomni.settings.general.panels",
+      { projectId: "project", sessionId: "conversation", locale: "en" },
+      "project",
+    );
+    expect(panels.diagnostics).toEqual([]);
+    expect(
+      panels.matches.map(({ contribution }) => contribution),
+    ).toContainEqual(
+      expect.objectContaining({
+        id: "yomni.user-accounts.settings",
+        content: expect.objectContaining({ placement: "top" }),
+      }),
+    );
   } finally {
     for (const dispose of cleanup.reverse()) dispose();
   }

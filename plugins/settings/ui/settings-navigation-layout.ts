@@ -76,7 +76,6 @@ const defaultGroups = [
       "theme",
       "notifications",
       "network",
-      "accounts",
       "plugin:yomni.pets",
       "storage",
       "plugin:yomni.usage",

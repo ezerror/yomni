@@ -17,11 +17,6 @@
   height: 100%;
   object-fit: cover;
 }
-.account-avatar-editor {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 .account-menu {
   width: 36px;
   height: 36px;
@@ -361,59 +356,141 @@ html.account-window,
   color: var(--danger);
   overflow-wrap: anywhere;
 }
-.account-form {
-  max-width: 420px;
-  margin-top: 20px;
-}
-.account-field {
+.account-settings {
   display: grid;
-  gap: 8px;
-  font-size: 13px;
-  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 80px;
+  margin: 0 0 var(--yomni-settings-group-gap);
+  padding: 14px 16px;
+  border-radius: var(--yomni-settings-radius);
+  background: var(--yomni-settings-group-surface);
+  container: account-card / inline-size;
 }
-.account-field .yomni-field {
-  min-width: 0;
+.account-settings .user-avatar,
+.account-settings .account-avatar-editor.yomni-button[type] {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
 }
-.account-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+.account-settings .user-avatar {
+  flex-basis: 48px;
+  color: var(--yomni-muted);
+  background: color-mix(in srgb, var(--yomni-ink) 7%, var(--yomni-page));
 }
-.yomni-scope.yomni-settings-codex .account-settings .yomni-settings-panel-body {
-  padding: 0 var(--yomni-settings-group-inset);
+.account-avatar-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--yomni-ink);
+  background: color-mix(in srgb, var(--yomni-page) 82%, transparent);
+  opacity: 0;
+  transition: opacity var(--yomni-settings-feedback-time) ease-out;
 }
-.yomni-scope.yomni-settings-codex .account-settings .account-form {
-  max-width: none;
-  margin-top: 0;
+.account-avatar-editor:enabled:is(:hover, :focus-visible)
+  .account-avatar-overlay {
+  opacity: 1;
 }
-.account-settings .account-form fieldset {
+.account-profile-info {
   display: flex;
   flex-direction: column;
-  gap: 0;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 1px;
 }
-.account-settings .account-avatar-editor {
-  padding-block: 12px;
-  margin: 0;
+.account-settings .account-profile-edit.yomni-button[type] {
+  max-width: 100%;
+  min-height: 26px;
+  gap: 7px;
+  padding: 1px 5px;
+  margin-left: -5px;
 }
-.account-settings .yomni-settings-form-actions {
-  margin: 0;
-  padding-block: 10px;
-  border-top: 1px solid var(--yomni-settings-divider);
+.account-profile-name,
+.account-profile-email {
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.yomni-scope.yomni-settings-codex .account-settings .account-field {
-  grid-template-columns: minmax(120px, 1fr) minmax(0, 360px);
+.account-profile-name {
+  color: var(--yomni-ink);
+  font-size: 16px;
+  font-weight: 550;
+  line-height: 22px;
+}
+.account-profile-email,
+.account-code-sent {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--yomni-muted);
+}
+.account-profile-menu .yomni-menu-trigger {
+  display: flex;
   align-items: center;
-  gap: 24px;
-  min-height: 36px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  color: var(--yomni-muted);
 }
-.yomni-scope.yomni-settings-codex
-  .account-settings
-  .account-field
-  .yomni-input {
-  min-height: 32px;
-  padding: 6px 10px;
-  font-size: 13px;
+.account-name-form {
+  display: flex;
+  align-items: center;
+  width: min(100%, 320px);
+  gap: 3px;
+  animation: var(--yomni-settings-reveal);
+}
+.account-name-form .yomni-field {
+  min-width: 0;
+  flex: 1;
+}
+.account-settings:has(.account-name-form) .account-profile-info {
+  grid-column: 2/-1;
+}
+.account-profile-error,
+.account-settings > [role="alert"] {
+  color: var(--yomni-danger);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.account-profile-error {
+  grid-column: 2/-1;
+}
+.account-settings > [role="alert"] {
+  grid-column: 1/3;
+}
+.account-profile-placeholder {
+  grid-column: 1/-1;
+  min-height: 48px;
+}
+.account-password-dialog .account-login-field {
+  gap: 5px;
+}
+.account-password-dialog .account-password-toggle.yomni-button[type] {
+  width: 24px;
+  min-height: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--yomni-muted);
+  --button-face: transparent;
+  --button-edge: transparent;
+}
+@container account-card (max-width: 300px) {
+  .account-name-form {
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  .account-name-form .yomni-field {
+    flex-basis: 100%;
+  }
 }
 @media (max-width: 600px) {
   .account-login-card {
@@ -425,15 +502,5 @@ html.account-window,
   .account-login-content {
     grid-column: 1;
     padding: 76px 24px 24px;
-  }
-}
-@media (max-width: 620px) {
-  .yomni-scope.yomni-settings-codex .account-settings .account-field {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-  .account-avatar-editor {
-    flex-wrap: wrap;
-    gap: 8px;
   }
 }

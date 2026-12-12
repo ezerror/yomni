@@ -347,14 +347,15 @@ try {
   await resizeNativeWorkbench(app, page, 1320, 900);
   await open("page");
   await expect(
-    page.locator(".settings-nav .yomni-animated-sidebar-item").nth(20),
+    page.locator(".settings-nav .yomni-animated-sidebar-item").nth(19),
   ).toBeVisible({ timeout: 15000 });
   report.labels = (
     await page
       .locator(".settings-nav .yomni-animated-sidebar-item")
       .allTextContents()
   ).map((s) => s.trim());
-  expect(report.labels.length).toBeGreaterThanOrEqual(21);
+  expect(report.labels.length).toBeGreaterThanOrEqual(20);
+  expect(report.labels).not.toContain("个人账户");
   for (const [presentation, theme, width, height] of [
     ["page", "light", 1320, 900],
     ["modal", "light", 1320, 900],
@@ -408,16 +409,39 @@ try {
         await expect(page.locator(".settings-dialog")).toBeVisible();
       });
     await attempt("account-fields", async () => {
-      const s = await select("个人账户");
+      const s = await select("常规");
+      const edit = s.page.getByRole("button", {
+        name: "编辑显示名称",
+        exact: true,
+      });
+      await edit.click();
       const field = s.page.getByRole("textbox", {
         name: "显示名称",
         exact: true,
       });
       const initial = await field.inputValue();
       await field.fill("Preview name");
-      await capture("个人账户", "editing", s);
+      await capture("常规", "editing", s);
       await s.page.getByRole("button", { name: "取消", exact: true }).click();
-      await expect(field).toHaveValue(initial);
+      await expect(edit).toContainText(initial);
+      await edit.click();
+      await field.fill("Discard this");
+      await field.press("Escape");
+      await expect(edit).toContainText(initial);
+      await expect(page.locator(".settings-dialog")).toBeVisible();
+      await page.getByRole("button", { name: "账户操作", exact: true }).click();
+      await page
+        .getByRole("menuitem", { name: "修改密码", exact: true })
+        .click();
+      const passwordDialog = page.getByRole("dialog", {
+        name: "修改密码",
+        exact: true,
+      });
+      await expect(passwordDialog).toBeVisible();
+      await capture("常规", "password-dialog", s);
+      await page.keyboard.press("Escape");
+      await expect(passwordDialog).toBeHidden();
+      await expect(edit).toBeVisible();
       check("Profile edit/cancel keeps the saved account name");
     });
     await attempt("hooks-editor", async () => {

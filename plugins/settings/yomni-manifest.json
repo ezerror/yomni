@@ -83,6 +83,10 @@
               "icon": {
                 "type": "string"
               },
+              "placement": {
+                "type": "string",
+                "enum": ["top", "bottom"]
+              },
               "order": {
                 "type": "number"
               },

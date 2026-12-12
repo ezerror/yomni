@@ -486,16 +486,22 @@
       ]
     },
     "consumes": {
+      "commands": [
+        {
+          "id": "yomni.toast.show",
+          "reason": "Confirm successful profile and password updates"
+        }
+      ],
       "slots": [
         {
           "id": "yomni.user-accounts.settings",
           "target": {
-            "slot": "yomni.settings.sections",
+            "slot": "yomni.settings.general.panels",
             "version": 1
           },
           "content": {
             "title": "Account",
-            "icon": "users",
+            "placement": "top",
             "order": 100,
             "locales": {
               "zh-CN": {
@@ -510,7 +516,7 @@
               "sectionId": "accounts"
             }
           },
-          "commands": []
+          "commands": ["yomni.toast.show"]
         },
         {
           "id": "yomni.user-accounts.account-gate",

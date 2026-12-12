@@ -112,7 +112,6 @@ test("unreadable preferences fall back to defaults rather than losing pages", ()
 test("application pages use finer owner-defined defaults", () => {
   const sections = [
     "theme",
-    "accounts",
     "storage",
     "notifications",
     "models",
@@ -127,10 +126,7 @@ test("application pages use finer owner-defined defaults", () => {
       sections.map((section) => ({ id: section, section })),
     ).groups.map((group) => [group.id, group.items]),
     [
-      [
-        "application",
-        ["theme", "notifications", "network", "accounts", "storage"],
-      ],
+      ["application", ["theme", "notifications", "network", "storage"]],
       ["models", ["models", "agent-launch", "plugins", "connectors"]],
       ["plugins", []],
       ["other", ["plugin:terminal"]],
@@ -184,7 +180,6 @@ test("defaults follow the reference order regardless of contribution registratio
       "theme",
       "notifications",
       "network",
-      "accounts",
       "plugin:yomni.pets",
       "storage",
       "plugin:yomni.usage",

@@ -59,7 +59,7 @@ export function SettingsPage(props: SettingsProps) {
   const { t, i18n } = useTranslation("core");
   const { projectId = "", sessionId, initialPage } = props;
   const locale = props.locale ?? i18n.language;
-  const [{ section, sectionPage }, setRoute] = useState({
+  const [{ section: requestedSection, sectionPage }, setRoute] = useState({
     section: props.section ?? "general",
     sectionPage: undefined as string | undefined,
   });
@@ -102,8 +102,30 @@ export function SettingsPage(props: SettingsProps) {
   const generalPanels = useApplicationContributions({
     slot: "yomni.settings.general.panels",
     context,
-    active: section === "general",
+    active:
+      requestedSection === "general" ||
+      (sections.ready &&
+        requestedSection !== "theme" &&
+        !requestedSection.startsWith("plugin:") &&
+        !sections.items.some((item) => sectionId(item) === requestedSection)),
   });
+  // A section moved into General keeps its original deep link.
+  const section = generalPanels.items.some(
+    (item) => sectionId(item) === requestedSection,
+  )
+    ? "general"
+    : requestedSection;
+  const panels = [...generalPanels.items].sort(
+    (a, b) => Number(a.content.order ?? 0) - Number(b.content.order ?? 0),
+  );
+  const renderPanels = (top: boolean) => {
+    const group = panels.filter(
+      (item) => (item.content.placement === "top") === top,
+    );
+    return group.length
+      ? generalPanels.render(group, { locale, projectId, sessionId })
+      : null;
+  };
   useEffect(() => {
     const refresh = createLatestRefresh(async (isCurrent) => {
       try {
@@ -250,15 +272,8 @@ export function SettingsPage(props: SettingsProps) {
           )}
           {section === "general" && (
             <>
-              <GeneralSettings>
-                {generalPanels.render(
-                  [...generalPanels.items].sort(
-                    (a, b) =>
-                      Number(a.content.order ?? 0) -
-                      Number(b.content.order ?? 0),
-                  ),
-                  { locale, projectId, sessionId },
-                )}
+              <GeneralSettings top={renderPanels(true)}>
+                {renderPanels(false)}
               </GeneralSettings>
               <PluginSettingsItemSlot section="general" />
             </>

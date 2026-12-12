@@ -63,12 +63,19 @@ function WorkPowerSettings() {
   );
 }
 
-export function GeneralSettings({ children }: { children?: ReactNode }) {
+export function GeneralSettings({
+  top,
+  children,
+}: {
+  top?: ReactNode;
+  children?: ReactNode;
+}) {
   const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const presentation = useSettingsPresentation();
   return (
     <SettingsPage title={t("settings.general")}>
+      {top}
       <SettingsPanel title={zh ? "界面" : "Interface"}>
         <Form>
           <FormItem

@@ -941,17 +941,17 @@
       "id": "yomni.settings",
       "version": "1.0.0",
       "directory": "settings",
-      "package": "yomni.settings-1.0.0-win32-x64-149-07dd7d0894e9.yomni.tgz",
+      "package": "yomni.settings-1.0.0-win32-x64-149-2358296309f7.yomni.tgz",
       "packageName": "@yomni/plugin-settings",
-      "sha256": "52a02d24d26eae4d80b74b7b880f23dd3c69c0265b330a09b4b9cfd6d0525980",
-      "generation": "07dd7d0894e98c4ca5d568f2266cd3ed282900452b13a55060fce8e14263379f",
+      "sha256": "75641396512f9d58203d3fd71dd39b3d9f0f646a5655d42dbb65e2fc0530ebc4",
+      "generation": "2358296309f74cdd1a38d6e85dfee6ffb69b286df7b97f0c53bf98c8ea330aca",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/settings",
-        "commit": "ea7707c4c00b6c6e31f2e1d7442a5d143a6db7cd",
+        "commit": "52a7855f25197db73161339687a1010e3f60d484",
         "dirty": true
       }
     },
@@ -1103,18 +1103,18 @@
       "id": "yomni.user-accounts",
       "version": "1.0.0",
       "directory": "user-accounts",
-      "package": "yomni.user-accounts-1.0.0-win32-x64-149-348391c97b78.yomni.tgz",
+      "package": "yomni.user-accounts-1.0.0-win32-x64-149-b8d6b9469418.yomni.tgz",
       "packageName": "@yomni/plugin-user-accounts",
-      "sha256": "6f12433c96ed8c55f5ac585e03a42e3e18d77184eebdb2bc45b191bc75549dc5",
-      "generation": "348391c97b781979ba804301a0fd219b95a3ca013817392ddc507eec9b765b0e",
+      "sha256": "831cfcc3c0bfdbe570d6e329b85afdab476f4de1c29a45a53eac33acf410e257",
+      "generation": "b8d6b9469418f1e1e7f1f1e77bcd52d848170161f6c015373ef9708ff897c130",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/user-accounts",
-        "commit": "b696e6dfd63749c10d867f0f13ded9f542091464",
-        "dirty": false
+        "commit": "52a7855f25197db73161339687a1010e3f60d484",
+        "dirty": true
       }
     },
     {
