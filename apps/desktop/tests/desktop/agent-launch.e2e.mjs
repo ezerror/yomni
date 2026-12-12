@@ -20,8 +20,10 @@ const configPath = join(artifacts, "config.yml");
 const cli = join(artifacts, "terminal-fixture.cjs");
 const cliLog = join(artifacts, "terminal.jsonl");
 const codex = join(artifacts, "approve.cjs");
+const cliHome = join(artifacts, "codex-home");
 await Promise.all([
   mkdir(profile, { recursive: true }),
+  mkdir(cliHome, { recursive: true }),
   mkdir(workspace, { recursive: true }),
 ]);
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
@@ -54,6 +56,7 @@ const plugins =
   process.env.YOMNI_E2E_PLUGINS ?? (await prepareBundledPlugins());
 const env = {
   ...process.env,
+  CODEX_HOME: cliHome,
   YOMNI_TEST_DATA: profile,
   YOMNI_DATA_DIR: profile,
   YOMNI_DEFAULT_CONFIG: configPath,
@@ -65,7 +68,9 @@ for (const key of [
   "OPENAI_API_KEY",
   "OPENAI_BASE_URL",
   "ANTHROPIC_API_KEY",
-  "CODEX_HOME",
+  "ELECTRON_RUN_AS_NODE",
+  "YOMNI_CONFIG",
+  "YOMNI_DEV_BRIDGE_DIR",
 ])
   delete env[key];
 
@@ -95,7 +100,7 @@ const launcher = () =>
   page.getByRole("dialog", { name: "Add tab", exact: true });
 const add = () => strip().getByRole("button", { name: "Add tab", exact: true });
 const composer = () =>
-  page.locator(".workbench-chat > .workspace .composer textarea");
+  page.locator(".composer textarea").filter({ visible: true });
 const screenshot = async (name) => {
   await page.mouse.move(0, 0);
   await page.waitForTimeout(400);
@@ -139,7 +144,7 @@ function item(name) {
 function selectedMode(name) {
   return page
     .getByRole("group", { name: "Open agents in" })
-    .getByRole("radio", { name, exact: true });
+    .getByRole("button", { name, exact: true });
 }
 
 console.log(artifacts);
@@ -157,6 +162,13 @@ try {
     authentication: "cli",
     models: ["fixture"],
     enabled: true,
+  });
+  // Keep launch discovery on the same fixture as the model connection, even
+  // when the machine has a system Codex installation.
+  const { preferences } = await call("connections", "launchCatalog");
+  await call("connectionOperations", "saveLaunchPreferences", {
+    ...preferences,
+    overrides: { ...preferences.overrides, codex: { executable: codex } },
   });
   await call("projectOperations", "importDirectory", {
     path: workspace,
@@ -183,11 +195,11 @@ try {
   );
   await composer().fill("Keep my existing draft");
   await openAgentSettings();
-  await expect(selectedMode("Chat")).toBeChecked();
+  await expect(selectedMode("Chat")).toHaveAttribute("aria-pressed", "true");
   await screenshot("settings-chat-light");
   await selectedMode("Terminal").focus();
   await page.keyboard.press("Space");
-  await expect(selectedMode("Terminal")).toBeChecked();
+  await expect(selectedMode("Terminal")).toHaveAttribute("aria-pressed", "true");
   await page
     .getByRole("button", { name: "Add CLI agent", exact: true })
     .click();
@@ -218,15 +230,12 @@ try {
     .click();
   await expect(item("Fixture CLI")).toContainText("Default");
 
-  await page
-    .getByRole("button", { name: "Choose per agent", exact: true })
-    .click();
   const codexMode = item("Codex CLI").getByRole("group", {
     name: "Codex CLI launch mode",
   });
   await expect(
     codexMode.getByRole("button", { name: "CLI", exact: true }),
-  ).toBeFocused();
+  ).toHaveAttribute("aria-pressed", "true");
   await codexMode.getByRole("button", { name: "Chat", exact: true }).click();
   await page
     .getByRole("button", { name: "Configure Codex CLI", exact: true })
@@ -245,6 +254,7 @@ try {
   }
   await editor.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editor).toHaveCount(0);
+  await selectedMode("Terminal").focus();
   if (process.platform === "win32")
     await expect(item("Codex CLI")).toContainText(
       'windows.sandbox="unelevated"',
@@ -324,7 +334,7 @@ try {
     strip().getByRole("tab", { name: "Fixture CLI", exact: true }),
   ).toHaveCount(0);
   await openAgentSettings(false);
-  await expect(selectedMode("Terminal")).toBeChecked();
+  await expect(selectedMode("Terminal")).toHaveAttribute("aria-pressed", "true");
   await expect(item("Fixture CLI")).toContainText("Default");
   await expect(item("Codex CLI")).toContainText("Chat");
   if (process.platform === "win32")
@@ -354,6 +364,11 @@ try {
     "Verified agent settings, interactive PTY, scoped Codex chat, and restart",
   );
 } catch (error) {
+  if (page && !page.isClosed())
+    await writeFile(
+      join(artifacts, "failure.txt"),
+      await page.locator("body").ariaSnapshot(),
+    ).catch(() => {});
   await page
     ?.screenshot({ path: join(artifacts, "failure.png") })
     .catch(() => {});

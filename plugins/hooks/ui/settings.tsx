@@ -371,39 +371,50 @@ function HookSettings() {
           </p>
         </SettingsDisclosure>
         {scope === "project" && !!state?.inherited.length && (
-          <section className="hooks-inherited">
-            <h2>{t("继承的全局规则", "Inherited global rules")}</h2>
+          <SettingsPanel
+            className="hooks-history"
+            title={t("继承的全局规则", "Inherited global rules")}
+          >
             {state.inherited.map((rule) => (
-              <p key={rule.id}>
-                {rule.enabled ? "●" : "○"} {rule.name} ·{" "}
-                {zh ? label[rule.event] : rule.event}
-              </p>
+              <div className="hooks-entry" key={rule.id}>
+                <strong>
+                  {rule.enabled ? "●" : "○"} {rule.name}
+                </strong>
+                <span>{zh ? label[rule.event] : rule.event}</span>
+              </div>
             ))}
-          </section>
+          </SettingsPanel>
         )}
         {!!state?.records.length && (
-          <section className="hooks-inherited">
-            <h2>{t("最近执行", "Recent executions")}</h2>
+          <SettingsPanel
+            className="hooks-history"
+            title={t("最近执行", "Recent executions")}
+          >
             {state.records.map((record, index) => (
-              <p key={`${record.at}:${index}`}>
-                {new Date(record.at).toLocaleString()} · {record.name} ·{" "}
-                {zh ? label[record.event] : record.event}
-                {" · "}
-                {zh
-                  ? (
-                      {
-                        passed: "通过",
-                        warned: "警告",
-                        blocked: "已阻止",
-                        failed: "失败",
-                      } as const
-                    )[record.outcome]
-                  : record.outcome}
-                {" · "}
-                {record.durationMs} ms
-              </p>
+              <div className="hooks-entry" key={`${record.at}:${index}`}>
+                <div>
+                  <strong>{record.name}</strong>
+                  <span>{zh ? label[record.event] : record.event}</span>
+                </div>
+                <span>
+                  {new Date(record.at).toLocaleString(zh ? "zh-CN" : "en")}
+                </span>
+                <span data-outcome={record.outcome}>
+                  {zh
+                    ? (
+                        {
+                          passed: "通过",
+                          warned: "警告",
+                          blocked: "已阻止",
+                          failed: "失败",
+                        } as const
+                      )[record.outcome]
+                    : record.outcome}
+                </span>
+                <span>{record.durationMs} ms</span>
+              </div>
             ))}
-          </section>
+          </SettingsPanel>
         )}
       </SettingsPage>
     </UiProvider>

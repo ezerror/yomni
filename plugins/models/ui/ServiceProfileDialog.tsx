@@ -26,7 +26,7 @@ export function ServiceProfileDialog({
   profile: ModelProfile | null;
   purpose: "chat" | "embedding";
   onClose(): void;
-  onSaved(close: boolean): Promise<void>;
+  onSaved(close: boolean, profileId: string): Promise<void>;
   initialPreset?: string;
   connectionOnly?: boolean;
 }) {

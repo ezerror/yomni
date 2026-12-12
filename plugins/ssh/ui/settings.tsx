@@ -7,7 +7,7 @@ import {
   SettingsSurface,
 } from "@yomni/ui/settings";
 import { Plus, Plug, Power, Pencil, Trash2, RefreshCw } from "@yomni/ui/icons";
-import { Button } from "@yomni/ui/primitives";
+import { Button, IconButton } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { useTranslation } from "react-i18next";
 import { ConnectionDialog } from "./ConnectionDialog";
@@ -72,18 +72,24 @@ export default function RemoteSettings() {
             </Button>
           </DialogNotice>
         )}
-        {!profiles.length && <SettingsEmptyState title={text("empty")} />}
+        {!profiles.length && !failed && (
+          <SettingsEmptyState title={text("empty")} />
+        )}
         {profiles.map((p) => (
           <div className="ssh-connection-row" key={p.id}>
-            <div>
-              <strong>{p.name}</strong>
+            <div className="ssh-profile">
+              <div className="ssh-profile-heading">
+                <strong>{p.name}</strong>
+                <span data-status={p.status}>{t("ssh." + p.status)}</span>
+              </div>
               <span>
                 {p.username}@{p.host}:{p.port}
               </span>
-              <span>{t("ssh." + p.status)}</span>
             </div>
             <div className="ssh-row-actions">
               <Button
+                variant="outline"
+                size="small"
                 disabled={busy}
                 onClick={() =>
                   void perform(() =>
@@ -110,14 +116,26 @@ export default function RemoteSettings() {
                     : "ssh.connect",
                 )}
               </Button>
-              <Button disabled={busy} onClick={() => setEditor({ id: p.id })}>
+              <IconButton
+                variant="quiet"
+                size="icon"
+                title={text("edit")}
+                aria-label={text("edit")}
+                disabled={busy}
+                onClick={() => setEditor({ id: p.id })}
+              >
                 <Pencil size={14} aria-hidden />
-                {text("edit")}
-              </Button>
-              <Button disabled={busy} onClick={() => setRemove(p.id)}>
+              </IconButton>
+              <IconButton
+                variant="quiet"
+                size="icon"
+                title={text("remove")}
+                aria-label={text("remove")}
+                disabled={busy}
+                onClick={() => setRemove(p.id)}
+              >
                 <Trash2 size={14} aria-hidden />
-                {text("remove")}
-              </Button>
+              </IconButton>
             </div>
           </div>
         ))}

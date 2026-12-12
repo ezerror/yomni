@@ -15,7 +15,11 @@ import {
   UsageStat,
 } from "@yomni/ui";
 import { TokenActivity } from "@yomni/ui/agent";
-import { SettingsPage, SettingsDisclosure } from "@yomni/ui/settings";
+import {
+  SettingsPage,
+  SettingsDisclosure,
+  SettingsPanel,
+} from "@yomni/ui/settings";
 import "@yomni/ui/styles.css";
 import "./usage-extra.css";
 import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
@@ -221,8 +225,7 @@ function UsageSettings() {
               endDate={new Date().toISOString().slice(0, 10)}
             />
             <div className="usage-charts">
-              <section>
-                <h2>{t("按模型消耗统计", "Usage by model")}</h2>
+              <SettingsPanel title={t("按模型消耗统计", "Usage by model")}>
                 <DonutChart
                   formatValue={(value) => compact(value, locale)}
                   data={data.models.map((item) => ({
@@ -232,9 +235,8 @@ function UsageSettings() {
                   centerLabel={t("总 Token", "Total tokens")}
                   emptyLabel={t("暂无数据", "No data")}
                 />
-              </section>
-              <section>
-                <h2>{t("Token 使用趋势", "Token usage trend")}</h2>
+              </SettingsPanel>
+              <SettingsPanel title={t("Token 使用趋势", "Token usage trend")}>
                 <AreaChart
                   formatValue={(value) => compact(value, locale)}
                   peakLabel={t("峰值", "max")}
@@ -246,11 +248,10 @@ function UsageSettings() {
                   unit="Token"
                   emptyLabel={t("暂无数据", "No data")}
                 />
-              </section>
+              </SettingsPanel>
             </div>
             <div className="usage-details">
-              <section>
-                <h2>{t("活动洞察", "Activity insights")}</h2>
+              <SettingsPanel title={t("活动洞察", "Activity insights")}>
                 <dl>
                   <div>
                     <dt>{t("会话数", "Sessions")}</dt>
@@ -281,9 +282,10 @@ function UsageSettings() {
                     </dd>
                   </div>
                 </dl>
-              </section>
-              <section>
-                <h2>{t("最常用的插件与工具", "Most-used plugins & tools")}</h2>
+              </SettingsPanel>
+              <SettingsPanel
+                title={t("最常用的插件与工具", "Most-used plugins & tools")}
+              >
                 <UsageRankList
                   data={data.tools.slice(0, 6).map((item) => ({
                     name: friendly(item.owner),
@@ -291,9 +293,10 @@ function UsageSettings() {
                     value: `${item.runs}×`,
                   }))}
                 />
-              </section>
-              <section>
-                <h2>{t("API 配置分布", "API profile distribution")}</h2>
+              </SettingsPanel>
+              <SettingsPanel
+                title={t("API 配置分布", "API profile distribution")}
+              >
                 <BarChart
                   formatValue={(value) => compact(value, locale)}
                   data={data.profiles.slice(0, 6).map((item) => ({
@@ -302,9 +305,8 @@ function UsageSettings() {
                   }))}
                   emptyLabel={t("暂无数据", "No data")}
                 />
-              </section>
-              <section>
-                <h2>{t("推理强度偏好", "Reasoning preference")}</h2>
+              </SettingsPanel>
+              <SettingsPanel title={t("推理强度偏好", "Reasoning preference")}>
                 <ColumnChart
                   data={data.efforts.map((item) => ({
                     label: effortName(item.name, zh),
@@ -312,12 +314,12 @@ function UsageSettings() {
                   }))}
                   emptyLabel={t("暂无数据", "No data")}
                 />
-              </section>
+              </SettingsPanel>
             </div>
-            <section className="usage-models">
-              <header>
-                <h2>{t("模型用量", "Model usage")}</h2>
-              </header>
+            <SettingsPanel
+              className="usage-models"
+              title={t("模型用量", "Model usage")}
+            >
               <div className="usage-table-scroll">
                 <table>
                   <thead>
@@ -344,6 +346,7 @@ function UsageSettings() {
                   <Button
                     size="icon"
                     variant="quiet"
+                    title={t("上一页", "Previous page")}
                     aria-label={t("上一页", "Previous page")}
                     disabled={modelPage === 0}
                     onClick={() => setModelPage((page) => page - 1)}
@@ -356,6 +359,7 @@ function UsageSettings() {
                   <Button
                     size="icon"
                     variant="quiet"
+                    title={t("下一页", "Next page")}
                     aria-label={t("下一页", "Next page")}
                     disabled={modelPage + 1 >= modelPages}
                     onClick={() => setModelPage((page) => page + 1)}
@@ -364,7 +368,7 @@ function UsageSettings() {
                   </Button>
                 </footer>
               )}
-            </section>
+            </SettingsPanel>
             <SettingsDisclosure title={t("统计口径", "Accounting details")}>
               <p className="usage-footnote">
                 {t(

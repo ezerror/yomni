@@ -127,7 +127,7 @@ async function capture(name) {
     ).toBeLessThanOrEqual(1);
   }
   expect(
-    measurements.headings.every((h) => h.font === "22px"),
+    measurements.headings.every((h) => h.font === "21px"),
     name,
   ).toBe(true);
   report.screenshots.push({ name, path, ...measurements });
@@ -216,12 +216,17 @@ try {
     await select(label);
     await capture(`page-light-${label}`);
   }
-  const origins = report.screenshots.map((s) => s.headings[0]?.x);
+  const ordinary = report.screenshots.filter((s) => s.name !== "page-light-模型");
+  const origins = ordinary.map((s) => s.headings[0]?.x);
   expect(Math.max(...origins) - Math.min(...origins)).toBeLessThanOrEqual(1);
-  for (const { column } of report.screenshots)
+  for (const { column } of ordinary)
     expect(column.width - column.leftInset - column.rightInset).toBe(768);
+  const models = report.screenshots.find((s) => s.name === "page-light-模型");
+  expect(models.column.width).toBeGreaterThan(808);
+  expect(models.column.width).toBeLessThanOrEqual(1280);
+  expect(models.headings[0].x).toBeLessThan(Math.min(...origins));
   check(
-    "Six settings pages share a heading baseline, 768px column and 20px insets",
+    "Five standard pages share a 768px column and the provider workspace uses the wider layout",
   );
   await select("模型");
   await expect(page.locator(".yomni-settings-split-back")).toBeHidden();

@@ -59,14 +59,24 @@ export function SettingsPage(props: SettingsProps) {
   const { t, i18n } = useTranslation("core");
   const { projectId = "", sessionId, initialPage } = props;
   const locale = props.locale ?? i18n.language;
-  const [section, setSection] = useState(props.section ?? "general");
+  const [{ section, sectionPage }, setRoute] = useState({
+    section: props.section ?? "general",
+    sectionPage: undefined as string | undefined,
+  });
   useEffect(() => {
-    if (props.section !== undefined) setSection(props.section);
+    const next = props.section;
+    if (next === undefined) return;
+    // The parent echoes section changes. Retain the destination supplied by the slot.
+    setRoute((current) =>
+      current.section === next
+        ? current
+        : { section: next, sectionPage: undefined },
+    );
   }, [props.section]);
-  const choose = (next: string) => {
+  const choose = (next: string, page?: string) => {
     if (next === section) return;
     requestSettingsNavigation(() => {
-      setSection(next);
+      setRoute({ section: next, sectionPage: page });
       props.onSectionChange?.(next);
     });
   };
@@ -265,7 +275,7 @@ export function SettingsPage(props: SettingsProps) {
               locale,
               projectId,
               sessionId,
-              initialPage,
+              initialPage: sectionPage ?? initialPage,
               onClose: close,
               onNavigateSettings: choose,
             })}

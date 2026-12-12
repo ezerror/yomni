@@ -19,7 +19,7 @@ export function VendorLoginDialog({
 }: {
   vendor: VendorAccountProvider;
   onClose(): void;
-  onDone(): Promise<void>;
+  onDone(accountId: string): Promise<void>;
   zh: boolean;
 }) {
   const platform = useApplicationPlatform();
@@ -41,7 +41,7 @@ export function VendorLoginDialog({
       setEvents((current) => [...current, event]);
       if (event.type === "promptCancelled") setAnswer("");
       if (event.type === "error") setError(event.message);
-      if (event.type === "done") void onDone();
+      if (event.type === "done") void onDone(event.accountId);
     }, platform);
     void services.accounts
       .start(vendor.id)

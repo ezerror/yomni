@@ -32,7 +32,7 @@ export function ProviderDirectory({
   onClose(): void;
   initialPurpose?: "chat" | "embedding";
 }) {
-  const { i18n } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
@@ -68,7 +68,11 @@ export function ProviderDirectory({
           : /coding|plan/i.test(preset.id)
             ? "coding"
             : "api",
-      method: preset.local ? (zh ? "服务地址" : "Endpoint") : "API key",
+      method: preset.local
+        ? zh
+          ? "服务地址"
+          : "Endpoint"
+        : t("settings.apiKey"),
       choice: { kind: "api", id: preset.id, purpose } as ProviderChoice,
     })),
     ...(purpose === "chat" ? adapters : []).map((adapter) => ({
@@ -164,22 +168,22 @@ export function ProviderDirectory({
           />
           <div className="model-provider-grid">
             {choices.map((item) => (
-              <button
-                type="button"
+              <Button
+                variant="quiet"
                 key={item.key}
                 onClick={() => onChoose(item.choice)}
               >
                 {item.choice.kind === "local" ? (
-                  <Cpu size={22} />
+                  <Cpu size={18} />
                 ) : (
-                  <ModelBrandIcon model={item.brand} size={22} />
+                  <ModelBrandIcon model={item.brand} size={18} />
                 )}
                 <span className="model-provider-choice-name">
                   <strong>{item.name}</strong>
                   <small>{item.method}</small>
                 </span>
                 <ChevronRight size={14} />
-              </button>
+              </Button>
             ))}
           </div>
           {!choices.length && (

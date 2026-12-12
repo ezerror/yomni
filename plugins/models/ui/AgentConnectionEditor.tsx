@@ -21,7 +21,7 @@ export function AgentConnectionEditor({
   initialAdapter,
 }: {
   connection: AgentConnection | null;
-  onClose(): void;
+  onClose(savedId?: string): void;
   onSaved(): Promise<void>;
   initialAdapter?: ConnectionAdapterDescriptor | undefined;
 }) {
@@ -103,8 +103,8 @@ export function AgentConnectionEditor({
           disabled={busy}
           onClick={() =>
             void perform(async () => {
-              await persist();
-              onClose();
+              const saved = await persist();
+              onClose(saved.id);
             })
           }
         >

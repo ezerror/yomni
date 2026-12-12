@@ -13,7 +13,11 @@ import {
   UiProvider,
 } from "@yomni/ui";
 import { X } from "@yomni/ui/icons";
-import { SettingsPage, SettingsDisclosure } from "@yomni/ui/settings";
+import {
+  SettingsPage,
+  SettingsDisclosure,
+  SettingsEmptyState,
+} from "@yomni/ui/settings";
 import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
 import "@yomni/ui/styles.css";
 import "./pets.css";
@@ -303,21 +307,14 @@ function PetSettings() {
             className="pets-library"
             aria-label={t("我的宠物", "My pets")}
           >
-            <header>
-              <div className="pets-library-heading">
+            {!!data.pets.length && (
+              <header>
                 <h2>{t("我的宠物", "My pets")}</h2>
-                <span className="pets-library-count">
-                  {data.pets.length} {t("只宠物", "pets")}
-                </span>
-              </div>
-            </header>
+                <span className="pets-library-count">{data.pets.length}</span>
+              </header>
+            )}
             {!data.pets.length && (
-              <p className="pets-empty">
-                {t(
-                  "还没有宠物。点击右上角的“添加宠物”开始。",
-                  "No pets yet. Use Add pet above to get started.",
-                )}
-              </p>
+              <SettingsEmptyState title={t("还没有宠物", "No pets yet")} />
             )}
             {highlighted && (
               <div className="pets-current">
@@ -366,7 +363,7 @@ function PetSettings() {
                 )}
               </div>
             )}
-            {otherPets.length > 0 && (
+            {filteredPets.length > 0 && (
               <ul className="pets-gallery">
                 {filteredPets.map((pet) => {
                   return (
@@ -409,9 +406,9 @@ function PetSettings() {
               </ul>
             )}
             {otherPets.length > 0 && query && filteredPets.length === 0 && (
-              <p className="pets-empty">
-                {t("没有匹配的宠物", "No matching pets")}
-              </p>
+              <SettingsEmptyState
+                title={t("没有匹配的宠物", "No matching pets")}
+              />
             )}
             {!!data.pets.length && (
               <SettingsDisclosure title={t("互动方式", "Pet interactions")}>

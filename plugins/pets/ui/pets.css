@@ -5,38 +5,25 @@ body {
 .pets-settings {
   min-height: 100vh;
 }
-.pets-library {
-  margin-top: 10px;
-}
 .pets-library > header {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
-}
-.pets-library-heading {
-  display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
-.pets-library h2 {
+.pets-library h2,
+.pets-gallery-tools h3 {
   margin: 0;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--yomni-muted);
-}
-.pets-library-count {
-  color: var(--yomni-muted);
-  font-size: 12px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
 }
 .pets-current {
   display: flex;
   align-items: center;
-  gap: 18px;
-  min-height: 132px;
-  padding: 12px 20px;
-  border: 1px solid var(--yomni-line);
+  gap: 12px;
+  padding: 8px var(--yomni-settings-group-inset);
+  border: 1px solid var(--yomni-settings-divider);
   border-radius: 8px;
   background: var(--yomni-card);
 }
@@ -55,7 +42,7 @@ body {
 .pets-current-copy {
   display: grid;
   flex: 1;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 .pets-current-copy > span,
@@ -68,7 +55,8 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 16px;
+  font-size: 15px;
+  font-weight: 600;
 }
 .pets-current-status {
   display: flex;
@@ -91,13 +79,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin: 22px 0 12px;
-}
-.pets-gallery-tools h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 500;
+  gap: 8px;
+  margin: var(--yomni-settings-group-gap) 0 8px;
 }
 .pets-gallery-tools .yomni-field {
   width: min(260px, 50%);
@@ -105,29 +88,30 @@ body {
 .pets-gallery {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
   max-height: 680px;
   overflow-y: auto;
   list-style: none;
   margin: 0;
-  padding: 1px 4px 4px 1px;
+  padding: 0;
 }
 .pets-gallery li {
   position: relative;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--yomni-line);
-  border-radius: 12px;
+  border: 1px solid var(--yomni-settings-divider);
+  border-radius: 8px;
   background: var(--yomni-card);
 }
-.pets-gallery li:hover,
-.pets-gallery li:focus-within {
-  border-color: var(--yomni-muted);
+.pets-gallery li:hover {
+  border-color: color-mix(in srgb, var(--yomni-ink) 22%, var(--yomni-line));
 }
-.pets-card-select.yomni-button {
+.pets-settings .pets-gallery .pets-card-select.yomni-button {
   display: flex;
   flex-direction: column;
   width: 100%;
+  height: auto;
+  gap: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -139,7 +123,7 @@ body {
 .pets-card-select:disabled {
   cursor: default;
 }
-.pets-card-select.yomni-button:hover {
+.pets-settings .pets-gallery .pets-card-select.yomni-button:hover {
   background: var(--yomni-soft);
 }
 .pets-preview {
@@ -186,10 +170,13 @@ body {
 .pets-card-body {
   display: grid;
   gap: 4px;
-  min-height: 54px;
+  min-height: 52px;
   width: 100%;
-  padding: 10px 14px;
+  padding: 8px var(--yomni-settings-group-inset);
   box-sizing: border-box;
+}
+.pets-gallery li:has(.pets-card-remove) .pets-card-body {
+  padding-right: 40px;
 }
 .pets-card-body strong {
   overflow: hidden;
@@ -221,20 +208,11 @@ body {
   background: var(--yomni-soft);
   color: var(--yomni-ink);
 }
-.pets-empty,
 .pets-help {
   margin: 0;
   color: var(--yomni-muted);
   font-size: 13px;
   line-height: 1.6;
-}
-.pets-empty {
-  padding: 20px;
-  border: 1px solid var(--yomni-line);
-  border-radius: 12px;
-}
-.pets-help {
-  margin-top: 16px;
 }
 .pets-import-dialog {
   display: grid;

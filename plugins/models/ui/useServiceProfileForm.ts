@@ -55,7 +55,7 @@ export const selectedModelIds = (value: string): string[] => [
 
 export function useServiceProfileForm(
   profile: ModelProfile | null,
-  onSaved: (close: boolean) => Promise<void>,
+  onSaved: (close: boolean, profileId: string) => Promise<void>,
   purpose: "chat" | "embedding" = "chat",
   initialPreset?: string,
   autoDiscover = true,
@@ -206,7 +206,7 @@ export function useServiceProfileForm(
             ([id]) => form.availableModels.includes(id) || models.includes(id),
           ),
         );
-      await services.models.save({
+      const saved = await services.models.save({
         ...form,
         modelConfigurations: selected(form.modelConfigurations),
         modelBudgets: selected(form.modelBudgets),
@@ -217,7 +217,7 @@ export function useServiceProfileForm(
       });
       setDirty(false);
       setStatus(t("settings.saved"));
-      await onSaved(close);
+      await onSaved(close, saved.id);
     });
   const fetchModels = () =>
     perform(async () => {

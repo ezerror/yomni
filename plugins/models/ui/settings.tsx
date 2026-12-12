@@ -1,14 +1,12 @@
 import { ModelSettingsPage } from "./ModelSettingsPage";
+import type { ModelSettingsNavigation } from "./settings-navigation";
 import { useModelProfiles } from "./useModelProfiles";
 export { ModelApiUsageStatus, ModelQuotaStatus } from "./ModelQuotaStatus";
 export { AgentLaunchSettings } from "./AgentLaunchSettings";
 export default function ModelSettings({
   initialPage,
   onNavigateSettings,
-}: {
-  initialPage?: string;
-  onNavigateSettings?: ((section: string) => void) | undefined;
-}) {
+}: ModelSettingsNavigation) {
   const api = useModelProfiles();
   return (
     <ModelSettingsPage

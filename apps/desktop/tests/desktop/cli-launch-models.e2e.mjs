@@ -34,7 +34,9 @@ const fixture = await readFile(
 );
 await writeFile(
   cli,
-  fixture.replace('model: "fixture"', 'model: "gpt-6.2-sol"'),
+  fixture
+    .replace('model: "fixture"', `model: "${model}"`)
+    .replace('displayName: "Fixture"', `displayName: "${model}"`),
 );
 const claims = {
   exp: Math.floor(Date.now() / 1000) + 3600,
@@ -165,18 +167,63 @@ try {
   await resizeNativeWorkbench(app, page, 1440, 900);
   await expect(page.locator(".composer textarea").last()).toBeEditable({ timeout: 30000 });
   await page.keyboard.press("Control+,");
-  await page.locator(".settings-nav").getByRole("button", { name: "Agent launch", exact: true }).click();
+  const settingsSearch = page.getByRole("searchbox", { name: "Search settings" });
+  await settingsSearch.fill("engines");
+  await expect(page.locator(".settings-nav .yomni-animated-sidebar-item")).toHaveCount(1);
+  await settingsSearch.press("Escape");
+  await expect(settingsSearch).toHaveValue("");
+  await settingsSearch.fill("engines");
+  await settingsSearch.press("Enter");
+  await expect(page.getByRole("heading", { name: "Execution engines", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Configure Codex CLI", exact: true }).click();
   const dialog = page.getByRole("dialog").filter({ has: page.getByRole("textbox", { name: "Executable", exact: true }) });
   await dialog.getByRole("textbox", { name: "Executable", exact: true }).fill(cli);
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).not.toBeVisible({ timeout: 30000 });
-  await page.getByRole("button", { name: "Back", exact: true }).click();
   const rows = await call("connections", "list");
   const native = rows.find(
     (row) => row.launchManaged && row.adapterId === "codex",
   );
   assert.ok(native?.models.includes(model));
+  const codexRow = page.locator(".agent-launch-list-row").filter({ hasText: "Codex CLI" }).first();
+  await codexRow.locator(".agent-launch-models").click();
+  const providerSearch = page.getByPlaceholder("Search providers");
+  const details = page.locator(".model-connection-detail");
+  await expect(details).toContainText(model);
+  await providerSearch.fill("codex");
+  await page.getByRole("group", { name: "Model purpose" }).getByRole("button", { name: "Chat" }).click();
+  await expect(details).toContainText(model);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(artifacts, "subscription.png"), animations: "disabled" });
+  await details.getByRole("button", { name: "Execution engine", exact: true }).click();
+  await expect(codexRow).toHaveAttribute("aria-current", "true");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(artifacts, "execution-engines.png"), animations: "disabled" });
+  await page.getByRole("button", { name: "Back to models" }).click();
+  await expect(providerSearch).toHaveValue("codex");
+  await expect(page.getByRole("group", { name: "Model purpose" }).getByRole("button", { name: "Chat" })).toHaveAttribute("aria-pressed", "true");
+  await expect(details).toContainText(model);
+  const second = await call("connectionOperations", "save", {
+    name: "Codex Work",
+    adapterId: "codex",
+    executable: cli,
+    authentication: "isolated-cli",
+    models: [model],
+    enabled: true,
+  });
+  await details.locator(".model-engine-link").click();
+  const chooser = codexRow.locator(".agent-launch-models");
+  await expect(chooser).toContainText("2 connections", { timeout: 20000 });
+  await chooser.getByRole("button").click();
+  const work = page.getByRole("menuitem", { name: /Codex Work/ });
+  await expect(work).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(artifacts, "choose-connection.png"), animations: "disabled" });
+  await work.click();
+  await expect(details.locator("h2").first()).toHaveText("Codex Work");
+  await expect(providerSearch).toHaveValue("");
+  await call("connectionOperations", "remove", { id: second.id });
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await call("modelOperations", "setDefault", {
     selection: { profileId: native.id, model, reasoningEffort: "none" },
   });

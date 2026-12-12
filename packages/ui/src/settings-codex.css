@@ -8,14 +8,23 @@
   --yomni-settings-wide-width: var(--yomni-settings-page-width);
   --yomni-settings-control-short: 96px;
   --yomni-settings-control-long: 360px;
-  --yomni-settings-control-width: 192px;
+  --yomni-settings-control-width: 184px;
   --yomni-settings-divider: color-mix(
     in srgb,
-    var(--yomni-ink) 12%,
+    var(--yomni-ink) 9%,
+    transparent
+  );
+  --yomni-settings-group-gap: 26px;
+  --yomni-settings-group-inset: 12px;
+  --yomni-settings-title-size: 21px;
+  --yomni-settings-section-size: 14px;
+  --yomni-settings-row-size: 13px;
+  --yomni-settings-group-surface: color-mix(
+    in srgb,
+    var(--yomni-ink) 2.6%,
     var(--yomni-page)
   );
-  --yomni-settings-group-gap: 24px;
-  --yomni-settings-group-inset: 14px;
+  --yomni-settings-radius: 10px;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-workspace {
   border-radius: 8px;
@@ -45,16 +54,16 @@
 }
 .yomni-scope.yomni-settings-codex .yomni-animated-sidebar-item {
   min-height: 30px;
-  padding: 5px 10px;
+  padding: 5px 9px;
   gap: 9px;
-  border-radius: 6px;
+  border-radius: 7px;
   font-size: 13px;
   font-weight: 400;
   color: var(--yomni-ink);
 }
 .yomni-scope.yomni-settings-codex .yomni-animated-sidebar-item-icon svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 .yomni-scope.yomni-settings-codex
   .yomni-animated-sidebar-item[aria-current="page"] {
@@ -62,8 +71,9 @@
   font-weight: 500;
 }
 .yomni-scope.yomni-settings-codex .yomni-animated-sidebar-active {
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--yomni-ink) 6%, var(--yomni-page));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--yomni-ink) 7%, transparent);
+  box-shadow: none;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-page {
   box-sizing: border-box;
@@ -73,28 +83,41 @@
   padding-block: 24px 40px;
   padding-inline: var(--yomni-settings-page-inset);
 }
+.yomni-scope.yomni-settings-codex .yomni-settings-page-wide {
+  max-width: var(--yomni-settings-wide-width);
+}
 .yomni-scope.yomni-settings-codex .yomni-settings-heading {
   flex-wrap: wrap;
-  margin-bottom: 24px;
-  gap: 16px;
+  margin-bottom: 20px;
+  min-height: 32px;
+  gap: 10px;
   align-items: center;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-heading > div:first-child {
-  flex: 1 1 280px;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-heading-actions {
   display: flex;
+  max-width: 100%;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
-.yomni-scope.yomni-settings-codex .yomni-settings-heading h1 {
+.yomni-scope.yomni-settings-codex .yomni-settings-heading h1,
+.yomni-scope.yomni-settings-codex
+  .yomni-settings-page-collection
+  .yomni-settings-heading
+  h1,
+.yomni-scope.yomni-settings-codex .yomni-records-heading h1,
+.yomni-scope.yomni-settings-codex .yomni-record-editor-title h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--yomni-settings-title-size);
   font-weight: 600;
   line-height: 30px;
-  letter-spacing: -0.3px;
+  letter-spacing: -0.025em;
+  color: var(--yomni-ink);
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-heading p {
   margin-top: 6px;
@@ -115,6 +138,7 @@
   box-shadow: none;
   background: transparent;
   overflow: visible;
+  height: auto;
 }
 .yomni-scope.yomni-settings-codex
   .yomni-settings-columns
@@ -122,20 +146,22 @@
   margin: 0;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-panel > h2,
-.yomni-scope.yomni-settings-codex .yomni-settings-panel-heading h2 {
+.yomni-scope.yomni-settings-codex .yomni-settings-panel-heading h2,
+.yomni-scope.yomni-settings-codex .yomni-settings-editor-section > header h2 {
   padding: 0;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--yomni-settings-section-size);
   font-weight: 600;
-  line-height: 18px;
-  color: var(--yomni-muted);
+  line-height: 20px;
+  color: var(--yomni-ink);
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-panel-body {
   padding: 0 var(--yomni-settings-group-inset);
-  border: 1px solid var(--yomni-settings-divider);
-  border-radius: 8px;
-  background: var(--yomni-card);
+  border: 0;
+  border-radius: var(--yomni-settings-radius);
+  background: var(--yomni-settings-group-surface);
   overflow: visible;
+  container: settings-panel / inline-size;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-panel-description {
   margin: 0;
@@ -213,7 +239,7 @@
   .yomni-settings-page
   .yomni-form-item-copy
   strong {
-  font-size: 13px;
+  font-size: var(--yomni-settings-row-size);
   font-weight: 400;
   line-height: 20px;
 }
@@ -272,7 +298,7 @@
   box-shadow: 0 4px 16px color-mix(in srgb, var(--yomni-ink) 12%, transparent);
 }
 .yomni-scope.yomni-settings-codex .yomni-select-item {
-  min-height: 32px;
+  min-height: 28px;
   border-radius: 5px;
   font-size: 13px;
 }
@@ -531,11 +557,10 @@
   border-radius: 4px;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-panel-heading {
-  margin: 0 0 8px;
+  margin: 0 0 9px;
   min-height: 20px;
-}
-.yomni-scope.yomni-settings-codex .yomni-settings-panel-heading h2 {
-  margin: 0;
+  flex-wrap: wrap;
+  row-gap: 6px;
 }
 .yomni-scope.yomni-settings-codex
   .yomni-settings-panel-label
@@ -545,11 +570,7 @@
 
 /* Shared controls for settings pages and their dialogs. */
 .yomni-scope.yomni-settings-codex {
-  --yomni-settings-input-surface: color-mix(
-    in srgb,
-    var(--yomni-ink) 5%,
-    var(--yomni-page)
-  );
+  --yomni-settings-input-surface: var(--yomni-card);
   --yomni-settings-secondary-surface: color-mix(
     in srgb,
     var(--yomni-ink) 6%,
@@ -562,7 +583,7 @@
   );
   --yomni-settings-control-border: color-mix(
     in srgb,
-    var(--yomni-ink) 20%,
+    var(--yomni-ink) 12%,
     var(--yomni-page)
   );
   /* Moderate the inverted fill before applying any optical size correction. */
@@ -593,9 +614,9 @@
 .yomni-scope.yomni-settings-codex .yomni-button,
 .yomni-scope.yomni-settings-codex .yomni-dialog .yomni-button {
   box-sizing: border-box;
-  min-height: 32px;
-  padding: 6px 10px;
-  border-radius: 8px;
+  min-height: 30px;
+  padding: 5px 9px;
+  border-radius: 6px;
   border-width: 1px;
   font-size: 13px;
   line-height: 18px;
@@ -716,8 +737,6 @@
 .yomni-scope.yomni-settings-codex .yomni-button-primary,
 .yomni-scope.yomni-settings-codex .yomni-dialog .yomni-button-primary,
 .yomni-scope.yomni-settings-codex :is(.primary-button, .extension-primary) {
-  /* The existing 1px border contracts only the bright dark-theme fill.
-     Layout, focus outline, label center and hit area remain 32px. */
   border-color: light-dark(var(--yomni-settings-primary-surface), transparent);
   background: var(--yomni-settings-primary-surface);
   background-clip: padding-box;
@@ -784,9 +803,10 @@
 .yomni-scope.yomni-settings-codex
   .yomni-dialog
   :is(.yomni-button-icon, .yomni-icon-button) {
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
   padding: 0;
   flex: none;
 }
@@ -797,7 +817,7 @@
   background: var(--yomni-page);
 }
 .yomni-scope.yomni-settings-codex .yomni-select-item {
-  padding: 6px 8px;
+  padding: 5px 8px;
   gap: 10px;
   line-height: 18px;
 }
@@ -822,8 +842,13 @@
   ) !important;
 }
 .yomni-scope.yomni-settings-codex .yomni-switch-thumb {
-  background: #fff;
-  box-shadow: 0 1px 2px #0002;
+  background: var(--yomni-switch-thumb);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--yomni-ink) 14%, transparent);
+}
+.yomni-scope.yomni-settings-codex
+  .yomni-switch[data-state="checked"]
+  .yomni-switch-thumb {
+  background: var(--yomni-page);
 }
 .yomni-scope.yomni-settings-codex .yomni-switch::before {
   content: "";
@@ -893,9 +918,10 @@
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 32px 24px;
-  border: 1px solid var(--yomni-settings-divider);
-  border-radius: 8px;
+  padding: 28px 20px;
+  border: 0;
+  border-radius: var(--yomni-settings-radius);
+  background: var(--yomni-settings-group-surface);
   text-align: center;
   color: var(--yomni-muted);
 }
@@ -939,17 +965,6 @@
   min-height: 100%;
   font: inherit;
 }
-.yomni-scope.yomni-settings-codex .yomni-settings-editor-section > header h2 {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--yomni-muted);
-}
-.yomni-scope.yomni-settings-codex .yomni-record-editor-title h1 {
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 28px;
-  letter-spacing: -0.3px;
-}
 .yomni-scope.yomni-settings-codex .yomni-record-editor-header {
   margin-bottom: 24px;
 }
@@ -960,21 +975,18 @@
   font-size: 12px;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-record .yomni-record-open {
-  padding: 14px 16px;
-  gap: 14px;
+  padding: 9px 12px;
+  gap: 10px;
   color: var(--yomni-ink);
 }
 .yomni-scope.yomni-settings-codex .yomni-records-content {
-  border: 1px solid var(--yomni-settings-divider);
-  border-radius: 16px;
+  border: 0;
+  border-radius: var(--yomni-settings-radius);
+  background: var(--yomni-settings-group-surface);
   overflow: hidden;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-record:last-child {
   border-bottom: 0;
-}
-.yomni-scope.yomni-settings-codex .yomni-settings-editor-section > header h2 {
-  font-size: 16px;
-  font-weight: 500;
 }
 .yomni-scope.yomni-settings-codex .yomni-record-editor-title p {
   line-height: 20px;
@@ -1038,9 +1050,6 @@
   }
 }
 @media (max-width: 680px) {
-  .yomni-scope.yomni-settings-codex .yomni-settings-heading-actions {
-    flex-basis: 100%;
-  }
   .yomni-scope.yomni-settings-codex .yomni-records-toolbar > .yomni-field {
     width: 100%;
   }
@@ -1094,25 +1103,6 @@
   flex: none;
   padding: 10px 16px;
   border-bottom: 1px solid var(--yomni-line);
-}
-.yomni-scope.yomni-settings-codex .yomni-settings-heading,
-.yomni-scope.yomni-settings-codex
-  .yomni-settings-page-collection
-  .yomni-settings-heading {
-  min-height: 32px;
-  margin-bottom: 24px;
-  gap: 12px;
-}
-.yomni-scope.yomni-settings-codex
-  .yomni-settings-page-collection
-  .yomni-settings-heading
-  h1 {
-  font-size: 22px;
-  line-height: 30px;
-  font-weight: 600;
-}
-.yomni-scope.yomni-settings-codex .yomni-settings-panel {
-  height: auto;
 }
 .yomni-scope.yomni-settings-codex .yomni-settings-toolbar {
   display: flex;
@@ -1210,14 +1200,6 @@
   min-height: 24px;
   padding: 0;
   flex: none;
-}
-.yomni-scope.yomni-settings-codex .yomni-settings-panel-body {
-  container: settings-panel / inline-size;
-}
-.yomni-scope.yomni-settings-codex .yomni-record-editor-title h1 {
-  font-size: 22px;
-  line-height: 30px;
-  font-weight: 600;
 }
 .yomni-scope.yomni-settings-codex .yomni-record-editor-title {
   margin-bottom: 24px;

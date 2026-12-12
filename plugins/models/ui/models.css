@@ -38,11 +38,15 @@
   font-size: 12px;
 }
 .model-service-dialog
-  button:not(.yomni-button):not(.yomni-select-trigger):not(.yomni-switch):hover {
+  button:not(.yomni-button):not(.yomni-select-trigger):not(
+    .yomni-switch
+  ):hover {
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 .model-service-dialog
-  button:not(.yomni-button):not(.yomni-select-trigger):not(.yomni-switch):disabled {
+  button:not(.yomni-button):not(.yomni-select-trigger):not(
+    .yomni-switch
+  ):disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -317,8 +321,8 @@
   font-variant-numeric: tabular-nums;
 }
 .model-service-dialog .service-filter[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--yomni-ink);
+  background: var(--yomni-soft);
 }
 .service-model-list {
   border: 1px solid var(--border);
@@ -539,8 +543,7 @@
 }
 .service-model-card.model-located,
 .yomni-model-card.model-located {
-  box-shadow: inset 3px 0 var(--accent);
-  background: var(--accent-soft);
+  background: var(--yomni-soft);
   transition: background 250ms;
 }
 
@@ -619,30 +622,30 @@
   white-space: nowrap;
 }
 
-/* Keep the product editor on the same component recipe as the UI site sample. */
 .model-service-ui-dialog.yomni-dialog-wide {
-  width: min(1120px, calc(100vw - 32px));
-  max-height: min(850px, calc(100dvh - 32px));
+  width: min(860px, calc(100vw - 32px));
+  max-height: min(800px, calc(100dvh - 32px));
 }
 .model-service-ui-dialog .yomni-dialog-header {
   align-items: center;
-  padding: 24px 30px;
+  padding: 16px 20px;
 }
 .model-service-ui-dialog .yomni-dialog-header h2 {
-  font-size: 20px;
-}
-.model-service-ui-dialog .yomni-dialog-header p {
-  font-size: 14px;
+  font-size: 16px;
 }
 .model-service-ui-dialog .yomni-dialog-body {
-  gap: 28px;
-  padding: 24px 30px;
+  gap: 16px;
+  padding: 16px 20px;
 }
 .model-service-ui-dialog .yomni-dialog-section {
-  padding: 24px 26px;
+  padding: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--yomni-line);
+  border-radius: 0;
+  background: none;
 }
 .model-service-ui-dialog .yomni-form {
-  gap: 16px 22px;
+  gap: 12px 16px;
 }
 .model-service-ui-dialog .service-endpoint {
   display: block;
@@ -651,18 +654,22 @@
   font-size: 12px;
 }
 .model-service-ui-dialog .service-model-section > .service-section-heading {
-  margin-bottom: 18px;
+  margin-bottom: 10px;
+}
+.model-service-ui-dialog .service-model-toolbar {
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .model-service-ui-dialog .service-model-list {
   overflow: hidden;
   border: 1px solid var(--yomni-line);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 .model-service-ui-dialog .service-selection-count {
   color: var(--yomni-muted);
 }
 .model-service-ui-dialog .service-selection-count svg {
-  color: var(--yomni-accent);
+  color: var(--yomni-muted);
 }
 .model-service-ui-dialog .service-headers-editor > summary {
   margin-bottom: 12px;
@@ -696,7 +703,7 @@
   gap: 12px;
 }
 .model-service-ui-dialog .yomni-dialog-footer {
-  padding: 15px 30px;
+  padding: 12px 20px;
 }
 @media (max-width: 650px) {
   .model-service-ui-dialog .service-budget-grid {

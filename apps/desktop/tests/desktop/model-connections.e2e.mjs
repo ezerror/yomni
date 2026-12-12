@@ -19,8 +19,10 @@ const artifacts = join(
 );
 const profile = join(artifacts, "profile");
 const bin = join(artifacts, "bin");
+const cliHome = join(artifacts, "codex-home");
 await mkdir(profile, { recursive: true });
 await mkdir(bin, { recursive: true });
+await mkdir(cliHome, { recursive: true });
 const accountDirectory = join(
   profile,
   "data/plugins/storage/yomni.model-accounts",
@@ -69,6 +71,7 @@ await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
 const env = {
   ...process.env,
+  CODEX_HOME: cliHome,
   PATH: `${bin};${process.env.PATH ?? process.env.Path ?? ""}`,
   YOMNI_DATA_DIR: profile,
   YOMNI_TEST_DATA: profile,
@@ -493,8 +496,17 @@ try {
     name: "搜索供应商",
     exact: true,
   });
+  await expect(providerList.locator('[data-source="api"]')).toBeVisible();
+  await expect(providerList.locator('[data-source="account"]')).toBeVisible();
+  await expect(providerList.locator('[data-source="local"]')).toBeVisible();
+  await providerSearch.fill("Ollama");
+  await expect(providerList.locator(":scope > button")).toHaveCount(1);
+  await expect(page.locator(".model-connection-detail-heading h2")).toHaveText(
+    "Ollama",
+  );
   await providerSearch.fill("layout-no-matches");
   await expect(providerList).toContainText("没有匹配的供应商");
+  await expect(page.locator(".model-connection-detail-heading")).toHaveCount(0);
   await expect(addProvider).toBeInViewport();
   await addProvider.click();
   await expect(
@@ -530,6 +542,15 @@ try {
   await vectorEdit
     .getByLabel("显示名称", { exact: true })
     .fill("Search embedding");
+  await providerSearch.fill("ONNX");
+  await expect(
+    page.getByRole("dialog", { name: "放弃未保存的更改？", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "继续编辑", exact: true }).click();
+  await expect(providerSearch).toHaveValue("");
+  await expect(vectorEdit.getByLabel("显示名称", { exact: true })).toHaveValue(
+    "Search embedding",
+  );
   await purposeFilters
     .getByRole("button", { name: "对话", exact: true })
     .click();
@@ -565,7 +586,7 @@ try {
   await capture("embedding-directory-light");
   await embeddingDirectory
     .locator(".model-provider-grid")
-    .getByRole("button", { name: /OpenAI.*API key/ })
+    .getByRole("button", { name: /OpenAI.*API 密钥/ })
     .click();
   const newVector = page.getByRole("dialog");
   await newVector
@@ -961,6 +982,12 @@ try {
   );
   await expect(page.locator(".yomni-account-usage")).toContainText("pro lite");
   await expect(
+    page.locator(".model-connection-detail").getByRole("button", {
+      name: "执行引擎",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
     page.getByRole("progressbar", { name: "周限额剩余", exact: true }),
   ).toHaveAttribute("aria-valuenow", "61");
   await expect(page.locator(".yomni-account-credits")).toContainText("0.00");
@@ -1142,24 +1169,37 @@ try {
   });
   await engineTrigger.click();
   const engines = page.getByRole("menu", { name: "运行引擎", exact: true });
-  await expect(engines.getByRole("menuitemradio", { name: /Codex.*兼容/ })).toBeVisible();
+  const codexEngine = engines.getByRole("menuitemradio", {
+    name: /Codex.*兼容/,
+  });
+  const nativeEngine = engines.getByRole("menuitemradio", {
+    name: /Yomni.*直连/,
+  });
+  await expect(codexEngine).toBeVisible();
+  await expect(nativeEngine).toHaveAttribute("aria-checked", "true");
   await expect(engines).not.toContainText("默认");
   await expect(engines.locator('[data-logo-background="yomni"]')).toHaveCount(
     1,
   );
-  await expect(engines.locator(".yomni-engine-pi")).toHaveCount(1);
+  const codexIcon = "img.yomni-model-brand-icon";
+  await expect(codexEngine.locator(codexIcon)).toBeVisible();
+  const codexIconSource = await codexEngine
+    .locator(codexIcon)
+    .getAttribute("src");
+  assert.ok(codexIconSource);
   await capture("engine-menu-dark");
-  await engines.getByRole("menuitemradio", { name: /Pi.*直连/ }).click();
+  await codexEngine.click();
   await expect(engines).toBeHidden();
-  await expect(engineTrigger).toContainText("Pi");
-  await expect(engineTrigger.locator(".yomni-engine-pi")).toHaveCount(1);
+  await expect(engineTrigger).toContainText("Codex");
+  await expect(engineTrigger.locator(codexIcon)).toHaveAttribute(
+    "src",
+    codexIconSource,
+  );
   await engineTrigger.click();
-  await expect(
-    engines.getByRole("menuitemradio", { name: /Pi.*直连/ }),
-  ).toHaveAttribute("aria-checked", "true");
-  await engines
-    .getByRole("menuitemradio", { name: /Yomni.*直连/ })
-    .click();
+  await expect(codexEngine).toHaveAttribute("aria-checked", "true");
+  await expect(nativeEngine).toHaveAttribute("aria-checked", "false");
+  await nativeEngine.click();
+  await expect(engineTrigger).toContainText("Yomni");
   await expect(
     engineTrigger.locator('[data-logo-background="yomni"]'),
   ).toHaveCount(1);

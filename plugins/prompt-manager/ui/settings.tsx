@@ -20,8 +20,16 @@ import {
   type PromptDocumentEdit,
 } from "@yomni/contracts";
 
-import { Button, Dialog, Select, UiProvider } from "@yomni/ui";
-import { SettingsPage } from "@yomni/ui/settings";
+import {
+  Button,
+  Dialog,
+  DialogNotice,
+  IconButton,
+  Select,
+  Tooltip,
+  UiProvider,
+} from "@yomni/ui";
+import { SettingsEmptyState, SettingsPage } from "@yomni/ui/settings";
 import "@yomni/ui/styles.css";
 import "./settings.css";
 
@@ -94,7 +102,12 @@ function DocumentText({
       <div className="prompt-inline-editor">
         <div className="prompt-editor-toolbar">
           <span>Markdown</span>
-          <Button disabled={disabled} onClick={() => onEditing(false)}>
+          <Button
+            variant="quiet"
+            size="small"
+            disabled={disabled}
+            onClick={() => onEditing(false)}
+          >
             <Check size={14} />
             {zh ? "完成编辑" : "Done editing"}
           </Button>
@@ -250,8 +263,14 @@ function PromptSettings() {
       setActiveKey(undefined);
       setShowOriginal(false);
       setEditingKey(undefined);
-    } catch (cause) {
-      if (version === requestVersion.current) setError(String(cause));
+    } catch {
+      if (version === requestVersion.current)
+        setError(
+          t(
+            "无法读取提示词，请重新加载。",
+            "Unable to load the prompt. Try reloading.",
+          ),
+        );
     } finally {
       if (version === requestVersion.current) {
         setBusy(false);
@@ -301,8 +320,13 @@ function PromptSettings() {
       setMessage(
         t("已保存，下次模型请求生效", "Saved for the next model request"),
       );
-    } catch (cause) {
-      setError(String(cause));
+    } catch {
+      setError(
+        t(
+          "未能保存，请先复制所做的修改，再重新加载。",
+          "Unable to save. Copy your edits before reloading.",
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -363,22 +387,33 @@ function PromptSettings() {
         <div>
           <Button
             className="annotation-plugin-link"
+            variant="quiet"
+            size="small"
             onClick={() =>
               void yomni
                 .openSettings(`plugin-details:${active.owner}`)
-                .catch((cause) => setError(String(cause)))
+                .catch(() =>
+                  setError(
+                    t(
+                      "请在插件页面查看来源插件。",
+                      "Open Plugins to view the source plugin.",
+                    ),
+                  ),
+                )
             }
           >
             {pluginName(active.owner)} <ChevronDown size={12} />
           </Button>
-          <small>{t("提示词来源", "Prompt source")}</small>
         </div>
-        <Button
+        <IconButton
+          size="icon"
+          variant="quiet"
+          title={t("关闭批注", "Close annotation")}
           aria-label={t("关闭批注", "Close annotation")}
           onClick={() => setActiveKey(undefined)}
         >
           <X size={16} />
-        </Button>
+        </IconButton>
       </div>
       <dl>
         <dt>{t("来源", "Source")}</dt>
@@ -426,22 +461,25 @@ function PromptSettings() {
             ? t("收起原文", "Hide original")
             : t("查看原文", "View original")}
         </Button>
-        <Button
-          disabled={busy || !current.has(activeKey!)}
-          title={t(
+        <Tooltip
+          content={t(
             "撤销当前范围的调整，恢复继承",
             "Remove this scope's override",
           )}
-          onClick={() => {
-            setEdits((previous) =>
-              previous.filter((edit) => promptBlockKey(edit) !== activeKey),
-            );
-            setMessage("");
-          }}
         >
-          <RotateCcw size={13} />
-          {t("恢复", "Restore")}
-        </Button>
+          <Button
+            disabled={busy || !current.has(activeKey!)}
+            onClick={() => {
+              setEdits((previous) =>
+                previous.filter((edit) => promptBlockKey(edit) !== activeKey),
+              );
+              setMessage("");
+            }}
+          >
+            <RotateCcw size={13} />
+            {t("恢复", "Restore")}
+          </Button>
+        </Tooltip>
         <Button
           disabled={busy}
           onClick={() =>
@@ -530,22 +568,28 @@ function PromptSettings() {
         }
       >
         {(error || snapshotError) && (
-          <div className="prompt-status" role="alert">
-            {error || snapshotError}
-            <Button onClick={() => navigate("reload")}>
+          <DialogNotice tone="error">
+            {error ||
+              t(
+                "请重新打开提示词设置。",
+                "Reopen prompt settings to try again.",
+              )}
+            <Button
+              variant="quiet"
+              size="small"
+              onClick={() => navigate("reload")}
+            >
               {t("重新加载", "Reload")}
             </Button>
-          </div>
+          </DialogNotice>
         )}
         {!state ? (
-          <div className="prompt-empty">
-            {busy
-              ? t("正在读取提示词…", "Loading prompt…")
-              : t(
-                  "暂时无法读取提示词，请重新加载。",
-                  "Unable to load the prompt. Please retry.",
-                )}
-          </div>
+          !error &&
+          !snapshotError && (
+            <SettingsEmptyState
+              title={t("正在读取提示词…", "Loading prompt…")}
+            />
+          )
         ) : (
           <div
             className={`prompt-workspace ${active ? "has-annotation" : ""}`}
@@ -619,27 +663,29 @@ function PromptSettings() {
                           onSelect={(y) => select(block, y)}
                         />
                       )}
-                      <Button
+                      <IconButton
                         className="prompt-comment-marker"
+                        size="icon"
+                        variant="quiet"
                         aria-label={t("查看来源批注", "Show source annotation")}
                         title={t("查看来源", "Show source")}
                         onClick={(event) => select(block, event.clientY)}
                       >
                         <MessageSquare size={15} />
                         {edit && <span />}
-                      </Button>
+                      </IconButton>
                       {narrow && activeKey === key && annotationView}
                     </section>
                   );
                 })
               )}
               {!state.blocks.length && (
-                <p>
-                  {t(
+                <SettingsEmptyState
+                  title={t(
                     "当前没有可用的提示词。",
                     "No prompt sources are available.",
                   )}
-                </p>
+                />
               )}
               <div className="prompt-document-end" aria-hidden="true" />
             </article>
@@ -681,7 +727,10 @@ function PromptSettings() {
                   onClick={() => {
                     const target = pending;
                     setPending(undefined);
-                    void load(target === "reload" ? scope : target, target === "reload");
+                    void load(
+                      target === "reload" ? scope : target,
+                      target === "reload",
+                    );
                   }}
                 >
                   {t("放弃修改", "Discard")}

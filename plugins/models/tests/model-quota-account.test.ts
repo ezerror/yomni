@@ -88,6 +88,8 @@ function codexConnection(
 describe("status bar Codex CLI fallback", () => {
   it("finds the only active, signed-in Codex CLI with an API selection", () => {
     const codex = codexConnection("codex");
+    const { inspection: _inspection, ...unchecked } =
+      codexConnection("unchecked");
     const signedOut = codexConnection("signed-out", {
       inspection: {
         connected: true,
@@ -100,7 +102,7 @@ describe("status bar Codex CLI fallback", () => {
         signedOut,
         codexConnection("claude", { adapterId: "claude-code" }),
         codexConnection("disabled", { enabled: false }),
-        codexConnection("unchecked", { inspection: undefined }),
+        unchecked,
         codex,
       ]),
     ).toBe(codex);

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type {
   AgentLaunchApprovalMode,
   AgentLaunchCatalogItem,
@@ -9,7 +9,12 @@ import type {
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { ArrowUpRight, Terminal } from "@yomni/ui/icons";
 import { Button, Input, Select, Textarea } from "@yomni/ui/primitives";
-import { Form, FormItem } from "@yomni/ui/settings";
+import {
+  Form,
+  FormItem,
+  requestSettingsNavigation,
+  SettingsLeaveGuard,
+} from "@yomni/ui/settings";
 import type { AgentLaunchCopy } from "./agent-launch-copy";
 
 const inherit = "inherit";
@@ -42,7 +47,7 @@ export function AgentLaunchEditor({
   error,
   copy,
   onClose,
-  onConfigureChat,
+  modelAction,
   onSave,
 }: {
   agent?: AgentLaunchCatalogItem | undefined;
@@ -51,7 +56,7 @@ export function AgentLaunchEditor({
   error?: "unavailable" | "saveFailed" | undefined;
   copy: AgentLaunchCopy;
   onClose(): void;
-  onConfigureChat(agent: AgentLaunchCatalogItem): void;
+  modelAction?: ReactNode;
   onSave(preferences: AgentLaunchPreferences, confirmFull: boolean): void;
 }) {
   const formId = useId();
@@ -71,6 +76,15 @@ export function AgentLaunchEditor({
   );
   const [confirmRemoval, setConfirmRemoval] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const dirty =
+    name !== (agent?.name ?? "") ||
+    executable !== (agent?.executable ?? "") ||
+    args !== initialArgs ||
+    resetCommand ||
+    surface !== (override?.surface ?? inherit) ||
+    approval !== (override?.approvalMode ?? inherit) ||
+    windowsSandbox !== (override?.windowsSandbox ?? inherit);
+  const close = () => requestSettingsNavigation(onClose);
   const title = agent?.name ?? copy("add");
   const preferredSurface =
     surface === inherit
@@ -174,7 +188,7 @@ export function AgentLaunchEditor({
       size="default"
       title={confirmRemoval ? copy("removeTitle", { name: title }) : title}
       icon={<Terminal size={18} />}
-      onOpenChange={(open) => !open && !busy && onClose()}
+      onOpenChange={(open) => !open && !busy && close()}
       footer={
         confirmRemoval ? (
           <>
@@ -201,7 +215,7 @@ export function AgentLaunchEditor({
                 {copy("remove")}
               </Button>
             )}
-            <Button variant="quiet" disabled={busy} onClick={onClose}>
+            <Button variant="quiet" disabled={busy} onClick={close}>
               {copy("cancel")}
             </Button>
             <Button
@@ -216,6 +230,7 @@ export function AgentLaunchEditor({
         )
       }
     >
+      <SettingsLeaveGuard dirty={dirty} busy={busy} />
       {confirmRemoval ? (
         <p>{copy("removeDescription")}</p>
       ) : (
@@ -364,17 +379,10 @@ export function AgentLaunchEditor({
               )}
             </div>
           )}
-          {agent?.adapterId && (
+          {agent && modelAction && (
             <div className="agent-launch-editor-help">
               {!agent.chatReady && <p>{copy("cannotOpenChat")}</p>}
-              <Button
-                size="small"
-                variant="outline"
-                disabled={busy}
-                onClick={() => onConfigureChat(agent)}
-              >
-                {copy(agent.chatReady ? "manageChat" : "configureChat")}
-              </Button>
+              {modelAction}
             </div>
           )}
           {invalid && (

@@ -82,7 +82,10 @@ const defaultGroups = [
       "plugin:yomni.usage",
     ],
   },
-  { id: MODELS_GROUP, sections: ["models", "plugins", "connectors", "remote"] },
+  {
+    id: MODELS_GROUP,
+    sections: ["models", "agent-launch", "plugins", "connectors", "remote"],
+  },
   {
     id: PLUGINS_GROUP,
     sections: [

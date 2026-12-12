@@ -8,25 +8,48 @@
   color: var(--yomni-muted);
   font-size: 12px;
   line-height: 20px;
-  margin: 16px 0 28px;
+  margin: 8px 0 12px;
 }
 .hooks-command {
   font-family: var(--yomni-font-mono, Consolas, monospace);
 }
-.hooks-inherited {
-  margin-top: 28px;
-  padding: 16px;
-  border: 1px solid var(--yomni-settings-divider);
-  border-radius: 8px;
+.hooks-settings-ui .yomni-settings-disclosure + .hooks-history {
+  margin-top: var(--yomni-settings-group-gap);
 }
-.hooks-inherited h2 {
-  margin: 0 0 12px;
+.hooks-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+  padding-block: 8px;
+  color: var(--yomni-muted);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.hooks-entry + .hooks-entry {
+  border-top: 1px solid var(--yomni-settings-divider);
+}
+.hooks-entry > :first-child {
+  display: grid;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.hooks-entry strong {
+  color: var(--yomni-ink);
   font-size: 13px;
   font-weight: 500;
 }
-.hooks-inherited p {
-  color: var(--yomni-muted);
-  font-size: 13px;
-  line-height: 20px;
-  overflow-wrap: anywhere;
+.hooks-entry [data-outcome] {
+  text-align: right;
+  min-width: 56px;
+}
+.hooks-entry [data-outcome="failed"] {
+  color: var(--yomni-danger);
+}
+.hooks-entry [data-outcome] + span {
+  min-width: 64px;
+  text-align: right;
 }

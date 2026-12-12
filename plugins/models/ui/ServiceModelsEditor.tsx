@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ListFilter, Plus, RefreshCw, Search } from "@yomni/ui/icons";
 import { ModelCatalogHeader } from "@yomni/ui/model-controls";
 import { Button, Input } from "@yomni/ui/primitives";
+import { ModelCatalogToolbar } from "./ModelCatalogToolbar";
 import { ServiceModelRow } from "./ServiceModelRow";
 import { useModelCatalog } from "./useModelCatalog";
 import {
@@ -54,12 +55,13 @@ export function ServiceModelsEditor({
           ? m.output.includes("embedding")
           : m.output.includes("text")),
     ) ?? [];
-  const candidates = [...new Set([...models, ...form.availableModels])].filter(
+  const allModels = [...new Set([...models, ...form.availableModels])];
+  const candidates = allModels.filter(
     (id) =>
       (!enabledOnly || models.includes(id)) &&
       `${id} ${known.find((m) => m.id === id)?.name ?? ""} ${form.modelConfigurations[id]?.alias ?? ""}`
         .toLowerCase()
-        .includes(query.toLowerCase()),
+        .includes(query.trim().toLowerCase()),
   );
   function toggle(id: string, enabled: boolean) {
     update(
@@ -113,114 +115,112 @@ export function ServiceModelsEditor({
       className={`service-model-section${refined ? " service-model-section-refined" : ""}`}
       aria-label={t("models.available")}
     >
-      <header className="service-section-heading">
-        <div>
-          <h3>
-            {t(
-              form.purpose === "embedding"
-                ? "embeddingModels.models"
-                : "api.models",
-            )}
-          </h3>
-        </div>
-      </header>
-      <div className="service-model-toolbar">
-        {refined && (
-          <h3>
-            {zh ? "模型" : "Models"}
-            <small>{new Set([...models, ...form.availableModels]).size}</small>
-          </h3>
-        )}
-        {refined && editor.dirty && (
-          <div className="model-draft-actions">
-            <Button
-              variant="quiet"
-              size="small"
-              disabled={editor.busy}
-              onClick={onCancel}
-            >
-              {t("settings.cancel")}
-            </Button>
-            <Button
-              variant="primary"
-              size="small"
-              aria-label={t("models.saveService")}
-              loading={editor.busy}
-              disabled={editor.busy}
-              onClick={() => void editor.save(false)}
-            >
-              {zh ? "保存" : "Save"}
-            </Button>
-          </div>
-        )}
-        <Input
-          label={
-            refined
-              ? zh
-                ? "搜索模型"
-                : "Search models"
-              : t("models.candidates")
+      {refined ? (
+        <ModelCatalogToolbar
+          count={allModels.length}
+          query={query}
+          onSearch={setQuery}
+          enabledOnly={enabledOnly}
+          onFilter={setEnabledOnly}
+          disabled={editor.busy}
+          refreshing={editor.discovering}
+          adding={adding}
+          addTrigger={addTrigger}
+          onAdd={() => setAdding(true)}
+          onRefresh={
+            form.purpose === "chat"
+              ? () => void editor.fetchModels()
+              : undefined
           }
-          hideLabel
-          leftIcon={<Search size={15} />}
-          placeholder={
-            refined
-              ? zh
-                ? "搜索模型"
-                : "Search models"
-              : t("models.candidates")
-          }
-          value={query}
-          onChange={setQuery}
-        />
-        <Button
-          variant={enabledOnly ? "secondary" : refined ? "quiet" : "outline"}
-          size={refined ? "icon" : "small"}
-          aria-label={t("models.enabledModels")}
-          title={t("models.enabledModels")}
-          className="service-filter"
-          aria-pressed={enabledOnly}
-          onClick={() => setEnabledOnly(!enabledOnly)}
         >
-          {refined ? (
-            <ListFilter size={15} />
-          ) : (
-            <>
+          {editor.dirty && (
+            <div className="model-draft-actions">
+              <Button
+                variant="quiet"
+                size="small"
+                disabled={editor.busy}
+                onClick={onCancel}
+              >
+                {t("settings.cancel")}
+              </Button>
+              <Button
+                variant="primary"
+                size="small"
+                aria-label={t("models.saveService")}
+                loading={editor.busy}
+                disabled={editor.busy}
+                onClick={() => void editor.save(false)}
+              >
+                {zh ? "保存" : "Save"}
+              </Button>
+            </div>
+          )}
+        </ModelCatalogToolbar>
+      ) : (
+        <>
+          <header className="service-section-heading">
+            <div>
+              <h3>
+                {t(
+                  form.purpose === "embedding"
+                    ? "embeddingModels.models"
+                    : "api.models",
+                )}
+              </h3>
+            </div>
+          </header>
+          <div className="service-model-toolbar">
+            <Input
+              label={t("models.candidates")}
+              hideLabel
+              leftIcon={<Search size={15} />}
+              placeholder={t("models.candidates")}
+              value={query}
+              onChange={setQuery}
+            />
+            <Button
+              variant={enabledOnly ? "secondary" : "outline"}
+              size="small"
+              aria-label={t("models.enabledModels")}
+              title={t("models.enabledModels")}
+              className="service-filter"
+              aria-pressed={enabledOnly}
+              onClick={() => setEnabledOnly(!enabledOnly)}
+            >
+              <ListFilter size={15} />
               {t("models.enabledModels")}
               <span>{models.length}</span>
-            </>
-          )}
-        </Button>
-        <div className="service-model-heading-actions">
-          <Button
-            variant="quiet"
-            size={refined ? "icon" : "small"}
-            aria-label={t("models.addModel")}
-            title={refined ? t("models.addModel") : undefined}
-            ref={addTrigger}
-            aria-expanded={adding}
-            onClick={() => setAdding(true)}
-          >
-            <Plus size={14} />
-            {!refined && t("models.addModel")}
-          </Button>
-          {form.purpose === "chat" && (
-            <Button
-              variant="quiet"
-              size={refined ? "icon" : "small"}
-              aria-label={t("models.fetch")}
-              title={refined ? t("models.fetch") : undefined}
-              className="service-fetch"
-              disabled={editor.busy}
-              aria-busy={editor.discovering || undefined}
-              onClick={() => void editor.fetchModels()}
-            >
-              <RefreshCw size={14} />
-              {!refined && t("models.fetch")}
             </Button>
-          )}
-        </div>
-      </div>
+            <div className="service-model-heading-actions">
+              <Button
+                variant="quiet"
+                size="small"
+                aria-label={t("models.addModel")}
+                ref={addTrigger}
+                aria-expanded={adding}
+                onClick={() => setAdding(true)}
+              >
+                <Plus size={14} />
+                {t("models.addModel")}
+              </Button>
+              {form.purpose === "chat" && (
+                <Button
+                  variant="quiet"
+                  size="small"
+                  aria-label={t("models.fetch")}
+                  className="service-fetch"
+                  disabled={editor.busy}
+                  aria-busy={editor.discovering || undefined}
+                  onClick={() => void editor.fetchModels()}
+                >
+                  <RefreshCw size={14} />
+                  {t("models.fetch")}
+                </Button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
       {adding && (
         <div className="service-custom-model" data-model-add-input>
           <div>

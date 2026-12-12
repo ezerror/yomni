@@ -41,7 +41,7 @@ for (const entry of lock.plugins) {
   );
   if (manifest.settings) pages.push({ id: entry.id, ...manifest.settings });
 }
-const plugins = await prepareBundledPlugins();
+const plugins = process.env.YOMNI_TEST_BUNDLED_PLUGINS || await prepareBundledPlugins();
 const env = {
   ...process.env,
   YOMNI_TEST_DATA: profile,
@@ -244,7 +244,7 @@ async function capture(label, mode, surface) {
   });
   await writeFile(join(output, "report.json"), JSON.stringify(report, null, 2));
   expect(stats.headings.length, `${label}: one page heading`).toBe(1);
-  expect(stats.headings[0].font, label).toBe("22px");
+  expect(stats.headings[0].font, label).toBe("21px");
   expect(stats.overflow, label).toEqual([]);
   expect(
     stats.clippedPreviews,
@@ -319,6 +319,8 @@ try {
   });
   await resizeNativeWorkbench(app, page, 1320, 900);
   await open("page");
+  await expect(page.locator(".settings-nav .yomni-animated-sidebar-item").nth(20))
+    .toBeVisible({ timeout: 15000 });
   report.labels = (
     await page
       .locator(".settings-nav .yomni-animated-sidebar-item")
