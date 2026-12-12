@@ -283,6 +283,21 @@ export function ChatComposer({
   useEffect(() => {
     setMentionDismissed(null);
   }, [input]);
+  function handleMentionKey(event: React.KeyboardEvent) {
+    if (turnAgent && !input && event.key === "Backspace" && !pending) {
+      onTurnAgent?.(undefined);
+    } else if (mentionOpen && event.key === "Escape") {
+      setMentionDismissed(input);
+    } else if (
+      mentionOpen && !event.shiftKey &&
+      ["ArrowUp", "ArrowDown", "Enter"].includes(event.key)
+    ) {
+      mentionNavigation.current?.key(event.key);
+    } else return false;
+    event.preventDefault();
+    event.stopPropagation();
+    return true;
+  }
   const query = (slashMatch?.[1] ?? "").toLowerCase();
   const commandArguments = /^\/([^\s]+)\s+(.+)$/.exec(input);
   const candidates = [
@@ -984,25 +999,7 @@ export function ChatComposer({
                 void executeCommand("host.side");
                 return;
               }
-              if (turnAgent && !input && event.key === "Backspace" && !pending) {
-                event.preventDefault();
-                onTurnAgent?.(undefined);
-                return;
-              }
-              if (mentionOpen && event.key === "Escape") {
-                event.preventDefault();
-                setMentionDismissed(input);
-                return;
-              }
-              if (
-                mentionOpen &&
-                !event.shiftKey &&
-                ["ArrowUp", "ArrowDown", "Enter"].includes(event.key)
-              ) {
-                event.preventDefault();
-                mentionNavigation.current?.key(event.key);
-                return;
-              }
+              if (handleMentionKey(event)) return;
               if (argumentCommand && event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
                 void executeCommand(argumentCommand.id);
@@ -1245,25 +1242,7 @@ export function ChatComposer({
                 });
                 return;
               }
-              if (turnAgent && !input && event.key === "Backspace" && !pending) {
-                event.preventDefault();
-                onTurnAgent?.(undefined);
-                return;
-              }
-              if (mentionOpen && event.key === "Escape") {
-                event.preventDefault();
-                setMentionDismissed(input);
-                return;
-              }
-              if (
-                mentionOpen &&
-                !event.shiftKey &&
-                ["ArrowUp", "ArrowDown", "Enter"].includes(event.key)
-              ) {
-                event.preventDefault();
-                mentionNavigation.current?.key(event.key);
-                return;
-              }
+              if (handleMentionKey(event)) return;
               if (argumentCommand && event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
                 void executeCommand(argumentCommand.id);
@@ -1380,6 +1359,7 @@ export function ChatComposer({
         {mentionOpen && !commandBusy && (
           <ComposerMentions
             navigation={mentionNavigation}
+            editor={textarea}
             projectId={projectId}
             sessionId={sessionId}
             query={mention![1]!}

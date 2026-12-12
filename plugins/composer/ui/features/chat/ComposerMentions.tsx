@@ -27,7 +27,9 @@ export function ComposerMentions({
   listTurnAgents,
   onClose,
   navigation,
+  editor,
 }: {
+  editor: React.RefObject<HTMLElement | null>;
   navigation: Ref<MentionNavigation>;
   projectId: string;
   sessionId?: string | undefined;
@@ -36,13 +38,25 @@ export function ComposerMentions({
   onSelect: (item: ComposerContextReference | ComposerTurnAgent) => void;
   onClose: () => void;
 }) {
-  const { services, scopedComposer, scopedPlugins, observePluginChanges } =
-    useComposerServices();
+  const { scopedComposer } = useComposerServices();
   const { t, i18n } = useTranslation("core");
   const [agents, setAgents] = useState<readonly ComposerTurnAgent[]>([]);
   const [agentError, setAgentError] = useState(false);
   const [agentsLoading, setAgentsLoading] = useState(!!listTurnAgents);
   const list = useRef<HTMLDivElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const doc = popup.current?.ownerDocument;
+    if (!doc) return;
+    const dismiss = (event: PointerEvent) => {
+      const path = event.composedPath();
+      if ((popup.current && path.includes(popup.current)) ||
+          (editor.current && path.includes(editor.current))) return;
+      onClose();
+    };
+    doc.addEventListener("pointerdown", dismiss, true);
+    return () => doc.removeEventListener("pointerdown", dismiss, true);
+  }, [editor, onClose]);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -266,11 +280,10 @@ export function ComposerMentions({
   }, [projectId, sessionId, query, i18n.language, t]);
   return (
     <div
+      ref={popup}
       className="composer-mentions"
       aria-label={t("conversation.mentions")}
-      data-agent-list={
-        matches.length && !items.length && !preview ? true : undefined
-      }
+      data-preview={preview ? true : undefined}
     >
       {matches.length > 0 && (
         <div className="composer-mentions-heading">
@@ -367,11 +380,6 @@ export function ComposerMentions({
             </Button>
           )}
         </section>
-      )}
-      {!matches.length && (
-        <Button type="button" variant="ghost" onClick={onClose}>
-          {t("conversation.closeMentions")}
-        </Button>
       )}
     </div>
   );

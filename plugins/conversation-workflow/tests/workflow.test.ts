@@ -1308,6 +1308,42 @@ it("retains the original user link after edit, resend and reopening the conversa
   expect(saved).not.toHaveProperty("pendingMessageLinkReplacement");
 });
 
+it.each([false, true])("clears only the automatic title on first recall (renamed: %s)", async (renamed) => {
+  const { workflow } = await harness();
+  const draft = await workflow.create(undefined);
+  const active = run();
+  const question = { ...message("first"), content: "A cancelled question with a title longer than 32 characters" };
+  await workflow.beginRun(draft.id, undefined, question, active);
+  await workflow.finishRun(draft.id, undefined, active.runId, "cancelled");
+  if (renamed) await workflow.update(draft.id, { title: "Custom title" });
+  expect(await workflow.retractCancelledInput(draft.id, undefined, active.runId, "first")).toBe(true);
+  expect((await workflow.get(draft.id))?.title).toBe(renamed ? "Custom title" : "");
+});
+
+it("recalls a cancelled suffix and retains earlier pending observations across restart", async () => {
+  const client = await harness();
+  const draft = await client.workflow.create(undefined);
+  const earlier = run();
+  const observation = {
+    runId: earlier.runId, startMessageId: "previous", endMessageId: "reply",
+    selection: { profileId: "model", model: "test", reasoningEffort: "none" as const },
+  };
+  await client.workflow.beginRun(draft.id, undefined, message("previous"), earlier);
+  await client.workflow.finishRun(draft.id, undefined, earlier.runId, "completed",
+    message("reply", "assistant"), undefined, observation);
+  const next = run();
+  await client.workflow.beginRun(draft.id, undefined, message("cancel"), next);
+  await client.workflow.finishRun(draft.id, undefined, next.runId, "cancelled");
+  expect(await client.workflow.retractCancelledInput(draft.id, undefined, next.runId, "cancel")).toBe(true);
+  await client.runtime.close();
+  const reopened = await harness(client.root);
+  const saved = await reopened.workflow.get(draft.id);
+  expect(saved?.messages.map(({ id }) => id)).toEqual(["previous", "reply"]);
+  expect(saved?.pendingObservations).toEqual([observation]);
+  await reopened.workflow.acknowledgeObservation(draft.id, undefined, earlier.runId);
+  expect((await reopened.workflow.get(draft.id))?.pendingObservations).toEqual([]);
+});
+
 it.each(["reasoning", "answer", "tool", "wrong-run"] as const)(
   "retracts only its cancelled input while preserving %s",
   async (condition) => {

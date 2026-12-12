@@ -672,7 +672,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
   }
   private async rewriteHistory(
     value: Conversation,
-    retainedDraftAttachments?: readonly string[],
+    recall?: { readonly attachmentIds: readonly string[] },
   ): Promise<void> {
     const record = await this.ports.records.get({ id: value.id });
     if (!record || record.revision !== value.recordRevision)
@@ -704,7 +704,8 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         .map((message) => message.id),
       appended: desired.filter((message) => !previous.has(message.id)),
       messageLinkReplacement: value.pendingMessageLinkReplacement ?? null,
-      ...(retainedDraftAttachments?.length ? { retainedDraftAttachments } : {}),
+      ...(recall ? { recallCancelledInput: true as const } : {}),
+      ...(recall?.attachmentIds.length ? { retainedDraftAttachments: recall.attachmentIds } : {}),
       ...(state?.data.run ? { runId: state.data.run.runId } : {}),
     });
     await this.recoverHistory(value.id);
@@ -759,6 +760,13 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         ...record.messages.filter((message) => !removed.has(message.id)),
         ...intent.appended,
       ];
+      const recalled = intent.recallCancelledInput && !messages.length
+        ? composeConversation(record, null)
+        : undefined;
+      const first = recalled?.messages[0];
+      const resetTitle = recalled && first && !recalled.sideConversation &&
+        !recalled.delegationSource && !recalled.delegateExecution &&
+        recalled.title === displayMessageContent(first).trim().slice(0, 32);
       await this.attachments.change(
         id,
         record.attachmentRefs,
@@ -773,6 +781,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
             operationId: intent.operationId,
             messages,
             patch: {
+              ...(resetTitle ? { title: "" } : {}),
               preferences: {
                 ...record.preferences,
                 presentation: {
@@ -819,7 +828,11 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         inputHistory: _history,
         ...retained
       } = state.data;
-      const data = { ...retained, pendingObservations: [] };
+      // A recall only removes a cancelled suffix. Keep the latest acknowledgement
+      // state for previous turns, including when replaying a pending journal.
+      const data = intent.recallCancelledInput
+        ? retained
+        : { ...retained, pendingObservations: [] };
       await this.attachments.change(
         id,
         runAttachmentIds(state.data),
@@ -955,7 +968,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
       const index = stored.messages.findIndex(({ id }) => id === messageId);
       await this.rewriteHistory(
         { ...stored, messages: stored.messages.slice(0, index) },
-        input.attachments?.map((attachment) => attachment.id),
+        { attachmentIds: input.attachments?.map((attachment) => attachment.id) ?? [] },
       );
       return true;
     });

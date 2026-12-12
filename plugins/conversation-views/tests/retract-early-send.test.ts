@@ -67,6 +67,30 @@ it("preserves the existing draft or removes only its own tentative restoration o
   expect(undo).toHaveBeenCalledOnce();
 });
 
+it("refuses to remove history still referenced by pending observations", async () => {
+  const stage = vi.fn();
+  const consume = vi.fn();
+  const observation = {
+    runId: "previous" as RunId, startMessageId: "earlier", endMessageId: "input",
+    selection: { profileId: "model", model: "test", reasoningEffort: "none" as const },
+  };
+  const recalled = await retractEarlySend({
+    runId,
+    requestCancellation: async () => true,
+    read: async () => ({
+      ...snapshot("cancelled"),
+      messages: [{ ...messages[0], id: "earlier" }, ...messages],
+      pendingObservations: [observation],
+    }),
+    current: () => true,
+    stage,
+    consume,
+  });
+  expect(recalled).toBe(false);
+  expect(stage).not.toHaveBeenCalled();
+  expect(consume).not.toHaveBeenCalled();
+});
+
 it("keeps the cancelled record when input was queued or the user switches conversations", async () => {
   const stage = vi.fn();
   const consume = vi.fn();

@@ -519,6 +519,7 @@
 }
 .composer-mentions [role="listbox"] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 .composer-mentions [role="option"].yomni-button {
@@ -558,7 +559,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.composer-mentions[data-agent-list] {
+.composer-mentions:not([data-preview]) {
   right: auto;
   width: min(288px, 100%);
 }

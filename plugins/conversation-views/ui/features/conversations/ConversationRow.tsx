@@ -118,6 +118,7 @@ export function ConversationRow({
     initiallyActive,
   );
   const { t, i18n } = useTranslation("core");
+  const title = item.title || t("conversation.new");
   const descriptionId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const [linkFeedback, setLinkFeedback] = useState<"copied" | "failed">();
@@ -180,7 +181,7 @@ export function ConversationRow({
         <>
           <SidebarConversationPreview
             open={menuOpen || selecting ? false : undefined}
-            title={item.title}
+            title={title}
             project={projectLabel}
             activity={detailed ? statusLabel : activity && t(`conversations.activity.${activity}`)}
             worktree={detailed ? workspace : undefined}
@@ -191,7 +192,7 @@ export function ConversationRow({
               type="button"
               className="conversation"
               data-sidebar-session={item.id}
-              aria-label={item.title}
+              aria-label={title}
               aria-describedby={detailed && (cardProjectLabel || workspace || detail || agent || statusLabel) ? descriptionId : undefined}
               aria-current={active ? "page" : undefined}
               aria-pressed={selected || undefined}
@@ -199,7 +200,7 @@ export function ConversationRow({
               disabled={busy}
             >
               {detailed ? <SidebarConversationCardContent
-                title={item.title}
+                title={title}
                 project={cardProjectLabel}
                 worktree={workspace}
                 agent={agent}
@@ -207,7 +208,7 @@ export function ConversationRow({
                 statusLabel={statusLabel}
                 detail={detail}
                 descriptionId={descriptionId}
-              /> : <SidebarOverflowTitle className="conversation-row-title">{item.title}</SidebarOverflowTitle>}
+              /> : <SidebarOverflowTitle className="conversation-row-title">{title}</SidebarOverflowTitle>}
             </button>
           </SidebarConversationPreview>
         </>
@@ -266,7 +267,7 @@ export function ConversationRow({
     <SidebarConversationRow
       card={detailed}
       className={`${className} yomni-sidebar-title-row`}
-      actionsLabel={t("conversations.actions", { title: item.title })}
+      actionsLabel={t("conversations.actions", { title })}
       onOpenChange={setMenuOpen}
       items={batchItems ?? menuItems}
       quickAction={

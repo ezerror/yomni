@@ -116,11 +116,18 @@ export function retractableCancelledInput(
   if (!conversation || conversation.deletedAt || conversation.archived ||
       run?.status !== "cancelled" || run.runId !== runId ||
       !run.startMessageId || conversation.pendingInputs?.length ||
-      conversation.toolExecution || conversation.pendingObservations?.length)
+      conversation.toolExecution)
     return undefined;
   const index = conversation.messages.findIndex(({ id }) => id === run.startMessageId);
   const input = conversation.messages[index];
   if (input?.role !== "user" || input.delegationReport) return undefined;
+  // Only observations whose entire range survives the recall may remain pending.
+  if (conversation.pendingObservations?.length) {
+    const kept = new Set(conversation.messages.slice(0, index).map(({ id }) => id));
+    if (conversation.pendingObservations.some((item) =>
+      item.runId === runId || !kept.has(item.startMessageId) || !kept.has(item.endMessageId),
+    )) return undefined;
+  }
   return conversation.messages.slice(index + 1).every((message) =>
     message.role === "assistant" && !message.content.trim() &&
     !message.toolCalls?.length && !message.toolCallId &&

@@ -156,7 +156,25 @@ import {
   useComposerDraft,
 } from "@yomni/plugin-sdk/composer-ui";
 
+interface SentDraft {
+  project: string;
+  scope: string;
+  generation: number;
+  originSessionId: string | undefined;
+  original: ComposerDraft;
+  visible: boolean;
+  requested: boolean;
+  receipt?: { sessionId: string; runId: string };
+}
+
+/** A blank tab is replaced by a session-keyed pane when its first send starts. */
+export interface FirstSendHandoff {
+  current: SentDraft | undefined;
+  activeSession(): string | undefined;
+}
+
 interface Props {
+  readonly firstSend?: FirstSendHandoff | undefined;
   readonly composerPreparation?: React.Ref<ComposerPreparation> | undefined;
   readonly restoredSessionId?: string | undefined;
   readonly sidePanel?: { readonly active: boolean };
@@ -239,6 +257,7 @@ interface Props {
 }
 
 export function ChatWorkspace({
+  firstSend,
   composerPreparation,
   restoredSessionId,
   sidePanel,
@@ -1268,16 +1287,10 @@ export function ChatWorkspace({
     ? t(`conversation.modelError.${connectionError}`)
     : runError;
   const running = Boolean(stream.runId);
-  const sentDraft = useRef<{
-    project: string;
-    scope: string;
-    generation: number;
-    originSessionId: string | undefined;
-    original: ComposerDraft;
-    visible: boolean;
-    requested: boolean;
-    receipt?: { sessionId: string; runId: string };
-  }>(undefined);
+  const localSend = useRef<SentDraft>(undefined);
+  const sentDraft = !conversation && firstSend ? firstSend : localSend;
+  const sendForRun = (runId: string) =>
+    firstSend?.current?.receipt?.runId === runId ? firstSend : sentDraft;
   const escapeStops = useRef(new Set<string>());
   const draftScope = presentation.contextKey ?? projectId;
   const retractionContext = useRef({ projectId, draftScope, draftGeneration, sessionId: conversation?.id });
@@ -1316,16 +1329,18 @@ export function ChatWorkspace({
       setPending(false);
     }
   });
+  const activeSend = stream.runId ? sendForRun(stream.runId).current : undefined;
   if (
-    sentDraft.current?.receipt?.runId === stream.runId &&
+    activeSend?.receipt && activeSend.receipt.runId === stream.runId &&
     (stream.content.trim() || stream.toolCalls.length || stream.toolResults.size ||
       stream.activityMessages?.some((item) => item.content.trim() || item.toolCalls?.length))
   )
-    sentDraft.current!.visible = true;
+    activeSend.visible = true;
   const stopFromComposer = useStableEvent((runId: import("@yomni/contracts").RunId) => {
     if (escapeStops.current.has(runId)) return;
     escapeStops.current.add(runId);
-    const candidate = sentDraft.current;
+    const owner = sendForRun(runId);
+    const candidate = owner.current;
     const receipt = candidate?.receipt;
     void (async () => {
       if (!candidate || receipt?.runId !== runId) {
@@ -1337,10 +1352,10 @@ export function ChatWorkspace({
       const stillCurrent = () => {
         const value = retractionContext.current;
         return !drafts.signal.aborted &&
-          sentDraft.current === candidate && !candidate.visible &&
+          owner.current === candidate && !candidate.visible &&
           value.projectId === candidate.project && value.draftScope === candidate.scope &&
           value.draftGeneration === candidate.generation &&
-          value.sessionId === sessionId;
+          (firstSend ? firstSend.activeSession() : value.sessionId) === sessionId;
       };
       const restored = await retractEarlySend({
         runId,
@@ -1352,14 +1367,19 @@ export function ChatWorkspace({
         ),
         current: stillCurrent,
       });
-      if (restored) await onRefresh();
+      if (restored) {
+        // Once the real message is removed, its optimistic placeholder would
+        // otherwise match the last user message again.
+        if (owner.current === candidate) setSubmission(undefined);
+        await onRefresh();
+      }
     })().catch((error) => {
       console.warn("Could not confirm early message retraction", error);
       setError(t("conversation.retractionFailed"));
     }).finally(() => {
       escapeStops.current.delete(runId);
-      if (sentDraft.current === candidate && receipt?.runId === runId)
-        sentDraft.current = undefined;
+      if (owner.current === candidate && receipt?.runId === runId)
+        owner.current = undefined;
     });
   });
   const resumable = resumableRun(conversation);
@@ -1938,7 +1958,7 @@ export function ChatWorkspace({
           )?.reference
         : undefined);
     const sendingReferences = override === undefined ? references : [];
-    const retractable: NonNullable<typeof sentDraft.current> | undefined =
+    const retractable: SentDraft | undefined =
       override === undefined && !draft && !running && !workbenchView &&
       conversation?.sideConversation?.persistence !== "temporary"
       ? {

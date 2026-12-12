@@ -115,7 +115,7 @@ import { ConversationList } from "../features/conversations/ConversationList";
 import { useSidebarWorktrees } from "../features/conversations/useSidebarWorktrees";
 import { useSidebarConversationStyle } from "./sidebar-preferences";
 import { CommandPalette } from "./CommandPalette";
-import { ChatWorkspace } from "../features/chat/ChatWorkspace";
+import { ChatWorkspace, type FirstSendHandoff } from "../features/chat/ChatWorkspace";
 import { HostInjections } from "./HostInjections";
 import { useConversations } from "../features/chat/useConversations";
 import { ConversationRegion, type ConversationView } from "../features/chat/conversation-view";
@@ -1004,6 +1004,10 @@ function ProjectApp({
     accountKey,
     (id, signal) => composerPreparation.current?.prepare(projectId, id, signal),
   );
+  const firstSend = useMemo<FirstSendHandoff>(() => ({
+    current: undefined,
+    activeSession: () => conversations.view.getSnapshot().active?.id,
+  }), [accountKey, projectId, conversations.draftGeneration, conversations.view]);
   const openProjectTabDraft = useStableEvent(conversations.openTabDraft);
   const completedNavigation = useRef<number | undefined>(undefined);
   const [issuedNavigation, setIssuedNavigation] = useState(0);
@@ -2397,6 +2401,7 @@ function ProjectApp({
         </div>
     ) : (
       <StreamingChatWorkspace
+        firstSend={firstSend}
         composerPreparation={retained ? undefined : composerPreparation}
         restoredSessionId={retained ? undefined : conversations.restoredSessionId}
         accountKey={accountKey}

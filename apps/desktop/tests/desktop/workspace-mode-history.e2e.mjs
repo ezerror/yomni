@@ -306,12 +306,22 @@ try {
   const projectComposer = page.locator(".composer textarea:visible");
   const agents = page.locator(".composer-turn-agent:visible");
   const chip = page.locator(".composer-agent-chip:visible");
+  await projectComposer.fill("@no-matching-guest");
+  const menu = page.locator(".composer-mentions:visible");
+  await expect(menu).toContainText("没有匹配项");
+  await expect(menu.getByRole("button")).toHaveCount(0);
+  const emptyWidth = await menu.evaluate((element) => element.clientWidth);
+  await capture("mentions-empty");
+  await page.locator(".message-row.assistant:visible").last().click();
+  await expect(menu).toHaveCount(0);
+  await expect(projectComposer).toHaveValue("@no-matching-guest");
   await projectComposer.fill("@Atlas");
   await expect(agents).toHaveCount(1);
   await projectComposer.press("Escape");
   await expect(agents).toHaveCount(0);
   await projectComposer.fill("@");
   await expect(agents.filter({ hasText: "Atlas" })).toBeVisible();
+  expect(await menu.evaluate((element) => element.clientWidth)).toBe(emptyWidth);
   await projectComposer.press("ArrowDown");
   await expect(agents.nth(1)).toHaveAttribute("aria-selected", "true");
   await capture("turn-menu");
@@ -378,41 +388,30 @@ try {
   await capture("turn-menu-dark");
   await projectComposer.press("Enter");
   await expect(chip).toContainText("Atlas");
-  await projectComposer.fill("CANCEL_TURN");
-  await projectComposer.press("Enter");
-  await expect.poll(() => cancellationPending, { timeout: 15000 }).toBe(true);
-  await expect(identity).toHaveCount(2);
-  await projectComposer.press("Escape");
-  // History can retain a stopped turn when a previous observation is pending.
-  // Only an eligible recall removes that input and restores the original draft.
-  await expect
-    .poll(
-      async () => {
-        const current = await call("workflowQuery", "get", {
-          args: [codingId],
-        });
-        return (
-          current.run?.status === "cancelled" ||
-          current.messages.every((message) => message.content !== "CANCEL_TURN")
-        );
-      },
-      { timeout: 15000 },
-    )
-    .toBe(true);
-  await expect(
-    page.getByText("Stopped", { exact: true }).or(chip).first(),
-  ).toBeVisible();
-  if (await chip.isVisible()) {
-    await expect(projectComposer).toHaveValue("CANCEL_TURN");
+  async function recallQuestion(expectedIdentities, screenshot) {
+    cancellationPending = false;
+    await projectComposer.fill("CANCEL_TURN");
+    await projectComposer.press("Enter");
+    await expect.poll(() => cancellationPending, { timeout: 15000 }).toBe(true);
+    await expect(identity).toHaveCount(expectedIdentities + 1);
+    await projectComposer.press("Escape");
+    await expect(projectComposer).toHaveValue("CANCEL_TURN", { timeout: 15000 });
     await expect(chip).toContainText("Atlas");
-    await chip.getByRole("button").click();
-    await projectComposer.fill("");
-  } else {
-    await expect(identity.last()).toContainText("Atlas");
+    await expect(identity).toHaveCount(expectedIdentities);
+    await expect(page.locator(".message-row.user:visible", { hasText: "CANCEL_TURN" })).toHaveCount(0);
+    if (expectedIdentities === 0) {
+      await expect(page.locator(".app-sidebar")).not.toContainText("CANCEL_TURN");
+      await expect(page.locator(".conversation-tabs:visible").first()).not.toContainText("CANCEL_TURN");
+    }
+    await expect(page.locator(".composer-run-panel:visible")).toHaveCount(0, { timeout: 8000 });
+    await capture(screenshot);
   }
-  result.checks.push(
-    "Escape stops the guest reply without changing its attribution",
-  );
+  await recallQuestion(1, "recall-existing");
+  const recalled = await call("workflowQuery", "get", { args: [codingId] });
+  expect(recalled.messages.map((m) => m.id)).toEqual(saved.messages.map((m) => m.id));
+  await chip.getByRole("button").click();
+  await projectComposer.fill("");
+  result.checks.push("Early Escape restores the guest and question without altering prior history");
   result.checks.push(
     "One-turn role, project context, isolated drafts, removal and durable attribution",
   );
@@ -428,6 +427,8 @@ try {
   await expect(agents).toHaveCount(1);
   await projectComposer.press("Enter");
   await expect(chip).toContainText("Atlas");
+  await recallQuestion(0, "recall-first");
+  result.checks.push("First-send recall survives the transition from draft to saved session");
   await projectComposer.fill("TURN_TEST_QUESTION");
   await projectComposer.press("Enter");
   await expect(lastReply).toContainText("GUEST_REPLY", { timeout: 30000 });
@@ -440,6 +441,27 @@ try {
   result.checks.push(
     "A first-turn mention leaves the new project chat unbound",
   );
+  const activeId = await page.locator('[data-sidebar-session][aria-current="page"]:visible')
+    .first().getAttribute("data-sidebar-session");
+  expect(activeId).toBeTruthy();
+  cancellationPending = false;
+  await projectComposer.fill("@Atl");
+  await expect(agents).toHaveCount(1);
+  await projectComposer.press("Enter");
+  await projectComposer.fill("CANCEL_TURN");
+  await projectComposer.press("Enter");
+  await expect.poll(() => cancellationPending, { timeout: 15000 }).toBe(true);
+  await projectComposer.fill("NEXT_DRAFT");
+  await projectComposer.press("Escape");
+  await expect.poll(async () => {
+    const snapshot = await call("workflowQuery", "get", { args: [activeId] });
+    return snapshot?.run?.status;
+  }, { timeout: 15000 }).toBe("cancelled");
+  await expect(page.locator(".composer-run-panel:visible")).toHaveCount(0, { timeout: 8000 });
+  await expect(projectComposer).toHaveValue("NEXT_DRAFT");
+  await expect(chip).toHaveCount(0);
+  await expect(page.locator(".message-row.user:visible", { hasText: "CANCEL_TURN" })).toHaveCount(1);
+  result.checks.push("Escape preserves a newer draft and keeps the cancelled question in history");
   await fresh().click();
   await page.locator(".composer textarea").fill("UNSAVED_CODING_DRAFT");
   await openFirstBot(page);

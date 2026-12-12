@@ -19,6 +19,7 @@ export interface HistoryDeletionIntent {
   readonly appended: readonly ConversationRecordMessage[];
   readonly runId?: string;
   readonly restoreQueuedStart?: true;
+  readonly recallCancelledInput?: true;
   readonly messageLinkReplacement?:
     | NonNullable<import("@yomni/contracts/conversation-workflow").ConversationWorkflowSnapshot["pendingMessageLinkReplacement"]>
     | null;
