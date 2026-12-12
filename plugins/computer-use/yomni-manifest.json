@@ -3,9 +3,11 @@
   "author": "Yomni",
   "category": "productivity",
   "icon": "monitor",
-  "contributions": ["services"],
+  "contributions": ["services","slots"],
   "workspaceTargets": ["local"],
   "permissions": [
+    "yomni.platform.global-shortcuts.register",
+    "yomni.fs.write", "yomni.composer.read", "yomni.composer.coordinate", "yomni.composer.write",
     "yomni.runs.observe",
     "yomni.process.spawn",
     "yomni.storage.read",
@@ -87,6 +89,7 @@
     }
   },
   "frontends": {
+    "snapshot": {"root":"dist/ui","entry":"snapshot.html"},
     "settings": {
       "root": "dist/ui",
       "entry": "settings.html"
@@ -299,6 +302,11 @@
   "declarations": {
     "provides": {
       "access": [
+        {"id":"yomni.computer-use.snapshot-shortcut","title":"Bind a window snapshot shortcut","description":"Bind or release a global shortcut that captures the selected window into this conversation draft.","effect":"execute","scope":"conversation","target":{"kind":"command","id":"yomni.computer-use.snapshot-shortcut"},"locales":{"zh":{"title":"设置窗口快照快捷键","description":"启用或停止使用系统快捷键把选中窗口的快照添加到这个会话的草稿。"}}},
+        {"id":"yomni.computer-use.composer-source.catalog","title":"List snapshot input","description":"List the window snapshot command in the composer.","effect":"read","scope":"global","target":{"kind":"service-method","contract":"yomni.composer.source","operation":"catalog"},"locales":{"zh":{"title":"列出快照命令","description":"在输入框中显示窗口快照命令。"}}},
+        {"id":"yomni.computer-use.composer-source.call","title":"Open snapshot input","description":"Invoke the window picker from the composer.","effect":"execute","scope":"global","target":{"kind":"service-method","contract":"yomni.composer.source","operation":"call"},"locales":{"zh":{"title":"打开快照输入","description":"从输入框打开窗口选择器。"}}},
+        {"id":"yomni.computer-use.snapshot-windows","title":"List visible windows","description":"List visible window titles to select a snapshot target.","effect":"read","scope":"conversation","target":{"kind":"command","id":"yomni.computer-use.snapshot-windows"},"locales":{"zh":{"title":"列出可见窗口","description":"显示可供选择的窗口标题。"}}},
+        {"id":"yomni.computer-use.snapshot-capture","title":"Attach a window snapshot","description":"Attach the selected window image and optional accessibility text to the current draft.","effect":"write","scope":"conversation","target":{"kind":"command","id":"yomni.computer-use.snapshot-capture"},"locales":{"zh":{"title":"附加窗口快照","description":"将所选窗口截图和可选的无障碍文字添加到当前草稿。"}}},
         {
           "id": "yomni.computer-use.status",
           "title": "Read computer control status",
@@ -780,6 +788,9 @@
         }
       ],
       "commands": [
+        {"id":"yomni.computer-use.snapshot-shortcut","title":"Bind a window snapshot shortcut","visibility":"private","readOnly":false,"requiredPermissions":["yomni.process.spawn","yomni.storage.read","yomni.fs.write","yomni.composer.write","yomni.platform.global-shortcuts.register"],"inputSchema":{"type":"object","properties":{"enabled":{"type":"boolean"},"pid":{"type":"integer","minimum":1},"window_id":{"type":"integer","minimum":1},"includeText":{"type":"boolean"}},"required":["enabled"],"additionalProperties":false}},
+        {"id":"yomni.computer-use.snapshot-windows","title":"List visible windows","visibility":"private","readOnly":true,"requiredPermissions":["yomni.process.spawn","yomni.storage.read"],"inputSchema":{"type":"object","additionalProperties":false}},
+        {"id":"yomni.computer-use.snapshot-capture","title":"Attach a window snapshot","visibility":"private","readOnly":false,"requiredPermissions":["yomni.process.spawn","yomni.storage.read","yomni.fs.write","yomni.composer.write"],"inputSchema":{"type":"object","properties":{"pid":{"type":"integer","minimum":1},"window_id":{"type":"integer","minimum":1},"includeText":{"type":"boolean"}},"required":["pid","window_id","includeText"],"additionalProperties":false}},
         {
           "id": "yomni.computer-use.status",
           "title": "Computer Use status",
@@ -955,6 +966,7 @@
       ]
     },
     "consumes": {
+      "slots":[{"id":"yomni.computer-use.snapshot-panel","target":{"slot":"yomni.app-conversations.panels","version":1},"content":{"renderer":"yomni.computer-use.snapshot-panel"}}],
       "commands": [
         {
           "id": "yomni.frontend.context",
@@ -979,6 +991,11 @@
     }
   ],
   "consumes": {
+    "globalShortcuts":{"contract":"yomni.platform.global-shortcuts","apiVersion":1,"transport":"reference","autoBind":true,"optional":true,"bindingMode":"dynamic"},
+    "attachmentUploads":{"contract":"yomni.attachments.uploads","apiVersion":1,"autoBind":true,"optional":true,"bindingMode":"dynamic"},
+    "attachmentContent":{"contract":"yomni.attachments.content","apiVersion":1,"autoBind":true,"optional":true,"bindingMode":"dynamic"},
+    "composerAttachments":{"contract":"yomni.composer.attachments","apiVersion":1,"autoBind":true,"optional":true,"bindingMode":"dynamic"},
+    "draftEdits":{"contract":"yomni.composer.draft-edits","apiVersion":1,"autoBind":true,"optional":true,"bindingMode":"dynamic"},
     "toolAuthorizations": {
       "contract": "yomni.tools.authorizations",
       "apiVersion": 1,
@@ -989,6 +1006,7 @@
     }
   },
   "provides": {
+    "yomni.computer-use.composer-source":{"contract":"yomni.composer.source","apiVersion":1,"transport":"clone"},
     "yomni.computer-use.tools": {
       "contract": "yomni.tools.provider",
       "apiVersion": 1,
@@ -1003,5 +1021,5 @@
       "apiVersion": 1
     }
   },
-  "optionalPermissions": ["yomni.agent-support.read", "yomni.agent-support.manage"]
+  "optionalPermissions": ["yomni.agent-support.read", "yomni.agent-support.manage","yomni.fs.write","yomni.composer.read","yomni.composer.coordinate","yomni.composer.write","yomni.platform.global-shortcuts.register"]
 }

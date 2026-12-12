@@ -4,10 +4,24 @@ import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { declaredTools } from "@yomni/plugin-sdk/agent";
 import manifest from "../yomni-manifest.json";
 import { ComputerService } from "./service";
+import { composerSourceContributions } from "@yomni/plugin-sdk/composer-source";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
+import type { PluginContext } from "@yomni/contracts";
+import { GLOBAL_SHORTCUT_PERMISSION } from "@yomni/plugin-sdk/global-shortcuts";
+import { shortcutCommand, snapshotShortcut } from "./snapshot-shortcut";
+import {
+  snapshotPanel,
+  snapshotPermissions,
+  windowSnapshots,
+} from "./window-snapshot";
 
 let service: ComputerService | undefined;
-const activateContributions: PluginModule["activate"] = async (host) => {
+const activateContributions: PluginModule<
+  PluginContext & Pick<DesktopPluginCapabilities, "panels">
+>["activate"] = async (host) => {
   const runtime = new ComputerService(host);
+  const snapshots = windowSnapshots(runtime, host);
+  const shortcut = snapshotShortcut(host, snapshots);
   service = runtime;
   const registered = await definePlugin((yomni) => {
     for (const declaration of manifest.declarations.provides.commands)
@@ -18,9 +32,17 @@ const activateContributions: PluginModule["activate"] = async (host) => {
           const context = execution.context;
           context.signal.throwIfAborted();
           const operation = declaration.id.slice("yomni.computer-use.".length);
+          if (declaration.id === shortcutCommand)
+            return shortcut.configure(input, context);
+          if (operation === "snapshot-windows") return snapshots.list(context);
+          if (operation === "snapshot-capture")
+            return snapshots.capture(input, context);
           if (operation === "status") return runtime.status(context);
           if (operation === "install") return runtime.install(context);
-          if (operation === "stop") return runtime.stop();
+          if (operation === "stop") {
+            shortcut.forget();
+            return runtime.stop();
+          }
           if (operation === "resume") return runtime.resume();
           return runtime.execute(
             operation as "tools" | "observe" | "action" | "release",
@@ -32,7 +54,55 @@ const activateContributions: PluginModule["activate"] = async (host) => {
   }).activate(host);
   return {
     ...registered,
-    sessionDeleted: (event) => runtime.forget(event.projectId, event.sessionId),
+    slotContributions: manifest.declarations.consumes.slots,
+    composer: [
+      {
+        id: "yomni.computer-use.snapshot",
+        title: "Window snapshot",
+        aliases: ["snapshot"],
+        kind: "command",
+        requiredPermissions: [],
+        async execute(request, context) {
+          if (!host.panels)
+            throw new Error("Open a conversation to take a snapshot.");
+          await host.panels.open(snapshotPanel, undefined, context);
+          return request.query
+            ? [{ type: "insertText", text: request.query }]
+            : [];
+        },
+      },
+    ],
+    renderers: [
+      {
+        id: snapshotPanel,
+        scope: "conversation",
+        restoreVersion: 1,
+        frontend: "snapshot",
+        requiredPermissions: [
+          ...snapshotPermissions,
+          ...(shortcut.available() ? [GLOBAL_SHORTCUT_PERMISSION] : []),
+        ],
+        commands: [
+          "yomni.computer-use.snapshot-windows",
+          "yomni.computer-use.snapshot-capture",
+          ...(shortcut.available() ? [shortcutCommand] : []),
+        ],
+        commandLimits: { timeoutMs: 90000 },
+        async render(request, context) {
+          return {
+            title: request.locale.startsWith("zh")
+              ? "窗口快照"
+              : "Window snapshot",
+            children: [],
+            data: { shortcut: shortcut.state(context) },
+          };
+        },
+      },
+    ],
+    sessionDeleted: (event) => {
+      shortcut.forget(event.projectId, event.sessionId);
+      return runtime.forget(event.projectId, event.sessionId);
+    },
     settings: {
       timeoutMs: 120000,
       commands: [
@@ -69,5 +139,11 @@ export const deactivate: PluginModule["deactivate"] = async () => {
 export const activate: typeof activateContributions = async (host) =>
   toolProviderContributions(
     host,
-    agentSupportContributions(host, (await activateContributions(host)) ?? {}),
+    agentSupportContributions(
+      host,
+      composerSourceContributions(
+        host,
+        (await activateContributions(host)) ?? {},
+      ),
+    ),
   );
