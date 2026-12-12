@@ -17,6 +17,9 @@ import {
 } from "@yomni/contracts/workspace-resources";
 import { WorkspaceResources } from "./resources";
 import { WorkspaceStore } from "./store";
+import { ConversationFolders } from "./conversation-folders";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { CONVERSATION_FOLDERS_CONTRACT, CONVERSATION_FOLDERS_READ, CONVERSATION_FOLDERS_MANAGE } from "@yomni/contracts/workspace-resources";
 
 const OWNER = "yomni.workspace-resources";
 const MANAGE = `${OWNER}.manage`;
@@ -52,6 +55,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   host.lifetime.finalize(() => resources.flush());
   host.lifetime.defer(() => resources.close());
   await resources.initialize();
+  const folders = new ConversationFolders(join(host.storagePath,"conversation-folders"),resources);
   host.signal.throwIfAborted();
   const method = (
     permission: string,
@@ -63,10 +67,22 @@ export const activate: PluginModule["activate"] = async (host) => {
       return call(input, context);
     },
   });
-  return {
+  return agentSupportContributions(host, {
+    sessionDeleted: (event,signal) => folders.forget({...event,signal}),
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
+      ["yomni.workspace-resources.conversation-folders"]: {
+        ...CONVERSATION_FOLDERS_CONTRACT,
+        methods: {
+          list: method(CONVERSATION_FOLDERS_READ,(input,scope) => {empty.parse(input);return folders.list(scope);}),
+          add: method(CONVERSATION_FOLDERS_MANAGE,(input,scope) => {
+            const {resourceId,displayName}=z.object({resourceId:z.string().uuid(),displayName:label}).strict().parse(input);
+            return folders.update(scope,resourceId,true,displayName);
+          }),
+          remove: method(CONVERSATION_FOLDERS_MANAGE,(input,scope) => folders.update(scope,z.object({resourceId:z.string().uuid()}).strict().parse(input).resourceId,false)),
+        },
+      },
       "yomni.workspace-resources.storage": {
         ...STORAGE_PROVIDER_CONTRACT,
         methods: {
@@ -185,5 +201,5 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
       },
     },
-  };
+  });
 };

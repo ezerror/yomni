@@ -21,13 +21,15 @@ import {
 import { PullRequestWatches } from "./pull-request-watches";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { ReviewAnnotations } from "./review-annotations";
+import { ProjectRepositories } from "./project-repositories";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 const activateContributions: PluginModule<DomainPluginContext>["activate"] =
   async (host) => {
     workspaceServices(host);
     const changes = new WorkspaceChangeReview(host.storagePath);
-    const commands = new ReviewCommands(changes);
+    const repositories = new ProjectRepositories(host);
+    const commands = new ReviewCommands(changes,repositories);
     const annotations = new ReviewAnnotations(host, changes);
     const watches = new PullRequestWatches(
       join(host.storagePath, "pull-request-watches"),
@@ -101,9 +103,15 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 context.signal,
               );
             }
+            if (definition.id === "yomni.git.project.repositories")
+              return executeWithCommands(execution.command,async()=>{
+                const {repositoryId} = input as {repositoryId?:string};
+                return repositoryId ? {path:await repositories.resolve(repositoryId,execution.context)} : {items:await repositories.list(execution.context)};
+              });
             if (definition.id === "yomni.git.project.load")
               return executeWithCommands(execution.command, async () => {
-                const root = await repository(execution.context).catch(
+                const {repositoryId}=input as {repositoryId?:string};
+                const root = repositoryId ? await repositories.resolve(repositoryId,execution.context) : await repository(execution.context).catch(
                   (error) => {
                     if (/not a git repository/i.test(String(error)))
                       return undefined;
@@ -125,11 +133,12 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 };
               });
             if (definition.id === "yomni.git.project.open") {
+              const {repositoryId} = input as {repositoryId?:string};
               if (!host.panels)
                 throw new Error("Review navigation unavailable");
               await host.panels.open(
                 "yomni.git.panel",
-                undefined,
+                repositoryId ? JSON.stringify({repositoryId}) : undefined,
                 execution.context,
               );
               return { opened: true };
@@ -191,18 +200,20 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       runChanges: {
         async begin(context) {
           const service = host.services?.fileChanges;
-          const snapshot = context.command
-            ? await withCommands(context.command, () =>
-                changes.captureWorkspace(context),
-              )
-            : undefined;
-          if (!service && !snapshot) return undefined;
+          const snapshots = context.command
+            ? await withCommands(context.command, async () => {
+                const catalog = await repositories.list(context).catch(()=>[]);
+                const roots = catalog.flatMap(item=>item.kind==="git" && item.path ? [{id:item.id,path:item.path}] : []);
+                const captures = roots.length ? await Promise.all(roots.map(item=>changes.captureWorkspace(context,item))) : [await changes.captureWorkspace(context)];
+                return captures.filter(item=>item!==undefined);
+              }) : [];
+          if (!service && !snapshots.length) return undefined;
           try {
             const capture = changes.beginEvents(
               context,
               service,
               () => host.invalidateUi?.(context.sessionId),
-              snapshot,
+              snapshots,
             );
             return {
               finish: (signal, commands) =>
@@ -210,7 +221,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               dispose: () => capture.dispose(),
             };
           } catch (error) {
-            changes.releaseWorkspace(snapshot);
+            for (const snapshot of snapshots) changes.releaseWorkspace(snapshot);
             throw error;
           }
         },

@@ -21,7 +21,7 @@ export function registerReviewPanel(
     restoreVersion: 1,
     commands: [
       ...manifest.declarations.provides.commands
-        .filter(({ id }) => id.startsWith("yomni.git.review.") || id.startsWith("yomni.git.project."))
+        .filter(({ id }) => id.startsWith("yomni.git.review.") || id === "yomni.git.project.open" || id === "yomni.git.project.load")
         .map(({ id }) => id),
       "yomni.clipboard.write",
       "yomni.files.open",
@@ -65,7 +65,9 @@ export function registerReviewPanel(
             ? await commands.preview(resource, execution)
             : await commands.load({}, execution);
       return {
-        title: reviewTranslator(request.locale)("review.title"),
+        title: resource && "repositoryId" in resource && typeof resource.repositoryId === "string" && "fileBase" in data && typeof data.fileBase === "string"
+          ? data.fileBase.split(/[\\/]/).filter(Boolean).at(-1) ?? reviewTranslator(request.locale)("review.title")
+          : reviewTranslator(request.locale)("review.title"),
         children: [],
         data: {
           ...data,
@@ -73,6 +75,7 @@ export function registerReviewPanel(
           reviewScope: JSON.stringify([
             execution.context.projectId,
             execution.context.sessionId,
+            ...(resource && "repositoryId" in resource ? [resource.repositoryId] : []),
           ]),
         },
       };

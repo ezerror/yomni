@@ -14,7 +14,7 @@ import {
   stat,
   writeFile,
 } from "node:fs/promises";
-import { dirname, join } from "@yomni/plugin-sdk/workspace-path";
+import { dirname, join, resolve } from "@yomni/plugin-sdk/workspace-path";
 import { applyPatch, createTwoFilesPatch, diffLines } from "diff";
 import type {
   RunChangedFile,
@@ -48,6 +48,8 @@ type Content = {
   image?: string;
 };
 export type ChangedFile = RunChangedFile & {
+  repositoryId?: string;
+  repositoryPath?: string;
   oldPath?: string;
   pathChange?: "renamed" | "copied";
   before?: string;
@@ -74,6 +76,7 @@ export interface ChangeReview {
   incomplete?: boolean;
 }
 export type ReviewTurn = {
+  repositories?: Record<string,number>;
   runId: string;
   projectId: string | undefined;
   recordedAt: number;
@@ -208,6 +211,7 @@ function changed(
 }
 
 type WorkspaceSnapshot = {
+  repositoryId?: string;
   root: string;
   head: string | undefined;
   reflog: string;
@@ -241,11 +245,12 @@ export class WorkspaceChangeReview {
   private readonly snapshots = new Map<string, Set<WorkspaceSnapshot>>();
   private readonly histories = new Map<string, Promise<ReviewTurn[]>>();
 
-  async captureWorkspace(context: RunChangesContext) {
-    const root = await repository(context).catch(() => undefined);
+  async captureWorkspace(context: RunChangesContext, selected?: {id:string;path:string}) {
+    const root = selected?.path ?? await repository(context).catch(() => undefined);
     if (!root) return;
     const snapshot: WorkspaceSnapshot = {
       root,
+      ...(selected ? {repositoryId:selected.id} : {}),
       head: undefined,
       reflog: "",
       paths: new Set(),
@@ -402,8 +407,19 @@ export class WorkspaceChangeReview {
     context: RunChangesContext,
     service: ServiceHandle | undefined,
     changedUi: () => void,
-    snapshot?: WorkspaceSnapshot,
+    capture?: WorkspaceSnapshot | WorkspaceSnapshot[],
   ) {
+    const snapshots = Array.isArray(capture) ? capture : capture ? [capture] : [];
+    const folders = [...snapshots].sort((a,b)=>b.root.length-a.root.length);
+    const locate = (value:string) => {
+      if (!context.workspacePath) return;
+      const absolute = value.startsWith("file://") ? value : resolve(context.workspacePath,value);
+      const owner = folders.find(folder=>workspaceChangePath(absolute,folder.root));
+      const repositoryPath = owner && workspaceChangePath(absolute,owner.root);
+      const path = workspaceChangePath(absolute,context.workspacePath) ??
+        (owner && repositoryPath ? join(owner.root,repositoryPath).replaceAll("\\","/") : undefined);
+      return path ? {path, ...(owner?.repositoryId && repositoryPath ? {repositoryId:owner.repositoryId,repositoryPath} : {})} : undefined;
+    };
     if (this.deleted.has(context.sessionId))
       throw new Error("This conversation was deleted.");
     const review: ChangeReview = {
@@ -458,15 +474,15 @@ export class WorkspaceChangeReview {
             continue;
           }
           if ("path" in event && event.path) {
-            const path = workspaceChangePath(event.path, context.workspacePath);
-            if (!path) {
+            const location = locate(event.path);
+            if (!location) {
               if (event.toolCallId && pending.delete(event.toolCallId)) {
                 review.pending = [...pending.values()];
                 changedUi();
               }
               continue;
             }
-            event = { ...event, path };
+            event = { ...event, path: location.path };
           }
           if (event.type === "preview" || event.type === "preview-clear") {
             if (event.type === "preview" && event.path) {
@@ -537,7 +553,7 @@ export class WorkspaceChangeReview {
           review.files = review.files.filter(
             (item) => item.path !== event.path,
           );
-          if (file) review.files.push(file);
+          if (file) review.files.push({...file, ...locate(event.path)});
           review.added = review.files.reduce(
             (sum, item) => sum + item.added,
             0,
@@ -605,15 +621,21 @@ export class WorkspaceChangeReview {
           if (!signal.aborted) console.warn("Could not close turn file change stream", error);
           incomplete = true;
         }
-        if (snapshot && !signal.aborted) {
+        for (const snapshot of snapshots) {
+          if (signal.aborted) break;
           try {
+            const own = review.files.filter(file=>locate(file.path)?.repositoryId === snapshot.repositoryId);
             const result = await this.compareWorkspace(
               snapshot,
               signal,
-              review.files,
+              own.map(file=>({...file,path:file.repositoryPath ?? file.path})),
             );
             if (result) {
-              review.files = result.files;
+              const incoming = result.files.flatMap(file=>{
+                const location=locate(join(snapshot.root,file.path));
+                return location?.repositoryId===snapshot.repositoryId && location ? [{...file,...location}] : [];
+              });
+              review.files = [...review.files.filter(file=>!own.includes(file)),...incoming];
               review.added = review.files.reduce(
                 (sum, file) => sum + file.added, 0,
               );
@@ -627,7 +649,7 @@ export class WorkspaceChangeReview {
             incomplete = true;
           }
         }
-        this.releaseWorkspace(snapshot);
+        for (const snapshot of snapshots) this.releaseWorkspace(snapshot);
         if (this.active.get(context.sessionId) === review)
           this.active.delete(context.sessionId);
         changedUi();
@@ -640,7 +662,7 @@ export class WorkspaceChangeReview {
       },
       dispose: () => {
         closing = true;
-        this.releaseWorkspace(snapshot);
+        for (const snapshot of snapshots) this.releaseWorkspace(snapshot);
         void stream?.return?.();
         if (this.active.get(context.sessionId) === review)
           this.active.delete(context.sessionId);
@@ -721,6 +743,11 @@ export class WorkspaceChangeReview {
         if (review.sessionId !== sessionId || !review.runId || !review.files.length)
           continue;
         turns.push({
+          repositories:review.files.reduce<Record<string,number>>((counts,file)=>{
+            const id=file.repositoryId ?? ".";
+            counts[id]=(counts[id]??0)+1;
+            return counts;
+          },{}),
           runId: review.runId,
           projectId: review.projectId,
           recordedAt: review.recordedAt ?? modified,
@@ -886,7 +913,12 @@ export class WorkspaceChangeReview {
       ? { ...detail, oldPath: file.oldPath, pathChange: file.pathChange }
       : detail;
   }
-  async latest(context: ToolContext): Promise<ChangeReview | undefined> {
+  async latest(context: ToolContext, repositoryId?: string): Promise<ChangeReview | undefined> {
+    if (repositoryId) {
+      const turns = await this.history(context);
+      const turn = turns.find(item => item.repositories?.[repositoryId]);
+      return turn ? this.load(context, turn.runId) : undefined;
+    }
     const index = await readFile(
       join(dirname(this.path(context.sessionId, "")), "latest.json"),
       "utf8",

@@ -14,7 +14,7 @@ import { ModelConversationClient } from "@yomni/plugin-sdk/model-profiles";
 import { ComposerInputsClient } from "@yomni/plugin-sdk/composer";
 import { configurationLifecycleSource } from "./platform/configuration-lifecycle-source";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
-import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import { WorkspaceResourceClient, ConversationFoldersClient } from "@yomni/plugin-sdk/workspace-resources";
 import type { ProjectCatalogEvent } from "@yomni/contracts/projects";
 import type { ProjectWorktreeIdentities } from "@yomni/contracts/worktrees";
 import { createWorkspaceFileNavigation } from "./plugins/navigation/workspace-file-navigation";
@@ -425,6 +425,7 @@ app.whenReady().then(async () => {
   const workspaceResources = new WorkspaceResourceClient(
     nativeHandle(DESKTOP_WORKSPACE_OWNER, "workspaceResources"),
   );
+  const conversationFolders = new ConversationFoldersClient(nativeHandle(DESKTOP_WORKSPACE_OWNER,"conversationFolders"));
   const projectCatalog = nativeHandle(DESKTOP_WORKSPACE_OWNER, "projects");
   const worktreeCatalog = nativeHandle(
     DESKTOP_WORKSPACE_OWNER,
@@ -668,6 +669,7 @@ app.whenReady().then(async () => {
         : {}),
       development: !releaseRuntime && !!process.env.YOMNI_DEV_BRIDGE_DIR,
       workspaceFileNavigation,
+      conversationFolderRoots: async (context) => (await conversationFolders.list(context)).flatMap(folder=>folder.path ? [folder.path] : []),
       configurationWorkspace: async (projectId, sessionId) =>
         (
           await workspaceBindings.context({

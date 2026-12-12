@@ -61,6 +61,17 @@ export const WORKSPACE_RESOURCES_CONTRACT = {
   contract: "yomni.workspaces.resources",
   apiVersion: 1,
 } as const;
+export const CONVERSATION_FOLDERS_CONTRACT = {
+  contract: "yomni.workspaces.conversation-folders", apiVersion: 1,
+} as const;
+export const CONVERSATION_FOLDERS_READ = "yomni.workspace-resources.read-folders";
+export const CONVERSATION_FOLDERS_MANAGE = "yomni.workspace-resources.manage-folders";
+export interface ConversationFolder {
+  readonly resourceId: WorkspaceResourceId;
+  readonly name: string;
+  /** A missing directory stays removable but conveys no filesystem authority. */
+  readonly path?: string;
+}
 export const WORKSPACE_LEASES_CONTRACT = {
   contract: "yomni.workspaces.leases",
   apiVersion: 1,

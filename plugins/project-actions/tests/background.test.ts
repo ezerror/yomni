@@ -62,7 +62,9 @@ test("header snapshots return while Git is deferred, and refresh does not duplic
         if (id.endsWith("release")) return {};
         const command = args[2];
         const stdout =
-          command === "symbolic-ref"
+          args.includes("--show-prefix")
+            ? ""
+            : command === "symbolic-ref"
             ? "main\n"
             : command === "for-each-ref"
               ? "main\n"

@@ -12,6 +12,19 @@ import type {
 } from "@yomni/contracts/workspace-resources";
 export * from "@yomni/contracts/workspace-resources";
 
+export class ConversationFoldersClient {
+  constructor(private readonly folders: ServiceHandle) {}
+  list(scope: ServiceCallScope): Promise<readonly import("@yomni/contracts/workspace-resources").ConversationFolder[]> {
+    return this.folders.call("list", {}, scope) as ReturnType<ConversationFoldersClient["list"]>;
+  }
+  async add(resourceId: string, scope: ServiceCallScope, displayName?: string) {
+    await this.folders.call("add", { resourceId, ...(displayName ? {displayName} : {}) }, scope);
+  }
+  async remove(resourceId: string, scope: ServiceCallScope) {
+    await this.folders.call("remove", { resourceId }, scope);
+  }
+}
+
 /** Pure typed service consumer. Directory and lifetime policy remain with their owners. */
 export class WorkspaceResourceClient {
   constructor(

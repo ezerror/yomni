@@ -166,10 +166,13 @@ export class WorktreeManager {
           ? milestones[projectId]
           : { status: "todo" as const, note: "" }
         : undefined;
+      const directoryName = basename(entry.path);
+      const generated = index > 0 && /^[0-9a-f]{24}$/.test(directoryName);
+      const fallbackName = generated ? entry.branch ?? basename(entries[0]!.path) : directoryName;
       return {
         ...entry,
         id: saved?.id ?? keyOf(entry.path),
-        name: worktreeDisplayName(saved?.name ?? basename(entry.path)),
+        name: worktreeDisplayName(saved?.name ?? fallbackName),
         managed: Boolean(saved),
         primary: index === 0,
         state: saved?.state ?? "external",

@@ -5,6 +5,7 @@
     "ssh"
   ],
   "permissions": [
+    "yomni.workspace-resources.read-folders",
     "yomni.network.fetch",
     "yomni.notifications.show",
     "yomni.runs.observe",
@@ -30,6 +31,7 @@
     "services"
   ],
   "consumes": {
+    "conversationFolders": {"contract":"yomni.workspaces.conversation-folders", "apiVersion":1, "optional":true, "autoBind":true, "bindingMode":"dynamic"},
     "network": {
       "contract": "yomni.network.transport",
       "apiVersion": 1,
@@ -140,6 +142,7 @@
   "declarations": {
     "provides": {
       "access": [
+        {"id":"yomni.git.project.repositories","title":"List project repositories","description":"Find repositories and resolve a selected repository for this conversation.","locales":{"zh":{"title":"列出项目仓库","description":"查找仓库并解析会话所选的仓库。"}},"effect":"read","scope":"conversation","group":{"id":"yomni.git","title":"Git and changes","locales":{"zh":{"title":"Git 与变更"}}},"target":{"kind":"command","id":"yomni.git.project.repositories"}},
         {"id":"yomni.git.task-review.open","title":"Open task changes","description":"Open the captured changes for a task owned by the calling plugin.","effect":"execute","scope":"conversation","target":{"kind":"service-method","contract":"yomni.git.task-review","operation":"open"},"locales":{"zh":{"title":"打开任务改动","description":"在调用插件创建的任务会话中查看本轮差异或文件预览。"}}},
         {
           "id": "yomni.git.pull-request.status",
@@ -512,6 +515,7 @@
         }
       ],
       "commands": [
+        {"id":"yomni.git.project.repositories","title":"List or resolve project repositories","visibility":"public","readOnly":false,"requiredPermissions":["yomni.fs.read","yomni.process.spawn","yomni.workspace-resources.read-folders"],"inputSchema":{"type":"object","properties":{"repositoryId":{"type":"string","minLength":1}},"additionalProperties":false}},
         {
           "id": "yomni.git.pull-request.status", "title": "Read followed pull request",
           "visibility": "private", "readOnly": false, "requiredPermissions": ["yomni.process.spawn"],
@@ -695,7 +699,7 @@
           ],
           "inputSchema": {
             "type": "object",
-            "properties": {},
+            "properties": {"repositoryId":{"type":"string","minLength":1}},
             "additionalProperties": false
           }
         },
@@ -710,7 +714,7 @@
           ],
           "inputSchema": {
             "type": "object",
-            "properties": {},
+            "properties": {"repositoryId":{"type":"string","minLength":1}},
             "additionalProperties": false
           }
         }
@@ -785,6 +789,7 @@
             "yomni.git.pull-request.status",
             "yomni.git.pull-request.follow",
             "yomni.git.pull-request.stop",
+            "yomni.git.project.repositories",
             "yomni.git.project.load",
             "yomni.git.project.open"
           ]
@@ -831,6 +836,7 @@
     }
   },
   "optionalPermissions": [
+    "yomni.workspace-resources.read-folders",
     "yomni.network.fetch",
     "yomni.notifications.show",
     "yomni.fs.write",

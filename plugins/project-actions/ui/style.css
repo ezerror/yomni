@@ -20,6 +20,7 @@
   border-top: 1px solid var(--yomni-line);
 }
 .project-row.yomni-button,
+.project-directory-menu.yomni-menu-standalone .yomni-menu-trigger,
 .project-row {
   display: flex;
   align-items: center;
@@ -41,6 +42,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.project-directory-menu.yomni-menu-standalone { display: block; }
+.project-directory-menu.yomni-menu-standalone .yomni-menu-trigger {
+  position: static;
+  transform: none;
+  opacity: 1;
+  justify-content: flex-start;
+}
+.project-directory-menu .yomni-menu-trigger > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
 }
 .project-row svg {
   flex-shrink: 0;

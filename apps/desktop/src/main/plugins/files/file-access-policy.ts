@@ -33,6 +33,7 @@ export class FileAccessPolicy {
     private readonly additionalRoots?: (
       context: PluginCommandExecution["context"],
     ) => Promise<readonly string[]>,
+    private readonly conversationRoots?: (context: PluginCommandExecution["context"], callers: readonly string[]) => Promise<readonly string[]>,
   ) {}
   async authorize(
     path: string,
@@ -128,10 +129,14 @@ export class FileAccessPolicy {
           .list(owner, context.projectId ?? "")
           .some((g) => (!write || g.write) && within(g.path, target)) ||
         (!write && !!reference && within(reference, target));
-      if (!granted)
+      if (!granted) {
+        const linked = await this.conversationRoots?.(context,execution.callers ?? []);
+        context.signal.throwIfAborted();
+        if (linked?.some(root=>within(root,target))) return target;
         throw new Error(
           `PermissionDenied: ${write ? "yomni.fs.write" : "yomni.fs.read"}: ${target}`,
         );
+      }
     }
     if (!execution.callers?.length)
       throw new Error("File command requires a host-bound caller");

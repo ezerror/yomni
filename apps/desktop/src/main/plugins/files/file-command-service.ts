@@ -45,9 +45,10 @@ export class FileCommandService {
     additionalRoots?: (
       context: PluginCommandExecution["context"],
     ) => Promise<readonly string[]>,
+    conversationRoots?: (context: PluginCommandExecution["context"], callers: readonly string[]) => Promise<readonly string[]>,
   ) {
     this.grants = new FileGrantStore(file, fingerprint);
-    this.policy = new FileAccessPolicy(this.grants, additionalRoots);
+    this.policy = new FileAccessPolicy(this.grants, additionalRoots, conversationRoots);
   }
   initialize() {
     return this.grants.initialize();

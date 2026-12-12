@@ -110,6 +110,7 @@ export interface PluginServiceOptions {
   readonly clearLocalData?: (owner: string) => Promise<void>;
   readonly profileRoot?: string;
   readonly directoryGrants?: import("../platform/directory-grants-source").DirectoryGrantRegistry;
+  readonly conversationFolderRoots?: (context: import("@yomni/contracts").ToolContext) => Promise<readonly string[]>;
   /** Product-owned features use the same manifest and runtime as installed plugins. */
   readonly embeddedSources?: readonly PluginSource[];
   readonly importChatFile?: (
@@ -1393,6 +1394,7 @@ export class PluginService {
                 };
               const window =
                 this.publicCommandSources.getStore()?.window ??
+                findNativeWindow() ??
                 BrowserWindow.getFocusedWindow() ??
                 undefined;
               const source = this.publicSource(
@@ -1435,6 +1437,12 @@ export class PluginService {
     beforeActivate?: () => Promise<void>,
     initialSlot?: string,
   ): Promise<void> {
+    const relatedRoots = async (context: import("@yomni/contracts").ToolContext, callers: readonly string[]) => {
+      if (!context.sessionId || !callers.length || !callers.every(owner =>
+        this.runtime.available(owner) && this.runtime.holdsPermission(owner,"yomni.workspace-resources.read-folders")
+      )) return [];
+      return (await this.options.conversationFolderRoots?.(context)) ?? [];
+    };
     this.fileCommands = new FileCommandService(
       join(dirname(this.file), "plugin-file-grants.json"),
       (owner) => {
@@ -1447,6 +1455,7 @@ export class PluginService {
           ...(context.projectId ? { projectId: context.projectId } : {}),
           ...(context.sessionId ? { sessionId: context.sessionId } : {}),
         }) ?? [],
+      relatedRoots,
     );
     await profileStartup("plugins.file-grants", () =>
       this.fileCommands!.initialize(),
@@ -1520,7 +1529,7 @@ export class PluginService {
               execution.request,
               original
                 ? original.window
-                : (BrowserWindow.getFocusedWindow() ?? undefined),
+                : (findNativeWindow() ?? BrowserWindow.getFocusedWindow() ?? undefined),
               original?.viewId,
               original?.allowed,
             );
@@ -1562,6 +1571,7 @@ export class PluginService {
           .catch(() => undefined);
         return !!path && path === context.workspacePath;
       },
+      relatedRoots,
     );
     this.processCommands.register();
     const processes = this.processCommands;

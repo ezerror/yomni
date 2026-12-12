@@ -14,6 +14,7 @@ import {
   type PluginCommandContribution,
 } from "@yomni/plugin-sdk";
 import { basename, join } from "node:path";
+import { lstat } from "node:fs/promises";
 import { z } from "zod";
 import manifest from "../yomni-manifest.json";
 import {
@@ -230,27 +231,31 @@ export const activate: PluginModule["activate"] = async (host) => {
       throw new WorktreeError("请打开一个项目会话。");
     const root = workspace(context);
     if (id.endsWith(".load")) {
+      // A plain project may live inside a checkout yet contain independent repositories.
+      // Git directory discovery would otherwise enumerate and register the ancestor's worktrees.
+      const marker = await lstat(join(root, ".git")).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return undefined;
+        throw error;
+      });
+      const plain = { workspace: basename(root), repository: false, entries: [], branches: [],
+        settings: { enabled: false, ref: "HEAD" } };
+      if (!marker?.isDirectory() && !marker?.isFile()) return plain;
       let listed: Awaited<ReturnType<RegisteredWorktrees["list"]>>;
       try {
         listed = await registered.list(root, context.signal, context.projectId);
       } catch (error) {
         if (/not a git repository/i.test(String(error)))
-          return {
-            workspace: basename(root),
-            repository: false,
-            entries: [],
-            branches: [],
-            settings: { enabled: false, ref: "HEAD" },
-          };
+          return plain;
         throw error;
       }
       const current = await snapshot(
         listed.entries.map((item) => item.path),
         context,
       );
+      const active = listed.entries.find(item => item.resourceId === current.current?.resourceId);
       return {
         ...listed,
-        workspace: basename(root),
+        workspace: active?.name ?? basename(root),
         repository: true,
         settings: await composerSettings.read(context.projectId),
         current: current.current?.resourceId,

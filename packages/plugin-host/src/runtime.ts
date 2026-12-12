@@ -700,7 +700,7 @@ export class PluginRuntime {
       reads,
     );
   }
-  private holdsPermission(
+  holdsPermission(
     id: string,
     permission: import("@yomni/contracts").PluginPermission,
   ): boolean {

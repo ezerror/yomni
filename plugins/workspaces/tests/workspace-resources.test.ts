@@ -24,7 +24,7 @@ import type {
   WorkspaceLease,
   WorkspaceResource,
 } from "@yomni/contracts/workspace-resources";
-import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import { ConversationFoldersClient, WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 
 const owner = parsePluginPackage(pkg, declaration).manifest;
 const consumerIds = ["example.worker-a", "example.worker-b"];
@@ -57,8 +57,11 @@ async function fixture() {
       permissions: [
         "yomni.workspace-resources.manage",
         "yomni.workspace-resources.use",
+        "yomni.workspace-resources.read-folders",
+        ...(id===consumerIds[0] ? ["yomni.workspace-resources.manage-folders"] : []),
       ],
       consumes: {
+        conversationFolders: {contract:"yomni.workspaces.conversation-folders",apiVersion:1,autoBind:true,optional:true},
         resources: {
           contract: "yomni.workspaces.resources",
           apiVersion: 1,
@@ -102,6 +105,26 @@ async function fixture() {
 }
 
 describe("independent workspace resources", () => {
+  it("persists session-local links, honors the read/manage split and preserves detached files",async()=>{
+    const host=await fixture();
+    const manage=new ConversationFoldersClient(host.handles().conversationFolders!);
+    const reader=new ConversationFoldersClient(host.handles(consumerIds[1]).conversationFolders!);
+    const scope={projectId:"p",sessionId:"s"};
+    const resource=await host.allocate();
+    await writeFile(join(resource.path,"note"),"ordinary directory");
+    await Promise.all([manage.add(resource.id,scope,"Notes"),manage.add(resource.id,scope)]);
+    expect(await reader.list(scope)).toEqual([{resourceId:resource.id,path:resource.path,name:"Notes"}]);
+    expect(await reader.list({...scope,sessionId:"other"})).toEqual([]);
+    expect(await reader.list({...scope,projectId:"other"})).toEqual([]);
+    await expect(reader.remove(resource.id,scope)).rejects.toThrow();
+    await host.runtime.reconcile(new Set());
+    await host.runtime.reconcile(host.wanted);
+    const restarted=new ConversationFoldersClient(host.handles().conversationFolders!);
+    expect(await restarted.list(scope)).toHaveLength(1);
+    await restarted.remove(resource.id,scope);
+    expect(await restarted.list(scope)).toEqual([]);
+    expect(await readFile(join(resource.path,"note"),"utf8")).toBe("ordinary directory");
+  });
   it("admits management-only removal handles without granting directory use", async () => {
     const host = await fixture();
     let handles: Readonly<Record<string, ServiceHandle>> = {};

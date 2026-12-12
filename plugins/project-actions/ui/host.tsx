@@ -229,7 +229,7 @@ function ProjectCard({
   const [setup, setSetup] = useState<ProjectScript>();
   const setupEnabled = Boolean(setup && data.worktreeSetup?.includes(setup.id));
   const setupTitle = label("工作树初始化", "Worktree setup");
-  const [commit, setCommit] = useState<{ push: boolean }>();
+  const [commit, setCommit] = useState<{ push: boolean; repositoryId:string }>();
   const [message, setMessage] = useState("");
   const [includeAll, setIncludeAll] = useState(false);
   const [branches, setBranches] = useState(false);
@@ -253,10 +253,12 @@ function ProjectCard({
       setDeleting(false);
     }
   }, [data.job?.id, data.job?.state]);
+  const runGit = (id: string, value?: string, repositoryId = data.repositoryId ?? ".") =>
+    act(id, JSON.stringify({repositoryId, value}));
   const submit = async (id: string, value: string) => {
     if (saving || busy) return;
     setSaving(true);
-    if (!(await act(id, value))) {
+    if (!(await (id === "commit" ? runGit(id,value,commit?.repositoryId) : act(id,value)))) {
       setSaving(false);
       return;
     }
@@ -278,7 +280,7 @@ function ProjectCard({
   const startCommit = (push: boolean) => {
     setMessage("");
     setIncludeAll(false);
-    setCommit({ push });
+    setCommit({ push, repositoryId:data.repositoryId ?? "." });
   };
   const quickPush =
     data.git.repository && data.git.files === 0 && !!data.git.upstream;
@@ -286,6 +288,7 @@ function ProjectCard({
   const [scriptMenu, setScriptMenu] = useState(false);
   const branchAnchor = useRef<HTMLButtonElement>(null);
   const git = data.git;
+  const repositories = data.repositories?.filter(item => item.kind === "git") ?? [];
   return (
     <>
       <MenuSurface className="project-card" aria-label="项目操作卡片">
@@ -313,6 +316,17 @@ function ProjectCard({
             <FolderOpen size={16} />
             <span>在文件管理器中打开</span>
           </Button>
+          {data.folders && <Menu
+            label={label("关联目录","Related folders")}
+            triggerContent={<><Folder size={16}/><span>{label("关联目录","Related folders")}</span><ChevronDown size={14}/></>}
+            className="project-directory-menu"
+            items={[{label:label("关联目录…","Attach folder…"), icon:Plus, disabled:busy, onSelect:()=>void act("attach-folder")}, ...data.folders.map(folder=>({
+              label:label(`移除关联 · ${folder.name}`,`Detach · ${folder.name}`), disabled:busy, onSelect:()=>void act("detach-folder",folder.resourceId),
+            }))]}
+          />}
+          {repositories.length >= 2 && <Button variant="ghost" className="project-row" disabled={busy} onClick={() => void act("group-worktrees")}>
+            <GitFork size={16} /><span>{label("多仓工作树", "Multi-repository worktrees")}</span>
+          </Button>}
           {preferred ? (
             <div className="project-split" ref={scriptAnchor}>
               <Button
@@ -346,6 +360,12 @@ function ProjectCard({
           )}
         </div>
         <div className="project-group">
+          {(repositories.length > 1 || (repositories.length === 1 && repositories[0]?.id !== ".")) && <Menu
+            label={label("选择仓库","Select repository")}
+            triggerContent={<><GitFork size={16}/><span>{repositories.find(item=>item.id===data.repositoryId)?.name}</span><ChevronDown size={14}/></>}
+            className="project-directory-menu"
+            items={repositories.map(item=>({label:item.name,checked:item.id===data.repositoryId,disabled:busy,onSelect:()=>void act("select-repository",item.id)}))}
+          />}
           {!git.repository ? (
             <Button
               variant="ghost"
@@ -390,7 +410,7 @@ function ProjectCard({
                     className="project-row"
                     disabled={busy || (!git.files && !quickPush)}
                     onClick={() =>
-                      quickPush ? void act("push") : startCommit(false)
+                      quickPush ? void runGit("push") : startCommit(false)
                     }
                   >
                     {quickPush ? <Upload size={16} /> : <CircleDot size={16} />}
@@ -423,13 +443,13 @@ function ProjectCard({
                       label: "推送",
                       icon: Upload,
                       disabled: busy || !git.upstream,
-                      onSelect: () => void act("push"),
+                      onSelect: () => void runGit("push"),
                     },
                     {
                       label: "拉取",
                       icon: RefreshCw,
                       disabled: busy || !git.upstream,
-                      onSelect: () => void act("pull"),
+                      onSelect: () => void runGit("pull"),
                     },
                   ]}
                 />
@@ -441,9 +461,9 @@ function ProjectCard({
                 moreLabel={more}
                 lessLabel={less}
               />
-              <Button className="project-row" variant="ghost" onClick={() => void act("compare-models")}>
+              {(!data.repositories || repositories.some(item=>item.id===".")) && <Button className="project-row" variant="ghost" onClick={() => void act("compare-models")}>
                 <GitFork size={16} /><span>{label("模型对比", "Compare models")}</span>
-              </Button>
+              </Button>}
             </>
           )}
         </div>
@@ -557,7 +577,7 @@ function ProjectCard({
                     }
                     onSelect={() => {
                       setBranches(false);
-                      void act("switch", item);
+                      void runGit("switch", item);
                     }}
                   >
                     {item}
@@ -569,7 +589,7 @@ function ProjectCard({
                 icon={<Plus size={16} />}
                 onSelect={() => {
                   setBranches(false);
-                  void act("create-branch", query.trim());
+                  void runGit("create-branch", query.trim());
                 }}
               >
                 创建分支 “{query.trim()}”

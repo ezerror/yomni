@@ -172,7 +172,7 @@ export default function WorkspaceEntry({ api }: { api: Api }) {
   const progressItems = (data?.entries ?? []).flatMap((item) => {
     if (!item.progress) return [];
     const { progress } = item;
-    const name = item.branch ? `${item.name} · ${item.branch}` : item.name;
+    const name = item.branch && item.branch !== item.name ? `${item.name} · ${item.branch}` : item.name;
     return [
       {
         label: `${name} · ${t.statuses[progress.status]}`,
@@ -241,7 +241,7 @@ export default function WorkspaceEntry({ api }: { api: Api }) {
                 !item.primary && ["ready", "external"].includes(item.state),
             )
             .map((item, index) => ({
-              label: item.branch ? `${item.name} · ${item.branch}` : item.name,
+              label: item.branch && item.branch !== item.name ? `${item.name} · ${item.branch}` : item.name,
               icon: GitFork,
               checked: item.resourceId === data.current,
               separatorBefore: index === 0,

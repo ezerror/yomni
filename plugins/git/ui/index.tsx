@@ -75,6 +75,8 @@ function ReviewButton({
   );
 }
 type Data = {
+  fileBase?: string;
+  repositoryId?: string;
   reviewScope: string;
   gitError?: boolean;
   navigation?: { path: string; view?: "preview" };
@@ -547,7 +549,7 @@ export default function App({
           "$",
           file.path.split("/").at(-1) ?? file.path,
         )
-      : scopeLabel;
+      : data?.fileBase ? (data.fileBase.split(/[\\/]/).filter(Boolean).at(-1) + " · " + scopeLabel) : scopeLabel;
   useEffect(() => {
     const saved = restored.current;
     if (!panelActive || !saved || restoreReady.current) return;
@@ -1095,7 +1097,7 @@ export default function App({
                           title={t("review.file.open")}
                           onClick={() => {
                             void yomni.command
-                              .execute("yomni.files.open", { path: file.path })
+                              .execute("yomni.files.open", { path: data?.fileBase ? data.fileBase.replace(/[\\/]$/, "") + "/" + file.path : file.path })
                               .catch((cause) =>
                                 reportError(cause, "review.error.open"),
                               );

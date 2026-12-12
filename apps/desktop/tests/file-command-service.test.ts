@@ -27,6 +27,7 @@ afterEach(async () => {
 });
 async function fixture(
   additionalRoots?: (context: ToolContext) => Promise<readonly string[]>,
+  linkedRoots?: ConstructorParameters<typeof FileCommandService>[4],
 ) {
   const root = await mkdtemp(join(tmpdir(), "yomni-fs-commands-"));
   directories.push(root);
@@ -49,6 +50,7 @@ async function fixture(
     () => fingerprint,
     undefined,
     additionalRoots,
+    linkedRoots,
   );
   services.push(service);
   await service.initialize();
@@ -88,6 +90,17 @@ async function fixture(
     },
   };
 }
+it("reads attached files only for the admitted callers of the current conversation",async()=>{
+  let active=true;
+  let linked="";
+  const f=await fixture(undefined,async(context,callers)=>active && context.sessionId==="session" && callers.every(id=>id==="example.a") ? [linked] : []);
+  linked=f.b;
+  const input={path:join(linked,"same.txt"),encoding:"utf8"};
+  await expect(f.call("example.a","yomni.fs.read",input)).resolves.toMatchObject({content:"B"});
+  await expect(f.call("example.b","yomni.fs.read",input)).rejects.toThrow();
+  active=false;
+  await expect(f.call("example.a","yomni.fs.read",input)).rejects.toThrow();
+});
 it("commits binary changes and creates parents without changing encoding bytes", async () => {
   const f = await fixture();
   const snapshot = (await f.call("example.a", "yomni.fs.read", {

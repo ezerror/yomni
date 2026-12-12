@@ -157,7 +157,7 @@ export function parseNumstat(raw: string): { added: number; removed: number } {
 }
 export async function readGit(git: GitRunner): Promise<GitState> {
   try {
-    await git(["rev-parse", "--show-toplevel"]);
+    if ((await git(["rev-parse", "--show-prefix"])).trim()) return emptyGit();
   } catch (error) {
     if (error instanceof Error && /not a git repository/i.test(error.message))
       return emptyGit();

@@ -8,7 +8,9 @@ import {
 } from "../run-changes";
 import { git, repository } from "../git-backend";
 import { reviewOptions, type ReviewScope } from "../review-scopes";
+import type { ProjectRepositories } from "../project-repositories";
 export interface ReviewInput {
+  repositoryId?: string;
   scope?: ReviewScope;
   path?: string;
   runId?: string;
@@ -29,7 +31,7 @@ function artifactPage(files: ChangedFile[]): string | undefined {
   return entries.length === 1 ? entries[0]?.path : undefined;
 }
 export class ReviewCommands {
-  constructor(private readonly changes: WorkspaceChangeReview) {}
+  constructor(private readonly changes: WorkspaceChangeReview, private readonly repositories?: ProjectRepositories) {}
   async card(input: ReviewInput, execution: PluginCommandExecution) {
     if (!input.runId) throw new Error("Missing turn resource");
     const review = await this.changes.load(execution.context, input.runId);
@@ -90,7 +92,10 @@ export class ReviewCommands {
         }
         return undefined;
       };
-      const root = await repository(context).catch(failedGit);
+      const repositoryId = resource.repositoryId;
+      const root = repositoryId && this.repositories
+        ? await this.repositories.resolve(repositoryId,context)
+        : await repository(context).catch(failedGit);
       const optionsPending = root
         ? reviewOptions(context, root).catch(failedGit)
         : Promise.resolve(undefined);
@@ -106,7 +111,7 @@ export class ReviewCommands {
       };
       if (scope.kind === "branch" && !scope.ref && options?.defaultTargetBranch)
         scope = { kind: "branch", ref: options.defaultTargetBranch };
-      const review: ChangeReview =
+      let review: ChangeReview =
         scope.kind === "branch" && !scope.ref
           ? {
               projectId: context.projectId,
@@ -119,7 +124,7 @@ export class ReviewCommands {
           : scope.kind === "turn"
             ? ((runId
                 ? await this.changes.load(context, runId)
-                : await this.changes.latest(context)) ?? {
+                : await this.changes.latest(context, repositoryId)) ?? {
                 projectId: context.projectId,
                 sessionId: context.sessionId,
                 runId: "",
@@ -128,6 +133,10 @@ export class ReviewCommands {
                 removed: 0,
               })
             : await this.changes.current(context, scope, root, options);
+      if (scope.kind === "turn" && repositoryId) {
+        const files=review.files.filter(file=>(file.repositoryId??".")===repositoryId).map(file=>({...file,path:file.repositoryPath??file.path}));
+        review={...review,files,added:files.reduce((n,f)=>n+f.added,0),removed:files.reduce((n,f)=>n+f.removed,0)};
+      }
       if (!resourcePath && resource.view === "preview" && runId === review.runId && runId === resource.runId) {
         resourcePath = artifactPage(review.files) ?? review.files.find(file => file.status !== "deleted" && /\.(md|markdown)$/i.test(file.path))?.path;
       }
@@ -187,16 +196,17 @@ export class ReviewCommands {
       ]);
       context.signal.throwIfAborted();
       const data = {
+        ...(repositoryId && root ? {repositoryId, fileBase:root} : {}),
         mode: review.runId ? "turn" : "workspace",
         ...(resourcePath
           ? { navigation: { path: resourcePath, ...(resource.view ? { view: resource.view } : {}) } }
           : {}),
         runId: review.runId,
         recordedAt: review.recordedAt,
-        turns: history.map(({ runId, recordedAt, files }) => ({
+        turns: history.filter(turn=>!repositoryId || (turn.repositories?.[repositoryId] ?? (repositoryId==="." ? turn.files:0))>0).map(({ runId, recordedAt, files, repositories }) => ({
           runId,
           recordedAt,
-          files,
+          files:repositoryId ? repositories?.[repositoryId]??files : files,
         })),
         scope,
         ...(resolvedOptions ? { git: resolvedOptions } : {}),

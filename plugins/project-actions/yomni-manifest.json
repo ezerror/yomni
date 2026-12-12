@@ -13,6 +13,8 @@
     }
   },
   "permissions": [
+    "yomni.worktrees.manage", "yomni.app-workspaces.write",
+    "yomni.workspace-resources.read-folders", "yomni.workspace-resources.manage-folders",
     "yomni.conversations.read",
     "yomni.conversations.write",
     "yomni.runs.schedule",
@@ -28,6 +30,9 @@
   ],
   "tools": [],
   "consumes": {
+    "groupWorktrees": { "contract": "yomni.worktrees.resources", "apiVersion": 1, "optional": true, "autoBind": true, "bindingMode": "dynamic" },
+    "groupBindings": { "contract": "yomni.conversations.workspaces", "apiVersion": 1, "optional": true, "autoBind": true, "bindingMode": "dynamic" },
+    "conversationFolders": {"contract":"yomni.workspaces.conversation-folders", "apiVersion":1, "optional":true, "autoBind":true, "bindingMode":"dynamic"},
     "taskReview": { "contract": "yomni.git.task-review", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic" },
     "comparisonRecords": { "contract": "yomni.conversations.records.query", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic" },
     "comparisonRecordChanges": { "contract": "yomni.conversations.records.write", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic" },
@@ -35,6 +40,7 @@
     "comparisonResources": { "contract": "yomni.workspaces.resources", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic" }
   },
   "frontends": {
+    "worktree-group": { "root": "dist/ui", "entry": "worktree-group.html" },
     "comparison": { "root": "dist/ui", "entry": "comparison.html" }
   },
   "hostRenderers": {
@@ -63,6 +69,10 @@
   "declarations": {
     "provides": {
       "commands": [{
+        "id": "yomni.project-actions.create-worktree-group", "title": "Create a multi-repository conversation", "visibility": "private", "readOnly": false,
+        "requiredPermissions": ["yomni.worktrees.manage","yomni.app-workspaces.write","yomni.workspace-resources.manage","yomni.workspace-resources.manage-folders","yomni.workspace-resources.read-folders","yomni.conversations.read","yomni.conversations.write","yomni.process.spawn","yomni.fs.read","yomni.fs.write","yomni.storage.read","yomni.storage.write"],
+        "inputSchema": {"type":"object","properties":{"id":{"type":"string","maxLength":36},"branch":{"type":"string","minLength":1,"maxLength":150},"repositories":{"type":"array","items":{"type":"string","minLength":1},"minItems":2}},"required":["id"],"additionalProperties":false}
+      },{
         "id": "yomni.project-actions.start-comparison", "title": "Run model comparison", "visibility":"private", "readOnly":false,
         "requiredPermissions":["yomni.runs.schedule","yomni.workspace-resources.manage","yomni.conversations.read","yomni.conversations.write","yomni.process.spawn","yomni.storage.read","yomni.storage.write","yomni.fs.read"],
         "inputSchema":{"type":"object","properties":{"id":{"type":"string","maxLength":36},"prompt":{"type":"string","minLength":1,"maxLength":60000},"models":{"type":"array","items":{"type":"string","minLength":1},"minItems":2}},"required":["id","prompt","models"],"additionalProperties":false}
@@ -98,6 +108,7 @@
         }
       ],
       "access": [
+        {"id":"yomni.project-actions.create-worktree-group","title":"Create a multi-repository conversation","description":"Create a branch in each selected Git repository and open its worktrees in one conversation.","effect":"execute","scope":"conversation","target":{"kind":"command","id":"yomni.project-actions.create-worktree-group"},"locales":{"zh":{"title":"创建多仓工作树会话","description":"为选中的 Git 仓库分别创建分支，在同一会话中使用这些工作树。"}}},
         {"id":"yomni.project-actions.start-comparison","title":"Run model comparison","description":"Run a task once per selected model in separate worktrees.","effect":"execute","scope":"conversation","target":{"kind":"command","id":"yomni.project-actions.start-comparison"},"locales":{"zh":{"title":"启动模型对比","description":"由选中的模型分别在独立工作树执行同一任务。"}}},
         {"id":"yomni.project-actions.open-comparison-result","title":"Open model result","description":"Open a comparison run’s recorded changes in its own conversation.","effect":"execute","scope":"conversation","target":{"kind":"command","id":"yomni.project-actions.open-comparison-result"},"locales":{"zh":{"title":"打开模型结果","description":"在结果会话中查看对比任务记录的改动。"}}},
         {
@@ -185,6 +196,8 @@
     },
     "consumes": {
       "commands": [
+        {"id":"yomni.git.project.repositories","reason":"Select a repository for project Git actions","optional":true},
+        {"id":"yomni.picker.directory","reason":"Select a directory to attach to this conversation","optional":true},
         { "id": "yomni.frontend.open-conversation", "reason": "Open a selected comparison conversation" },
         {
           "id": "yomni.process.start",
@@ -235,6 +248,7 @@
         }
       ],
       "slots": [
+        { "id": "yomni.project-actions.worktree-group", "target": { "slot": "yomni.app-conversations.panels", "version": 1 }, "content": { "renderer": "yomni.project-actions.worktree-group" } },
         { "id": "yomni.project-actions.model-comparison", "target": { "slot": "yomni.app-conversations.panels", "version": 1 }, "content": { "renderer": "yomni.project-actions.model-comparison" } },
         {
           "id": "yomni.project-actions.header",
@@ -265,6 +279,8 @@
     }
   },
   "optionalPermissions": [
+    "yomni.worktrees.manage", "yomni.app-workspaces.write",
+    "yomni.workspace-resources.read-folders", "yomni.workspace-resources.manage-folders",
     "yomni.conversations.read",
     "yomni.conversations.write",
     "yomni.runs.schedule",

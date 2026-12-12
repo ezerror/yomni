@@ -2,6 +2,9 @@
   "title": "Workspace resources",
   "category": "system",
   "permissions": [
+    "yomni.workspace-resources.read-folders",
+    "yomni.workspace-resources.manage-folders",
+    "yomni.agent-support.manage",
     "yomni.workspace-resources.manage",
     "yomni.workspace-resources.use",
     "yomni.fs.read",
@@ -14,6 +17,18 @@
   "declarations": {
     "provides": {
       "permissions": [
+        {
+          "id": "yomni.workspace-resources.read-folders",
+          "title": "Read related folders",
+          "description": "Read the current conversation’s linked directories.",
+          "scope": "project"
+        },
+        {
+          "id": "yomni.workspace-resources.manage-folders",
+          "title": "Manage related folders",
+          "description": "Attach and detach directories for the current conversation.",
+          "scope": "project"
+        },
         {
           "id": "yomni.workspace-resources.manage",
           "title": "Manage workspace resources",
@@ -28,6 +43,166 @@
         }
       ],
       "access": [
+        {
+          "id": "yomni.workspace-resources.read-folders",
+          "title": "Read related folders",
+          "description": "Read folders attached to the current conversation.",
+          "locales": {
+            "zh": {
+              "title": "读取关联目录",
+              "description": "读取当前会话已关联的目录。"
+            }
+          },
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "target": {
+            "kind": "permission",
+            "id": "yomni.workspace-resources.read-folders"
+          },
+          "effect": "read",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.workspace-resources.manage-folders",
+          "title": "Manage related folders",
+          "description": "Attach or detach registered directories for a conversation.",
+          "locales": {
+            "zh": {
+              "title": "管理关联目录",
+              "description": "添加或移除会话的关联目录。"
+            }
+          },
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "target": {
+            "kind": "permission",
+            "id": "yomni.workspace-resources.manage-folders"
+          },
+          "effect": "write",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.workspace-resources.conversation-folders.list",
+          "title": "List related folders",
+          "description": "List directories in this conversation.",
+          "locales": {
+            "zh": {
+              "title": "列出关联目录",
+              "description": "列出此会话的目录。"
+            }
+          },
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.workspaces.conversation-folders",
+            "operation": "list"
+          },
+          "effect": "read",
+          "scope": "conversation"
+        },
+        {
+          "id": "yomni.workspace-resources.conversation-folders.add",
+          "title": "Attach folder",
+          "description": "Attach a workspace directory to this conversation.",
+          "locales": {
+            "zh": {
+              "title": "关联目录",
+              "description": "将工作区目录关联到此会话。"
+            }
+          },
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.workspaces.conversation-folders",
+            "operation": "add"
+          },
+          "effect": "write",
+          "scope": "conversation"
+        },
+        {
+          "id": "yomni.workspace-resources.conversation-folders.remove",
+          "title": "Detach folder",
+          "description": "Detach the directory without changing its files.",
+          "locales": {
+            "zh": {
+              "title": "移除关联目录",
+              "description": "移除目录关联，保留文件。"
+            }
+          },
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.workspaces.conversation-folders",
+            "operation": "remove"
+          },
+          "effect": "write",
+          "scope": "conversation"
+        },
+        {
+          "id": "yomni.workspace-resources.support.cleanups.deliver",
+          "title": "Clean up related folders",
+          "description": "Forget folder associations for a deleted conversation.",
+          "locales": {
+            "zh": {
+              "title": "清理关联目录记录",
+              "description": "清除已删除会话的目录关联。"
+            }
+          },
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Workspace resources",
+            "locales": {
+              "zh": {
+                "title": "工作区资源"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.cleanup-provider",
+            "operation": "deliver"
+          },
+          "effect": "write",
+          "scope": "global"
+        },
         {
           "id": "yomni.workspace-resources.manage",
           "group": {
@@ -435,6 +610,14 @@
     }
   },
   "provides": {
+    "yomni.workspace-resources.conversation-folders": {
+      "contract": "yomni.workspaces.conversation-folders",
+      "apiVersion": 1
+    },
+    "yomni.workspace-resources.agent-support.cleanups": {
+      "contract": "yomni.agent-support.cleanup-provider",
+      "apiVersion": 1
+    },
     "yomni.workspace-resources.resources": {
       "contract": "yomni.workspaces.resources",
       "apiVersion": 1
@@ -495,10 +678,16 @@
   "requiresHost": {
     "yomni.context.catalog": 1,
     "yomni.context.selectService": 1,
-    "yomni.context.lifetime": 2
+    "yomni.context.lifetime": 2,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.services.callerAuthority": 1
   },
   "optionalPermissions": [
+    "yomni.agent-support.manage",
     "yomni.native-storage.read",
     "yomni.native-storage.manage"
+  ],
+  "contributions": [
+    "services"
   ]
 }

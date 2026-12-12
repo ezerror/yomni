@@ -852,7 +852,7 @@ export function registerPluginUiIpc(
       return plugins.uiRequest(panel.request, context);
     if (operation === "action") {
       const action = requestSchema.shape.action.unwrap().parse(input);
-      return plugins.uiRequest(
+      return withNativeWindow(BrowserWindow.fromWebContents(event.sender)!, () => plugins.uiRequest(
         {
           ...panel.request,
           action: {
@@ -861,7 +861,7 @@ export function registerPluginUiIpc(
           },
         },
         context,
-      );
+      ));
     }
     if (operation === "read-asset") {
       const path = z.string().min(1).max(1024).parse(input);
@@ -1115,7 +1115,7 @@ export function registerPluginUiIpc(
       const signal = requestSignal(event.sender);
       signal.throwIfAborted();
       try {
-        return await requestUi(input, signal);
+        return await withNativeWindow(window, () => requestUi(input, signal));
       } catch (error) {
         // A page that has closed has no view to receive an in-flight response.
         // Keep real failures observable while its window and account are live.

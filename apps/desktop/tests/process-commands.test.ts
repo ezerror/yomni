@@ -17,6 +17,7 @@ afterEach(async () => {
 async function fixture(
   start?: ConstructorParameters<typeof ProcessCommandService>[2],
   bindingValid?: ConstructorParameters<typeof ProcessCommandService>[3],
+  linkedRoots?: ConstructorParameters<typeof ProcessCommandService>[4],
 ) {
   const root = await realpath(await mkdtemp(join(tmpdir(), "yomni-process-")));
   let enabled = true,
@@ -38,6 +39,7 @@ async function fixture(
     () => account.signal,
     start,
     bindingValid,
+    linkedRoots,
   );
   service.register();
   const context = {
@@ -88,6 +90,20 @@ async function fixture(
     },
   };
 }
+it("runs only session-scoped processes in a still-attached directory",async()=>{
+  const linked=await realpath(await mkdtemp(join(tmpdir(),"yomni-linked-process-")));
+  cleanup.push(()=>rm(linked,{recursive:true,force:true}));
+  let attached=true;
+  const start=vi.fn(async()=>({stop(){},write(){},resize(){}}));
+  const f=await fixture(start,undefined,async(ctx,callers)=>attached && ctx.sessionId==="s" && callers.every(id=>id==="example.test") ? [linked] : []);
+  const input={mode:"pipe",executable:"fixture",cwd:linked};
+  await expect(f.call("yomni.process.start",input)).resolves.toMatchObject({status:"running"});
+  await expect(f.call("yomni.process.start",{...input,scope:"project"})).rejects.toThrow();
+  await expect(f.call("yomni.process.start",input,{...f.context,sessionId:"other"})).rejects.toThrow();
+  attached=false;
+  await expect(f.call("yomni.process.start",input)).rejects.toThrow();
+  expect(start).toHaveBeenCalledTimes(1);
+});
 it("registers reserved commands and derives process permission from consumed declarations", async () => {
   const f = await fixture();
   expect(() =>

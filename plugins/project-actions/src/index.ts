@@ -19,15 +19,20 @@ import {
 import { ScriptStore, type ProjectScript } from "./scripts";
 import { WorktreeSetup } from "./worktree-setup";
 import { comparisonPanel, modelComparison } from "./model-comparison";
+import { groupCommand, groupPanel, worktreeGroups } from "./worktree-group";
 import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 import manifest from "../yomni-manifest.json";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import type { TaskHandle } from "@yomni/contracts";
+import { ConversationFoldersClient, WorkspaceResourceClient, type ConversationFolder } from "@yomni/plugin-sdk/workspace-resources";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities & Pick<DesktopPluginCapabilities, "panels">;
 
 export interface ProjectState {
   workspace: string;
+  repositoryId?: string;
+  repositories?: {id:string;name:string;kind:"git"|"plain"|"missing"}[];
+  folders?: readonly ConversationFolder[];
   git: GitState;
   scripts: ProjectScript[];
   preferredScript?: string;
@@ -42,6 +47,9 @@ export interface ProjectState {
 }
 const labels: Record<string, string> = {
   refresh: "读取项目状态",
+  "select-repository": "Select repository",
+  "attach-folder": "Attach folder",
+  "detach-folder": "Detach folder",
   init: "初始化 Git",
   reveal: "打开目录",
   switch: "切换分支",
@@ -58,6 +66,7 @@ const labels: Record<string, string> = {
 const activateContributions: PluginModule<DomainPluginContext>["activate"] =
   async (host) => {
     const comparison = modelComparison(host);
+    const groups = worktreeGroups(host);
     const store = new ScriptStore(join(host.storagePath, "scripts"));
     const setup = new WorktreeSetup(host.storagePath);
     const states = new Map<string, ProjectState>();
@@ -87,6 +96,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       commands: manifest.declarations.provides.commands.map(definition => ({
         ...definition, visibility: "private" as const,
         run: async (input, execution) => {
+          if (definition.id === groupCommand) return { sessionId: await groups.launch(input as Parameters<typeof groups.launch>[0], execution.context) };
           if (definition.id === "yomni.project-actions.open-comparison-result") return comparison.open(input, execution.context);
           await comparison.launch(input as Parameters<typeof comparison.launch>[0], execution.context);
           return {started:true};
@@ -125,7 +135,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             "yomni.storage.read",
             "yomni.storage.write",
           ],
-          actions: [...Object.keys(labels), "compare-models"],
+          actions: [...Object.keys(labels), "compare-models", "group-worktrees"],
           actionLimits: { maxValueChars: 20000 },
           async render(_request, context) {
             return {
@@ -136,9 +146,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             };
           },
           async act(action, context, request) {
-            if (action.id === "compare-models") {
+            if (action.id === "compare-models" || action.id === "group-worktrees") {
               if (!host.panels) throw new ActionError("Reopen the project conversation and try again.");
-              await host.panels.open(comparisonPanel, undefined, context);
+              await host.panels.open(action.id === "compare-models" ? comparisonPanel : groupPanel, undefined, context);
               return;
             }
             if (
@@ -153,10 +163,19 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               if (action.id === "refresh") return;
               throw new ActionError("操作正在执行，请稍候。");
             }
+            let pickedFolder: string | undefined;
+            if (action.id === "attach-folder") {
+              if (!host.public || !host.services?.conversationFolders || !host.services.comparisonResources)
+                throw new ActionError(request.locale.startsWith("zh") ? "请启用工作区资源插件后重试。" : "Enable workspace resources and try again.");
+              pickedFolder = (await host.public(context).picker.directory({})) ?? undefined;
+              if (!pickedFolder) return;
+              if (get(context).job?.state === "running") throw new ActionError(request.locale.startsWith("zh") ? "当前操作结束后请重试。" : "Try again after the current operation finishes.");
+            }
+            const localizedLabels:Record<string,string>={"attach-folder":"关联目录","detach-folder":"移除目录关联","select-repository":"选择仓库"};
             const job: NonNullable<ProjectState["job"]> = {
               id: randomUUID(),
               action: action.id,
-              label: labels[action.id]!,
+              label: request.locale.startsWith("zh") ? localizedLabels[action.id] ?? labels[action.id]! : labels[action.id]!,
               state: "running",
             };
             state.job = job;
@@ -170,12 +189,46 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 run: async ({ signal }) => {
                   const current = { ...context, signal },
                     root = context.workspacePath!;
-                  const client = host.command!(current),
-                    git = gitRunner(client, root, signal);
+                  const client = host.command!(current);
+                  const folderHandle = host.services?.conversationFolders;
+                  const folders = folderHandle && new ConversationFoldersClient(folderHandle);
+                  const resourceHandle = host.services?.comparisonResources;
+                  const isGitMutation = ["switch","create-branch","commit","push","pull"].includes(action.id);
+                  let value = action.value;
+                  const resolve = async (id: string) => {
+                    if (id === ".") return root;
+                    const item = await client.execute("yomni.git.project.repositories",{repositoryId:id}) as {path:string};
+                    return item.path;
+                  };
                   const project = context.projectId ?? root;
                   let failed = false;
                   try {
-                    if (action.id === "init") await git(["init"]);
+                    let selected = state.repositoryId ?? ".";
+                    if (isGitMutation && value?.startsWith("{")) {
+                      const payload = JSON.parse(value);
+                      if (typeof payload.repositoryId === "string") {
+                        selected = payload.repositoryId;
+                        value = payload.value;
+                      }
+                    }
+                    const git = gitRunner(client, isGitMutation ? await resolve(selected) : root, signal);
+                    if (isGitMutation && selected === "." && (await git(["rev-parse","--show-prefix"])).trim())
+                      throw new ActionError(request.locale.startsWith("zh") ? "请先选择仓库根目录。" : "Select a repository root first.");
+                    if (action.id === "select-repository") {
+                      if (!value || !state.repositories?.some(item=>item.id===value && item.kind === "git")) throw new ActionError(request.locale.startsWith("zh") ? "请刷新后重新选择仓库。" : "Refresh and select a repository again.");
+                      await resolve(value);
+                      state.repositoryId=value;
+                    }
+                    else if (action.id === "attach-folder") {
+                      if (!folders || !resourceHandle || !pickedFolder) throw new Error("Workspace resources unavailable");
+                      const resource = await new WorkspaceResourceClient(resourceHandle).register({path:pickedFolder},current);
+                      await folders.add(resource.id,current);
+                    }
+                    else if (action.id === "detach-folder") {
+                      if (!folders || !value) throw new Error("Choose a linked folder");
+                      await folders.remove(value,current);
+                    }
+                    else if (action.id === "init") await git(["init"]);
                     else if (action.id === "reveal")
                       await processOutput(
                         client,
@@ -190,9 +243,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                         process.platform === "win32" ? [0, 1] : [0],
                       );
                     else if (action.id === "switch")
-                      await switchBranch(git, action.value ?? "");
+                      await switchBranch(git, value ?? "");
                     else if (action.id === "create-branch") {
-                      const branch = action.value?.trim();
+                      const branch = value?.trim();
                       if (
                         !branch ||
                         branch.startsWith("-") ||
@@ -206,7 +259,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                       await git(["check-ref-format", "--branch", branch]);
                       await git(["switch", "-c", branch]);
                     } else if (action.id === "commit") {
-                      const input = JSON.parse(action.value ?? "{}");
+                      const input = JSON.parse(value ?? "{}");
                       if (
                         typeof input.message !== "string" ||
                         input.message.length > 1200 ||
@@ -269,6 +322,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                     state.error =
                       error instanceof ActionError
                         ? error.message
+                        : action.id.endsWith("-folder")
+                          ? (request.locale.startsWith("zh") ? "请检查目录是否存在及关联目录权限，然后重试。" : "Check the directory and related-folder permissions, then try again.")
                         : action.id === "run-script"
                           ? "无法运行脚本，请启用终端插件并检查权限。"
                           : "操作未完成，请在终端检查 Git 状态、身份、远程权限或提交钩子后重试。";
@@ -277,7 +332,12 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                     signal.throwIfAborted();
                     state.scripts = await store.list(project, root, request.locale);
                     state.worktreeSetup = [...await setup.enabled(project)];
-                    state.git = await readGit(git);
+                    state.folders = await folders?.list(current).catch(() => undefined);
+                    const catalog = await client.execute("yomni.git.project.repositories",{}).catch(()=>undefined) as {items:NonNullable<ProjectState["repositories"]>} | undefined;
+                    state.repositories = catalog?.items;
+                    const available = state.repositories?.filter(item=>item.kind === "git") ?? [];
+                    if (!available.some(item=>item.id===state.repositoryId)) state.repositoryId = available[0]?.id;
+                    state.git = await readGit(gitRunner(client,await resolve(state.repositoryId ?? "."),signal));
                   } catch (error) {
                     console.warn("Project actions: refresh", error);
                     failed = true;
@@ -288,10 +348,10 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                     job.state = failed ? "error" : "done";
                     host.invalidateUi?.(current.sessionId);
                   }
-                  if (action.id !== "refresh" && !signal.aborted) {
+                  if (action.id !== "refresh" && (action.id !== "select-repository" || failed) && !signal.aborted) {
                     try {
                       await host.public?.(current).toast.show({
-                        text: state.error ?? `${job.label}完成`,
+                        text: state.error ?? (request.locale.startsWith("zh") ? `${job.label}完成` : `${job.label} complete`),
                         level: failed ? "error" : "success",
                       });
                     } catch (error) {
@@ -311,7 +371,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             }
           },
         },
-        comparison.renderer,
+        comparison.renderer, groups.renderer,
       ],
     };
   };

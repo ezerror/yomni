@@ -65,6 +65,7 @@ export class ProcessCommandService {
     bindingValid: (
       context: ToolContext,
     ) => Promise<boolean> = async () => true,
+    private readonly conversationRoots?: (context: ToolContext, callers: readonly string[]) => Promise<readonly string[]>,
   ) {
     // Resolving the host's workspace binding may require an SSH metadata read.
     // Only this verifier runs in the host's creation context.
@@ -215,14 +216,13 @@ export class ProcessCommandService {
           ? input.cwd
           : resolve(root, input.cwd),
       );
-      const delta = relative(root, cwd);
-      if (
-        isRemotePath(root) !== isRemotePath(cwd) ||
-        isAbsolute(delta) ||
-        delta === ".." ||
-        /^\.\.[/\\]/.test(delta) ||
-        !(await stat(cwd)).isDirectory()
-      )
+      const containsCwd = (candidate:string) => {
+        if (isRemotePath(candidate) !== isRemotePath(cwd)) return false;
+        const delta=relative(candidate,cwd);
+        return !isAbsolute(delta) && delta!==".." && !/^\.\.[/\\]/.test(delta);
+      };
+      const allowed = containsCwd(root) || (scope === "session" && (await this.conversationRoots?.(context,callers))?.some(containsCwd));
+      if (!allowed || !(await stat(cwd)).isDirectory())
         throw new Error(
           "Process execution outside the bound workspace is not authorized",
         );
