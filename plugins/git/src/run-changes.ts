@@ -25,6 +25,7 @@ import type {
 import type { ServiceHandle } from "@yomni/plugin-sdk";
 import { git, gitBytes, repository, selectedPaths } from "./git-backend";
 import { parseGitChangeList } from "./git-change-list";
+import { turnReflogCursor, turnRevisionBases } from "./turn-revisions";
 import { workspaceChangePath } from "./workspace-change-path";
 import {
   reviewOptions,
@@ -209,6 +210,7 @@ function changed(
 type WorkspaceSnapshot = {
   root: string;
   head: string | undefined;
+  reflog: string;
   paths: Set<string>;
   files: Map<string, Content | null>;
   overlapping: boolean;
@@ -245,6 +247,7 @@ export class WorkspaceChangeReview {
     const snapshot: WorkspaceSnapshot = {
       root,
       head: undefined,
+      reflog: "",
       paths: new Set(),
       files: new Map(),
       overlapping: false,
@@ -257,9 +260,10 @@ export class WorkspaceChangeReview {
     captures.add(snapshot);
     this.snapshots.set(root, captures);
     try {
-      [snapshot.head, snapshot.paths] = await Promise.all([
+      [snapshot.head, snapshot.paths, snapshot.reflog] = await Promise.all([
         headOf(root, context.signal),
         dirtyPaths(root, context.signal),
+        turnReflogCursor(root, context.signal).catch(() => ""),
       ]);
       let bytes = 0;
       for (const path of [...snapshot.paths].slice(0, TURN_PATH_LIMIT)) {
@@ -294,7 +298,10 @@ export class WorkspaceChangeReview {
       headOf(root, signal),
       dirtyPaths(root, signal),
     ]);
-    const revisionPaths = target === head ? [] : (
+    const bases = head && target && head !== target && snapshot.reflog
+      ? await turnRevisionBases(root, head, target, snapshot.reflog, signal).catch(() => undefined)
+      : undefined;
+    const revisionPaths = bases ? [...bases.keys()] : target === head ? [] : (
       await git(
         root,
         head && target
@@ -305,7 +312,7 @@ export class WorkspaceChangeReview {
     ).split("\0").filter(Boolean);
     const paths = new Set([...dirty, ...revisionPaths, ...snapshot.paths]);
     const files = new Map(existing.map((file) => [file.path, file]));
-    let incomplete = paths.size > TURN_PATH_LIMIT;
+    let incomplete = paths.size > TURN_PATH_LIMIT || Boolean(head && target && head !== target && !bases);
     let bytes = 0;
     for (const path of [...paths].slice(0, TURN_PATH_LIMIT)) {
       signal.throwIfAborted();
@@ -313,7 +320,7 @@ export class WorkspaceChangeReview {
         selectedPaths([path], true);
         const before = snapshot.paths.has(path)
           ? snapshot.files.get(path)
-          : await headFile(root, head, path, signal);
+          : await headFile(root, bases ? bases.get(path) ?? target : head, path, signal);
         if (before === undefined) {
           incomplete = true;
           continue;

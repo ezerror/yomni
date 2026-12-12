@@ -143,6 +143,77 @@ it("ORCA Git change list re-reads a same-size rewrite with its mtime preserved",
 });
 
 describe("per-turn Git changes", () => {
+  it("excludes a fast-forward import and compares a later edit against the imported file", async () => {
+    const changes = new WorkspaceChangeReview(storage);
+    const branch = git("branch", "--show-current").trim();
+    git("switch", "-qc", "upstream");
+    await writeFile(join(workspace, "file.ts"), "upstream value\n");
+    await writeFile(join(workspace, "upstream.txt"), "only upstream\n");
+    git("add", ".");
+    git("commit", "-qm", "Upstream changes");
+    git("switch", "-q", branch);
+    const turn = context();
+    const start = await changes.captureWorkspace(turn);
+    const capture = changes.beginEvents(turn, undefined, () => {}, start);
+    git("pull", "--ff-only", ".", "upstream");
+    expect(await capture.finish(turn.signal)).toBeUndefined();
+
+    git("switch", "-qc", "again", "HEAD~1");
+    const next = { ...turn, runId: "edit-after-pull" };
+    const edit = changes.beginEvents(next, undefined, () => {}, await changes.captureWorkspace(next));
+    git("pull", "--ff-only", ".", "upstream");
+    await writeFile(join(workspace, "file.ts"), "my change\n");
+    git("commit", "-qam", "Local edit after pull");
+    await edit.finish(next.signal);
+    expect((await changes.load(next, next.runId)).files).toEqual([
+      expect.objectContaining({ path: "file.ts", before: "upstream value\n", after: "my change\n" }),
+    ]);
+  });
+
+  it("retains the conflict resolution from a merge without claiming clean upstream paths", async () => {
+    const changes = new WorkspaceChangeReview(storage);
+    const branch = git("branch", "--show-current").trim();
+    git("switch", "-qc", "upstream");
+    await writeFile(join(workspace, "file.ts"), "theirs\n");
+    await writeFile(join(workspace, "upstream.txt"), "only upstream\n");
+    git("add", ".");
+    git("commit", "-qm", "Upstream changes");
+    git("switch", "-q", branch);
+    await writeFile(join(workspace, "file.ts"), "ours\n");
+    git("commit", "-qam", "Local baseline");
+    const turn = context();
+    const capture = changes.beginEvents(turn, undefined, () => {}, await changes.captureWorkspace(turn));
+    expect(() => git("merge", "--no-edit", "upstream")).toThrow();
+    await writeFile(join(workspace, "file.ts"), "resolved\n");
+    git("add", "file.ts");
+    git("commit", "-qm", "Resolve the conflict");
+    await capture.finish(turn.signal);
+    expect((await changes.load(turn, turn.runId)).files).toEqual([
+      expect.objectContaining({ path: "file.ts", before: "ours\n", after: "resolved\n" }),
+    ]);
+  });
+
+  it.each(["merge", "rebase"])("excludes clean %s and keeps subsequent uncommitted edits", async (operation) => {
+    const changes = new WorkspaceChangeReview(storage);
+    const branch = git("branch", "--show-current").trim();
+    git("switch", "-qc", "upstream");
+    await writeFile(join(workspace, "upstream.txt"), "imported\n");
+    git("add", ".");
+    git("commit", "-qm", "Upstream");
+    git("switch", "-q", branch);
+    await writeFile(join(workspace, "file.ts"), "earlier work\n");
+    git("commit", "-qam", "Previous turn");
+    const turn = context();
+    const capture = changes.beginEvents(turn, undefined, () => {}, await changes.captureWorkspace(turn));
+    if (operation === "merge") git("merge", "--no-edit", "upstream");
+    else git("rebase", "upstream");
+    await writeFile(join(workspace, "upstream.txt"), "edited after import\n");
+    await capture.finish(turn.signal);
+    expect((await changes.load(turn, turn.runId)).files).toEqual([
+      expect.objectContaining({ path: "upstream.txt", before: "imported\n", after: "edited after import\n" }),
+    ]);
+  });
+
   it("captures shell writes from the turn baseline and merges explicit file events", async () => {
     const changes = new WorkspaceChangeReview(storage);
     const turn = context();
