@@ -98,28 +98,36 @@
   box-shadow: none;
   background: transparent;
 }
-.yomni-picker-source-filter span {
-  max-width: 76px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.yomni-model-picker .yomni-model-picker-body[data-single-source] {
+  height: auto;
 }
-.yomni-model-engine-menu.yomni-picker-sources {
-  width: max-content;
-  max-width: min(245px, calc(100vw - 20px));
-  max-height: min(
-    280px,
-    var(--radix-dropdown-menu-content-available-height, 70vh)
-  );
-  overflow-y: auto;
+.yomni-model-picker .yomni-model-source-rail {
+  overscroll-behavior: contain;
+  background: color-mix(in srgb, var(--yomni-soft) 35%, transparent);
 }
-.yomni-picker-sources .yomni-model-engine-item > span:first-child {
+.yomni-model-source-rail .yomni-button[aria-pressed="true"] {
+  background: var(--yomni-soft);
+  color: var(--yomni-ink);
+}
+.yomni-model-trigger .yomni-picker-trigger-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.yomni-model-trigger .yomni-picker-trigger-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--yomni-line);
+  color: var(--yomni-muted);
+  font-size: 11px;
+}
+.yomni-picker-next-turn {
+  color: var(--yomni-muted);
+  font-size: 11px;
 }
 .yomni-picker-results {
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
   max-height: min(310px, 47vh);
   overflow: auto;
@@ -161,12 +169,14 @@
 .picker-model:not([aria-pressed="true"]) > .yomni-picker-check {
   visibility: hidden;
 }
-.yomni-picker-group-heading {
+.yomni-model-picker .yomni-picker-group-heading {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 29px;
+  min-height: 23px;
   padding: 0 8px;
+  color: var(--yomni-muted);
+  font-size: 11px;
   font-weight: 500;
 }
 .yomni-picker-model-group:not(:last-child) {
@@ -174,21 +184,8 @@
   padding-bottom: 4px;
   border-bottom: 1px solid var(--yomni-line);
 }
-.yomni-model-picker
-  .yomni-picker-results
-  .picker-model[data-source-option][type] {
-  width: calc(100% - 7px);
-  margin-inline-start: 7px;
-  padding-inline-start: 5px;
-  gap: 7px;
-}
-.yomni-picker-branch {
-  width: 7px;
-  height: 6px;
-  flex: none;
-  margin-inline: 2px 3px;
-  border-inline-start: 1px solid var(--yomni-line);
-  border-bottom: 1px solid var(--yomni-line);
+.yomni-picker-results .picker-model > .yomni-model-brand-icon {
+  margin: 0;
 }
 .yomni-picker-results .yomni-model-empty {
   padding: 17px 9px;
@@ -251,8 +248,10 @@
   .yomni-picker-parameters {
     flex-wrap: wrap;
   }
-  .yomni-picker-source-filter span {
-    max-width: 48px;
+}
+@media (max-width: 600px) {
+  .yomni-model-trigger .yomni-picker-trigger-detail {
+    display: none;
   }
 }
 .yomni-model-engine-menu.yomni-picker-harnesses {

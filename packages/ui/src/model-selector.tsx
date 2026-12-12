@@ -7,9 +7,9 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { DropdownMenu, Popover } from "radix-ui";
+import { DropdownMenu, Popover, Toolbar } from "radix-ui";
 import { Check, ChevronDown, RotateCcw, Search, Settings } from "./icons.js";
-import { ListFilter, LoaderCircle, Pi, Zap } from "lucide-react";
+import { LayoutGrid, LoaderCircle, Pi, Zap } from "lucide-react";
 import { YomniLogo } from "./yomni-logo.js";
 import {
   ModelCapabilityDetails,
@@ -209,15 +209,18 @@ export function ModelSelector({
   const hasFast = fastMode !== undefined && !!onFastModeChange;
   const fastModeLabel = zh ? "快速模式" : "Fast mode";
   const busy = pendingModel !== null;
-  const sources = new Map<string, ChatModelOption>();
-  const groups = new Map<string, ChatModelOption[]>();
   const term = query.trim().toLocaleLowerCase();
+  const sources = new Map(
+    models.map((model) => [model.providerId ?? model.provider, model]),
+  );
+  // Searching temporarily shows all connections. Keep the browsed connection for Escape.
+  const activeSource = !term && sources.has(source) ? source : "";
+  const groups = new Map<string, ChatModelOption[]>();
   for (const model of replacement
     ? [replacement, ...models.filter((item) => item !== replacement)]
     : models) {
     const sourceId = model.providerId ?? model.provider;
-    sources.set(sourceId, model);
-    if (source && sourceId !== source) continue;
+    if (activeSource && sourceId !== activeSource) continue;
     if (
       term &&
       ![
@@ -228,14 +231,9 @@ export function ModelSelector({
       ].some((part) => part?.toLocaleLowerCase().includes(term))
     )
       continue;
-    // An opaque selection key never proves that two entries use the same wire model.
-    const key = JSON.stringify([
-      model.modelId ?? model.id,
-      model.label.trim().toLocaleLowerCase(),
-    ]);
-    const group = groups.get(key);
+    const group = groups.get(sourceId);
     if (group) group.push(model);
-    else groups.set(key, [model]);
+    else groups.set(sourceId, [model]);
   }
   function show(next: boolean) {
     setOpen(next);
@@ -342,21 +340,14 @@ export function ModelSelector({
     event.preventDefault();
     rows[next]?.focus();
   }
-  function modelRow(model: ChatModelOption, nested: boolean) {
-    const name = nested ? model.provider : model.label;
-    const showSource = !inline || sources.size > 1;
-    const sourceName =
-      showSource && (nested ? model.sourceKind : model.provider);
+  function modelRow(model: ChatModelOption) {
     const lifecycle = lifecycleLabel(model.lifecycle);
     const details =
       capabilityDetails(model.capabilities, zh) ||
       (model.badges && (
-        <>
-          <strong>{model.label}</strong>
-          <ModelCapabilityDetails.Provider value>
-            {model.badges}
-          </ModelCapabilityDetails.Provider>
-        </>
+        <ModelCapabilityDetails.Provider value>
+          {model.badges}
+        </ModelCapabilityDetails.Provider>
       ));
     const button = (
       <Button
@@ -365,7 +356,6 @@ export function ModelSelector({
         size="small"
         className="picker-model"
         data-model-id={model.id}
-        data-source-option={nested || undefined}
         aria-label={[model.label, model.provider, lifecycle]
           .filter(Boolean)
           .join(" · ")}
@@ -376,15 +366,8 @@ export function ModelSelector({
         }
         onClick={() => void choose(model.id)}
       >
-        {nested ? (
-          <span className="yomni-picker-branch" aria-hidden />
-        ) : showSource ? (
-          (model.icon ?? <ModelBrandIcon model={model.label} size={15} />)
-        ) : null}
-        <span className="yomni-picker-model-name">{name}</span>
-        {sourceName && sourceName !== name && (
-          <span className="yomni-picker-source-name">{sourceName}</span>
-        )}
+        {model.icon ?? <ModelBrandIcon model={model.label} size={15} />}
+        <span className="yomni-picker-model-name">{model.label}</span>
         {lifecycle && (
           <span className="yomni-picker-source-name">{lifecycle}</span>
         )}
@@ -395,12 +378,20 @@ export function ModelSelector({
         )}
       </Button>
     );
-    return details ? (
-      <Tooltip key={model.id} side="left" delay={500} content={details}>
+    return (
+      <Tooltip
+        key={model.id}
+        side="left"
+        delay={500}
+        content={
+          <span className="picker-model-details">
+            <strong>{model.label}</strong>
+            {details}
+          </span>
+        }
+      >
         {button}
       </Tooltip>
-    ) : (
-      button
     );
   }
   function lifecycleLabel(lifecycle?: ModelLifecycle) {
@@ -448,52 +439,6 @@ export function ModelSelector({
         onChange={setQuery}
         onKeyDown={navigate}
       />
-      {sources.size > 1 && (
-        <DropdownMenu.Root modal={false}>
-          <DropdownMenu.Trigger asChild>
-            <Button
-              size={source ? "small" : "icon"}
-              variant="quiet"
-              aria-label={sourceLabel}
-              title={sourceLabel}
-              className="yomni-picker-source-filter"
-            >
-              <ListFilter size={14} />
-              {source && <span>{sources.get(source)?.provider}</span>}
-            </Button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal container={portal ?? undefined}>
-            <DropdownMenu.Content
-              className="yomni-model-engine-menu yomni-picker-sources"
-              align="end"
-              sideOffset={4}
-              collisionPadding={8}
-              aria-label={sourceLabel}
-            >
-              <DropdownMenu.RadioGroup value={source} onValueChange={setSource}>
-                {[
-                  { value: "", label: zh ? "全部来源" : "All sources" },
-                  ...Array.from(sources, ([value, model]) => ({
-                    value,
-                    label: model.provider,
-                  })),
-                ].map((option) => (
-                  <DropdownMenu.RadioItem
-                    key={option.value}
-                    value={option.value}
-                    className="yomni-model-engine-item"
-                  >
-                    <span>{option.label}</span>
-                    <DropdownMenu.ItemIndicator>
-                      <Check size={12} />
-                    </DropdownMenu.ItemIndicator>
-                  </DropdownMenu.RadioItem>
-                ))}
-              </DropdownMenu.RadioGroup>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-      )}
       {onSettings && !inline && (
         <Button
           size="icon"
@@ -518,19 +463,17 @@ export function ModelSelector({
       aria-busy={busy}
     >
       {Array.from(groups, ([key, entries]) => {
-        const first = entries[0]!;
-        if (entries.length === 1) return modelRow(first, false);
+        const connection = sources.get(key)!;
         return (
           <section
             key={key}
             className="yomni-picker-model-group"
-            aria-label={first.label}
+            aria-label={connection.provider}
           >
             <div className="yomni-picker-group-heading">
-              {first.icon ?? <ModelBrandIcon model={first.label} size={15} />}
-              <span>{first.label}</span>
+              <span>{connection.provider}</span>
             </div>
-            {entries.map((model) => modelRow(model, true))}
+            {entries.map(modelRow)}
           </section>
         );
       })}
@@ -544,7 +487,56 @@ export function ModelSelector({
   const contents = (
     <>
       {searchControls}
-      {modelResults}
+      <div
+        className="yomni-model-picker-body"
+        data-single-source={sources.size <= 1 || undefined}
+      >
+        {sources.size > 1 && (
+          <Toolbar.Root
+            className="yomni-model-source-rail"
+            orientation="vertical"
+            aria-label={sourceLabel}
+            loop
+          >
+            {[
+              {
+                id: "",
+                name: zh ? "全部来源" : "All sources",
+                icon: <LayoutGrid size={15} />,
+              },
+              ...Array.from(sources, ([id, model]) => ({
+                id,
+                name: model.provider,
+                icon: (
+                  <ModelBrandIcon
+                    model={model.providerBrand ?? model.provider}
+                    size={16}
+                  />
+                ),
+              })),
+            ].map(({ id, name, icon }) => (
+              <Tooltip key={id} content={name} side="right">
+                <Toolbar.Button asChild>
+                  <Button
+                    size="icon"
+                    variant="quiet"
+                    aria-label={name}
+                    aria-pressed={id === activeSource}
+                    onClick={() => {
+                      setSource(id);
+                      setQuery("");
+                      results.current?.scrollTo(0, 0);
+                    }}
+                  >
+                    {icon}
+                  </Button>
+                </Toolbar.Button>
+              </Tooltip>
+            ))}
+          </Toolbar.Root>
+        )}
+        {modelResults}
+      </div>
       {replacementId && !replacement && onSettings && (
         <Button
           size="small"
@@ -802,11 +794,19 @@ export function ModelSelector({
             {current?.icon ?? (
               <ModelBrandIcon model={current?.label ?? ""} size={14} />
             )}
-            <span>
-              {nextTurn && currentEngine
-                ? `${zh ? "下一回合" : "Next turn"} · ${currentEngine.label}`
-                : (current?.label ?? (zh ? "选择模型" : "Choose model"))}
+            <span className="yomni-picker-trigger-name">
+              {current?.label ?? (zh ? "选择模型" : "Choose model")}
             </span>
+            {nextTurn && currentEngine ? (
+              <span className="yomni-picker-next-turn">
+                {zh ? "下一回合" : "Next turn"} · {currentEngine.label}
+              </span>
+            ) : current && (visibleRuntime || (canReason && reasoning)) ? (
+              <span className="yomni-picker-trigger-detail">
+                {visibleRuntime && <EngineMark name={visibleRuntime.label} />}
+                {canReason && reasoning?.label}
+              </span>
+            ) : null}
             {current?.lifecycle && (
               <span className="yomni-picker-source-name">
                 {lifecycleLabel(current.lifecycle)}

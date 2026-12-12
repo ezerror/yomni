@@ -1165,22 +1165,30 @@ try {
   ).toHaveCount(1);
   await expect(compact).not.toContainText("OpenAI · 向量");
   await expect(compact).not.toContainText("Search embedding");
-  const filter = compact.getByRole("button", { name: "模型来源", exact: true });
-  const sourceMenu = page.getByRole("menu", { name: "模型来源", exact: true });
-  await filter.click();
-  await sourceMenu
-    .getByRole("menuitemradio", { name: "Ollama", exact: true })
-    .click();
-  await expect(sourceMenu).toBeHidden();
-  await expect(compact.locator(".picker-model")).toHaveCount(2);
-  await filter.click();
-  await sourceMenu.getByRole("menuitemradio").first().click();
-  await query.fill("qwen3:32b");
+  const sources = compact.getByRole("toolbar", { name: "模型来源" });
+  const allSources = sources.getByRole("button", { name: "全部来源" });
+  const ollamaSource = sources.getByRole("button", {
+    name: "Ollama",
+    exact: true,
+  });
   const routes = compact.locator(".picker-model");
+  await ollamaSource.click();
+  await expect(ollamaSource).toHaveAttribute("aria-pressed", "true");
   await expect(routes).toHaveCount(2);
-  const sourceOptions = compact.locator("button[data-source-option]");
-  const teamRoute = sourceOptions.filter({ hasText: "团队 API" });
-  const localRoute = sourceOptions.filter({ hasText: "Ollama" });
+  await query.fill("deepseek-reasoner");
+  await expect(routes).toHaveCount(1);
+  await expect(allSources).toHaveAttribute("aria-pressed", "true");
+  await query.press("Escape");
+  await expect(ollamaSource).toHaveAttribute("aria-pressed", "true");
+  await expect(routes).toHaveCount(2);
+  await query.fill("qwen3:32b");
+  await expect(routes).toHaveCount(2);
+  const teamRoute = compact
+    .getByRole("region", { name: "团队 API", exact: true })
+    .getByRole("button", { name: /qwen3:32b/ });
+  const localRoute = compact
+    .getByRole("region", { name: "Ollama", exact: true })
+    .getByRole("button", { name: /qwen3:32b/ });
   await teamRoute.click();
   await expect(teamRoute).toHaveAttribute("aria-pressed", "true");
   await expect(localRoute).toHaveAttribute("aria-pressed", "false");
