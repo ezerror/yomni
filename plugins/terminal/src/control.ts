@@ -45,7 +45,9 @@ interface ControlledTerminal {
   ownerSession: string;
   root: string;
   cleanup: () => void;
+  stopObserving?: () => void;
   panelResource?: string;
+  restartLaunch?: Omit<Parameters<typeof createHostPty>[2], "cols" | "rows">;
   requestFinish?: ManagedTerminalAgentLaunch["requestFinish"];
   finishing?: boolean;
   checkingFinish?: boolean;
@@ -78,6 +80,7 @@ interface ControlledTerminal {
 export interface OpenTerminalInput {
   cwd?: string;
   shellPath?: string;
+  wsl?: Pick<WslTerminalLocation, "distribution" | "user">;
   cols?: number;
   rows?: number;
 }
@@ -97,6 +100,7 @@ export class TerminalControl {
   private sessions = new Map<string, ControlledTerminal>();
   private focused = new Map<string, string>();
   private readonly scopes = new Map<string, AbortController>();
+  private readonly restarting = new Set<string>();
   constructor(private host: DomainPluginContext) {
     host.signal.addEventListener("abort", () => this.dispose(), { once: true });
   }
@@ -140,6 +144,7 @@ export class TerminalControl {
       active: this.focused.get(this.scope(context)) === item.id,
       alive: item.alive,
       exitCode: item.exitCode,
+      restartable: !!item.restartLaunch,
     };
   }
   private async shell(input: OpenTerminalInput, context: ToolContext) {
@@ -168,9 +173,10 @@ export class TerminalControl {
     const isPowerShell = /^(?:powershell|pwsh)(?:\.exe)?$/.test(lowerName);
     const args = isWsl
       ? [
-          ...(config.wslDistribution
-            ? ["--distribution", config.wslDistribution]
+          ...(input.wsl?.distribution || config.wslDistribution
+            ? ["--distribution", input.wsl?.distribution ?? config.wslDistribution]
             : []),
+          ...(input.wsl?.user ? ["--user", input.wsl.user] : []),
           "--cd",
           cwd,
         ]
@@ -251,11 +257,14 @@ export class TerminalControl {
     const rows = Math.max(1, Math.min(300, Math.floor(input.rows ?? 30)));
     check();
     managed?.signal.throwIfAborted();
-    const processHandle = await createHostPty(this.host, context, {
+    const launchInput = {
       executable: launch.executable,
       args: [...(wsl?.args ?? launch.args)],
       ...(launch.env ? { env: launch.env } : {}),
       cwd,
+    };
+    const processHandle = await createHostPty(this.host, context, {
+      ...launchInput,
       cols,
       rows,
     });
@@ -282,6 +291,9 @@ export class TerminalControl {
       root: context.workspacePath,
       cleanup: () => {},
       panelResource,
+      ...(!program && !isRemotePath(cwd) && (!wsl || wsl.location.distribution)
+        ? { restartLaunch: launchInput }
+        : {}),
       requestFinish: managed?.requestFinish,
       releaseProgram: managed ? release : undefined,
       projectId: context.projectId,
@@ -316,8 +328,25 @@ export class TerminalControl {
     };
     this.sessions.set(item.id, item);
     this.focused.set(this.scope(context), item.id);
+    this.observeProcess(item, finishModel);
+    try {
+      if (show) await this.show(item, context);
+      check();
+    } catch (error) {
+      this.kill(item);
+      throw error;
+    }
+    if (agent?.onStarted)
+      void Promise.resolve().then(() => agent.onStarted!()).catch((error) => {
+        console.warn("Could not record the conversation's terminal agent", error);
+      });
+    return this.metadata(item, context);
+  }
+  private observeProcess(item: ControlledTerminal, finishModel?: () => void) {
+    const processHandle = item.process;
+    const current = () => this.sessions.get(item.id) === item && item.process === processHandle;
     const outputSubscription = processHandle.onData((data) => {
-      if (this.sessions.get(item.id) !== item) return;
+      if (!current()) return;
       const offset = item.output.nextCursor;
       const midEscape = item.outputEscape !== "";
       item.outputEscape = advanceTerminalEscapeBoundary(item.outputEscape, data);
@@ -341,36 +370,63 @@ export class TerminalControl {
       item.invalidationTimer.unref();
     });
     const exitSubscription = processHandle.onExit(({ exitCode }) => {
-      if (this.sessions.get(item.id) !== item || !item.alive) return;
+      if (!current() || !item.alive) return;
       if (item.invalidationTimer) clearTimeout(item.invalidationTimer);
       item.invalidationTimer = undefined;
       item.alive = false;
       item.exitCode = exitCode;
-      finishModel();
+      finishModel?.();
       item.revision++;
       item.updatedAt = Date.now();
       for (const listener of item.listeners)
         listener.exit({ id: item.id, exitCode });
       this.host.invalidateUi?.(item.ownerSession);
     });
-    const releaseScope = item.cleanup;
-    item.cleanup = () => {
-      releaseScope();
+    item.stopObserving = () => {
       outputSubscription.dispose();
       exitSubscription.dispose();
     };
+  }
+  async restart(input: { tabId: string }, context: ToolContext) {
+    const item = this.owned(context, input.tabId);
+    if (item.alive || !item.restartLaunch)
+      throw new Error("Only an exited shell can be restarted");
+    if (this.restarting.has(item.id))
+      throw new Error("This terminal is already restarting");
+    this.restarting.add(item.id);
     try {
-      if (show) await this.show(item, context);
-      check();
-    } catch (error) {
-      this.kill(item);
-      throw error;
-    }
-    if (agent?.onStarted)
-      void Promise.resolve().then(() => agent.onStarted!()).catch((error) => {
-        console.warn("Could not record the conversation's terminal agent", error);
+      const replacement = await createHostPty(this.host, context, {
+        ...item.restartLaunch,
+        cols: item.cols,
+        rows: item.rows,
       });
-    return this.metadata(item, context);
+      try {
+        if (this.owned(context, input.tabId) !== item)
+          throw new Error("Terminal closed during restart");
+      } catch (error) {
+        try { replacement.kill(); } catch { /* The host may have already stopped it. */ }
+        throw error;
+      }
+      const previous = item.process;
+      item.stopObserving?.();
+      clearTimeout(item.invalidationTimer);
+      item.invalidationTimer = undefined;
+      item.process = replacement;
+      item.output = new TerminalReplayBuffer(item.output.nextCursor);
+      item.outputEscape = "";
+      item.scrollbackClears = undefined;
+      item.delivered = item.output.baseOffset;
+      item.alive = true;
+      item.exitCode = null;
+      item.updatedAt = Date.now();
+      item.revision++;
+      this.observeProcess(item);
+      try { previous.kill(); } catch { /* The exited process may have been released. */ }
+      this.host.invalidateUi?.(item.ownerSession);
+      return this.metadata(item, context);
+    } finally {
+      this.restarting.delete(item.id);
+    }
   }
   async runQuickCommand(tabId: string, command: QuickCommand, context: ToolContext) {
     const source = this.owned(context, tabId);
@@ -467,7 +523,7 @@ export class TerminalControl {
   port(tabId: string, context: ToolContext): PluginTerminalPort {
     const item = this.owned(context, tabId);
     return {
-      processId: item.process.processId,
+      get processId() { return item.process.processId; },
       assertAvailable: () => { this.owned(context, tabId); },
       close: () => {
         if (this.sessions.get(item.id) === item) this.kill(item);
@@ -615,6 +671,17 @@ export class TerminalControl {
     const { cwd, wslLocation, process, alive } = this.owned(context, tabId);
     return { cwd, wslLocation, processId: process.processId, alive };
   }
+  splitEnvironment(tabId: string, context: ToolContext) {
+    const item = this.owned(context, tabId);
+    if (!item.alive) throw new Error("Terminal process has exited");
+    return {
+      cwd: item.cwd,
+      wslLocation: item.wslLocation,
+      resource: item.panelResource ?? JSON.stringify({ tabId: item.id }),
+      shellPath: item.wslLocation || item.restartLaunch ? item.shell : undefined,
+      connection: item.process.remoteConnection?.(),
+    };
+  }
   assertOwned(tabId: string, context: ToolContext): void {
     this.owned(context, tabId);
   }
@@ -711,6 +778,7 @@ export class TerminalControl {
     const wasAlive = item.alive;
     item.alive = false;
     this.sessions.delete(item.id);
+    item.stopObserving?.();
     item.cleanup();
     for (const listener of item.listeners)
       listener.exit({ id: item.id, exitCode: item.exitCode ?? -1 });

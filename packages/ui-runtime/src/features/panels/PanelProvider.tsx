@@ -5,6 +5,7 @@ import type {
   PanelCheckpoint,
   PanelMetadata,
   PanelWorkspaceApi,
+  PluginSurfaceApi,
 } from "@yomni/contracts";
 import { useWorkspacePanels } from "./use-workspace-panels";
 import { useTranslation } from "react-i18next";
@@ -37,12 +38,17 @@ import {
   moveTabToRegion,
   openTab,
   paneForTab,
+  paneIds,
+  removePane,
   regionForPane,
+  resizePaneTree,
   resizeSplit,
   reorderTab,
   selectTab,
   showRegion,
   splitTab,
+  splitPaneTree,
+  type DockNode,
   type DockRegion,
   type SplitAxis,
 } from "./dock-layout";
@@ -79,6 +85,7 @@ interface MainPanelTab {
 }
 type PanelDestination = DockRegion | "main";
 type MainPanelOptions = Pick<PanelTab, "transient" | "mainOnly" | "onOpenFailure">;
+type OpenPanelEvent = Parameters<Parameters<PluginSurfaceApi["onOpenPanel"]>[0]>[0];
 const Context = createContext({
   stageTargets: new Map<string, HTMLElement>(),
   setStageTarget: (_id: string, _element: HTMLElement | null) => {},
@@ -87,6 +94,8 @@ const Context = createContext({
   retained: [] as { workspaceKey: string; tab: PanelTab }[],
   mainPanels: [] as readonly MainPanelTab[],
   activeMainPanel: "",
+  mainPanelTree: undefined as DockNode | undefined,
+  resizeMainSplit: (_id: string, _ratio: number) => {},
   selectMainPanel: (_id: string) => {},
   closeMainPanel: (_id: string) => {},
   detachPanel: (_instance: string) => {},
@@ -219,6 +228,7 @@ export function PanelProvider({
   );
   const { tabs, setTabs, layout: preferredLayout, setLayout } = workspace;
   const [detached, setDetached] = useState<readonly string[]>([]);
+  const [mainSplitTrees, setMainSplitTrees] = useState<readonly DockNode[]>([]);
   const [requestedMainPanel, setMainPanel] = useState("");
   const mainPanels = detached.flatMap((id) => {
     const entry = workspace.retained.find(({ tab }) => tab.instance === id);
@@ -228,10 +238,14 @@ export function PanelProvider({
     mainPanelsEnabled && mainPanels.some(({ id }) => id === requestedMainPanel)
       ? requestedMainPanel
       : "";
+  const mainPanelTree = mainSplitTrees.find((tree) => paneIds(tree).includes(activeMainPanel));
   useLayoutEffect(() => {
     setMainPanel("");
   }, [accountKey, workspace.workspaceKey, mainPanelResetKey]);
-  useLayoutEffect(() => setDetached([]), [accountKey]);
+  useLayoutEffect(() => {
+    setDetached([]);
+    setMainSplitTrees([]);
+  }, [accountKey]);
   const dockLayout = useMemo(
     () =>
       closeTabs(
@@ -416,6 +430,19 @@ export function PanelProvider({
     [],
   );
   const available = tabs;
+  const removeMainPanes = (instances: ReadonlySet<string>) => {
+    setMainSplitTrees((current) => current.flatMap((tree) => {
+      const remaining = [...instances].reduce<DockNode | null>(
+        (node, id) => node && removePane(node, id),
+        tree,
+      );
+      return remaining?.kind === "split" ? [remaining] : [];
+    }));
+    setDetached((current) => current.filter((id) => !instances.has(id)));
+    setMainPanel((current) => instances.has(current)
+      ? (paneIds(mainPanelTree ?? null).find((id) => !instances.has(id)) ?? "")
+      : current);
+  };
   const closingLocal = useRef(new Set<string>());
   const closeKeys = useStableEvent((keys: Set<string>, owner = workspace.workspaceKey) => {
     if (keys.size === 0) return;
@@ -429,8 +456,7 @@ export function PanelProvider({
         ),
       );
       workspace.close(owner, closed);
-      setDetached((current) => current.filter((id) => !instances.has(id)));
-      setMainPanel((current) => (instances.has(current) ? "" : current));
+      removeMainPanes(instances);
     };
     const guarded = owned.filter((tab) => tab.local && beforeCloseLocal);
     for (const tab of guarded) keys.delete(tab.key);
@@ -491,8 +517,7 @@ export function PanelProvider({
       if (!workspace.restoreDockTab(entry.workspaceKey, entry.tab.key)) return;
       parkPanelHost(id);
       revealRight();
-      setDetached((current) => current.filter((item) => item !== id));
-      setMainPanel((current) => (current === id ? "" : current));
+      removeMainPanes(new Set([id]));
     } catch (error) {
       console.warn("Panel could not return to its workspace", error);
       setLaunchError(
@@ -723,9 +748,54 @@ export function PanelProvider({
   useEffect(() => {
     flushPanelEvents();
   }, [sessionId, descriptors, projectId, flushPanelEvents]);
+  const placeSplit = useStableEvent((value: OpenPanelEvent) => {
+    const { split, resource } = value;
+    if (!split || !resource) return false;
+    const matchesSource = (tab: PanelTab) =>
+      tab.id === value.id && tab.sessionId === value.sessionId &&
+      (!value.projectId || tab.projectId === value.projectId) &&
+      (tab.resource ?? "") === (split.resource ?? "");
+    const main = mainPanels.find(({ tab }) => matchesSource(tab));
+    const source = main?.tab ?? tabs.find(matchesSource);
+    if (!source?.instance || source.stageId || source.local) return false;
+    if (main ? !mainPanelsEnabled : value.sessionId !== sessionId) return false;
+    const target: PanelTab = {
+      instance: crypto.randomUUID(),
+      key: JSON.stringify([value.id, resource]),
+      id: value.id,
+      title: value.title,
+      sessionId: value.sessionId,
+      ...(source.projectId !== undefined ? { projectId: source.projectId } : {}),
+      ...(source.scope !== undefined ? { scope: source.scope } : {}),
+      frontend: source.frontend,
+      resource,
+      ...(source.mainOnly ? { mainOnly: true, transient: true } : {}),
+    };
+    if (!workspace.insertBeside(main?.workspaceKey ?? workspace.workspaceKey, source, target, split.axis, Boolean(main)))
+      return false;
+    if (main && target.instance) {
+      const child = target.instance;
+      setDetached((current) => [...current, child]);
+      setMainSplitTrees((current) => {
+        const group = current.find((tree) => paneIds(tree).includes(main.id));
+        const tree = splitPaneTree(group ?? { kind: "pane", id: main.id }, main.id, split.axis, child);
+        return [...current.filter((item) => item !== group), tree];
+      });
+      setMainPanel(child);
+    } else if (regionForPane(preferredLayout, paneForTab(preferredLayout, source.key) ?? "") === "right") {
+      revealRight();
+    }
+    return true;
+  });
   useEffect(
     () =>
       platform.surfaces.onOpenPanel((value) => {
+        if (value.split) {
+          const resolve = platform.surfaces.resolvePanelPlacement;
+          if (!resolve) return;
+          void resolve(value.split.requestId, placeSplit(value)).catch(() => {});
+          return;
+        }
         if (value.projectId && value.projectId !== projectId) return;
         if (value.sessionId !== sessionId) return;
         if (value.sessionId) {
@@ -742,7 +812,7 @@ export function PanelProvider({
           );
         }
       }),
-    [sessionId, projectId, open, flushPanelEvents],
+    [sessionId, projectId, open, flushPanelEvents, placeSplit, platform.surfaces],
   );
   useEffect(() => {
     const handler = (event: Event) => {
@@ -761,23 +831,19 @@ export function PanelProvider({
     return () =>
       window.removeEventListener("yomni.notification-panel", handler);
   }, [flushPanelEvents]);
+  const closePanelEvent = useStableEvent((value: {
+    id: string;
+    sessionId: string;
+    resource?: string;
+  }) => {
+    const key = JSON.stringify([value.id, value.resource ?? ""]);
+    const origins = new Set(workspace.retained.flatMap(({ workspaceKey, tab }) =>
+      tab.sessionId === value.sessionId && tab.key === key ? [workspaceKey] : []));
+    for (const origin of origins) closeKeys(new Set([key]), origin);
+  });
   useEffect(
-    () =>
-      platform.surfaces.onClosePanel((value) => {
-        if (value.sessionId !== sessionId) return;
-        const key = JSON.stringify([value.id, value.resource ?? ""]);
-        setLayout((current) => closeTabs(current, [key]));
-        setTabs((current) =>
-          current.filter(
-            (tab) =>
-              !(
-                tab.sessionId === value.sessionId &&
-                tab.key === JSON.stringify([value.id, value.resource ?? ""])
-              ),
-          ),
-        );
-      }),
-    [sessionId, setTabs, setLayout],
+    () => platform.surfaces.onClosePanel(closePanelEvent),
+    [platform.surfaces, closePanelEvent],
   );
   const value = useMemo<ContextType<typeof Context>>(
     () => ({
@@ -788,8 +854,12 @@ export function PanelProvider({
       retained: workspace.retained,
       mainPanels,
       activeMainPanel,
+      mainPanelTree,
+      resizeMainSplit: (id, ratio) => setMainSplitTrees((current) =>
+        current.map((tree) => resizePaneTree(tree, id, ratio))),
       selectMainPanel: (id) => {
-        if (requestedMainPanel && id !== requestedMainPanel)
+        if (requestedMainPanel && id !== requestedMainPanel &&
+          !paneIds(mainPanelTree ?? null).includes(id))
           parkPanelHost(requestedMainPanel);
         setMainPanel(id);
       },
@@ -896,6 +966,7 @@ export function PanelProvider({
       workspace,
       mainPanels,
       activeMainPanel,
+      mainPanelTree,
       requestedMainPanel,
       canDetachPanel,
       detachPanel,

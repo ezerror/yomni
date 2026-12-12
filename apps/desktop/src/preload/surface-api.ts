@@ -83,6 +83,8 @@ export function createSurfaceApi(): PluginSurfaceApi {
     },
     resolvePageScope: (requestId, sessionId) =>
       ipcRenderer.invoke("surfaces:page-scope-reply", { requestId, sessionId }),
+    resolvePanelPlacement: (requestId, placed) =>
+      ipcRenderer.invoke("surfaces:panel-placement", { requestId, placed }),
     onOpenPanel: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,

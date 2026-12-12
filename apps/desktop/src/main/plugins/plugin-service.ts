@@ -255,6 +255,7 @@ export class PluginService {
         resource: string | undefined,
         context: import("@yomni/contracts").ToolContext,
         close?: boolean,
+        options?: import("@yomni/contracts").PluginPanelOpenOptions,
       ) => Promise<void>)
     | undefined;
   revealPanel:
@@ -1230,12 +1231,24 @@ export class PluginService {
     const panels: (id: string) => import("@yomni/contracts").PluginPanelsApi = (
       id,
     ) => ({
-      open: async (panelId, resource, context) => {
+      open: async (panelId, resource, context, options) => {
         if (!this.runtime.available(id))
           throw new Error("Panel capability unavailable");
         context.signal.throwIfAborted();
         if (!this.panels) throw new Error("Panel host unavailable");
-        return this.panels(id, panelId, resource, context);
+        if (!options?.splitFrom) return this.panels(id, panelId, resource, context);
+        const authority = this.runtime.commands.authority(context);
+        const source = authority?.originRequest;
+        if (
+          this.runtime.commands.currentContext() !== context ||
+          !authority ||
+          authority.readOnly ||
+          source?.id !== panelId ||
+          source.sessionId !== context.sessionId ||
+          (source.resource ?? "") !== (options.splitFrom.resource ?? "")
+        )
+          throw new Error("Panel split requires its originating panel command");
+        return this.panels(id, panelId, resource, context, false, options);
       },
       reveal: async (panelId, resource, context, target) => {
         if (!this.runtime.available(id) ||

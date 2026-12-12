@@ -47,7 +47,7 @@ export interface PluginTerminalPort {
   /** Revalidate the stream lease without materializing its replay buffer. */
   assertAvailable?(): void;
   /** Host process ledger identity when the port is backed by an owned PTY. */
-  readonly processId?: string;
+  readonly processId?: string | undefined;
   /** Backend-only identity for comparing live remote workspace PTYs. */
   remoteConnection?(): object | undefined;
   /** Host calls only on actual surface disposal, not navigation or stream detach. */

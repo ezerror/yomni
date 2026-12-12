@@ -98,11 +98,13 @@ export default function TerminalPanel({
   const themeRef = useRef(snapshot.theme);
   themeRef.current = snapshot.theme;
   const startup = snapshot?.view.data as
-    | { startupError?: string; newLaunchRequired?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean }
+    | { startupError?: string; newLaunchRequired?: boolean; restartable?: boolean; shiftEnter?: "escape-return" | "csi-u"; windowsInputRecords?: boolean }
     | undefined;
   const startupError = startup?.startupError;
   const shiftEnter = startup?.shiftEnter;
   const windowsInputRecords = startup?.windowsInputRecords === true;
+  const restartableRef = useRef(false);
+  restartableRef.current = startup?.restartable === true;
   const values =
     (snapshot?.view.data as { config?: Record<string, unknown> } | undefined)
       ?.config ?? {};
@@ -299,6 +301,7 @@ export default function TerminalPanel({
       if (!id || !available()) return Promise.reject(new Error("Terminal unavailable"));
       return commands.execute<QuickCommandList>("yomni.terminal.quick-commands.list", { tabId: id });
     };
+    let restarting = false;
     const contextMenu = createTerminalContextMenu(terminal, api, clipboard, {
       available,
       selectionText,
@@ -307,6 +310,21 @@ export default function TerminalPanel({
       canPaste: () => available() && !!id && !exited,
       paste: paste.paste,
       find: showFind,
+      canSplit: () => available() && !!id && !exited,
+      split: (axis) => {
+        const cwd = directories.at();
+        return commands.execute("yomni.terminal.split", { tabId: id, axis, ...(cwd ? { cwd } : {}) });
+      },
+      canRestart: () => available() && !!id && exited && !restarting && restartableRef.current,
+      async restart() {
+        restarting = true;
+        try {
+          await commands.execute("yomni.terminal.restart", { tabId: id });
+          if (!stopped) setRetry((value) => value + 1);
+        } finally {
+          restarting = false;
+        }
+      },
       canClear: () => available() && !!id && !clearingScrollback,
       clear: () => void clearScrollback(),
       quickCommands: {

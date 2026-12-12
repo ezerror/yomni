@@ -165,7 +165,9 @@ export function PersistentTabContent({
   );
   const expandedPane = visibleExpandedPane(panels.layout);
   const instance = tab.instance ?? tab.key;
-  const inMain = !!panels.activeMainPanel && panels.activeMainPanel === instance;
+  const inMain = panels.mainPanelTree
+    ? paneIds(panels.mainPanelTree).includes(instance)
+    : panels.activeMainPanel === instance;
   const visible = inMain || (
     panels.workspaceKey === workspaceKey &&
     Object.entries(panels.layout.activeTabs).some(
@@ -198,7 +200,7 @@ export function PersistentTabContent({
       : null;
     const destination = target ?? parking.current;
     if (destination) movePanelHost(host, destination);
-  }, [host, instance, inMain, layoutRevision, panels.workspaceKey, workspaceKey, parking]);
+  }, [host, instance, inMain, layoutRevision, panels.mainPanelTree, panels.workspaceKey, workspaceKey, parking]);
   useEffect(() => () => host.remove(), [host]);
   if (!loaded && !visible) return null;
   return createPortal(

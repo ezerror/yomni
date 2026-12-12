@@ -120,7 +120,7 @@ function replacePane(
   };
 }
 
-function removePane(node: DockNode, id: string): DockNode | null {
+export function removePane(node: DockNode, id: string): DockNode | null {
   if (node.kind === "pane") return node.id === id ? null : node;
   const first = removePane(node.first, id);
   const second = removePane(node.second, id);
@@ -312,34 +312,72 @@ export function splitTab(
   axis: SplitAxis,
   newPaneId: string,
 ): DockLayout {
-  const source = paneForTab(layout, key);
-  if (!source || layout.paneTabs[newPaneId]) return layout;
-  const region = regionForPane(layout, source)!;
-  const remaining = layout.paneTabs[source]!.filter((item) => item !== key);
-  const second: DockNode = { kind: "pane", id: newPaneId };
-  const replacement: DockNode = {
+  return splitDockPane(layout, key, axis, newPaneId);
+}
+
+/** Insert a newly opened panel alongside a source, leaving the source pane intact. */
+export function openTabBeside(
+  layout: DockLayout,
+  source: string,
+  key: string,
+  axis: SplitAxis,
+  newPaneId: string,
+): DockLayout {
+  if (paneForTab(layout, key)) return layout;
+  return splitDockPane(layout, source, axis, newPaneId, key);
+}
+
+export function splitPaneTree(
+  node: DockNode,
+  source: string,
+  axis: SplitAxis,
+  target: string,
+): DockNode {
+  return replacePane(node, source, {
     kind: "split",
-    id: `split-${newPaneId}`,
+    id: `split-${target}`,
     axis,
     ratio: 0.5,
     first: { kind: "pane", id: source },
-    second,
-  };
+    second: { kind: "pane", id: target },
+  });
+}
+
+function splitDockPane(
+  layout: DockLayout,
+  key: string,
+  axis: SplitAxis,
+  newPaneId: string,
+  newKey?: string,
+): DockLayout {
+  const source = paneForTab(layout, key);
+  if (!source || layout.paneTabs[newPaneId]) return layout;
+  const region = regionForPane(layout, source)!;
+  const remaining = newKey
+    ? layout.paneTabs[source]!
+    : layout.paneTabs[source]!.filter((item) => item !== key);
   return {
     ...layout,
     regions: {
       ...layout.regions,
-      [region]: replacePane(layout.regions[region]!, source, replacement),
+      [region]: splitPaneTree(layout.regions[region]!, source, axis, newPaneId),
     },
-    paneTabs: { ...layout.paneTabs, [source]: remaining, [newPaneId]: [key] },
+    paneTabs: {
+      ...layout.paneTabs,
+      [source]: remaining,
+      [newPaneId]: [newKey ?? key],
+    },
     activeTabs: {
       ...layout.activeTabs,
-      [source]:
-        layout.activeTabs[source] === key
+      [source]: newKey
+        ? key
+        : layout.activeTabs[source] === key
           ? (remaining.at(-1) ?? "")
           : (layout.activeTabs[source] ?? remaining.at(-1) ?? ""),
-      [newPaneId]: key,
+      [newPaneId]: newKey ?? key,
     },
+    ...(newKey ? { visible: { ...layout.visible, [region]: true } } : {}),
+    ...(newKey && layout.expandedPane === source ? { expandedPane: null } : {}),
     focusedPane: newPaneId,
   };
 }
@@ -349,23 +387,20 @@ export function resizeSplit(
   splitId: string,
   ratio: number,
 ): DockLayout {
-  const adjust = (node: DockNode | null): DockNode | null =>
-    node?.kind === "split"
-      ? {
-          ...node,
-          ratio:
-            node.id === splitId
-              ? Math.max(0.2, Math.min(0.8, ratio))
-              : node.ratio,
-          first: adjust(node.first)!,
-          second: adjust(node.second)!,
-        }
-      : node;
   return {
     ...layout,
     regions: {
-      right: adjust(layout.regions.right),
-      bottom: adjust(layout.regions.bottom),
+      right: layout.regions.right && resizePaneTree(layout.regions.right, splitId, ratio),
+      bottom: layout.regions.bottom && resizePaneTree(layout.regions.bottom, splitId, ratio),
     },
   };
+}
+
+export function resizePaneTree(node: DockNode, splitId: string, ratio: number): DockNode {
+  if (node.kind === "pane") return node;
+  if (node.id === splitId)
+    return { ...node, ratio: Math.max(0.2, Math.min(0.8, ratio)) };
+  const first = resizePaneTree(node.first, splitId, ratio);
+  const second = resizePaneTree(node.second, splitId, ratio);
+  return first === node.first && second === node.second ? node : { ...node, first, second };
 }

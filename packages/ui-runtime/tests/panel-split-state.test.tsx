@@ -1,0 +1,163 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { PluginSurfaceApi } from "@yomni/contracts";
+
+type OpenEvent = Parameters<Parameters<PluginSurfaceApi["onOpenPanel"]>[0]>[0];
+type CloseEvent = Parameters<Parameters<PluginSurfaceApi["onClosePanel"]>[0]>[0];
+const hooks = vi.hoisted(() => ({
+  cursor: 0,
+  values: [] as any[],
+  pending: [] as (() => void)[],
+  effects: new Map<number, { deps?: readonly unknown[]; stop?: (() => void) | undefined }>(),
+  sessionId: "session",
+  open: undefined as ((value: OpenEvent) => void) | undefined,
+  close: undefined as ((value: CloseEvent) => void) | undefined,
+  park: vi.fn(),
+  placement: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("react", async (original) => {
+  const react = await original<typeof import("react")>();
+  const memo = (factory: () => unknown, deps: readonly unknown[]) => {
+    const index = hooks.cursor++;
+    const previous = hooks.values[index];
+    if (!previous || !deps.every((value, i) => Object.is(value, previous.deps[i])))
+      hooks.values[index] = { deps, value: factory() };
+    return hooks.values[index].value;
+  };
+  const state = (initial: unknown) => {
+    const index = hooks.cursor++;
+    if (!(index in hooks.values))
+      hooks.values[index] = typeof initial === "function" ? initial() : initial;
+    return [hooks.values[index], (value: any) => {
+      hooks.values[index] = typeof value === "function" ? value(hooks.values[index]) : value;
+    }];
+  };
+  const effect = (run: () => (() => void) | void, deps?: readonly unknown[]) => {
+    const index = hooks.cursor++;
+    const previous = hooks.effects.get(index);
+    if (previous && deps?.every((value, i) => Object.is(value, previous.deps?.[i]))) return;
+    hooks.pending.push(() => {
+      previous?.stop?.();
+      hooks.effects.set(index, { deps, stop: run() || undefined });
+    });
+  };
+  return {
+    ...react,
+    useState: state,
+    useReducer: (reducer: (value: unknown) => unknown, initial: unknown) => {
+      const [value, set] = state(initial);
+      return [value, () => set(reducer)];
+    },
+    useRef: (initial: unknown) => (hooks.values[hooks.cursor++] ??= { current: initial }),
+    useMemo: memo,
+    useCallback: (callback: unknown, deps: readonly unknown[]) => memo(() => callback, deps),
+    useEffect: effect,
+    useLayoutEffect: effect,
+  };
+});
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en" } }) }));
+vi.mock("../src/features/panels/panel-placement", () => ({ parkPanelHost: hooks.park }));
+vi.mock("../src/features/panels/workspace-storage", () => ({
+  loadWorkspace: async () => undefined,
+  saveWorkspace: async () => {},
+}));
+vi.mock("../src/features/plugin-ui/PluginUiProvider", () => {
+  const descriptors = [{ id: "example.panel", owner: "example", slot: "yomni.ui.panel", frontend: "panel" }];
+  return { usePluginUi: () => ({ descriptors, projectId: "project", sessionId: hooks.sessionId, actions: {} }) };
+});
+vi.mock("@yomni/plugin-sdk/application-react-context", () => {
+  const platform = {
+    surfaces: {
+      onPageScope: () => () => {},
+      onOpenPanel: (listener: typeof hooks.open) => { hooks.open = listener; return () => { hooks.open = undefined; }; },
+      onClosePanel: (listener: typeof hooks.close) => { hooks.close = listener; return () => { hooks.close = undefined; }; },
+      resolvePanelPlacement: hooks.placement,
+    },
+  };
+  return { useApplicationPlatform: () => platform };
+});
+
+import { PanelProvider } from "../src/features/panels/PanelProvider";
+import { paneIds } from "../src/features/panels/dock-layout";
+
+function render() {
+  hooks.cursor = 0;
+  hooks.pending = [];
+  const element = PanelProvider({ children: null, ensureSession: async () => {}, mainPanelsEnabled: true });
+  for (const effect of hooks.pending) effect();
+  return element.props.value;
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  hooks.cursor = 0;
+  hooks.values = [];
+  hooks.effects.clear();
+  hooks.sessionId = "session";
+  hooks.park.mockClear();
+  hooks.placement.mockClear();
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("document", new EventTarget());
+  render();
+  await Promise.resolve();
+  render();
+});
+afterEach(() => {
+  for (const effect of hooks.effects.values()) effect.stop?.();
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function openSplit() {
+  render().openMain("example.panel", "Source", "source");
+  const before = render();
+  const source = before.activeMainPanel;
+  hooks.open!({
+    id: "example.panel", title: "Child", projectId: "project", sessionId: "session", resource: "child",
+    split: { requestId: "placement", resource: "source", axis: "horizontal" },
+  });
+  const panels = render();
+  expect(hooks.placement).toHaveBeenLastCalledWith("placement", true);
+  const child = panels.activeMainPanel;
+  expect(paneIds(panels.mainPanelTree ?? null)).toEqual([source, child]);
+  return { panels, source, child };
+}
+
+it("keeps both main panes visible when selecting the other tab in their split group", () => {
+  const { panels, source, child } = openSplit();
+  hooks.park.mockClear();
+  panels.selectMainPanel(source);
+  const selected = render();
+  expect(selected.activeMainPanel).toBe(source);
+  expect(paneIds(selected.mainPanelTree ?? null)).toEqual([source, child]);
+  expect(hooks.park).not.toHaveBeenCalled();
+  selected.selectMainPanel("");
+  render();
+  expect(hooks.park).toHaveBeenCalledWith(source);
+});
+
+it("contracts the split and selects its surviving pane when the plugin closes the child", () => {
+  const { source } = openSplit();
+  hooks.close!({ id: "example.panel", sessionId: "session", resource: "child" });
+  const closed = render();
+  expect(closed.mainPanelTree).toBeUndefined();
+  expect(closed.mainPanels.map(({ id }: { id: string }) => id)).toEqual([source]);
+  expect(closed.activeMainPanel).toBe(source);
+});
+
+it("keeps main-pane closure tied to its originating conversation after switching chats", () => {
+  const { source, child } = openSplit();
+  hooks.sessionId = "other-session";
+  render();
+  const switched = render();
+  switched.selectMainPanel(child);
+  render();
+  hooks.close!({ id: "example.panel", sessionId: "other-session", resource: "child" });
+  expect(render().mainPanels).toHaveLength(2);
+  hooks.close!({ id: "example.panel", sessionId: "session", resource: "child" });
+  const closed = render();
+  expect(closed.activeMainPanel).toBe(source);
+  expect(closed.mainPanelTree).toBeUndefined();
+  expect(closed.mainPanels.map(({ id }: { id: string }) => id)).toEqual([source]);
+});

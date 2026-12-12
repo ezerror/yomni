@@ -214,6 +214,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.context.localData.setCookie": 1,
   "yomni.context.webPages.execute": 1,
   "yomni.context.panels.open": 1,
+  "yomni.context.panels.splitPlacement": 1,
   "yomni.context.panels.reveal": 1,
   "yomni.context.panels.close": 1,
   "yomni.context.config.read": 1,

@@ -321,8 +321,10 @@ export interface PluginSurfaceApi {
       /** Resolved workspace for matching a file resource to an existing tab. */
       workspacePath?: string;
       nativeSurfaceId?: string;
+      split?: import("./plugin-panels").PluginPanelSplitSource & { requestId: string };
     }) => void,
   ): () => void;
+  resolvePanelPlacement?(requestId: string, placed: boolean): Promise<void>;
   onPageScope(
     listener: (value: { requestId: string; projectId: string }) => void,
   ): () => void;

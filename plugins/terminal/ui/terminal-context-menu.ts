@@ -20,6 +20,12 @@ const labels = {
     copyContext: "Copy Terminal Context",
     copyReference: "Copy Terminal Reference",
     find: "Find in Terminal",
+    split: "Split Terminal",
+    splitRight: "Split Right",
+    splitDown: "Split Down",
+    splitFailed: "Could not split the terminal. Check its working directory and try again.",
+    restart: "Restart Terminal",
+    restartFailed: "Could not restart the shell. Check that its directory and shell are still available.",
     clear: "Clear Scrollback",
     quickCommands: "Quick Commands",
     manageQuickCommands: "Manage Quick Commands…",
@@ -45,6 +51,12 @@ const labels = {
     copyContext: "复制终端上下文",
     copyReference: "复制终端引用",
     find: "在终端中查找",
+    split: "拆分终端",
+    splitRight: "向右拆分",
+    splitDown: "向下拆分",
+    splitFailed: "无法拆分终端。请检查终端的当前目录后重试。",
+    restart: "重启终端",
+    restartFailed: "无法重启终端。请确认原来的目录和 Shell 仍可用。",
     clear: "清除终端滚动历史",
     quickCommands: "快捷命令",
     manageQuickCommands: "管理快捷命令…",
@@ -78,6 +90,10 @@ export function createTerminalContextMenu(
     canPaste(): boolean;
     paste(text: string): void;
     find(): void;
+    split?(axis: "horizontal" | "vertical"): Promise<unknown>;
+    canSplit?(): boolean;
+    restart?(): Promise<unknown>;
+    canRestart?(): boolean;
     canClear(): boolean;
     clear(): void;
     quickCommands?: {
@@ -197,6 +213,15 @@ export function createTerminalContextMenu(
             { id: "copyContext", label: t.copyContext },
             ...(reference ? [{ id: "copyReference", label: t.copyReference }] : []),
             { id: "find", label: t.find },
+            ...(options.canSplit?.() ? [{
+              id: "split",
+              label: t.split,
+              children: [
+                { id: "splitRight", label: t.splitRight },
+                { id: "splitDown", label: t.splitDown },
+              ],
+            }] : []),
+            ...(options.canRestart?.() ? [{ id: "restart", label: t.restart }] : []),
             ...(commandItems ? [{
               id: "quickCommands",
               label: t.quickCommands,
@@ -240,6 +265,16 @@ export function createTerminalContextMenu(
             break;
           case "find":
             options.find();
+            break;
+          case "splitRight":
+          case "splitDown":
+            if (options.canSplit?.())
+              await options.split?.(action === "splitRight" ? "horizontal" : "vertical")
+                .catch(() => notify(t.splitFailed, "error"));
+            break;
+          case "restart":
+            if (options.canRestart?.())
+              await options.restart?.().catch(() => notify(t.restartFailed, "error"));
             break;
           case "clear":
             if (options.canClear()) options.clear();

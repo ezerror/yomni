@@ -31,6 +31,145 @@ import { TerminalControl } from "../src/control";
 
 beforeEach(() => spawned.splice(0));
 
+function restartFixture(start?: (attempt: number, pty: FakePty) => void | Promise<void>) {
+  const lifetime = new AbortController();
+  const ptys: FakePty[] = [];
+  const launchInputs: Array<{ executable: string; args: string[]; cwd: string; cols: number; rows: number }> = [];
+  let configuredShell = process.execPath;
+  const openPanel = vi.fn(async () => {});
+  const control = new TerminalControl({
+    ...processHost(() => lifetime.signal, async (input) => {
+      launchInputs.push(input);
+      const pty = new FakePty();
+      ptys.push(pty);
+      await start?.(ptys.length, pty);
+      return pty;
+    }),
+    signal: lifetime.signal,
+    config: { read: async () => ({ values: { integratedShell: configuredShell } }) },
+    panels: { open: openPanel },
+  } as never);
+  return {
+    control,
+    context: {
+      sessionId: "session", projectId: "project", runId: "run",
+      workspacePath: process.cwd(), signal: lifetime.signal,
+    },
+    ptys,
+    launchInputs,
+    openPanel,
+    configureShell: (shell: string) => { configuredShell = shell; },
+    dispose: () => lifetime.abort(),
+  };
+}
+
+it("restarts an exited shell through the same binding with its original launch and monotonic output", async () => {
+  const fixture = restartFixture();
+  const { control, context, launchInputs, ptys, openPanel } = fixture;
+  try {
+    const { tabId } = await control.open({ cwd: "tests" }, context, false, "original-pane");
+    const port = control.port(tabId, context);
+    const originalProcessId = port.processId;
+    const output = vi.fn();
+    const exit = vi.fn();
+    const unsubscribe = port.subscribe(output, exit);
+    port.resize(79, 22);
+    ptys[0]!.data?.("old shell output");
+    const cursor = port.snapshot().nextCursor;
+    control.scrollback({ tabId, clearThrough: cursor }, context);
+    ptys[0]!.exit?.({ exitCode: 7 });
+    expect(exit).toHaveBeenCalledExactlyOnceWith({ id: tabId, exitCode: 7 });
+    fixture.configureShell("a-different-shell");
+
+    const result = await control.restart({ tabId }, context);
+    expect(result).toMatchObject({ tabId, alive: true, exitCode: null, restartable: true });
+    expect(port.processId).not.toBe(originalProcessId);
+    expect(launchInputs[1]).toEqual({ ...launchInputs[0], cols: 79, rows: 22 });
+    expect(port.snapshot()).toMatchObject({ id: tabId, raw: "", baseOffset: cursor, nextCursor: cursor });
+    expect(control.read({ tabId, cursor: 0 }, context).lostOutput).toBe(true);
+    expect(control.scrollback({ tabId }, context).clearOffsets).toEqual([]);
+    expect(openPanel).not.toHaveBeenCalled();
+    expect(control.list(context).terminals).toHaveLength(1);
+
+    ptys[0]!.data?.("stale shell output");
+    ptys[0]!.exit?.({ exitCode: 8 });
+    ptys[1]!.data?.("new shell output");
+    expect(output).toHaveBeenCalledTimes(2);
+    expect(output).toHaveBeenLastCalledWith({ id: tabId, data: "new shell output", offset: cursor });
+    expect(exit).toHaveBeenCalledTimes(1);
+    port.write("new shell input\r");
+    expect(ptys[0]!.writes).toEqual([]);
+    expect(ptys[1]!.writes).toEqual(["new shell input\r"]);
+    await control.focus({ tabId }, context);
+    expect(openPanel).toHaveBeenCalledWith("yomni.terminal.panel", "original-pane", context);
+    unsubscribe();
+  } finally {
+    fixture.dispose();
+  }
+});
+
+it("leaves the exited shell and its output available after restart startup fails", async () => {
+  const fixture = restartFixture((attempt) => {
+    if (attempt === 2) throw new Error("Could not launch replacement shell");
+  });
+  const { control, context, ptys } = fixture;
+  try {
+    const { tabId } = await control.open({}, context, false);
+    await expect(control.restart({ tabId }, context)).rejects.toThrow("Only an exited shell");
+    ptys[0]!.data?.("old shell output");
+    ptys[0]!.exit?.({ exitCode: 3 });
+    const port = control.port(tabId, context);
+    const before = port.snapshot();
+    await expect(control.restart({ tabId }, { ...context, sessionId: "other" }))
+      .rejects.toThrow("Terminal tab unavailable");
+    await expect(control.restart({ tabId }, context)).rejects.toThrow("Could not launch replacement shell");
+    expect(port.snapshot()).toEqual(before);
+    await expect(control.restart({ tabId }, context)).resolves.toMatchObject({ tabId, alive: true });
+  } finally {
+    fixture.dispose();
+  }
+});
+
+it("discards a late replacement after its original pane is closed", async () => {
+  let allowStart!: () => void;
+  const starting = new Promise<void>((resolve) => { allowStart = resolve; });
+  const fixture = restartFixture((attempt) => attempt === 2 ? starting : undefined);
+  const { control, context, ptys } = fixture;
+  try {
+    const { tabId } = await control.open({}, context, false);
+    ptys[0]!.exit?.({ exitCode: 0 });
+    const port = control.port(tabId, context);
+    const restart = expect(control.restart({ tabId }, context)).rejects.toThrow("Terminal tab unavailable");
+    await vi.waitFor(() => expect(ptys).toHaveLength(2));
+    const stop = vi.spyOn(ptys[1]!, "kill");
+    await expect(control.restart({ tabId }, context)).rejects.toThrow("already restarting");
+    port.close?.();
+    allowStart();
+    await restart;
+    expect(stop).toHaveBeenCalledOnce();
+    expect(control.list(context).terminals).toEqual([]);
+  } finally {
+    allowStart();
+    fixture.dispose();
+  }
+});
+
+it("never implicitly restarts an agent launch", async () => {
+  const fixture = restartFixture();
+  const { control, context, ptys } = fixture;
+  try {
+    const { tabId, restartable } = await control.open({}, context, false, "agent-pane", {
+      name: "Agent", executable: process.execPath, args: [], cwd: context.workspacePath,
+    });
+    expect(restartable).toBe(false);
+    ptys[0]!.exit?.({ exitCode: 0 });
+    await expect(control.restart({ tabId }, context)).rejects.toThrow("Only an exited shell");
+    expect(ptys).toHaveLength(1);
+  } finally {
+    fixture.dispose();
+  }
+});
+
 it("runs a saved command once in the new terminal after shell readiness and panel acceptance", async () => {
   const lifetime = new AbortController();
   const cancelled = new AbortController();

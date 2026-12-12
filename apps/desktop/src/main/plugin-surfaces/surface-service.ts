@@ -21,6 +21,8 @@ import type {
   PluginUiView,
   PluginSurfaceBounds,
   PluginSurfaceSnapshot,
+  PluginPanelOpenOptions,
+  PluginPanelSplitSource,
   PluginPanelRevealTarget,
   PluginTerminalPort,
   SessionId,
@@ -896,6 +898,49 @@ export class SurfaceService {
       throw new Error("Page scope request unavailable");
     pending.finish(sessionId);
   }
+  private readonly panelPlacements = new Map<
+    string,
+    { sender: WebContents; finish: (placed: boolean) => void }
+  >();
+  resolvePanelPlacement(sender: WebContents, requestId: string, placed: boolean): void {
+    const pending = this.panelPlacements.get(requestId);
+    if (!pending || pending.sender !== sender)
+      throw new Error("Panel placement request unavailable");
+    pending.finish(placed);
+  }
+  private async placeSplitPanel(
+    sender: WebContents,
+    event: { id: string; projectId?: string; sessionId: string; title: string; resource: string },
+    split: PluginPanelSplitSource,
+    signal: AbortSignal,
+  ): Promise<void> {
+    signal.throwIfAborted();
+    const requestId = randomUUID();
+    const placed = await new Promise<boolean>((resolve, reject) => {
+      const expired = () => finish(false);
+      const timer = setTimeout(expired, 5000);
+      const finish = (accepted: boolean) => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", expired);
+        sender.off("destroyed", expired);
+        this.panelPlacements.delete(requestId);
+        resolve(accepted);
+      };
+      signal.addEventListener("abort", expired, { once: true });
+      sender.once("destroyed", expired);
+      this.panelPlacements.set(requestId, { sender, finish });
+      try {
+        sender.send("surfaces:open-panel", { ...event, split: { ...split, requestId } });
+      } catch (error) {
+        reject(error);
+        finish(false);
+      }
+    });
+    if (!placed) {
+      signal.throwIfAborted();
+      throw new Error("Source panel is no longer available for splitting");
+    }
+  }
   /** Resolve project-only navigation using the trusted shell, never a plugin's guess at a conversation. */
   async currentPageContext(
     context: import("@yomni/contracts").ToolContext,
@@ -1001,6 +1046,7 @@ export class SurfaceService {
     context: import("@yomni/contracts").ToolContext,
     id: string,
     resource?: string,
+    options?: PluginPanelOpenOptions,
   ): Promise<void> {
     context.signal.throwIfAborted();
     const scope = await this.dataScope(context);
@@ -1017,11 +1063,22 @@ export class SurfaceService {
       throw new Error(
         "Panel must belong to this plugin and support the source scope",
       );
+    const split = options?.splitFrom;
+    if (split && (
+      !context.sessionId ||
+      !resource ||
+      resource === split.resource ||
+      descriptor.scope === "project" ||
+      (split.axis !== "horizontal" && split.axis !== "vertical")
+    ))
+      throw new Error("Panel split requires a new conversation panel");
     const navigation = filePanelNavigation(
       context.sessionId,
       context.projectId,
     );
-    const parent = navigation?.window ?? findNativeWindow() ?? this.navigationWindow();
+    const parent = split
+      ? currentNativeWindow()
+      : navigation?.window ?? findNativeWindow() ?? this.navigationWindow();
     if (!parent || (navigation && parent.isDestroyed()))
       throw new Error("Application window unavailable");
     // Conversation-bound panels opened from a project surface use the same
@@ -1053,6 +1110,15 @@ export class SurfaceService {
       context.signal,
     );
     context.signal.throwIfAborted();
+    if (split && resource) {
+      return this.placeSplitPanel(parent.webContents, {
+        id,
+        ...(projectId ? { projectId } : {}),
+        sessionId: context.sessionId,
+        title: view.title,
+        resource,
+      }, split, context.signal);
+    }
     if (navigation?.switchConversation && projectId) {
       parent.webContents.send("surfaces:open-conversation", {
         projectId,

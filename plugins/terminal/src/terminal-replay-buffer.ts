@@ -9,10 +9,11 @@ const surrogatePair = /[\uD800-\uDBFF][\uDC00-\uDFFF]/;
 export class TerminalReplayBuffer {
   private readonly chunks: string[] = [];
   private length = 0;
-  private start = 0;
   private escapePrefix = "";
   private replayDirectory = "";
   private replayLink = "";
+
+  constructor(private start = 0) {}
 
   get baseOffset() { return this.start; }
   get nextCursor() { return this.start + this.length; }

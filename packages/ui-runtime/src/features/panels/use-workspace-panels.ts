@@ -10,9 +10,13 @@ import {
   closeTabs,
   focusPane,
   initialDockLayout,
+  moveTabToRegion,
+  openTab,
+  openTabBeside,
   paneForTab,
   selectTab,
   type DockLayout,
+  type SplitAxis,
 } from "./dock-layout";
 import {
   loadWorkspace,
@@ -158,6 +162,34 @@ export function useWorkspacePanels(
     [current, changed],
   );
   return {
+    insertBeside(
+      scope: string,
+      source: PanelTab,
+      target: PanelTab,
+      axis: SplitAxis,
+      main: boolean,
+    ) {
+      const state = byId.get(scope);
+      if (
+        !state ||
+        !state.tabs.includes(source) ||
+        state.tabs.some((tab) => tab.key === target.key)
+      )
+        return false;
+      const layout = main
+        ? target.mainOnly
+          ? state.layout
+          : {
+              ...moveTabToRegion(openTab(state.layout, target.key), target.key, "right"),
+              visible: state.layout.visible,
+            }
+        : openTabBeside(state.layout, source.key, target.key, axis, crypto.randomUUID());
+      if (!main && state.layout === layout) return false;
+      state.layout = layout;
+      state.tabs = [...state.tabs, target];
+      changed(state);
+      return true;
+    },
     origin(scope: string) {
       const state = byId.get(scope);
       if (!state) return;

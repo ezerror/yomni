@@ -277,6 +277,17 @@
   min-width: 0;
   min-height: 0;
 }
+.panel-main-split-content,
+.panel-main-split-leaf {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.panel-main-split-leaf {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
 .panel-pane .yomni-panel-dock-header {
   min-width: 0;
 }

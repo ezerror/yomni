@@ -74,6 +74,15 @@ export function registerSurfaces(
     });
   };
   registerPanelMenu(options.menuFrontends);
+  handle("surfaces:panel-placement", (event, raw: unknown) => {
+    if (event.senderFrame !== event.sender.mainFrame)
+      throw new Error("Panel placement request unavailable");
+    const value = z.object({
+      requestId: z.string().uuid(),
+      placed: z.boolean(),
+    }).strict().parse(raw);
+    service.resolvePanelPlacement(event.sender, value.requestId, value.placed);
+  });
   handle("surfaces:page-scope-reply", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");

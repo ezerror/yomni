@@ -4,9 +4,13 @@ import {
   initialDockLayout,
   moveTabToRegion,
   openTab,
+  openTabBeside,
   paneForTab,
   paneIds,
   regionForPane,
+  removePane,
+  resizePaneTree,
+  splitPaneTree,
   splitTab,
 } from "../src/features/panels/dock-layout";
 
@@ -71,5 +75,35 @@ describe("dock layout", () => {
     expect(layout.paneTabs["right-root"]).toEqual([]);
     layout = closeTabs(layout, ["only"]);
     expect(layout.regions.right).toEqual({ kind: "pane", id: "right-root" });
+  });
+
+  it("opens a child beside the exact source tab without moving the source", () => {
+    const layout = moveTabToRegion(openTab(
+      openTab(initialDockLayout(), "unrelated"),
+      "source",
+    ), "source", "bottom");
+    const origin = { ...layout, expandedPane: "bottom-root" };
+    const split = openTabBeside(origin, "source", "child", "horizontal", "new-pane");
+    expect(split.regions.bottom).toMatchObject({ kind: "split", axis: "horizontal" });
+    expect(split.paneTabs).toEqual({
+      "right-root": ["unrelated"],
+      "bottom-root": ["source"],
+      "new-pane": ["child"],
+    });
+    expect(split.activeTabs["bottom-root"]).toBe("source");
+    expect(split.focusedPane).toBe("new-pane");
+    expect(split.expandedPane).toBeNull();
+    expect(openTabBeside(split, "source", "child", "horizontal", "other")).toBe(split);
+    expect(openTabBeside(split, "closed", "another", "horizontal", "other")).toBe(split);
+  });
+
+  it("nests main-tab panes beside the chosen leaf and contracts on close", () => {
+    const root = splitPaneTree({ kind: "pane", id: "source" }, "source", "horizontal", "child");
+    const nested = splitPaneTree(root, "child", "vertical", "sibling");
+    expect(paneIds(nested)).toEqual(["source", "child", "sibling"]);
+    const resized = resizePaneTree(nested, "split-sibling", 0.99);
+    expect(resized).toMatchObject({ ratio: 0.5, second: { axis: "vertical", ratio: 0.8 } });
+    expect(removePane(resized, "sibling")).toEqual(root);
+    expect(removePane(root, "source")).toEqual({ kind: "pane", id: "child" });
   });
 });

@@ -848,10 +848,10 @@ app.whenReady().then(async () => {
   webPages = registerWebPreview(surfaces);
   plugins.webPages = (owner, command, context, ownerSignal) =>
     webPages.execute(owner, command, context, ownerSignal);
-  plugins.panels = (owner, id, resource, context, close) =>
+  plugins.panels = (owner, id, resource, context, close, options) =>
     close
       ? surfaces.closePluginPanel(owner, context, id, resource)
-      : surfaces.openPluginPanel(owner, context, id, resource);
+      : surfaces.openPluginPanel(owner, context, id, resource, options);
   plugins.revealPanel = (owner, id, resource, context, target) =>
     surfaces.revealPluginPanel(owner, context, id, resource, target);
   let closing = false;

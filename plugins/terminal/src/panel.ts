@@ -115,6 +115,50 @@ export function registerTerminalPanel(
             return control.focus(value as never, context);
           case terminalReferenceFocusCommand:
             return control.focusReference(value as Parameters<TerminalControl["focusReference"]>[0], context);
+          case "yomni.terminal.restart":
+            return control.restart({ tabId: String(value.tabId) }, context);
+          case "yomni.terminal.split":
+            return withWorkspaceOperation(yomni.context, context, async () => {
+              const panels = yomni.context.panels;
+              if (!panels) throw new Error("Terminal panel host unavailable");
+              const tabId = String(value.tabId);
+              const source = control.splitEnvironment(tabId, context);
+              const remote = isRemotePath(source.cwd);
+              if ((remote && !source.connection) ||
+                (source.wslLocation && !source.wslLocation.distribution))
+                throw new Error("Terminal execution environment unavailable");
+              const directory = typeof value.cwd === "string"
+                ? await resolveTerminalFile(".", source.cwd, {
+                    workingDirectory: value.cwd,
+                    wslLocation: source.wslLocation,
+                    signal: context.signal,
+                  })
+                : { kind: "directory", path: source.cwd };
+              if (directory?.kind !== "directory")
+                throw new Error("The terminal's working directory is unavailable");
+              const opened = await control.open({
+                cwd: remote ? remotePath(directory.path).path : directory.path,
+                shellPath: source.shellPath,
+                wsl: source.wslLocation,
+              }, context, false);
+              try {
+                const active = control.splitEnvironment(tabId, context);
+                if (remote && (active.connection !== source.connection ||
+                  control.splitEnvironment(opened.tabId, context).connection !== source.connection))
+                  throw new Error("The terminal's SSH connection has changed");
+                await panels.open("yomni.terminal.panel", JSON.stringify({ tabId: opened.tabId }), context, {
+                  splitFrom: {
+                    resource: source.resource,
+                    axis: value.axis as "horizontal" | "vertical",
+                  },
+                });
+                return { opened: true };
+              } catch (error) {
+                // A cancelled placement can revoke the request while its session still owns the child.
+                await control.close({ tabId: opened.tabId }, { ...context, signal: yomni.context.signal }, false).catch(() => {});
+                throw error;
+              }
+            });
           case "yomni.terminal.list":
             return control.list(context);
           case "yomni.terminal.input":
@@ -325,7 +369,7 @@ export function registerTerminalPanel(
     // Temporary action transport: 65536 characters may expand sixfold in JSON.
     commandLimits: { maxInputChars: 400_000 },
     commands: [
-      ...["input", "resize", "close", "read", "list", "link", "scrollback"].map(
+      ...["input", "resize", "close", "read", "list", "link", "scrollback", "split", "restart"].map(
         (name) => `yomni.terminal.${name}`,
       ),
       "yomni.files.open",
@@ -359,6 +403,7 @@ export function registerTerminalPanel(
       transfers.get(resource)?.();
       return {
         ...port,
+        get processId() { return port.processId; },
         close() {
           port.close?.();
           if (tabs.get(resource) === tabId) tabs.delete(resource);
@@ -384,6 +429,7 @@ export function registerTerminalPanel(
             tabId,
             binding,
             cwd: terminal.cwd,
+            restartable: terminal.restartable,
             shiftEnter: terminal.shiftEnter,
             windowsInputRecords:
               process.platform === "win32" &&

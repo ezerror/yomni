@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { processHost } from "./helpers/process-host.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const require = createRequire(import.meta.url);
@@ -164,6 +164,8 @@ test("Yomni command declarations match registration; panel is conversation-bound
     assert.equal(f.panel.act, undefined);
     assert.ok(f.panel.commands.includes("yomni.terminal.link"));
     assert.ok(f.panel.commands.includes("yomni.terminal.reference.focus"));
+    assert.ok(f.panel.commands.includes("yomni.terminal.split"));
+    assert.ok(f.panel.commands.includes("yomni.terminal.restart"));
     assert.ok(f.panel.commands.includes("yomni.files.open"));
     assert.ok(f.panel.commands.includes("yomni.host.browser.open"));
     assert.ok(f.panel.commands.includes("yomni.terminal.scrollback"));
@@ -554,6 +556,79 @@ test("focus and close use the original manual panel resource", () =>
     assert.equal(closed.at(-1).resource, request.resource);
     assert.equal(f.ptys[0].killed, 1);
   }));
+
+test("restarting keeps the original pane resource and updates its bound process port", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-restart-"));
+  try {
+    await fixture(async (f) => {
+      const context = { ...f.context(), workspacePath: await realpath(root) };
+      const request = requestFor(f);
+      const { data } = await f.panel.render(request, context);
+      const input = { tabId: data.tabId };
+      const port = f.panel.bindTerminal(request, context);
+      const previousProcess = port.processId;
+      assert.ok(previousProcess);
+      assert.equal(data.restartable, true);
+      f.ptys[0].emit("previous output\r\n");
+      for (const exit of f.ptys[0].exits) exit({ exitCode: 0 });
+      assert.equal(port.snapshot().alive, false);
+      f.host.panels.open = async () => { throw new Error("Restart must reuse its pane"); };
+      const restarted = await f.run("restart", input, context);
+      assert.equal(restarted.tabId, data.tabId);
+      assert.equal(port.snapshot().alive, true);
+      assert.notEqual(port.processId, previousProcess);
+      assert.equal(port.snapshot().raw, "");
+      await port.write("replacement input");
+      assert.deepEqual(f.ptys[0].writes, []);
+      assert.deepEqual(f.ptys[1].writes, ["replacement input"]);
+      assert.equal((await f.panel.render(request, context)).data.tabId, data.tabId);
+      assert.equal(f.ptys.length, 2);
+      await assert.rejects(f.run("restart", input, context), /exited shell/);
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("splitting uses the reported directory and rolls back only the rejected child pane", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-split-"));
+  try {
+    const child = join(root, "with space");
+    await mkdir(child);
+    await fixture(async (f) => {
+      const context = { ...f.context(), workspacePath: await realpath(root) };
+      const request = requestFor(f);
+      const { data } = await f.panel.render(request, context);
+      let placement;
+      f.host.panels.open = async (id, resource, scope, options) => {
+        placement = { id, resource, scope, options };
+      };
+      const input = { tabId: data.tabId, cwd: child, axis: "horizontal" };
+      assert.deepEqual(await f.run("split", input, context), { opened: true });
+      assert.equal(placement.id, f.panel.id);
+      assert.equal(placement.scope.sessionId, context.sessionId);
+      assert.deepEqual(placement.options, {
+        splitFrom: { resource: request.resource, axis: "horizontal" },
+      });
+      const childTab = JSON.parse(placement.resource).tabId;
+      assert.notEqual(childTab, data.tabId);
+      assert.equal((await f.run("read", { tabId: childTab }, context)).cwd, await realpath(child));
+      assert.equal(f.ptys[0].killed, 0);
+      assert.equal(f.ptys[1].killed, 0);
+
+      f.host.panels.open = async () => { throw new Error("The pane moved"); };
+      await assert.rejects(f.run("split", input, context), /The pane moved/);
+      assert.equal(f.ptys[0].killed, 0);
+      assert.equal(f.ptys[1].killed, 0);
+      assert.equal(f.ptys[2].killed, 1);
+      assert.equal((await f.run("list", {}, context)).terminals.length, 2);
+      await assert.rejects(f.run("split", { ...input, cwd: join(root, "missing") }, context));
+      assert.equal(f.ptys.length, 3);
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test("wait rejects when its terminal closes, without returning old output", () =>
   fixture(async (f) => {

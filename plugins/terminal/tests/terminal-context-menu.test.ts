@@ -50,7 +50,11 @@ test("copies visible and recent text, joining soft wraps before trimming", () =>
   expect(text).toMatch(/some words\nend 界\nmenu$/);
 });
 
-function menuFixture(withDrafts = true, terminalReference?: () => string | undefined) {
+function menuFixture(
+  withDrafts = true,
+  terminalReference?: () => string | undefined,
+  actions: Partial<Pick<Parameters<typeof createTerminalContextMenu>[3], "canSplit" | "split" | "canRestart" | "restart" | "locale">> = {},
+) {
   let available = true;
   let trimSelection = true;
   const normal = buffer([{ text: "Recent terminal output" }]);
@@ -90,6 +94,7 @@ function menuFixture(withDrafts = true, terminalReference?: () => string | undef
     canClear: () => available,
     clear: vi.fn(),
     beforeOpen: vi.fn(),
+    ...actions,
   };
   return {
     api, call, clipboard, options, terminal, deactivate: () => { available = false; },
@@ -97,6 +102,86 @@ function menuFixture(withDrafts = true, terminalReference?: () => string | undef
     menu: createTerminalContextMenu(terminal as unknown as Terminal, api, clipboard, options),
   };
 }
+
+test.each([
+  ["splitRight", "horizontal"],
+  ["splitDown", "vertical"],
+] as const)("routes %s to the originating terminal's split action", async (action, axis) => {
+  const split = vi.fn(async (_axis: "horizontal" | "vertical") => {});
+  const fixture = menuFixture(true, undefined, { canSplit: () => true, split });
+  fixture.api.menu.show.mockResolvedValueOnce(action);
+  await fixture.menu.show(12, 24);
+  expect(fixture.api.menu.show.mock.calls[0]?.[0].items).toContainEqual({
+    id: "split", label: "Split Terminal", children: [
+      { id: "splitRight", label: "Split Right" },
+      { id: "splitDown", label: "Split Down" },
+    ],
+  });
+  expect(split).toHaveBeenCalledExactlyOnceWith(axis);
+});
+
+test("offers restart only when an exited shell is eligible and rechecks before activation", async () => {
+  let eligible = false;
+  const restart = vi.fn(async () => {});
+  const fixture = menuFixture(true, undefined, { canRestart: () => eligible, restart });
+  fixture.api.menu.show.mockResolvedValue("restart");
+  await fixture.menu.show(12, 24);
+  expect(fixture.api.menu.show.mock.calls[0]?.[0].items.some((item) => item.id === "restart")).toBe(false);
+  expect(restart).not.toHaveBeenCalled();
+
+  eligible = true;
+  await fixture.menu.show(12, 24);
+  expect(fixture.api.menu.show.mock.calls[1]?.[0].items).toContainEqual({
+    id: "restart", label: "Restart Terminal",
+  });
+  expect(restart).toHaveBeenCalledOnce();
+
+  fixture.api.menu.show.mockImplementationOnce(async () => {
+    eligible = false;
+    return "restart";
+  });
+  await fixture.menu.show(12, 24);
+  expect(restart).toHaveBeenCalledOnce();
+});
+
+test("does not split after the originating shell exits or the pane loses availability", async () => {
+  let alive = true;
+  const split = vi.fn(async (_axis: "horizontal" | "vertical") => {});
+  const fixture = menuFixture(true, undefined, { canSplit: () => alive, split });
+  fixture.api.menu.show.mockImplementationOnce(async () => {
+    alive = false;
+    return "splitRight";
+  });
+  await fixture.menu.show(12, 24);
+  expect(split).not.toHaveBeenCalled();
+
+  await fixture.menu.show(12, 24);
+  expect(fixture.api.menu.show.mock.calls[1]?.[0].items.some((item) => item.id === "split")).toBe(false);
+  alive = true;
+  fixture.api.menu.show.mockImplementationOnce(async () => {
+    fixture.deactivate();
+    return "splitDown";
+  });
+  await fixture.menu.show(12, 24);
+  expect(split).not.toHaveBeenCalled();
+});
+
+test.each(["restart", "splitRight"] as const)("reports %s failures without exposing process errors", async (action) => {
+  const fail = vi.fn(async () => { throw new Error("internal process details"); });
+  const fixture = menuFixture(true, undefined, {
+    canSplit: () => true, split: fail, canRestart: () => true, restart: fail,
+    locale: () => "zh-CN",
+  });
+  fixture.api.menu.show.mockResolvedValueOnce(action);
+  await fixture.menu.show(12, 24);
+  expect(fail).toHaveBeenCalledOnce();
+  expect(fixture.api.toast.show).toHaveBeenCalledExactlyOnceWith({
+    level: "error", text: expect.stringMatching(/[\u4e00-\u9fff]/),
+  });
+  expect(fixture.api.toast.show).not.toHaveBeenCalledWith(expect.objectContaining({
+    text: expect.stringContaining("internal process"),
+  }));
+});
 
 test("copies only the reference of the terminal that opened the menu", async () => {
   let reference = "term_ab12cd34-de56-4f78-9abc-de0123456789";

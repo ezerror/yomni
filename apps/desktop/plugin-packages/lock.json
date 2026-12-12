@@ -74,11 +74,11 @@
       }
     },
     {
-      "sha256": "aa7c5c522c6cdf31b689ae10978a75181358c4b4da3690aa7d3dd29d2a9bdd28",
-      "generation": "655b2423961bba66882ca91a0b259fe8f8647329c6b945b901fc485604ca4afe",
+      "sha256": "a7c6cc06c76ff861c5f646194368c9c671118d6282dc25c60a1f2e7de4b60eb3",
+      "generation": "7f90559d8feec12e29b9cd8d9aaf22dcf96c0eb5dedb4549af7f2d6840a68587",
       "id": "yomni.app-conversations",
       "version": "1.0.0",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-655b2423961b.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-7f90559d8fee.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
       "platform": "win32",
       "arch": "x64",
@@ -87,7 +87,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "c18d95ca094aa2b17f32e890afe4b03e2bae2d9d",
+        "commit": "9191eef05eb3ad47646ed31ab5b5f76f4422e036",
         "dirty": true
       }
     },
@@ -110,20 +110,20 @@
       }
     },
     {
+      "sha256": "19b6ff3ecd5eed8d274ddafe91cd1dccb3ec6ff12d02328a4b53febd588ee2ed",
+      "generation": "ea0a35427c91f9a47dba66fa9d715b43ccad3e9d94e5f4d35815b85afa707135",
       "id": "yomni.app-shell",
       "version": "1.0.0",
-      "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-a641089f3c83.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-ea0a35427c91.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "420a2d0f22985a352fd38e72ad984e1b0d16b72f988156d620a081bf446e7da8",
-      "generation": "a641089f3c832ef4ab194d0270a3bba79782a239a8cdd6346ac48ab4328f7aea",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "app-shell",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "c18d95ca094aa2b17f32e890afe4b03e2bae2d9d",
+        "commit": "9191eef05eb3ad47646ed31ab5b5f76f4422e036",
         "dirty": true
       }
     },
@@ -1031,17 +1031,17 @@
       "id": "yomni.terminal",
       "version": "0.8.3",
       "directory": "terminal",
-      "package": "yomni.terminal-0.8.3-win32-x64-149-23d1d2589f0c.yomni.tgz",
+      "package": "yomni.terminal-0.8.3-win32-x64-149-4283794e1f08.yomni.tgz",
       "packageName": "@yomni/plugin-terminal",
-      "sha256": "abf8d608543452a2578de6440aac7dd9495203cf722be628819166714cf9e29b",
-      "generation": "23d1d2589f0c43a887de563851c8c7cb44ef0890477d6a943c6eed04271e6090",
+      "sha256": "636e52c6d658f5c4a805db32b28591f971fc1b3e144bf4ace74228b4628b7c7e",
+      "generation": "4283794e1f0864cb5190f83dcea859895bec4dc2d7f17a3e560c211f9c77cff7",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/terminal",
-        "commit": "a9d1c5a50e517f0f0cea5c9b71345c2af06fd2d9",
+        "commit": "9191eef05eb3ad47646ed31ab5b5f76f4422e036",
         "dirty": true
       }
     },

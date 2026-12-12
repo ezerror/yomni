@@ -1,5 +1,16 @@
 import type { ToolContext } from "./plugins";
 
+export interface PluginPanelSplitSource {
+  readonly resource?: string | undefined;
+  /** Horizontal places the new panel on the right, vertical below. */
+  readonly axis: "horizontal" | "vertical";
+}
+
+export interface PluginPanelOpenOptions {
+  /** Open a new instance beside the panel invoking the current command. */
+  readonly splitFrom?: PluginPanelSplitSource;
+}
+
 export interface PluginPanelRevealTarget {
   readonly sessionId: string;
   /** Check that the plugin's backing resource is still available before navigation. */
@@ -12,6 +23,7 @@ export interface PluginPanelsApi {
     id: string,
     resource: string | undefined,
     context: ToolContext,
+    options?: PluginPanelOpenOptions,
   ): Promise<void>;
   /** Reveal an owned panel in another conversation bound to the same workspace. */
   reveal?(

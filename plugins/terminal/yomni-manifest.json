@@ -715,6 +715,7 @@
     "yomni.context.command": 1,
     "yomni.context.processPort": 1,
     "yomni.context.panels.reveal": 1,
+    "yomni.context.panels.splitPlacement": 1,
     "yomni.command.settings": 1,
     "yomni.plugin.tools.workspaceEffects": 1,
     "yomni.services.callerAuthority": 1,
@@ -1568,6 +1569,36 @@
               "tabId",
               "data"
             ]
+          }
+        },
+        {
+          "id": "yomni.terminal.restart",
+          "title": "Restart an exited shell in its terminal",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.process.spawn"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": { "tabId": { "type": "string", "minLength": 36, "maxLength": 36 } },
+            "required": ["tabId"]
+          }
+        },
+        {
+          "id": "yomni.terminal.split",
+          "title": "Split a terminal in its current directory",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.process.spawn", "yomni.fs.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "tabId": { "type": "string", "minLength": 36, "maxLength": 36 },
+              "cwd": { "type": "string", "minLength": 1, "maxLength": 4096 },
+              "axis": { "enum": ["horizontal", "vertical"] }
+            },
+            "required": ["tabId", "axis"]
           }
         },
         {

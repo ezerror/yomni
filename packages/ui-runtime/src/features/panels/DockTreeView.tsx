@@ -1,4 +1,5 @@
 import { usePanels } from "./PanelProvider";
+import { useTranslation } from "react-i18next";
 import {
   paneIds,
   visibleExpandedPane,
@@ -37,6 +38,38 @@ export function DockTreeView({
         compactHeader={region === "bottom" || !topRow}
       />
     );
+  return (
+    <PanelSplit
+      node={node}
+      expandedPane={expandedPane}
+      resize={panels.resizeSplit}
+      first={<DockTreeView node={node.first} topRow={topRow} region={region} />}
+      second={
+        <DockTreeView
+          node={node.second}
+          topRow={topRow && node.axis === "horizontal"}
+          region={region}
+        />
+      }
+    />
+  );
+}
+
+export function PanelSplit({
+  node,
+  expandedPane,
+  resize,
+  first,
+  second,
+}: {
+  node: Extract<DockNode, { kind: "split" }>;
+  expandedPane?: string | null;
+  resize: (id: string, ratio: number) => void;
+  first: React.ReactNode;
+  second: React.ReactNode;
+}) {
+  const { i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
   const horizontal = node.axis === "horizontal";
   return (
     <div className="panel-split" data-axis={node.axis}>
@@ -50,14 +83,16 @@ export function DockTreeView({
               : undefined,
         }}
       >
-        <DockTreeView node={node.first} topRow={topRow} region={region} />
+        {first}
       </div>
       <div
         className="panel-split-handle"
         style={{ display: expandedPane ? "none" : undefined }}
         role="separator"
         tabIndex={0}
-        aria-label={horizontal ? "调整左右面板" : "调整上下面板"}
+        aria-label={horizontal
+          ? (zh ? "调整左右面板" : "Resize side-by-side panels")
+          : (zh ? "调整上下面板" : "Resize stacked panels")}
         aria-orientation={horizontal ? "vertical" : "horizontal"}
         aria-valuenow={Math.round(node.ratio * 100)}
         onKeyDown={(event) => {
@@ -74,7 +109,7 @@ export function DockTreeView({
                 : 0;
           if (direction) {
             event.preventDefault();
-            panels.resizeSplit(node.id, node.ratio + direction);
+            resize(node.id, node.ratio + direction);
           }
         }}
         onPointerDown={(event) => {
@@ -98,7 +133,7 @@ export function DockTreeView({
           };
           update(event.nativeEvent);
           const done = () => {
-            panels.resizeSplit(node.id, ratio);
+            resize(node.id, ratio);
             container.removeAttribute("data-dragging");
             container.style.removeProperty("--split-guide");
             window.removeEventListener("pointermove", update);
@@ -122,11 +157,7 @@ export function DockTreeView({
               : undefined,
         }}
       >
-        <DockTreeView
-          node={node.second}
-          topRow={topRow && horizontal}
-          region={region}
-        />
+        {second}
       </div>
     </div>
   );

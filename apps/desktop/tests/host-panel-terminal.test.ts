@@ -183,6 +183,36 @@ it("admits a host-rendered terminal only with a panel and process grant", () => 
     ).toThrow();
 });
 
+it("keeps a bound terminal's process identity current after an in-place restart", () => {
+  const controller = new AbortController();
+  let processId = "process-a";
+  const source: PluginTerminalPort = {
+    ...fixture().port,
+    get processId() { return processId; },
+  };
+  const bindTerminal = vi.fn(() => source);
+  const registry = new UiRegistry(() => true);
+  registry.register("example.term", {
+    id: "example.term.panel",
+    slot: "yomni.ui.panel",
+    hostRenderer: "terminal",
+    nativeCapabilities: ["terminal"],
+    requiredPermissions: ["yomni.process.spawn"],
+    render: async () => ({ title: "Terminal", children: [] }),
+    bindTerminal,
+  }, controller.signal);
+  const bound = registry.bindTerminal(
+    { id: "example.term.panel", sessionId: "s", locale: "en" },
+    { projectId: "p", sessionId: "s", runId: "test", signal: controller.signal },
+  );
+  expect(bound.processId).toBe("process-a");
+  processId = "process-b";
+  expect(bound.processId).toBe("process-b");
+  expect(bound.snapshot().id).toBe("pty-a");
+  expect(bindTerminal).toHaveBeenCalledOnce();
+  controller.abort();
+});
+
 it("reserves a replacement before render and releases its PTY only after the last panel closes", () => {
   const f = fixture();
   const pool = new HostPanelTerminals();
