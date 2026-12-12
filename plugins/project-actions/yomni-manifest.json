@@ -13,6 +13,10 @@
     }
   },
   "permissions": [
+    "yomni.conversations.read",
+    "yomni.conversations.write",
+    "yomni.runs.schedule",
+    "yomni.workspace-resources.manage",
     "yomni.fs.read",
     "yomni.fs.write",
     "yomni.process.spawn",
@@ -23,6 +27,16 @@
     "yomni.runs.intercept"
   ],
   "tools": [],
+  "consumes": {
+    "taskReview": { "contract": "yomni.git.task-review", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic" },
+    "comparisonRecords": { "contract": "yomni.conversations.records.query", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic" },
+    "comparisonRecordChanges": { "contract": "yomni.conversations.records.write", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic" },
+    "comparisonRuns": { "contract": "yomni.runs.scheduling", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic" },
+    "comparisonResources": { "contract": "yomni.workspaces.resources", "apiVersion": 1, "autoBind": true, "optional": true, "bindingMode": "dynamic" }
+  },
+  "frontends": {
+    "comparison": { "root": "dist/ui", "entry": "comparison.html" }
+  },
   "hostRenderers": {
     "entry": {
       "root": "dist/ui",
@@ -30,6 +44,8 @@
     }
   },
   "requiresHost": {
+    "yomni.context.panels": 1,
+    "yomni.context.services": 1,
     "yomni.extension.conversation.header.entry": 1,
     "yomni.context.command": 1,
     "yomni.context.public": 1,
@@ -46,6 +62,15 @@
   },
   "declarations": {
     "provides": {
+      "commands": [{
+        "id": "yomni.project-actions.start-comparison", "title": "Run model comparison", "visibility":"private", "readOnly":false,
+        "requiredPermissions":["yomni.runs.schedule","yomni.workspace-resources.manage","yomni.conversations.read","yomni.conversations.write","yomni.process.spawn","yomni.storage.read","yomni.storage.write","yomni.fs.read"],
+        "inputSchema":{"type":"object","properties":{"id":{"type":"string","maxLength":36},"prompt":{"type":"string","minLength":1,"maxLength":60000},"models":{"type":"array","items":{"type":"string","minLength":1},"minItems":2}},"required":["id","prompt","models"],"additionalProperties":false}
+      },{
+        "id": "yomni.project-actions.open-comparison-result", "title": "Open model result", "visibility": "private", "readOnly": false,
+        "requiredPermissions": ["yomni.runs.schedule", "yomni.fs.read", "yomni.storage.read"],
+        "inputSchema": { "type":"object", "properties":{"sessionId":{"type":"string","minLength":1,"maxLength":200},"view":{"enum":["diff","preview"]}}, "required":["sessionId","view"], "additionalProperties":false }
+      }],
       "slots": [
         {
           "id": "yomni.project-actions.workspace",
@@ -73,6 +98,8 @@
         }
       ],
       "access": [
+        {"id":"yomni.project-actions.start-comparison","title":"Run model comparison","description":"Run a task once per selected model in separate worktrees.","effect":"execute","scope":"conversation","target":{"kind":"command","id":"yomni.project-actions.start-comparison"},"locales":{"zh":{"title":"启动模型对比","description":"由选中的模型分别在独立工作树执行同一任务。"}}},
+        {"id":"yomni.project-actions.open-comparison-result","title":"Open model result","description":"Open a comparison run’s recorded changes in its own conversation.","effect":"execute","scope":"conversation","target":{"kind":"command","id":"yomni.project-actions.open-comparison-result"},"locales":{"zh":{"title":"打开模型结果","description":"在结果会话中查看对比任务记录的改动。"}}},
         {
           "id": "yomni.project-actions.support.cleanup-provider.deliver",
           "title": "Remove deleted conversation data",
@@ -158,6 +185,7 @@
     },
     "consumes": {
       "commands": [
+        { "id": "yomni.frontend.open-conversation", "reason": "Open a selected comparison conversation" },
         {
           "id": "yomni.process.start",
           "reason": "运行 Git 与文件管理器"
@@ -207,6 +235,7 @@
         }
       ],
       "slots": [
+        { "id": "yomni.project-actions.model-comparison", "target": { "slot": "yomni.app-conversations.panels", "version": 1 }, "content": { "renderer": "yomni.project-actions.model-comparison" } },
         {
           "id": "yomni.project-actions.header",
           "target": {
@@ -236,6 +265,10 @@
     }
   },
   "optionalPermissions": [
+    "yomni.conversations.read",
+    "yomni.conversations.write",
+    "yomni.runs.schedule",
+    "yomni.workspace-resources.manage",
     "yomni.agent-support.manage",
     "yomni.agent-support.intercept"
   ]

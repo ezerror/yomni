@@ -441,6 +441,9 @@ function ProjectCard({
                 moreLabel={more}
                 lessLabel={less}
               />
+              <Button className="project-row" variant="ghost" onClick={() => void act("compare-models")}>
+                <GitFork size={16} /><span>{label("模型对比", "Compare models")}</span>
+              </Button>
             </>
           )}
         </div>

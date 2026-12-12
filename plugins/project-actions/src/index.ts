@@ -18,11 +18,13 @@ import {
 } from "./git";
 import { ScriptStore, type ProjectScript } from "./scripts";
 import { WorktreeSetup } from "./worktree-setup";
+import { comparisonPanel, modelComparison } from "./model-comparison";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 import manifest from "../yomni-manifest.json";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import type { TaskHandle } from "@yomni/contracts";
 
-type DomainPluginContext = PluginContext & AgentPluginCapabilities;
+type DomainPluginContext = PluginContext & AgentPluginCapabilities & Pick<DesktopPluginCapabilities, "panels">;
 
 export interface ProjectState {
   workspace: string;
@@ -55,6 +57,7 @@ const labels: Record<string, string> = {
 
 const activateContributions: PluginModule<DomainPluginContext>["activate"] =
   async (host) => {
+    const comparison = modelComparison(host);
     const store = new ScriptStore(join(host.storagePath, "scripts"));
     const setup = new WorktreeSetup(host.storagePath);
     const states = new Map<string, ProjectState>();
@@ -81,6 +84,14 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     };
     host.signal.addEventListener("abort", () => states.clear(), { once: true });
     return {
+      commands: manifest.declarations.provides.commands.map(definition => ({
+        ...definition, visibility: "private" as const,
+        run: async (input, execution) => {
+          if (definition.id === "yomni.project-actions.open-comparison-result") return comparison.open(input, execution.context);
+          await comparison.launch(input as Parameters<typeof comparison.launch>[0], execution.context);
+          return {started:true};
+        },
+      })),
       runHooks: [{
         id: "initialize-worktree",
         beforePrompt: (request) => setup.prepare(host, request),
@@ -114,7 +125,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             "yomni.storage.read",
             "yomni.storage.write",
           ],
-          actions: Object.keys(labels),
+          actions: [...Object.keys(labels), "compare-models"],
           actionLimits: { maxValueChars: 20000 },
           async render(_request, context) {
             return {
@@ -125,6 +136,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             };
           },
           async act(action, context, request) {
+            if (action.id === "compare-models") {
+              if (!host.panels) throw new ActionError("Reopen the project conversation and try again.");
+              await host.panels.open(comparisonPanel, undefined, context);
+              return;
+            }
             if (
               !labels[action.id] ||
               !context.workspacePath ||
@@ -295,6 +311,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             }
           },
         },
+        comparison.renderer,
       ],
     };
   };

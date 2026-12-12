@@ -76,7 +76,7 @@ export class ReviewCommands {
         ? (JSON.parse(execution.request.resource) as ReviewInput)
         : {};
       const runId = input.runId ?? resource.runId;
-      const resourcePath =
+      let resourcePath =
         !input.runId || input.runId === resource.runId
           ? resource.path
           : undefined;
@@ -128,6 +128,9 @@ export class ReviewCommands {
                 removed: 0,
               })
             : await this.changes.current(context, scope, root, options);
+      if (!resourcePath && resource.view === "preview" && runId === review.runId && runId === resource.runId) {
+        resourcePath = artifactPage(review.files) ?? review.files.find(file => file.status !== "deleted" && /\.(md|markdown)$/i.test(file.path))?.path;
+      }
       const requested = input.path ?? resourcePath;
       const path = review.files.some((file) => file.path === requested)
         ? requested

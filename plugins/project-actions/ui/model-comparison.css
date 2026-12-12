@@ -1,0 +1,82 @@
+.model-comparison {
+  display: grid;
+  gap: 18px;
+  padding: 14px;
+  color: var(--yomni-ink);
+  background: var(--yomni-page);
+  min-height: 100vh;
+  box-sizing: border-box;
+  align-content: start;
+  font-family: var(--yomni-font-ui, inherit);
+}
+.model-comparison form,
+.model-comparison fieldset {
+  display: grid;
+  gap: 6px;
+}
+.model-comparison form > button {
+  justify-self: start;
+}
+.model-comparison fieldset {
+  margin: 0;
+  padding: 4px 0 8px;
+  border: 0;
+}
+.model-comparison fieldset .yomni-toggle-row {
+  min-height: 30px;
+  height: auto;
+  margin: 0;
+  padding: 3px 6px;
+  border: 0;
+  box-shadow: none;
+}
+.model-comparison fieldset .yomni-toggle-row label {
+  font-size: 13px;
+  font-weight: 500;
+}
+.model-comparison .comparison-new {
+  justify-self: start;
+}
+.model-comparison legend,
+.model-comparison small,
+.model-comparison code,
+.model-comparison header span {
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+.model-comparison h2 {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.comparison-members {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.comparison-members article {
+  border: 1px solid var(--yomni-border);
+  border-radius: 6px;
+  padding: 9px;
+  min-width: 0;
+}
+.comparison-members header,
+.comparison-members footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.comparison-members header {
+  justify-content: space-between;
+}
+.comparison-members p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 220px;
+  overflow: auto;
+}
+.comparison-members footer {
+  margin-top: 7px;
+}

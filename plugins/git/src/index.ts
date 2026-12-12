@@ -163,7 +163,26 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     });
     return {
       ...(await plugin.activate(host)),
-      services: { "yomni.git.review-annotations": annotations.service() },
+      services: {
+        "yomni.git.review-annotations": annotations.service(),
+        "yomni.git.task-review": {
+          contract: "yomni.git.task-review", apiVersion: 1,
+          methods: {
+            open: {
+              requiredPermissions: ["yomni.fs.read"],
+              async call(raw, context) {
+                const { runId, view, taskId, workbenchId } = (raw ?? {}) as Record<string, unknown>;
+                if (!context.sessionId || typeof runId !== "string" || !runId || runId.length > 200 ||
+                  typeof taskId !== "string" || typeof workbenchId !== "string" ||
+                  (view !== "diff" && view !== "preview") || !host.panels?.revealTask)
+                  throw new Error("Open a result from its task conversation.");
+                await host.panels.revealTask("yomni.git.panel", JSON.stringify({ runId, ...(view === "preview" ? { view } : {}) }), { taskId, workbenchId });
+                return { opened: true };
+              },
+            },
+          },
+        },
+      },
       async sessionDeleted(event, signal) {
         await watches.remove(event.sessionId);
         await changes.deleteSession(event.sessionId, signal);

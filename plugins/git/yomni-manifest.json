@@ -140,6 +140,7 @@
   "declarations": {
     "provides": {
       "access": [
+        {"id":"yomni.git.task-review.open","title":"Open task changes","description":"Open the captured changes for a task owned by the calling plugin.","effect":"execute","scope":"conversation","target":{"kind":"service-method","contract":"yomni.git.task-review","operation":"open"},"locales":{"zh":{"title":"打开任务改动","description":"在调用插件创建的任务会话中查看本轮差异或文件预览。"}}},
         {
           "id": "yomni.git.pull-request.status",
           "title": "Read followed pull request",
@@ -815,6 +816,7 @@
     }
   },
   "provides": {
+    "yomni.git.task-review": { "contract":"yomni.git.task-review","apiVersion":1 },
     "yomni.git.review-annotations": {
       "contract": "yomni.git.review-annotations",
       "apiVersion": 1
