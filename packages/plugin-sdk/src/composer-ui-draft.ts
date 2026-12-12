@@ -72,6 +72,7 @@ export function useComposerDraft(
     references: draft.references ?? [],
     setReferences: (references: readonly ComposerContextReference[]) =>
       update({ references }),
+    setTurnAgent: (turnAgent: ComposerDraft["turnAgent"]) => update({ turnAgent }),
     setSkill: (
       skill: ComposerSkill | undefined,
     ) => update({ skill }),

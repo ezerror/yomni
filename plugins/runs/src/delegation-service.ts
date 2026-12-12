@@ -210,7 +210,7 @@ export class DelegationService {
       if (!reports?.length) throw new Error("Nested delegation is unavailable");
       return { parent, bound: true, reports };
     }
-    const binding = conversation.executionBinding;
+    const binding = parent.turnBinding ?? conversation.executionBinding;
     return {
       parent,
       bound: !!binding,

@@ -7,7 +7,13 @@ import {
   type Ref,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { AtSign } from "@yomni/ui/icons";
+import type {
+  ChatComposerProps,
+  ComposerTurnAgent,
+} from "@yomni/plugin-sdk/composer-ui";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { Button, IconButton } from "@yomni/ui/primitives";
+import { AtSign, Bot, X } from "@yomni/ui/icons";
 import type { ComposerContextReference } from "@yomni/contracts";
 
 export interface MentionNavigation {
@@ -18,6 +24,7 @@ export function ComposerMentions({
   sessionId,
   query,
   onSelect,
+  listTurnAgents,
   onClose,
   navigation,
 }: {
@@ -25,15 +32,51 @@ export function ComposerMentions({
   projectId: string;
   sessionId?: string | undefined;
   query: string;
-  onSelect: (reference: ComposerContextReference) => void;
+  listTurnAgents?: ChatComposerProps["listTurnAgents"];
+  onSelect: (item: ComposerContextReference | ComposerTurnAgent) => void;
   onClose: () => void;
 }) {
-  const { services, scopedComposer, scopedPlugins, observePluginChanges } = useComposerServices();
+  const { services, scopedComposer, scopedPlugins, observePluginChanges } =
+    useComposerServices();
   const { t, i18n } = useTranslation("core");
+  const [agents, setAgents] = useState<readonly ComposerTurnAgent[]>([]);
+  const [agentError, setAgentError] = useState(false);
+  const [agentsLoading, setAgentsLoading] = useState(!!listTurnAgents);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setAgents([]);
+    setAgentsLoading(!!listTurnAgents);
+    setAgentError(false);
+    if (listTurnAgents)
+      void listTurnAgents(signal)
+        .then((result) => {
+          if (!signal.aborted) setAgents(result);
+        })
+        .catch(() => {
+          if (!signal.aborted) setAgentError(true);
+        })
+        .finally(() => {
+          if (!signal.aborted) setAgentsLoading(false);
+        });
+    return () => controller.abort();
+  }, [listTurnAgents]);
+  const matches = listTurnAgents
+    ? agents.filter(({ name }) =>
+        name.toLowerCase().includes(query.toLowerCase()),
+      )
+    : [];
   const [items, setItems] = useState<ComposerContextReference[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(0);
+  const count = items.length + matches.length;
+  useEffect(() => {
+    list.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [selected, count]);
   const [pages, setPages] = useState<Record<string, string>>({});
   const searchVersion = useRef(0);
   const paging = useRef(false);
@@ -76,8 +119,9 @@ export function ComposerMentions({
           return next;
         });
       }
-    } catch (cause) {
-      if (version === searchVersion.current) setError(String(cause));
+    } catch {
+      if (version === searchVersion.current)
+        setError(t("conversation.contextUnavailable"));
     } finally {
       paging.current = false;
       if (version === searchVersion.current) setLoading(false);
@@ -115,8 +159,9 @@ export function ComposerMentions({
         text: result.text,
         truncated: result.truncated,
       });
-    } catch (cause) {
-      if (version === previewVersion.current) setError(String(cause));
+    } catch {
+      if (version === previewVersion.current)
+        setError(t("conversation.contextUnavailable"));
     } finally {
       if (version === previewVersion.current) setPreviewLoading(false);
     }
@@ -125,27 +170,39 @@ export function ComposerMentions({
     navigation,
     () => ({
       key(key) {
-        if (!items.length) return;
+        if (!count || agentsLoading) return;
         if (key === "Enter") {
           if (preview && !preview.truncated) {
             onSelect(preview.reference);
             return;
           }
-          const item = items[selected % items.length];
+          const agent = matches[selected];
+          if (agent) {
+            onSelect(agent);
+            return;
+          }
+          const item = items[selected - matches.length];
           if (item && !previewLoading) void inspect(item);
         } else {
           setPreview(null);
           previewVersion.current++;
           setPreviewLoading(false);
           setSelected(
-            (value) =>
-              (value + (key === "ArrowDown" ? 1 : -1) + items.length) %
-              items.length,
+            (value) => (value + (key === "ArrowDown" ? 1 : -1) + count) % count,
           );
         }
       },
     }),
-    [items, selected, onSelect, preview, previewLoading],
+    [
+      items,
+      matches,
+      count,
+      agentsLoading,
+      selected,
+      onSelect,
+      preview,
+      previewLoading,
+    ],
   );
   useEffect(() => {
     let active = true;
@@ -193,8 +250,8 @@ export function ComposerMentions({
         if (results.some((result) => result.status === "rejected"))
           setError(t("conversation.contextUnavailable"));
       })()
-        .catch((cause) => {
-          if (active) setError(String(cause));
+        .catch(() => {
+          if (active) setError(t("conversation.contextUnavailable"));
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -208,40 +265,83 @@ export function ComposerMentions({
     };
   }, [projectId, sessionId, query, i18n.language, t]);
   return (
-    <div className="composer-mentions" aria-label={t("conversation.mentions")}>
+    <div
+      className="composer-mentions"
+      aria-label={t("conversation.mentions")}
+      data-agent-list={
+        matches.length && !items.length && !preview ? true : undefined
+      }
+    >
+      {matches.length > 0 && (
+        <div className="composer-mentions-heading">
+          {t("conversation.turnAgent")}
+          <Tooltip content={t("conversation.closeMentions")}>
+            <IconButton
+              type="button"
+              variant="ghost"
+              aria-label={t("conversation.closeMentions")}
+              onClick={onClose}
+            >
+              <X size={14} />
+            </IconButton>
+          </Tooltip>
+        </div>
+      )}
       <div role="status">
-        {loading
+        {(loading || agentsLoading) && !count
           ? t("conversation.contextSearching")
-          : error || (!items.length ? t("conversation.contextEmpty") : "")}
+          : error ||
+            (agentError
+              ? t("conversation.turnAgentUnavailable")
+              : !count
+                ? t("conversation.contextEmpty")
+                : "")}
       </div>
-      <div role="listbox" aria-label={t("conversation.mentions")}>
-        {items.map((item, index) => (
-          <button
+      <div ref={list} role="listbox" aria-label={t("conversation.mentions")}>
+        {matches.map((agent, index) => (
+          <Button
+            key={JSON.stringify(agent.reference)}
             type="button"
+            variant={index === selected ? "secondary" : "ghost"}
             role="option"
+            className="composer-turn-agent"
             aria-selected={index === selected}
+            onClick={() => onSelect(agent)}
+          >
+            <Bot size={15} aria-hidden="true" />
+            <strong>{agent.name}</strong>
+          </Button>
+        ))}
+        {items.map((item, index) => (
+          <Button
+            type="button"
+            variant={
+              index + matches.length === selected ? "secondary" : "ghost"
+            }
+            role="option"
+            aria-selected={index + matches.length === selected}
             key={JSON.stringify([item.providerId, item.resourceId])}
             onClick={() => void inspect(item)}
           >
             <AtSign size={15} aria-hidden="true" />
             <span>
               <strong>{item.title}</strong>
-              <small>{item.providerId}</small>
             </span>
-          </button>
+          </Button>
         ))}
       </div>
       {previewLoading && (
         <p role="status">{t("conversation.contextSearching")}</p>
       )}
       {!!Object.keys(pages).length && (
-        <button
+        <Button
+          variant="ghost"
           type="button"
           disabled={loading}
           onClick={() => void loadMore()}
         >
           {t("conversation.moreReferences")}
-        </button>
+        </Button>
       )}
       {preview && (
         <section aria-label={t("conversation.contextPreview")}>
@@ -258,15 +358,21 @@ export function ComposerMentions({
           {preview.truncated ? (
             <p role="alert">{t("conversation.contextLimit")}</p>
           ) : (
-            <button type="button" onClick={() => onSelect(preview.reference)}>
+            <Button
+              type="button"
+              size="small"
+              onClick={() => onSelect(preview.reference)}
+            >
               {t("conversation.addReference")}
-            </button>
+            </Button>
           )}
         </section>
       )}
-      <button type="button" onClick={onClose}>
-        {t("conversation.closeMentions")}
-      </button>
+      {!matches.length && (
+        <Button type="button" variant="ghost" onClick={onClose}>
+          {t("conversation.closeMentions")}
+        </Button>
+      )}
     </div>
   );
 }

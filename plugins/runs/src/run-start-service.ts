@@ -140,6 +140,22 @@ export class RunStartService {
         queued)
     )
       throw new Error("The interrupted run can no longer be continued");
+    // Continuing an interrupted turn must retain its original role and tool policy.
+    if (input.resumeRunId) {
+      if (input.turnExecutor) throw new Error("Cannot switch assistants while resuming");
+      const previous = current?.messages.find(
+        (message) => message.id === current.run?.startMessageId,
+      )?.turnAgent;
+      if (previous) input = { ...input, turnExecutor: previous.reference };
+    }
+    if (
+      input.turnExecutor &&
+      (!input.projectId || input.executor || current?.executionBinding ||
+        current?.delegateExecution || current?.delegationSource || current?.scheduledSource ||
+        current?.sideConversation || current?.hidden || delegate || input.contextMode ||
+        input.executionMode === "goal" || (queued && !queued.setupActivity))
+    )
+      throw new Error("Select a single assistant in an ordinary project chat");
     if (current?.workspaceBinding)
       workspacePath = await this.workspacePath(
         input.projectId,
@@ -154,7 +170,7 @@ export class RunStartService {
       signal: signal ?? new AbortController().signal,
       ...(workspacePath ? { workspacePath } : {}),
     };
-    if (input.executor || current?.executionBinding) {
+    if (input.turnExecutor || input.executor || current?.executionBinding) {
       if (
         input.executor &&
         !current?.executionBinding &&
@@ -173,6 +189,8 @@ export class RunStartService {
         current?.executionBinding,
         executorContext,
       );
+      if (input.turnExecutor && executionBinding?.kind !== "agent")
+        throw new Error("Choose an available assistant for this turn");
       if (executionBinding)
         input = { ...input, selection: executionBinding.execution.selection };
     }
@@ -225,6 +243,10 @@ export class RunStartService {
       );
     const { profile, attachments } = await this.inputs.prepare(input);
     stage("prepare.inputs");
+    const turnBinding = input.turnExecutor ? executionBinding : undefined;
+    if (turnBinding && (profile.connection?.kind === "agent" ||
+        profile.harnesses?.some((harness) => harness.id === input.selection.harness && harness.protocol)))
+      throw new Error("Choose a model that supports assistant roles");
     const approvalMode = launchedAgentApprovalMode(current?.launchApproval, profile);
     if (
       input.workspaceGuard === "allow" &&
@@ -362,7 +384,9 @@ export class RunStartService {
       conversation = await this.conversations.beginRun(
         input.sessionId,
         input.projectId,
-        message,
+        turnBinding
+          ? { ...message, turnAgent: { reference: turnBinding.reference, name: turnBinding.name } }
+          : message,
         {
           version: 1,
           runId,
@@ -388,7 +412,7 @@ export class RunStartService {
         },
         queued?.id,
         current?.workspaceBinding?.resourceId ?? null,
-        executionBinding,
+        turnBinding ? undefined : executionBinding,
       );
       stage("prepare.conversation.begin");
     } catch (error) {
@@ -402,6 +426,7 @@ export class RunStartService {
     let activated = false;
     try {
       this.registry.activate(runId, {
+        ...(turnBinding ? { turnBinding } : {}),
         selection: { ...input.selection },
         external: profile.connection?.kind === "agent" ||
           !!profile.harnesses?.some((harness) => harness.id === input.selection.harness && harness.protocol),
@@ -429,20 +454,13 @@ export class RunStartService {
         sessionId: input.sessionId,
       });
       this.checkpoints.clearStart(input.sessionId, runId);
+      const duration = (executionBinding?.execution ?? conversation.delegateExecution)?.limits.maxDurationMs;
       const pendingInputIds = new Set(conversation.pendingInputs?.map(({ id }) => id));
       return {
         input,
         ...(executionBinding ? { executionBinding } : {}),
         ...(independentSource ? { independentSource } : {}),
-        ...((
-          conversation.executionBinding?.execution ??
-          conversation.delegateExecution
-        )?.limits.maxDurationMs
-          ? {
-              delegateDurationMs: (conversation.executionBinding?.execution ??
-                conversation.delegateExecution)!.limits.maxDurationMs,
-            }
-          : {}),
+        ...(duration ? { delegateDurationMs: duration } : {}),
         runId,
         messages: conversation.messages
           .filter((message) => !pendingInputIds.has(message.id))

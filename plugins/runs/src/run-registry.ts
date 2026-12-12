@@ -1,6 +1,8 @@
 import type { ModelSelection, RunId, SessionId } from "./domain";
 
 export interface ActiveRun {
+  /** Stays in memory and expires with the run, including on cancellation. */
+  readonly turnBinding?: import("./domain").ConversationExecutionBinding;
   readonly selection: ModelSelection;
   readonly external: boolean;
   readonly profileId: string;

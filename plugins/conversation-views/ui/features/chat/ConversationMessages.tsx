@@ -183,7 +183,7 @@ export const ConversationMessages = memo(function ConversationMessages({
               sessionId={sessionId}
               compact={mode === "cli"}
               turnId={turn.id}
-              identity={identity}
+              identity={turn.user?.turnAgent ? { name: turn.user.turnAgent.name } : identity}
               detail={detail}
               deletion={deletion}
               bookmarks={bookmarks}

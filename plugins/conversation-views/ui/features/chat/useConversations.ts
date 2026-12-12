@@ -637,6 +637,7 @@ export function useConversations(
     },
     executorDefault?: ConversationExecutorRef,
     allowDraftExecutor = true,
+    turnExecutor?: ConversationExecutorRef,
   ): Promise<{ sessionId: string; runId: string }> {
     const restoringVersion = selectionVersion.current;
     if (!activeRef.current && restoration.current) await restoration.current;
@@ -691,6 +692,7 @@ export function useConversations(
         : undefined);
     if (
       newSession &&
+      !turnExecutor &&
       !executor &&
       !hidden &&
       !draftBinding &&
@@ -752,6 +754,7 @@ export function useConversations(
         sessionId: target.id,
         content,
         ...(executor ? { executor } : {}),
+        ...(turnExecutor ? { turnExecutor } : {}),
         selection,
         attachmentIds,
         ...(contextMode ? { contextMode } : {}),

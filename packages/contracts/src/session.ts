@@ -83,6 +83,11 @@ export interface AttachmentExtraction {
 }
 
 export interface ChatMessage {
+  /** Committed attribution for one turn. Resolve the reference again on retry. */
+  readonly turnAgent?: {
+    readonly reference: import("./conversation-executors").ConversationExecutorRef;
+    readonly name: string;
+  };
   /** Internal boundary for a run continued without a new user message. */
   readonly continuationOf?: RunId;
   /** Presentation receipt for a previous run, excluded from model input. */

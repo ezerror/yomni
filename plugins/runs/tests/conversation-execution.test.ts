@@ -43,6 +43,27 @@ const teamStart = {
   executor: { source: "provider.source", id: "team" },
 } as StartRunInput;
 describe("conversation execution policy snapshots", () => {
+  it("uses the current model with the chosen agent's role and tools and rejects teams", async () => {
+    const { executor, ...plain } = teamStart;
+    const input = { ...plain, turnExecutor: executor! };
+    const definition = organizedTeam();
+    const resolveExecution = vi.fn(async (role) => ({
+      prompt: role.prompt, toolIds: role.tools, selection: role.selection, limits: {},
+    }));
+    const delegation = { resolveExecution } as never;
+    await expect(prepareConversationExecution(input, undefined,
+      async () => ({ owner: "provider", definition }), delegation, context,
+    )).rejects.toThrow("individual assistant");
+    const agent = await prepareConversationExecution(input, undefined,
+      async () => ({ owner: "provider", definition: {
+        ...definition, kind: "agent", reportsTo: undefined,
+        role: { ...definition.role, selection: { ...selection, model: "other" } },
+      } }), delegation, context,
+    );
+    expect(agent?.execution).toMatchObject({ prompt: "Coordinate", toolIds: ["read"], selection });
+    expect(agent?.members).toEqual([]);
+  });
+
   it("freezes reporting edges and host-admitted worker grants independently of the coordinator role", async () => {
     const definition = organizedTeam();
     const resolve = vi.fn(async () => ({ owner: "provider", definition }));

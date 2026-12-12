@@ -235,10 +235,12 @@ export class RunExecutionService {
         }
       }
       const conversation = await this.conversations.get(input.sessionId);
-      const primary = !!conversation?.executionBinding;
-      const delegate =
-        conversation?.executionBinding?.execution ??
-        conversation?.delegateExecution;
+      const turnBinding = this.registry.get(runId)?.turnBinding;
+      if (input.turnExecutor && (!turnBinding || !this.delegation))
+        throw new Error("The selected assistant is unavailable. Select it again.");
+      const binding = turnBinding ?? conversation?.executionBinding;
+      const primary = !!binding;
+      const delegate = binding?.execution ?? conversation?.delegateExecution;
       const independent =
         !!conversation?.scheduledSource && !conversation.delegationSource;
       const organizationControlOwner =
@@ -279,7 +281,7 @@ export class RunExecutionService {
               independent,
               primary,
               manager: !primary && !!organizationControlOwner,
-              team: conversation?.executionBinding?.kind === "team",
+              team: binding?.kind === "team",
               executor: this.delegation.scopedExecutor(
                 delegate,
                 {

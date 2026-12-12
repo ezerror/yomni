@@ -26,6 +26,8 @@ export interface StartRunInput {
   readonly executor?:
     | import("./conversation-executors").ConversationExecutorRef
     | undefined;
+  /** Resolve a single agent for this run only, without binding the session. */
+  readonly turnExecutor?: import("./conversation-executors").ConversationExecutorRef;
   /** User-selected behavior for this turn. Persisted with the initiating message. */
   readonly executionMode?: "default" | "goal" | undefined;
   /** Host-selected override for a plugin-owned canvas run. */

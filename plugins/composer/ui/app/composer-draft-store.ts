@@ -21,6 +21,11 @@ const executorSchema = z
   .object({ source: z.string().min(1).max(120), id: z.string().min(1).max(64) })
   .strict();
 
+const turnAgentSchema = z.object({
+  reference: executorSchema,
+  name: z.string().min(1),
+}).strict();
+
 export function createComposerDraftStore(accountKey: string, storage: Storage = accountStorage(accountKey)): ComposerDraftController {
  const lifetime = new AbortController();
  const localStorage = storage;
@@ -173,7 +178,9 @@ function readComposerDraft(key: string): ComposerDraft {
       typeof value.input === "string" &&
       Array.isArray(value.attachments)
     ) {
+      const turnAgent = turnAgentSchema.safeParse(value.turnAgent);
       draft = {
+        ...(turnAgent.success ? { turnAgent: turnAgent.data } : {}),
         ...(executorSchema.safeParse(value.executor).success
           ? { executor: executorSchema.parse(value.executor) }
           : {}),
@@ -228,6 +235,7 @@ function updateComposerDraft(
     patch = { ...patch, execution: executionSchema.parse(patch.execution) };
   const next = { ...readComposerDraft(key), ...patch };
   if (next.executor) executorSchema.parse(next.executor);
+  if (next.turnAgent) turnAgentSchema.parse(next.turnAgent);
   cache.set(key, next);
   listeners.get(key)?.forEach((listener) => listener());
   try {
@@ -237,6 +245,7 @@ function updateComposerDraft(
       !next.references?.length &&
       !next.skill &&
       !next.execution &&
+      !next.turnAgent &&
       !next.executor
     )
       localStorage.removeItem(key);
@@ -249,8 +258,8 @@ function updateComposerDraft(
 
 /** Persist first so history can only be consumed after the draft has a durable copy. */
 function stageEmptyComposerDraft(key: string, draft: ComposerDraft) {
-  const emptyDraft = (value: Pick<ComposerDraft, "input" | "attachments" | "references" | "skill">) =>
-    !value.input && !value.attachments?.length && !value.references?.length && !value.skill;
+  const emptyDraft = (value: Pick<ComposerDraft, "input" | "attachments" | "references" | "skill" | "turnAgent">) =>
+    !value.input && !value.attachments?.length && !value.references?.length && !value.skill && !value.turnAgent;
   if (lifetime.signal.aborted || unavailableDraft(key)) return undefined;
   const previous = readComposerDraft(key);
   if (!emptyDraft(previous)) return undefined;
@@ -317,6 +326,7 @@ function moveNewComposerDraft(
       value.references?.length ||
       value.skill ||
       value.execution ||
+      value.turnAgent ||
       value.executor
     )
       localStorage.setItem(target, JSON.stringify(value));

@@ -10,7 +10,9 @@ import type {
 } from "@yomni/contracts";
 export type ComposerSkill = { id: string; name: string };
 export const composerSkillMarker = "\uFFFC";
+export type ComposerTurnAgent = NonNullable<ChatMessage["turnAgent"]>;
 export type ComposerDraft = {
+  turnAgent?: ComposerTurnAgent | undefined;
   executor?: ConversationExecutorRef | undefined;
   input: string;
   attachments: readonly Attachment[];
@@ -130,6 +132,9 @@ export function restoreFailedDraft(
   failed: ComposerDraft,
 ): ComposerDraft {
   return {
+    ...(current.turnAgent || failed.turnAgent
+      ? { turnAgent: current.turnAgent ?? failed.turnAgent }
+      : {}),
     ...(current.skill || failed.skill
       ? { skill: current.skill ?? failed.skill }
       : {}),
@@ -247,6 +252,9 @@ export function useComposerDrafts(accountKey = ""): ComposerDraftController {
 }
 
 export interface ChatComposerProps {
+  readonly turnAgent?: ComposerTurnAgent | undefined;
+  readonly onTurnAgent?: ((agent: ComposerTurnAgent | undefined) => void) | undefined;
+  readonly listTurnAgents?: ((signal: AbortSignal) => Promise<readonly ComposerTurnAgent[]>) | undefined;
   /** Workspace controls rendered before the composer's approval control. */
   readonly toolbarContext?: import("react").ReactNode;
   readonly launchApprovalMode?: import("@yomni/contracts").ApprovalMode | undefined;

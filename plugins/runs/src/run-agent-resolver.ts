@@ -182,7 +182,9 @@ export class RunAgentResolver {
     const executor = delegate?.executor ?? this.executor;
     const modeInstructions = () =>
       executionModeInstructions(input.executionMode);
-    const roleInstructions = delegate?.primary
+    const roleInstructions = input.turnExecutor
+      ? "You are the assistant selected for this turn only. Answer the current request using the conversation history and follow your role instructions and tool policy. Do not delegate."
+      : delegate?.primary
       ? "You are the user's selected assistant. Follow the saved role instructions and tool policy for this conversation. Coordinate the configured team when needed and report the result to the user."
       : delegate?.independent
         ? "You are working in an independent task-owned conversation. Complete the assigned task using only the supplied tools. You may ask the user questions through the supplied interaction tools. User follow-ups retain this role and tool policy. You cannot delegate further."

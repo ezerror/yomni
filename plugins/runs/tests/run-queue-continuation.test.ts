@@ -42,6 +42,18 @@ function harness(items: ChatMessage[] = [queued]) {
 }
 
 describe("RunQueueContinuation", () => {
+  it("does not carry a guest role or resume target into the next queued message", async () => {
+    const { continuation, start } = harness();
+    await continuation.continue({
+      ...input, turnExecutor: { source: "roles", id: "guest" },
+      resumeRunId: "previous" as StartedRun["runId"],
+    });
+    expect(start).toHaveBeenCalledWith(
+      { ...input, content: queued.content, attachmentIds: [] },
+      queued, expect.anything(),
+    );
+  });
+
   it("honors each queued harness after a switch and keeps legacy messages on the previous selection", async () => {
     const selection = { ...input.selection, harness: "next.runtime" };
     const first = { ...queued, queueSelection: selection };

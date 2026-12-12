@@ -126,6 +126,7 @@ export function ConversationExecutorPicker({
         if (item)
           updateComposerDraft(key, {
             executor: item.kind === "default" ? undefined : item.reference,
+            ...(item.kind === "default" ? {} : { turnAgent: undefined }),
           });
       }}
       actions={[

@@ -19,6 +19,8 @@ export async function prepareConversationExecution(
   delegation: Pick<DelegationService, "resolveExecution">,
   context: ToolContext,
 ): Promise<ConversationExecutionBinding | undefined> {
+  if (input.turnExecutor && (stored || input.executor))
+    throw new Error("A turn cannot replace a bound assistant");
   if (stored) {
     if (
       input.executor &&
@@ -72,9 +74,12 @@ export async function prepareConversationExecution(
       execution: { ...stored.execution, selection: execution.selection },
     };
   }
-  if (!input.executor) return undefined;
+  const reference = input.turnExecutor ?? input.executor;
+  if (!reference) return undefined;
   if (!resolve) throw new Error("智能体目录暂不可用，请稍后重试");
-  const { owner, definition } = await resolve(input.executor, context);
+  const { owner, definition } = await resolve(reference, context);
+  if (input.turnExecutor && definition.kind !== "agent")
+    throw new Error("Choose an individual assistant for this turn");
   const reportsTo = structuredClone(definition.reportsTo);
   const managers = reportingManagers(
     { ...definition, reportsTo },
@@ -89,7 +94,7 @@ export async function prepareConversationExecution(
   if (!definition.role) throw new Error("智能体配置缺少工作指令，请检查配置");
   try {
     const execution = await delegation.resolveExecution(
-      definition.modelPolicy === "conversation"
+      input.turnExecutor || definition.modelPolicy === "conversation"
         ? { ...definition.role, selection: input.selection }
         : definition.role,
       input.selection,
@@ -98,7 +103,7 @@ export async function prepareConversationExecution(
       "primary",
     );
     const members = await Promise.all(
-      (definition.members ?? []).map(async (member) => {
+      (input.turnExecutor ? [] : definition.members ?? []).map(async (member) => {
         const effective = await delegation.resolveExecution(
           member,
           execution.selection,
@@ -116,7 +121,7 @@ export async function prepareConversationExecution(
     );
     context.signal.throwIfAborted();
     return {
-      reference: { ...input.executor },
+      reference: { ...reference },
       owner,
       name: definition.name,
       kind: definition.kind,

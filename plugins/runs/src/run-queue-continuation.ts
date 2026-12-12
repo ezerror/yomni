@@ -71,9 +71,11 @@ export class RunQueueContinuation {
       }
       claimedId = queued.id;
       if (!required && queued.queueFailure?.retryOnly) return undefined;
+      // A queued message starts a fresh turn, even after resuming a guest reply.
+      const { turnExecutor: _guest, resumeRunId: _resume, ...next } = input;
       return await this.start(
         {
-          ...input,
+          ...next,
           selection: (queued.queueTiming !== "steer" && queued.queueSelection) || input.selection,
           content: queued.content,
           attachmentIds: queued.attachments?.map((file) => file.id) ?? [],

@@ -3,6 +3,7 @@ import { CodeReviewAnnotations } from "@yomni/ui-runtime";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { domainProjectId } from "../../app/project-scope";
 import { useStableEvent } from "./useStableEvent";
+import { IconButton } from "@yomni/ui/primitives";
 import { FileTypeIcon } from "@yomni/ui";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
@@ -19,6 +20,7 @@ import {
 } from "@yomni/ui/chat";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
+  Bot,
   ArrowUp,
   Play,
   Square,
@@ -181,6 +183,9 @@ export function ChatComposer({
   showMetrics = true,
   skill,
   onSkill,
+  turnAgent,
+  onTurnAgent,
+  listTurnAgents,
   references,
   onReferences,
   projectId,
@@ -872,8 +877,28 @@ export function ChatComposer({
           file={previewImage}
           onClose={() => setPreviewImage(null)}
         />
-        {!!references.length && (
+        {(turnAgent || !!references.length) && (
           <div className="attachment-list">
+            {turnAgent && (
+              <span className="attachment-chip composer-agent-chip">
+                <Bot size={14} aria-hidden="true" />
+                <span>@{turnAgent.name}</span>
+                <Tooltip content={t("attachments.remove", { name: turnAgent.name })}>
+                  <IconButton
+                    type="button"
+                    variant="ghost"
+                    disabled={pending || commandBusy}
+                    aria-label={t("attachments.remove", { name: turnAgent.name })}
+                    onClick={() => {
+                      onTurnAgent?.(undefined);
+                      textarea.current?.focus();
+                    }}
+                  >
+                    <X size={13} />
+                  </IconButton>
+                </Tooltip>
+              </span>
+            )}
             {references.map((item) => (
               <span
                 className="attachment-chip"
@@ -957,6 +982,11 @@ export function ChatComposer({
               if (onSideChat && event.key === "Enter" && !event.shiftKey && /^\/side(?:\s|$)/i.test(input.trim())) {
                 event.preventDefault();
                 void executeCommand("host.side");
+                return;
+              }
+              if (turnAgent && !input && event.key === "Backspace" && !pending) {
+                event.preventDefault();
+                onTurnAgent?.(undefined);
                 return;
               }
               if (mentionOpen && event.key === "Escape") {
@@ -1215,6 +1245,11 @@ export function ChatComposer({
                 });
                 return;
               }
+              if (turnAgent && !input && event.key === "Backspace" && !pending) {
+                event.preventDefault();
+                onTurnAgent?.(undefined);
+                return;
+              }
               if (mentionOpen && event.key === "Escape") {
                 event.preventDefault();
                 setMentionDismissed(input);
@@ -1349,16 +1384,18 @@ export function ChatComposer({
             sessionId={sessionId}
             query={mention![1]!}
             onClose={() => setMentionDismissed(input)}
-            onSelect={(reference) => {
-              const next = [
-                ...new Map(
-                  [...references, reference].map((item) => [
-                    JSON.stringify([item.providerId, item.resourceId]),
-                    item,
+            listTurnAgents={onTurnAgent ? listTurnAgents : undefined}
+            onSelect={(item) => {
+              if ("reference" in item) onTurnAgent?.(item);
+              else {
+                const next = new Map(
+                  [...references, item].map((ref) => [
+                    JSON.stringify([ref.providerId, ref.resourceId]),
+                    ref,
                   ]),
-                ).values(),
-              ];
-              onReferences(next);
+                );
+                onReferences([...next.values()]);
+              }
               const position = beforeCaret.lastIndexOf("@");
               onInput(input.slice(0, position) + input.slice(caret));
               setCaret(position);

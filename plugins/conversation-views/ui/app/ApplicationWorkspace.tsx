@@ -1139,7 +1139,7 @@ function ProjectApp({
             run: async (controller) => {
               const key = composerDraftKey(id);
               const existing = controller.readComposerDraft(key);
-              if (existing.input || existing.attachments.length || existing.references?.length || existing.skill) {
+              if (existing.input || existing.attachments.length || existing.references?.length || existing.skill || existing.turnAgent) {
                 const opened = await openProjectTabDraft();
                 if (opened) controller.updateComposerDraft(composerDraftKey(id, opened.id), draft);
               } else {
@@ -2467,11 +2467,12 @@ function ProjectApp({
         selection={selection}
         onSelection={setSelection}
         onStatusModelChange={(profile, remote) => updateStatusSelection(sessionId, profile, remote)}
-        onSend={(content, model, attachments, contextMode, contextInput, binding, executionMode, hidden, workspace) =>
+        onSend={(content, model, attachments, contextMode, contextInput, binding, executionMode, hidden, workspace, turnExecutor) =>
           conversations.send(
             content, model, attachments, contextMode, contextInput, binding, executionMode, hidden,
             workspace, presentation.executor,
             supportsConversationExecutor(api.enabledProfiles.find(({ id }) => id === model.profileId), model),
+            turnExecutor,
           )
         }
         onOpenSettings={() => setSettings("models")}

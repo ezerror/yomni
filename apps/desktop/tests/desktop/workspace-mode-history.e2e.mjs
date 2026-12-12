@@ -8,6 +8,7 @@ import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import { localAuthFixture } from "./local-auth-fixture.mjs";
 import {
   nativeContributionCall,
+  nativeServiceCall,
   prepareAccount,
   openFirstBot,
   openProjectDraft,
@@ -26,6 +27,7 @@ const workspace = join(profile, "workspace");
 await mkdir(workspace, { recursive: true });
 const fixture = await localAuthFixture();
 const requests = [];
+let cancellationPending = false;
 // Only local, fixed text completions. This server never emits tool calls.
 const server = createServer(async (request, response) => {
   if (request.method === "GET")
@@ -35,11 +37,37 @@ const server = createServer(async (request, response) => {
   let raw = "";
   for await (const chunk of request) raw += chunk;
   const body = JSON.parse(raw);
-  requests.push({ path: request.url, model: body.model });
   const text = JSON.stringify(body.messages ?? []);
-  const content = text.includes("ASSISTANT_HISTORY_MARKER")
+  const role = text.includes("TURN_ROLE_MARKER");
+  const privateHistory = text.includes("ASSISTANT_HISTORY_MARKER");
+  const projectHistory = text.includes("CODING_HISTORY_MARKER");
+  const last = JSON.stringify(
+    body.messages?.filter((m) => m.role === "user").at(-1) ?? {},
+  );
+  requests.push({
+    path: request.url,
+    model: body.model,
+    role,
+    privateHistory,
+    projectHistory,
+  });
+  if (role && last.includes("CANCEL_TURN")) {
+    cancellationPending = true;
+    const timeout = setTimeout(() => response.end(), 20000);
+    response.on("close", () => clearTimeout(timeout));
+    return;
+  }
+  const content = privateHistory
     ? "ASSISTANT_HISTORY_REPLY"
-    : "CODING_HISTORY_REPLY";
+    : last.includes("ORDINARY_FOLLOWUP")
+      ? role
+        ? "ROLE_LEAK"
+        : "ORDINARY_REPLY"
+      : last.includes("TURN_TEST_QUESTION")
+        ? role
+          ? "GUEST_REPLY"
+          : "MISSING_ROLE"
+        : "CODING_HISTORY_REPLY";
   response.writeHead(200, { "Content-Type": "text/event-stream" });
   response.end(
     `data: ${JSON.stringify({ id: "fixture", object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: null }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }], usage: { prompt_tokens: 12, completion_tokens: 6 } })}\n\ndata: [DONE]\n\n`,
@@ -156,7 +184,13 @@ try {
       const assistants = await invoke({ operation: "list" });
       await invoke({
         operation: "update",
-        input: { id: assistants[0].id, memoryEnabled: false },
+        input: {
+          id: assistants[0].id,
+          memoryEnabled: false,
+          name: "Atlas",
+          prompt: "TURN_ROLE_MARKER",
+          tools: [],
+        },
       });
     } finally {
       await root({ operation: "dispose", mount: opened.id });
@@ -269,7 +303,143 @@ try {
   await expectHistory("CODING");
   await capture("history-after-reload");
   result.checks.push("Saved history also restores after a page reload");
+  const projectComposer = page.locator(".composer textarea:visible");
+  const agents = page.locator(".composer-turn-agent:visible");
+  const chip = page.locator(".composer-agent-chip:visible");
+  await projectComposer.fill("@Atlas");
+  await expect(agents).toHaveCount(1);
+  await projectComposer.press("Escape");
+  await expect(agents).toHaveCount(0);
+  await projectComposer.fill("@");
+  await expect(agents.filter({ hasText: "Atlas" })).toBeVisible();
+  await projectComposer.press("ArrowDown");
+  await expect(agents.nth(1)).toHaveAttribute("aria-selected", "true");
+  await capture("turn-menu");
+  const faces = await agents.evaluateAll((rows) =>
+    rows.map((row) => getComputedStyle(row, "::before").backgroundColor),
+  );
+  expect(faces[1]).not.toEqual(faces[0]);
+  await agents.filter({ hasText: "Atlas" }).click();
+  await expect(chip).toContainText("Atlas");
+  await chip.getByRole("button").click();
+  await expect(chip).toHaveCount(0);
+  await projectComposer.fill("TURN_TEST_QUESTION @Atl");
+  await expect(agents).toHaveCount(1);
+  await projectComposer.press("Enter");
+  await expect(chip).toContainText("Atlas");
+  await expect(projectComposer).toHaveValue("TURN_TEST_QUESTION ");
+  await openFirstBot(page);
+  await expectHistory("ASSISTANT");
+  await expect(chip).toHaveCount(0);
+  await projectComposer.fill("@Atlas");
+  await expect(page.locator(".composer-mentions:visible")).toBeVisible();
+  await page.waitForTimeout(350);
+  await expect(agents).toHaveCount(0);
+  await projectComposer.fill("");
+  await openCoding();
+  await expect(chip).toContainText("Atlas");
+  await capture("turn-draft");
+  await projectComposer.fill("TURN_TEST_QUESTION");
+  await projectComposer.press("Enter");
+  const lastReply = page.locator(".message-row.assistant:visible").last();
+  await expect(lastReply).toContainText("GUEST_REPLY", { timeout: 30000 });
+  await expect(chip).toHaveCount(0);
+  const identity = page.locator(".conversation-agent-identity:visible");
+  await expect(identity).toHaveCount(1);
+  await expect(identity).toContainText("Atlas");
+  await projectComposer.fill("ORDINARY_FOLLOWUP");
+  await projectComposer.press("Enter");
+  await expect(lastReply).toContainText("ORDINARY_REPLY", { timeout: 30000 });
+  const saved = await call("workflowQuery", "get", { args: [codingId] });
+  expect(saved.executionBinding).toBeFalsy();
+  expect(
+    saved.messages.filter((m) => m.turnAgent).map((m) => m.turnAgent.name),
+  ).toEqual(["Atlas"]);
+  expect(
+    requests.some((r) => r.role && r.projectHistory && !r.privateHistory),
+  ).toBe(true);
+  await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
+  await page.evaluate(() => {
+    localStorage.setItem("yomni.locale", "en");
+    const theme = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
+    localStorage.setItem(
+      "yomni.theme",
+      JSON.stringify({ ...theme, mode: "dark" }),
+    );
+  });
+  await resizeNativeWorkbench(app, page, 900, 740);
+  await page.reload();
+  await expect(lastReply).toContainText("ORDINARY_REPLY", { timeout: 30000 });
+  await expect(identity).toHaveCount(1);
+  await expect(identity).toContainText("Atlas");
+  await capture("turn-history-dark");
+  await projectComposer.fill("@Atl");
+  await expect(agents).toHaveCount(1);
+  await capture("turn-menu-dark");
+  await projectComposer.press("Enter");
+  await expect(chip).toContainText("Atlas");
+  await projectComposer.fill("CANCEL_TURN");
+  await projectComposer.press("Enter");
+  await expect.poll(() => cancellationPending, { timeout: 15000 }).toBe(true);
+  await expect(identity).toHaveCount(2);
+  await projectComposer.press("Escape");
+  // History can retain a stopped turn when a previous observation is pending.
+  // Only an eligible recall removes that input and restores the original draft.
+  await expect
+    .poll(
+      async () => {
+        const current = await call("workflowQuery", "get", {
+          args: [codingId],
+        });
+        return (
+          current.run?.status === "cancelled" ||
+          current.messages.every((message) => message.content !== "CANCEL_TURN")
+        );
+      },
+      { timeout: 15000 },
+    )
+    .toBe(true);
+  await expect(
+    page.getByText("Stopped", { exact: true }).or(chip).first(),
+  ).toBeVisible();
+  if (await chip.isVisible()) {
+    await expect(projectComposer).toHaveValue("CANCEL_TURN");
+    await expect(chip).toContainText("Atlas");
+    await chip.getByRole("button").click();
+    await projectComposer.fill("");
+  } else {
+    await expect(identity.last()).toContainText("Atlas");
+  }
+  result.checks.push(
+    "Escape stops the guest reply without changing its attribution",
+  );
+  result.checks.push(
+    "One-turn role, project context, isolated drafts, removal and durable attribution",
+  );
   const fresh = () => page.locator(".app-sidebar .app-sidebar-new");
+  await fresh().click();
+  await projectComposer.fill("@Atl");
+  await expect(agents).toHaveCount(1);
+  await projectComposer.press("Enter");
+  await expect(chip).toContainText("Atlas");
+  await projectComposer.press("Backspace");
+  await expect(chip).toHaveCount(0);
+  await projectComposer.fill("@Atl");
+  await expect(agents).toHaveCount(1);
+  await projectComposer.press("Enter");
+  await expect(chip).toContainText("Atlas");
+  await projectComposer.fill("TURN_TEST_QUESTION");
+  await projectComposer.press("Enter");
+  await expect(lastReply).toContainText("GUEST_REPLY", { timeout: 30000 });
+  await expect(identity).toHaveCount(1);
+  await expect(chip).toHaveCount(0);
+  await projectComposer.fill("ORDINARY_FOLLOWUP");
+  await projectComposer.press("Enter");
+  await expect(lastReply).toContainText("ORDINARY_REPLY", { timeout: 30000 });
+  await expect(identity).toHaveCount(1);
+  result.checks.push(
+    "A first-turn mention leaves the new project chat unbound",
+  );
   await fresh().click();
   await page.locator(".composer textarea").fill("UNSAVED_CODING_DRAFT");
   await openFirstBot(page);

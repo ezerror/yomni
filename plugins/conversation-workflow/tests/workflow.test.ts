@@ -561,6 +561,29 @@ it("keeps tool checkpoints in run-state and commits a complete tool turn exactly
   ).toBe("opaque-call");
 });
 
+it("attributes a staged workspace input without replacing its completed progress", async () => {
+  const { workflow } = await harness();
+  const draft = await workflow.create(undefined);
+  const execution = run();
+  const input = {
+    ...message("setup"),
+    setupActivity: {
+      runId: execution.runId, owner: "example.setup", title: "Setup", completedTitle: "Ready",
+      status: "running" as const, steps: [],
+    },
+  };
+  await workflow.stageSetup(draft.id, undefined, input);
+  await workflow.updateSetupActivity(
+    draft.id, undefined, input.id, { ...input.setupActivity, status: "done" },
+    (await workflow.get(draft.id))!.recordRevision!,
+  );
+  const turnAgent = { reference: { source: "roles", id: "one" }, name: "One" };
+  await workflow.beginRun(draft.id, undefined, { ...input, turnAgent }, execution, input.id);
+  expect((await workflow.get(draft.id))?.messages).toMatchObject([
+    { id: input.id, turnAgent, setupActivity: { status: "done" } },
+  ]);
+});
+
 it("uses a CAS token for setup progress so parallel updates cannot silently replace each other", async () => {
   const client = await harness();
   const draft = await client.workflow.create(undefined);

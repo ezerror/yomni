@@ -231,6 +231,7 @@ interface Props {
       path?: string | undefined;
       guard?: "ask" | "allow" | undefined;
     },
+    turnExecutor?: import("@yomni/contracts").ConversationExecutorRef,
   ) => Promise<{ sessionId: string; runId: string }>;
   readonly conversation: Conversation | null;
   readonly profiles: readonly ModelProfile[];
@@ -833,6 +834,9 @@ export function ChatWorkspace({
     restoreQueue,
     references,
     setReferences,
+    executor: draftExecutor,
+    turnAgent,
+    setTurnAgent,
     skill,
     setSkill,
   } = useComposerDraft(
@@ -1280,7 +1284,7 @@ export function ChatWorkspace({
   retractionContext.current = { projectId, draftScope, draftGeneration, sessionId: conversation?.id };
   const scheduleDraft = useRef({ input, attachments, references, skill });
   scheduleDraft.current = { input, attachments, references, skill };
-  const canScheduleMessage = !workbenchView && !activeComposerDraft && !sidePanel &&
+  const canScheduleMessage = !turnAgent && !workbenchView && !activeComposerDraft && !sidePanel &&
     !conversationPending && !conversation?.scheduledSource && !conversation?.delegateExecution &&
     !conversation?.delegationSource && conversation?.sideConversation?.persistence !== "temporary";
   const scheduleMessage = useStableEvent(async (request: { id: string; at: string }) => {
@@ -1666,7 +1670,7 @@ export function ChatWorkspace({
           ? "请等待当前会话执行完成。"
           : "Wait for the current conversation to finish.",
       );
-    if (input.trim() || attachments.length || references.length)
+    if (turnAgent || input.trim() || attachments.length || references.length)
       throw new Error(
         i18n.language.startsWith("zh")
           ? "请先发送或清空当前草稿。"
@@ -1714,7 +1718,7 @@ export function ChatWorkspace({
     content: string,
     selected: ModelSelection,
     attachmentIds: readonly string[],
-    _fresh: boolean,
+    turnExecutor?: import("@yomni/contracts").ConversationExecutorRef,
     contextMode?: import("@yomni/contracts").StartRunInput["contextMode"],
     contextInput?: string,
     draftBinding?: import("@yomni/contracts").NativeComposerDraftBinding,
@@ -1736,6 +1740,7 @@ export function ChatWorkspace({
         mode,
         hidden,
         workspace,
+        turnExecutor,
       )),
     };
   }
@@ -1769,7 +1774,7 @@ export function ChatWorkspace({
         request.contextInput ?? content,
         nativeRequestSelection.current,
         [],
-        true,
+        undefined,
         request.contextInput || request.references.length
           ? "compiled"
           : undefined,
@@ -1825,6 +1830,13 @@ export function ChatWorkspace({
     const sideCommand = override === undefined && sideParent
       ? /^\/side(?:\s+([\s\S]*))?$/i.exec(input.trim())
       : null;
+    const sendingAgent = override === undefined ? turnAgent : undefined;
+    if (sendingAgent && (!canMentionAgent || sideCommand || modeOverride === "goal")) {
+      const message = t("conversation.turnAgentConflict");
+      setError(message);
+      if (throwOnFailure) throw new Error(message);
+      return;
+    }
     if (sideCommand) {
       const question = sideCommand[1]?.trim() ?? "";
       try {
@@ -1904,6 +1916,7 @@ export function ChatWorkspace({
         message: {
           id: `sending:${crypto.randomUUID()}`,
           role: "user",
+          ...(sendingAgent ? { turnAgent: sendingAgent } : {}),
           content,
           createdAt: new Date().toISOString(),
           ...(sendingAttachments.length
@@ -1937,6 +1950,7 @@ export function ChatWorkspace({
             input,
             attachments: sendingAttachments,
             references: sendingReferences,
+            ...(sendingAgent ? { turnAgent: sendingAgent } : {}),
             ...(selectedSkill ? { skill: selectedSkill } : {}),
           },
           requested: false,
@@ -1948,6 +1962,7 @@ export function ChatWorkspace({
       setInput("");
       setAttachments([]);
       setReferences([]);
+      if (sendingAgent) setTurnAgent(undefined);
       setSkill(undefined);
     }
     stickToBottom.current = true;
@@ -2024,7 +2039,7 @@ export function ChatWorkspace({
           resolvedContent,
           selection,
           sendingAttachments.map((item) => item.id),
-          true,
+          undefined,
           "compiled",
           content,
           draft,
@@ -2073,7 +2088,7 @@ export function ChatWorkspace({
           resolvedContent,
           selection,
           sendingAttachments.map((item) => item.id),
-          !conversation,
+          sendingAgent?.reference,
           graphReference ? "compiled" : undefined,
           graphReference ? content : undefined,
           undefined,
@@ -2093,10 +2108,12 @@ export function ChatWorkspace({
           input: override ?? input,
           attachments: sendingAttachments,
           references: override === undefined ? references : [],
+          ...(sendingAgent ? { turnAgent: sendingAgent } : {}),
           ...(selectedSkill ? { skill: selectedSkill } : {}),
         });
       }
       setError(
+        sendingAgent ? t("conversation.turnAgentFailed") :
         `${draft && startedComposerDrafts.current.has(draft.draftId) ? (i18n.language.startsWith("zh") ? "任务已启动，请勿重复发送。" : "Task started; do not resend. ") : ""}${cause instanceof Error ? cause.message : String(cause)}`,
       );
       if (throwOnFailure) throw cause;
@@ -2218,10 +2235,11 @@ export function ChatWorkspace({
           },
         );
         await onRefresh();
-        await onSend(
+        await startWorkbenchConversation(
           message.content,
           selection,
-          message.attachments?.map((item) => item.id),
+          message.attachments?.map((item) => item.id) ?? [],
+          message.turnAgent?.reference,
         );
       })()
         .catch((cause) => {
@@ -2436,6 +2454,21 @@ export function ChatWorkspace({
     !activeComposerDraft &&
     !conversation?.executionBinding &&
     supportsConversationExecutor(selectedProfile, selection);
+  const canMentionAgent = executorEnabled && !!domainProjectId(projectId) &&
+    !draftExecutor && !presentation.contextKey && !sidePanel && !running &&
+    !conversation?.sideConversation && !conversation?.scheduledSource &&
+    !conversation?.delegateExecution && !conversation?.delegationSource &&
+    !conversation?.hidden && executionMode === "default";
+  const listTurnAgents = useCallback(async (signal: AbortSignal) => {
+    const catalog = await services.executors.list({
+      projectId,
+      ...(conversation?.id ? { sessionId: conversation.id } : {}),
+      signal,
+    });
+    return catalog.items
+      .filter((item) => item.kind === "agent")
+      .map(({ reference, name }) => ({ reference, name }));
+  }, [services, projectId, conversation?.id]);
   const centered =
     !sidePanel &&
     !activeConversationView &&
@@ -3861,6 +3894,9 @@ export function ChatWorkspace({
               focusRequest={selectionGeneration}
               skill={skill}
               onSkill={setSkill}
+              turnAgent={turnAgent}
+              onTurnAgent={setTurnAgent}
+              listTurnAgents={canMentionAgent ? listTurnAgents : undefined}
               references={references}
               onReferences={(values) => {
                 void changeReferences(values);

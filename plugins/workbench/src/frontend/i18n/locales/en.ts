@@ -366,11 +366,15 @@ export const en: Record<keyof typeof zhCN, string> &
   "conversation.contextPreview": "Context preview",
   "conversation.characters": "characters",
   "conversation.addReference": "Add reference",
-  "conversation.mentions": "Reference context",
+  "conversation.mentions": "Mentions",
+  "conversation.turnAgent": "Reply this turn",
+  "conversation.turnAgentUnavailable": "Couldn’t load assistants. Reopen @ to retry.",
+  "conversation.turnAgentConflict": "Wait for the current reply and use a supported model in a regular project chat, or remove the mention.",
+  "conversation.turnAgentFailed": "Couldn’t start this reply. Check the model or select the assistant again.",
   "conversation.contextSearching": "Searching context…",
   "conversation.contextEmpty":
     "No matching context; enable a plugin that provides context sources",
-  "conversation.closeMentions": "Close reference list",
+  "conversation.closeMentions": "Close mentions",
   "conversation.contextLimit":
     "Too many references or too much context; remove some before sending",
   "conversation.contextUnavailable": "Context reference unavailable",

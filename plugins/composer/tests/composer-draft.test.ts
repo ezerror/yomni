@@ -9,6 +9,29 @@ import {
   composerSkillMarker,
 } from "./draft-fixture";
 
+it("retains a mention without text and restores failed sends without replacing a new selection", () => {
+  const values = new Map<string, string>();
+  const key = "yomni.composer.draft.v1:mention:new";
+  const turnAgent = { name: "Atlas", reference: { source: "example.roles", id: "atlas" } };
+  vi.stubGlobal("localStorage", {
+    getItem: (name: string) => values.get(name) ?? null,
+    setItem: (name: string, value: string) => values.set(name, value),
+    removeItem: (name: string) => values.delete(name),
+  });
+  try {
+    updateComposerDraft(key, { turnAgent });
+    expect(JSON.parse(values.get(key)!).turnAgent).toEqual(turnAgent);
+    updateComposerDraft(key, { turnAgent: undefined });
+    expect(values.has(key)).toBe(false);
+    const failed = { input: "go", attachments: [], turnAgent };
+    expect(restoreFailedDraft(readComposerDraft(key), failed).turnAgent).toEqual(turnAgent);
+    const newer = { ...turnAgent, reference: { ...turnAgent.reference, id: "another" } };
+    expect(restoreFailedDraft({ ...failed, turnAgent: newer }, failed).turnAgent).toEqual(newer);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("keeps a selected skill as structured draft content and restores it after a failed send", () => {
   const values = new Map<string, string>();
   const key = "yomni.composer.draft.v1:skill-chip:new";

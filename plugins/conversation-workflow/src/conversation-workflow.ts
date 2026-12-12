@@ -1626,11 +1626,19 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         archiveInterruptedOutput(current),
       );
       const existingInput = history.some((item) => item.id === message.id);
-      const messages = existingInput
-        ? queuedStart
-          ? history.map((item) => item.id === message.id ? committedMessage : item)
-          : history
-        : [...history, committedMessage];
+      let messages = history;
+      if (!existingInput) messages = [...history, committedMessage];
+      else if (queuedStart)
+        messages = history.map((item) => item.id === message.id ? committedMessage : item);
+      else if (message.turnAgent) {
+        // Workspace preparation already staged this input. Preserve its latest progress.
+        const { turnAgent } = message;
+        messages = history.map((item) =>
+          item.id === message.id && item.setupActivity?.runId === run.runId
+            ? { ...item, turnAgent }
+            : item,
+        );
+      }
       const value: Conversation = {
         ...record,
         ...(executionBinding
@@ -1675,7 +1683,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
           ? pendingInputs.filter((item) => item.id !== queuedMessageId)
           : pendingInputs,
       };
-      const historyWrite = existingInput && queuedStart
+      const historyWrite = existingInput && (queuedStart || message.turnAgent)
         ? undefined
         : { append: messages.slice(current.messages.length) };
       await this.commitRunStart(value, historyWrite, queuedStart);

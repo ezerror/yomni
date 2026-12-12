@@ -85,6 +85,57 @@ function harness(
 }
 
 describe("RunStartService", () => {
+  const turnExecutor = { source: "example.roles", id: "reviewer" };
+  const turnAgent = { name: "Reviewer", reference: turnExecutor };
+  const turnBinding = {
+    ...turnAgent,
+    kind: "agent",
+    execution: { selection: input.selection, limits: { maxDurationMs: 5000 } },
+  } as never;
+  it("attributes only the selected turn and forgets the role after the active run", async () => {
+    const prepare = vi.fn(async () => turnBinding);
+    const { service, conversations, registry } = harness(undefined, undefined, {
+      prepare, available: () => true,
+    });
+    conversations.get.mockResolvedValue({ projectId: input.projectId, messages: [user] } as never);
+    const first = await service.prepare({ ...input, turnExecutor });
+    expect(first.messages.at(-1)?.turnAgent).toEqual(turnAgent);
+    expect(first.delegateDurationMs).toBe(5000);
+    expect(registry.get(first.runId)?.turnBinding).toBe(turnBinding);
+    expect(conversations.beginRun.mock.calls[0]?.at(-1)).toBeUndefined();
+    registry.deactivate(first.runId);
+    const next = await service.prepare({ ...input, content: "@Reviewer is plain text" });
+    expect(next.messages.at(-1)?.turnAgent).toBeUndefined();
+    expect(registry.get(next.runId)?.turnBinding).toBeUndefined();
+    expect(prepare).toHaveBeenCalledTimes(1);
+  });
+
+  it("resolves the original assistant again when continuing an interrupted turn", async () => {
+    const prepare = vi.fn(async () => turnBinding);
+    const { service, conversations } = harness(undefined, undefined, {
+      prepare, available: () => true,
+    });
+    const runId = "first" as RunId;
+    conversations.get.mockResolvedValue({
+      projectId: input.projectId,
+      messages: [{ ...user, turnAgent }],
+      run: { runId, startMessageId: user.id, status: "interrupted" },
+    } as never);
+    const resumed = await service.prepare({ ...input, content: "", resumeRunId: runId });
+    expect(resumed.executionBinding).toBe(turnBinding);
+    expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ turnExecutor }), undefined, expect.anything());
+  });
+
+  it.each(["executionBinding", "scheduledSource", "sideConversation", "delegateExecution"])(
+    "does not allow a mention to override %s",
+    async (field) => {
+      const { service, conversations } = harness();
+      conversations.get.mockResolvedValue({ projectId: input.projectId, [field]: {} } as never);
+      await expect(service.prepare({ ...input, turnExecutor })).rejects.toThrow("ordinary project chat");
+      expect(conversations.beginRun).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
     { adapterId: "codex", boundAdapter: "codex", boundProfile: undefined, allowed: true },
     { adapterId: "claude-code", boundAdapter: "codex", boundProfile: undefined, allowed: false },
