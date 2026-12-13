@@ -164,6 +164,58 @@ function Operation({
   );
 }
 
+function GroupRelations({
+  rows,
+  outgoing,
+  zh,
+}: {
+  rows: ExtensionAccessRow[];
+  outgoing: boolean;
+  zh: boolean;
+}) {
+  const summary = (names: string[], label: string) => {
+    const unique = [...new Set(names.filter(Boolean))];
+    if (!unique.length) return null;
+    const full = unique.join(zh ? "、" : ", ");
+    return (
+      <Tooltip content={label + " · " + full}>
+        <span className="access-counterparts">
+          <span>{label}</span>
+          <span>
+            {unique.length > 2 ? unique[0] + " +" + (unique.length - 1) : full}
+          </span>
+        </span>
+      </Tooltip>
+    );
+  };
+  const declared = new Set(rows.flatMap((row) => row.declaredBy ?? []));
+  const connected = new Set(rows.flatMap((row) => row.serviceClients ?? []));
+  const sameClients =
+    declared.size > 0 &&
+    declared.size === connected.size &&
+    [...declared].every((name) => connected.has(name));
+  return (
+    <span className="access-domain-relations">
+      {!outgoing ? (
+        summary(
+          rows.map((row) => row.providerName),
+          zh ? "来自" : "From",
+        )
+      ) : sameClients ? (
+        summary(
+          [...declared],
+          zh ? "已声明使用并连接" : "Declared and connected",
+        )
+      ) : (
+        <>
+          {summary([...declared], zh ? "声明使用" : "Declared by")}
+          {summary([...connected], zh ? "已连接" : "Connected")}
+        </>
+      )}
+    </span>
+  );
+}
+
 export function ExtensionAccessDetail(props: DetailProps) {
   const { zh, copy, groupRows, matches, search, filters, reset, isSearching } =
     props;
@@ -231,13 +283,6 @@ export function ExtensionAccessDetail(props: DetailProps) {
     const hasMore = !isSearching && groups.length > limit;
     const visibleGroups =
       hasMore && !expanded[role] ? groups.slice(0, limit) : groups;
-    const links = new Set(
-      items.flatMap((row) =>
-        role === "requested"
-          ? [row.providerName]
-          : [...(row.declaredBy ?? []), ...(row.serviceClients ?? [])],
-      ),
-    );
     return (
       <div data-access-role={role} className="access-direction" key={role}>
         <Button
@@ -250,30 +295,40 @@ export function ExtensionAccessDetail(props: DetailProps) {
             <ArrowUpRight size={16} />
           </span>
           <strong>{labels[role]}</strong>
-          <span>{items.length}</span>
+          <span className="access-role-total">{items.length}</span>
           <ChevronRight size={15} />
         </Button>
-        {visibleGroups.map((group) => {
-          const examples = Array.from(
-            new Set(group.rows.map((row) => row.title)),
-          ).slice(0, 3);
-          return (
-            <Button
-              className="access-domain"
-              variant="quiet"
-              key={group.id}
-              data-access-group={group.id}
-              onClick={() => open(role, group)}
-            >
-              <span className="access-domain-copy">
+        <div className="access-branches">
+          {visibleGroups.map((group) => {
+            const effects = [
+              ...new Set(
+                group.rows.flatMap((row) => row.effects ?? [row.effect]),
+              ),
+            ];
+            return (
+              <Button
+                className="access-domain"
+                variant="quiet"
+                key={group.id}
+                data-access-group={group.id}
+                onClick={() => open(role, group)}
+              >
+                <span className="access-branch" aria-hidden="true" />
                 <strong>{group.title}</strong>
-                <span>{examples.join(zh ? "、" : ", ")}</span>
-              </span>
-              <span className="access-domain-total">{group.rows.length}</span>
-              <ChevronRight size={13} />
-            </Button>
-          );
-        })}
+                <span className="access-domain-effects">
+                  {effects.map((effect) => copy.effect[effect]).join(" · ")}
+                </span>
+                <GroupRelations
+                  rows={group.rows}
+                  outgoing={role === "provided"}
+                  zh={zh}
+                />
+                <span className="access-domain-total">{group.rows.length}</span>
+                <ChevronRight size={14} />
+              </Button>
+            );
+          })}
+        </div>
         {hasMore && (
           <Button
             variant="quiet"
@@ -306,20 +361,6 @@ export function ExtensionAccessDetail(props: DetailProps) {
           <p className="access-none">
             {isSearching ? copy.empty : zh ? "暂无声明" : "No declarations"}
           </p>
-        )}
-        {!!links.size && (
-          <div className="access-counterparts">
-            <span>
-              {role === "requested"
-                ? zh
-                  ? "提供方"
-                  : "Providers"
-                : zh
-                  ? "声明使用或已连接"
-                  : "Declared or connected"}
-            </span>
-            <span>{[...links].join(zh ? "、" : ", ")}</span>
-          </div>
         )}
       </div>
     );

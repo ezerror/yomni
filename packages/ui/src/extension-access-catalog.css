@@ -268,57 +268,42 @@
   min-width: 0;
 }
 .access-directions {
+  --tree-line: color-mix(in srgb, var(--yomni-muted) 36%, transparent);
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
+  min-width: 0;
+  border-block-end: 1px solid var(--access-rule);
 }
 .access-direction {
   min-width: 0;
-  border: 1px solid var(--yomni-line);
-  border-radius: 12px;
-  background: var(--yomni-card);
-  overflow: hidden;
+  padding-block: 14px;
 }
-.yomni-extension-access-catalog
+.access-direction:first-child {
+  padding-block-start: 4px;
+}
+.access-direction + .access-direction {
+  border-block-start: 1px solid var(--access-rule);
+}
+.yomni-extension-access-catalog .access-direction .yomni-button {
+  height: auto;
+  border: 0;
+  box-shadow: none;
+  text-align: start;
+}
+.yomni-extension-access-catalog[data-view="detail"]
   .access-direction
-  :is(.access-direction-title, .access-domain) {
-  display: flex;
-  width: 100%;
+  .yomni-button.access-direction-title[type] {
+  display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
-  border: 0;
-  height: auto;
-  text-align: start;
-  border-radius: 0;
-  color: var(--yomni-ink);
-  padding: 12px 16px;
-  font-size: 13px;
-  font-weight: 400;
-  box-shadow: none;
-}
-.yomni-extension-access-catalog .access-direction .access-direction-title {
-  padding-block: 14px;
+  max-width: 100%;
+  padding: 3px 8px 3px 3px;
+  gap: 9px;
   font-size: 14px;
-  gap: 8px;
+  font-weight: 400;
+  color: var(--yomni-ink);
 }
-.access-direction-title > strong,
-.access-domain-copy > strong {
-  font-weight: 550;
-}
-.access-direction-title > span:not(.access-direction-mark),
-.access-domain-total {
-  color: var(--yomni-muted);
-  font-size: 12px;
-}
-.access-direction-title > svg,
-.access-domain > svg {
-  color: var(--yomni-muted);
-  flex: none;
-}
-.access-direction-title > svg {
-  margin-inline-start: auto;
+.access-direction-title strong {
+  font-weight: 600;
 }
 .access-direction-mark {
   display: grid;
@@ -328,59 +313,106 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--yomni-accent) 10%, var(--yomni-card));
   color: var(--yomni-accent-text, var(--yomni-ink));
-  margin-inline-end: 2px;
 }
 [data-access-role="requested"] .access-direction-mark {
   background: color-mix(in srgb, var(--yomni-success) 10%, var(--yomni-card));
   color: color-mix(in srgb, var(--yomni-success) 70%, var(--yomni-ink));
   transform: rotate(180deg);
 }
-.yomni-extension-access-catalog .access-direction .access-domain {
-  border-top: 1px solid var(--access-rule);
-}
-.yomni-extension-access-catalog .access-direction .access-more {
+.access-role-total,
+.access-domain-total,
+.access-direction-title > svg,
+.access-domain > svg {
+  font-size: 12px;
   color: var(--yomni-muted);
-  border-radius: 0;
-  width: 100%;
-  border-top: 1px solid var(--access-rule);
-  padding-block: 8px;
-  height: auto;
+  flex: none;
 }
-.access-domain-copy {
-  flex: 1;
-  display: grid;
-  gap: 3px;
+.access-branches {
+  margin-inline-start: 30px;
   min-width: 0;
 }
-.access-domain-copy > * {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.yomni-extension-access-catalog[data-view="detail"]
+  .access-direction
+  .yomni-button.access-domain[type] {
+  position: relative;
+  display: grid;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  grid-template-columns:
+    minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr)
+    36px 14px;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 400;
+  white-space: normal;
+  overflow: visible;
+  color: var(--yomni-ink);
 }
-.access-domain-copy > span,
-.access-none,
-.access-counterparts {
+.access-domain .access-branch,
+.access-domain:not(:last-child)::after {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  inset-inline-start: -15px;
+  border-inline-start: 1px solid var(--tree-line);
+}
+.access-domain .access-branch {
+  inset-block: 0 50%;
+  width: 13px;
+  border-end-start-radius: 6px;
+  border-block-end: 1px solid var(--tree-line);
+}
+.access-domain:not(:last-child)::after {
+  inset-block: calc(50% - 7px) 0;
+}
+.access-domain > strong {
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.access-domain-effects,
+.access-counterparts,
+.access-none {
   font-size: 12px;
   color: var(--yomni-muted);
   line-height: 1.5;
 }
-.access-none {
-  margin: 0;
-  padding: 12px 16px;
+.access-domain-relations {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 .access-counterparts {
   display: flex;
-  gap: 10px;
-  border-top: 1px solid var(--access-rule);
-  padding: 11px 16px;
-  background: color-mix(in srgb, var(--yomni-soft) 40%, transparent);
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
 }
 .access-counterparts > :first-child {
   flex: none;
 }
 .access-counterparts > :last-child {
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
   color: var(--yomni-ink);
+}
+.access-domain-total {
+  text-align: end;
+}
+.yomni-extension-access-catalog[data-view="detail"]
+  .access-direction
+  .yomni-button.access-more[type] {
+  color: var(--yomni-muted);
+  margin-inline-start: 30px;
+  padding: 5px 10px;
+  font-weight: 400;
+}
+.access-none {
+  margin: 6px 0 0 40px;
 }
 .access-navigation {
   justify-content: flex-start;
@@ -489,9 +521,21 @@
   overflow-wrap: anywhere;
 }
 @container access (max-width: 680px) {
-  .access-directions {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+  .yomni-extension-access-catalog[data-view="detail"]
+    .access-direction
+    .yomni-button.access-domain[type] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 30px 14px;
+    gap: 2px 8px;
+    min-height: 48px;
+  }
+  .access-domain-effects {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .access-domain-relations,
+  .access-domain-total,
+  .access-domain > svg {
+    grid-row: span 2;
   }
   .access-navigation {
     gap: 4px 10px;
@@ -511,6 +555,20 @@
   }
 }
 @container access (max-width: 450px) {
+  .yomni-extension-access-catalog[data-view="detail"]
+    .access-direction
+    .yomni-button.access-domain[type] {
+    grid-template-columns: minmax(0, 1fr) 24px 14px;
+    padding-inline-end: 2px;
+  }
+  .access-domain-relations {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+  .access-domain-relations:empty {
+    display: none;
+  }
+
   .access-overview-heading > .yomni-field {
     width: 100%;
     order: 1;
@@ -536,11 +594,11 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .access-operation > summary > svg,
-  .access-direction > button > svg {
+  .access-direction button > svg {
     transition: transform calc(140ms * var(--yomni-motion-time-scale, 1))
       ease-out;
   }
-  .access-direction > button:not(.access-more):hover > svg {
+  .access-direction button:not(.access-more):hover > svg {
     transform: translateX(2px);
   }
   .access-directions,

@@ -76,7 +76,7 @@ async function capture(name) {
   result.screenshots.push(path);
   const dimensions = await page
     .locator(
-      ".plugin-settings-view, .yomni-extension-detail, .yomni-extension-access-catalog, .yomni-extension-access-toolbar, .yomni-extension-access-group",
+      ".plugin-settings-view, .yomni-extension-detail, .yomni-extension-access-catalog, .yomni-extension-access-toolbar, .yomni-extension-access-group, .access-domain, .plugin-technical-dialog, .plugin-detail-technical",
     )
     .evaluateAll((nodes) =>
       nodes
@@ -134,6 +134,70 @@ async function leaveAgents(zh) {
   );
   await back().click();
   await expect(page.locator(".market-catalog-grid").first()).toBeVisible();
+}
+
+async function workPowerDetails(installed) {
+  const plugin = installed.find(
+    (item) => item.manifest.id === "yomni.platform.work-power",
+  );
+  const title = "Agent 工作电源设置";
+  assert(plugin);
+  await page.locator('[data-workbench-id="plugins"]').click();
+  await page.getByRole("tab", { name: "已安装", exact: true }).click();
+  const find = page.getByPlaceholder("搜索已安装的插件或包内成员");
+  await find.fill(plugin.manifest.id);
+  await button(title).press("Enter");
+  await expect(heading()).toHaveText(title);
+  await expect(role("provided").locator(".access-domain")).toHaveCount(1);
+  await expect(role("requested").locator(".access-domain")).toHaveCount(3);
+  await expect(
+    role("provided").locator(".access-domain-relations"),
+  ).toContainText("Settings");
+  await expect(direction("provided")).toContainText(
+    String(plugin.manifest.declarations.provides.access.length),
+  );
+  await expect(page.locator(".yomni-extension-identity-meta")).toContainText(
+    "随应用附带",
+  );
+  const trigger = button("技术信息");
+  await call("appearance", "setMode", { mode: "light" });
+  await capture("power-zh-light");
+  await expect(page.locator(".plugin-detail-technical")).toHaveCount(0);
+  await trigger.press("Enter");
+  const tech = page.getByRole("dialog", { name: "技术信息" });
+  await expect(tech).toContainText(plugin.manifest.id);
+  await expect(tech).toContainText("随应用附带");
+  await expect(tech).toContainText("v" + plugin.manifest.version);
+  await tech
+    .locator("summary")
+    .filter({ hasText: "权限要求" })
+    .first()
+    .press("Enter");
+  for (const permission of plugin.manifest.permissions)
+    await expect(
+      tech.getByText(permission, { exact: true }).first(),
+    ).toBeVisible();
+  await capture("power-technical-zh-light");
+  await page.keyboard.press("Escape");
+  await expect(tech).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await resizeNativeWorkbench(app, page, 760, 850);
+  await call("appearance", "setMode", { mode: "dark" });
+  await capture("power-zh-dark-narrow");
+  await trigger.click();
+  await tech
+    .locator("summary")
+    .filter({ hasText: "提供：操作目录" })
+    .first()
+    .click();
+  await tech.locator("summary").filter({ hasText: "完整声明" }).first().click();
+  await expect(tech.locator("pre").first()).toBeVisible();
+  await capture("power-technical-zh-dark-narrow");
+  await page.keyboard.press("Escape");
+  await expect(tech).toHaveCount(0);
+  await back().click();
+  await find.clear();
+  await resizeNativeWorkbench(app, page, 1440, 960);
 }
 
 async function reviewPackage(access) {
@@ -222,9 +286,9 @@ async function overview(name, zh, access) {
   await expect(agents.locator(".access-domain-total")).toHaveText(
     String(access.filter((a) => a.group.id === "yomni.agents").length),
   );
-  await expect(role("requested").locator(".access-counterparts")).toContainText(
-    "Runs",
-  );
+  await expect(
+    group("requested", "yomni.runs").locator(".access-domain-relations"),
+  ).toContainText("Runs");
   await heading().scrollIntoViewIfNeeded();
   await capture("overview-" + name);
   const bounds = await page
@@ -466,6 +530,7 @@ try {
     effect,
     effects,
   }));
+  await workPowerDetails(installed);
   await openAgents(true);
 
   await overview("zh-dark", true, access);

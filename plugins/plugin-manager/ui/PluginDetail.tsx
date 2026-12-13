@@ -65,7 +65,11 @@ export function PluginDetail({
     (item.package && packageSourceLabels[item.package.source]) ??
     t(`plugins.${item.origin}`);
   return (
-    <div className="extension-detail yomni-extension-detail" data-with-cover>
+    <div
+      className="extension-detail yomni-extension-detail"
+      data-with-cover
+      data-plugin-detail={!item.manifest.bundle || undefined}
+    >
       <PluginPresentation
         manifest={item.manifest}
         status={item}
@@ -103,6 +107,17 @@ export function PluginDetail({
                 {zh
                   ? `已启用 ${activeCount} / ${members.length}`
                   : `${activeCount} / ${members.length} enabled`}
+              </span>
+            )}
+            {!item.manifest.bundle && (
+              <span className="plugin-enable-state">
+                {enabled
+                  ? zh
+                    ? "已启用"
+                    : "Enabled"
+                  : zh
+                    ? "已停用"
+                    : "Disabled"}
               </span>
             )}
             <ExtensionToggle
@@ -162,7 +177,6 @@ export function PluginDetail({
           manifest={item.manifest}
           tools={item.toolDefinitions}
           skills={item.skills}
-          source={source}
         />
       )}
       {projectId &&

@@ -1,3 +1,86 @@
+.plugin-settings-view
+  .yomni-extension-detail[data-plugin-detail]
+  .yomni-extension-identity {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.plugin-settings-view
+  .yomni-extension-detail[data-plugin-detail]
+  .yomni-extension-identity-icon {
+  width: 104px;
+  border-radius: 10px;
+  aspect-ratio: 8 / 5;
+}
+.plugin-settings-view
+  .yomni-extension-detail[data-plugin-detail]
+  .yomni-extension-identity-icon:has(.market-cover-emblem) {
+  width: 56px;
+  aspect-ratio: 1;
+  border-radius: 13px;
+}
+[data-plugin-detail] .market-cover-emblem {
+  background: color-mix(in srgb, var(--ink) 11%, var(--yomni-card));
+  color: color-mix(in srgb, var(--ink) 62%, var(--yomni-ink));
+}
+[data-plugin-detail] .market-cover-emblem > svg {
+  display: none;
+}
+[data-plugin-detail] .market-cover-glyph {
+  width: 76%;
+  box-shadow: none;
+  background: transparent;
+}
+[data-plugin-detail] .market-cover-glyph img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+.plugin-settings-view [data-plugin-detail] .yomni-extension-identity-copy h1 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+}
+[data-plugin-detail] .yomni-extension-identity-copy p {
+  margin-block-start: 4px;
+}
+[data-plugin-detail] .yomni-extension-identity-meta {
+  margin-block-start: 4px;
+  align-items: center;
+  gap: 3px 12px;
+  font-size: 12px;
+}
+.plugin-settings-view
+  .yomni-extension-detail[data-plugin-detail]
+  .yomni-extension-identity-actions {
+  align-self: center;
+  padding-top: 0;
+  gap: 10px;
+  align-items: center;
+}
+.plugin-enable-state {
+  color: var(--yomni-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.plugin-settings-view
+  .yomni-extension-detail[data-plugin-detail]
+  .plugin-technical-open.yomni-button[type] {
+  height: 24px;
+  min-height: 24px;
+  font-size: 12px;
+  font-weight: 400;
+  gap: 5px;
+  color: var(--yomni-muted);
+  padding: 0 6px;
+}
+.plugin-settings-view
+  .yomni-extension-detail[data-plugin-detail]
+  .plugin-technical-open.yomni-button[type]:is(:hover, :focus-visible) {
+  color: var(--yomni-ink);
+}
 .plugin-detail-locations,
 .plugin-detail-locations > span {
   display: inline-flex;
@@ -12,8 +95,7 @@
   color: var(--yomni-muted);
 }
 .plugin-detail-resources {
-  margin-top: 18px;
-  border-block-start: 1px solid var(--yomni-line);
+  margin-top: 6px;
 }
 .plugin-detail-resources > .yomni-settings-disclosure {
   border-bottom: 1px solid var(--yomni-line);
@@ -25,24 +107,118 @@
   font-size: 13px;
   color: var(--yomni-ink);
 }
-.plugin-detail-resources .extension-metadata {
-  margin: 0;
-  gap: 5px;
-  grid-template-columns: minmax(72px, 12%) minmax(0, 1fr);
-}
 .plugin-detail-resources .tool-capability pre {
   background: var(--yomni-soft);
   color: var(--yomni-ink);
   font-family: var(--yomni-code-font);
 }
-.plugin-detail-resources .plugin-detail-technical {
+.plugin-detail-technical {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
-.plugin-detail-resources .plugin-detail-technical section {
-  margin-block: 12px;
+.plugin-detail-technical .plugin-technical-id {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  padding: 0 0 12px;
+}
+.plugin-technical-id strong {
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--yomni-ink);
+}
+.plugin-technical-id span,
+.plugin-detail-technical .plugin-technical-id code {
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+.plugin-technical-id code {
+  flex-basis: 100%;
+}
+.plugin-detail-technical .plugin-declarations {
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+}
+.plugin-detail-technical
+  .plugin-declarations
+  > details.yomni-settings-disclosure {
+  padding: 0;
+  margin: 0;
+  border-block-start: 1px solid var(--yomni-line);
+}
+.plugin-detail-technical
+  .plugin-declarations
+  > details.yomni-settings-disclosure
+  > .yomni-settings-disclosure-body {
+  padding: 0 0 2px;
+  min-width: 0;
 }
 .plugin-detail-technical summary {
   cursor: pointer;
+  line-height: 1.5;
+}
+.plugin-detail-technical
+  .plugin-declarations
+  > details.yomni-settings-disclosure
+  > summary {
+  font-size: 13px;
+  font-weight: 500;
+  padding-block: 10px;
+  color: var(--yomni-ink);
+}
+.plugin-declarations .yomni-settings-disclosure p,
+.plugin-declarations li summary {
+  font-size: 12px;
+  color: var(--yomni-muted);
+  margin: 0 0 6px;
+}
+.plugin-declarations ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.plugin-declarations li {
+  padding-block: 4px;
+  line-height: 1.6;
+  min-width: 0;
+}
+.plugin-declarations pre {
+  font-size: 12px;
+  padding: 12px;
+  margin: 6px 0;
+  background: var(--yomni-soft);
+  border-radius: 8px;
+}
+.plugin-detail-technical :is(code, pre) {
+  font-family: var(--yomni-code-font);
+}
+@container bundle (max-width: 720px) {
+  .plugin-settings-view
+    .yomni-extension-detail[data-plugin-detail]
+    .yomni-extension-identity-actions {
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .plugin-enable-state {
+    display: none;
+  }
+  .plugin-settings-view
+    .yomni-extension-detail[data-plugin-detail]
+    .yomni-extension-identity-icon {
+    width: 84px;
+  }
+}
+@container bundle (max-width: 540px) {
+  .plugin-settings-view
+    .yomni-extension-detail[data-plugin-detail]
+    .yomni-extension-identity {
+    gap: 10px;
+  }
+  .plugin-settings-view [data-plugin-detail] .yomni-extension-identity-copy h1 {
+    font-size: 17px;
+  }
 }
 @container bundle (max-width: 820px) {
   .plugin-detail-locations {

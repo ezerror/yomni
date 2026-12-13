@@ -44,7 +44,7 @@ const cases: {
 ];
 
 it.each(cases)(
-  "shows $label in both source labels",
+  "shows $label once in the header and defers technical details until opened",
   ({ origin, source, label }) => {
     const item: PluginStatus = {
       ...installed,
@@ -75,7 +75,9 @@ it.each(cases)(
         onRestorePackage: noop,
       }),
     );
-    expect(detail).toContain(`<span>${label}</span>`);
-    expect(detail).toContain(`<dt>extensions.source</dt><dd>${label}</dd>`);
+    expect(detail.split(`<span>${label}</span>`)).toHaveLength(2);
+    expect(detail).toContain('aria-haspopup="dialog"');
+    expect(detail).toContain("Technical details");
+    expect(detail).not.toContain(item.manifest.id);
   },
 );

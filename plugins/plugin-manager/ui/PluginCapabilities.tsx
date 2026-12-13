@@ -31,13 +31,29 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
   ] as const;
   const permissions = [...new Set(manifest.permissions)];
   return (
-    <section>
-      <h3>{zh ? "能力与权限声明" : "Capabilities and permissions"}</h3>
-      <p>
-        {zh
-          ? "清单中的权限要求不代表已经授权。"
-          : "Required permissions in the manifest may differ from current grants."}
-      </p>
+    <section className="plugin-declarations">
+      {!!permissions.length && (
+        <SettingsDisclosure
+          title={
+            (zh ? "权限要求" : "Required permissions") +
+            " · " +
+            permissions.length
+          }
+        >
+          <p>
+            {zh
+              ? "清单中的权限要求不代表已经授权。"
+              : "Required permissions in the manifest may differ from current grants."}
+          </p>
+          <ul>
+            {permissions.map((id) => (
+              <li key={id}>
+                <code>{id}</code>
+              </li>
+            ))}
+          </ul>
+        </SettingsDisclosure>
+      )}
       {groups.map(([title, entries]) =>
         entries?.length ? (
           <SettingsDisclosure
@@ -91,25 +107,10 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
           </SettingsDisclosure>
         ) : null,
       )}
-      <h4>
-        {zh
-          ? "权限要求（含 Command 汇总）"
-          : "Required permissions (including commands)"}
-      </h4>
-      {permissions.length ? (
-        <ul>
-          {permissions.map((id) => (
-            <li key={id}>
-              <code>{id}</code>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>{zh ? "无" : "None"}</p>
-      )}
       {!!Object.keys(manifest.requiresHost ?? {}).length && (
-        <>
-          <h4>{zh ? "宿主兼容能力要求" : "Host compatibility requirements"}</h4>
+        <SettingsDisclosure
+          title={zh ? "宿主兼容能力要求" : "Host compatibility requirements"}
+        >
           <ul>
             {Object.entries(manifest.requiresHost ?? {}).map(
               ([id, version]) => (
@@ -119,13 +120,24 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
               ),
             )}
           </ul>
-        </>
+        </SettingsDisclosure>
       )}
       {!!manifest.contributions?.length && (
-        <p>
-          {zh ? "运行贡献分类：" : "Runtime contribution categories: "}
-          {manifest.contributions.join(", ")}
-        </p>
+        <SettingsDisclosure
+          title={
+            (zh ? "运行贡献分类" : "Contributions") +
+            " · " +
+            manifest.contributions.length
+          }
+        >
+          <ul>
+            {manifest.contributions.map((value) => (
+              <li key={value}>
+                <code>{value}</code>
+              </li>
+            ))}
+          </ul>
+        </SettingsDisclosure>
       )}
     </section>
   );

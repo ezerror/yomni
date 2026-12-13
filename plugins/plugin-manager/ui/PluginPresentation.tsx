@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, useRef, type ReactNode } from "react";
 import type {
   PluginManifest,
   PluginStatus,
@@ -6,13 +6,83 @@ import type {
   SkillDefinition,
 } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
-import { FileText } from "@yomni/ui/icons";
+import { Dialog } from "@yomni/ui/dialog";
+import { Button } from "@yomni/ui/primitives";
+import { Code2, FileText } from "@yomni/ui/icons";
 import { ToolIcon } from "./ToolIcon";
 import { PluginCapabilities } from "./PluginCapabilities";
 import { PluginAccessCatalog } from "./PluginAccessCatalog";
 import { extensionPoints } from "./ExtensionPoints";
 import { SettingsDisclosure } from "@yomni/ui/settings";
 import { ExtensionDetailHeader } from "@yomni/ui/extension-presentation";
+
+function TechnicalDetails({
+  manifest,
+  source,
+}: {
+  manifest: PluginManifest;
+  source?: string | undefined;
+}) {
+  const { i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const label = zh ? "技术信息" : "Technical details";
+  return (
+    <>
+      <Button
+        ref={trigger}
+        variant="quiet"
+        size="small"
+        className="plugin-technical-open"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <Code2 size={14} /> {label}
+      </Button>
+      {open && (
+        <Dialog
+          open
+          className="plugin-technical-dialog"
+          icon={<Code2 size={16} />}
+          title={label}
+          onOpenChange={(next) => {
+            setOpen(next);
+            if (!next)
+              requestAnimationFrame(() =>
+                trigger.current?.focus({ preventScroll: true }),
+              );
+          }}
+        >
+          <TechnicalContent manifest={manifest} source={source} />
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function TechnicalContent({
+  manifest,
+  source,
+}: {
+  manifest: PluginManifest;
+  source?: string | undefined;
+}) {
+  return (
+    <div className="plugin-detail-technical">
+      <div className="plugin-technical-id">
+        <strong>{manifest.name}</strong>
+        <span>
+          {["v" + manifest.version, manifest.author, source]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+        <code>{manifest.id}</code>
+      </div>
+      {!manifest.bundle && <PluginCapabilities manifest={manifest} />}
+    </div>
+  );
+}
 
 export function PluginPresentation({
   manifest,
@@ -49,6 +119,9 @@ export function PluginPresentation({
             <span>v{manifest.version}</span>
             {manifest.author && <span>{manifest.author}</span>}
             {source && <span>{source}</span>}
+            {!manifest.bundle && (
+              <TechnicalDetails manifest={manifest} source={source} />
+            )}
             {!!points.length && (
               <span
                 className="plugin-detail-locations"
@@ -89,8 +162,9 @@ export function PluginInformation({
   skills?: readonly SkillDefinition[];
   source?: string;
 }) {
-  const { t, i18n } = useTranslation("core");
+  const { i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
+  if (!source && !tools.length && !skills.length) return null;
   return (
     <div className="plugin-detail-resources">
       {!!tools.length && (
@@ -125,26 +199,11 @@ export function PluginInformation({
           ))}
         </SettingsDisclosure>
       )}
-      <SettingsDisclosure
-        className="plugin-detail-technical"
-        title={zh ? "技术信息" : "Technical details"}
-      >
-        <dl className="extension-metadata">
-          <dt>ID</dt>
-          <dd>{manifest.id}</dd>
-          <dt>{t("extensions.author")}</dt>
-          <dd>{manifest.author ?? "—"}</dd>
-          <dt>{t("extensions.version")}</dt>
-          <dd>{manifest.version}</dd>
-          {source && (
-            <>
-              <dt>{t("extensions.source")}</dt>
-              <dd>{source}</dd>
-            </>
-          )}
-        </dl>
-        {!manifest.bundle && <PluginCapabilities manifest={manifest} />}
-      </SettingsDisclosure>
+      {source && (
+        <SettingsDisclosure title={zh ? "技术信息" : "Technical details"}>
+          <TechnicalContent manifest={manifest} source={source} />
+        </SettingsDisclosure>
+      )}
     </div>
   );
 }
