@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
-  ConversationExecutorRef,
   ConversationSearchResult,
   ManagedTerminalFinishResult,
   ModelProfile,
@@ -100,7 +99,6 @@ export function ConversationTabs({
   onPrepareAgentConversation(sessionId: SessionId): Promise<void>;
   historyNavigationKey?: number | undefined;
   onNew(
-    executor?: ConversationExecutorRef,
     model?: ModelSelection,
     launchAgentId?: string,
   ): void;
@@ -251,7 +249,7 @@ export function ConversationTabs({
     inFlight.current?.abort();
     if (surface !== "terminal" && model?.harness) {
       panels.selectMainPanel("");
-      onNew(undefined, model);
+      onNew(model);
       return;
     }
     const pending = new AbortController();
@@ -298,7 +296,7 @@ export function ConversationTabs({
           return;
         }
         panels.selectMainPanel("");
-        onNew(undefined, selection, result.agentId);
+        onNew(selection, result.agentId);
       }
     } catch (error) {
       if (!pending.signal.aborted) {
@@ -553,7 +551,7 @@ export function ConversationTabs({
             }}
             onNew={(model) => {
               panels.selectMainPanel("");
-              onNew(undefined, model);
+              onNew(model);
             }}
             onClose={() => setAddAnchor(null)}
             onEscape={() => {

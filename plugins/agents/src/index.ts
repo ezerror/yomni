@@ -168,7 +168,6 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             }),
           list: async (scope) => ({
             title: "Agents",
-            settings: true,
             items: store
               .snapshot(scope.projectId ?? null)
               .rows.filter((row) => !row.archived)
@@ -182,11 +181,6 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           }),
           resolve: async (id, scope) => store.resolve(scope.projectId, id),
         }),
-      },
-      settings: {
-        commands: commands
-          .filter((command) => command.id.startsWith("yomni.agents.settings."))
-          .map((command) => command.id),
       },
     };
   };

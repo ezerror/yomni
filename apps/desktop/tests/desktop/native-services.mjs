@@ -42,6 +42,41 @@ export async function openBotCreation(page, title) {
   await page.getByRole("menuitem", { name: title, exact: true }).click();
 }
 
+/** Open a team-bound session through the same run contract used by integrations. */
+export async function openTeamConversation(page, projectId, selection, content) {
+  const call = (alias, method, args, scope) =>
+    nativeContributionCall(
+      page,
+      ["yomni.app-shell.workspace"],
+      alias,
+      method,
+      { args },
+      { scope },
+    );
+  const session = await call("workflowWrite", "create", [projectId], { projectId });
+  const scope = { projectId, sessionId: session.id };
+  await call(
+    "runsCommands",
+    "start",
+    [{
+      ...scope,
+      content,
+      selection,
+      executor: { source: "yomni.agents.source", id: "engineering" },
+    }],
+    scope,
+  );
+  await expect.poll(async () =>
+    (await call("workflowQuery", "get", [session.id], scope))?.executionBinding?.kind,
+  ).toBe("team");
+  await page.evaluate((sessionId) => {
+    window.dispatchEvent(new CustomEvent("yomni.workbench.open-conversation", {
+      detail: { sessionId },
+    }));
+  }, session.id);
+  return session.id;
+}
+
 export async function openProjectDraft(page) {
   await page.locator(".app-sidebar-new").click();
   await expect(page.locator(".assistant-plugin-content")).toHaveCount(0);

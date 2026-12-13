@@ -21,7 +21,6 @@ import {
   useState,
 } from "react";
 import {
-  composerDraftKey,
   useComposerDrafts,
 } from "@yomni/plugin-sdk/composer-ui";
 import { runApi } from "../../app/run-api";
@@ -89,7 +88,6 @@ export function useConversations(
     moveNewComposerDraft,
     removeComposerDraft,
     resetNewComposerDraft,
-    readComposerDraft,
   } = drafts;
   const modeKey = mode?.key;
   const selectionKey = modeKey
@@ -563,7 +561,6 @@ export function useConversations(
     );
   }
   async function openTabDraft(
-    executor?: ConversationExecutorRef,
     model?: ModelSelection,
     launchAgentId?: string,
   ): Promise<Conversation | undefined> {
@@ -580,7 +577,6 @@ export function useConversations(
     adoptedDraft.current = undefined;
     failedSelectionId.current = undefined;
     if (model) saveConversationModel(draft, model);
-    if (executor) drafts.updateComposerDraft(composerDraftKey(draftScope, draft.id), { executor });
     remember(draft);
     activeRef.current = draft;
     setActive(draft);
@@ -636,7 +632,6 @@ export function useConversations(
       guard?: "ask" | "allow" | undefined;
     },
     executorDefault?: ConversationExecutorRef,
-    allowDraftExecutor = true,
     turnExecutor?: ConversationExecutorRef,
   ): Promise<{ sessionId: string; runId: string }> {
     const restoringVersion = selectionVersion.current;
@@ -679,17 +674,8 @@ export function useConversations(
       !activeRef.current ||
       (!activeRef.current.messages.length &&
         !activeRef.current.scheduledSource);
-    const executor =
-      executorDefault ??
-      mode?.executor ??
-      (allowDraftExecutor &&
-      !activeRef.current?.executionBinding &&
-      newSession &&
-      !hidden &&
-      !draftBinding
-        ? readComposerDraft(composerDraftKey(draftScope, activeRef.current?.id))
-            .executor
-        : undefined);
+    // Legacy drafts may still contain a hidden role. Only explicit workspace bindings apply.
+    const executor = executorDefault ?? mode?.executor;
     if (
       newSession &&
       !turnExecutor &&

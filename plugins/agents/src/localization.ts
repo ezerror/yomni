@@ -149,8 +149,10 @@ export const agentMessages: Record<string, string> = {
     "当前项目已有覆盖，请刷新后编辑",
   "This agent was archived or removed. Choose another agent.":
     "智能体已归档或删除，请重新选择",
-  "The team contains unavailable members. Update it in agent settings.":
-    "团队包含不可用成员，请打开管理页调整",
+  "This team has unavailable members. Choose another agent or team.":
+    "团队包含不可用成员，请选择其他智能体或团队。",
+  "This team has no members. Choose another agent or team.":
+    "团队中没有成员，请选择其他智能体或团队。",
   "Choose team members first.": "请先为团队选择成员",
   "This operation was cancelled. Reopen agent settings and retry.":
     "操作已取消，请重新打开智能体设置后重试",

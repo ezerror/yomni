@@ -60,7 +60,7 @@ const sequence = [
   "Pi",
 ];
 const replies = sequence.map(() => "reply-" + randomUUID());
-const roleMenuPrompt = "Send from a draft with a previously selected role.";
+const roleMenuPrompt = "Send an ordinary draft after changing the run engine.";
 const roleMenuReply = "The isolated native harness answered.";
 const searchQueries = sequence
   .slice(0, 4)
@@ -602,7 +602,6 @@ async function checkRoleMenu(call) {
     .getByRole("button", {
       name: /Choose an assistant or team|选择智能体或团队/,
     });
-  const role = /^(Code Reviewer|代码审查员)$/;
   const editor = page.locator(".composer textarea").last();
   const trigger = page.locator(".composer .yomni-model-trigger").last();
   const card = page.locator(".yomni-model-selector-card");
@@ -624,12 +623,9 @@ async function checkRoleMenu(call) {
     report.screenshots.push(name);
   }
 
-  await expect(roleButton).toHaveText("Yomni");
-  await roleButton.click();
-  await page.getByRole("menuitem", { name: role }).click();
-  await expect(roleButton).toHaveText(role);
+  await expect(roleButton).toHaveCount(0);
   await editor.fill(roleMenuPrompt);
-  await capture("role-selected.png");
+  await capture("project-draft.png");
 
   for (const [unsupported, supported] of [
     ["Claude Code", "Pi"],
@@ -642,10 +638,10 @@ async function checkRoleMenu(call) {
       `role-hidden-${unsupported.toLowerCase().replaceAll(" ", "-")}.png`,
     );
     await chooseRuntime(supported);
-    await expect(roleButton).toHaveText(role);
+    await expect(roleButton).toHaveCount(0);
     await expect(editor).toHaveValue(roleMenuPrompt);
   }
-  await capture("role-restored.png");
+  await capture("project-draft-restored.png");
 
   await call("appearance", "setMode", { mode: "dark" });
   await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(
@@ -685,8 +681,7 @@ async function checkRoleMenu(call) {
   assert.deepEqual(report.errors, []);
   report.sessionId = sessionId;
   report.roleMenu = {
-    hiddenFor: ["Claude Code", "Codex"],
-    restoredFor: ["Pi", "Yomni"],
+    hiddenFor: ["Claude Code", "Codex", "Pi", "Yomni"],
     sentAsOrdinary: "Codex",
   };
   await capture("ordinary-codex-completed.png");

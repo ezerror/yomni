@@ -191,7 +191,7 @@ test("project overrides stay local and archived members block new team resolutio
     rows.push({ ...reviewer, prompt: "Project review", archived: true }),
   );
   assert.equal(store.resolve("b", "reviewer").role.prompt, reviewer.prompt);
-  assert.throws(() => store.resolve("a", "engineering"), /不可用成员/);
+  assert.throws(() => store.resolve("a", "engineering"), /unavailable members/);
   await store.change("a", "project", 1, (rows) => rows.splice(0, 1));
   assert.equal(store.resolve("a", "engineering").members.length, 3);
 });

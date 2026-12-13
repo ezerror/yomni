@@ -146,48 +146,9 @@ try {
   await expect(
     page.getByRole("region", { name: "界面与语言", exact: true }),
   ).toBeVisible();
-  await page
-    .locator(".settings-nav")
-    .getByRole("button", { name: "智能体", exact: true })
-    .click();
-  let agents;
-  await expect
-    .poll(
-      async () => {
-        for (const candidate of app.context().pages()) {
-          if (
-            candidate.isClosed() ||
-            !candidate.url().startsWith("yomni-plugin-ui://")
-          )
-            continue;
-          try {
-            if (
-              await candidate
-                .getByRole("heading", { name: "智能体与团队", exact: true })
-                .count()
-            ) {
-              agents = candidate;
-              return true;
-            }
-          } catch (error) {
-            if (!candidate.isClosed()) throw error;
-          }
-        }
-        return false;
-      },
-      { timeout: 15000 },
-    )
-    .toBe(true);
   await expect(
-    agents.getByRole("button", { name: "新建智能体", exact: true }),
-  ).toBeEnabled();
-  await expect(
-    agents.getByText("无法加载智能体，请重试。", { exact: true }),
+    page.locator(".settings-nav").getByRole("button", { name: "智能体", exact: true }),
   ).toHaveCount(0);
-  result.steps.push(
-    "Agent settings load tool/model options with no active run",
-  );
-  await agents.screenshot({ path: join(artifacts, "agent-settings.png") });
   await page.getByRole("button", { name: "主页", exact: true }).click();
   await expect(page.locator(".composer textarea")).toBeEditable();
   const project = await call("projects", "get", { id: "default" });

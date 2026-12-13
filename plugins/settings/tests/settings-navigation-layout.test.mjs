@@ -188,7 +188,6 @@ test("defaults follow the reference order regardless of contribution registratio
     [
       "plugin:yomni.browser",
       "plugin:yomni.terminal",
-      "plugin:yomni.agents",
       "plugin:yomni.imagegen",
       "plugin:yomni.computer-use",
       "plugin:yomni.hooks",

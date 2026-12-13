@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { _electron, expect } from "@playwright/test";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
-import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
+import { nativeContributionCall, openTeamConversation, workbenchPage } from "./native-services.mjs";
 
 const desktop = fileURLToPath(new URL("../../", import.meta.url));
 await mkdir(join(desktop, "artifacts/desktop"), { recursive: true });
@@ -178,14 +178,11 @@ async function openTeam() {
     selection: { profileId: connection.id, model, reasoningEffort: "none" },
   });
   await page.reload();
-  await page
-    .getByRole("button", { name: "Choose an assistant or team", exact: true })
-    .first()
-    .click();
-  await page.getByText("研发团队", { exact: true }).last().click();
-  const composer = page.locator(".composer textarea:visible").first();
-  await composer.fill("Prepare the worktree terminal acceptance session.");
-  await composer.press("Enter");
+  await openTeamConversation(
+    page, project.id,
+    { profileId: connection.id, model, reasoningEffort: "none" },
+    "Prepare the worktree terminal acceptance session.",
+  );
   await expect(
     page.getByText("Terminal coordinator ready.", { exact: false }).last(),
   ).toBeVisible({ timeout: 60000 });

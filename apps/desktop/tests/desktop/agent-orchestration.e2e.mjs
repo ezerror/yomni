@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { _electron, expect } from "@playwright/test";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
-import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
+import { nativeContributionCall, openTeamConversation, workbenchPage } from "./native-services.mjs";
 
 const desktop = fileURLToPath(new URL("../../", import.meta.url));
 const evidence = join(
@@ -201,14 +201,11 @@ async function launch(name, modelBase) {
       },
     });
     await page.reload();
-    const chooser = page
-      .getByRole("button", { name: "Choose an assistant or team", exact: true })
-      .first();
-    await chooser.click();
-    await page.getByText("研发团队", { exact: true }).last().click();
-    const composer = page.locator(".composer textarea:visible").first();
-    await composer.fill("Prepare the orchestration acceptance session.");
-    await composer.press("Enter");
+    await openTeamConversation(
+      page, project.id,
+      { profileId: connection.id, model: modelName, reasoningEffort: "none" },
+      "Prepare the orchestration acceptance session.",
+    );
     await expect(
       page.getByText("QA coordinator ready.", { exact: false }).last(),
     ).toBeVisible({ timeout: 60000 });

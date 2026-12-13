@@ -202,11 +202,33 @@ try {
   let composer = page.locator(".composer textarea").first();
   await expect(composer).toBeEditable({ timeout: 45000 });
   await composer.fill("CODING_HISTORY_MARKER");
+  // Simulate an upgrade with an unsent draft saved by the former role picker.
+  await expect.poll(() =>
+    page.evaluate(() => {
+      const key = Object.keys(localStorage).find(
+        (key) => key.includes("yomni.composer.draft.v1:") &&
+          localStorage.getItem(key)?.includes("CODING_HISTORY_MARKER"),
+      );
+      if (!key) return false;
+      const draft = JSON.parse(localStorage.getItem(key));
+      draft.executor = { source: "yomni.agents.source", id: "engineering" };
+      localStorage.setItem(key, JSON.stringify(draft));
+      return true;
+    }),
+  ).toBe(true);
+  await page.reload();
+  await expect(composer).toHaveValue("CODING_HISTORY_MARKER");
+  await expect(page.getByRole("button", {
+    name: /选择智能体或团队|Choose an assistant or team/,
+  })).toHaveCount(0);
   await composer.press("Enter");
   await expectHistory("CODING");
   await capture("coding-history");
   const codingRow = page.locator(".app-sidebar [data-sidebar-session]").first();
   const codingId = await codingRow.getAttribute("data-sidebar-session");
+  const codingDraft = await call("workflowQuery", "get", { args: [codingId] });
+  expect(codingDraft.executionBinding).toBeFalsy();
+  result.checks.push("Legacy drafts keep their text and submit without a hidden role");
   const openCoding = () =>
     page
       .locator(`[data-sidebar-session="${codingId}"]:visible`)

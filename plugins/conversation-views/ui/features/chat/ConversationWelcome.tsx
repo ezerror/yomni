@@ -11,7 +11,6 @@ import { useActionBarLabels, useMountedUiSlot, useSlotOwnerNames } from "@yomni/
 import { usePluginView } from "@yomni/ui-runtime";
 import { PluginView } from "@yomni/ui-runtime";
 import { composerDraftKey } from "@yomni/plugin-sdk/composer-ui";
-import { ConversationExecutorPicker } from "./ConversationExecutorPicker";
 
 const heroPreference = "yomni.slot-layout.welcome-hero.v1";
 const builtInHero = "yomni";
@@ -50,13 +49,10 @@ export function ConversationWelcome({
   projectId,
   sessionId,
   draftGeneration,
-  disabled,
   className,
-  executorEnabled = true,
   actions,
   contributionsEnabled = true,
 }: {
-  executorEnabled?: boolean;
   actions?: ReactNode;
   contributionsEnabled?: boolean;
   className?: string;
@@ -67,11 +63,9 @@ export function ConversationWelcome({
   projectId: string;
   sessionId?: string | undefined;
   draftGeneration: number;
-  disabled?: boolean;
 }) {
-  const { i18n, t } = useTranslation();
+  const { t } = useTranslation();
   const contextLabels = useActionBarLabels("welcome");
-  const zh = i18n.language.startsWith("zh");
   const heroes = useMountedUiSlot("yomni.app-conversations.welcome.hero");
   const heroNames = useSlotOwnerNames(heroes, projectId, sessionId);
   const contextItems = useMountedUiSlot("yomni.app-conversations.welcome.context");
@@ -132,28 +126,9 @@ export function ConversationWelcome({
         ) || undefined
       }
       context={
-        projectSelector || executorEnabled || contextContributions.length ? (
+        projectSelector || contextContributions.length ? (
           <>
-            {projectSelector && (
-              <>
-                {zh ? "在" : "In"}
-                {projectSelector("inline")}
-              </>
-            )}
-            {executorEnabled && (
-              <>
-                {projectSelector && <span>{zh ? "用" : "with"}</span>}
-                <ConversationExecutorPicker
-                  variant="inline"
-                  projectId={projectId}
-                  sessionId={sessionId}
-                  disabled={disabled}
-                />
-                {projectSelector && (
-                  <span>{zh ? "开始工作" : "start something"}</span>
-                )}
-              </>
-            )}
+            {projectSelector?.("inline")}
             <OverflowActionBar
               labels={contextLabels}
               widthBudget={200}

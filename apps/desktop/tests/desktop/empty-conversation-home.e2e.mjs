@@ -74,7 +74,7 @@ async function capture(name) {
 async function expectHome(name) {
   await expect(bar()).toBeVisible();
   await expect(bar().locator(".composer-project-picker")).toBeVisible();
-  await expect(executor()).toHaveText("Yomni");
+  await expect(executor()).toHaveCount(0);
   await expect
     .poll(async () => {
       const header = await bar().boundingBox();
@@ -126,22 +126,10 @@ try {
   await open(empty.id);
   await expectHome("allocated empty conversation");
   await capture("empty-light");
-  await executor().click();
-  await expect(page.getByRole("menu").last()).toBeVisible();
-  await capture("executor-menu");
-  await page.keyboard.press("Escape");
-
-  await executor().click();
-  await page.getByRole("menuitem", { name: "代码审查员", exact: true }).click();
-  await expect(executor()).toHaveText("代码审查员");
-
   await openFirstBot(page);
   await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await expect(bar()).toHaveCount(0);
   await open(empty.id);
-  await expect(executor()).toHaveText("代码审查员");
-  await executor().click();
-  await page.getByRole("menuitem", { name: "Yomni", exact: true }).click();
   await expectHome("assistant to coding restores empty conversation");
   await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
   await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(

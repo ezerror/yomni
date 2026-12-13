@@ -1,7 +1,7 @@
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
 import type { ComposerPreparation } from "../features/chat/ChatComposer";
 import { NativeConversationList } from "../features/conversations/NativeConversationList";
-import { conversationModel, supportsConversationExecutor } from "../features/chat/conversation-model";
+import { conversationModel } from "../features/chat/conversation-model";
 import { useProjectScopeRestore } from "./use-project-scope-restore";
 import { useApplicationContributions } from "@yomni/ui-runtime";
 import {
@@ -1335,7 +1335,6 @@ function ProjectApp({
     async (
       action: "new" | "select" | "close",
       tab?: ConversationTab,
-      executor?: import("@yomni/contracts").ConversationExecutorRef,
       model?: import("@yomni/contracts").ModelSelection,
       launchAgentId?: string,
       startInTerminal = false,
@@ -1348,7 +1347,7 @@ function ProjectApp({
             if (!(await newDraft(id, true))) return false;
             setProjectDraftAction({
               projectId: id,
-              run: () => changeConversationTabs("new", undefined, executor, model, launchAgentId, startInTerminal, installAgent),
+              run: () => changeConversationTabs("new", undefined, model, launchAgentId, startInTerminal, installAgent),
             });
             return true;
           },
@@ -1371,7 +1370,7 @@ function ProjectApp({
         if (action === "new") {
           setSourceTarget(undefined);
           setAttentionTarget(undefined);
-          const draft = await conversations.openTabDraft(executor, model, launchAgentId);
+          const draft = await conversations.openTabDraft(model, launchAgentId);
           if (draft && installAgent)
             setAgentSetups((current) => new Map(current).set(draft.id, installAgent));
           if (draft && startInTerminal && launchAgentId && model)
@@ -2346,11 +2345,11 @@ function ProjectApp({
                     ? navigation.key : undefined}
                   disabled={tabsPending || tabTransition || submissionPending}
                   closeDisabled={tabsPending || tabTransition}
-                  onNew={(executor, model, launchAgentId) =>
-                    void changeConversationTabs("new", undefined, executor, model, launchAgentId)
+                  onNew={(model, launchAgentId) =>
+                    void changeConversationTabs("new", undefined, model, launchAgentId)
                   }
                   onInstallAgent={(agent) =>
-                    void changeConversationTabs("new", undefined, undefined, undefined, agent.id, false, agent)
+                    void changeConversationTabs("new", undefined, undefined, agent.id, false, agent)
                   }
                   agentTerminalDraft={agentTerminalDraft}
                   onAgentTerminalDraftConsumed={(sessionId) => setAgentTerminalDraft((draft) =>
@@ -2360,7 +2359,7 @@ function ProjectApp({
                     setConversationTabs((current) => current.filter(({ id }) => id !== sessionId));
                   }}
                   onNewAgentTerminal={(agentId, model) => {
-                    void changeConversationTabs("new", undefined, undefined, model, agentId, true);
+                    void changeConversationTabs("new", undefined, model, agentId, true);
                   }}
                   onHistory={(item) => void onOpenConversation(item, undefined, item.matchedMessageId)}
                   onSelect={(tab) => void changeConversationTabs("select", tab)}
@@ -2476,7 +2475,6 @@ function ProjectApp({
           conversations.send(
             content, model, attachments, contextMode, contextInput, binding, executionMode, hidden,
             workspace, presentation.executor,
-            supportsConversationExecutor(api.enabledProfiles.find(({ id }) => id === model.profileId), model),
             turnExecutor,
           )
         }

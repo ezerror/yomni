@@ -458,13 +458,6 @@ try {
         .click();
       check("Hooks draft/reload does not run a command");
     });
-    await attempt("agents-editor", async () => {
-      const s = await select("智能体");
-      await s.page
-        .getByRole("button", { name: "新建智能体", exact: true })
-        .click();
-      await capture("智能体", "editing", s);
-    });
   }
   if (!interactionsOnly) {
     await open("page");

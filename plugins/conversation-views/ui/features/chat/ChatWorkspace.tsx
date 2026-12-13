@@ -23,7 +23,6 @@ import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
 import { ConversationBackgroundMenu } from "./ConversationBackgroundMenu";
-import { ConversationExecutorPicker } from "./ConversationExecutorPicker";
 import { ConversationSourceBadges } from "./ConversationSourceBadges";
 import { useStableEvent } from "./useStableEvent";
 import {
@@ -853,7 +852,6 @@ export function ChatWorkspace({
     restoreQueue,
     references,
     setReferences,
-    executor: draftExecutor,
     turnAgent,
     setTurnAgent,
     skill,
@@ -2468,14 +2466,13 @@ export function ChatWorkspace({
     environmentActions.add(action);
     void action.then(() => environmentActions.delete(action));
   };
-  const executorEnabled =
+  const canMentionAgent =
     !presentation.executor &&
     !workbenchView &&
     !activeComposerDraft &&
     !conversation?.executionBinding &&
-    supportsConversationExecutor(selectedProfile, selection);
-  const canMentionAgent = executorEnabled && !!domainProjectId(projectId) &&
-    !draftExecutor && !presentation.contextKey && !sidePanel && !running &&
+    supportsConversationExecutor(selectedProfile, selection) && !!domainProjectId(projectId) &&
+    !presentation.contextKey && !sidePanel && !running &&
     !conversation?.sideConversation && !conversation?.scheduledSource &&
     !conversation?.delegateExecution && !conversation?.delegationSource &&
     !conversation?.hidden && executionMode === "default";
@@ -3278,13 +3275,11 @@ export function ChatWorkspace({
                     projectId={projectId}
                     sessionId={conversation?.id}
                     draftGeneration={draftGeneration}
-                    executorEnabled={executorEnabled}
                     projectSelector={projectSelector}
                     actions={presentation.welcomeActions}
                     contributionsEnabled={
                       presentation.showWelcomeContributions ?? true
                     }
-                    disabled={conversationPending || pending || running}
                   />
                 )}
                 {sidePanel && showWelcome && (
@@ -3561,12 +3556,10 @@ export function ChatWorkspace({
                   projectId={projectId}
                   sessionId={conversation?.id}
                   draftGeneration={draftGeneration}
-                  executorEnabled={executorEnabled && !showComposerContextBar}
                   actions={presentation.welcomeActions}
                   contributionsEnabled={
                     presentation.showWelcomeContributions ?? true
                   }
-                  disabled={conversationPending || pending || running}
                 />
               </>
             )}
@@ -3578,13 +3571,6 @@ export function ChatWorkspace({
                 {showComposerContextBar && (
                   <div className="composer-project-bar-context">
                     {projectSelector?.("composer")}
-                    {executorEnabled && (
-                      <ConversationExecutorPicker
-                        projectId={projectId}
-                        sessionId={conversation?.id}
-                        disabled={conversationPending || pending || running}
-                      />
-                    )}
                   </div>
                 )}
                 <div className="composer-project-bar-environment">

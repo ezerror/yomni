@@ -79,11 +79,9 @@ try {
   page = await workbenchPage(app);
   page.on("pageerror", (error) => errors.push(error.message));
   await prepareAccount(page);
-  const choice = page.locator(
-    '.yomni-welcome-context .yomni-inline-choice[aria-label="选择智能体或团队"], .yomni-welcome-context .yomni-inline-choice[aria-label="Choose an assistant or team"]',
-  );
-  await expect(choice).toHaveText("Yomni", { timeout: 30000 });
-  await expect(choice).toBeEnabled();
+  const choice = page.getByRole("button", { name: /选择智能体或团队|Choose an assistant or team/ });
+  await expect(page.locator(".composer textarea:visible").first()).toBeVisible();
+  await expect(choice).toHaveCount(0);
 
   // Activate the real bundled memory owner through its ordinary UI request.
   await page.evaluate(() =>
@@ -103,7 +101,6 @@ try {
   await app.evaluate(({ ipcMain }) => {
     globalThis.__welcomeReads = 0;
     globalThis.__welcomeReadPaths = [];
-    globalThis.__welcomeDelay = 0;
     const original = ipcMain._invokeHandlers.get("plugins:slot-call");
     ipcMain._invokeHandlers.set("plugins:slot-call", async (event, raw) => {
       let request = raw?.request;
@@ -120,26 +117,8 @@ try {
       if (request?.alias === "executors" && request.method === "list") {
         globalThis.__welcomeReads++;
         globalThis.__welcomeReadPaths.push({ slot: raw.slot, path });
-        if (globalThis.__welcomeDelay)
-          await new Promise((resolve) =>
-            setTimeout(resolve, globalThis.__welcomeDelay),
-          );
       }
       return original(event, raw);
-    });
-  });
-  await choice.evaluate((element) => {
-    const selector =
-      '.yomni-welcome-context .yomni-inline-choice[aria-label="选择智能体或团队"], .yomni-welcome-context .yomni-inline-choice[aria-label="Choose an assistant or team"]';
-    const labels = (globalThis.__welcomeLabels = [element.textContent]);
-    const observer = new MutationObserver(() => {
-      const text = document.querySelector(selector)?.textContent;
-      if (labels.at(-1) !== text) labels.push(text);
-    });
-    observer.observe(document.body, {
-      subtree: true,
-      childList: true,
-      characterData: true,
     });
   });
   const baselinePolls = polls;
@@ -147,9 +126,7 @@ try {
     .poll(() => polls, { timeout: 15000 })
     .toBeGreaterThanOrEqual(baselinePolls + 3);
   assert.equal(await app.evaluate(() => globalThis.__welcomeReads), 0);
-  assert.deepEqual(await page.evaluate(() => globalThis.__welcomeLabels), [
-    "Yomni",
-  ]);
+  await expect(choice).toHaveCount(0);
 
   // A real memory completion still updates its UI, without refreshing executors.
   completed = true;
@@ -171,39 +148,16 @@ try {
     )
     .toBeGreaterThan(0);
   assert.equal(await app.evaluate(() => globalThis.__welcomeReads), 0);
-  assert.deepEqual(await page.evaluate(() => globalThis.__welcomeLabels), [
-    "Yomni",
-  ]);
-
-  await app.evaluate(() => {
-    globalThis.__welcomeDelay = 750;
-  });
-  await choice.click();
-  await page.getByRole("menuitem", { name: /^(刷新列表|Refresh)$/ }).click();
-  await expect
-    .poll(() => app.evaluate(() => globalThis.__welcomeReads))
-    .toBe(1);
-  await expect(choice).toHaveText("Yomni");
-  await expect(choice).toBeEnabled();
-  await choice.click();
-  await page.screenshot({ path: join(artifacts, "refresh-menu.png") });
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(1000);
-  assert.deepEqual(await page.evaluate(() => globalThis.__welcomeLabels), [
-    "Yomni",
-  ]);
+  await expect(choice).toHaveCount(0);
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .find((w) => w.isVisible())
       .setSize(840, 720),
   );
-  await choice.click();
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: join(artifacts, "narrow-menu.png") });
-  await page.keyboard.press("Escape");
+  await expect(choice).toHaveCount(0);
+  await page.screenshot({ path: join(artifacts, "narrow-welcome.png") });
   assert.deepEqual(errors, []);
   result.polls = polls;
-  result.labels = await page.evaluate(() => globalThis.__welcomeLabels);
   result.changes = await page.evaluate(() => globalThis.__welcomeChanges);
   result.executorReads = await app.evaluate(() => globalThis.__welcomeReads);
   result.pageErrors = errors;
@@ -221,9 +175,6 @@ try {
   result.error = error.stack;
   result.polls = polls;
   if (page && !page.isClosed()) {
-    result.labels = await page
-      .evaluate(() => globalThis.__welcomeLabels)
-      .catch(() => undefined);
     result.changes = await page
       .evaluate(() => globalThis.__welcomeChanges)
       .catch(() => undefined);

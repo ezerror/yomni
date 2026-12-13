@@ -14,14 +14,13 @@
     "yomni.executors.read"
   ],
   "extensions": [
-    "yomni.ui.settings",
     "yomni.conversation.before-composer",
     "yomni.ui.panel"
   ],
   "locales": {
     "zh-CN": {
       "name": "智能体",
-      "description": "管理个人和项目智能体，选择团队并委派独立子任务。"
+      "description": "为项目和伙伴提供智能体角色、任务委派与团队协作。"
     }
   },
   "requiresHost": {
@@ -30,7 +29,6 @@
     "yomni.extension.ui.panel": 1,
     "yomni.ui.named-slots": 1,
     "yomni.conversations.executors": 1,
-    "yomni.conversations.executors.settings": 1,
     "yomni.conversations.executors.identity": 1,
     "yomni.services.callerAuthority": 1,
     "yomni.context.withCallPolicy": 1,
@@ -1302,23 +1300,8 @@
       ]
     }
   },
-  "settings": {
-    "title": "Agents",
-    "frontend": "settings",
-    "width": "wide",
-    "waitForReady": true,
-    "locales": {
-      "zh-CN": {
-        "title": "智能体"
-      }
-    }
-  },
   "frontends": {
-    "orchestration": { "root": "dist/ui", "entry": "orchestration.html" },
-    "settings": {
-      "root": "dist/ui",
-      "entry": "settings.html"
-    }
+    "orchestration": { "root": "dist/ui", "entry": "orchestration.html" }
   },
   "consumes": {
     "runScheduling": {

@@ -6,7 +6,9 @@
   "license": "MIT",
   "files": [
     "yomni-manifest.json",
-    "dist",
+    "dist/index.cjs",
+    "dist/ui/orchestration.*",
+    "dist/ui/assets",
     "LICENSE"
   ],
   "exports": "./dist/index.cjs",

@@ -348,12 +348,12 @@ export class AgentStore {
                 row.id === memberId && !row.archived && row.kind === "agent",
             );
             if (!member)
-              throw new Error("团队包含不可用成员，请打开管理页调整");
+              throw new Error("This team has unavailable members. Choose another agent or team.");
             return role(member);
           })
         : [];
     if (profile.kind === "team" && !members.length)
-      throw new Error("请先为团队选择成员");
+      throw new Error("This team has no members. Choose another agent or team.");
     return {
       id: profile.id,
       name: profile.name,

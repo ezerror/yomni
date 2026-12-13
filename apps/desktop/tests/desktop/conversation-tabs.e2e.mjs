@@ -542,9 +542,7 @@ try {
   const composerRole = page.getByRole("button", {
     name: "Choose an assistant or team",
   });
-  await composerRole.click();
-  await page.getByText(reviewer, { exact: true }).click();
-  await expect(composerRole).toContainText(reviewer);
+  await expect(composerRole).toHaveCount(0);
   await screenshot("conversation-tabs-light");
   console.log("Narrow-window overflow, Escape, and light theme passed");
 

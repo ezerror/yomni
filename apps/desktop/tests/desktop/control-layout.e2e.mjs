@@ -207,40 +207,6 @@ try {
     check(`${name}: settings content column is centered`, centered);
     await capture(`${name}-settings`, general);
 
-    const agents = await settings("智能体");
-    await expect(agents.locator(".yomni-record-open").first()).toBeVisible();
-    const rows = await agents
-      .locator(".yomni-record-open")
-      .evaluateAll((nodes) =>
-        nodes.map((el) => {
-          const rect = el.getBoundingClientRect();
-          const avatar = el
-            .querySelector(".yomni-record-avatar")
-            .getBoundingClientRect();
-          const arrow = el
-            .querySelector(".yomni-record-chevron")
-            .getBoundingClientRect();
-          return {
-            width: rect.width,
-            height: rect.height,
-            avatarHeight: avatar.height,
-            arrowRight: arrow.right,
-          };
-        }),
-      );
-    assert(rows.length >= 2);
-    assert(
-      Math.max(...rows.map((r) => r.arrowRight)) -
-        Math.min(...rows.map((r) => r.arrowRight)) <
-        2,
-      `Record arrows drift: ${JSON.stringify(rows)}`,
-    );
-    assert(
-      rows.every((r) => r.height >= r.avatarHeight),
-      `Record avatars are clipped: ${JSON.stringify(rows)}`,
-    );
-    check(`${name}: record metadata aligns and avatars fit`, rows);
-    await capture(`${name}-agents`, agents);
     const pets = await settings("桌面宠物");
     const preview = pets.locator(".pets-card-select .pets-preview").first();
     await expect(preview).toBeVisible();

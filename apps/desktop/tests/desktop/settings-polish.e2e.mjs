@@ -77,40 +77,6 @@ async function openSettings() {
   );
   await expect(nav("General")).toBeVisible({ timeout: 30000 });
 }
-async function guestPage(locale = "en") {
-  let guest;
-  await expect
-    .poll(
-      async () => {
-        const candidates = app
-          .context()
-          .pages()
-          .filter(
-            (item) =>
-              item.url().startsWith("yomni-plugin-ui:") &&
-              item.url().includes("settings.html"),
-          );
-        for (const candidate of candidates.reverse()) {
-          if (
-            await candidate
-              .getByRole("button", {
-                name: locale.startsWith("zh") ? "新建智能体" : "New agent",
-                exact: true,
-              })
-              .isVisible()
-              .catch(() => false)
-          ) {
-            guest = candidate;
-            return true;
-          }
-        }
-        return false;
-      },
-      { timeout: 30000 },
-    )
-    .toBe(true);
-  return guest;
-}
 try {
   app = await electron.launch({
     args: [join(host, "tests/desktop/bootstrap.mjs")],
@@ -181,7 +147,6 @@ try {
     Models: "cpu",
     Plugins: "blocks",
     Connectors: "network",
-    Agents: "bot",
     "Browser settings": "compass",
     "Desktop pets": "paw-print",
     "Usage statistics": "bar-chart3",
@@ -193,7 +158,7 @@ try {
     icons[name] = await entry.locator("svg").getAttribute("data-icon");
     assert.equal(icons[name], icon);
   }
-  assert.equal(icons.Agents, "bot");
+  await expect(nav("Agents")).toHaveCount(0);
   assert.equal(icons["Browser settings"], "compass");
   assert.equal(icons["Desktop pets"], "paw-print");
   assert.equal(icons["Usage statistics"], "bar-chart3");
@@ -213,46 +178,6 @@ try {
       .catch(() => ""),
     "#4141fd",
   );
-  await nav("Agents").click();
-  let guest = await guestPage();
-  await expect(
-    guest.getByRole("button", { name: "New agent", exact: true }),
-  ).toBeVisible({ timeout: 30000 });
-  await capture("agents-list-english", guest);
-  await guest.getByRole("button", { name: "New agent", exact: true }).click();
-  await expect(guest.getByLabel("Name", { exact: true })).toBeVisible();
-  await guest.getByLabel("Name", { exact: true }).fill("自定义审查员");
-  await guest
-    .getByRole("textbox", { name: "Instructions", exact: true })
-    .fill("保留用户中文指令，并核验代码。");
-  await capture("agent-editor-english", guest);
-  await guest
-    .getByRole("button", { name: "Save changes", exact: true })
-    .click();
-  await expect(guest.getByRole("status")).toContainText(
-    "Saved. Applies to new conversations.",
-  );
-  await guest
-    .getByRole("button", { name: "Copy configuration", exact: true })
-    .click();
-  await expect(guest.getByLabel("Name", { exact: true })).toHaveValue(
-    "自定义审查员 Copy",
-  );
-  await guest
-    .getByRole("button", { name: "Agents and teams", exact: true })
-    .click();
-  await guest.getByRole("button", { name: "New team", exact: true }).click();
-  await guest.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(
-    guest.getByRole("dialog", { name: "Keep these changes?" }),
-  ).toBeVisible();
-  await capture("agent-discard-dialog-english", guest);
-  await guest.keyboard.press("Escape");
-  await expect(guest.getByRole("dialog")).toHaveCount(0);
-  await guest.getByRole("button", { name: "Cancel", exact: true }).click();
-  await guest
-    .getByRole("button", { name: "Discard changes", exact: true })
-    .click();
   await call("appearance", "setMode", { mode: "dark" });
   await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await page.reload();
@@ -264,38 +189,8 @@ try {
     window.dispatchEvent(new CustomEvent("yomni.open-settings")),
   );
   await expect(nav("电脑操控")).toBeVisible({ timeout: 30000 });
-  await nav("智能体").click();
-  guest = await guestPage("zh-CN");
-  await expect(
-    guest.getByRole("button", { name: "新建智能体", exact: true }),
-  ).toBeVisible({ timeout: 30000 });
-  await capture("agents-list-chinese-dark", guest);
-  await guest.getByText("自定义审查员", { exact: true }).click();
-  await expect(guest.getByLabel("名称", { exact: true })).toHaveValue(
-    "自定义审查员",
-  );
-  await expect(
-    guest.getByRole("textbox", { name: "工作指令", exact: true }),
-  ).toHaveValue("保留用户中文指令，并核验代码。");
-  await guest.getByRole("button", { name: "复制配置", exact: true }).click();
-  await expect(guest.getByLabel("名称", { exact: true })).toHaveValue(
-    "自定义审查员 副本",
-  );
+  await expect(nav("智能体")).toHaveCount(0);
   await resizeNativeWorkbench(app, page, 800, 780);
-  await capture("agent-editor-chinese-dark-narrow", guest);
-  assert.equal(
-    await guest.evaluate(
-      () => document.documentElement.scrollWidth > innerWidth,
-    ),
-    false,
-  );
-  await guest.getByRole("button", { name: "归档智能体", exact: true }).click();
-  await expect(
-    guest.getByRole("dialog", { name: "归档智能体？" }),
-  ).toBeVisible();
-  await capture("agent-archive-dialog-chinese-dark", guest);
-  await guest.keyboard.press("Escape");
-  await resizeNativeWorkbench(app, page, 1100, 900);
   await nav("常规").click();
   await capture("settings-icons-chinese-dark");
   const connectionsPath = join(artifacts, "connections-icons-chinese-dark.png");
@@ -304,7 +199,7 @@ try {
     .screenshot({ path: connectionsPath, animations: "disabled" });
   report.screenshots.push(connectionsPath);
   report.checks.push(
-    "Distinct declared setting icons, icon-blue default accent, English and Chinese independent agent lists/editors/dialogs, save, preserved user content, dark/light and narrow views verified.",
+    "Distinct declared setting icons, icon-blue default accent, English and Chinese navigation without the legacy Agents page, dark/light and narrow views verified.",
   );
   assert.deepEqual(report.errors, []);
   report.passed = true;

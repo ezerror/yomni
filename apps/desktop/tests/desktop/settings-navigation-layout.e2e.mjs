@@ -156,7 +156,6 @@ try {
   assert.deepEqual(await labels("plugins"), [
     "浏览器设置",
     "终端设置",
-    "智能体",
     "图片生成",
     "电脑操控",
     "Hooks",
