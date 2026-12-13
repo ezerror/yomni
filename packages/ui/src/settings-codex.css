@@ -253,18 +253,6 @@
   background: transparent;
 }
 .yomni-scope.yomni-settings-codex
-  .yomni-settings-panel-body
-  .yomni-form-item-inline {
-  transition: background-color var(--yomni-settings-feedback-time) ease-out;
-}
-@media (hover: hover) {
-  .yomni-scope.yomni-settings-codex
-    .yomni-settings-panel-body
-    .yomni-form-item-inline:hover:has(.yomni-form-item-control :enabled) {
-    background-color: var(--yomni-settings-row-hover);
-  }
-}
-.yomni-scope.yomni-settings-codex
   .yomni-settings-page
   .yomni-form-item
   + .yomni-form-item {

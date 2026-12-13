@@ -29,6 +29,6 @@
   "tests/tool-loop.test.ts",
   "../../plugins/runs/tests/tool-version-provenance.test.ts",
   "tests/websearch-standalone.test.ts",
-  "tests/prompt-manager.integration.test.ts",
+  "tests/agent-prompt-composition.integration.test.ts",
   "tests/integration/file-manager/*.test.ts"
 ]

@@ -57,11 +57,10 @@ try {
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async () => {
-    for (const id of ["yomni.imagegen", "yomni.prompt-manager"]) {
-      const ticket = await window.yomni.plugins.prepareEnable(id, true);
-      if (!ticket.ok) throw Error(JSON.stringify(ticket));
-      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
-    }
+    const id = "yomni.imagegen";
+    const ticket = await window.yomni.plugins.prepareEnable(id, true);
+    if (!ticket.ok) throw Error(JSON.stringify(ticket));
+    await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   const navigate = async (name) => {
@@ -129,58 +128,18 @@ try {
     .poll(() => guest("document.body.innerText.includes('连接状态')"))
     .toBe(true);
   await capture("imagegen-cli");
-  await navigate("系统提示词");
-  expect(
-    await guest("getComputedStyle(document.querySelector('h1')).fontSize"),
-  ).toBe("20px");
-  await expect
-    .poll(() => guest("document.querySelectorAll('.prompt-range').length"))
-    .toBeGreaterThan(0);
-  await guest(
-    "[...document.querySelectorAll('button')].find(el=>el.textContent.includes('纯文本预览')).click()",
-  );
-  await expect
-    .poll(() => guest("document.querySelector('.prompt-final') !== null"))
-    .toBe(true);
-  await guest(
-    "[...document.querySelectorAll('button')].find(el=>el.textContent.includes('返回编辑')).click()",
-  );
-  await guest(
-    "document.querySelector('.prompt-text').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))",
-  );
-  await expect
-    .poll(() =>
-      guest("document.querySelector('.prompt-markdown-input') !== null"),
-    )
-    .toBe(true);
-  await guest(
-    "(() => { const el=document.querySelector('.prompt-markdown-input'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(el,el.value+'\\nSettings UI test'); el.dispatchEvent(new Event('input',{bubbles:true})); })()",
-  );
-  await expect
-    .poll(() => guest("document.querySelector('.prompt-save').disabled"))
-    .toBe(false);
-  await guest("document.querySelector('.prompt-save').click()");
-  await expect
-    .poll(() => guest("document.querySelector('.prompt-save').disabled"))
-    .toBe(true);
-  await capture("prompt-light");
   await page.getByRole("button", { name: "主题设置", exact: true }).click();
   await page.getByRole("combobox", { name: "显示模式", exact: true }).click();
   await page.getByRole("option", { name: "深色", exact: true }).click();
-  for (const [title, name] of [
-    ["图片生成", "imagegen"],
-    ["系统提示词", "prompt"],
-  ]) {
-    await navigate(title);
-    await expect
-      .poll(() =>
-        guest("document.querySelector('.yomni-settings-codex')?.dataset.theme"),
-      )
-      .toBe("dark");
-    await capture(`${name}-dark`);
-  }
+  await navigate("图片生成");
+  await expect
+    .poll(() =>
+      guest("document.querySelector('.yomni-settings-codex')?.dataset.theme"),
+    )
+    .toBe("dark");
+  await capture("imagegen-dark");
   console.log(
-    `PASS: shared controls, browser root navigation, image providers and prompt preview. ${artifacts}`,
+    `PASS: shared controls, browser root navigation and image providers. ${artifacts}`,
   );
 } finally {
   await app.close();

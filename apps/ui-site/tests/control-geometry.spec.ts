@@ -55,3 +55,29 @@ for (const dir of ["ltr", "rtl"]) {
     }
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  test(`${theme}: only the action responds when a setting row is not clickable`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `/tests/fixtures/neutral-controls.html?settings&shadow&row&theme=${theme}`,
+    );
+    const row = page
+      .locator(".yomni-form-item-inline")
+      .filter({ hasText: "Tool approvals" });
+    const button = row.getByRole("button", { name: "Manage" });
+    const face = () =>
+      button.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
+    const initial = await face();
+    await row.getByText("Tool approvals", { exact: true }).hover();
+    await expect(row).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await button.hover();
+    await expect.poll(face).not.toEqual(initial);
+    await expect(row).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await button.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+  });
+}

@@ -2,6 +2,7 @@ import ts from "typescript";
 import { readPluginManifest } from "./fixtures/plugin-package";
 import { pluginPath, pluginSourcesRoot } from "../tools/workspace-paths.mjs";
 import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-packages";
+import { existsSync } from "node:fs";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -15,6 +16,12 @@ async function pluginDirectories(): Promise<string[]> {
   return entries
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
     .map((entry) => entry.name)
+    // Keep incomplete source packages visible, but skip leftover build directories.
+    .filter((name) =>
+      ["package.json", "yomni-manifest.json"].some((file) =>
+        existsSync(join(pluginsRoot, name, file)),
+      ),
+    )
     .sort();
 }
 

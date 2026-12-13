@@ -16,21 +16,21 @@ it("routes installed plugin details and rejects unknown destinations and unbound
       "settings",
       {
         view: { webContents: sender },
-        owner: "yomni.prompt-manager",
+        owner: "example.settings",
         projectId: "one",
         slot: "yomni.ui.settings",
-        request: { id: "yomni.prompt-manager", projectId: "one" },
+        request: { id: "example.settings", projectId: "one" },
         parent: { webContents: { send } },
       },
     ],
   ]);
   service.plugins = {
-    settingsList: () => [{ id: "yomni.prompt-manager" }],
+    settingsList: () => [{ id: "example.settings" }],
     list: () => ({ plugins: [{ manifest: { id: "example.details" } }] }),
   };
   service.openSettings(sender, "plugin-details:example.details");
   expect(send).toHaveBeenCalledWith("surfaces:open-settings", {
-    id: "yomni.prompt-manager",
+    id: "example.settings",
     page: "plugin-details:example.details",
   });
   expect(() => service.openSettings(sender, "plugin-details:missing")).toThrow(

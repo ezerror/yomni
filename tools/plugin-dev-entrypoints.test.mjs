@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import {
   mkdtemp,
   mkdir,
@@ -84,9 +85,12 @@ test("built-in plugins use the shared workspace developer entry", async () => {
   const plugins = join(workspace, "plugins");
   for (const entry of await readdir(plugins, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const pkg = JSON.parse(
-      await readFile(join(plugins, entry.name, "package.json"), "utf8"),
-    );
+    const root = join(plugins, entry.name);
+    const manifest = join(root, "package.json");
+    // Removed workspaces can leave ignored build output on developer machines.
+    if (!existsSync(manifest) && !existsSync(join(root, "yomni-manifest.json")))
+      continue;
+    const pkg = JSON.parse(await readFile(manifest, "utf8"));
     if (pkg.scripts?.dev)
       assert.equal(
         pkg.scripts.dev,

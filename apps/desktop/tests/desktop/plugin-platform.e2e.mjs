@@ -298,7 +298,6 @@ try {
   await snapshot("04-settings-general");
   const pages = await call("pluginCatalog", "settings");
   const preferred = [
-    "yomni.prompt-manager",
     "yomni.hooks",
     "yomni.websearch",
     "yomni.pets",
@@ -381,7 +380,7 @@ try {
   await snapshot("09-plugin-menu");
   await page.keyboard.press("Escape");
   const search = page.getByRole("textbox", { name: /^(Search|搜索)/ });
-  await search.fill("yomni.prompt-manager");
+  await search.fill("yomni.imagegen");
   await expect(
     page.locator(".extension-list .yomni-extension-catalog-item"),
   ).toHaveCount(1);

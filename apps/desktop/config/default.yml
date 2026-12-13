@@ -86,6 +86,5 @@ profiles:
       yomni.voice-input: { enabled: true }
       yomni.imagegen: { enabled: true }
       yomni.pets: { enabled: true }
-      yomni.prompt-manager: { enabled: true }
   minimal:
     plugins: {}

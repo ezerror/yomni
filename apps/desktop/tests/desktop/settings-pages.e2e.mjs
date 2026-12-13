@@ -465,41 +465,6 @@ try {
         .click();
       await capture("智能体", "editing", s);
     });
-    await attempt("prompt-preview", async () => {
-      const s = await select("系统提示词");
-      await s.page
-        .getByRole("button", { name: "纯文本预览", exact: true })
-        .click();
-      await expect(s.page.locator(".prompt-final")).toBeVisible();
-      await capture("系统提示词", "preview", s);
-      await s.page
-        .getByRole("button", { name: "返回编辑", exact: true })
-        .click();
-      check("System prompt preview/edit uses the shared heading toolbar");
-      await s.page.locator(".prompt-text").first().press("Enter");
-      const draft = s.page.locator(".prompt-markdown-input").first();
-      await draft.fill((await draft.inputValue()) + "\nPreview draft");
-      await s.page
-        .getByRole("button", { name: "重新加载", exact: true })
-        .click();
-      await expect(
-        s.page.getByRole("dialog", { name: "保留这次修改？" }),
-      ).toBeVisible();
-      await capture("系统提示词", "discard-dialog", s);
-      await s.page.keyboard.press("Escape");
-      await expect(s.page.getByRole("dialog")).toHaveCount(0);
-      await expect(draft).toHaveValue(/Preview draft/);
-      await s.page
-        .getByRole("button", { name: "重新加载", exact: true })
-        .click();
-      await s.page
-        .getByRole("button", { name: "放弃修改", exact: true })
-        .click();
-      await expect(s.page.locator(".prompt-markdown-input")).toHaveCount(0);
-      check(
-        "Prompt shared dialog keeps the draft on Escape and discards only on request",
-      );
-    });
   }
   if (!interactionsOnly) {
     await open("page");
@@ -518,7 +483,6 @@ try {
       "插件",
       "桌面宠物",
       "用量统计",
-      "系统提示词",
     ].filter((label) => !appearanceOnly || label === "外观"))
       await attempt(`4k-${label}`, async () => {
         await select(label);

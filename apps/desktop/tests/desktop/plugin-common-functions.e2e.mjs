@@ -383,7 +383,6 @@ try {
   const settings = await call("pluginCatalog", "settings");
   for (const id of [
     "yomni.usage",
-    "yomni.prompt-manager",
     "yomni.hooks",
     "yomni.terminal",
     "yomni.websearch",

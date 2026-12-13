@@ -191,7 +191,6 @@ test("defaults follow the reference order regardless of contribution registratio
       "plugin:yomni.agents",
       "plugin:yomni.imagegen",
       "plugin:yomni.computer-use",
-      "plugin:yomni.prompt-manager",
       "plugin:yomni.hooks",
     ],
     ["plugin:example.external"],

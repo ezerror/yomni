@@ -27,6 +27,12 @@ import {
   UiProvider,
 } from "@yomni/ui";
 import { ReasoningEffortControl, type ReasoningEffort } from "@yomni/ui/agent";
+import {
+  Form,
+  FormItem,
+  SettingsPage,
+  SettingsPanel,
+} from "@yomni/ui/settings";
 import { File } from "@yomni/ui/icons";
 import css from "@yomni/ui/styles.css?inline";
 
@@ -79,6 +85,23 @@ function Preview() {
             Toggle accent
           </Button>
         </div>
+        {params.has("row") && (
+          <SettingsPage title="General">
+            <SettingsPanel title="Action approvals">
+              <Form>
+                <FormItem variant="inline" label="Tool approvals">
+                  <Button
+                    variant="outline"
+                    size="small"
+                    onClick={() => setDialog(true)}
+                  >
+                    Manage
+                  </Button>
+                </FormItem>
+              </Form>
+            </SettingsPanel>
+          </SettingsPage>
+        )}
         <main
           data-testid="controls"
           style={{
@@ -153,7 +176,12 @@ function Preview() {
           {params.has("descriptions") && (
             <section aria-label="Accessible field descriptions">
               <div id="name-context">Shown in the workspace</div>
-              <Input label="Short name" error="Required" hint="Use a short name" aria-describedby="name-context" />
+              <Input
+                label="Short name"
+                error="Required"
+                hint="Use a short name"
+                aria-describedby="name-context"
+              />
               <Textarea label="Notes" hint="Visible to project members" />
               <Select label="Empty choice" options={options} />
             </section>

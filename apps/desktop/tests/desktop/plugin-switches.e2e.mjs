@@ -91,7 +91,7 @@ try {
     .filter({ has: page.locator("strong", { hasText: targetName }) })
     .first();
   const otherCard = cards.filter({
-    has: page.locator("strong", { hasText: /^(系统提示词|System prompts)$/ }),
+    has: page.locator("strong", { hasText: /^(图片生成|Image generation)$/ }),
   });
   const target = targetCard.getByRole("switch");
   const other = otherCard.getByRole("switch");
@@ -139,7 +139,7 @@ try {
   await expect(target).toBeEnabled();
   await page.screenshot({ path: join(artifacts, "01-list-light.png") });
   result.steps.push(
-    "Toggling WebSearch leaves System prompts unchanged in every sampled frame",
+    "Toggling WebSearch leaves Image generation unchanged in every sampled frame",
   );
   await targetCard.press("Enter");
   await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();

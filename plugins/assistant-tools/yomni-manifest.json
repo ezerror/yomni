@@ -9,7 +9,7 @@
   "locales": {
     "zh": {
       "name": "智能体与伙伴",
-      "description": "个人伙伴、智能体与团队，以及交互和提示词配置。"
+      "description": "个人伙伴、智能体、团队与用户交互。"
     }
   },
   "bundle": {
@@ -33,10 +33,6 @@
       {
         "id": "yomni.interaction",
         "version": "0.1.1"
-      },
-      {
-        "id": "yomni.prompt-manager",
-        "version": "0.1.2"
       }
     ]
   }

@@ -119,7 +119,7 @@ try {
   const settings = await nativeServiceCall(page, "pluginCatalog", "settings");
   const selectedSettings = settings
     .filter((item) => item.enabled && item.renderMode !== "host-injection")
-    .filter((item) => ["yomni.prompt-manager", "yomni.hooks"].includes(item.id));
+    .filter((item) => ["yomni.imagegen", "yomni.hooks"].includes(item.id));
   for (const descriptor of selectedSettings) {
     const names = [
       descriptor.title,
@@ -180,7 +180,7 @@ try {
     await page.keyboard.press("Escape");
     await page
       .getByRole("textbox", { name: /^(Search|搜索)/ })
-      .fill("yomni.prompt-manager");
+      .fill("yomni.imagegen");
     await expect(
       page.locator(".extension-list .yomni-extension-catalog-item"),
     ).toHaveCount(1);

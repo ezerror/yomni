@@ -93,7 +93,6 @@ const defaultGroups = [
       "plugin:yomni.agents",
       "plugin:yomni.imagegen",
       "plugin:yomni.computer-use",
-      "plugin:yomni.prompt-manager",
       "plugin:yomni.hooks",
     ],
   },

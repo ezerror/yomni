@@ -152,12 +152,6 @@
       "sourceDirectory": "plugins/project-actions"
     },
     {
-      "id": "yomni.prompt-manager",
-      "directory": "prompt-manager",
-      "repository": "ezerror/yomni",
-      "sourceDirectory": "plugins/prompt-manager"
-    },
-    {
       "id": "yomni.scheduler",
       "directory": "scheduler",
       "repository": "ezerror/yomni",
