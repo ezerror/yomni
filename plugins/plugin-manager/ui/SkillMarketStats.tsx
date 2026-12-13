@@ -37,7 +37,7 @@ export function SkillMarketStats({
       metric.value !== undefined &&
       (detailed || metric.key !== "installs" || entry.downloads === undefined),
   );
-  if (!metrics.length) return detailed ? null : <>{entry.repository}</>;
+  if (!metrics.length) return null;
   const format = new Intl.NumberFormat(
     zh ? "zh-CN" : "en",
     detailed ? {} : { notation: "compact", maximumFractionDigits: 1 },

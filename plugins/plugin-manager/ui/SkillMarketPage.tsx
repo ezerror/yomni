@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
@@ -9,26 +15,28 @@ import type {
 } from "@yomni/contracts/skills";
 import { localizeMetadata } from "@yomni/contracts";
 import { Button, Input, Select } from "@yomni/ui/primitives";
-import {
-  CollectionToolbar,
-  CatalogCard,
-  CatalogIcon,
-} from "@yomni/ui/collection";
+import { CollectionToolbar, CatalogCard } from "@yomni/ui/collection";
 import { CardGrid } from "@yomni/ui/card";
 import { Dialog, DialogNotice, DialogSection } from "@yomni/ui/dialog";
 import { ExtensionDetailHeader } from "@yomni/ui/extension-presentation";
 import { SettingsPage } from "@yomni/ui/settings";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
-  Check,
+  ArrowDownUp,
   Download,
   ExternalLink,
   LoaderCircle,
-  Plus,
   RefreshCw,
   Search,
 } from "@yomni/ui/icons";
-import { ExtensionIcon } from "./ExtensionVisuals";
+import {
+  SkillCover,
+  SkillStatus,
+  SkillInstructions,
+} from "./SkillPresentation";
+import { CatalogViewSwitch, useCatalogPreferences } from "./CatalogBrowser";
+import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
+import { marketColumns } from "./market-catalog";
 import { SkillMarketStats } from "./SkillMarketStats";
 import { skillOperationMessage, useSkillLibrary } from "./useSkillLibrary";
 
@@ -59,7 +67,7 @@ export function SkillMarketPage({
 }: {
   filters: ReactNode;
   actionsHost: HTMLDivElement | null;
-  onManage(): void;
+  onManage(id: string): void;
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
@@ -155,8 +163,13 @@ export function SkillMarketPage({
       if (!controller.signal.aborted) setLoadingMore(false);
     }
   };
+  const installedBySource = new Map(
+    library.skills
+      .filter((item) => item.installSource)
+      .map((item) => [item.installSource, item]),
+  );
   const existing = (entry: SkillMarketEntry) =>
-    library.skills.find((item) => item.installSource === entry.source);
+    installedBySource.get(entry.source);
   const prepareReview = async (entry: SkillMarketEntry) => {
     reviewRequest.current?.abort();
     const controller = new AbortController();
@@ -213,49 +226,70 @@ export function SkillMarketPage({
       }
     });
   };
-  const action = (entry: SkillMarketEntry, compact = false) => {
-    const item = existing(entry);
-    if (compact) {
-      const label = item
-        ? item.scopeEnabled
-          ? zh
-            ? "已安装"
-            : "Installed"
-          : zh
-            ? "启用"
-            : "Enable"
-        : zh
-          ? "预览并安装"
-          : "Preview and install";
-      return (
-        <Tooltip content={label}>
-          <Button
-            size="icon"
-            variant="quiet"
-            aria-label={label}
-            disabled={
-              busy ||
-              library.loading ||
-              library.error !== undefined ||
-              item?.scopeEnabled
-            }
-            onClick={() =>
-              item
-                ? void perform(() => client.setEnabled([item.id], true))
-                : void prepareReview(entry)
-            }
-          >
-            {item?.scopeEnabled ? <Check size={14} /> : <Plus size={14} />}
-          </Button>
-        </Tooltip>
-      );
+  const { list, alphabetical, setAlphabetical } = useCatalogPreferences();
+  const [filter, setFilter] = useState("all");
+  const container = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [columnCount, setColumnCount] = useState(4);
+  const columns = list ? 1 : columnCount;
+  useLayoutEffect(() => {
+    const element = container.current;
+    if (!element) return;
+    const resize = () => setColumnCount(marketColumns(element.clientWidth));
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [selected]);
+  const returnTo = useRef<{ id: string; scroll: number } | null>(null);
+  const detailPane = useRef<HTMLDivElement>(null);
+  const open = (item: SkillMarketEntry) => {
+    const pane = container.current?.closest(".plugins-workbench");
+    if (pane) {
+      returnTo.current = { id: item.id, scroll: pane.scrollTop };
+      pane.scrollTop = 0;
     }
+    // Keep the original metadata for subsequent language changes.
+    setSelected(catalog?.entries.find((entry) => entry.id === item.id) ?? item);
+  };
+  useLayoutEffect(() => {
+    if (selected) {
+      const pane = detailPane.current?.closest(".plugins-workbench");
+      if (pane) pane.scrollTop = 0;
+      detailPane.current
+        ?.querySelector<HTMLButtonElement>(".yomni-extension-back")
+        ?.focus({ preventScroll: true });
+      return;
+    }
+    const target = returnTo.current;
+    if (
+      !target ||
+      !container.current ||
+      marketColumns(container.current.clientWidth) !== columnCount
+    )
+      return;
+    const pane = container.current.closest(".plugins-workbench");
+    if (pane) pane.scrollTop = target.scroll;
+    const card = container.current.querySelector(
+      "#" + CSS.escape("skill-market-" + target.id),
+    );
+    card
+      ?.querySelector<HTMLButtonElement>(".yomni-catalog-card-open")
+      ?.focus({ preventScroll: true });
+    returnTo.current = null;
+  }, [selected, columnCount]);
+  const action = (entry: SkillMarketEntry) => {
+    const item = existing(entry);
     return item ? (
       <Button
         size="small"
         variant="outline"
-        disabled={busy || item.scopeEnabled}
-        onClick={() => void perform(() => client.setEnabled([item.id], true))}
+        disabled={busy || Boolean(item.unavailableReason)}
+        onClick={() =>
+          item.scopeEnabled
+            ? onManage(item.id)
+            : void perform(() => client.setEnabled([item.id], true))
+        }
       >
         {item.scopeEnabled
           ? zh
@@ -272,20 +306,46 @@ export function SkillMarketPage({
         disabled={busy || library.loading || library.error !== undefined}
         onClick={() => void prepareReview(entry)}
       >
-        <Download size={14} />
         {zh ? "预览并安装" : "Preview and install"}
       </Button>
     );
   };
   const error = library.error ?? failure;
-  const entries = (catalog?.entries ?? []).filter(
+  const term = query.trim().toLowerCase();
+  const results = (catalog?.entries ?? [])
+    .map((entry) => localizeMetadata(entry, i18n.language))
+    .filter(
+      (item) =>
+        term.length !== 1 ||
+        [item.name, item.description, item.repository]
+          .join(" ")
+          .toLowerCase()
+          .includes(term),
+    );
+  const installedCount = results.filter(existing).length;
+  const entries = results.filter(
     (item) =>
-      query.trim().length !== 1 ||
-      `${item.name} ${item.description ?? ""}`
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      filter === "all" || (filter === "installed") === Boolean(existing(item)),
   );
+  if (alphabetical) {
+    const collator = new Intl.Collator(i18n.language, {
+      numeric: true,
+      sensitivity: "base",
+    });
+    entries.sort((a, b) => collator.compare(a.name, b.name));
+  }
   const detail = selected && localizeMetadata(selected, i18n.language);
+  const local = selected && existing(selected);
+  const related = selected?.repositoryUrl
+    ? results
+        .filter(
+          (entry) =>
+            entry.repositoryUrl === selected.repositoryUrl &&
+            entry.id !== selected.id &&
+            entry.source !== selected.source,
+        )
+        .slice(0, 3)
+    : [];
   return (
     <SettingsPage
       className="extension-manager skill-market"
@@ -468,52 +528,134 @@ export function SkillMarketPage({
         />
       )}
       {selected && detail ? (
-        <div className="yomni-extension-detail skill-market-detail">
+        <div
+          ref={detailPane}
+          className="yomni-extension-detail skill-market-detail"
+          data-with-cover
+        >
           <ExtensionDetailHeader
             title={detail.name}
             description={detail.description}
-            icon={
-              <CatalogIcon
-                src={selected.iconUrl}
-                fallback={<ExtensionIcon kind="skill" bare />}
-              />
-            }
+            icon={<SkillCover item={detail} />}
             onBack={() => setSelected(undefined)}
-            backLabel={zh ? "返回目录" : "Back"}
+            backLabel={zh ? "返回目录" : "Back to catalog"}
             metadata={
-              selected.repositoryUrl ? (
-                <a
-                  href={selected.repositoryUrl}
-                  target="_blank"
-                  rel="noreferrer"
+              <>
+                {local && <SkillStatus item={local} />}
+                <SkillMarketStats
+                  entry={selected}
+                  language={i18n.language}
+                  detailed
+                />
+              </>
+            }
+            actions={
+              local ? (
+                <Button
+                  size="small"
+                  variant="outline"
+                  onClick={() => onManage(local.id)}
                 >
-                  {selected.repository} <ExternalLink size={12} />
-                </a>
+                  {zh ? "管理已安装" : "Manage installed"}
+                </Button>
               ) : (
-                selected.repository
+                action(selected)
               )
             }
-            actions={action(selected)}
           />
-          <SkillMarketStats
-            entry={selected}
-            language={i18n.language}
-            detailed
-          />
-          <div className="skill-market-detail-actions">
-            <a href={selected.url} target="_blank" rel="noreferrer">
-              {zh ? "查看市场详情" : "View in market"}{" "}
-              <ExternalLink size={12} />
-            </a>
-            {existing(selected) && (
-              <Button variant="quiet" size="small" onClick={onManage}>
-                {zh ? "管理已安装" : "Manage installed"}
-              </Button>
-            )}
-          </div>
+          <dl className="skill-facts">
+            <div>
+              <dt>{zh ? "发布来源" : "Publisher"}</dt>
+              <dd>
+                {selected.repositoryUrl ? (
+                  <a
+                    href={selected.repositoryUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {selected.repository} <ExternalLink size={12} />
+                  </a>
+                ) : (
+                  selected.repository
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>{zh ? "技能市场" : "Marketplace"}</dt>
+              <dd>
+                <a href={selected.url} target="_blank" rel="noreferrer">
+                  {zh ? "查看市场详情" : "View in market"}{" "}
+                  <ExternalLink size={12} />
+                </a>
+              </dd>
+            </div>
+          </dl>
+          {local && (
+            <SkillInstructions
+              key={JSON.stringify([local.id, local.revision, local.enabled])}
+              item={local}
+              client={client}
+            />
+          )}
+          {!!related.length && (
+            <section className="skill-related">
+              <h3>{zh ? "同一仓库的其他技能" : "More from this repository"}</h3>
+              {related.map((item) => (
+                <CatalogCard
+                  key={item.id}
+                  layout="row"
+                  title={item.name}
+                  icon={<SkillCover item={item} />}
+                  description={item.description}
+                  onOpen={() => open(item)}
+                />
+              ))}
+            </section>
+          )}
         </div>
       ) : (
-        <>
+        <div
+          className="market-browser skill-browser"
+          ref={container}
+          onKeyDown={(event) => {
+            if (
+              event.defaultPrevented ||
+              event.nativeEvent.isComposing ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey
+            )
+              return;
+            const target = event.target as HTMLElement;
+            if (
+              target.closest(
+                'input,textarea,[role="tablist"],[role="combobox"],[role="listbox"]',
+              )
+            )
+              return;
+            if (event.key === "/") {
+              event.preventDefault();
+              searchInput.current?.focus();
+              searchInput.current?.select();
+              return;
+            }
+            if (!target.matches(".yomni-catalog-card-open")) return;
+            const offset = {
+              ArrowLeft: -1,
+              ArrowRight: 1,
+              ArrowUp: -columns,
+              ArrowDown: columns,
+            }[event.key];
+            if (offset === undefined) return;
+            event.preventDefault();
+            const buttons = Array.from(
+              event.currentTarget.querySelectorAll<HTMLElement>(
+                ".yomni-catalog-card-open",
+              ),
+            );
+            buttons[buttons.indexOf(target) + offset]?.focus();
+          }}
+        >
           <CollectionToolbar
             layout="inline"
             className="extension-collection-toolbar"
@@ -521,12 +663,32 @@ export function SkillMarketPage({
             search={
               <div className="skill-market-search">
                 <Input
+                  ref={searchInput}
                   label={zh ? "搜索技能" : "Search skills"}
                   hideLabel
                   leftIcon={<Search size={14} />}
                   placeholder={
                     zh ? "搜索技能名称或功能" : "Search skills or features"
                   }
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key === "ArrowDown" && entries.length) {
+                      event.preventDefault();
+                      container.current
+                        ?.querySelector<HTMLElement>(".yomni-catalog-card-open")
+                        ?.focus();
+                    }
+                    if (event.key === "Escape" && query) {
+                      event.stopPropagation();
+                      event.preventDefault();
+                      setQuery("");
+                      setFeaturedOnly(false);
+                    }
+                    if (event.key === "Enter" && !loading && entries[0]) {
+                      event.preventDefault();
+                      open(entries[0]);
+                    }
+                  }}
                   value={query}
                   onChange={(value) => {
                     setFeaturedOnly(false);
@@ -549,12 +711,52 @@ export function SkillMarketPage({
                     setCatalog(undefined);
                     setSelected(undefined);
                     setFeaturedOnly(false);
+                    setFilter("all");
                     setMarketSource(value);
                   }}
                 />
               </div>
             }
+            actions={<CatalogViewSwitch />}
           />
+          <div className="market-toolbar">
+            <Tabs
+              variant="underline"
+              size="small"
+              value={filter}
+              onValueChange={setFilter}
+            >
+              <TabsList aria-label={zh ? "安装状态" : "Installation status"}>
+                <TabsTrigger value="all" count={results.length}>
+                  {zh ? "全部" : "All"}
+                </TabsTrigger>
+                <TabsTrigger
+                  value="available"
+                  count={results.length - installedCount}
+                >
+                  {zh ? "未安装" : "Not installed"}
+                </TabsTrigger>
+                <TabsTrigger value="installed" count={installedCount}>
+                  {zh ? "已安装" : "Installed"}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Button
+              size="small"
+              variant="quiet"
+              aria-pressed={alphabetical}
+              onClick={() => setAlphabetical(!alphabetical)}
+            >
+              <ArrowDownUp size={14} />
+              {alphabetical
+                ? zh
+                  ? "名称排序"
+                  : "Name"
+                : zh
+                  ? "默认顺序"
+                  : "Default order"}
+            </Button>
+          </div>
           {!loading &&
             catalog?.source === "featured" &&
             !featuredOnly &&
@@ -578,30 +780,29 @@ export function SkillMarketPage({
             </div>
           )}
           <CardGrid
-            density="compact"
             className="market-catalog-grid skill-market-grid"
             aria-busy={loading}
+            style={{
+              gridTemplateColumns: "repeat(" + columns + ", minmax(0,1fr))",
+            }}
           >
-            {entries.map((entry) => {
-              const item = localizeMetadata(entry, i18n.language);
+            {entries.map((item) => {
+              const cover = <SkillCover item={item} />;
               return (
                 <CatalogCard
-                  key={entry.id}
-                  id={`skill-market-${entry.id}`}
-                  density="compact"
+                  key={item.id}
+                  id={`skill-market-${item.id}`}
+                  layout={list ? "row" : "cover"}
                   title={item.name}
                   description={item.description}
-                  icon={
-                    <CatalogIcon
-                      src={entry.iconUrl}
-                      fallback={<ExtensionIcon kind="skill" bare />}
-                    />
-                  }
+                  byline={item.repository}
+                  cover={cover}
+                  icon={cover}
                   metadata={
-                    <SkillMarketStats entry={entry} language={i18n.language} />
+                    <SkillMarketStats entry={item} language={i18n.language} />
                   }
-                  action={action(entry, true)}
-                  onOpen={() => setSelected(entry)}
+                  action={action(item)}
+                  onOpen={() => open(item)}
                 />
               );
             })}
@@ -625,13 +826,14 @@ export function SkillMarketPage({
             </div>
           )}
           {!loading && !error && !entries.length && (
-            <DialogNotice>
+            <div className="catalog-empty" role="status">
+              <Search size={22} />
               {zh
-                ? "没有匹配的技能，请调整搜索或浏览精选。"
-                : "No matching skills. Adjust the search or browse featured skills."}
-            </DialogNotice>
+                ? "没有匹配的技能，请调整搜索或筛选条件。"
+                : "No matches. Try another search or filter."}
+            </div>
           )}
-        </>
+        </div>
       )}
     </SettingsPage>
   );

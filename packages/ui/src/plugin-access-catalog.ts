@@ -38,6 +38,9 @@ export interface AccessRow {
   readonly requested: boolean;
   readonly state: AccessState;
   readonly technicalTarget?: string | undefined;
+  readonly operationTarget?: string | undefined;
+  readonly declaredBy?: readonly string[] | undefined;
+  readonly serviceClients?: readonly string[] | undefined;
   readonly commandVisibility?: "public" | "private" | undefined;
 }
 
@@ -431,6 +434,7 @@ export function collectPluginAccess(
           id: `service:${connectionKey}:${entry.definition.id}`,
           state: connectionState,
           connection,
+          operationTarget: targetLabel(entry.definition),
           technicalTarget: `${alias}: ${connection?.binding?.service ?? requirement.contract}`,
         };
         rows.set(row.id, row);
@@ -510,6 +514,46 @@ export function collectPluginAccess(
           ),
         })),
   );
+  // A declared dependency is not proof of a call. A live service binding
+  // establishes a relationship with that service, not with each method.
+  const relationships = (
+    id: string,
+    target: PluginAccessDefinition["target"],
+  ) => {
+    if (!consumer) return {};
+    const declaredBy = new Set<string>();
+    const serviceClients = new Set<string>();
+    for (const item of installed) {
+      const other = item.manifest;
+      if (other.id === manifest.id) continue;
+      const uses = other.declarations?.consumes;
+      if (
+        uses?.access?.some((use) => use.id === id) ||
+        (target.kind === "command" &&
+          uses?.commands?.some((use) => use.id === target.id)) ||
+        (target.kind === "permission" && other.permissions.includes(target.id))
+      ) {
+        declaredBy.add(providerName(other));
+      }
+      if (
+        (target.kind === "service-method" || target.kind === "service-event") &&
+        item.serviceConnections?.some(
+          (connection) =>
+            connection.state === "connected" &&
+            connection.binding?.provider === manifest.id &&
+            connection.requirement.contract === target.contract &&
+            manifest.provides?.[connection.binding.service]?.contract ===
+              target.contract,
+        )
+      ) {
+        serviceClients.add(providerName(other));
+      }
+    }
+    return {
+      ...(declaredBy.size ? { declaredBy: [...declaredBy] } : {}),
+      ...(serviceClients.size ? { serviceClients: [...serviceClients] } : {}),
+    };
+  };
   return {
     requested: [...rows.values()],
     catalog: [
@@ -528,8 +572,16 @@ export function collectPluginAccess(
     provided: [
       ...published
         .filter((entry) => entry.providerId === manifest.id)
-        .map((entry) => toRow(entry, false)),
-      ...registeredCommands.filter((row) => row.providerId === manifest.id),
+        .map((entry) => ({
+          ...toRow(entry, false),
+          ...relationships(entry.definition.id, entry.definition.target),
+        })),
+      ...registeredCommands
+        .filter((row) => row.providerId === manifest.id)
+        .map((row) => ({
+          ...row,
+          ...relationships(row.id, { kind: "command", id: row.id }),
+        })),
     ],
   };
 }

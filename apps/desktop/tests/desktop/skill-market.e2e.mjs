@@ -7,16 +7,26 @@ import { _electron as electron, expect } from "@playwright/test";
 import JSZip from "jszip";
 import { parse, stringify } from "yaml";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
-import { nativeContributionCall, workbenchPage } from "./native-services.mjs";
+import { localAuthFixture } from "./local-auth-fixture.mjs";
+import {
+  nativeContributionCall,
+  prepareAccount,
+  workbenchPage,
+} from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 
 const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 process.chdir(host);
 const artifacts = join(host, "artifacts/desktop", `skill-market-${Date.now()}`);
 const profile = join(artifacts, "profile");
+const home = join(artifacts, "home");
+const screenshots = process.env.YOMNI_SKILL_MARKET_SCREENSHOTS || artifacts;
+await mkdir(screenshots, { recursive: true });
 await mkdir(profile, { recursive: true });
+await mkdir(home, { recursive: true });
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
-config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
+const auth = await localAuthFixture();
+config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
 const configFile = join(artifacts, "fixture.yml");
 await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
@@ -41,7 +51,7 @@ zip.file(
 );
 zip.file(
   "agent-skills-main/skills/web-design-guidelines/SKILL.md",
-  "---\nname: web-design-guidelines\ndescription: Review interface design\n---\nReview the interface and complete the requested task.\n",
+  "---\nname: web-design-guidelines\ndescription: Review interface design\n---\n# Interface review\n\nReview the interface and complete the requested task.\n\n- Check contrast.\n- Verify **keyboard access**.\n",
 );
 zip.file(
   "agent-skills-main/skills/web-design-guidelines/references/checks.md",
@@ -108,7 +118,8 @@ if (${JSON.stringify(!live)}) {
       return Response.json({ skills: q === "no-match" ? [] : q === "linked-fixture" ? [{ id: "example/linked/rejected", source: "example/linked", name: "rejected" }] : [{ id: "vercel-labs/agent-skills/web-design-guidelines", source: "vercel-labs/agent-skills", name: "web-design-guidelines", installs: 42 }] });
     }
     if (url.hostname === "codeload.github.com") return new Response(await readFile(url.pathname.startsWith("/example/linked/") ? ${JSON.stringify(linkedFixture)} : ${JSON.stringify(fixtureZip)}));
-    return nativeFetch(input, options);
+    if (url.hostname === "127.0.0.1" || url.hostname === "localhost") return nativeFetch(input, options);
+    return new Response("Not available in the local fixture", {status: 503});
   };
 }
 await import(${JSON.stringify(pathToFileURL(join(host, "out/main/index.js")).href)});
@@ -116,6 +127,10 @@ await import(${JSON.stringify(pathToFileURL(join(host, "out/main/index.js")).hre
 );
 const env = {
   ...process.env,
+  // The skill scanner also checks ~/.agents/skills and ~/.yomni/skills.
+  HOME: home,
+  USERPROFILE: home,
+  CODEX_HOME: join(home, ".codex"),
   YOMNI_DATA_DIR: profile,
   YOMNI_TEST_DATA: profile,
   YOMNI_DEFAULT_CONFIG: configFile,
@@ -127,6 +142,8 @@ for (const key of [
   "ELECTRON_RUN_AS_NODE",
   "YOMNI_CONFIG",
   "YOMNI_DEV_BRIDGE_DIR",
+  "GITHUB_TOKEN",
+  "GH_TOKEN",
 ])
   delete env[key];
 const result = { artifacts, live, checks: [], screenshots: [], pageErrors: [] };
@@ -140,6 +157,18 @@ const call = (alias, method, input = {}) =>
     method,
     input,
   );
+async function openPlugins() {
+  await expect(async () => {
+    if (!(await page.locator(".plugin-settings-view").isVisible()))
+      await page
+        .locator('[data-workbench-id="plugins"]:visible')
+        .first()
+        .click();
+    await expect(page.locator(".plugin-settings-view")).toBeVisible({
+      timeout: 1800,
+    });
+  }).toPass({ timeout: 15000 });
+}
 async function launch() {
   app = await electron.launch({ args: [bootstrap], cwd: host, env });
   app.on("window", (target) => {
@@ -153,9 +182,21 @@ async function launch() {
     stream?.on("data", (chunk) => logs.push(String(chunk)));
   page = await workbenchPage(app);
   page.setDefaultTimeout(20000);
+  if (!live) {
+    await page.route("https://github.com/**", (route) => {
+      if (route.request().url().includes("/anthropics.png"))
+        return route.fulfill({ status: 404, body: "" });
+      return route.fulfill({
+        status: 200,
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#333433"/><path d="M9 29L20 9l11 20Z" fill="white"/></svg>',
+      });
+    });
+  }
+  await prepareAccount(page, auth.credentials);
   await expect(page.locator(".application-layout")).toBeVisible();
   await resizeNativeWorkbench(app, page, 1280, 850);
-  await page.locator('[data-workbench-id="plugins"]').click();
+  await openPlugins();
 }
 async function quit() {
   const close = app.waitForEvent("close", { timeout: 10000 });
@@ -166,9 +207,19 @@ async function quit() {
 async function capture(name, keepPointer = false) {
   if (!keepPointer) await page.mouse.move(5, 400);
   await page.waitForTimeout(500);
-  const path = join(artifacts, `${name}.png`);
+  const path = join(screenshots, `${name}.png`);
   await page.screenshot({ path });
   result.screenshots.push(path);
+  const overflow = await page
+    .locator(
+      ".skill-market-grid, .skill-browser .yomni-collection-toolbar, .skill-market-detail, .skill-library-list, .skill-library-detail, .skill-instructions-body, .skill-install-review",
+    )
+    .evaluateAll((nodes) =>
+      nodes
+        .filter((node) => node.scrollWidth - node.clientWidth > 1)
+        .map((node) => node.className),
+    );
+  assert.deepEqual(overflow, [], name + " horizontally overflows");
   assert.equal(
     await page
       .locator(".plugin-settings-view")
@@ -176,17 +227,62 @@ async function capture(name, keepPointer = false) {
     false,
   );
 }
-async function waitForInstall() {
-  await page.waitForFunction(
-    () =>
-      [...document.querySelectorAll('[role="dialog"], [role="alert"]')].some(
-        (element) => element.getClientRects().length > 0,
-      ),
-    undefined,
-    { timeout: 120000 },
+async function waitForInstall(name) {
+  const review = page.locator(".skill-install-review");
+  await expect(review).toBeVisible();
+  const confirm = review.getByRole("button", {
+    name: /^(确认安装|Confirm install)$/,
+  });
+  await expect(confirm).toBeEnabled({ timeout: 120000 });
+  await expect(review.locator(".skill-install-files")).toContainText(
+    "SKILL.md",
   );
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(review.locator(".skill-install-document")).not.toBeEmpty();
+  if (!live) {
+    await expect(review.locator(".skill-install-files")).toContainText(
+      "references/checks.md",
+    );
+    await expect(review.locator(".skill-install-document")).toContainText(
+      "Review the interface",
+    );
+  }
+  await capture(name);
+  await confirm.click();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^(立即启用|Enable now)$/ }),
+  ).toBeVisible({ timeout: 120000 });
+  await expect(review).toHaveCount(0);
   await expect(page.locator(".skill-market-detail")).toHaveCount(0);
+}
+const installButton = (entry) =>
+  entry.getByRole("button", { name: /^(预览并安装|Preview and install)$/ });
+async function verifyInstalledInstructions(name, content) {
+  const detail = page.locator(".skill-library-detail");
+  await expect(detail).toBeVisible();
+  await expect(detail.getByRole("switch")).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  const preview = detail.getByRole("button", {
+    name: /^(预览技能正文|Preview instructions)$/,
+  });
+  await expect(preview).toBeEnabled();
+  const body = detail.locator(".skill-instructions-body");
+  await expect(body).toHaveCount(0);
+  await preview.click();
+  await expect(body).toBeVisible();
+  if (!live) await expect(body).toContainText(content);
+  if (!live && name === "installed-instructions") {
+    await expect(
+      body.getByRole("heading", { name: "Interface review" }),
+    ).toBeVisible();
+    await expect(body.locator("strong")).toContainText("keyboard access");
+  }
+  await capture(name);
+  await detail.getByRole("button", { name: /^(收起|Collapse)$/ }).click();
+  await expect(body).toHaveCount(0);
 }
 const card = () =>
   page.locator(
@@ -237,14 +333,23 @@ try {
     .first()
     .scrollIntoViewIfNeeded();
   await capture("online-market-light");
-  const compact = page
-    .locator(".skill-market-grid .yomni-catalog-card")
-    .first();
-  const bounds = await compact.boundingBox();
-  result.presentation = await compact.evaluate((element) => {
-    const action = element.querySelector(".yomni-catalog-card-action button");
+  const first = page.locator(".skill-market-grid .yomni-catalog-card").first();
+  const cover = first.locator(".yomni-catalog-card-cover");
+  await expect(cover).toBeVisible();
+  const bounds = await cover.boundingBox();
+  assert.ok(
+    Math.abs(bounds.width - bounds.height * 1.6) < 2,
+    "Expected a 16:10 skill cover",
+  );
+  const action = installButton(first);
+  await expect(action).toBeVisible();
+  await expect(action).toBeEnabled();
+  result.presentation = await first.evaluate((element) => {
+    const button = element.querySelector(".yomni-card-footer button");
     const title = element.querySelector(".yomni-card-title");
-    const style = getComputedStyle(action);
+    const style = getComputedStyle(button);
+    const rect = button.getBoundingClientRect(),
+      card = element.getBoundingClientRect();
     return {
       titleFont: getComputedStyle(title).fontFamily,
       action: {
@@ -252,20 +357,59 @@ try {
         background: style.backgroundColor,
         opacity: style.opacity,
         visibility: style.visibility,
-        width: action.getBoundingClientRect().width,
+        inside:
+          rect.left >= card.left &&
+          rect.right <= card.right &&
+          rect.top >= card.top &&
+          rect.bottom <= card.bottom,
+        width: rect.width,
+        height: rect.height,
       },
     };
   });
+  assert.ok(result.presentation.action.inside);
+  assert.equal(result.presentation.action.opacity, "1");
   assert.ok(
-    bounds.height >= 110 && bounds.height <= 125,
-    `Compact card height: ${bounds.height}`,
+    result.presentation.action.height >= 24 &&
+      result.presentation.action.height <= 34,
   );
-  assert.equal(result.presentation.action.width, 24);
-  assert.notEqual(result.presentation.action.background, "rgba(0, 0, 0, 0)");
-  await compact.click({ position: { x: 7, y: 7 } });
+  assert.ok(result.presentation.action.width >= 44);
+  const openButtons = page.locator(
+    ".skill-market-grid .yomni-catalog-card-open",
+  );
+  await page.locator(".skill-market").getByRole("textbox").press("ArrowDown");
+  await expect(openButtons.first()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(openButtons.nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(openButtons.first()).toBeFocused();
+  await cover.click();
   await expect(page.locator(".skill-market-detail")).toBeVisible();
   await page.locator(".yomni-extension-back").click();
-  result.checks.push("compact-card-density", "whole-card-opens-detail");
+  await page.getByRole("button", { name: "列表视图", exact: true }).click();
+  await expect(first).toHaveAttribute("data-layout", "row");
+  await expect(installButton(first)).toBeVisible();
+  await capture("online-market-list");
+  await page.getByRole("button", { name: "默认顺序", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "名称排序", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const names = await page
+    .locator(".skill-market-grid .yomni-card-title")
+    .allTextContents();
+  const compare = new Intl.Collator("zh-CN", {
+    numeric: true,
+    sensitivity: "base",
+  }).compare;
+  assert.deepEqual(names, names.slice().sort(compare));
+  await page.getByRole("button", { name: "名称排序", exact: true }).click();
+  await page.getByRole("button", { name: "网格视图", exact: true }).click();
+  await expect(first).toHaveAttribute("data-layout", "cover");
+  result.checks.push(
+    "skill-cover-and-list",
+    "whole-card-opens-detail",
+    "gallery-arrow-navigation",
+  );
   await card()
     .getByRole("button", { name: "web-design-guidelines", exact: true })
     .press("Enter");
@@ -275,7 +419,7 @@ try {
   ).toHaveCount(0);
   await capture("detail-light");
   await page.locator(".yomni-extension-back").click();
-  const search = page.getByRole("textbox");
+  const search = page.locator(".skill-market").getByRole("textbox");
   await search.fill("web design");
   if (!live)
     await expect(
@@ -283,10 +427,16 @@ try {
     ).toHaveCount(1);
   await expect(card()).toBeVisible();
   await capture("search-results");
+  await search.press("Enter");
+  await expect(page.locator(".skill-market-detail")).toBeVisible();
+  await page.locator(".yomni-extension-back").click();
+  await expect(search).toHaveValue("web design");
+  await expect(card().locator(".yomni-catalog-card-open")).toBeFocused();
+  result.checks.push("search-enter-and-retain");
   if (!live) {
     await search.fill("no-match");
     await expect(
-      page.getByText("没有匹配的技能，请调整搜索或浏览精选。", { exact: true }),
+      page.getByText("没有匹配的技能，请调整搜索或筛选条件。", { exact: true }),
     ).toBeVisible();
     await search.fill("broken");
     await expect(page.getByRole("alert")).toContainText(
@@ -302,25 +452,67 @@ try {
     await expect(
       page.locator(".skill-market-grid .yomni-catalog-card"),
     ).toHaveCount(6);
+    await expect(
+      page.locator(".skill-market-grid .catalog-monogram").first(),
+    ).toBeVisible();
+    await capture("curated-skills-light");
     result.checks.push("empty-search", "network-failure-recovery");
+    const pdf = page
+      .locator(".skill-market-grid")
+      .getByRole("button", { name: "pdf", exact: true });
+    const pane = page.locator(".plugins-workbench");
+    const originalScroll = await pane.evaluate((node) => {
+      node.scrollTop = 80;
+      return node.scrollTop;
+    });
+    assert.ok(originalScroll > 0);
+    await pdf.press("Enter");
+    const detail = page.locator(".skill-market-detail");
+    const related = detail.locator(".skill-related");
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText("pdf");
+    await expect(related.locator(".yomni-card-title")).toHaveText([
+      "docx",
+      "xlsx",
+      "pptx",
+    ]);
+    await capture("curated-detail-light");
+    await related.getByRole("button", { name: "docx", exact: true }).click();
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText("docx");
+    await expect(related.locator(".yomni-card-title")).toHaveText([
+      "pdf",
+      "xlsx",
+      "pptx",
+    ]);
+    await detail.locator(".yomni-extension-back").click();
+    await expect(pdf).toBeFocused();
+    await expect
+      .poll(() => pane.evaluate((node) => node.scrollTop))
+      .toBe(originalScroll);
+    result.checks.push("related-skills-and-catalog-return");
     await search.fill("linked-fixture");
     const rejected = page
       .locator(".skill-market-grid .yomni-catalog-card")
       .filter({
         has: page.getByRole("button", { name: "rejected", exact: true }),
       });
-    await rejected.getByRole("button", { name: "安装", exact: true }).click();
+    await installButton(rejected).click();
     await expect(page.getByRole("alert")).toContainText(
       "操作未完成，请检查网络或技能来源后重试。",
     );
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await page.getByRole("button", { name: "重试", exact: true }).click();
+    const review = page.locator(".skill-install-review");
+    await expect(review.getByRole("button", { name: "确认安装" })).toHaveCount(
+      0,
+    );
+    await review.getByRole("button", { name: "重新获取预览" }).click();
+    await expect(review.getByRole("alert")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(review).toHaveCount(0);
     await expect(page.getByRole("alert")).toHaveCount(0);
     await search.fill("");
     await expectOnlineCatalog();
     await search.fill("offline-fixture");
     await expect(
-      page.getByText("没有匹配的技能，请调整搜索或浏览精选。", { exact: true }),
+      page.getByText("没有匹配的技能，请调整搜索或筛选条件。", { exact: true }),
     ).toBeVisible();
     await search.fill("");
     await expect(page.getByRole("status")).toContainText(
@@ -336,11 +528,20 @@ try {
     result.checks.push("offline-fallback-and-recovery");
     result.checks.push("selected-skill-link-rejection");
   }
-  await card()
-    .getByRole("button", { name: /^(安装|Install)$/ })
-    .click();
   const dialog = page.getByRole("dialog");
-  await waitForInstall();
+  await installButton(card()).click();
+  await expect(
+    page.locator(".skill-install-review .skill-install-document"),
+  ).toBeVisible({ timeout: 120000 });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(installButton(card())).toBeEnabled();
+  await installButton(card()).click();
+  await waitForInstall("install-review");
+  result.checks.push(
+    "review-file-and-instructions",
+    "escape-review-before-install",
+  );
   await capture("install-prompt");
   await dialog
     .getByRole("button", { name: /^(立即启用|Enable now)$/ })
@@ -348,18 +549,35 @@ try {
   await expect(dialog).toHaveCount(0);
   await expect(
     card().getByRole("button", { name: /^(已安装|Installed)$/ }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   result.checks.push("download-install-enable", "installed-detection");
+  const states = page.getByRole("tablist", { name: "安装状态" });
+  await states.getByRole("tab", { name: /^已安装/ }).click();
+  await expect(
+    page.locator(".skill-market-grid .yomni-catalog-card"),
+  ).toHaveCount(1);
+  await expect(card()).toBeVisible();
+  await states.getByRole("tab", { name: /^未安装/ }).click();
+  await expect(card()).toHaveCount(0);
+  await states.getByRole("tab", { name: /^全部/ }).click();
+  await expect(card()).toBeVisible();
+  await card().getByRole("button", { name: "已安装", exact: true }).click();
+  await expect(page.locator(".skill-library-detail")).toContainText(
+    "web-design-guidelines",
+  );
+  await market();
+  result.checks.push(
+    "installed-status-filter",
+    "installed-card-links-to-detail",
+  );
   if (live) {
     await search.fill("");
     await expectOnlineCatalog();
     const presentation = page
       .locator(".skill-market-grid .yomni-catalog-card")
       .filter({ has: page.getByRole("button", { name: "pptx", exact: true }) });
-    await presentation
-      .getByRole("button", { name: "安装", exact: true })
-      .click();
-    await waitForInstall();
+    await installButton(presentation).click();
+    await waitForInstall("presentation-review");
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(
@@ -374,6 +592,7 @@ try {
     await call("appearance", "setMode", { mode: dark ? "dark" : "light" });
     for (const width of [1280, 760]) {
       await resizeNativeWorkbench(app, page, width, 850);
+      await search.scrollIntoViewIfNeeded();
       await capture(`${dark ? "dark" : "light"}-${width}`);
       await card()
         .getByRole("button", { name: "web-design-guidelines", exact: true })
@@ -382,8 +601,22 @@ try {
       await page.locator(".yomni-extension-back").click();
     }
   }
+  await card().locator(".yomni-catalog-card-open").click();
+  await page
+    .locator(".skill-market-detail")
+    .getByRole("button", { name: /^(管理已安装|Manage installed)$/ })
+    .click();
+  await verifyInstalledInstructions(
+    "installed-instructions",
+    "Review the interface and complete the requested task.",
+  );
+  await page.locator(".yomni-extension-back").click();
+  result.checks.push(
+    "market-links-to-installed-skill",
+    "installed-instructions-on-demand",
+  );
   await page.getByRole("tab", { name: /^(已安装|Installed)$/ }).click();
-  await page.getByRole("tab", { name: /^(技能|Skills) \d/ }).click();
+  await page.getByRole("tab", { name: /^(技能|Skills)\s*\d/ }).click();
   const installedCard = page
     .locator(".skill-library-list .yomni-extension-catalog-item")
     .filter({ has: page.getByText("web-design-guidelines", { exact: true }) });
@@ -395,23 +628,31 @@ try {
     "aria-checked",
     "true",
   );
+  await capture("installed-skills-light");
   await installedCard.getByRole("switch").click();
   await expect(installedCard.getByRole("switch")).toHaveAttribute(
     "aria-checked",
     "false",
   );
-  await installedCard.press("Enter");
+  await installedCard.locator(".yomni-catalog-card-open").press("Enter");
   await expect(page.locator(".skill-library-detail")).toBeVisible();
   await expect(page.locator(".skill-library-detail img")).toHaveAttribute(
     "src",
     "https://github.com/vercel-labs.png?size=80",
   );
+  await expect(page.locator(".skill-instructions-body")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "预览技能正文" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.locator(".skill-library-detail").getByRole("switch"),
+  ).toHaveAttribute("aria-checked", "false");
   await capture("installed-detail");
   await page.locator(".yomni-extension-back").click();
   result.checks.push("installed-library", "global-switch", "keyboard-details");
   await quit();
   await launch();
-  await page.getByRole("tab", { name: /^(技能|Skills) \d/ }).click();
+  await page.getByRole("tab", { name: /^(技能|Skills)\s*\d/ }).click();
   await expect(
     page
       .locator(".skill-library-list .yomni-extension-catalog-item")
@@ -424,23 +665,22 @@ try {
   ).toBeVisible();
   await capture("restart-detection");
   result.checks.push("restart-persistence");
-  await page.evaluate(() =>
-    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
-  );
-  await page
-    .locator(".settings-nav")
-    .getByRole("button", { name: "常规", exact: true })
-    .click();
-  await page.getByRole("combobox", { name: "界面语言", exact: true }).click();
-  await page.getByRole("option", { name: "English", exact: true }).click();
-  await page.locator('[data-workbench-id="plugins"]').click();
+  await resizeNativeWorkbench(app, page, 1440, 960);
+  await page.getByRole("button", { name: "账户菜单", exact: true }).click();
+  await page.getByRole("menuitem", { name: "外观", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "语言", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "English", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Account menu", exact: true }),
+  ).toBeVisible();
+  await openPlugins();
   await market();
   await expect(
     page.getByRole("textbox", { name: "Search skills" }),
   ).toBeVisible();
   await capture("english-market");
   await page.getByRole("tab", { name: "Installed", exact: true }).click();
-  await page.getByRole("tab", { name: /^Skills \d/ }).click();
+  await page.getByRole("tab", { name: /^Skills\s*\d/ }).click();
   await expect(page.locator(".skill-library-list")).toContainText("Disabled");
   await page.getByRole("button", { name: "Add", exact: true }).press("Enter");
   await expect(page.getByRole("menu")).toBeVisible();
@@ -458,12 +698,15 @@ try {
   const sourceControl = () =>
     page.getByRole("combobox", { name: "Skill market source", exact: true });
   if (!live) {
-    await page.getByRole("textbox").fill("offline-fixture");
+    await page
+      .locator(".skill-market")
+      .getByRole("textbox")
+      .fill("offline-fixture");
     await expect(
       page.locator(".skill-market-grid .yomni-catalog-card"),
     ).toHaveCount(0);
     await expect(page.locator(".skill-market-loading")).toHaveCount(0);
-    await page.getByRole("textbox").fill("");
+    await page.locator(".skill-market").getByRole("textbox").fill("");
     await expect(page.getByRole("status")).toContainText(
       "The online directory is unavailable",
     );
@@ -494,6 +737,16 @@ try {
   }
   await capture("skillhub-market-light");
   result.catalogCounts.skillhubInitial = await hubCards().count();
+  if (!live) {
+    // Multiple entries with no repository URL must not be grouped together.
+    await hubCards().first().locator(".yomni-catalog-card-open").press("Enter");
+    const detail = page.locator(".skill-market-detail");
+    await expect(detail).toBeVisible();
+    await expect(detail.locator(".skill-related")).toHaveCount(0);
+    await detail.locator(".yomni-extension-back").click();
+    await expect(hubCards()).toHaveCount(50);
+    result.checks.push("missing-repository-does-not-group-skills");
+  }
   await page.getByRole("button", { name: "Load more", exact: true }).click();
   if (live)
     await expect
@@ -501,18 +754,19 @@ try {
       .toBeGreaterThan(50);
   else await expect(hubCards()).toHaveCount(51);
   result.catalogCounts.skillhubLoaded = await hubCards().count();
-  await page.getByRole("textbox").fill(live ? "dev-god" : "hub design");
+  await page
+    .locator(".skill-market")
+    .getByRole("textbox")
+    .fill(live ? "dev-god" : "hub design");
   const hubResult = live
     ? page.locator('[id="skill-market-skillhub:ake/dev-god"]')
     : hubCards().first();
-  await expect(
-    hubResult.getByRole("button", { name: "Install", exact: true }),
-  ).toBeVisible({ timeout: 25000 });
-  const hubName = await hubResult.getByRole("heading").innerText();
+  await expect(installButton(hubResult)).toBeVisible({ timeout: 25000 });
+  const hubName = await hubResult.locator(".yomni-card-title").innerText();
   const hubCard = () =>
     hubCards()
       .filter({
-        has: page.getByRole("heading", { name: hubName, exact: true }),
+        has: page.getByRole("button", { name: hubName, exact: true }),
       })
       .first();
   await hubCard()
@@ -526,8 +780,8 @@ try {
   ).toHaveCount(0);
   await capture("skillhub-detail");
   await page.locator(".yomni-extension-back").click();
-  await hubCard().getByRole("button", { name: "Install", exact: true }).click();
-  await waitForInstall();
+  await installButton(hubCard()).click();
+  await waitForInstall("skillhub-review");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Enable now", exact: true })
@@ -544,7 +798,7 @@ try {
       .filter({ has: page.locator(`img[src=${JSON.stringify(hubIcon)}]`) })
       .first();
   await page.getByRole("tab", { name: "Installed", exact: true }).click();
-  await page.getByRole("tab", { name: /^Skills \d/ }).click();
+  await page.getByRole("tab", { name: /^Skills\s*\d/ }).click();
   await expect(installedHub()).toBeVisible();
   await expect
     .poll(() =>
@@ -557,12 +811,16 @@ try {
     await call("appearance", "setMode", { mode: dark ? "dark" : "light" });
     await resizeNativeWorkbench(app, page, dark ? 760 : 1280, 850);
     await capture(`installed-artwork-${dark ? "dark-760" : "light"}`);
-    await installedHub().press("Enter");
+    await installedHub().locator(".yomni-catalog-card-open").press("Enter");
     await expect(page.locator(".skill-library-detail img")).toHaveAttribute(
       "src",
       hubIcon,
     );
     await capture(`installed-artwork-detail-${dark ? "dark-760" : "light"}`);
+    await verifyInstalledInstructions(
+      `installed-body-${dark ? "dark-760" : "light"}`,
+      "Review the interface.",
+    );
     await page.locator(".yomni-extension-back").click();
   }
   result.checks.push("installed-market-artwork-and-details");
@@ -585,7 +843,7 @@ try {
   }
   await launch();
   await page.getByRole("tab", { name: "Installed", exact: true }).click();
-  await page.getByRole("tab", { name: /^Skills \d/ }).click();
+  await page.getByRole("tab", { name: /^Skills\s*\d/ }).click();
   await expect(installedHub()).toBeVisible();
   await capture("installed-artwork-restart");
   result.checks.push("installed-market-artwork-restart");
@@ -598,7 +856,10 @@ try {
   await page.getByRole("tab", { name: "Skills", exact: true }).click();
   await expect(sourceControl()).toHaveText("SkillHub");
   await expect(hubCards()).toHaveCount(50, { timeout: 25000 });
-  await page.getByRole("textbox").fill(live ? "dev-god" : "hub design");
+  await page
+    .locator(".skill-market")
+    .getByRole("textbox")
+    .fill(live ? "dev-god" : "hub design");
   await expect(
     hubCard().getByRole("button", { name: "Installed", exact: true }),
   ).toBeVisible({ timeout: 25000 });
@@ -619,7 +880,7 @@ try {
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(sourceControl()).toHaveText("SkillHub");
   }
-  await page.getByRole("textbox").fill("");
+  await page.locator(".skill-market").getByRole("textbox").fill("");
   await sourceControl().press("Enter");
   await page.getByRole("option", { name: "Skills.sh", exact: true }).click();
   await expectOnlineCatalog();
@@ -637,7 +898,7 @@ try {
       .click();
     await page.getByRole("combobox", { name: /language/i }).click();
     await page.getByRole("option", { name: /中文/ }).click();
-    await page.locator('[data-workbench-id="plugins"]').click();
+    await openPlugins();
     await market();
     await page
       .getByRole("combobox", { name: "技能市场源", exact: true })
@@ -669,6 +930,7 @@ try {
   process.exitCode = 1;
 } finally {
   if (app) await quit().catch(() => {});
+  await auth.close();
   if (artworkServer) await new Promise((done) => artworkServer.close(done));
   await writeFile(
     join(artifacts, "result.json"),

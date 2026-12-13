@@ -1009,14 +1009,6 @@
 :root[data-theme="dark"] .market-card .extension-icon:not(.custom-image) {
   background: #26354e;
 }
-.plugin-banner {
-  display: block;
-  width: 100%;
-  max-height: 360px;
-  object-fit: cover;
-  border-radius: 16px;
-  margin: 22px 0;
-}
 .plugin-detail-actions {
   display: flex;
   gap: 10px;
@@ -1029,10 +1021,6 @@
 }
 .market-uninstall {
   white-space: nowrap;
-}
-.plugin-banner {
-  object-fit: contain;
-  background: var(--surface-hover);
 }
 .plugin-market .extension-detail h1,
 .extension-manager .extension-detail h1 {
@@ -1299,12 +1287,6 @@
 .plugin-settings-view .yomni-extension-detail {
   max-width: var(--yomni-settings-content-width);
   margin-inline: auto;
-}
-.plugin-settings-view .yomni-extension-detail .plugin-banner {
-  max-height: 240px;
-  border: 1px solid var(--yomni-line);
-  border-radius: 10px;
-  background: var(--yomni-soft);
 }
 .plugin-settings-view .yomni-extension-detail .plugin-technical-declarations {
   margin-top: 18px;

@@ -1,300 +1,148 @@
 import { _electron as electron, expect } from "@playwright/test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { createTestRenderer } from "./dev-renderer.mjs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse, stringify } from "yaml";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { localAuthFixture } from "./local-auth-fixture.mjs";
+import {
+  nativeContributionCall,
+  prepareAccount,
+  workbenchPage,
+} from "./native-services.mjs";
+import { resizeNativeWorkbench } from "./native-window.mjs";
 
-// Uses installed, locked plugin packages and the real host catalogue. The file
-// chooser selects the real npm .tgz produced by sync:plugins for review. Complete
-// offline .yomni.tgz imports install immediately and do not use this review flow.
-const data = await mkdtemp(join(tmpdir(), "yomni-plugin-access-"));
-const artifacts = resolve(
+const host = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const artifacts = join(
+  host,
   "artifacts/desktop/plugin-access-catalog",
   String(Date.now()),
 );
-await mkdir(artifacts, { recursive: true });
-const renderer = await createTestRenderer(data);
-assert(
-  renderer,
-  "Run with the source renderer to exercise locale/theme changes",
-);
-const screenshots = [];
-const layoutChecks = [];
-const pageErrors = [];
-let app;
-let page;
-
-async function settle() {
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise((resolveFrame) =>
-      requestAnimationFrame(() => requestAnimationFrame(resolveFrame)),
-    );
-  });
-  await page.waitForTimeout(350);
-}
-
-async function screenshot(name, target = page) {
-  await settle();
-  const path = join(artifacts, `${name}.png`);
-  await target.screenshot({ path, animations: "disabled" });
-  screenshots.push(path);
-}
-
-async function appearance(locale, mode, width = 1500, height = 1100) {
-  await page.setViewportSize({ width, height });
-  await page.evaluate(
-    async ({ locale, mode }) => {
-      const { i18n } = await import("/src/i18n/index.ts");
-      const theme = await import("/src/app/theme.ts");
-      await i18n.changeLanguage(locale);
-      theme.saveThemePreferences({ ...theme.readThemePreferences(), mode });
-    },
-    { locale, mode },
+const output = process.env.YOMNI_ACCESS_SCREENSHOTS
+  ? resolve(process.env.YOMNI_ACCESS_SCREENSHOTS)
+  : artifacts;
+const profile = join(artifacts, "profile");
+process.chdir(host);
+await mkdir(output, { recursive: true });
+await mkdir(profile, { recursive: true });
+await writeFile(join(profile, "gallery.json"), "[]");
+const bundled = await prepareBundledPlugins();
+const config = parse(await readFile("config/default.yml", "utf8"));
+const auth = await localAuthFixture();
+config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
+const env = {
+  ...process.env,
+  YOMNI_DATA_DIR: profile,
+  YOMNI_TEST_DATA: profile,
+  YOMNI_DEFAULT_CONFIG: join(artifacts, "default.yml"),
+  YOMNI_PLUGINS_DIR: bundled,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: bundled,
+  ELECTRON_RENDERER_URL: "",
+};
+for (const key of [
+  "ELECTRON_RUN_AS_NODE",
+  "YOMNI_CONFIG",
+  "YOMNI_DEV_BRIDGE_DIR",
+  "GH_TOKEN",
+  "GITHUB_TOKEN",
+])
+  delete env[key];
+const result = { artifacts, screenshots: [], layoutChecks: [], errors: [] };
+let app, page;
+const call = (alias, method, input = {}) =>
+  nativeContributionCall(
+    page,
+    ["yomni.app-shell.workspace"],
+    alias,
+    method,
+    input,
   );
-  await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
-  await settle();
-}
+const button = (name) => page.getByRole("button", { name, exact: true });
+const catalogue = () => page.locator(".yomni-extension-access-catalog");
+const role = (name) => catalogue().locator(`[data-access-role="${name}"]`);
+const rows = (name) => role(name).locator(".yomni-extension-access-row");
+const heading = () => page.locator(".yomni-extension-identity-copy h1");
+const back = () => page.locator(".yomni-extension-back");
+const effect = (key) => (item) => (item.effects ?? [item.effect]).includes(key);
+const ids = (items) => items.map(({ id }) => id).sort();
 
-async function assertNoOverflow(name, target) {
-  const geometry = await target.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return {
-      clientWidth: element.clientWidth,
-      scrollWidth: element.scrollWidth,
-      left: rect.left,
-      right: rect.right,
-      viewport: window.innerWidth,
-    };
-  });
-  layoutChecks.push({ name, ...geometry });
-  assert(
-    geometry.scrollWidth <= geometry.clientWidth + 1,
-    `${name}: no horizontal content overflow`,
-  );
-  assert(geometry.left >= -1 && geometry.right <= geometry.viewport + 1);
-}
-
-try {
-  app = await electron.launch({
-    args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: {
-      ...process.env,
-      YOMNI_TEST_DATA: data,
-      ELECTRON_RENDERER_URL: renderer.resolvedUrls.local[0],
-    },
-  });
-  page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.yomni);
-  if (
-    await page.evaluate(
-      async () => (await window.yomni.userAccounts.session()).setupRequired,
+async function capture(name) {
+  await page.mouse.move(5, 400);
+  await page.evaluate(() => document.fonts.ready.then(() => {}));
+  await page.waitForTimeout(500);
+  const path = join(output, name + ".png");
+  await page.screenshot({ path });
+  result.screenshots.push(path);
+  const dimensions = await page
+    .locator(
+      ".plugin-settings-view, .yomni-extension-detail, .yomni-extension-access-catalog, .yomni-extension-access-toolbar, .yomni-extension-access-group",
     )
-  ) {
-    await page.evaluate(
-      (password) =>
-        window.yomni.userAccounts.setup({
-          username: "accessreview",
-          displayName: "Access review",
-          password,
+    .evaluateAll((nodes) =>
+      nodes
+        .filter((node) => node.clientWidth)
+        .map((node) => {
+          const { left, right } = node.getBoundingClientRect();
+          return {
+            className: node.className,
+            left,
+            right,
+            viewport: innerWidth,
+            overflow: node.scrollWidth - node.clientWidth,
+          };
         }),
-      randomUUID(),
+    );
+  result.layoutChecks.push({ name, dimensions });
+  for (const { className, left, right, viewport, overflow } of dimensions) {
+    assert.ok(
+      left >= -1 && right <= viewport + 1 && overflow <= 1,
+      `${name}: ${className} overflow`,
     );
   }
-  await expect
-    .poll(
-      async () => {
-        for (const candidate of app.windows()) {
-          if (
-            await candidate
-              .locator(".activity-bar")
-              .isVisible()
-              .catch(() => false)
-          ) {
-            page = candidate;
-            return true;
-          }
-        }
-        return false;
-      },
-      { timeout: 60000 },
-    )
-    .toBe(true);
-  page.setDefaultTimeout(15000);
-  page.on("pageerror", (error) => pageErrors.push(error.message));
+}
 
-  const installed = await page.evaluate(() => window.yomni.plugins.list(null));
-  const agents = installed.plugins.find(
-    (plugin) => plugin.manifest.id === "yomni.agents",
-  );
-  assert(agents, "The real bundled agents plugin is installed");
-  const access = agents.manifest.declarations.provides.access;
-  assert.equal(access.length, 5);
-  assert.deepEqual(
-    [...new Set(access.map((item) => item.group.id))],
-    ["yomni.agents"],
-  );
-  assert.equal(access.filter((item) => item.effect === "read").length, 3);
-  assert.equal(access.filter((item) => item.effect === "write").length, 2);
-  const sourceAgents = JSON.parse(
-    await readFile(resolve("../../plugins/agents/yomni-manifest.json"), "utf8"),
-  );
-  assert.deepEqual(
-    access,
-    sourceAgents.declarations.provides.access,
-    "The installed archive contains the current source declarations",
-  );
-  await writeFile(
-    join(artifacts, "runtime-catalogue.json"),
-    JSON.stringify(
-      {
-        profile: data,
-        plugins: installed.plugins.map((plugin) => ({
-          id: plugin.manifest.id,
-          state: plugin.state,
-          access: plugin.manifest.declarations?.provides?.access ?? [],
-        })),
-      },
-      null,
-      2,
-    ),
-  );
-
-  await appearance("zh-CN", "dark");
-  await page.getByRole("button", { name: "插件", exact: true }).first().click();
-  await expect(
-    page.locator(".yomni-extension-catalog-item").first(),
-  ).toBeVisible();
-  await screenshot("01-installed-list-zh-dark");
+async function openAgents(zh) {
+  if (!(await page.locator(".plugin-settings-view").isVisible()))
+    await page.locator('[data-workbench-id="plugins"]').click();
   await page
-    .getByRole("textbox", { name: "搜索扩展", exact: true })
-    .fill("yomni.agents");
-  await expect(page.locator(".yomni-extension-catalog-item")).toHaveCount(1);
-  await page.locator(".yomni-extension-catalog-item").focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".yomni-extension-detail-header")).toBeVisible();
-  const catalogue = page.locator(".yomni-extension-access-catalog");
-  const provided = catalogue.locator('[data-access-role="provided"]');
-  const group = provided.locator('[data-access-group="yomni.agents"]');
-  const rows = group.locator(".yomni-extension-access-row");
-  await expect(rows).toHaveCount(5);
-  await expect(provided.locator(".yomni-extension-access-group")).toHaveCount(1);
-  await expect(
-    group.getByRole("heading", { name: "智能体与团队" }),
-  ).toBeVisible();
-  await expect(provided.locator(".yomni-extension-access-state")).toHaveCount(0);
-  await expect(catalogue.getByText("声明待补充", { exact: true })).toHaveCount(
-    0,
-  );
-  await group.scrollIntoViewIfNeeded();
-  await screenshot("02-agents-five-group-zh-dark");
-  await screenshot("03-agents-five-group-closeup", group);
-
-  const filters = catalogue.locator(".yomni-extension-access-filters");
-  await filters.getByRole("button", { name: "读取", exact: true }).click();
-  const readable = access.filter((item) =>
-    (item.effects ?? [item.effect]).includes("read"),
-  );
-  await expect(rows).toHaveCount(readable.length);
-  await filters.getByRole("button", { name: "写入", exact: true }).click();
-  await expect(rows).toHaveCount(2);
-  for (const row of await rows.all()) {
-    await expect(row.getByText("写入", { exact: true })).toBeVisible();
-    await expect(row.getByText("读取", { exact: true })).toBeVisible();
-  }
-  await catalogue.scrollIntoViewIfNeeded();
-  await screenshot("04-write-filter-multiple-effects");
-  await filters.getByRole("button", { name: "全部", exact: true }).click();
-
-  const search = catalogue.getByRole("textbox", {
-    name: "搜索能力",
-    exact: true,
-  });
-  await search.fill("yomni.agents.settings.save");
-  await expect(rows).toHaveCount(1);
-  await expect(rows).toHaveAttribute(
-    "data-access-id",
-    "yomni.agents.settings.save",
-  );
-  await search.fill("scope");
-  await expect(rows).toHaveCount(2);
-  await search.fill("no-such-capability-acceptance");
-  await expect(catalogue.getByRole("status")).toHaveText(
-    "没有符合条件的能力。",
-  );
-  await search.press("Escape");
-  await expect(search).toHaveValue("");
-  await expect(rows).toHaveCount(5);
-  const details = rows.first().locator(".yomni-extension-access-details");
-  await details.locator("summary").focus();
-  await page.keyboard.press("Enter");
-  await expect(details).toHaveAttribute("open", "");
-  await expect(details.locator("code").first()).toBeVisible();
-  await screenshot("05-developer-details-keyboard", group);
-  await page.keyboard.press("Enter");
-  await expect(details).not.toHaveAttribute("open", "");
-
-  await catalogue
-    .getByRole("button", { name: "全部能力", exact: true })
+    .getByRole("tab", { name: zh ? "已安装" : "Installed", exact: true })
     .click();
-  const publicCatalogue = catalogue.locator('[data-access-role="catalog"]');
+  const bundle = zh ? "智能体与伙伴" : "Agents and companions";
+  const plugin = zh ? "智能体" : "Agents";
+  await page
+    .locator(".market-catalog-grid")
+    .getByRole("button", { name: bundle, exact: true })
+    .press("Enter");
+  await expect(heading()).toHaveText(bundle);
+  const member = page
+    .locator(".extension-list .yomni-extension-catalog-item")
+    .filter({ has: page.getByText(plugin, { exact: true }) });
+  await member
+    .getByRole("button", { name: plugin, exact: true })
+    .press("Enter");
+  await expect(heading()).toHaveText(plugin);
+  await expect(catalogue()).toBeVisible();
   await expect(
-    publicCatalogue.locator('[data-access-id^="yomni.agents."]'),
-  ).toHaveCount(0);
-  await search.fill("yomni.browser.tool.devtools");
-  const devtools = publicCatalogue.locator(
-    '[data-access-id="yomni.browser.tool.devtools"]',
+    page.locator(".yomni-extension-identity-actions").getByRole("switch"),
+  ).toHaveAttribute("aria-checked", "true");
+}
+
+async function leaveAgents(zh) {
+  await back().click();
+  await expect(heading()).toHaveText(
+    zh ? "智能体与伙伴" : "Agents and companions",
   );
-  await expect(devtools).toHaveCount(1);
-  for (const effect of ["读取", "写入"]) {
-    await filters.getByRole("button", { name: effect, exact: true }).click();
-    await expect(devtools).toHaveCount(1);
-  }
-  await screenshot("06-public-catalogue-multiple-effects");
-  await search.fill("");
-  await filters.getByRole("button", { name: "全部", exact: true }).click();
-  await catalogue.getByRole("button", { name: "本插件", exact: true }).click();
-  await expect(rows).toHaveCount(5);
+  await back().click();
+  await expect(page.locator(".market-catalog-grid").first()).toBeVisible();
+}
 
-  for (const [name, locale, mode, width, height] of [
-    ["07-agents-zh-light", "zh-CN", "light", 1500, 1100],
-    ["08-agents-en-dark", "en", "dark", 1500, 1100],
-    ["09-agents-en-light", "en", "light", 1500, 1100],
-    ["10-agents-zh-dark-narrow", "zh-CN", "dark", 760, 900],
-    ["11-agents-en-light-narrow", "en", "light", 760, 900],
-  ]) {
-    await appearance(locale, mode, width, height);
-    await expect(rows).toHaveCount(5);
-    await expect(
-      group.getByRole("heading", {
-        name: locale.startsWith("zh") ? "智能体与团队" : "Agents and teams",
-        exact: true,
-      }),
-    ).toBeVisible();
-    await catalogue.scrollIntoViewIfNeeded();
-    await assertNoOverflow(`${name}: catalogue`, catalogue);
-    await assertNoOverflow(
-      `${name}: toolbar`,
-      catalogue.locator(".yomni-extension-access-toolbar"),
-    );
-    await assertNoOverflow(`${name}: group`, group);
-    await screenshot(name);
-    await screenshot(`${name}-group`, group);
-  }
-
-  // Review the actual npm archive produced alongside the locked offline package.
-  // The supported npm import path uses the market installation planner; cancel
-  // before confirmation. No external provider connection or model run is made.
-  await appearance("zh-CN", "dark");
-  await page.locator(".yomni-extension-back").click();
-  const packageMetadata = JSON.parse(
-    await readFile(resolve("../../plugins/agents/package.json"), "utf8"),
+async function reviewPackage(access) {
+  const pkg = JSON.parse(
+    await readFile("../../plugins/agents/package.json", "utf8"),
   );
   const archive = resolve(
     "release/plugin-npm",
-    `${packageMetadata.name.replace("@", "").replace("/", "-")}-${packageMetadata.version}.tgz`,
+    `${pkg.name.replace("@", "").replace("/", "-")}-${pkg.version}.tgz`,
   );
   await app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({
@@ -302,62 +150,377 @@ try {
       filePaths: [path],
     });
   }, archive);
-  await page.locator(".extension-add-menu-trigger").click();
+  await button("添加").click();
   await page
     .getByRole("menuitem", { name: /安装插件包|Install plugin package/ })
     .click();
   const review = page.locator(".plugin-install-review");
-  await expect(review).toBeVisible({ timeout: 30000 });
+  await expect(review).toBeVisible({ timeout: 20000 });
   await review.locator(".plugin-install-details > summary").first().click();
   const compact = review.locator(".yomni-extension-access-compact").first();
   await expect(compact).toBeVisible();
-  await expect(
-    compact.locator(
-      '[data-access-role="provided"] [data-access-group="yomni.agents"] .yomni-extension-access-row',
-    ),
-  ).toHaveCount(5);
-  await expect(compact.locator(".yomni-extension-access-toolbar")).toHaveCount(0);
+  await expect(compact.locator(".yomni-extension-access-toolbar")).toHaveCount(
+    0,
+  );
   await expect(
     compact.getByText("安装前声明", { exact: true }).first(),
   ).toBeVisible();
-  await compact.scrollIntoViewIfNeeded();
-  await screenshot("12-installation-review-zh-dark");
-  const reviewGroup = compact.locator(
-    '[data-access-role="provided"] [data-access-group="yomni.agents"]',
+  const provided = compact.locator(
+    '[data-access-role="provided"] .yomni-extension-access-row',
   );
-  await reviewGroup.scrollIntoViewIfNeeded();
-  await screenshot("13-installation-provided-group", reviewGroup);
+  await expect(provided).toHaveCount(access.length);
+  assert.deepEqual(
+    await provided.evaluateAll((nodes) =>
+      nodes.map((n) => n.dataset.accessId).sort(),
+    ),
+    ids(access),
+  );
+  await provided.first().scrollIntoViewIfNeeded();
+  await capture("review-zh-dark");
   await page.keyboard.press("Escape");
   await expect(review).toHaveCount(0);
-  const afterReview = await page.evaluate(() => window.yomni.plugins.list(null));
+}
+const direction = (name) => role(name).locator(".access-direction-title");
+const group = (name, id) => role(name).locator(`[data-access-group="${id}"]`);
+const search = () =>
+  catalogue().getByRole("textbox", {
+    name: /^(搜索能力|Search capabilities)$/,
+  });
+const filter = (name) =>
+  catalogue()
+    .locator(".yomni-extension-access-filters")
+    .getByRole("button", { name, exact: true });
+const capability = (name, id) =>
+  rows(name).and(page.locator(`[data-access-id="${id}"]`));
+async function expectProvided(expected) {
+  await expect(rows("provided")).toHaveCount(expected.length);
   assert.deepEqual(
-    afterReview.plugins.map((plugin) => [plugin.manifest.id, plugin.state]),
-    installed.plugins.map((plugin) => [plugin.manifest.id, plugin.state]),
-    "Cancelling the review leaves installed plugins and activation unchanged",
-  );
-  assert.deepEqual(
-    pageErrors,
-    [],
-    "No renderer errors during the catalogue review",
-  );
-  await writeFile(
-    join(artifacts, "results.json"),
-    JSON.stringify(
-      { profile: data, screenshots, layoutChecks, pageErrors },
-      null,
-      2,
+    await rows("provided").evaluateAll((nodes) =>
+      nodes.map((n) => n.dataset.accessId).sort(),
     ),
+    ids(expected),
   );
-  console.log(
-    `PASS: real installed catalogue, five grouped agents operations, mixed effects, search, keyboard disclosure, public visibility, both locales/themes, narrow layouts and cancelled installation review.\nArtifacts: ${artifacts}`,
+}
+
+async function overview(name, zh, access) {
+  await expect(catalogue()).toHaveAttribute("data-view", "detail");
+  await expect(direction("provided")).toContainText(String(access.length));
+  await expect(direction("requested")).toBeEnabled();
+  await expect(role("requested").locator(".access-domain")).toHaveCount(3);
+  await expect(role("requested").locator(".access-more")).toHaveAttribute(
+    "aria-expanded",
+    "false",
   );
+  await expect(role("provided").locator(".access-more")).toHaveCount(0);
+  await expect(role("provided").locator(".access-domain")).toHaveCount(
+    new Set(access.map((item) => item.group.id)).size,
+  );
+  const agents = group("provided", "yomni.agents");
+  await expect(agents.locator("strong")).toHaveText(
+    zh ? "智能体与团队" : "Agents and teams",
+  );
+  await expect(agents.locator(".access-domain-total")).toHaveText(
+    String(access.filter((a) => a.group.id === "yomni.agents").length),
+  );
+  await expect(role("requested").locator(".access-counterparts")).toContainText(
+    "Runs",
+  );
+  await heading().scrollIntoViewIfNeeded();
+  await capture("overview-" + name);
+  const bounds = await page
+    .locator(
+      ".plugin-settings-header > .yomni-settings-heading, .yomni-extension-detail, .yomni-extension-access-catalog",
+    )
+    .evaluateAll((nodes) =>
+      nodes.map((n) => {
+        const { left, right } = n.getBoundingClientRect();
+        return { left, right };
+      }),
+    );
+  assert.equal(bounds.length, 3);
+  for (const { left, right } of bounds) {
+    assert.ok(
+      Math.abs(left - bounds[0].left) <= 1 &&
+        Math.abs(right - bounds[0].right) <= 1,
+      name + ": detail and header alignment",
+    );
+  }
+}
+
+async function testOverviewGroups() {
+  const more = role("requested").locator(".access-more");
+  const domains = role("requested").locator(".access-domain");
+  const visible = () =>
+    domains.evaluateAll((nodes) =>
+      nodes.map((node) => node.dataset.accessGroup),
+    );
+  const collapsed = await visible();
+  const additional = group("requested", "yomni.agents");
+  await expect(additional).toHaveCount(0);
+  await more.press("Enter");
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  await expect(more).toHaveText("收起");
+  await expect(additional.locator("strong")).toHaveText("智能体与团队");
+  const expanded = await visible();
+  assert.deepEqual(expanded.slice(0, 3), collapsed);
+  assert.equal(new Set(expanded).size, expanded.length);
+  const totals = await domains
+    .locator(".access-domain-total")
+    .allTextContents();
+  await expect(direction("requested")).toContainText(
+    String(totals.reduce((sum, total) => sum + Number(total), 0)),
+  );
+  await capture("overview-expanded-zh-dark");
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(more).toHaveText(`展开其余 ${expanded.length - 3} 个分类`);
+  assert.deepEqual(await visible(), collapsed);
+  await search().fill("yomni.");
+  await expect(more).toHaveCount(0);
+  await expect(domains).toHaveCount(expanded.length);
+  assert.deepEqual(await visible(), expanded);
+  await search().press("Escape");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  assert.deepEqual(await visible(), collapsed);
+  result.requestedGroups = { collapsed, expanded };
+}
+
+async function expand(row) {
+  const operation = row.locator(".access-operation");
+  await operation.locator(":scope > summary").press("Enter");
+  await expect(operation).toHaveAttribute("open", "");
+  const details = row.locator(".yomni-extension-access-details");
+  await details.locator("summary").press("Enter");
+  await expect(details).toHaveAttribute("open", "");
+  await expect(details.locator("code").first()).toBeVisible();
+  return details;
+}
+
+async function testProvided(access) {
+  await search().fill("yomni.agents.settings.save");
+  await expect(
+    group("provided", "yomni.agents").locator(".access-domain-total"),
+  ).toHaveText("1");
+  await search().press("Escape");
+  await expect(search()).toHaveValue("");
+  await group("provided", "yomni.agents").press("Enter");
+  await expectProvided(
+    access.filter((item) => item.group.id === "yomni.agents"),
+  );
+  await expect(group("provided", "yomni.tools")).toHaveCount(0);
+  await capture("agents-domain-zh-dark");
+  await button("返回概览").click();
+  await expect(group("provided", "yomni.agents")).toBeFocused();
+  await direction("provided").click();
+  await expectProvided(access);
+  await expect(
+    role("provided").locator(".yomni-extension-access-state"),
+  ).toHaveCount(0);
+  await expect(
+    role("provided").getByText("声明待补充", { exact: true }),
+  ).toHaveCount(0);
+  await filter("读取").click();
+  await expectProvided(access.filter(effect("read")));
+  await filter("写入").click();
+  await expectProvided(access.filter(effect("write")));
+  const combined = access.filter(effect("write")).filter(effect("read"));
+  assert.ok(combined.length >= 2);
+  for (const { id } of combined) {
+    const effects = capability("provided", id).locator(
+      ".access-operation-effects",
+    );
+    await expect(effects).toContainText("读取");
+    await expect(effects).toContainText("写入");
+  }
+  await capture("mixed-effects-zh-dark");
+  await filter("全部").click();
+  await search().fill("scope");
+  await expectProvided(combined);
+  await search().fill("not-a-capability-7205");
+  await expect(catalogue().getByRole("status")).toHaveText(
+    "没有符合条件的能力。",
+  );
+  await search().press("Escape");
+  await expect(search()).toHaveValue("");
+  await expectProvided(access);
+  const id = "yomni.agents.settings.save";
+  await search().fill(id);
+  await expectProvided([{ id }]);
+  const details = await expand(capability("provided", id));
+  await expect(details).toContainText("scope");
+  await capture("provided-expanded-zh-dark");
+  await details.locator("summary").press("Enter");
+  await expect(details).not.toHaveAttribute("open", "");
+  await catalogue().getByRole("tab", { name: /使用/ }).click();
+  await expect(search()).toHaveValue("");
+}
+
+async function testRequested(installed) {
+  const source = installed.find((item) => item.manifest.id === "yomni.runs");
+  const tasks = source.manifest.declarations.provides.access.filter(
+    (item) =>
+      item.target.contract === "yomni.runs.scheduling" &&
+      item.title === "Run scheduled tasks",
+  );
+  assert.ok(tasks.length > 1);
+  const repeated = rows("requested").filter({
+    has: page.getByText("运行计划任务", { exact: true }),
+  });
+  await expect(repeated).toHaveCount(1);
+  await expect(repeated.locator(".yomni-extension-access-state")).toBeVisible();
+  await expect(repeated.locator(".access-operation-name small")).toContainText(
+    String(tasks.length),
+  );
+  const details = await expand(repeated);
+  await expect(details.locator(".access-operation-target")).toHaveCount(
+    tasks.length,
+  );
+  for (const { id } of tasks) await expect(details).toContainText(id);
+  result.merged = {
+    visibleRows: await rows("requested").count(),
+    targets: ids(tasks),
+  };
+  await repeated.scrollIntoViewIfNeeded();
+  await capture("requested-merged-zh-dark");
+  await search().fill(tasks.at(-1).id);
+  await expect(rows("requested")).toHaveCount(1);
+  await expect(rows("requested")).toHaveAttribute(
+    "data-access-id",
+    "service:runScheduling:" + tasks.at(-1).id,
+  );
+  await catalogue().getByRole("tab", { name: /提供/ }).click();
+  await expect(search()).toHaveValue("");
+  await button("返回概览").click();
+}
+
+async function testPublic(agents) {
+  await button("全部能力").click();
+  await expect(rows("catalog").first()).toBeVisible();
+  for (const command of agents.manifest.declarations.provides.commands.filter(
+    (item) => item.visibility === "private",
+  ))
+    await expect(capability("catalog", command.id)).toHaveCount(0);
+  await search().fill("yomni.agents.settings.save");
+  await expect(rows("catalog")).toHaveCount(0);
+  const devtools = "yomni.browser.tool.devtools";
+  await search().fill(devtools);
+  for (const effect of ["读取", "写入"]) {
+    await filter(effect).click();
+    await expect(capability("catalog", devtools)).toHaveCount(1);
+  }
+  await capture("public-search-zh-dark");
+  await button("返回概览").click();
+  await expect(direction("provided")).toBeVisible();
+}
+
+async function variant(name, zh, mode, width, access) {
+  await resizeNativeWorkbench(app, page, width, width === 760 ? 850 : 960);
+  await call("appearance", "setMode", { mode });
+  await overview(name, zh, access);
+  await direction("provided").click();
+  await expectProvided(access);
+  await expect(
+    group("provided", "yomni.agents").getByRole("heading"),
+  ).toHaveText(zh ? "智能体与团队" : "Agents and teams");
+  await capture("provided-" + name);
+  await catalogue()
+    .getByRole("tab", { name: zh ? /使用/ : /Uses/ })
+    .click();
+  await expect(rows("requested").first()).toBeVisible();
+  await capture("requested-" + name);
+  await button(zh ? "返回概览" : "Back to overview").click();
+}
+
+try {
+  await writeFile(env.YOMNI_DEFAULT_CONFIG, stringify(config));
+  app = await electron.launch({
+    args: [join(host, "tests/desktop/market-gallery-bootstrap.mjs")],
+    cwd: host,
+    env,
+  });
+  page = await workbenchPage(app);
+  page.setDefaultTimeout(15000);
+  page.on("pageerror", (error) => result.errors.push(error.message));
+  await prepareAccount(page, auth.credentials);
+  await expect(page.locator(".application-layout")).toBeVisible();
+  await resizeNativeWorkbench(app, page, 1440, 960);
+  await call("appearance", "setMode", { mode: "dark" });
+  const installed = (await call("pluginCatalog", "list")).plugins;
+  const agents = installed.find(
+    ({ manifest }) => manifest.id === "yomni.agents",
+  );
+  assert(agents, "The real bundled agents plugin is installed");
+  const access = agents.manifest.declarations.provides.access;
+  const sourceAgents = JSON.parse(
+    await readFile("../../plugins/agents/yomni-manifest.json", "utf8"),
+  );
+  assert.deepEqual(
+    access,
+    sourceAgents.declarations.provides.access,
+    "The installed archive contains the current source declarations",
+  );
+  result.declarations = access.map(({ id, group, effect, effects }) => ({
+    id,
+    group: group.id,
+    effect,
+    effects,
+  }));
+  await openAgents(true);
+
+  await overview("zh-dark", true, access);
+  await testOverviewGroups();
+  await testProvided(access);
+  await testRequested(installed);
+  await testPublic(agents);
+  await variant("zh-light", true, "light", 1440, access);
+  await variant("zh-dark-narrow", true, "dark", 760, access);
+  await leaveAgents(true);
+  await resizeNativeWorkbench(app, page, 1440, 960);
+  await reviewPackage(access);
+  await button("账户菜单").click();
+  await page.getByRole("menuitem", { name: "外观", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "语言", exact: true }).hover();
+  await page.getByRole("menuitem", { name: "English", exact: true }).click();
+  await expect(button("Account menu")).toBeVisible();
+  await openAgents(false);
+  await variant("en-dark", false, "dark", 1440, access);
+  await variant("en-light-narrow", false, "light", 760, access);
+  await leaveAgents(false);
+
+  const unchanged = (items) =>
+    items
+      .map(({ manifest, enabled, granted }) => [
+        manifest.id,
+        manifest.version,
+        enabled,
+        granted,
+      ])
+      .sort();
+  assert.deepEqual(
+    unchanged((await call("pluginCatalog", "list")).plugins),
+    unchanged(installed),
+  );
+  assert.deepEqual(result.errors, []);
+  result.passed = true;
 } catch (error) {
-  await page
-    ?.screenshot({ path: join(artifacts, "failure.png") })
-    .catch(() => {});
-  console.error(`Isolated profile: ${data}\nArtifacts: ${artifacts}`);
+  result.error = error.stack;
+  if (page && !page.isClosed()) {
+    result.ui = await page
+      .locator("body")
+      .ariaSnapshot()
+      .catch(() => "");
+    await page
+      .screenshot({ path: join(artifacts, "failure.png") })
+      .catch(() => {});
+  }
   throw error;
 } finally {
   await app?.close();
-  await renderer?.close();
+  await auth.close();
+  await writeFile(
+    join(artifacts, "results.json"),
+    JSON.stringify(result, null, 2),
+  );
+  console.log({ artifacts, output, passed: result.passed });
 }

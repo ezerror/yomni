@@ -26,7 +26,9 @@ export function PluginAccessCatalog({
   );
   return (
     <ExtensionAccessCatalog
+      key={manifest.id}
       {...access}
+      view={compact ? "standard" : "detail"}
       locale={i18n.language}
       compact={compact}
       reviewContext={status ? "installed" : "install"}

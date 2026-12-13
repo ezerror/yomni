@@ -1,3 +1,4 @@
+import "./plugin-detail.css";
 import { PluginPresentation, PluginInformation } from "./PluginPresentation";
 import { useTranslation } from "react-i18next";
 import type { PluginStatus } from "@yomni/contracts";
@@ -60,17 +61,11 @@ export function PluginDetail({
   const updatingMembers = members.some((member) =>
     pendingPluginIds.has(member.manifest.id),
   );
-  const showCover = Boolean(
-    item.manifest.bundle || (parentName && !item.manifest.banner),
-  );
   const source =
     (item.package && packageSourceLabels[item.package.source]) ??
     t(`plugins.${item.origin}`);
   return (
-    <div
-      className="extension-detail yomni-extension-detail"
-      data-with-cover={showCover || undefined}
-    >
+    <div className="extension-detail yomni-extension-detail" data-with-cover>
       <PluginPresentation
         manifest={item.manifest}
         status={item}
@@ -78,13 +73,11 @@ export function PluginDetail({
         installed={installed}
         onBack={onBack}
         cover={
-          showCover && (
-            <MarketCover
-              member={Boolean(parentName)}
-              manifest={item.manifest}
-              memberIcons={members.map(({ manifest }) => manifest.icon)}
-            />
-          )
+          <MarketCover
+            member={Boolean(parentName)}
+            manifest={item.manifest}
+            memberIcons={members.map(({ manifest }) => manifest.icon)}
+          />
         }
         backLabel={
           parentName
@@ -121,7 +114,13 @@ export function PluginDetail({
           </>
         }
       />
-      {item.error && <DialogNotice tone="error">{item.error}</DialogNotice>}
+      {item.error && (
+        <DialogNotice tone="error">
+          {zh
+            ? "插件未能正常加载。请检查依赖或重新启用插件。"
+            : "The plugin could not load. Check its dependencies or enable it again."}
+        </DialogNotice>
+      )}
       {item.manifest.bundle && !bundleComplete(item, installed) && (
         <DialogNotice tone="warning">
           {t("extensions.bundleIncomplete")}
@@ -180,7 +179,11 @@ export function PluginDetail({
         <DialogNotice tone="warning">{t("plugins.pendingGrant")}</DialogNotice>
       )}
       {item.issues.length > 0 && (
-        <DialogNotice tone="error">{item.issues.join("; ")}</DialogNotice>
+        <DialogNotice tone="error">
+          {zh
+            ? "部分插件声明不可用，请检查版本和依赖。"
+            : "Some plugin declarations are unavailable. Check the version and dependencies."}
+        </DialogNotice>
       )}
     </div>
   );

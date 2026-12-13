@@ -1,4 +1,5 @@
 import type { PluginManifest } from "@yomni/contracts";
+import { SettingsDisclosure } from "@yomni/ui/settings";
 import { useTranslation } from "react-i18next";
 
 /** Installation declarations, not a claim about current grants or live registrations. */
@@ -34,13 +35,15 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
       <h3>{zh ? "能力与权限声明" : "Capabilities and permissions"}</h3>
       <p>
         {zh
-          ? "以下来自插件清单；权限要求不代表已经授权。工具、技能见下方列表。"
-          : "From the manifest. Required permissions are not current grants. Tools and skills are listed below."}
+          ? "清单中的权限要求不代表已经授权。"
+          : "Required permissions in the manifest may differ from current grants."}
       </p>
-      {groups.map(([title, entries]) => (
-        <div key={title}>
-          <h4>{title}</h4>
-          {entries?.length ? (
+      {groups.map(([title, entries]) =>
+        entries?.length ? (
+          <SettingsDisclosure
+            key={title}
+            title={title + " · " + entries.length}
+          >
             <ul>
               {entries.map((entry) => (
                 <li key={entry.id}>
@@ -56,10 +59,13 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
                           : " · Dynamic content"}
                     </span>
                   )}
-                  {(("messagePresentation" in entry && entry.messagePresentation === true) ||
-                    ("target" in entry && "content" in entry && entry.content.messagePresentation === true)) && (
-                      <span>{zh ? " · 消息正文" : " · Message body"}</span>
-                    )}
+                  {(("messagePresentation" in entry &&
+                    entry.messagePresentation === true) ||
+                    ("target" in entry &&
+                      "content" in entry &&
+                      entry.content.messagePresentation === true)) && (
+                    <span>{zh ? " · 消息正文" : " · Message body"}</span>
+                  )}
                   {"title" in entry && typeof entry.title === "string" && (
                     <> — {entry.title}</>
                   )}
@@ -82,11 +88,9 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
                 </li>
               ))}
             </ul>
-          ) : (
-            <p>{zh ? "未声明" : "Not declared"}</p>
-          )}
-        </div>
-      ))}
+          </SettingsDisclosure>
+        ) : null,
+      )}
       <h4>
         {zh
           ? "权限要求（含 Command 汇总）"
@@ -103,14 +107,20 @@ export function PluginCapabilities({ manifest }: { manifest: PluginManifest }) {
       ) : (
         <p>{zh ? "无" : "None"}</p>
       )}
-      <h4>{zh ? "宿主兼容能力要求" : "Host compatibility requirements"}</h4>
-      <ul>
-        {Object.entries(manifest.requiresHost ?? {}).map(([id, version]) => (
-          <li key={id}>
-            <code>{id}</code> @ {version}
-          </li>
-        ))}
-      </ul>
+      {!!Object.keys(manifest.requiresHost ?? {}).length && (
+        <>
+          <h4>{zh ? "宿主兼容能力要求" : "Host compatibility requirements"}</h4>
+          <ul>
+            {Object.entries(manifest.requiresHost ?? {}).map(
+              ([id, version]) => (
+                <li key={id}>
+                  <code>{id}</code> @ {version}
+                </li>
+              ),
+            )}
+          </ul>
+        </>
+      )}
       {!!manifest.contributions?.length && (
         <p>
           {zh ? "运行贡献分类：" : "Runtime contribution categories: "}

@@ -113,17 +113,17 @@
       "id": "yomni.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-cacdcc12a77b.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-d2b0909b9197.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "1f82b189b2047561eac95ec819958495ae2eabe738bd7429e4b1622e9aef8f95",
-      "generation": "cacdcc12a77b300f4ac4b557352c7fd1b9deacbc019a776a93a40026f9a1ee9f",
+      "sha256": "741a0f4401335ab9506d980a9f85f78b8e25787a0aa6d4c10d379862cabeb4e6",
+      "generation": "d2b0909b91972009d76783f1665e9c5ff8ddba0f544e23fc0fb7c0481ad3a0c6",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "7d69cf988ceabd8dd593d8a4a06d52388c48fbf1",
+        "commit": "94ab443f10b37e3f4b1583ad83914a987de1cebe",
         "dirty": true
       }
     },
@@ -815,17 +815,17 @@
       "id": "yomni.plugin-manager",
       "version": "1.0.0",
       "directory": "plugin-manager",
-      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-297ae6e02fe1.yomni.tgz",
+      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-0bc0712810c7.yomni.tgz",
       "packageName": "@yomni/plugin-plugin-manager",
-      "sha256": "729985458170ec253a64ff37622e8f0ae67ae2e9faf64854d0284ed1d062be53",
-      "generation": "297ae6e02fe1c072f9ae2ed9313b5ec0ddc20940e0f0c3565a02f87c4d98aea3",
+      "sha256": "590363e92031986be143b4e08f093e20a9454e93dafb4a3d97c0416e1bd48c02",
+      "generation": "0bc0712810c7ad357d986176e6a023e9440403a2c2a931717e4886d91ab2e0ad",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/plugin-manager",
-        "commit": "fafb1605cf3561182aa68bb827ee180c91da5e51",
+        "commit": "94ab443f10b37e3f4b1583ad83914a987de1cebe",
         "dirty": true
       }
     },

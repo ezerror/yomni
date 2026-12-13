@@ -5,6 +5,7 @@ import type {
   PluginServiceConnection,
 } from "@yomni/contracts";
 import { parsePluginManifest } from "@yomni/plugin-host";
+import { summarizeOperations } from "../src/extension-access-summary";
 import { collectPluginAccess } from "../src/plugin-access-catalog";
 import {
   BUILTIN_ACCESS_COMMANDS,
@@ -86,6 +87,68 @@ const connected = (
   }) as PluginStatus;
 
 describe("plugin access catalogue", () => {
+  it("distinguishes consumers declaring a method from clients bound to its service", () => {
+    const observer = {
+      ...consumer,
+      id: "example.observer",
+      name: "Observer",
+      locales: { zh: { name: "观察者" } },
+      declarations: {},
+    };
+    const installed = [status(consumer), connected(observer)];
+    const provided = collectPluginAccess(
+      provider,
+      installed,
+      status(provider),
+      "zh-CN",
+    ).provided;
+    expect(provided[0]).toMatchObject({
+      declaredBy: ["Example Viewer"],
+      serviceClients: ["观察者"],
+    });
+    const preview = collectPluginAccess(provider, installed).provided[0];
+    expect(preview?.declaredBy).toBeUndefined();
+    expect(preview?.serviceClients).toBeUndefined();
+    for (const inactive of [
+      connected(observer, "provider-disabled"),
+      connected(observer, "connected", {
+        provider: "example.alternate",
+        service: "example.data.history",
+      }),
+      connected(observer, "connected", {
+        provider: provider.id,
+        service: "example.unrelated",
+      }),
+    ]) {
+      const row = collectPluginAccess(provider, [inactive], status(provider))
+        .provided[0];
+      expect(row?.serviceClients).toBeUndefined();
+      expect(row?.declaredBy).toBeUndefined();
+    }
+  });
+
+  it("retains each target in a collapsed entry and keeps changes in scope, provider or status separate", () => {
+    const row = collectPluginAccess(provider, [], status(provider))
+      .provided[0]!;
+    const other = {
+      ...row,
+      id: "example.data.history.open",
+      technicalTarget: "example.history.open",
+      parameters: ["project"],
+    };
+    const summary = summarizeOperations([
+      row,
+      other,
+      { ...row, id: "other.provider", providerId: "example.alternate" },
+      { ...row, id: "other.scope", scope: "global" },
+      { ...row, id: "other.state", state: "provider-inactive" },
+      { ...row, id: "other.optional", optional: true },
+      { ...row, id: "other.clients", serviceClients: ["Example Viewer"] },
+      { ...row, id: "other.effects", effects: ["read", "write"] },
+    ]);
+    expect(summary).toHaveLength(7);
+    expect(summary[0]).toEqual([row, other]);
+  });
   it("marks optional permissions in the same requested-access inventory, including missing providers", () => {
     const optional = {
       ...consumer,
@@ -220,7 +283,9 @@ describe("plugin access catalogue", () => {
     expect(row.group).toEqual({ id: "example.records", title: "记录" });
     expect(row.tags).toEqual([{ id: "example.local", title: "本地" }]);
     expect(row.effects).toEqual(["read", "write"]);
-    expect(requiredHostCapabilities(source)["yomni.plugin.declarations"]).toBe(3);
+    expect(requiredHostCapabilities(source)["yomni.plugin.declarations"]).toBe(
+      3,
+    );
     expect(() =>
       parsePluginManifest({
         ...provider,
@@ -242,7 +307,9 @@ describe("plugin access catalogue", () => {
         },
       },
     });
-    expect(requiredHostCapabilities(source)["yomni.plugin.declarations"]).toBe(3);
+    expect(requiredHostCapabilities(source)["yomni.plugin.declarations"]).toBe(
+      3,
+    );
     expect(
       requiredHostCapabilities(parsePluginManifest(provider))[
         "yomni.plugin.declarations"

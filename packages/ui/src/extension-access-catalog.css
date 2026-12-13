@@ -222,3 +222,336 @@
     padding: 9px 10px;
   }
 }
+
+/* The detail view keeps both directions visible before drilling into operations. */
+.yomni-extension-access-catalog[data-view="detail"] {
+  container: access / inline-size;
+  --access-rule: color-mix(in srgb, var(--yomni-line) 78%, transparent);
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.access-overview-heading,
+.access-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 14px;
+}
+.yomni-extension-access-catalog .access-overview-heading h3 {
+  color: var(--yomni-ink);
+  font-size: 15px;
+  font-weight: 600;
+  margin-right: auto;
+}
+.access-overview-heading > .yomni-field {
+  width: min(232px, 45%);
+  min-width: 0;
+  margin: 0;
+}
+.yomni-extension-access-catalog[data-view="detail"] .yomni-input-shell {
+  height: 30px;
+  min-height: 30px;
+}
+.yomni-extension-access-catalog[data-view="detail"] input.yomni-input {
+  height: 28px;
+  min-height: 0;
+  font-size: 12px;
+}
+.yomni-extension-access-catalog[data-view="detail"] .yomni-button {
+  font-size: 12px;
+}
+.access-navigation > .yomni-tabs {
+  min-width: 0;
+}
+.access-directions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.access-direction {
+  min-width: 0;
+  border: 1px solid var(--yomni-line);
+  border-radius: 12px;
+  background: var(--yomni-card);
+  overflow: hidden;
+}
+.yomni-extension-access-catalog
+  .access-direction
+  :is(.access-direction-title, .access-domain) {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  border: 0;
+  height: auto;
+  text-align: start;
+  border-radius: 0;
+  color: var(--yomni-ink);
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 400;
+  box-shadow: none;
+}
+.yomni-extension-access-catalog .access-direction .access-direction-title {
+  padding-block: 14px;
+  font-size: 14px;
+  gap: 8px;
+}
+.access-direction-title > strong,
+.access-domain-copy > strong {
+  font-weight: 550;
+}
+.access-direction-title > span:not(.access-direction-mark),
+.access-domain-total {
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+.access-direction-title > svg,
+.access-domain > svg {
+  color: var(--yomni-muted);
+  flex: none;
+}
+.access-direction-title > svg {
+  margin-inline-start: auto;
+}
+.access-direction-mark {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--yomni-accent) 10%, var(--yomni-card));
+  color: var(--yomni-accent-text, var(--yomni-ink));
+  margin-inline-end: 2px;
+}
+[data-access-role="requested"] .access-direction-mark {
+  background: color-mix(in srgb, var(--yomni-success) 10%, var(--yomni-card));
+  color: color-mix(in srgb, var(--yomni-success) 70%, var(--yomni-ink));
+  transform: rotate(180deg);
+}
+.yomni-extension-access-catalog .access-direction .access-domain {
+  border-top: 1px solid var(--access-rule);
+}
+.yomni-extension-access-catalog .access-direction .access-more {
+  color: var(--yomni-muted);
+  border-radius: 0;
+  width: 100%;
+  border-top: 1px solid var(--access-rule);
+  padding-block: 8px;
+  height: auto;
+}
+.access-domain-copy {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.access-domain-copy > * {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.access-domain-copy > span,
+.access-none,
+.access-counterparts {
+  font-size: 12px;
+  color: var(--yomni-muted);
+  line-height: 1.5;
+}
+.access-none {
+  margin: 0;
+  padding: 12px 16px;
+}
+.access-counterparts {
+  display: flex;
+  gap: 10px;
+  border-top: 1px solid var(--access-rule);
+  padding: 11px 16px;
+  background: color-mix(in srgb, var(--yomni-soft) 40%, transparent);
+}
+.access-counterparts > :first-child {
+  flex: none;
+}
+.access-counterparts > :last-child {
+  overflow-wrap: anywhere;
+  color: var(--yomni-ink);
+}
+.access-navigation {
+  justify-content: flex-start;
+  gap: 16px;
+  border-bottom: 1px solid var(--yomni-line);
+}
+.yomni-extension-access-catalog .access-navigation .access-overview-back {
+  color: var(--yomni-muted);
+  padding-inline: 4px;
+}
+.yomni-extension-access-catalog[data-view="detail"]
+  .yomni-extension-access-toolbar {
+  justify-content: flex-start;
+}
+.yomni-extension-access-catalog[data-view="detail"]
+  .yomni-extension-access-toolbar
+  > .yomni-field {
+  margin-inline-start: auto;
+}
+.yomni-extension-access-catalog[data-view="detail"]
+  .yomni-extension-access-row {
+  padding: 0;
+}
+.yomni-extension-access-catalog[data-view="detail"]
+  .yomni-extension-access-list {
+  border-radius: 10px;
+}
+.access-operation > summary {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+  padding: 11px 14px;
+  color: var(--yomni-ink);
+}
+.access-operation > summary:hover,
+.access-operation > summary:focus-visible {
+  background: var(--yomni-soft);
+}
+.access-operation > summary > svg {
+  flex: none;
+  color: var(--yomni-muted);
+}
+.access-operation[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.access-operation-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  overflow-wrap: anywhere;
+}
+.access-operation-name strong {
+  font-weight: 500;
+}
+.access-operation-name small,
+.access-operation-effects {
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+.access-operation-effects,
+.access-operation .yomni-extension-access-state {
+  text-align: end;
+  max-width: 30%;
+}
+.access-operation .yomni-extension-access-state {
+  min-width: 74px;
+  font-size: 12px;
+}
+.access-operation-body {
+  padding: 0 16px 12px 40px;
+  overflow-wrap: anywhere;
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+.access-operation-body p {
+  margin: 0 0 5px;
+  line-height: 1.6;
+}
+.access-operation-body p > span {
+  margin-inline-end: 10px;
+  color: var(--yomni-ink);
+}
+.access-operation-body .yomni-extension-access-details {
+  margin: 0;
+}
+.access-operation-alias {
+  display: block;
+  padding-bottom: 10px;
+}
+.access-operation-target {
+  display: grid;
+  gap: 4px;
+  border-inline-start: 2px solid var(--yomni-line);
+  padding-inline-start: 10px;
+}
+.access-operation-target + .access-operation-target {
+  margin-top: 10px;
+}
+.access-operation-target code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@container access (max-width: 680px) {
+  .access-directions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .access-navigation {
+    gap: 4px 10px;
+  }
+  .access-operation > summary {
+    gap: 7px;
+    padding-inline: 10px;
+  }
+  .access-operation .yomni-extension-access-state {
+    min-width: 0;
+  }
+  .yomni-extension-access-catalog[data-view="detail"]
+    .yomni-extension-access-toolbar
+    > .yomni-field {
+    max-width: none;
+    flex-basis: 100%;
+  }
+}
+@container access (max-width: 450px) {
+  .access-overview-heading > .yomni-field {
+    width: 100%;
+    order: 1;
+  }
+  .access-operation > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .access-operation-name {
+    grid-column: 2/4;
+  }
+  .access-operation-effects {
+    grid-column: 2;
+    max-width: none;
+    text-align: start;
+  }
+  .access-operation .yomni-extension-access-state {
+    max-width: none;
+  }
+  .access-operation-body {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .access-operation > summary > svg,
+  .access-direction > button > svg {
+    transition: transform calc(140ms * var(--yomni-motion-time-scale, 1))
+      ease-out;
+  }
+  .access-direction > button:not(.access-more):hover > svg {
+    transform: translateX(2px);
+  }
+  .access-directions,
+  .access-operation-body {
+    animation: yomni-access-reveal
+      calc(150ms * var(--yomni-motion-time-scale, 1)) ease-out;
+  }
+}
+@keyframes yomni-access-reveal {
+  from {
+    opacity: 0.65;
+    transform: translateY(2px);
+  }
+}

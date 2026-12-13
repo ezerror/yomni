@@ -1,5 +1,6 @@
 "use client";
 import { useId, useState } from "react";
+import { ExtensionAccessDetail } from "./extension-access-detail.js";
 import { Search } from "./icons.js";
 import { Button, Input } from "./primitives.js";
 import { cx, useUi } from "./provider.js";
@@ -40,6 +41,7 @@ export interface ExtensionAccessRow {
   readonly effect: ExtensionAccessEffect;
   readonly effects?: readonly ExtensionAccessEffect[] | undefined;
   readonly state: ExtensionAccessState;
+  readonly providerId?: string | undefined;
   readonly providerName: string;
   readonly reason?: string | undefined;
   readonly scope?:
@@ -50,6 +52,9 @@ export interface ExtensionAccessRow {
     | undefined;
   readonly commandVisibility?: "public" | "private" | undefined;
   readonly technicalTarget?: string | undefined;
+  readonly operationTarget?: string | undefined;
+  readonly declaredBy?: readonly string[] | undefined;
+  readonly serviceClients?: readonly string[] | undefined;
   readonly parameters?: readonly string[] | undefined;
 }
 
@@ -59,6 +64,7 @@ export interface ExtensionAccessCatalogProps {
   provided: readonly ExtensionAccessRow[];
   locale?: string | undefined;
   compact?: boolean | undefined;
+  view?: "standard" | "detail" | undefined;
   reviewContext?: "installed" | "install" | undefined;
   className?: string | undefined;
 }
@@ -128,6 +134,7 @@ const english = {
     "selection-expired": "Repeat operation",
   } satisfies Record<PluginServiceConnectionState, string>,
 };
+export type ExtensionAccessLabels = typeof english;
 const chinese: typeof english = {
   title: "数据与操作能力",
   all: "全部",
@@ -296,6 +303,7 @@ export function ExtensionAccessCatalog({
   catalog,
   provided,
   compact = false,
+  view = "standard",
   locale,
   reviewContext = "installed",
   className,
@@ -324,6 +332,9 @@ export function ExtensionAccessCatalog({
         row.group.id,
         row.id,
         row.technicalTarget,
+        row.operationTarget,
+        ...(row.declaredBy ?? []),
+        ...(row.serviceClients ?? []),
         ...(row.effects ?? [row.effect]).map((item) => copy.effect[item]),
         row.scope && copy.scope[row.scope],
         row.commandVisibility === "private" && copy.internal,
@@ -334,6 +345,66 @@ export function ExtensionAccessCatalog({
         .join(" ")
         .toLocaleLowerCase()
         .includes(keyword));
+  const filters = (
+    <div
+      className="yomni-extension-access-filters"
+      role="group"
+      aria-label={copy.operationType}
+    >
+      {(["all", ...effects] as const).map((item) => (
+        <Button
+          key={item}
+          variant="quiet"
+          size="small"
+          aria-pressed={effect === item}
+          onClick={() => setEffect(item)}
+        >
+          {item === "all" ? copy.all : copy.effect[item]}
+        </Button>
+      ))}
+    </div>
+  );
+  const search = (
+    <Input
+      label={copy.search}
+      hideLabel
+      value={query}
+      onChange={setQuery}
+      placeholder={copy.search}
+      leftIcon={<Search size={14} />}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && query) {
+          event.stopPropagation();
+          setQuery("");
+        }
+      }}
+    />
+  );
+
+  if (view === "detail" && !compact) {
+    const zh = (locale ?? ui.locale).startsWith("zh");
+    return (
+      <ExtensionAccessDetail
+        requested={requested}
+        provided={provided}
+        catalog={catalog}
+        reviewContext={reviewContext}
+        className={className}
+        copy={copy}
+        zh={zh}
+        matches={matches}
+        filters={filters}
+        search={search}
+        reset={() => {
+          setQuery("");
+          setEffect("all");
+        }}
+        isSearching={Boolean(keyword)}
+        help={(connection) => connectionHelp(connection, zh)}
+        groupRows={groupRows}
+      />
+    );
+  }
   const sources = allVisible
     ? [
         {
@@ -388,37 +459,8 @@ export function ExtensionAccessCatalog({
       </div>
       {!compact && (
         <div className="yomni-extension-access-toolbar">
-          <div
-            className="yomni-extension-access-filters"
-            role="group"
-            aria-label={copy.operationType}
-          >
-            {(["all", ...effects] as const).map((item) => (
-              <Button
-                key={item}
-                variant="quiet"
-                size="small"
-                aria-pressed={effect === item}
-                onClick={() => setEffect(item)}
-              >
-                {item === "all" ? copy.all : copy.effect[item]}
-              </Button>
-            ))}
-          </div>
-          <Input
-            label={copy.search}
-            hideLabel
-            value={query}
-            onChange={setQuery}
-            placeholder={copy.search}
-            leftIcon={<Search size={14} />}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && query) {
-                event.stopPropagation();
-                setQuery("");
-              }
-            }}
-          />
+          {filters}
+          {search}
         </div>
       )}
       {sections.map((section) => (

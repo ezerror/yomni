@@ -1,0 +1,177 @@
+/* Keep skill browsing on the same content rails and card proportions as plugins. */
+.plugin-settings-view .skill-browser .yomni-collection-search {
+  max-width: 476px;
+  flex-basis: 280px;
+}
+.skill-related .yomni-catalog-card-icon,
+.skill-library-list .yomni-catalog-card-icon,
+.skill-market-grid .yomni-catalog-card-icon {
+  width: 72px;
+  height: 45px;
+}
+.skill-cover .market-cover-glyph:has(img) {
+  overflow: hidden;
+}
+.skill-cover .market-cover-glyph img {
+  object-fit: contain;
+  border-radius: inherit;
+  width: 100%;
+  height: 100%;
+}
+.skill-market-detail .skill-market-stats-detailed {
+  padding-block-start: 0;
+  gap: 14px;
+}
+.skill-market-grid .skill-market-stats {
+  gap: 9px;
+}
+.skill-market-grid .yomni-catalog-card-metadata:empty {
+  display: none;
+}
+.skill-market-grid .yomni-card-footer .yomni-button {
+  margin-inline-start: auto;
+  padding-inline: 9px;
+  font-size: 12px;
+}
+.skill-market-grid .yomni-catalog-card {
+  container: skill-card / inline-size;
+}
+@container skill-card (max-width: 255px) {
+  .yomni-catalog-card-metadata .skill-market-stat + .skill-market-stat {
+    display: none;
+  }
+}
+@container market (max-width: 600px) {
+  .plugin-settings-view .skill-browser .yomni-collection-search {
+    max-width: none;
+    flex-basis: 200px;
+  }
+  .skill-browser .yomni-collection-filters {
+    flex-basis: 100%;
+  }
+  :is(.skill-market-grid, .skill-library-list) .yomni-catalog-card-icon {
+    width: 56px;
+    height: 35px;
+  }
+  :is(.skill-market-grid, .skill-library-list)
+    .yomni-catalog-entry[data-layout="row"]
+    .yomni-card-footer {
+    flex-basis: 156px;
+    min-height: 30px;
+  }
+  :is(.skill-market-grid, .skill-library-list)
+    .yomni-catalog-entry[data-layout="row"]
+    .yomni-catalog-card-open {
+    flex-basis: 184px;
+  }
+}
+@container market (max-width: 440px) {
+  .skill-browser .market-toolbar {
+    flex-wrap: wrap;
+  }
+  .skill-browser .yomni-collection-search .skill-market-search {
+    flex-wrap: wrap;
+  }
+  .skill-browser .skill-market-search > .yomni-field {
+    flex-basis: 128px;
+  }
+}
+.skill-facts {
+  margin: 0;
+  padding-block: 12px;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.skill-facts > div {
+  display: grid;
+  grid-template-columns: minmax(104px, 18%) minmax(0, 1fr);
+  gap: 16px;
+  padding-block: 7px;
+}
+.skill-facts dt,
+.skill-instructions > p {
+  color: var(--yomni-muted);
+}
+.skill-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.skill-related {
+  display: grid;
+  gap: 8px;
+  padding-block: 18px;
+  border-block-start: 1px solid var(--yomni-line);
+}
+.skill-related h3 {
+  font-size: 14px;
+  font-weight: 550;
+  margin: 0 0 6px;
+}
+.skill-related .yomni-catalog-entry[data-layout="row"] .yomni-card-footer {
+  display: none;
+}
+.skill-related
+  .yomni-catalog-entry[data-layout="row"]
+  .yomni-catalog-card-open {
+  gap: 14px;
+}
+.skill-instructions {
+  border-block-start: 1px solid var(--yomni-line);
+  padding-block: 16px 32px;
+}
+.skill-instructions-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 14px;
+}
+.skill-instructions-heading > svg {
+  color: var(--yomni-muted);
+}
+.skill-instructions-heading > button.yomni-button {
+  margin-inline-start: auto;
+  font-size: 12px;
+}
+.skill-instructions > p {
+  font-size: 13px;
+}
+.skill-instructions-body {
+  margin-block-start: 16px;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  max-width: 78ch;
+  min-width: 0;
+}
+.skill-instructions-body :is(h1, h2, h3, h4) {
+  color: var(--yomni-ink);
+  line-height: 1.4;
+  margin: 1.4em 0 0.45em;
+  font-weight: 600;
+}
+.skill-instructions-body h1 {
+  font-size: 19px;
+}
+.skill-instructions-body h2 {
+  font-size: 17px;
+}
+.skill-instructions-body h3 {
+  font-size: 15px;
+}
+.skill-instructions-body > :first-child {
+  margin-block-start: 0;
+}
+.skill-instructions-body :is(pre, .markdown-table-scroll) {
+  max-inline-size: 100%;
+  overflow: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skill-instructions-body,
+  .skill-facts {
+    animation: market-fade calc(150ms * var(--yomni-motion-time-scale, 1))
+      ease-out;
+  }
+}

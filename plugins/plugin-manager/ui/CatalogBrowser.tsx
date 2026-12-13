@@ -45,6 +45,43 @@ export function CatalogPreferences({ children }: { children: ReactNode }) {
     </Preferences.Provider>
   );
 }
+export function useCatalogPreferences() {
+  return useContext(Preferences)!;
+}
+
+export function CatalogViewSwitch() {
+  const { list, setList } = useCatalogPreferences();
+  const { i18n } = useTranslation();
+  const zh = i18n.language.startsWith("zh");
+  return (
+    <div className="market-view-switch">
+      {[false, true].map((row) => {
+        const label = row
+          ? zh
+            ? "列表视图"
+            : "List view"
+          : zh
+            ? "网格视图"
+            : "Grid view";
+        const Icon = row ? List : LayoutGrid;
+        return (
+          <Tooltip key={label} content={label}>
+            <Button
+              variant="quiet"
+              size="icon"
+              aria-label={label}
+              aria-pressed={list === row}
+              onClick={() => setList(row)}
+            >
+              <Icon size={15} />
+            </Button>
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}
+
 export function useCatalogFilters() {
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState<string>();
@@ -119,8 +156,7 @@ export function CatalogBrowser<T extends CatalogItem>({
   const { i18n } = useTranslation();
   const lang = i18n.language;
   const zh = lang.startsWith("zh");
-  const { list, setList, alphabetical, setAlphabetical } =
-    useContext(Preferences)!;
+  const { list, alphabetical, setAlphabetical } = useCatalogPreferences();
   const {
     query,
     setQuery,
@@ -406,31 +442,7 @@ export function CatalogBrowser<T extends CatalogItem>({
         actions={
           <>
             {compact && sort}
-            <div className="market-view-switch">
-              {[false, true].map((row) => {
-                const label = row
-                  ? zh
-                    ? "列表视图"
-                    : "List view"
-                  : zh
-                    ? "网格视图"
-                    : "Grid view";
-                const Icon = row ? List : LayoutGrid;
-                return (
-                  <Tooltip key={label} content={label}>
-                    <Button
-                      variant="quiet"
-                      size="icon"
-                      aria-label={label}
-                      aria-pressed={list === row}
-                      onClick={() => setList(row)}
-                    >
-                      <Icon size={15} />
-                    </Button>
-                  </Tooltip>
-                );
-              })}
-            </div>
+            <CatalogViewSwitch />
           </>
         }
       />

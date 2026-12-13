@@ -52,6 +52,7 @@ export function PluginSettingsPage({
   );
   const { i18n } = useTranslation();
   const [manageId, setManageId] = useState<string | undefined>(initialPluginId);
+  const [manageSkillId, setManageSkillId] = useState<string>();
   const [installedIds, setInstalledIds] = useState<string[]>([]);
   const [discoverKind, setDiscoverKind] = useState<Tab>("plugin");
   const [installedKind, setInstalledKind] = useState<Tab>("plugin");
@@ -89,6 +90,7 @@ export function PluginSettingsPage({
               value={page}
               onValueChange={(value) => {
                 setManageId(undefined);
+                setManageSkillId(undefined);
                 setPage(value as typeof page);
               }}
             >
@@ -111,6 +113,7 @@ export function PluginSettingsPage({
             projectId={projectId}
             sessionId={sessionId}
             initialId={manageId}
+            initialSkillId={manageSkillId}
             actionsHost={actionsHost}
             installedIds={installedIds}
             onInstallPromptDone={() => setInstalledIds([])}
@@ -120,7 +123,8 @@ export function PluginSettingsPage({
           <SkillMarketPage
             filters={discoverFilter}
             actionsHost={actionsHost}
-            onManage={() => {
+            onManage={(id: string) => {
+              setManageSkillId(id);
               setInstalledKind("skill");
               setPage("installed");
             }}
@@ -148,6 +152,7 @@ function InstalledPluginsPage({
   projectId,
   sessionId,
   initialId,
+  initialSkillId,
   installedIds,
   onInstallPromptDone,
   initialTab,
@@ -156,6 +161,7 @@ function InstalledPluginsPage({
   projectId: string;
   sessionId?: string | undefined;
   initialId?: string | undefined;
+  initialSkillId?: string | undefined;
   actionsHost: HTMLDivElement | null;
   installedIds: string[];
   onInstallPromptDone(): void;
@@ -169,7 +175,9 @@ function InstalledPluginsPage({
   const configurationScope = { projectId: null };
   const [tab, setTab] = useState<Tab>(initialTab);
   const skillLibrary = useSkillLibrary();
-  const [skillSelected, setSkillSelected] = useState<string>();
+  const [skillSelected, setSkillSelected] = useState<string | undefined>(
+    initialSkillId,
+  );
   const pluginFilters = useCatalogFilters();
   const skillFilters = useCatalogFilters();
   const [uninstallTarget, setUninstallTarget] = useState<{

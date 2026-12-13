@@ -3,7 +3,6 @@ import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-cont
 
 import { readPluginCatalog } from "./catalog";
 import { PluginInformation } from "./PluginPresentation";
-import { PluginCapabilities } from "./PluginCapabilities";
 import { PluginAccessCatalog } from "./PluginAccessCatalog";
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
@@ -635,7 +634,6 @@ export function PluginMarketPage({
             )}
             {!selectedManifest.bundle && (
               <PluginAccessCatalog
-                compact
                 installed={installed.plugins}
                 manifest={selectedManifest}
               />
@@ -654,9 +652,6 @@ export function PluginMarketPage({
                 {zh ? "最低主程序版本" : "Minimum host version"} ·{" "}
                 {selected.minHostVersion} · {sizeLabel(selected.bytes)}
               </p>
-              {!selectedManifest.bundle && (
-                <PluginCapabilities manifest={selectedManifest} />
-              )}
               <PluginInformation
                 manifest={selectedManifest}
                 source={zh ? "插件市场" : "Marketplace"}
