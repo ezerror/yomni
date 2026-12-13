@@ -4,6 +4,8 @@ import {
   Folder,
   ListChecks,
   Plug,
+  resolveAppIcon,
+  BookOpen,
   Puzzle,
   Search,
   Globe,
@@ -39,6 +41,8 @@ export function ExtensionIcon({
 }): React.JSX.Element {
   const custom = (
     {
+      book: BookOpen,
+      "chart-column": BarChart3,
       globe: Globe,
       compass: Compass,
       terminal: Terminal,
@@ -64,6 +68,7 @@ export function ExtensionIcon({
   )[icon ?? ""];
   const Icon =
     custom ??
+    (icon ? resolveAppIcon(icon) : undefined) ??
     (kind === "mcp"
       ? Plug
       : kind === "skill"

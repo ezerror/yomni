@@ -206,6 +206,23 @@ export class ConnectorsOwner {
           id: `${entry.manifest.id}:$tools`,
           name: entry.manifest.name,
           description: entry.manifest.description ?? "",
+          ...(entry.manifest.locales
+            ? {
+                // A partial translation may localize just the name. Keep the
+                // package's own description ahead of a fallback translation.
+                locales: Object.fromEntries(
+                  Object.entries(entry.manifest.locales).map(
+                    ([locale, copy]) => [
+                      locale,
+                      {
+                        description: entry.manifest.description ?? "",
+                        ...copy,
+                      },
+                    ],
+                  ),
+                ),
+              }
+            : {}),
           ...(entry.manifest.icon ? { icon: entry.manifest.icon } : {}),
           source,
           available: entry.enabled && (entry.available || entry.demandable),

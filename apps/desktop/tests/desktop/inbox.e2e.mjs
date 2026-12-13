@@ -403,7 +403,7 @@ const layoutMatrix = async (phase) => {
     [1366, 768],
     [1280, 720],
     [1024, 768],
-    [800, 600],
+    [800, 640],
   ]) {
     await resizeNativeWorkbench(app, page, width, height);
     await inspectLayout(`${phase}-${width}x${height}`, phase === "empty");
@@ -412,7 +412,7 @@ const layoutMatrix = async (phase) => {
   await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
   for (const [width, height] of [
     [1920, 1080],
-    [800, 600],
+    [800, 640],
   ]) {
     await resizeNativeWorkbench(app, page, width, height);
     await inspectLayout(`${phase}-dark-${width}x${height}`, phase === "empty");
@@ -430,7 +430,7 @@ const layoutMatrix = async (phase) => {
   for (const [width, height, zoom] of [
     [1280, 900, 1.25],
     [1280, 900, 0.8],
-    [800, 600, 1.25],
+    [800, 640, 1.25],
   ]) {
     await resizeNativeWorkbench(app, page, width, height);
     await setZoom(zoom);
@@ -574,8 +574,12 @@ try {
     .filter({ hasText: sample.prompts.result });
   const search = inbox.getByRole("textbox", { name: searchName });
   const filters = inbox.getByRole("button", { name: filtersName });
-  await expect(queue.getByText(/^(待处理请求|Requests)$/)).toBeVisible();
-  await expect(queue.getByText(/^(通知动态|Updates)$/)).toBeVisible();
+  await expect(
+    queue.getByRole("heading", { name: /^(待处理请求|Requests)\s*2$/ }),
+  ).toBeVisible();
+  await expect(
+    queue.getByRole("heading", { name: /^(通知动态|Updates)\s*1$/ }),
+  ).toBeVisible();
   if (responsive) await layoutMatrix("populated");
   await question.click();
   await capture("inbox-light");

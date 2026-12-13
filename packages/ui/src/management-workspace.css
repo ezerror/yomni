@@ -388,3 +388,154 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Opt in only on management surfaces that share the catalog baseline. */
+.yomni-workbench-collection {
+  --yomni-management-inset: clamp(16px, 3vw, 32px);
+  --yomni-management-width: calc(
+    var(--yomni-catalog-content-width, 1088px) + 2 *
+      var(--yomni-management-inset)
+  );
+  --yomni-workbench-row: color-mix(in srgb, var(--yomni-ink) 4%, transparent);
+}
+.yomni-scope.yomni-settings-codex
+  .yomni-settings-page.yomni-workbench-collection,
+.yomni-workbench-collection.yomni-management-collection
+  > .yomni-management-content {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--yomni-management-width);
+  padding: 24px var(--yomni-management-inset) 40px;
+  margin-inline: auto;
+}
+.yomni-workbench-collection.yomni-management-collection
+  .yomni-management-header,
+.yomni-scope.yomni-settings-codex
+  .yomni-workbench-collection
+  .yomni-settings-heading {
+  margin-block: 0 18px;
+}
+.yomni-workbench-collection .yomni-management-header h1,
+.yomni-scope.yomni-settings-codex
+  .yomni-workbench-collection
+  .yomni-settings-heading
+  h1 {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.015em;
+}
+.yomni-workbench-collection.yomni-management-collection
+  .yomni-collection-toolbar-split {
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.yomni-workbench-collection
+  .yomni-collection-state.yomni-collection-state-outlined {
+  border: 0;
+  background: transparent;
+  padding: 40px 16px;
+  min-height: min(340px, 45vh);
+  gap: 14px;
+}
+.yomni-workbench-collection
+  .yomni-collection-state-outlined
+  .yomni-collection-state-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  color: var(--yomni-muted);
+  border-radius: 18px;
+  background: var(--yomni-soft);
+}
+.yomni-workbench-collection
+  .yomni-collection-state-outlined
+  .yomni-collection-state-icon
+  svg {
+  width: 26px;
+  height: 26px;
+}
+.yomni-workbench-collection .yomni-management-header-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yomni-workbench-collection .yomni-collection-state,
+  .yomni-workbench-reveal {
+    animation: yomni-workbench-enter
+      calc(165ms * var(--yomni-motion-time-scale, 1)) ease-out;
+  }
+}
+@keyframes yomni-workbench-enter {
+  from {
+    opacity: 0.45;
+    transform: translateY(3px);
+  }
+}
+
+/* Keep the full-row opener and trailing controls independent. */
+.yomni-workbench-rows {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  container: workbench-rows / inline-size;
+}
+.yomni-scope
+  .yomni-workbench-rows
+  > .yomni-card.yomni-catalog-entry[data-layout="row"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 18px;
+  row-gap: 6px;
+  min-width: 0;
+  padding: 12px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -1px var(--yomni-line);
+}
+.yomni-scope
+  .yomni-workbench-rows
+  > .yomni-catalog-entry[data-layout="row"]:is(:hover, :focus-within) {
+  background: var(--yomni-workbench-row, var(--yomni-soft));
+}
+.yomni-workbench-rows .yomni-catalog-entry .yomni-card-title {
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 500;
+}
+.yomni-workbench-rows .yomni-catalog-entry .yomni-card-footer {
+  margin: 0;
+  align-items: center;
+  gap: 14px;
+}
+.yomni-workbench-rows .yomni-catalog-entry .yomni-catalog-card-metadata {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.yomni-workbench-rows .yomni-catalog-entry .yomni-card-description {
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
+@container workbench-rows (max-width: 500px) {
+  .yomni-scope
+    .yomni-workbench-rows
+    > .yomni-card.yomni-catalog-entry[data-layout="row"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .yomni-workbench-rows
+    .yomni-catalog-entry[data-layout="row"]
+    .yomni-card-footer {
+    margin-inline: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yomni-workbench-rows .yomni-catalog-entry {
+    transition: background-color calc(130ms * var(--yomni-motion-time-scale, 1))
+      ease;
+  }
+}

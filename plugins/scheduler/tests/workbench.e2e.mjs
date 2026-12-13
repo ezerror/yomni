@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter, on } from "node:events";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { readFile, mkdtemp, mkdir, rm } from "node:fs/promises";
@@ -32,6 +33,53 @@ const context = {
 const changed = () => {
   for (const response of listeners) response.write("data: changed\n\n");
 };
+const terminal = new EventEmitter();
+const scheduling = {
+  schedulingOptions: async () => ({
+    projects: [{ id: "default", name: "Yomni" }],
+    conversations: [],
+    models: [
+      {
+        profileId: "fixture",
+        name: "Local",
+        models: ["Fixture model"],
+        efforts: { "Fixture model": ["low", "medium", "high"] },
+      },
+    ],
+  }),
+  scheduledTarget: async (
+    projectId,
+    sessionId,
+    selection,
+    authorizationProjectId,
+  ) => ({
+    projectId,
+    sessionId,
+    selection,
+    ...(projectId === "independent" ? { authorizationProjectId } : {}),
+  }),
+  prepareScheduled: async (target) => ({
+    ...target,
+    sessionId: target.sessionId || randomUUID(),
+  }),
+  startScheduledRun: async (target) => {
+    starts++;
+    const runId = randomUUID();
+    terminal.emit(target.sessionId, { runId, status: "completed" });
+    return { runId };
+  },
+  captureScheduledTarget: async () => ({
+    projectId: "default",
+    sessionId: "",
+    selection,
+  }),
+  inspectScheduledTarget: async () => ({ busy: false, outcome: "completed" }),
+};
+const cleanup = new Set();
+const registerCleanup = (fn) => {
+  cleanup.add(fn);
+  return () => cleanup.delete(fn);
+};
 const plugin = await module.activate({
   pluginId: "yomni.scheduler",
   storagePath: storage,
@@ -42,42 +90,29 @@ const plugin = await module.activate({
     "yomni.storage.read",
     "yomni.storage.write",
   ]),
+  lifetime: {
+    signal: controller.signal,
+    revokedSignal: controller.signal,
+    defer: registerCleanup,
+    finalize: registerCleanup,
+  },
+  withCallPolicy: (_policy, call) => call(),
   invalidateUi: changed,
   resources: { signal: () => controller.signal },
-  scheduling: {
-    options: async () => ({
-      projects: [{ id: "default", name: "Yomni" }],
-      conversations: [],
-      models: [
-        {
-          profileId: "fixture",
-          name: "Local",
-          models: ["Fixture model"],
-          efforts: { "Fixture model": ["low", "medium", "high"] },
-        },
-      ],
-    }),
-    target: async (
-      projectId,
-      sessionId,
-      selection,
-      authorizationProjectId,
-    ) => ({
-      projectId,
-      sessionId,
-      selection,
-      ...(projectId === "independent" ? { authorizationProjectId } : {}),
-    }),
-    prepare: async (target) => ({
-      ...target,
-      sessionId: target.sessionId || randomUUID(),
-    }),
-    start: async () => {
-      starts++;
-      return { runId: randomUUID() };
+  services: {
+    runScheduling: {
+      async call(method, { args }, { signal }) {
+        signal?.throwIfAborted();
+        assert.ok(Object.hasOwn(scheduling, method), method);
+        return scheduling[method](...args);
+      },
+      async *subscribe(event, { sessionId, signal }) {
+        assert.equal(event, "terminal");
+        for await (const [result] of on(terminal, sessionId, { signal })) {
+          yield result;
+        }
+      },
     },
-    capture: async () => ({ projectId: "default", sessionId: "", selection }),
-    inspect: async () => ({ busy: false, outcome: "completed" }),
   },
 });
 const ui = plugin.renderers[0],
@@ -111,7 +146,17 @@ const server = createServer(async (req, res) => {
     const body = Buffer.concat(chunks).toString();
     if (req.url === "/workbench.js") {
       res.setHeader("content-type", "text/javascript");
-      res.end(await readFile(join(root, "dist/ui/main.js")));
+      res.write(await readFile(join(root, "dist/ui/main.js")));
+      // The desktop now instantiates the frontend factory and mounts its styles.
+      res.end(`
+        const workbench = createYomniFrontendModule(globalThis);
+        for (const css of workbench.__yomniModuleStyles) {
+          const style = document.createElement("style");
+          style.textContent = css;
+          document.head.append(style);
+        }
+        export default workbench.default;
+      `);
       return;
     }
     if (req.url === "/driver.js") {
@@ -289,21 +334,26 @@ try {
     .evaluate((button) => {
       const style = getComputedStyle(button);
       const probe = document.createElement("span");
-      probe.style.color = "var(--yomni-accent)";
+      probe.style.color = "var(--yomni-ink)";
+      probe.style.backgroundColor = "var(--yomni-page)";
       button.append(probe);
-      const accent = getComputedStyle(probe).color;
+      const ink = getComputedStyle(probe).color;
+      const page = getComputedStyle(probe).backgroundColor;
       probe.remove();
       return {
-        color: style.backgroundColor,
-        accent,
+        color: getComputedStyle(button, "::before").backgroundColor,
+        text: style.color,
+        ink,
+        page,
         radius: style.borderRadius,
       };
     });
   assert.equal(
     saveStyle.color,
-    saveStyle.accent,
-    "form primary action follows its scoped accent",
+    saveStyle.ink,
+    "form primary action uses the shared theme ink",
   );
+  assert.equal(saveStyle.text, saveStyle.page);
   assert.equal(saveStyle.radius, "6px");
   assert(
     await page
@@ -535,6 +585,7 @@ try {
   await browser?.close();
   controller.abort();
   await module.deactivate?.();
+  for (const dispose of cleanup) await dispose();
   for (const response of listeners) response.end();
   await new Promise((done) => server.close(done));
   await rm(storage, { recursive: true, force: true });

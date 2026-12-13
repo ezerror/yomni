@@ -1,6 +1,6 @@
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localizeMetadata, type ConnectorInstance } from "@yomni/contracts";
 import { Button, Input, Select, Switch } from "@yomni/ui/primitives";
@@ -17,11 +17,9 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
-  Blocks,
-  Link as Link2,
+  ChevronRight,
   Plus,
   Search,
-  SlidersHorizontal,
 } from "@yomni/ui/icons";
 import { McpDetail } from "./McpDetail";
 import { PluginOperationNotice } from "./PluginOperationNotice";
@@ -61,6 +59,14 @@ export function ConnectorSettingsPage({
   );
   const [tab, setTab] = useState("added");
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const opener = useRef<string | undefined>(undefined);
+  const list = useRef<HTMLDivElement>(null);
+  const selectTab = (next: string) => {
+    setQuery("");
+    setFilter("all");
+    setTab(next);
+  };
   const [selection, setSelection] = useState<Selection>(null);
   const route = connectorInstanceRoute(initialPage, projectId);
   const {
@@ -74,19 +80,34 @@ export function ConnectorSettingsPage({
     clearError,
     perform,
   } = useConnectors(route ? route.projectId : projectId, sessionId, level);
+  useLayoutEffect(() => {
+    if (loading || selection || !opener.current || !list.current) return;
+    const card = list.current.querySelector<HTMLElement>(
+      "#" + CSS.escape(opener.current),
+    );
+    card?.querySelector<HTMLButtonElement>(".yomni-catalog-card-open")?.focus();
+    opener.current = undefined;
+  }, [loading, selection]);
   if (route) {
     const target = findConnectorSignInInstance(route.id, instances);
-    const server = target?.source.kind === "custom"
-      ? custom.find((row) => row.id === target.id && row.oauth)
-      : undefined;
+    const server =
+      target?.source.kind === "custom"
+        ? custom.find((row) => row.id === target.id && row.oauth)
+        : undefined;
     const definition = catalog.find(
-      (entry) => entry.id === target?.definitionId &&
-        entry.connection.type === "mcp" && entry.connection.config.oauth,
+      (entry) =>
+        entry.id === target?.definitionId &&
+        entry.connection.type === "mcp" &&
+        entry.connection.config.oauth,
     );
     const close = onClose ?? (() => {});
     return (
       <div className="connector-settings">
-        <PluginOperationNotice cause={error} locale={i18n.language} onClose={clearError} />
+        <PluginOperationNotice
+          cause={error}
+          locale={i18n.language}
+          onClose={clearError}
+        />
         {loading ? (
           <p role="status">{zh ? "正在加载连接器…" : "Loading connection…"}</p>
         ) : server ? (
@@ -141,35 +162,69 @@ export function ConnectorSettingsPage({
         : undefined;
   const matches = (...values: (string | undefined)[]) =>
     values.join(" ").toLowerCase().includes(query.trim().toLowerCase());
+  const categoryLabels: Record<string, string> = {
+    development: zh ? "开发工具" : "Development",
+    knowledge: zh ? "知识库" : "Knowledge",
+    office: zh ? "办公协作" : "Office",
+    productivity: zh ? "效率工具" : "Productivity",
+    travel: zh ? "出行服务" : "Travel",
+    self_hosted: zh ? "自部署服务" : "Self-hosted",
+    other: zh ? "工具与服务" : "Tools & services",
+  };
+  const category = (value?: string) =>
+    value && Object.hasOwn(categoryLabels, value) ? value : "other";
+  const categoryLabel = (value?: string) => categoryLabels[category(value)]!;
+  const byDefinition = new Map(catalog.map((entry) => [entry.id, entry]));
+  const categories = [
+    ...new Set(catalog.map((item) => category(item.category))),
+  ];
+  const connectionFilter = (row: ConnectorInstance) => {
+    if (row.state === "error" || row.state === "unavailable")
+      return "attention";
+    return row.enabled ? "enabled" : "disabled";
+  };
+  const filtered = Boolean(query.trim()) || filter !== "all";
   const entries = catalog
     .map((entry) => localizeMetadata(entry, i18n.language))
-    .filter((entry) =>
-      matches(
-        entry.name,
-        entry.description,
-        entry.category,
-        entry.source.kind === "plugin" ? entry.source.name : "",
-      ),
+    .filter(
+      (entry) =>
+        (filter === "all" || category(entry.category) === filter) &&
+        matches(
+          entry.name,
+          categoryLabel(entry.category),
+          entry.description,
+          entry.category,
+          entry.source.kind === "plugin" ? entry.source.name : "",
+        ),
     );
   const instanceLabels = connectorInstanceLabels(instances, zh);
   const rows = instances
     .map((row) => {
-      const metadata = catalog.find((entry) => entry.id === row.definitionId);
+      const metadata = row.definitionId
+        ? byDefinition.get(row.definitionId)
+        : undefined;
       const displayName = instanceLabels.get(row.id) ?? row.name;
-      if (!metadata) return { ...row, displayName };
+      if (!metadata) return { ...row, displayName, definitionName: undefined };
       const localized = localizeMetadata(metadata, i18n.language);
       return {
         ...row,
         displayName:
           row.connectionType === "native" ? localized.name : displayName,
         description: localized.description,
+        definitionName: metadata.name,
         ...(row.connectionType === "native" ? { name: localized.name } : {}),
       };
     })
     .filter(
       (row) =>
         (tab !== "custom" || row.source.kind === "custom") &&
-        matches(row.name, row.description),
+        (filter === "all" || connectionFilter(row) === filter) &&
+        matches(
+          row.name,
+          row.displayName,
+          row.description,
+          row.source.kind === "plugin" ? row.source.name : undefined,
+        ),
     );
   const customCount = instances.filter(
     (row) => row.source.kind === "custom",
@@ -184,17 +239,8 @@ export function ConnectorSettingsPage({
           ? "自定义 MCP"
           : "Custom MCP"
         : source.name;
-  const categoryLabel = (category: string | undefined) =>
-    ({
-      development: zh ? "开发工具" : "Development",
-      knowledge: zh ? "知识库" : "Knowledge",
-      office: zh ? "办公协作" : "Productivity",
-      productivity: zh ? "效率工具" : "Productivity",
-      travel: zh ? "出行服务" : "Travel",
-      self_hosted: zh ? "自部署服务" : "Self-hosted",
-    })[category ?? ""] ?? (zh ? "工具与服务" : "Tools & services");
   const addCustom = () => {
-    setTab("custom");
+    selectTab("custom");
     setSelection({ type: "custom", id: "new" });
   };
   const back = () => setSelection(null);
@@ -227,7 +273,7 @@ export function ConnectorSettingsPage({
 
   return (
     <SettingsPage
-      className="connector-settings"
+      className="connector-settings yomni-workbench-collection"
       variant="collection"
       width="wide"
       title={zh ? "连接器" : "Connectors"}
@@ -250,20 +296,17 @@ export function ConnectorSettingsPage({
           variant="underline"
           size="small"
           value={tab}
-          onValueChange={setTab}
+          onValueChange={selectTab}
           className="connector-tabs"
         >
           <TabsList aria-label={zh ? "连接器分类" : "Connector categories"}>
             <TabsTrigger value="added" count={instances.length}>
-              <Link2 size={15} />
               {zh ? "已添加" : "Added"}
             </TabsTrigger>
             <TabsTrigger value="catalog" count={catalog.length}>
-              <Blocks size={15} />
               {zh ? "连接器目录" : "Catalog"}
             </TabsTrigger>
             <TabsTrigger value="custom" count={customCount}>
-              <SlidersHorizontal size={15} />
               {zh ? "自定义连接器" : "Custom"}
             </TabsTrigger>
           </TabsList>
@@ -288,9 +331,63 @@ export function ConnectorSettingsPage({
             leftIcon={<Search size={15} />}
             value={query}
             onChange={setQuery}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Escape" && query) {
+                event.stopPropagation();
+                setQuery("");
+              }
+              if (event.key === "Enter" && query.trim()) {
+                event.preventDefault();
+                list.current
+                  ?.querySelector<HTMLButtonElement>(".yomni-catalog-card-open")
+                  ?.click();
+              }
+            }}
             placeholder={zh ? "搜索连接器" : "Search connectors"}
           />
         )}
+        {!selection &&
+          (tab === "catalog" ||
+            (tab === "custom" ? customCount : instances.length) > 0 ||
+            filter !== "all") && (
+            <Select
+              label={
+                tab === "catalog"
+                  ? zh
+                    ? "服务类别"
+                    : "Service category"
+                  : zh
+                    ? "连接状态"
+                    : "Connection status"
+              }
+              width="compact"
+              value={filter}
+              onValueChange={setFilter}
+              options={
+                tab === "catalog"
+                  ? [
+                      {
+                        value: "all",
+                        label: zh ? "全部类别" : "All categories",
+                      },
+                      ...categories.map((value) => ({
+                        value,
+                        label: categoryLabel(value),
+                      })),
+                    ]
+                  : [
+                      { value: "all", label: zh ? "全部状态" : "All statuses" },
+                      { value: "enabled", label: zh ? "已启用" : "Enabled" },
+                      { value: "disabled", label: zh ? "未启用" : "Disabled" },
+                      {
+                        value: "attention",
+                        label: zh ? "需处理" : "Needs attention",
+                      },
+                    ]
+              }
+            />
+          )}
         <div className="connector-scope">
           <span>{zh ? "管理范围" : "Scope"}</span>
           <Select
@@ -319,6 +416,8 @@ export function ConnectorSettingsPage({
             onValueChange={(value) => {
               requestSettingsNavigation(() => {
                 setLevel(value as typeof level);
+                setFilter("all");
+                opener.current = undefined;
                 setSelection(null);
               });
             }}
@@ -346,12 +445,16 @@ export function ConnectorSettingsPage({
           perform={perform}
           onBack={back}
           onCreated={(id) => {
-            setTab("added");
+            selectTab("added");
             setSelection({ type: "instance", id });
           }}
         />
       ) : (
-        <div className="connector-collection">
+        <div
+          className="connector-collection yomni-workbench-reveal"
+          ref={list}
+          key={tab}
+        >
           {tab === "catalog"
             ? groups
                 .filter((group) => group.entries.length)
@@ -365,6 +468,7 @@ export function ConnectorSettingsPage({
                       {group.entries.map((entry) => {
                         const open = () => {
                           if (busy) return;
+                          opener.current = "service-" + entry.id;
                           setSelection({
                             type:
                               entry.connection.type === "native"
@@ -379,6 +483,8 @@ export function ConnectorSettingsPage({
                         return (
                           <CatalogCard
                             key={entry.id}
+                            id={"service-" + entry.id}
+                            layout="row"
                             className="connector-card"
                             title={entry.name}
                             description={entry.description}
@@ -393,7 +499,11 @@ export function ConnectorSettingsPage({
                               <span>
                                 {entry.available
                                   ? entry.source.kind === "plugin"
-                                    ? entry.source.name
+                                    ? entry.connection.type === "native"
+                                      ? zh
+                                        ? "插件提供"
+                                        : "Plugin"
+                                      : entry.source.name
                                     : categoryLabel(entry.category)
                                   : zh
                                     ? "请先启用来源插件"
@@ -413,7 +523,7 @@ export function ConnectorSettingsPage({
                                   : zh
                                     ? "添加"
                                     : "Add"}
-                                <ArrowRight size={14} />
+                                <ChevronRight size={14} />
                               </Button>
                             }
                           />
@@ -430,17 +540,22 @@ export function ConnectorSettingsPage({
                       <h2>{group.title}</h2>
                       <span>{group.rows.length}</span>
                     </header>
-                    <div className="connector-grid">
+                    <div className="connector-rows yomni-workbench-rows">
                       {group.rows.map((row) => (
                         <CatalogCard
                           key={row.id}
+                          layout="row"
+                          id={"connection-" + row.id}
                           className="connector-card connector-instance-card"
                           title={row.displayName}
-                          description={
-                            row.description ||
-                            (zh
-                              ? "通过 MCP 服务器接入的自定义服务。"
-                              : "A custom service connected through an MCP server.")
+                          description={row.description}
+                          byline={
+                            row.source.kind === "custom" ||
+                            (row.source.kind === "plugin" &&
+                              row.source.name !== row.displayName &&
+                              row.source.name !== row.definitionName)
+                              ? sourceLabel(row.source)
+                              : undefined
                           }
                           icon={
                             <ConnectorIcon
@@ -449,15 +564,25 @@ export function ConnectorSettingsPage({
                             />
                           }
                           onOpen={() => {
-                            if (!busy)
-                              setSelection({ type: "instance", id: row.id });
+                            if (busy) return;
+                            opener.current = "connection-" + row.id;
+                            setSelection({ type: "instance", id: row.id });
                           }}
-                          badge={
-                            <span className="connector-source">
-                              {sourceLabel(row.source)}
-                            </span>
+                          metadata={
+                            <>
+                              {row.tools.length > 0 && (
+                                <span className="connector-tool-count">
+                                  {zh
+                                    ? row.tools.length + " 个工具"
+                                    : row.tools.length +
+                                      (row.tools.length === 1
+                                        ? " tool"
+                                        : " tools")}
+                                </span>
+                              )}
+                              <ConnectorStatus instance={row} zh={zh} />
+                            </>
                           }
-                          metadata={<ConnectorStatus instance={row} zh={zh} />}
                           action={
                             <Switch
                               label={row.displayName}
@@ -482,7 +607,7 @@ export function ConnectorSettingsPage({
           {!(tab === "catalog" ? entries.length : rows.length) && (
             <SettingsEmptyState
               title={
-                query.trim()
+                filtered
                   ? zh
                     ? "没有找到连接器"
                     : "No connectors found"
@@ -490,29 +615,28 @@ export function ConnectorSettingsPage({
                     ? "还没有添加连接"
                     : "No connections yet"
               }
-              description={
-                query.trim()
-                  ? zh
-                    ? "没有匹配的连接器。试试其他名称或清除搜索。"
-                    : "Try another name or clear your search."
-                  : zh
-                    ? "从目录选择常用服务，或添加自己的 MCP 服务器。"
-                    : "Choose a service from the catalog, or add your own MCP server."
-              }
               actions={
                 <Button
-                  variant={query.trim() ? "outline" : "primary"}
+                  variant={filtered ? "outline" : "primary"}
                   onClick={() =>
-                    query.trim() ? setQuery("") : setTab("catalog")
+                    filtered
+                      ? selectTab(tab)
+                      : tab === "custom"
+                        ? addCustom()
+                        : selectTab("catalog")
                   }
                 >
-                  {query.trim()
+                  {filtered
                     ? zh
-                      ? "清除搜索"
-                      : "Clear search"
-                    : zh
-                      ? "浏览连接器目录"
-                      : "Browse catalog"}
+                      ? "清除筛选"
+                      : "Clear filters"
+                    : tab === "custom"
+                      ? zh
+                        ? "添加自定义连接器"
+                        : "Add custom connector"
+                      : zh
+                        ? "浏览连接器目录"
+                        : "Browse catalog"}
                   <ArrowRight size={14} />
                 </Button>
               }

@@ -261,6 +261,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
+    if (!shown.length) selectedOnce.current = false;
     if (wide && shown.length && !selectedId && !selectedOnce.current) {
       selectedOnce.current = true;
       setSelectedId(shown[0]!.id);
@@ -426,6 +427,18 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
           placeholder={t.search}
           value={query}
           onChange={setQuery}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === "Escape" && query) {
+              event.stopPropagation();
+              setQuery("");
+            } else if (event.key === "Enter" && shown.length) {
+              event.preventDefault();
+              const first = body.current?.querySelector<HTMLButtonElement>("button[data-inbox-item]");
+              first?.focus();
+              first?.click();
+            }
+          }}
           leftIcon={<Search size={14} />}
         />
         <Tooltip content={t.filters}>
@@ -483,9 +496,8 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
         className="inbox-scope"
       >
         <ManagementWorkspace
-          width="full"
           title={t.title}
-          className="inbox-workbench"
+          className="inbox-workbench yomni-workbench-collection"
           navigation={
             <Tabs
               value={tab}
@@ -585,7 +597,7 @@ export default function InboxWorkbench(props: PluginHostWorkbenchProps) {
                             item.kind === "question" || item.body === item.title
                               ? undefined
                               : item.body,
-                          meta: [item.sourceLabel, item.projectLabel]
+                          meta: [item.projectLabel, item.sourceLabel]
                             .filter(Boolean)
                             .join(" · "),
                           time: queueTime(item),

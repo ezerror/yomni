@@ -192,6 +192,49 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
   const filteredCatalog = data.catalog.filter((item) =>
     `${item.name} ${item.zh}`.toLowerCase().includes(query.toLowerCase()),
   );
+  const setupGroups = [
+    {
+      id: "scan",
+      title: t("Scan to connect", "扫码接入"),
+      entries: filteredCatalog.filter((item) => item.setup),
+    },
+    {
+      id: "manual",
+      title: t("Connect with credentials", "凭证接入"),
+      entries: filteredCatalog.filter((item) => !item.setup),
+    },
+  ];
+  const routes = account
+    ? data.routes
+        .filter((route) => route.accountId === account.id)
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+    : [];
+  const list = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef({ index: 0, scroll: 0 });
+  const showAccount = (item: PublicAccount, index: number) => {
+    const pane = list.current?.closest(".yomni-management-content");
+    returnTo.current = { index, scroll: pane?.scrollTop ?? 0 };
+    setError("");
+    setSelected(item.id);
+    if (pane) pane.scrollTop = 0;
+    requestAnimationFrame(() => back.current?.focus({ preventScroll: true }));
+  };
+  const leaveDetail = () => {
+    const id = account?.id;
+    setSelected(undefined);
+    requestAnimationFrame(() => {
+      const pane = list.current?.closest(".yomni-management-content");
+      if (pane) pane.scrollTop = returnTo.current.scroll;
+      const rows = list.current?.querySelectorAll<HTMLButtonElement>(
+        ".yomni-catalog-card-open",
+      );
+      const currentIndex = filtered.findIndex((item) => item.id === id);
+      rows?.[currentIndex < 0 ? returnTo.current.index : currentIndex]?.focus({
+        preventScroll: true,
+      });
+    });
+  };
   const emptyConnections = tab === "accounts" && data.accounts.length === 0;
   const emptyResults =
     tab === "accounts" ? filtered.length === 0 : filteredCatalog.length === 0;
@@ -208,11 +251,41 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
         className="channels-scope"
       >
         <ManagementWorkspace
-          className="channels-page"
+          className="channels-page yomni-workbench-collection"
           variant="collection"
           title={t("Channels", "通道")}
           actions={
-            !account && (
+            account ? (
+              <div className="channels-detail-actions">
+                <Button
+                  size="small"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => edit(account)}
+                >
+                  <PencilIcon size={14} />
+                  {t("Edit channel", "编辑通道")}
+                </Button>
+                <Menu
+                  size="compact"
+                  label={t("Channel actions", "通道操作")}
+                  items={[
+                    {
+                      label: t("Reconnect", "重新连接"),
+                      icon: ArrowsClockwiseIcon,
+                      disabled: busy || !account.enabled,
+                      onSelect: () => void act("reconnect", account.id),
+                    },
+                    {
+                      label: t("Remove channel", "移除通道"),
+                      icon: TrashIcon,
+                      separatorBefore: true,
+                      onSelect: () => setRemove(account),
+                    },
+                  ]}
+                />
+              </div>
+            ) : (
               <>
                 <Tooltip content={t("Refresh", "刷新")}>
                   <IconButton
@@ -245,48 +318,20 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
             </DialogNotice>
           )}
           {account ? (
-            <section className="channels-detail">
+            <section className="channels-detail yomni-workbench-reveal">
               <div className="channels-detail-top">
                 <Button
                   size="small"
                   variant="quiet"
-                  onClick={() => setSelected(undefined)}
+                  ref={back}
+                  onClick={leaveDetail}
                 >
                   <ArrowLeftIcon size={14} />
                   {t("Back", "返回")}
                 </Button>
-                <div className="channels-detail-actions">
-                  <Button
-                    size="small"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => edit(account)}
-                  >
-                    <PencilIcon size={14} />
-                    {t("Edit channel", "编辑通道")}
-                  </Button>
-                  <Menu
-                    size="compact"
-                    label={t("Channel actions", "通道操作")}
-                    items={[
-                      {
-                        label: t("Reconnect", "重新连接"),
-                        icon: ArrowsClockwiseIcon,
-                        disabled: busy || !account.enabled,
-                        onSelect: () => void act("reconnect", account.id),
-                      },
-                      {
-                        label: t("Remove channel", "移除通道"),
-                        icon: TrashIcon,
-                        separatorBefore: true,
-                        onSelect: () => setRemove(account),
-                      },
-                    ]}
-                  />
-                </div>
               </div>
               <div className="channels-detail-heading">
-                <ChannelIcon kind={account.kind} size={28} />
+                <ChannelIcon kind={account.kind} size={34} />
                 <div>
                   <h2>{account.name}</h2>
                   <span>{title(account.kind)}</span>
@@ -314,7 +359,9 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                 </div>
                 <div>
                   <dt>{t("Model", "模型")}</dt>
-                  <dd>{account.selection.model}</dd>
+                  <dd>
+                    {account.selection.model || t("Unavailable", "不可用")}
+                  </dd>
                 </div>
                 <div>
                   <dt>{t("Response", "回复方式")}</dt>
@@ -333,9 +380,11 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                   )}
                 </DialogNotice>
               )}
-              <DialogSection title={t("Conversations", "对话")}>
-                {data.routes.filter((route) => route.accountId === account.id)
-                  .length === 0 ? (
+              <section className="channels-history">
+                <h3>
+                  {t("Conversations", "对话")} <span>{routes.length}</span>
+                </h3>
+                {routes.length === 0 ? (
                   <CollectionState
                     icon={<ChatsCircleIcon />}
                     title={t("No conversations yet", "暂无对话")}
@@ -346,38 +395,35 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                   />
                 ) : (
                   <div className="channels-conversations">
-                    {data.routes
-                      .filter((route) => route.accountId === account.id)
-                      .sort((a, b) => b.updatedAt - a.updatedAt)
-                      .map((route, i) => (
-                        <div key={route.sessionId}>
-                          <span>
-                            {t("Conversation", "对话")} {i + 1}
-                          </span>
-                          <time>
-                            {new Date(route.updatedAt).toLocaleString(
-                              snapshot.locale,
-                            )}
-                          </time>
-                          <Tooltip content={t("Open conversation", "打开对话")}>
-                            <IconButton
-                              size="icon"
-                              variant="quiet"
-                              aria-label={t("Open conversation", "打开对话")}
-                              onClick={() =>
-                                void props.api
-                                  .openConversation(route.sessionId)
-                                  .catch(() => setError(errorMessage(zh)))
-                              }
-                            >
-                              <ArrowUpRightIcon size={14} />
-                            </IconButton>
-                          </Tooltip>
-                        </div>
-                      ))}
+                    {routes.map((route, i) => (
+                      <div key={route.sessionId}>
+                        <span>
+                          {t("Conversation", "对话")} {i + 1}
+                        </span>
+                        <time>
+                          {new Date(route.updatedAt).toLocaleString(
+                            snapshot.locale,
+                          )}
+                        </time>
+                        <Tooltip content={t("Open conversation", "打开对话")}>
+                          <IconButton
+                            size="icon"
+                            variant="quiet"
+                            aria-label={t("Open conversation", "打开对话")}
+                            onClick={() =>
+                              void props.api
+                                .openConversation(route.sessionId)
+                                .catch(() => setError(errorMessage(zh)))
+                            }
+                          >
+                            <ArrowUpRightIcon size={14} />
+                          </IconButton>
+                        </Tooltip>
+                      </div>
+                    ))}
                   </div>
                 )}
-              </DialogSection>
+              </section>
             </section>
           ) : (
             <>
@@ -405,6 +451,16 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                     placeholder={t("Search channels", "搜索通道")}
                     value={query}
                     onChange={setQuery}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Escape" &&
+                        query &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.stopPropagation();
+                        setQuery("");
+                      }
+                    }}
                     leftIcon={<MagnifyingGlassIcon size={14} />}
                   />
                 }
@@ -426,7 +482,11 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                   ) : undefined
                 }
               />
-              <div className="channels-grid">
+              <div
+                key={tab}
+                ref={list}
+                className="channels-grid yomni-workbench-reveal"
+              >
                 {emptyResults ? (
                   <CollectionState
                     fill
@@ -469,83 +529,104 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
                     }
                   />
                 ) : tab === "accounts" ? (
-                  filtered.map((item) => (
-                    <CatalogCard
-                      key={item.id}
-                      title={item.name}
-                      icon={<ChannelIcon kind={item.kind} size={22} />}
-                      badge={
-                        <span
-                          className={`channels-status channels-status-${status(item).state}`}
-                        >
-                          {status(item).label}
-                        </span>
-                      }
-                      metadata={
-                        <span>
-                          {title(item.kind)} ·{" "}
-                          {data.projects.find(
+                  <div className="yomni-workbench-rows channels-accounts">
+                    {filtered.map((item, index) => (
+                      <CatalogCard
+                        key={item.id}
+                        layout="row"
+                        title={item.name}
+                        description={[
+                          title(item.kind),
+                          data.projects.find(
                             (project) => project.id === item.projectId,
-                          )?.name || t("Unavailable", "不可用")}
-                        </span>
-                      }
-                      action={
-                        <div className="channels-card-actions">
-                          <Button
-                            size="small"
-                            variant="quiet"
-                            aria-label={t(
-                              `Edit ${item.name}`,
-                              `编辑 ${item.name}`,
+                          )?.name || t("Unavailable", "不可用"),
+                        ].join(" · ")}
+                        icon={<ChannelIcon kind={item.kind} size={28} />}
+                        metadata={
+                          <>
+                            {item.selection.model && (
+                              <span className="channels-model">
+                                {item.selection.model}
+                              </span>
                             )}
-                            disabled={busy}
-                            onClick={() => edit(item)}
-                          >
-                            <PencilIcon size={14} />
-                            {t("Edit", "编辑")}
-                          </Button>
-                          <Switch
-                            label={t(
-                              `Enable ${item.name}`,
-                              `启用 ${item.name}`,
-                            )}
-                            checked={item.enabled}
-                            disabled={busy}
-                            onCheckedChange={() => void act("toggle", item.id)}
-                          />
-                        </div>
-                      }
-                      onOpen={() => {
-                        setError("");
-                        setSelected(item.id);
-                      }}
-                    />
-                  ))
+                            <span
+                              className={
+                                "channels-status channels-status-" +
+                                status(item).state
+                              }
+                            >
+                              {status(item).label}
+                            </span>
+                          </>
+                        }
+                        action={
+                          <div className="channels-card-actions">
+                            <Button
+                              size="small"
+                              variant="quiet"
+                              aria-label={t(
+                                `Edit ${item.name}`,
+                                `编辑 ${item.name}`,
+                              )}
+                              disabled={busy}
+                              onClick={() => edit(item)}
+                            >
+                              <PencilIcon size={14} />
+                              {t("Edit", "编辑")}
+                            </Button>
+                            <Switch
+                              label={t(
+                                `Enable ${item.name}`,
+                                `启用 ${item.name}`,
+                              )}
+                              checked={item.enabled}
+                              disabled={busy}
+                              onCheckedChange={() =>
+                                void act("toggle", item.id)
+                              }
+                            />
+                          </div>
+                        }
+                        onOpen={() => showAccount(item, index)}
+                      />
+                    ))}
+                  </div>
                 ) : (
-                  filteredCatalog.map((item) => (
-                    <CatalogCard
-                      key={item.kind}
-                      title={zh ? item.zh : item.name}
-                      icon={<ChannelIcon kind={item.kind} size={22} />}
-                      metadata={
-                        <span>
-                          {item.setup
-                            ? t("Scan or configure", "扫码或手动配置")
-                            : t("Configure credentials", "配置凭证")}
-                        </span>
-                      }
-                      action={
-                        <Button
-                          size="small"
-                          variant="quiet"
-                          onClick={() => add(item.kind)}
-                        >
-                          {t("Connect", "连接")}
-                        </Button>
-                      }
-                      onOpen={() => add(item.kind)}
-                    />
-                  ))
+                  setupGroups
+                    .filter((group) => group.entries.length)
+                    .map((group) => (
+                      <section
+                        key={group.id}
+                        className="channels-catalog-group"
+                      >
+                        <h3>
+                          {group.title} <span>{group.entries.length}</span>
+                        </h3>
+                        <div className="channels-catalog">
+                          {group.entries.map((item) => (
+                            <CatalogCard
+                              key={item.kind}
+                              layout="row"
+                              title={zh ? item.zh : item.name}
+                              icon={<ChannelIcon kind={item.kind} size={30} />}
+                              action={
+                                <Button
+                                  size="small"
+                                  variant="outline"
+                                  disabled={busy}
+                                  onClick={() => add(item.kind)}
+                                >
+                                  {t("Connect", "连接")}
+                                </Button>
+                              }
+                              onOpen={() => {
+                                if (!busy) add(item.kind);
+                              }}
+                            />
+                          ))}
+                        </div>
+                      </section>
+                    ))
                 )}
               </div>
             </>
@@ -706,6 +787,7 @@ function Editor({
       }
       size="form"
       className="channels-editor"
+      icon={<ChannelIcon kind={draft.kind} size={20} />}
       footer={
         <>
           <Button size="small" variant="quiet" onClick={close}>
@@ -744,7 +826,7 @@ function Editor({
                 )}
           </DialogNotice>
         )}
-        <DialogSection title={t("Connection", "连接")}>
+        <DialogSection title={t("Channel details", "通道信息")}>
           <DialogFormGrid>
             <Select
               label={t("Channel", "通道")}
@@ -817,6 +899,10 @@ function Editor({
                   })),
               ]}
             />
+          </DialogFormGrid>
+        </DialogSection>
+        <DialogSection title={t("Model settings", "模型设置")}>
+          <DialogFormGrid>
             <Select
               label={t("Model provider", "模型供应商")}
               value={draft.selection.profileId}
@@ -972,20 +1058,20 @@ function Editor({
                 ))}
             </DialogFormGrid>
           )}
-          <GroupPolicy
-            value={{
-              ...(draft.kind !== "qq" &&
-              draft.fields.group_activation === "always"
-                ? { visibility: "all", activation: "always" }
-                : {}),
-              ...(typeof draft.fields.group_context === "object"
-                ? (draft.fields.group_context as Record<string, unknown>)
-                : {}),
-            }}
-            onChange={(value) => field("group_context", value)}
-            zh={zh}
-          />
         </DialogSection>
+        <GroupPolicy
+          value={{
+            ...(draft.kind !== "qq" &&
+            draft.fields.group_activation === "always"
+              ? { visibility: "all", activation: "always" }
+              : {}),
+            ...(typeof draft.fields.group_context === "object"
+              ? (draft.fields.group_context as Record<string, unknown>)
+              : {}),
+          }}
+          onChange={(value) => field("group_context", value)}
+          zh={zh}
+        />
         <DialogSection title={t("Replies", "回复")}>
           <DialogFormGrid>
             <Select

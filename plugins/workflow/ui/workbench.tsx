@@ -44,6 +44,7 @@ import { WorkflowCanvas, type WorkflowModelOption } from "./canvas";
 import { workflowError, workflowStatus, workflowText } from "./i18n";
 import { useWorkflowSnapshot } from "./use-workflow-snapshot";
 import { WorkflowTheme } from "./workflow-theme";
+import { WorkflowThumbnail } from "./workflow-thumbnail";
 import css from "./workbench.css";
 import {
   WorkflowEventDialog,
@@ -356,12 +357,20 @@ export default function WorkflowWorkbench({
   const matches = (text: string) =>
     text.toLowerCase().includes(query.trim().toLowerCase());
   const records = workflows.filter((item) => matches(item.title));
+  const searchLabel =
+    tab === "runs"
+      ? t("Search runs", "搜索运行记录")
+      : t("Search workflows", "搜索工作流");
+  const triggerByWorkflow = new Map(
+    data?.eventTriggers?.map((trigger) => [trigger.workflowId, trigger]),
+  );
+  const flowsById = new Map(flows.map((flow) => [flow.id, flow]));
   const runRecords = flows
     .filter(
       (item) =>
         item.taskId &&
         (!editor || item.taskId === editor.workflowId) &&
-        matches(item.graph.title),
+        (editor || matches(item.graph.title)),
     )
     .slice()
     .reverse();
@@ -377,6 +386,11 @@ export default function WorkflowWorkbench({
     >
       <style>{css}</style>
       <ManagementWorkspace
+        className={
+          editor || selectedRun
+            ? "yomni-wf-canvas-workspace"
+            : "yomni-workbench-collection"
+        }
         variant={editor || selectedRun ? "canvas" : "collection"}
         title={
           selectedRun
@@ -436,6 +450,7 @@ export default function WorkflowWorkbench({
             </>
           ) : selectedRun ? (
             <>
+              {run && <RunProgress record={run} locale={locale} />}
               <span
                 className={`yomni-wf-run-status yomni-wf-run-${run?.status}`}
               >
@@ -563,10 +578,20 @@ export default function WorkflowWorkbench({
               layout="split"
               search={
                 <Input
-                  label={t("Search workflows", "搜索工作流")}
+                  label={searchLabel}
                   hideLabel
                   leftIcon={<Search size={15} />}
-                  placeholder={t("Search workflows", "搜索工作流")}
+                  placeholder={searchLabel}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Escape" &&
+                      query &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.stopPropagation();
+                      setQuery("");
+                    }
+                  }}
                   value={query}
                   onChange={setQuery}
                 />
@@ -576,7 +601,7 @@ export default function WorkflowWorkbench({
         )}
         {selectedRun ? (
           run ? (
-            <section className="yomni-wf-run-detail">
+            <section className="yomni-wf-run-detail yomni-workbench-reveal">
               <WorkflowCanvas
                 key={run.id}
                 graph={run.graph}
@@ -626,28 +651,49 @@ export default function WorkflowWorkbench({
             records={runRecords}
             locale={locale}
             onOpen={setSelectedRun}
+            clearSearch={query ? () => setQuery("") : undefined}
           />
         ) : records.length ? (
-          <div className="yomni-wf-definition-grid">
+          <div className="yomni-wf-definition-grid yomni-workbench-rows yomni-workbench-reveal">
             {records.map((item) => {
-              const latest = flows.find((flow) => flow.id === item.lastFlowId);
+              const latest = item.lastFlowId
+                ? flowsById.get(item.lastFlowId)
+                : undefined;
+              const trigger = triggerByWorkflow.get(item.id);
+              const triggerLabel = !trigger
+                ? t("Manual", "手动触发")
+                : trigger.status === "paused"
+                  ? t("Event paused", "事件已暂停")
+                  : trigger.status === "unavailable"
+                    ? t("Connector unavailable", "连接器不可用")
+                    : t("MCP event", "MCP 事件");
+              const count = item.graph.nodes.length;
               return (
                 <CatalogCard
                   key={item.id}
+                  layout="row"
                   title={item.title}
-                  icon={<Waypoints size={22} />}
+                  icon={<WorkflowThumbnail graph={item.graph} />}
                   onOpen={() => open(item)}
-                  badge={<span>{t("Manual", "手动")}</span>}
+                  byline={`${triggerLabel} · ${t(`${count} ${count === 1 ? "node" : "nodes"}`, `${count} 个节点`)}`}
                   metadata={
-                    latest ? (
+                    <>
+                      {(latest || item.lastRunAt) && (
+                        <RunTime
+                          timestamp={latest?.createdAt ?? item.lastRunAt!}
+                          locale={locale}
+                        />
+                      )}
                       <span
-                        className={`yomni-wf-run-status yomni-wf-run-${latest.status}`}
+                        className={`yomni-wf-run-status yomni-wf-run-${latest?.status ?? "idle"}`}
                       >
-                        {workflowStatus(latest.status, locale)}
+                        {latest
+                          ? workflowStatus(latest.status, locale)
+                          : item.lastRunAt
+                            ? t("No record", "暂无记录")
+                            : t("Not run yet", "尚未运行")}
                       </span>
-                    ) : (
-                      t("Not run yet", "尚未运行")
-                    )
+                    </>
                   }
                   action={
                     <div className="yomni-wf-actions">
@@ -869,25 +915,72 @@ export default function WorkflowWorkbench({
   );
 }
 
+function RunTime({ timestamp, locale }: { timestamp: string; locale: string }) {
+  return (
+    <time dateTime={timestamp} className="yomni-wf-run-time">
+      {new Date(timestamp).toLocaleString(locale, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })}
+    </time>
+  );
+}
+
+function RunProgress({
+  record,
+  locale,
+}: {
+  record: FlowRecord;
+  locale: string;
+}) {
+  const t = workflowText(locale);
+  const steps = record.graph.nodes.filter(
+    ({ id }) => record.nodes[id]?.status !== "skipped",
+  );
+  const done = steps.filter(
+    ({ id }) => record.nodes[id]?.status === "completed",
+  ).length;
+  const total = steps.length;
+  return (
+    <span className="yomni-wf-progress">
+      {t(`${done}/${total} nodes`, `完成 ${done}/${total} 个节点`)}
+    </span>
+  );
+}
+
 function RunList({
   records,
   locale,
   onOpen,
+  clearSearch,
 }: {
   records: FlowRecord[];
   locale: string;
   onOpen(id: string): void;
+  clearSearch?: (() => void) | undefined;
 }) {
   const t = workflowText(locale);
   if (!records.length)
     return (
       <CollectionState
-        title={t("No runs yet", "尚无运行记录")}
+        variant="outlined"
+        title={
+          clearSearch
+            ? t("No runs found", "没有找到运行记录")
+            : t("No runs yet", "尚无运行记录")
+        }
+        action={
+          clearSearch && (
+            <Button variant="outline" onClick={clearSearch}>
+              {t("Clear search", "清除搜索")}
+            </Button>
+          )
+        }
         icon={<Clock3 size={24} />}
       />
     );
   return (
-    <div className="yomni-wf-run-list">
+    <div className="yomni-wf-run-list yomni-workbench-reveal">
       {records.map((item) => (
         <Button
           variant="quiet"
@@ -895,12 +988,14 @@ function RunList({
           className="yomni-wf-run-row"
           onClick={() => onOpen(item.id)}
         >
-          <span>
+          <WorkflowThumbnail graph={item.graph} states={item.nodes} />
+          <span className="yomni-wf-run-copy">
             <strong>
               {item.graph.title || t("Workflow run", "工作流运行")}
             </strong>
-            <time>{new Date(item.createdAt).toLocaleString(locale)}</time>
+            <RunTime timestamp={item.createdAt} locale={locale} />
           </span>
+          <RunProgress record={item} locale={locale} />
           <span className={`yomni-wf-run-status yomni-wf-run-${item.status}`}>
             {workflowStatus(item.status, locale)}
           </span>

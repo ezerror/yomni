@@ -35,7 +35,12 @@ export function InboxList({
   if (items.length === 0) return null;
   return (
     <div className="yomni-inbox-group">
-      {showLabel && <h2 className="yomni-inbox-list-label">{label}</h2>}
+      {showLabel && (
+        <h2 className="yomni-inbox-list-label">
+          {label}
+          <span className="yomni-inbox-count">{items.length}</span>
+        </h2>
+      )}
       <div
         className="yomni-inbox-list"
         aria-label={label}
@@ -176,7 +181,7 @@ export function InboxDetail({
 }) {
   return (
     <section
-      className="yomni-inbox-detail"
+      className="yomni-inbox-detail yomni-workbench-reveal"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.defaultPrevented) {
           event.preventDefault();

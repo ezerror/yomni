@@ -234,9 +234,13 @@ function TaskCard({ data, selected }: NodeProps<CardNode>) {
           )}
         </span>
       </div>
-      <div className="yomni-wf-node-main">
-        <strong>{data.item.label || kindLabel(kind, data.locale)}</strong>
-      </div>
+      {(kind !== "trigger" ||
+        (data.item.label &&
+          data.item.label !== kindLabel(kind, data.locale))) && (
+        <div className="yomni-wf-node-main">
+          <strong>{data.item.label || kindLabel(kind, data.locale)}</strong>
+        </div>
+      )}
       {data.item.description && (
         <p className="yomni-wf-node-description">{data.item.description}</p>
       )}
@@ -795,7 +799,9 @@ function CanvasContent({
           onDragOver={(event) => {
             if (
               editable &&
-              event.dataTransfer.types.includes("application/yomni-workflow-node")
+              event.dataTransfer.types.includes(
+                "application/yomni-workflow-node",
+              )
             )
               event.preventDefault();
           }}
@@ -1138,6 +1144,14 @@ function CanvasContent({
                             />
                           </div>
                         </Tooltip>
+                        <Textarea
+                          label={t("Prompt", "提示词")}
+                          value={node.prompt}
+                          onChange={(event) =>
+                            updateNode(node.id, { prompt: event.target.value })
+                          }
+                          rows={6}
+                        />
                         {executors?.unavailable.length ? (
                           <p className="yomni-wf-editor-error" role="status">
                             {t(
@@ -1326,14 +1340,6 @@ function CanvasContent({
                           )}
                         </label>
                         <Textarea
-                          label={t("Prompt", "提示词")}
-                          value={node.prompt}
-                          onChange={(event) =>
-                            updateNode(node.id, { prompt: event.target.value })
-                          }
-                          rows={6}
-                        />
-                        <Textarea
                           label={t("Instructions", "指令")}
                           value={node.instructions ?? ""}
                           onChange={(event) =>
@@ -1377,39 +1383,6 @@ function CanvasContent({
                             locale,
                           )}
                     </span>
-                    {node.description && <p>{node.description}</p>}
-                    {nodeKind === "agent" && (
-                      <section className="yomni-wf-editor-section">
-                        <h3>{t("Prompt", "提示词")}</h3>
-                        <p>{node.prompt}</p>
-                      </section>
-                    )}
-                    {nodeKind === "script" && (
-                      <section className="yomni-wf-editor-section">
-                        <h3>{t("Command", "执行命令")}</h3>
-                        <code>
-                          {node.script?.executable}{" "}
-                          {node.script?.args.join(" ")}
-                        </code>
-                        {states?.[node.id]?.exitCode !== undefined && (
-                          <small>
-                            {t("Exit code", "退出码")}:{" "}
-                            {states[node.id]!.exitCode}
-                          </small>
-                        )}
-                      </section>
-                    )}
-                    {nodeKind === "condition" && (
-                      <ConditionSettings
-                        node={node}
-                        graph={graph}
-                        state={states?.[node.id]}
-                        locale={locale}
-                        readOnly
-                        onChange={() => {}}
-                        onMessage={setMessage}
-                      />
-                    )}
                     {states?.[node.id]?.error && (
                       <p className="yomni-wf-editor-error" role="alert">
                         {nodeKind === "script"
@@ -1443,6 +1416,39 @@ function CanvasContent({
                           </MarkdownView>
                         )}
                       </section>
+                    )}
+                    {node.description && <p>{node.description}</p>}
+                    {nodeKind === "agent" && (
+                      <section className="yomni-wf-editor-section">
+                        <h3>{t("Prompt", "提示词")}</h3>
+                        <p>{node.prompt}</p>
+                      </section>
+                    )}
+                    {nodeKind === "script" && (
+                      <section className="yomni-wf-editor-section">
+                        <h3>{t("Command", "执行命令")}</h3>
+                        <code>
+                          {node.script?.executable}{" "}
+                          {node.script?.args.join(" ")}
+                        </code>
+                        {states?.[node.id]?.exitCode !== undefined && (
+                          <small>
+                            {t("Exit code", "退出码")}:{" "}
+                            {states[node.id]!.exitCode}
+                          </small>
+                        )}
+                      </section>
+                    )}
+                    {nodeKind === "condition" && (
+                      <ConditionSettings
+                        node={node}
+                        graph={graph}
+                        state={states?.[node.id]}
+                        locale={locale}
+                        readOnly
+                        onChange={() => {}}
+                        onMessage={setMessage}
+                      />
                     )}
                   </>
                 ))}

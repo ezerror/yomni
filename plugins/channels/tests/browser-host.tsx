@@ -5,7 +5,8 @@ import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 // @ts-expect-error The desktop injects the same trusted renderer singleton.
 globalThis.__yomniTrustedRenderer = { react: React, uiFull };
 // @ts-expect-error Served by the fixture host.
-const { default: Workbench } = await import("/workbench.js");
+const { createYomniFrontendModule } = await import("/workbench.js");
+const { default: Workbench } = createYomniFrontendModule();
 const listeners = new Set<() => void>();
 new EventSource("/changes").onmessage = () =>
   listeners.forEach((listener) => listener());

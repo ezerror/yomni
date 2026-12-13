@@ -165,6 +165,20 @@ function Scheduler({
     error: t("Needs attention", "需处理"),
   };
   const status = (job: ScheduledJob) => (job.uncertain ? "error" : job.status);
+  const formats = useMemo(
+    () => ({
+      clock: new Intl.DateTimeFormat(snapshot.locale, {
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }),
+      day: new Intl.DateTimeFormat(snapshot.locale, {
+        month: "short",
+        day: "numeric",
+      }),
+    }),
+    [snapshot.locale],
+  );
   const date = (time: number) =>
     new Date(time).toLocaleString(snapshot?.locale ?? "zh-CN", {
       month: "short",
@@ -245,6 +259,7 @@ function Scheduler({
       createButton.current?.focus({ preventScroll: true }),
     );
   };
+  const cancellingMessage = remove?.chatMessage && editable(remove);
   const scopeControl = (
     <CollectionScope label={t("Scope", "管理范围")}>
       <Select
@@ -287,7 +302,7 @@ function Scheduler({
       className="scheduler-scope"
     >
       <ManagementWorkspace
-        className="scheduler-page"
+        className="scheduler-page yomni-workbench-collection"
         variant="collection"
         title={t("Scheduled tasks", "定时任务")}
         actions={
@@ -358,6 +373,20 @@ function Scheduler({
                   hideLabel
                   value={query}
                   onChange={setQuery}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key === "Escape" && query) {
+                      event.stopPropagation();
+                      setQuery("");
+                    } else if (
+                      event.key === "Enter" &&
+                      query.trim() &&
+                      filtered[0]
+                    ) {
+                      event.preventDefault();
+                      setSelected(filtered[0].id);
+                    }
+                  }}
                   placeholder={t("Search tasks", "搜索任务")}
                   leftIcon={<Search size={15} />}
                 />
@@ -374,7 +403,7 @@ function Scheduler({
               <CollectionDetailLayout
                 list={
                   <section
-                    className="scheduler-cards"
+                    className="scheduler-cards yomni-workbench-rows"
                     aria-label={t("Task list", "任务列表")}
                   >
                     {loadError ? (
@@ -440,55 +469,83 @@ function Scheduler({
                         }
                       />
                     ) : (
-                      filtered.map((job) => (
-                        <Card
-                          key={job.id}
-                          className={`scheduler-card${selected === job.id ? " selected" : ""}`}
-                        >
-                          <Button
-                            variant="quiet"
-                            type="button"
-                            className="scheduler-card-main"
-                            aria-pressed={selected === job.id}
-                            aria-label={t(
-                              `View task: ${job.title}`,
-                              `查看任务：${job.title}`,
-                            )}
-                            onClick={() => setSelected(job.id)}
+                      filtered.map((job) => {
+                        const state = status(job);
+                        const timeLabel =
+                          state === "active"
+                            ? job.chatMessage
+                              ? t("Send at", "发送时间")
+                              : t("Next run", "下次执行")
+                            : state === "paused"
+                              ? t("Paused schedule", "暂停前计划")
+                              : state === "running" || state === "dispatching"
+                                ? t("Current run", "本次执行")
+                                : t("Scheduled time", "计划时间");
+                        const repeats = job.recurrence || job.intervalMs;
+                        const Kind = job.chatMessage
+                          ? MessageSquare
+                          : repeats
+                            ? Repeat
+                            : Clock;
+                        const schedule = job.chatMessage
+                          ? t("Scheduled message", "预约消息")
+                          : cadence(job);
+                        const project = data.projects?.find(
+                          (item) => item.id === job.target.projectId,
+                        )?.name;
+                        return (
+                          <Card
+                            key={job.id}
+                            className={`scheduler-card${selected === job.id ? " selected" : ""}`}
                           >
-                            <div className="scheduler-card-top">
-                              <h2>{job.title}</h2>
-                              <span
-                                className={`scheduler-status ${status(job)}`}
+                            <Button
+                              variant="quiet"
+                              type="button"
+                              className="scheduler-card-main"
+                              aria-pressed={selected === job.id}
+                              aria-label={t(
+                                `View task: ${job.title}`,
+                                `查看任务：${job.title}`,
+                              )}
+                              aria-description={[
+                                timeLabel,
+                                date(job.nextAt),
+                                schedule,
+                                project,
+                                labels[state],
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                              onClick={() => setSelected(job.id)}
+                            >
+                              <time
+                                className="scheduler-card-time"
+                                dateTime={new Date(job.nextAt).toISOString()}
                               >
-                                {labels[status(job)]}
-                              </span>
-                            </div>
-                            <p>{job.prompt}</p>
-                            <div className="scheduler-card-meta">
-                              <div className="scheduler-card-time">
-                                <Clock size={14} />
-                                <span>
-                                  {["completed", "error"].includes(status(job))
-                                    ? t("Scheduled", "计划时间")
-                                    : ["running", "dispatching"].includes(
-                                          job.status,
-                                        )
-                                      ? t("Current run", "本次执行")
-                                      : job.status === "paused"
-                                        ? t("Paused schedule", "暂停前计划")
-                                        : t("Next run", "下次执行")}{" "}
-                                  · {date(job.nextAt)}
+                                <strong>
+                                  {formats.clock.format(job.nextAt)}
+                                </strong>
+                                <span>{formats.day.format(job.nextAt)}</span>
+                              </time>
+                              <div className="scheduler-card-copy">
+                                <h2>{job.title}</h2>
+                                <span className="scheduler-card-meta">
+                                  <Kind size={13} />
+                                  <span>{schedule}</span>
+                                  {project && projectFilter === "all" && (
+                                    <span className="scheduler-card-project">
+                                      {project}
+                                    </span>
+                                  )}
                                 </span>
                               </div>
-                              <span className="scheduler-card-cadence">
-                                <Repeat size={13} />
-                                {cadence(job)}
+                              <span className={`scheduler-status ${state}`}>
+                                {labels[state]}
                               </span>
-                            </div>
-                          </Button>
-                        </Card>
-                      ))
+                            </Button>
+                          </Card>
+                        );
+                      })
                     )}
                   </section>
                 }
@@ -567,11 +624,22 @@ function Scheduler({
         onOpenChange={(open) => {
           if (!open) setRemove(null);
         }}
-        title={t("Remove scheduled task", "移除定时任务")}
-        description={t(
-          "Removes the plan only; keeps the conversation and does not cancel an active run.",
-          "仅移除计划，不删除执行对话，也不会中止正在运行的任务。",
-        )}
+        title={
+          cancellingMessage
+            ? t("Cancel scheduled message", "取消预约发送")
+            : t("Remove scheduled task", "移除定时任务")
+        }
+        description={
+          cancellingMessage
+            ? t(
+                "This message will no longer be sent. The conversation will be kept.",
+                "该消息将不再发送，原对话将保留。",
+              )
+            : t(
+                "Only the schedule is removed. The conversation and any active run are kept.",
+                "仅移除计划，不删除执行对话，也不会中止正在运行的任务。",
+              )
+        }
         footer={
           <>
             <Button variant="quiet" onClick={() => setRemove(null)}>
@@ -590,7 +658,9 @@ function Scheduler({
                   });
               }}
             >
-              {t("Remove", "确认移除")}
+              {cancellingMessage
+                ? t("Cancel send", "确认取消发送")
+                : t("Remove", "确认移除")}
             </Button>
           </>
         }
@@ -667,7 +737,7 @@ function ScheduleDetails({
   };
   return (
     <section
-      className="scheduler-detail"
+      className="scheduler-detail yomni-workbench-reveal"
       aria-label={t("Task details", "任务详情")}
     >
       <header>
@@ -705,12 +775,20 @@ function ScheduleDetails({
               ? t("Schedule paused", "计划已暂停")
               : ["running", "dispatching"].includes(job.status)
                 ? t("Current run", "本次执行")
-                : t("Next run", "下次执行")}
+                : job.chatMessage
+                  ? t("Send at", "发送时间")
+                  : t("Next run", "下次执行")}
         </small>
         <strong>{date(job.nextAt)}</strong>
         <span>
-          <Repeat size={13} />
-          {cadence(job)}
+          {job.chatMessage ? (
+            <MessageSquare size={14} />
+          ) : job.recurrence || job.intervalMs ? (
+            <Repeat size={14} />
+          ) : (
+            <Clock size={14} />
+          )}
+          {job.chatMessage ? t("Scheduled message", "预约消息") : cadence(job)}
         </span>
       </div>
       <div className="scheduler-detail-actions">
@@ -722,7 +800,9 @@ function ScheduleDetails({
             onClick={() => void act("runNow", job.id)}
           >
             <Play size={13} />
-            {t("Run now", "立即执行")}
+            {job.chatMessage
+              ? t("Send now", "立即发送")
+              : t("Run now", "立即执行")}
           </Button>
         )}
         {["active", "running"].includes(job.status) && !job.uncertain && (
@@ -759,14 +839,18 @@ function ScheduleDetails({
               label={t("Task management", "任务管理")}
               items={[
                 {
-                  label: job.chatMessage ? t("Reschedule message", "改期发送") : t("Edit task", "编辑任务"),
+                  label: job.chatMessage
+                    ? t("Reschedule message", "改期发送")
+                    : t("Edit task", "编辑任务"),
                   icon: Pencil,
                   disabled: busy || !editable(job),
                   onSelect: edit,
                 },
                 {
-                  label: job.chatMessage && editable(job)
-                    ? t("Cancel scheduled message", "取消预约发送") : t("Remove task", "移除任务"),
+                  label:
+                    job.chatMessage && editable(job)
+                      ? t("Cancel scheduled message", "取消预约发送")
+                      : t("Remove task", "移除任务"),
                   icon: Trash2,
                   danger: true,
                   separatorBefore: true,
@@ -783,14 +867,24 @@ function ScheduleDetails({
           <AlertCircle size={15} />
           {job.modelIssue === "MODEL_CONNECTION_RETIRED" ? (
             <>
-              {t("The model retired on this connection. Choose another model before running the task.", "此连接上的模型已退役。请选择其他模型，再运行任务。")}
+              {t(
+                "The model retired on this connection. Choose another model before running the task.",
+                "此连接上的模型已退役。请选择其他模型，再运行任务。",
+              )}
               {!job.chatMessage && (
-                <Button size="small" variant="quiet" disabled={busy || !editable(job)} onClick={edit}>
+                <Button
+                  size="small"
+                  variant="quiet"
+                  disabled={busy || !editable(job)}
+                  onClick={edit}
+                >
                   {t("Edit execution model", "编辑执行模型")}
                 </Button>
               )}
             </>
-          ) : errorText(job.error, zh)}
+          ) : (
+            errorText(job.error, zh)
+          )}
         </div>
       )}
       {job.uncertain && (
@@ -824,7 +918,11 @@ function ScheduleDetails({
         <TabsContent value="info">
           {" "}
           <section className="scheduler-detail-section">
-            <h3>{t("Prompt", "任务内容")}</h3>
+            <h3>
+              {job.chatMessage
+                ? t("Message", "消息内容")
+                : t("Prompt", "任务内容")}
+            </h3>
             {job.prompt.length > 220 ? (
               <details className="scheduler-prompt-disclosure">
                 <summary>
@@ -860,13 +958,21 @@ function ScheduleDetails({
               <dd>
                 {job.chatMessage ? (
                   job.target.sessionId ? (
-                    <Button size="small" variant="quiet" onClick={() => openConversation(job.target.sessionId)}>
+                    <Button
+                      size="small"
+                      variant="quiet"
+                      onClick={() => openConversation(job.target.sessionId)}
+                    >
                       {t("Open target conversation", "打开目标对话")}
                     </Button>
-                  ) : t("New conversation at send time", "发送时新建对话")
-                ) : job.newConversationEachRun
-                  ? t("New conversation each run", "每次新建对话")
-                  : t("Reuse task conversation", "复用任务对话")}
+                  ) : (
+                    t("New conversation at send time", "发送时新建对话")
+                  )
+                ) : job.newConversationEachRun ? (
+                  t("New conversation each run", "每次新建对话")
+                ) : (
+                  t("Reuse task conversation", "复用任务对话")
+                )}
               </dd>
             </dl>
           </section>
@@ -1058,9 +1164,14 @@ function ScheduleEditor({
   const [projectId, setProjectId] = useState(
       job?.target.projectId ?? initialProjectId,
     ),
-    [modelChoice, setModelChoice] = useState(() => job
-      ? JSON.stringify([job.target.selection.profileId, job.target.selection.model])
-      : undefined),
+    [modelChoice, setModelChoice] = useState(() =>
+      job
+        ? JSON.stringify([
+            job.target.selection.profileId,
+            job.target.selection.model,
+          ])
+        : undefined,
+    ),
     [validation, setValidation] = useState("");
   const [newConversationEachRun, setNewConversationEachRun] = useState(
     job?.newConversationEachRun ?? false,
@@ -1077,9 +1188,10 @@ function ScheduleEditor({
       lifecycle: profile.modelLifecycle?.[model],
     })),
   );
-  const choice = modelChoice === undefined
-    ? choices.find((item) => item.lifecycle?.state !== "retired")
-    : choices.find((item) => item.key === modelChoice);
+  const choice =
+    modelChoice === undefined
+      ? choices.find((item) => item.lifecycle?.state !== "retired")
+      : choices.find((item) => item.key === modelChoice);
   const efforts = data?.models.find(
     (item) => item.profileId === choice?.profileId,
   )?.efforts?.[choice?.model ?? ""] ?? ["minimal", "low", "medium", "high"];
@@ -1092,21 +1204,45 @@ function ScheduleEditor({
     prompt.trim() &&
     (immediate || at) &&
     data?.canCreate &&
-    choice && choice.lifecycle?.state !== "retired";
+    choice &&
+    choice.lifecycle?.state !== "retired";
   if (job?.chatMessage) {
     const future = Date.parse(at) > Date.now();
     return (
-      <Dialog open onOpenChange={(open) => { if (!open && !busy) close(); }}
+      <Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open && !busy) close();
+        }}
         title={t("Reschedule message", "改期发送")}
-        presentation="inline" className="scheduler-editor" size="form"
-        footer={<>
-          <Button variant="quiet" disabled={busy} onClick={close}>{t("Cancel", "取消")}</Button>
-          <Button variant="primary" loading={busy} disabled={!future}
-            onClick={() => void save({ id: job.id, at: new Date(at).toISOString() })}>
-            {t("Reschedule", "改期")}
-          </Button>
-        </>}>
-        <Input label={t("Send at", "发送时间")} type="datetime-local" value={at} onChange={setAt} />
+        presentation="inline"
+        className="scheduler-editor yomni-workbench-reveal"
+        size="form"
+        footer={
+          <>
+            <Button variant="quiet" disabled={busy} onClick={close}>
+              {t("Cancel", "取消")}
+            </Button>
+            <Button
+              variant="primary"
+              loading={busy}
+              disabled={!future}
+              onClick={() =>
+                void save({ id: job.id, at: new Date(at).toISOString() })
+              }
+            >
+              {t("Reschedule", "改期")}
+            </Button>
+          </>
+        }
+      >
+        <p className="scheduler-message-preview">{job.prompt}</p>
+        <Input
+          label={t("Send at", "发送时间")}
+          type="datetime-local"
+          value={at}
+          onChange={setAt}
+        />
       </Dialog>
     );
   }
@@ -1122,7 +1258,7 @@ function ScheduleEditor({
           : t("New scheduled task", "新建定时任务")
       }
       presentation="inline"
-      className="scheduler-editor"
+      className="scheduler-editor yomni-workbench-reveal"
       size="form"
       icon={<Clock size={16} />}
       footer={
@@ -1237,96 +1373,6 @@ function ScheduleEditor({
               maxLength={100000}
               rows={3}
             />
-          </div>
-        </DialogSection>
-        <DialogSection title={t("Execution", "执行配置")}>
-          <div className="scheduler-form-fields">
-            <DialogFormGrid>
-              <Combobox
-                size="small"
-                label={t("Project", "归属项目")}
-                value={projectId}
-                onValueChange={setProjectId}
-                options={[
-                  {
-                    value: "independent",
-                    label: t("Work without a project", "不在项目中工作"),
-                  },
-                  ...(data?.projects ?? []).map((item) => ({
-                    value: item.id,
-                    label: item.name,
-                  })),
-                ]}
-              />
-              <Combobox
-                size="small"
-                label={t("Model", "执行模型")}
-                value={choice?.key ?? ""}
-                onValueChange={setModelChoice}
-                options={choices.map((item) => ({
-                  value: item.key,
-                  label: item.name,
-                  ...(item.lifecycle ? {
-                    description: item.lifecycle.state === "retired"
-                      ? t("Retired", "已退役")
-                      : item.lifecycle.state === "retirement-due"
-                        ? t("Retirement date reached", "已到退役日")
-                        : t(`Retires ${item.lifecycle.retirementDate}`, `计划于 ${item.lifecycle.retirementDate} 退役`),
-                    disabled: item.lifecycle.state === "retired",
-                  } : {}),
-                }))}
-              />
-            </DialogFormGrid>
-            <DialogFormGrid>
-              <Combobox
-                size="small"
-                label={t("Reasoning effort", "思考强度")}
-                value={reasoningEffort}
-                onValueChange={(value) =>
-                  setReasoningEffort(value as typeof reasoningEffort)
-                }
-                options={efforts.map((value) => ({
-                  value,
-                  label: zh
-                    ? ((
-                        {
-                          none: "无",
-                          minimal: "最小",
-                          low: "低",
-                          medium: "中",
-                          high: "高",
-                          xhigh: "极高",
-                        } as Record<string, string>
-                      )[value] ?? value)
-                    : value,
-                }))}
-              />
-              <Tooltip
-                content={
-                  newConversationEachRun
-                    ? t(
-                        "Fresh context each run; a new directory too when no project is selected.",
-                        "每次从新上下文执行；不指定项目时也创建新目录。",
-                      )
-                    : t(
-                        "Creates a dedicated conversation on the first run and reuses it afterwards.",
-                        "首次创建任务专属对话，后续复用其历史与目录。",
-                      )
-                }
-              >
-                <div className="scheduler-conversation-mode">
-                  <Switch
-                    label={t(
-                      "Start a new conversation each time",
-                      "每次启用新对话",
-                    )}
-                    checked={newConversationEachRun}
-                    onCheckedChange={setNewConversationEachRun}
-                    showLabel
-                  />
-                </div>
-              </Tooltip>
-            </DialogFormGrid>
           </div>
         </DialogSection>
         <DialogSection title={t("Schedule", "时间规则")}>
@@ -1465,6 +1511,102 @@ function ScheduleEditor({
                 </>
               )}
             </div>
+          </div>
+        </DialogSection>
+        <DialogSection title={t("Execution", "执行配置")}>
+          <div className="scheduler-form-fields">
+            <DialogFormGrid>
+              <Combobox
+                size="small"
+                label={t("Project", "归属项目")}
+                value={projectId}
+                onValueChange={setProjectId}
+                options={[
+                  {
+                    value: "independent",
+                    label: t("Work without a project", "不在项目中工作"),
+                  },
+                  ...(data?.projects ?? []).map((item) => ({
+                    value: item.id,
+                    label: item.name,
+                  })),
+                ]}
+              />
+              <Combobox
+                size="small"
+                label={t("Model", "执行模型")}
+                value={choice?.key ?? ""}
+                onValueChange={setModelChoice}
+                options={choices.map((item) => ({
+                  value: item.key,
+                  label: item.name,
+                  ...(item.lifecycle
+                    ? {
+                        description:
+                          item.lifecycle.state === "retired"
+                            ? t("Retired", "已退役")
+                            : item.lifecycle.state === "retirement-due"
+                              ? t("Retirement date reached", "已到退役日")
+                              : t(
+                                  `Retires ${item.lifecycle.retirementDate}`,
+                                  `计划于 ${item.lifecycle.retirementDate} 退役`,
+                                ),
+                        disabled: item.lifecycle.state === "retired",
+                      }
+                    : {}),
+                }))}
+              />
+            </DialogFormGrid>
+            <DialogFormGrid>
+              <Combobox
+                size="small"
+                label={t("Reasoning effort", "思考强度")}
+                value={reasoningEffort}
+                onValueChange={(value) =>
+                  setReasoningEffort(value as typeof reasoningEffort)
+                }
+                options={efforts.map((value) => ({
+                  value,
+                  label: zh
+                    ? ((
+                        {
+                          none: "无",
+                          minimal: "最小",
+                          low: "低",
+                          medium: "中",
+                          high: "高",
+                          xhigh: "极高",
+                        } as Record<string, string>
+                      )[value] ?? value)
+                    : value,
+                }))}
+              />
+              <Tooltip
+                content={
+                  newConversationEachRun
+                    ? t(
+                        "Fresh context each run; a new directory too when no project is selected.",
+                        "每次从新上下文执行；不指定项目时也创建新目录。",
+                      )
+                    : t(
+                        "Creates a dedicated conversation on the first run and reuses it afterwards.",
+                        "首次创建任务专属对话，后续复用其历史与目录。",
+                      )
+                }
+              >
+                <div className="scheduler-conversation-mode">
+                  <Switch
+                    label={t(
+                      "Start a new conversation each time",
+                      "每次启用新对话",
+                    )}
+                    checked={newConversationEachRun}
+                    onCheckedChange={setNewConversationEachRun}
+                    showLabel
+                  />
+                </div>
+              </Tooltip>
+            </DialogFormGrid>
           </div>
         </DialogSection>
         {!choices.length && (

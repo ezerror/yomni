@@ -6,7 +6,12 @@ import { useTranslation } from "react-i18next";
 import type { McpServerStatus, ConfigurationScope } from "@yomni/contracts";
 import { Button, Input, Select, Textarea, Switch } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
-import { Form, FormItem, SettingsLeaveGuard } from "@yomni/ui/settings";
+import {
+  Form,
+  FormItem,
+  SettingsDisclosure,
+  SettingsLeaveGuard,
+} from "@yomni/ui/settings";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { ToolOverrides } from "./ToolOverrides";
 import { ConnectorIcon } from "./ConnectorIcon";
@@ -461,34 +466,39 @@ export function McpDetail({
             </FormItem>
           </>
         )}
-        <FormItem label={t("mcp.startup")}>
-          <Input
-            label={t("mcp.startup")}
-            hideLabel
-            type="number"
-            required
-            min={1}
-            max={2147483647}
-            step={1}
-            value={startup}
-            disabled={endpointReadOnly || busy || !configurationLoaded}
-            onChange={setStartup}
-          />
-        </FormItem>
-        <FormItem label={t("mcp.timeout")}>
-          <Input
-            label={t("mcp.timeout")}
-            hideLabel
-            type="number"
-            required
-            min={1}
-            max={2147483647}
-            step={1}
-            value={timeout}
-            disabled={endpointReadOnly || busy || !configurationLoaded}
-            onChange={setTimeoutValue}
-          />
-        </FormItem>
+        <SettingsDisclosure
+          defaultOpen={!connectorMode}
+          title={zh ? "超时设置" : "Timeouts"}
+        >
+          <FormItem label={t("mcp.startup")}>
+            <Input
+              label={t("mcp.startup")}
+              hideLabel
+              type="number"
+              required
+              min={1}
+              max={2147483647}
+              step={1}
+              value={startup}
+              disabled={endpointReadOnly || busy || !configurationLoaded}
+              onChange={setStartup}
+            />
+          </FormItem>
+          <FormItem label={t("mcp.timeout")}>
+            <Input
+              label={t("mcp.timeout")}
+              hideLabel
+              type="number"
+              required
+              min={1}
+              max={2147483647}
+              step={1}
+              value={timeout}
+              disabled={endpointReadOnly || busy || !configurationLoaded}
+              onChange={setTimeoutValue}
+            />
+          </FormItem>
+        </SettingsDisclosure>
         <Button
           type="submit"
           variant="primary"

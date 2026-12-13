@@ -68,7 +68,7 @@ export const AskUserQuestions = forwardRef<
     onAnswersChange?.(next);
   };
   const setFiles = (attachments: readonly Attachment[]) => {
-    setAnswers({ ...answers, [key]: { selectedIds: [], ...answers[key], questionId: key, skipped: false, attachments } });
+    setAnswers({ ...answers, [key]: { ...answers[key], selectedIds: answers[key]?.selectedIds ?? [], questionId: key, skipped: false, attachments } });
   };
   const mergeFiles = (values: Record<string, OriginalAnswer>): Answers => Object.fromEntries(
     Object.entries(values).map(([id, answer]) => {

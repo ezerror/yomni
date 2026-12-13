@@ -5,7 +5,7 @@
 .yomni-inbox-layout .yomni-collection-detail-body,
 .yomni-inbox-layout .yomni-collection-detail-body.has-detail {
   height: 100%;
-  grid-template-columns: clamp(284px, 32%, 354px) minmax(0, 1fr);
+  grid-template-columns: clamp(280px, 34%, 368px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
   gap: 0;
@@ -21,7 +21,7 @@
 .yomni-inbox-layout .yomni-collection-detail-list {
   display: flex;
   flex-direction: column;
-  background: color-mix(in srgb, var(--yomni-page) 97%, var(--yomni-ink));
+  background: transparent;
 }
 .yomni-inbox-queue-toolbar {
   flex: none;
@@ -34,8 +34,7 @@
 .yomni-inbox-queue {
   flex: 1;
   min-height: 0;
-  padding: 6px 8px 20px
-    max(6px, calc(var(--yomni-management-inset, 20px) - 10px));
+  padding: 0 14px 20px 0;
 }
 .yomni-inbox-queue:has(> .yomni-collection-state-centered) {
   display: flex;
@@ -49,14 +48,17 @@
 .yomni-inbox-layout .yomni-collection-detail-pane {
   padding: 0;
   border-inline-start: 1px solid var(--yomni-line);
-  background: var(--yomni-card);
+  background: transparent;
 }
 .yomni-inbox-group + .yomni-inbox-group {
   margin-block-start: 17px;
 }
 .yomni-inbox-list-label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
   margin: 0;
-  padding: 6px 10px;
+  padding: 6px 0 8px;
   color: color-mix(in srgb, var(--yomni-muted) 84%, var(--yomni-ink));
   font-size: 12px;
   line-height: 18px;
@@ -68,16 +70,16 @@
 }
 .yomni-inbox-item {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-content: center;
   align-items: start;
   column-gap: 8px;
   row-gap: 3px;
   width: 100%;
-  min-height: 53px;
-  padding: 8px 10px;
+  min-height: 62px;
+  padding: 11px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 10px;
   color: var(--yomni-ink);
   background: transparent;
   text-align: start;
@@ -88,7 +90,7 @@
   background: var(--yomni-soft);
 }
 .yomni-inbox-item[aria-current="true"] {
-  background: color-mix(in srgb, var(--yomni-ink) 9%, transparent);
+  background: color-mix(in srgb, var(--yomni-ink) 7%, transparent);
 }
 .yomni-inbox-item-icon,
 .yomni-inbox-detail-icon {
@@ -176,7 +178,7 @@
   max-width: 844px;
   min-width: 0;
   margin-inline: auto;
-  padding: 22px clamp(22px, 4cqi, 52px) 36px;
+  padding: 2px 0 36px clamp(22px, 3cqi, 34px);
 }
 .yomni-inbox-detail-bar {
   display: flex;
@@ -271,8 +273,11 @@
   .yomni-inbox-layout .yomni-collection-detail-pane {
     border: 0;
   }
+  .yomni-inbox-queue {
+    padding-inline-end: 0;
+  }
   .yomni-inbox-detail {
-    padding: 12px clamp(14px, 4cqi, 24px) 24px;
+    padding: 0 0 24px;
   }
   .yomni-inbox-layout .yomni-inbox-detail .yomni-collection-detail-back {
     display: inline-flex;
@@ -280,5 +285,68 @@
   }
   .yomni-inbox-detail-heading {
     margin-block-start: 18px;
+  }
+}
+
+.yomni-inbox-count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--yomni-muted);
+}
+.yomni-inbox-item:not(:has(.yomni-inbox-item-icon)) {
+  grid-template-columns: 0 minmax(0, 1fr) auto;
+  column-gap: 0;
+}
+.yomni-inbox-item-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--yomni-soft);
+  grid-row: 1 / span 2;
+}
+.yomni-inbox-item[aria-current="true"] .yomni-inbox-item-icon {
+  color: var(--yomni-ink);
+  background: var(--yomni-card);
+}
+.yomni-inbox-item:is(:hover, :focus-visible):not([aria-current="true"]) {
+  background: var(--yomni-workbench-row, var(--yomni-soft));
+}
+.yomni-inbox-detail-context {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--yomni-ink);
+}
+.yomni-inbox-detail-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.yomni-inbox-detail-status::before {
+  content: "";
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.yomni-inbox-detail-header:has(.yomni-inbox-detail-heading)
+  .yomni-inbox-detail-heading {
+  padding-top: 20px;
+  margin-top: 18px;
+  border-top: 1px solid var(--yomni-line);
+}
+.yomni-inbox-queue
+  > .yomni-collection-state-centered
+  .yomni-collection-state-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--yomni-soft);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yomni-inbox-item {
+    transition: background-color calc(130ms * var(--yomni-motion-time-scale, 1))
+      ease-out;
   }
 }

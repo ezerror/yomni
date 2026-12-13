@@ -24,16 +24,51 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.yomni-wf-definition-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
-  gap: 16px;
+.yomni-wf-definition-grid
+  .yomni-catalog-entry[data-layout="row"]
+  .yomni-catalog-card-icon {
+  display: block;
+  width: 96px;
+  height: 50px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
-.yomni-wf-definition-grid .yomni-catalog-card {
-  min-width: 0;
+.yomni-wf-definition-grid .yomni-catalog-card-icon > svg.yomni-wf-thumbnail,
+.yomni-wf-run-row.yomni-button > svg.yomni-wf-thumbnail {
+  display: block;
+  flex: none;
+  width: 96px;
+  height: 50px;
+  border-radius: 9px;
+  background:
+    radial-gradient(circle, var(--yomni-line) 0.7px, transparent 1px) center/9px
+      9px,
+    var(--yomni-soft);
+  color: var(--yomni-ink);
 }
-.yomni-wf-definition-grid .yomni-catalog-card-title {
-  overflow-wrap: anywhere;
+.yomni-wf-thumbnail path {
+  fill: none;
+  stroke: var(--yomni-muted);
+  stroke-width: 1.5;
+}
+.yomni-wf-thumbnail g {
+  stroke: currentColor;
+  fill: var(--yomni-page);
+  stroke-width: 1.4;
+}
+.yomni-wf-thumbnail circle {
+  fill: currentColor;
+}
+.yomni-wf-thumbnail g[data-state="completed"] {
+  color: color-mix(in srgb, var(--yomni-success) 58%, var(--yomni-ink));
+}
+.yomni-wf-thumbnail g[data-state="failed"] {
+  color: color-mix(in srgb, var(--yomni-danger) 70%, var(--yomni-ink));
+}
+.yomni-wf-thumbnail g[data-state="skipped"] {
+  color: var(--yomni-muted);
 }
 /* The editor uses the public canvas workspace, with no collection width cap. */
 .yomni-wf-back {
@@ -54,7 +89,8 @@
 .yomni-wf-run-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  container: workflow-runs / inline-size;
+  min-width: 0;
 }
 .yomni-wf-run-row.yomni-button {
   display: flex;
@@ -65,10 +101,13 @@
   width: 100%;
   height: auto;
   min-height: 54px;
-  padding: 10px 12px;
+  padding: 12px 10px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--yomni-line);
 }
-.yomni-wf-run-row > span:first-child {
+.yomni-wf-run-copy {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 5px;
   min-width: 0;
@@ -76,32 +115,94 @@
 .yomni-wf-run-row strong {
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
 }
-.yomni-wf-run-row time {
+.yomni-wf-progress,
+.yomni-wf-run-time {
   color: var(--yomni-muted);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 400;
 }
 .yomni-wf-run-status {
   flex: none;
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
   color: var(--yomni-muted);
 }
-.yomni-wf-run-failed {
-  color: var(--yomni-danger);
+.yomni-wf-run-row .yomni-wf-run-status {
+  min-width: 84px;
+  justify-content: flex-end;
 }
+.yomni-wf-run-status::before,
+.yomni-wf-fill .yomni-wf-state-line::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.yomni-wf-fill .yomni-wf-failed .yomni-wf-node-status,
+.yomni-wf-run-failed {
+  color: color-mix(in srgb, var(--yomni-danger) 70%, var(--yomni-ink));
+}
+.yomni-wf-fill .yomni-wf-completed .yomni-wf-node-status,
 .yomni-wf-run-completed {
-  color: var(--yomni-success);
+  color: color-mix(in srgb, var(--yomni-success) 58%, var(--yomni-ink));
 }
 .yomni-wf-workbench :focus-visible {
   outline: none;
   box-shadow: none;
 }
-@container (max-width: 640px) {
-  .yomni-wf-save-status {
+@container workbench-rows (max-width: 760px) {
+  .yomni-wf-definition-grid .yomni-wf-run-time {
     display: none;
+  }
+}
+@container workflow-runs (max-width: 560px) {
+  .yomni-wf-run-row .yomni-wf-progress {
+    display: none;
+  }
+}
+@container workflow-runs (max-width: 420px) {
+  .yomni-wf-run-row.yomni-button > svg.yomni-wf-thumbnail {
+    width: 60px;
+    height: 42px;
+  }
+  .yomni-wf-run-row.yomni-button {
+    gap: 8px;
+    padding-inline: 4px;
+  }
+  .yomni-wf-run-row .yomni-wf-run-status {
+    min-width: 0;
+  }
+  .yomni-wf-run-copy time {
+    white-space: normal;
+  }
+}
+@container (max-width: 640px) {
+  .yomni-wf-save-status,
+  .yomni-wf-workbench .yomni-management-header-actions .yomni-wf-progress {
+    display: none;
+  }
+}
+@container (max-width: 480px) {
+  .yomni-wf-canvas-workspace .yomni-management-header-content {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .yomni-wf-canvas-workspace .yomni-management-header-actions {
+    flex-wrap: wrap;
+    max-width: 100%;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  .yomni-wf-canvas-workspace .yomni-management-header h1 {
+    flex-basis: 65%;
   }
 }
 .yomni-wf-event-dialog {
@@ -114,4 +215,68 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
+}
+.yomni-wf-fill .yomni-wf-node,
+.yomni-wf-fill .yomni-wf-canvas-actions,
+.yomni-wf-fill .yomni-wf-canvas-zoom {
+  border-radius: 11px;
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--yomni-ink) 5%, transparent);
+}
+.yomni-wf-fill .yomni-wf-node-heading {
+  border-radius: 10px 10px 0 0;
+  background: color-mix(in srgb, var(--yomni-soft) 60%, transparent);
+  padding-inline: 12px 8px;
+}
+.yomni-wf-fill .yomni-wf-node-main strong {
+  font-size: 13px;
+}
+.yomni-wf-fill .yomni-wf-kind-trigger .yomni-wf-node-type {
+  color: var(--yomni-ink);
+  font-size: 13px;
+}
+.yomni-wf-fill .yomni-wf-node-heading:has(+ .yomni-wf-node-footer) {
+  border-bottom: 0;
+}
+.yomni-wf-fill .yomni-wf-editor-heading {
+  padding: 11px 16px;
+}
+.yomni-wf-fill .yomni-wf-editor-content {
+  padding: 16px;
+  gap: 16px;
+}
+.yomni-wf-fill .yomni-wf-editor-section {
+  border-top: 1px solid var(--wf-line);
+  padding-top: 14px;
+  overflow-wrap: anywhere;
+}
+.yomni-wf-fill .yomni-wf-editor-section h3 {
+  font-size: 12px;
+}
+.yomni-wf-fill .yomni-wf-state-line {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yomni-wf-fill .yomni-wf-node {
+    transition:
+      border-color 140ms ease,
+      box-shadow 140ms ease;
+  }
+  .yomni-wf-fill .yomni-wf-node:hover {
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--yomni-ink) 9%, transparent);
+  }
+  .yomni-wf-fill .yomni-wf-editor-content {
+    animation: yomni-wf-inspect 160ms ease-out;
+  }
+}
+@keyframes yomni-wf-inspect {
+  from {
+    transform: translateX(5px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
 }

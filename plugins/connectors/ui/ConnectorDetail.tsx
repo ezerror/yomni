@@ -84,8 +84,13 @@ export function ConnectorDetail({
           ? "直接连接服务"
           : "Connect directly";
 
+  const title = native
+    ? (entry?.name ?? instance?.name)
+    : (displayName ?? instance?.name ?? entry?.name);
+  const source =
+    entry?.source.kind === "plugin" ? entry.source.name : entry?.name;
   return (
-    <div className="connector-detail">
+    <div className="connector-detail yomni-workbench-reveal">
       <SettingsLeaveGuard
         dirty={!native && signature(name, values) !== baseline}
         busy={busy || authorizing}
@@ -97,18 +102,12 @@ export function ConnectorDetail({
           large
         />
         <div className="connector-heading-copy">
-          <h2>
-            {native
-              ? (entry?.name ?? instance?.name)
-              : (displayName ?? instance?.name ?? entry?.name)}
-          </h2>
+          <h2>{title}</h2>
           <p>{entry?.description ?? instance?.description}</p>
           <div className="connector-hero-meta">
-            <span>
-              {entry?.source.kind === "plugin"
-                ? entry.source.name
-                : (entry?.name ?? (zh ? "连接器" : "Connector"))}
-            </span>
+            {source && source !== title && source !== definition?.name && (
+              <span>{source}</span>
+            )}
             {instance && <ConnectorStatus instance={instance} zh={zh} />}
           </div>
         </div>
@@ -116,7 +115,7 @@ export function ConnectorDetail({
           <div className="connector-enable">
             <span>{zh ? "启用连接" : "Enable connection"}</span>
             <Switch
-              label={instance.name}
+              label={title ?? instance.name}
               checked={instance.enabled}
               disabled={busy || unavailable}
               onCheckedChange={(enabled) =>
@@ -156,11 +155,6 @@ export function ConnectorDetail({
             <section className="connector-panel">
               <header className="connector-panel-heading">
                 <h3>{zh ? "连接设置" : "Connection settings"}</h3>
-                <p>
-                  {zh
-                    ? "为这个账号设置名称与接入凭据。"
-                    : "Set the name and credentials for this account."}
-                </p>
               </header>
               <Form
                 className="connector-form"
@@ -208,14 +202,7 @@ export function ConnectorDetail({
                   });
                 }}
               >
-                <FormItem
-                  label={zh ? "连接名称" : "Connection name"}
-                  description={
-                    zh
-                      ? "用于区分不同账号，例如工作空间或个人账号。"
-                      : "Distinguish a workspace, team or personal account."
-                  }
-                >
+                <FormItem label={zh ? "连接名称" : "Connection name"}>
                   <Input
                     label={zh ? "连接名称" : "Connection name"}
                     hideLabel

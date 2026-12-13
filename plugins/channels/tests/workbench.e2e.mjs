@@ -113,7 +113,10 @@ try {
     timezoneId: "Asia/Shanghai",
   });
   const errors = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", (error) => {
+    console.error(error);
+    errors.push(error.message);
+  });
   const base = `http://127.0.0.1:${server.address().port}`;
   await mkdir(join(root, "artifacts"), { recursive: true });
   const capture = async (name) => {
@@ -133,6 +136,23 @@ try {
       ),
       false,
     );
+    const overflow = await page
+      .locator(
+        ".channels-accounts, .channels-catalog, .channels-metadata, .channels-card-actions, .channels-editor form",
+      )
+      .evaluateAll((nodes) =>
+        nodes
+          .filter(
+            (node) =>
+              node.clientWidth && node.scrollWidth - node.clientWidth > 1,
+          )
+          .map((node) => node.className),
+      );
+    assert.deepEqual(
+      overflow,
+      [],
+      name + ": channel content must fit its container",
+    );
     await page.screenshot({
       path: join(root, `artifacts/${name}.png`),
       animations: "disabled",
@@ -143,7 +163,9 @@ try {
     await expect(state).toBeVisible();
     await expect(state).toHaveClass(/yomni-collection-state-fill/);
     await expect(state).toHaveClass(/yomni-collection-state-outlined/);
-    await expect(state.locator(".yomni-collection-state-icon svg")).toBeVisible();
+    await expect(
+      state.locator(".yomni-collection-state-icon svg"),
+    ).toBeVisible();
     await expect(state.getByText(title, { exact: true })).toBeVisible();
     const button = state.getByRole("button", { name: action, exact: true });
     await expect(button).toBeVisible();
@@ -170,6 +192,20 @@ try {
   ).toBeVisible();
   await expect(page.getByText("Team assistant", { exact: true })).toBeVisible();
   await capture("channels-list-light");
+  const channel = page.getByRole("button", {
+    name: "Team assistant",
+    exact: true,
+  });
+  const search = page.getByLabel("Search channels", { exact: true });
+  await search.fill("team");
+  await channel.press("Enter");
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  await expect(back).toBeFocused();
+  await back.press("Enter");
+  await expect(channel).toBeFocused();
+  await expect(search).toHaveValue("team");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
   assert.ok(
     !(await page.content()).includes("this-token-must-never-reach-the-page"),
   );
@@ -268,6 +304,24 @@ try {
   await expect(page.getByText("Team assistant", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /All channels/ }).click();
   await expect(page.locator(".yomni-catalog-card")).toHaveCount(10);
+  const group = page.locator(".channels-catalog-group");
+  await expect(
+    group
+      .filter({ hasText: "Scan to connect" })
+      .getByRole("button", { name: "WeChat", exact: true }),
+  ).toBeVisible();
+  await expect(
+    group
+      .filter({ hasText: "Connect with credentials" })
+      .getByRole("button", { name: "Telegram", exact: true }),
+  ).toBeVisible();
+  await search.fill("Telegram");
+  await expect(group).toHaveCount(1);
+  await expect(
+    group.getByRole("button", { name: "Telegram", exact: true }),
+  ).toBeVisible();
+  await search.press("Escape");
+  await expect(group).toHaveCount(2);
   await capture("channels-catalog-light");
   await page
     .getByLabel("Search channels", { exact: true })

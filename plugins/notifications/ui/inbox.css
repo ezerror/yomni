@@ -2,34 +2,52 @@
   height: 100%;
   min-height: 0;
 }
+.inbox-workbench .yomni-management-header {
+  background: transparent;
+  border: 0;
+}
 .inbox-workbench .yomni-management-header-content {
-  min-height: 46px;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(32px, auto) auto;
+  padding-block-start: 24px;
+  gap: 18px 10px;
 }
 .inbox-workbench .yomni-management-header-content > .yomni-tabs {
-  display: flex;
-  align-self: stretch;
+  grid-row: 2;
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.inbox-workbench .yomni-tabs-underline .yomni-tabs-nav {
+  margin: 0;
+  border-bottom: 1px solid var(--yomni-line);
 }
 .inbox-workbench .yomni-tabs-underline .yomni-tabs-list {
-  height: 100%;
+  gap: 20px;
   padding: 0;
   border: 0;
 }
 .inbox-workbench .yomni-tabs-underline .yomni-tabs-trigger {
-  height: 100%;
-  font-size: 12px;
+  min-height: 40px;
+  font-size: 13px;
 }
 .inbox-workbench .yomni-tabs-indicator {
   bottom: 0;
 }
 .inbox-workbench > .yomni-management-content {
   overflow: hidden;
-  padding: 0;
+  padding: 18px var(--yomni-management-inset) 22px;
 }
 .inbox-queue-toolbar {
   box-sizing: border-box;
-  max-width: 440px;
-  padding: 11px 14px 11px var(--yomni-management-inset);
+  max-width: 372px;
+  padding: 0 16px 12px 0;
+}
+@container yomni-collection-detail (max-width:760px) {
+  .inbox-queue-toolbar {
+    max-width: none;
+    padding-inline-end: 0;
+  }
 }
 .inbox-queue-search {
   display: grid;
@@ -79,22 +97,4 @@
 }
 .inbox-workbench .yomni-inbox-detail-tools .yomni-menu-trigger {
   font-weight: inherit;
-}
-@container yomni-management (max-width: 640px) {
-  .inbox-workbench .yomni-management-header-content {
-    gap: 10px;
-  }
-}
-@container yomni-management (max-width: 400px) {
-  .inbox-workbench .yomni-management-header-content {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: 8px;
-    row-gap: 0;
-    padding-top: 6px;
-  }
-  .inbox-workbench .yomni-management-header-content > .yomni-tabs {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
 }

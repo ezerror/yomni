@@ -7,7 +7,21 @@
   white-space: nowrap;
 }
 .connector-tabs {
-  margin-bottom: 16px;
+  margin-bottom: 22px;
+}
+.connector-tabs .yomni-tabs-nav {
+  border-bottom: 1px solid var(--yomni-line);
+}
+.connector-tabs.yomni-tabs-underline .yomni-tabs-list {
+  gap: 20px;
+  border-bottom: 0;
+}
+.connector-tabs.yomni-tabs-underline .yomni-tabs-trigger {
+  min-height: 40px;
+  font-size: 13px;
+}
+.connector-tabs.yomni-tabs-underline .yomni-tabs-indicator {
+  bottom: 0;
 }
 .connector-tabs .yomni-tabs-count {
   font-variant-numeric: tabular-nums;
@@ -68,67 +82,97 @@
 }
 .connector-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 306px), 1fr));
   gap: 12px;
 }
-.connector-settings .yomni-card.connector-card {
-  min-height: 0;
-  padding: var(--yomni-settings-group-inset);
-  border-radius: var(--yomni-settings-radius);
-  border: 1px solid var(--yomni-settings-divider);
+.connector-settings .connector-grid .yomni-card.connector-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
 }
-.connector-settings .yomni-card.connector-card:hover {
-  border-color: color-mix(in srgb, var(--yomni-ink) 22%, var(--yomni-line));
+.connector-settings .connector-grid .yomni-catalog-card-open {
+  align-items: flex-start;
 }
-.connector-card .yomni-catalog-card-open {
-  flex: 1;
-}
-.connector-settings .connector-card .yomni-card-header {
-  gap: 8px;
-}
-.connector-settings .connector-card .yomni-card-title {
-  font-size: var(--yomni-settings-row-size);
-  font-weight: 600;
-  line-height: 20px;
-}
-.connector-card .yomni-catalog-card-icon {
+.connector-settings .connector-card .yomni-catalog-card-icon {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
   background: none;
+  border-radius: 10px;
 }
-.connector-settings .connector-card .yomni-card-description {
-  margin-top: 8px;
-  font-size: 12px;
-  line-height: 18px;
+.connector-grid .yomni-catalog-entry .yomni-card-title {
+  font-size: 14px;
+  line-height: 21px;
+}
+.connector-grid .yomni-card.connector-card .yomni-card-description {
+  margin-top: 2px;
   min-height: 36px;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-.connector-settings .connector-card .yomni-card-footer {
-  min-height: 30px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--yomni-settings-divider);
   font-size: 12px;
-  gap: 8px;
-}
-.connector-settings .connector-card .yomni-card-footer .yomni-button {
-  min-height: 28px;
-  padding: 3px 6px;
-  font-size: 12px;
-}
-.connector-settings .connector-card .yomni-catalog-card-badge {
-  max-width: 80px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 2px 6px;
-  font-size: 10px;
   line-height: 18px;
+  color: var(--yomni-muted);
+  -webkit-line-clamp: 2;
 }
+.connector-settings .connector-grid .connector-card .yomni-card-footer {
+  margin: 0;
+  gap: 8px;
+  padding: 0;
+  color: var(--yomni-muted);
+  font-size: 12px;
+  border: 0;
+}
+.connector-settings .connector-grid .yomni-card-footer .yomni-button {
+  padding: 3px 7px;
+  min-height: 26px;
+  gap: 4px;
+  background: var(--yomni-soft);
+}
+.connector-settings
+  .connector-grid
+  .yomni-card-footer
+  .yomni-button:is(:hover, :focus-visible) {
+  background: var(--yomni-line);
+}
+.connector-rows .connector-tool-count {
+  font-size: 12px;
+  color: var(--yomni-muted);
+  font-variant-numeric: tabular-nums;
+}
+.connector-rows .connector-status {
+  min-width: 94px;
+}
+.connector-rows .yomni-catalog-entry .yomni-catalog-card-metadata {
+  justify-content: end;
+}
+.connector-rows .yomni-catalog-entry .yomni-card-footer {
+  min-width: min(100%, 224px);
+}
+.connector-rows .yomni-catalog-byline {
+  font-size: 12px;
+}
+@container connector-page (max-width: 500px) {
+  .connector-rows .yomni-catalog-entry .yomni-card-footer {
+    padding-inline-start: 48px;
+    min-width: 0;
+  }
+  .connector-rows .yomni-catalog-entry .yomni-catalog-card-metadata {
+    justify-content: start;
+    flex-direction: row-reverse;
+  }
+  .connector-rows .connector-status {
+    min-width: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .connector-grid .connector-logo {
+    transition: transform calc(160ms * var(--yomni-motion-time-scale, 1))
+      ease-out;
+  }
+  .connector-grid .connector-card:is(:hover, :focus-within) .connector-logo {
+    transform: translateY(-2px);
+  }
+}
+
 .connector-logo {
   display: inline-grid;
   place-items: center;
@@ -206,7 +250,7 @@
   background: currentColor;
 }
 .connector-status-connected {
-  color: color-mix(in srgb, var(--yomni-success) 75%, var(--yomni-ink));
+  color: color-mix(in srgb, var(--yomni-success) 58%, var(--yomni-ink));
 }
 .connector-status-error {
   color: color-mix(in srgb, var(--yomni-danger) 70%, var(--yomni-ink));
@@ -220,10 +264,10 @@
 .connector-detail-hero {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   border-bottom: 1px solid var(--yomni-settings-divider);
-  padding-bottom: 16px;
-  margin-bottom: 16px;
+  padding-bottom: 22px;
+  margin-bottom: 22px;
 }
 .connector-heading-copy {
   flex: 1;
@@ -232,7 +276,7 @@
 .connector-heading-copy h2 {
   margin: 0 0 6px;
   color: var(--yomni-ink);
-  font-size: 18px;
+  font-size: 21px;
   font-weight: 600;
   line-height: 24px;
   overflow-wrap: anywhere;
@@ -264,8 +308,8 @@
 }
 .connector-detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 224px;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(228px, 30%);
+  gap: 24px;
   align-items: start;
 }
 .connector-detail-main,
@@ -276,9 +320,9 @@
 }
 .connector-panel {
   min-width: 0;
-  padding: var(--yomni-settings-group-inset);
-  border-radius: var(--yomni-settings-radius);
-  background: var(--yomni-settings-group-surface);
+  padding: 18px;
+  border: 1px solid var(--yomni-settings-divider);
+  border-radius: 14px;
 }
 .connector-panel-heading {
   margin-bottom: 14px;
@@ -468,9 +512,9 @@
   gap: 16px;
   margin-top: 16px;
   max-width: none;
-  padding: var(--yomni-settings-group-inset);
-  border-radius: var(--yomni-settings-radius);
-  background: var(--yomni-settings-group-surface);
+  padding: 18px;
+  border: 1px solid var(--yomni-settings-divider);
+  border-radius: 14px;
 }
 .connector-custom-editor .yomni-form-item-full,
 .connector-custom-editor .yomni-form-item:has([role="switch"]) {
@@ -517,7 +561,8 @@
   gap: 16px;
 }
 .connector-custom-editor {
-  max-width: var(--yomni-settings-content-width);
+  width: 100%;
+  max-width: none;
   container: connector-editor / inline-size;
 }
 .connector-custom-editor .extension-detail-heading .connector-logo-large {
@@ -609,4 +654,24 @@
     .connector-custom-form {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.connector-custom-form > .yomni-settings-disclosure {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--yomni-settings-divider);
+}
+.connector-custom-form .yomni-settings-disclosure-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+}
+.connector-toolbar {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.connector-hero-meta:empty {
+  display: none;
+}
+.connector-panel .connector-form {
+  max-width: none;
 }
