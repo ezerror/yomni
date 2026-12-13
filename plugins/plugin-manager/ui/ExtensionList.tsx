@@ -143,6 +143,7 @@ export function ExtensionList({
             : "Search installed plugins or members"
       }
       empty={t("extensions.empty")}
+      opensInPlace={({ item }) => !item.manifest.bundle}
       onOpen={({ id }) => onSelect({ kind: "plugin", id })}
       card={({
         item,

@@ -218,8 +218,19 @@ async function detail(name, keyboard = false) {
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator(".market-detail-content")).toBeVisible();
   await expect(dialog).toContainText(title);
+  const access = dialog.locator(".yomni-extension-access-catalog");
+  await expect(access).toHaveCount(0);
   await capture(name);
   if (keyboard) {
+    const info = dialog.locator(".market-package-info > summary");
+    await info.press("Enter");
+    await expect(access).toBeVisible();
+    const query = access.getByRole("textbox");
+    await query.fill("test-capability");
+    await query.press("Escape");
+    await expect(query).toHaveValue("");
+    await info.press("Enter");
+    await expect(access).toHaveCount(0);
     await expect(button("上一个插件")).toBeDisabled();
     await page.keyboard.press("ArrowRight");
     await expect(dialog).toContainText(second);

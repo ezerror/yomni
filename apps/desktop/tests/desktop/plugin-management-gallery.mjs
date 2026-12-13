@@ -217,10 +217,14 @@ export async function verifyPluginManagement({
   await bundleSearch.fill("变更审查");
   await expect(cards).toHaveCount(1);
   await bundleSearch.press("Enter");
-  await expect(back).toContainText("开发工具包");
-  await expect(heading).toHaveText("变更审查");
+  const details = page.getByRole("dialog", { name: "变更审查" });
+  await expect(details).toBeVisible();
+  await expect(details.locator(".yomni-extension-access-catalog")).toHaveCount(
+    0,
+  );
   await capture("installed-member");
-  await back.click();
+  await details.getByRole("button", { name: "关闭" }).click();
+  await expect(details).toHaveCount(0);
   await expect(heading).toHaveText("开发工具包");
   await expect(bundleSearch).toHaveValue("变更审查");
   await expect(member.locator(open)).toBeFocused();

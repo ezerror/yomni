@@ -2,8 +2,7 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 
 import { readPluginCatalog } from "./catalog";
-import { PluginInformation } from "./PluginPresentation";
-import { PluginAccessCatalog } from "./PluginAccessCatalog";
+import { PluginInformation, PluginInspection } from "./PluginPresentation";
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import { Download, RefreshCw, Check, Trash2 } from "@yomni/ui/icons";
@@ -12,6 +11,8 @@ import {
   localizeMetadata,
   type PluginMarketSnapshot,
   type PluginMarketEntry,
+  type PluginManifest,
+  type PluginStatus,
   type PluginPackageRecord,
   type PluginInstallPlan,
 } from "@yomni/contracts";
@@ -30,6 +31,11 @@ import { Button, Input, Switch } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Form, FormItem, SettingsPage } from "@yomni/ui/settings";
 import { Tooltip } from "@yomni/ui/tooltip";
+
+const sizeLabel = (bytes: number) =>
+  bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 const version = (a: string, b: string) => {
   const aa = a.split(".").map(Number),
@@ -74,10 +80,6 @@ export function PluginMarketPage({
   const [installPlan, setInstallPlan] = useState<PluginInstallPlan>();
   const packagePreparation = usePluginPackagePreparation();
   const [installingId, setInstallingId] = useState<string>();
-  const sizeLabel = (bytes: number) =>
-    bytes < 1024 * 1024
-      ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-      : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
   useEffect(() => {
     let disposed = false;
     const timer = setInterval(() => {
@@ -632,31 +634,18 @@ export function PluginMarketPage({
                 {selected.compatibilityIssues.join("; ")}
               </DialogNotice>
             )}
-            {!selectedManifest.bundle && (
-              <PluginAccessCatalog
-                installed={installed.plugins}
-                manifest={selectedManifest}
-              />
-            )}
             {selected.notes && (
               <section>
                 <h3>{zh ? "更新说明" : "Release notes"}</h3>
                 <p className="market-notes">{selected.notes}</p>
               </section>
             )}
-            <details className="market-package-info">
-              <summary>
-                {zh ? "版本与技术声明" : "Version and technical declarations"}
-              </summary>
-              <p>
-                {zh ? "最低主程序版本" : "Minimum host version"} ·{" "}
-                {selected.minHostVersion} · {sizeLabel(selected.bytes)}
-              </p>
-              <PluginInformation
-                manifest={selectedManifest}
-                source={zh ? "插件市场" : "Marketplace"}
-              />
-            </details>
+            <MarketPackageInfo
+              key={selectedManifest.id}
+              entry={selected}
+              manifest={selectedManifest}
+              installed={installed.plugins}
+            />
             {history.length > 0 && (
               <>
                 <h3>{zh ? "本机保留版本" : "Retained versions"}</h3>
@@ -699,5 +688,53 @@ export function PluginMarketPage({
         )}
       </MarketCatalog>
     </SettingsPage>
+  );
+}
+
+function MarketPackageInfo({
+  entry,
+  manifest,
+  installed,
+}: {
+  entry: PluginMarketEntry;
+  manifest: PluginManifest;
+  installed: readonly PluginStatus[];
+}) {
+  const { i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
+  const [open, setOpen] = useState(false);
+  const source = zh ? "插件市场" : "Marketplace";
+  return (
+    <details
+      className="market-package-info"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>
+        {manifest.bundle
+          ? zh
+            ? "版本与技术声明"
+            : "Version and technical declarations"
+          : zh
+            ? "版本、权限与技术信息"
+            : "Version, access and technical details"}
+      </summary>
+      {open && (
+        <>
+          <p>
+            {zh ? "最低主程序版本" : "Minimum host version"} ·{" "}
+            {entry.minHostVersion} · {sizeLabel(entry.bytes)}
+          </p>
+          {manifest.bundle ? (
+            <PluginInformation manifest={manifest} source={source} />
+          ) : (
+            <PluginInspection
+              manifest={manifest}
+              source={source}
+              installed={installed}
+            />
+          )}
+        </>
+      )}
+    </details>
   );
 }

@@ -126,6 +126,7 @@ interface CatalogBrowserProps<T extends CatalogItem> {
     | ((items: T[]) => { ordered: readonly T[]; featured: number })
     | undefined;
   selectedId?: string | undefined;
+  opensInPlace?(item: T): boolean;
   onOpen(item: T): void;
   card(item: T): Omit<CatalogCardProps, "title" | "layout" | "onOpen">;
   renderDetail?(
@@ -149,6 +150,7 @@ export function CatalogBrowser<T extends CatalogItem>({
   aboveResults,
   feature,
   selectedId,
+  opensInPlace,
   onOpen,
   card,
   renderDetail,
@@ -254,7 +256,10 @@ export function CatalogBrowser<T extends CatalogItem>({
   // Full-page details replace the catalog. Each level keeps its own return position.
   const openItem = (item: T) => {
     const pane = browser.current?.closest(".plugins-workbench");
-    if (!renderDetail && pane) {
+    if (opensInPlace?.(item)) {
+      // Enter from the search field should return to the matching card.
+      cardButtons()[visible.indexOf(item)]?.focus({ preventScroll: true });
+    } else if (!renderDetail && pane) {
       filters.returnTo.current = { id: item.id, scrollTop: pane.scrollTop };
       pane.scrollTop = 0;
     }

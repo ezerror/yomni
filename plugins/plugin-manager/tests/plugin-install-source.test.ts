@@ -7,6 +7,15 @@ import { PluginDetail } from "../ui/PluginDetail";
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
 }));
+// The production dialog uses a portal which does not mount during SSR.
+vi.mock("@yomni/ui/dialog", async (original) => {
+  const ui = await original<typeof import("@yomni/ui/dialog")>();
+  return {
+    ...ui,
+    Dialog: (props: import("@yomni/ui/dialog").DialogProps) =>
+      createElement(ui.Dialog, { ...props, presentation: "inline" }),
+  };
+});
 vi.mock("../ui/plugin-api", () => ({ usePluginActions: () => ({}) }));
 
 const installed: PluginStatus = {
@@ -44,7 +53,7 @@ const cases: {
 ];
 
 it.each(cases)(
-  "shows $label once in the header and defers technical details until opened",
+  "shows $label once in the summary and defers technical details until opened",
   ({ origin, source, label }) => {
     const item: PluginStatus = {
       ...installed,
@@ -75,9 +84,10 @@ it.each(cases)(
         onRestorePackage: noop,
       }),
     );
-    expect(detail.split(`<span>${label}</span>`)).toHaveLength(2);
-    expect(detail).toContain('aria-haspopup="dialog"');
-    expect(detail).toContain("Technical details");
+    expect(detail.split(label)).toHaveLength(2);
+    expect(detail).toContain("Access and technical details");
+    expect(detail).not.toContain("yomni-extension-access-catalog");
+    expect(detail).not.toContain("plugin-detail-technical");
     expect(detail).not.toContain(item.manifest.id);
   },
 );

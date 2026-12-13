@@ -10,6 +10,7 @@ import { Check, Package } from "@yomni/ui/icons";
 import { CatalogBrowser, useCatalogFilters } from "./CatalogBrowser";
 import { extensionPoints } from "./ExtensionPoints";
 import { ExtensionIcon } from "./ExtensionVisuals";
+import { handleAccessEscape } from "./PluginAccessCatalog";
 import { MarketCover } from "./MarketCover";
 import { MarketLocations } from "./MarketLocations";
 import { marketCategory, marketOrder } from "./market-catalog";
@@ -203,6 +204,7 @@ export function MarketCatalog({
             title={zh ? "插件详情" : "Plugin details"}
             icon={<Package size={16} />}
             className="market-detail"
+            onEscapeKeyDown={handleAccessEscape}
             size="wide"
             footerStart={navigation}
             footer={action(selected)}

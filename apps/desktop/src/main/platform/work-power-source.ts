@@ -280,7 +280,15 @@ export function workPowerSource(power: WorkPower): PluginSource {
     manifest: {
       id: OWNER,
       name: "Agent work power settings",
-      locales: { zh: { name: "Agent 工作电源设置" } },
+      description:
+        "Choose when to keep your computer awake during agent tasks in General settings or from the status bar.",
+      locales: {
+        zh: {
+          name: "Agent 工作电源设置",
+          description:
+            "在通用设置或底部状态栏，选择智能体执行任务时是否让电脑保持唤醒。",
+        },
+      },
       version: "1.0.0",
       apiVersion: 1,
       main: "embedded",

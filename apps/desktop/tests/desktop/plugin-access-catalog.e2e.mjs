@@ -59,6 +59,9 @@ const call = (alias, method, input = {}) =>
     input,
   );
 const button = (name) => page.getByRole("button", { name, exact: true });
+const dialog = () => page.locator(".installed-plugin-dialog");
+const inspect = () => dialog().locator(".plugin-inspect");
+const tech = () => dialog().locator(".plugin-detail-technical");
 const catalogue = () => page.locator(".yomni-extension-access-catalog");
 const role = (name) => catalogue().locator(`[data-access-role="${name}"]`);
 const rows = (name) => role(name).locator(".yomni-extension-access-row");
@@ -74,9 +77,25 @@ async function capture(name) {
   const path = join(output, name + ".png");
   await page.screenshot({ path });
   result.screenshots.push(path);
+  if (name.startsWith("overview-zh-") || name === "power-zh-light") {
+    const bounds = await dialog().boundingBox();
+    assert(bounds);
+    const preview = join(output, name + "-dialog.png");
+    const margin = Math.min(36, bounds.x, bounds.y);
+    await page.screenshot({
+      path: preview,
+      clip: {
+        x: bounds.x - margin,
+        y: bounds.y - margin,
+        width: bounds.width + 2 * margin,
+        height: bounds.height + 2 * margin,
+      },
+    });
+    result.screenshots.push(preview);
+  }
   const dimensions = await page
     .locator(
-      ".plugin-settings-view, .yomni-extension-detail, .yomni-extension-access-catalog, .yomni-extension-access-toolbar, .yomni-extension-access-group, .access-domain, .plugin-technical-dialog, .plugin-detail-technical",
+      ".plugin-settings-view, .yomni-extension-detail, .yomni-extension-access-catalog, .yomni-extension-access-toolbar, .yomni-extension-access-group, .access-domain, .installed-plugin-dialog, .plugin-summary, .plugin-detail-technical",
     )
     .evaluateAll((nodes) =>
       nodes
@@ -120,15 +139,23 @@ async function openAgents(zh) {
   await member
     .getByRole("button", { name: plugin, exact: true })
     .press("Enter");
-  await expect(heading()).toHaveText(plugin);
-  await expect(catalogue()).toBeVisible();
   await expect(
-    page.locator(".yomni-extension-identity-actions").getByRole("switch"),
-  ).toHaveAttribute("aria-checked", "true");
+    dialog().getByRole("heading", { name: plugin, exact: true }),
+  ).toBeVisible();
+  await expect(dialog().locator(".plugin-detail-locations")).toBeVisible();
+  await expect(catalogue()).toHaveCount(0);
+  await expect(dialog().getByRole("switch")).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
 }
 
 async function leaveAgents(zh) {
-  await back().click();
+  await inspect().click();
+  await expect(catalogue()).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog()).toHaveCount(0);
+  await expect(button(zh ? "智能体" : "Agents")).toBeFocused();
   await expect(heading()).toHaveText(
     zh ? "智能体与伙伴" : "Agents and companions",
   );
@@ -147,7 +174,16 @@ async function workPowerDetails(installed) {
   const find = page.getByPlaceholder("搜索已安装的插件或包内成员");
   await find.fill(plugin.manifest.id);
   await button(title).press("Enter");
-  await expect(heading()).toHaveText(title);
+  await expect(dialog().getByRole("heading", { name: title })).toBeVisible();
+  await expect(catalogue()).toHaveCount(0);
+  await expect(tech()).toHaveCount(0);
+  await expect(dialog().locator(".yomni-dialog-heading")).toContainText(
+    "随应用附带",
+  );
+  await expect(dialog().locator(".plugin-summary")).toContainText("底部状态栏");
+  await call("appearance", "setMode", { mode: "light" });
+  await capture("power-zh-light");
+  await inspect().press("Enter");
   await expect(role("provided").locator(".access-domain")).toHaveCount(1);
   await expect(role("requested").locator(".access-domain")).toHaveCount(3);
   await expect(
@@ -156,46 +192,52 @@ async function workPowerDetails(installed) {
   await expect(direction("provided")).toContainText(
     String(plugin.manifest.declarations.provides.access.length),
   );
-  await expect(page.locator(".yomni-extension-identity-meta")).toContainText(
-    "随应用附带",
-  );
-  const trigger = button("技术信息");
-  await call("appearance", "setMode", { mode: "light" });
-  await capture("power-zh-light");
-  await expect(page.locator(".plugin-detail-technical")).toHaveCount(0);
-  await trigger.press("Enter");
-  const tech = page.getByRole("dialog", { name: "技术信息" });
-  await expect(tech).toContainText(plugin.manifest.id);
-  await expect(tech).toContainText("随应用附带");
-  await expect(tech).toContainText("v" + plugin.manifest.version);
-  await tech
+  await capture("power-access-zh-light");
+  const openTech = () =>
+    dialog()
+      .locator("summary")
+      .filter({ hasText: /^技术信息$/ })
+      .press("Enter");
+  await openTech();
+  await expect(tech()).toContainText(plugin.manifest.id);
+  await expect(tech()).toContainText("随应用附带");
+  await expect(tech()).toContainText("v" + plugin.manifest.version);
+  await tech()
     .locator("summary")
     .filter({ hasText: "权限要求" })
     .first()
     .press("Enter");
   for (const permission of plugin.manifest.permissions)
     await expect(
-      tech.getByText(permission, { exact: true }).first(),
+      tech().getByText(permission, { exact: true }).first(),
     ).toBeVisible();
   await capture("power-technical-zh-light");
   await page.keyboard.press("Escape");
-  await expect(tech).toHaveCount(0);
-  await expect(trigger).toBeFocused();
+  await expect(tech()).toHaveCount(0);
+  await expect(inspect()).toBeFocused();
   await resizeNativeWorkbench(app, page, 760, 850);
   await call("appearance", "setMode", { mode: "dark" });
   await capture("power-zh-dark-narrow");
-  await trigger.click();
-  await tech
+  await inspect().click();
+  await openTech();
+  await tech()
     .locator("summary")
     .filter({ hasText: "提供：操作目录" })
     .first()
     .click();
-  await tech.locator("summary").filter({ hasText: "完整声明" }).first().click();
-  await expect(tech.locator("pre").first()).toBeVisible();
+  await tech()
+    .locator("summary")
+    .filter({ hasText: "完整声明" })
+    .first()
+    .click();
+  await expect(tech().locator("pre").first()).toBeVisible();
   await capture("power-technical-zh-dark-narrow");
   await page.keyboard.press("Escape");
-  await expect(tech).toHaveCount(0);
-  await back().click();
+  await expect(tech()).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog()).toHaveCount(0);
+  await expect(find).toHaveValue(plugin.manifest.id);
+  await expect(button(title)).toBeFocused();
   await find.clear();
   await resizeNativeWorkbench(app, page, 1440, 960);
 }
@@ -267,6 +309,11 @@ async function expectProvided(expected) {
 }
 
 async function overview(name, zh, access) {
+  if (await catalogue().count()) await inspect().click();
+  await expect(catalogue()).toHaveCount(0);
+  await expect(dialog().locator(".plugin-summary")).toBeVisible();
+  await capture("overview-" + name);
+  await inspect().press("Enter");
   await expect(catalogue()).toHaveAttribute("data-view", "detail");
   await expect(direction("provided")).toContainText(String(access.length));
   await expect(direction("requested")).toBeEnabled();
@@ -289,26 +336,21 @@ async function overview(name, zh, access) {
   await expect(
     group("requested", "yomni.runs").locator(".access-domain-relations"),
   ).toContainText("Runs");
-  await heading().scrollIntoViewIfNeeded();
-  await capture("overview-" + name);
-  const bounds = await page
-    .locator(
-      ".plugin-settings-header > .yomni-settings-heading, .yomni-extension-detail, .yomni-extension-access-catalog",
-    )
+  await capture("access-" + name);
+  const bounds = await dialog()
+    .locator(".plugin-inspection, .yomni-extension-access-catalog")
     .evaluateAll((nodes) =>
       nodes.map((n) => {
         const { left, right } = n.getBoundingClientRect();
         return { left, right };
       }),
     );
-  assert.equal(bounds.length, 3);
-  for (const { left, right } of bounds) {
-    assert.ok(
-      Math.abs(left - bounds[0].left) <= 1 &&
-        Math.abs(right - bounds[0].right) <= 1,
-      name + ": detail and header alignment",
-    );
-  }
+  assert.equal(bounds.length, 2);
+  assert.ok(
+    Math.abs(bounds[0].left - bounds[1].left) <= 1 &&
+      Math.abs(bounds[0].right - bounds[1].right) <= 1,
+    name + ": access content alignment",
+  );
 }
 
 async function testOverviewGroups() {
@@ -374,7 +416,7 @@ async function testProvided(access) {
   );
   await expect(group("provided", "yomni.tools")).toHaveCount(0);
   await capture("agents-domain-zh-dark");
-  await button("返回概览").click();
+  await search().press("Escape");
   await expect(group("provided", "yomni.agents")).toBeFocused();
   await direction("provided").click();
   await expectProvided(access);

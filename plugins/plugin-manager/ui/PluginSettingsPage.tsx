@@ -265,6 +265,44 @@ function InstalledPluginsPage({
     selected?.kind === "plugin"
       ? snapshot.plugins.find((item) => item.manifest.id === selected.id)
       : undefined;
+  const bundle = detail?.manifest.bundle
+    ? detail
+    : snapshot.plugins.find((item) => item.manifest.id === bundleParent);
+  const renderDetail = (detail: (typeof snapshot.plugins)[number]) => (
+    <PluginDetail
+      key={detail.manifest.id}
+      projectId={projectId}
+      installed={snapshot.plugins}
+      item={detail}
+      pendingPluginIds={pendingPluginIds}
+      member={Boolean(bundleParent) && !detail.manifest.bundle}
+      onSelectMember={(item) => {
+        setBundleParent(detail.manifest.id);
+        setSelected(item);
+      }}
+      onToggleMember={toggle}
+      enabled={enabled(detail)}
+      busy={busy || pendingPluginIds.has(detail.manifest.id)}
+      onBack={() => {
+        setSelected(
+          !detail.manifest.bundle && bundleParent
+            ? { kind: "plugin", id: bundleParent }
+            : null,
+        );
+        setBundleParent(undefined);
+      }}
+      onToggle={() => toggle(detail)}
+      onRemove={() => remove(detail.manifest.id)}
+      onRestorePackage={(digest) => {
+        void perform(() =>
+          pluginMarketApi.rollback(detail.manifest.id, digest),
+        );
+      }}
+      onReplaceRevision={(id) => {
+        void perform(() => pluginRevisionApi.replace(id));
+      }}
+    />
+  );
   const catalogEntries = pluginCatalogEntries(snapshot.plugins);
   const counts = {
     plugin: catalogEntries.length,
@@ -430,6 +468,7 @@ function InstalledPluginsPage({
                   await pluginApi.remove(item.manifest.id, clearData);
                   setUninstallTarget(undefined);
                   setSelected(null);
+                  setBundleParent(undefined);
                 },
                 (cause) => setUninstallError(String(cause)),
               )
@@ -634,41 +673,8 @@ function InstalledPluginsPage({
           }
         />
       )}
-      {detail ? (
-        <PluginDetail
-          projectId={projectId}
-          installed={snapshot.plugins}
-          sessionId={sessionId}
-          item={detail}
-          pendingPluginIds={pendingPluginIds}
-          parentName={
-            snapshot.plugins.find((item) => item.manifest.id === bundleParent)
-              ?.manifest.name
-          }
-          onSelectMember={(item) => {
-            setBundleParent(detail.manifest.id);
-            setSelected(item);
-          }}
-          onToggleMember={toggle}
-          enabled={enabled(detail)}
-          busy={busy || pendingPluginIds.has(detail.manifest.id)}
-          onBack={() => {
-            setSelected(
-              bundleParent ? { kind: "plugin", id: bundleParent } : null,
-            );
-            setBundleParent(undefined);
-          }}
-          onToggle={() => toggle(detail)}
-          onRemove={() => remove(detail.manifest.id)}
-          onRestorePackage={(digest) => {
-            void perform(() =>
-              pluginMarketApi.rollback(detail.manifest.id, digest),
-            );
-          }}
-          onReplaceRevision={(id) => {
-            void perform(() => pluginRevisionApi.replace(id));
-          }}
-        />
+      {bundle ? (
+        renderDetail(bundle)
       ) : (
         <>
           {tab === "skill" ? (
@@ -769,6 +775,11 @@ function InstalledPluginsPage({
           )}
         </>
       )}
+      {/* The post-install enable prompt must be the only initial modal. */}
+      {detail &&
+        !detail.manifest.bundle &&
+        !installPromptItem &&
+        renderDetail(detail)}
     </SettingsPage>
   );
 }

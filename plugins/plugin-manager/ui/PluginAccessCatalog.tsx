@@ -35,3 +35,24 @@ export function PluginAccessCatalog({
     />
   );
 }
+
+// Dialog handles Escape in capture. Give an active search or drill-down
+// priority over dismissing its parent, including inside a plugin ShadowRoot.
+export function handleAccessEscape(event: KeyboardEvent) {
+  const target = event.composedPath()[0];
+  if (!(target instanceof Element)) return false;
+  const panel = target.closest(".yomni-extension-access-catalog");
+  if (!panel) return false;
+  if (
+    event.isComposing ||
+    (target instanceof HTMLInputElement && target.value)
+  ) {
+    event.preventDefault();
+    return true;
+  }
+  const back = panel.querySelector<HTMLButtonElement>(".access-overview-back");
+  if (!back) return false;
+  event.preventDefault();
+  back.click();
+  return true;
+}

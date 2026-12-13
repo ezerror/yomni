@@ -1,4 +1,3 @@
-import { useState, useRef, type ReactNode } from "react";
 import type {
   PluginManifest,
   PluginStatus,
@@ -6,60 +5,12 @@ import type {
   SkillDefinition,
 } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
-import { Dialog } from "@yomni/ui/dialog";
-import { Button } from "@yomni/ui/primitives";
-import { Code2, FileText } from "@yomni/ui/icons";
+import { FileText } from "@yomni/ui/icons";
 import { ToolIcon } from "./ToolIcon";
 import { PluginCapabilities } from "./PluginCapabilities";
 import { PluginAccessCatalog } from "./PluginAccessCatalog";
 import { extensionPoints } from "./ExtensionPoints";
 import { SettingsDisclosure } from "@yomni/ui/settings";
-import { ExtensionDetailHeader } from "@yomni/ui/extension-presentation";
-
-function TechnicalDetails({
-  manifest,
-  source,
-}: {
-  manifest: PluginManifest;
-  source?: string | undefined;
-}) {
-  const { i18n } = useTranslation("core");
-  const zh = i18n.language.startsWith("zh");
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const label = zh ? "技术信息" : "Technical details";
-  return (
-    <>
-      <Button
-        ref={trigger}
-        variant="quiet"
-        size="small"
-        className="plugin-technical-open"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-      >
-        <Code2 size={14} /> {label}
-      </Button>
-      {open && (
-        <Dialog
-          open
-          className="plugin-technical-dialog"
-          icon={<Code2 size={16} />}
-          title={label}
-          onOpenChange={(next) => {
-            setOpen(next);
-            if (!next)
-              requestAnimationFrame(() =>
-                trigger.current?.focus({ preventScroll: true }),
-              );
-          }}
-        >
-          <TechnicalContent manifest={manifest} source={source} />
-        </Dialog>
-      )}
-    </>
-  );
-}
 
 function TechnicalContent({
   manifest,
@@ -84,69 +35,56 @@ function TechnicalContent({
   );
 }
 
-export function PluginPresentation({
+export function PluginSummary({ manifest }: { manifest: PluginManifest }) {
+  const { i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
+  const points = extensionPoints(manifest);
+  if (!manifest.description && !points.length) return null;
+  return (
+    <div className="plugin-summary">
+      {manifest.description && <p>{manifest.description}</p>}
+      {!!points.length && (
+        <div
+          className="plugin-detail-locations"
+          role="group"
+          aria-label={zh ? "使用位置" : "Where to use it"}
+        >
+          {points.map(({ id, Icon, cn, en }) => (
+            <span key={id}>
+              <Icon size={14} />
+              {zh ? cn : en}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function PluginInspection({
   manifest,
-  onBack,
-  backLabel,
-  cover,
-  actions,
   installed,
   status,
   source,
 }: {
   manifest: PluginManifest;
-  onBack(): void;
-  backLabel?: string;
-  cover: ReactNode;
-  actions?: ReactNode;
-  installed?: readonly PluginStatus[] | undefined;
-  status?: PluginStatus | undefined;
-  source?: string;
+  installed: readonly PluginStatus[];
+  status?: PluginStatus;
+  source: string;
 }) {
-  const { t, i18n } = useTranslation("core");
-  const points = manifest.bundle ? [] : extensionPoints(manifest);
-  const zh = i18n.language.startsWith("zh");
   return (
     <>
-      <ExtensionDetailHeader
-        title={manifest.name}
-        description={manifest.description}
-        backLabel={backLabel ?? t("extensions.back")}
-        onBack={onBack}
-        icon={cover}
-        metadata={
-          <>
-            <span>v{manifest.version}</span>
-            {manifest.author && <span>{manifest.author}</span>}
-            {source && <span>{source}</span>}
-            {!manifest.bundle && (
-              <TechnicalDetails manifest={manifest} source={source} />
-            )}
-            {!!points.length && (
-              <span
-                className="plugin-detail-locations"
-                role="group"
-                aria-label={zh ? "界面扩展" : "UI extensions"}
-              >
-                {points.map(({ id, Icon, cn, en }) => (
-                  <span key={id}>
-                    <Icon size={13} />
-                    {zh ? cn : en}
-                  </span>
-                ))}
-              </span>
-            )}
-          </>
-        }
-        actions={actions}
+      <PluginAccessCatalog
+        manifest={manifest}
+        installed={installed}
+        status={status}
       />
-      {!manifest.bundle && (
-        <PluginAccessCatalog
-          manifest={manifest}
-          installed={installed}
-          status={status}
-        />
-      )}
+      <PluginInformation
+        manifest={manifest}
+        source={source}
+        tools={status?.toolDefinitions ?? manifest.tools ?? []}
+        skills={status?.skills ?? manifest.skills ?? []}
+      />
     </>
   );
 }

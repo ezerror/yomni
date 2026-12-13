@@ -1,5 +1,10 @@
 import "./plugin-detail.css";
-import { PluginPresentation, PluginInformation } from "./PluginPresentation";
+import { useRef, useState } from "react";
+import { ArrowLeft, ShieldCheck } from "@yomni/ui/icons";
+import { ExtensionDetailHeader } from "@yomni/ui/extension-presentation";
+import { SettingsDisclosure } from "@yomni/ui/settings";
+import { handleAccessEscape } from "./PluginAccessCatalog";
+import { PluginInspection, PluginSummary } from "./PluginPresentation";
 import { useTranslation } from "react-i18next";
 import type { PluginStatus } from "@yomni/contracts";
 import { ExtensionToggle } from "./ExtensionVisuals";
@@ -7,7 +12,7 @@ import { PluginConfigForm } from "./PluginConfigForm";
 import { PluginRevisionHistory } from "./PluginRevisionHistory";
 import { PluginPackageHistory } from "./PluginPackageHistory";
 import { Button } from "@yomni/ui/primitives";
-import { DialogNotice } from "@yomni/ui/dialog";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { PluginFileAccess } from "./PluginFileAccess";
 import { useCatalogFilters } from "./CatalogBrowser";
 import { MarketCover } from "./MarketCover";
@@ -18,10 +23,9 @@ const packageSourceLabels = { github: "GitHub", npm: "npm", local: undefined };
 
 interface Props {
   projectId: string;
-  sessionId?: string | undefined;
   item: PluginStatus;
   installed: readonly PluginStatus[];
-  parentName?: string | undefined;
+  member?: boolean;
   pendingPluginIds: ReadonlySet<string>;
   enabled: boolean;
   busy: boolean;
@@ -35,11 +39,10 @@ interface Props {
 }
 export function PluginDetail({
   projectId,
-  sessionId,
   item,
   installed,
   enabled,
-  parentName,
+  member = false,
   pendingPluginIds,
   busy,
   onBack,
@@ -64,71 +67,50 @@ export function PluginDetail({
   const source =
     (item.package && packageSourceLabels[item.package.source]) ??
     t(`plugins.${item.origin}`);
-  return (
-    <div
-      className="extension-detail yomni-extension-detail"
-      data-with-cover
-      data-plugin-detail={!item.manifest.bundle || undefined}
-    >
-      <PluginPresentation
-        manifest={item.manifest}
-        status={item}
-        source={source}
-        installed={installed}
-        onBack={onBack}
-        cover={
-          <MarketCover
-            member={Boolean(parentName)}
-            manifest={item.manifest}
-            memberIcons={members.map(({ manifest }) => manifest.icon)}
-          />
-        }
-        backLabel={
-          parentName
-            ? zh
-              ? "返回" + parentName
-              : "Back to " + parentName
-            : t("extensions.back")
-        }
-        actions={
-          <>
-            {(item.removable ?? item.origin === "installed") && (
-              <Button
-                variant="outline"
-                className="extension-danger"
-                disabled={busy}
-                onClick={onRemove}
-              >
-                {t("plugins.uninstall", { defaultValue: "卸载插件" })}
-              </Button>
-            )}
-            {item.manifest.bundle && (
-              <span className="bundle-enabled-count">
-                {zh
-                  ? `已启用 ${activeCount} / ${members.length}`
-                  : `${activeCount} / ${members.length} enabled`}
-              </span>
-            )}
-            {!item.manifest.bundle && (
-              <span className="plugin-enable-state">
-                {enabled
-                  ? zh
-                    ? "已启用"
-                    : "Enabled"
-                  : zh
-                    ? "已停用"
-                    : "Disabled"}
-              </span>
-            )}
-            <ExtensionToggle
-              enabled={enabled}
-              disabled={busy || updatingMembers}
-              label={item.manifest.name}
-              onChange={onToggle}
-            />
-          </>
-        }
+  const [inspecting, setInspecting] = useState(false);
+  const inspectButton = useRef<HTMLButtonElement>(null);
+  const { manifest } = item;
+  const cover = (
+    <MarketCover
+      member={member}
+      manifest={manifest}
+      memberIcons={members.map(({ manifest }) => manifest.icon)}
+    />
+  );
+  const actions = (
+    <>
+      {(item.removable ?? item.origin === "installed") && (
+        <Button
+          variant="outline"
+          size="small"
+          className="extension-danger"
+          disabled={busy}
+          onClick={onRemove}
+        >
+          {t("plugins.uninstall", { defaultValue: "Uninstall" })}
+        </Button>
+      )}
+      {manifest.bundle ? (
+        <span className="bundle-enabled-count">
+          {zh
+            ? `已启用 ${activeCount} / ${members.length}`
+            : `${activeCount} / ${members.length} enabled`}
+        </span>
+      ) : (
+        <span className="plugin-enable-state">
+          {enabled ? (zh ? "已启用" : "Enabled") : zh ? "已停用" : "Disabled"}
+        </span>
+      )}
+      <ExtensionToggle
+        enabled={enabled}
+        disabled={busy || updatingMembers}
+        label={manifest.name}
+        onChange={onToggle}
       />
+    </>
+  );
+  const content = (
+    <>
       {item.error && (
         <DialogNotice tone="error">
           {zh
@@ -136,59 +118,6 @@ export function PluginDetail({
             : "The plugin could not load. Check its dependencies or enable it again."}
         </DialogNotice>
       )}
-      {item.manifest.bundle && !bundleComplete(item, installed) && (
-        <DialogNotice tone="warning">
-          {t("extensions.bundleIncomplete")}
-        </DialogNotice>
-      )}
-      {item.package && (
-        <PluginPackageHistory
-          item={item}
-          busy={busy}
-          onRestore={onRestorePackage}
-        />
-      )}
-      {item.revisionId && (
-        <PluginRevisionHistory
-          item={item}
-          busy={busy}
-          onReplace={onReplaceRevision}
-        />
-      )}
-      {item.manifest.config && !item.manifest.settings && (
-        <PluginConfigForm manifest={item.manifest} />
-      )}
-      {item.manifest.bundle && onSelectMember && onToggleMember ? (
-        <div className="extension-list">
-          <ExtensionList
-            plugins={members}
-            filters={filters}
-            bundle={item.manifest.bundle}
-            pendingPluginIds={pendingPluginIds}
-            catalog={installed}
-            busy={busy}
-            enabled={(member) => bundleEnabled(member, installed)}
-            onSelect={onSelectMember}
-            onTogglePlugin={onToggleMember}
-          />
-        </div>
-      ) : (
-        <PluginInformation
-          manifest={item.manifest}
-          tools={item.toolDefinitions}
-          skills={item.skills}
-        />
-      )}
-      {projectId &&
-        projectId !== "independent" &&
-        item.manifest.permissions.includes("yomni.fs.read") && (
-          <PluginFileAccess
-            key={`${item.manifest.id}:${projectId}`}
-            owner={item.manifest.id}
-            projectId={projectId}
-            canWrite={item.manifest.permissions.includes("yomni.fs.write")}
-          />
-        )}
       {item.pendingGrant && (
         <DialogNotice tone="warning">{t("plugins.pendingGrant")}</DialogNotice>
       )}
@@ -199,6 +128,151 @@ export function PluginDetail({
             : "Some plugin declarations are unavailable. Check the version and dependencies."}
         </DialogNotice>
       )}
-    </div>
+      {manifest.config && !manifest.settings && (
+        <PluginConfigForm manifest={manifest} />
+      )}
+      {projectId &&
+        projectId !== "independent" &&
+        manifest.permissions.includes("yomni.fs.read") && (
+          <PluginFileAccess
+            key={`${manifest.id}:${projectId}`}
+            owner={manifest.id}
+            projectId={projectId}
+            canWrite={manifest.permissions.includes("yomni.fs.write")}
+          />
+        )}
+      {(item.package || item.revisionId) && (
+        <SettingsDisclosure title={zh ? "版本历史" : "Version history"}>
+          {item.package && (
+            <PluginPackageHistory
+              item={item}
+              busy={busy}
+              onRestore={onRestorePackage}
+            />
+          )}
+          {item.revisionId && (
+            <PluginRevisionHistory
+              item={item}
+              busy={busy}
+              onReplace={onReplaceRevision}
+            />
+          )}
+        </SettingsDisclosure>
+      )}
+    </>
+  );
+
+  if (manifest.bundle)
+    return (
+      <div className="extension-detail yomni-extension-detail" data-with-cover>
+        <ExtensionDetailHeader
+          title={manifest.name}
+          description={manifest.description}
+          backLabel={t("extensions.back")}
+          onBack={onBack}
+          icon={cover}
+          metadata={
+            <>
+              <span>v{manifest.version}</span>
+              {manifest.author && <span>{manifest.author}</span>}
+              <span>{source}</span>
+            </>
+          }
+          actions={actions}
+        />
+        {!bundleComplete(item, installed) && (
+          <DialogNotice tone="warning">
+            {t("extensions.bundleIncomplete")}
+          </DialogNotice>
+        )}
+        {content}
+        {onSelectMember && onToggleMember && (
+          <div className="extension-list">
+            <ExtensionList
+              plugins={members}
+              filters={filters}
+              bundle={manifest.bundle}
+              pendingPluginIds={pendingPluginIds}
+              catalog={installed}
+              busy={busy}
+              enabled={(member) => bundleEnabled(member, installed)}
+              onSelect={onSelectMember}
+              onTogglePlugin={onToggleMember}
+            />
+          </div>
+        )}
+      </div>
+    );
+
+  const switchView = () => {
+    setInspecting(!inspecting);
+    requestAnimationFrame(() =>
+      inspectButton.current?.focus({ preventScroll: true }),
+    );
+  };
+  return (
+    <Dialog
+      open
+      title={manifest.name}
+      icon={inspecting ? <ShieldCheck size={16} /> : cover}
+      {...(!inspecting && {
+        description: [manifest.author, "v" + manifest.version, source]
+          .filter(Boolean)
+          .join(" · "),
+      })}
+      className={
+        inspecting
+          ? "installed-plugin-dialog inspecting"
+          : "installed-plugin-dialog"
+      }
+      size={inspecting ? "wide" : "default"}
+      onOpenChange={(open) => {
+        if (!open) onBack();
+      }}
+      onEscapeKeyDown={(event) => {
+        if (inspecting && !handleAccessEscape(event)) {
+          event.preventDefault();
+          switchView();
+        }
+      }}
+      footerStart={
+        <Button
+          ref={inspectButton}
+          variant="quiet"
+          size="small"
+          className="plugin-inspect"
+          aria-expanded={inspecting}
+          onClick={switchView}
+        >
+          {inspecting ? <ArrowLeft size={14} /> : <ShieldCheck size={14} />}
+          {inspecting
+            ? zh
+              ? "返回详情"
+              : "Back to details"
+            : zh
+              ? "权限与技术信息"
+              : "Access and technical details"}
+        </Button>
+      }
+      footer={actions}
+    >
+      <div
+        hidden={inspecting}
+        className="extension-detail plugin-detail-summary"
+      >
+        <PluginSummary manifest={manifest} />
+        {content}
+      </div>
+      {inspecting && (
+        <div className="plugin-inspection">
+          <PluginInspection
+            manifest={manifest}
+            status={item}
+            installed={installed}
+            source={source}
+          />
+        </div>
+      )}
+    </Dialog>
   );
 }
