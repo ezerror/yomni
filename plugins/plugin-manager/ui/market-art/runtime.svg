@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#12333e"/><stop offset="1" stop-color="#115e60"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".45" y2="1">
+      <stop stop-color="#c5fff3"/><stop offset="1" stop-color="#55dbba"/>
+    </linearGradient>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r=".9" fill="#97eede" opacity=".25"/>
+    </pattern>
+    <g id="pins" fill="none" stroke="#5cc6af" stroke-width="2" stroke-linejoin="round">
+      <path d="M128 80H91L67 56H31M128 100H47m81 20H91l-24 24H31"/>
+      <g fill="#baffeb" stroke="none">
+        <circle cx="31" cy="56" r="4"/><circle cx="47" cy="100" r="4"/><circle cx="31" cy="144" r="4"/>
+        <circle cx="86" cy="100" r="3"/><circle cx="69" cy="142" r="3"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="320" height="200" fill="url(#bg)"/>
+  <rect width="320" height="200" fill="url(#dots)"/>
+  <use href="#pins"/><use href="#pins" transform="translate(320 0) scale(-1 1)"/>
+  <rect x="106" y="46" width="108" height="108" rx="28" fill="#164649" stroke="#67d8c1" stroke-width="1.5"/>
+  <rect x="117" y="60" width="86" height="86" rx="19" fill="#209785"/>
+  <rect x="117" y="53" width="86" height="86" rx="19" fill="url(#face)"/>
+  <path d="M148 79q0-5 5-2l29 17q4 2 0 5l-29 17q-5 3-5-2Z" fill="#114949"/>
+</svg>

@@ -4,26 +4,11 @@ import { useTranslation } from "react-i18next";
 import { Button, Switch } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
 import { CatalogBrowser, type CatalogFilters } from "./CatalogBrowser";
-import { CatalogEmblem } from "./MarketCover";
+import { CatalogEmblem, CatalogMonogram } from "./MarketCover";
 import { CatalogIcon } from "@yomni/ui/collection";
 import { ExtensionDetailHeader } from "@yomni/ui/extension-presentation";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { skillOperationMessage, type SkillLibrary } from "./useSkillLibrary";
-
-function SkillMonogram({ name }: { name: string }) {
-  const initials = name
-    .split(/[\s_-]+/u)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0])
-    .join("")
-    .toUpperCase();
-  return initials ? (
-    <span className="catalog-monogram">{initials}</span>
-  ) : (
-    <ExtensionIcon kind="skill" bare />
-  );
-}
 
 function RemoteSkillPreview({
   item,
@@ -209,7 +194,12 @@ export function SkillCatalog({
                   <CatalogEmblem id={item.id}>
                     <CatalogIcon
                       src={item.iconUrl}
-                      fallback={<SkillMonogram name={item.name} />}
+                      fallback={
+                        <CatalogMonogram
+                          name={item.name}
+                          fallback={<ExtensionIcon kind="skill" bare />}
+                        />
+                      }
                     />
                   </CatalogEmblem>
                 </span>

@@ -4,16 +4,18 @@ import { CatalogBrowser, type CatalogFilters } from "./CatalogBrowser";
 import { MarketCover } from "./MarketCover";
 import { useTranslation } from "react-i18next";
 import {
-  ExtensionCatalogItem,
-  ExtensionCatalogList,
-} from "@yomni/ui/extension-presentation";
-import { localizeMetadata, type PluginStatus } from "@yomni/contracts";
+  localizeMetadata,
+  type PluginManifest,
+  type PluginStatus,
+} from "@yomni/contracts";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { bundleMembers } from "./plugin-bundles";
 
 interface Props {
   plugins: readonly PluginStatus[];
-  browser?: { filters: CatalogFilters; toolbar: ReactNode };
+  filters: CatalogFilters;
+  toolbar?: ReactNode;
+  bundle?: PluginManifest["bundle"];
   catalog?: readonly PluginStatus[];
   busy: boolean;
   pendingPluginIds?: ReadonlySet<string>;
@@ -24,7 +26,9 @@ interface Props {
 
 export function ExtensionList({
   plugins,
-  browser,
+  filters,
+  toolbar,
+  bundle,
   catalog = plugins,
   busy,
   pendingPluginIds,
@@ -62,13 +66,7 @@ export function ExtensionList({
     }[state];
     const kind = manifest.bundle
       ? t("extensions.bundleMembers", { count: members.length })
-      : manifest.kind === "skill"
-        ? zh
-          ? "技能"
-          : "Skill"
-        : zh
-          ? "插件"
-          : "Plugin";
+      : "v" + manifest.version;
     const origin =
       item.origin === "bundled" ? (zh ? "内置" : "Built-in") : undefined;
     // Keep stable IDs and member names searchable without listing members twice.
@@ -105,49 +103,70 @@ export function ExtensionList({
       {...(manifest.category ? { category: manifest.category } : {})}
     />
   );
-  if (browser) {
+  const inBundle = Boolean(bundle);
+  if (bundle) {
+    // The default order follows the author's grouping, independent of installation order.
+    const order = new Map(bundle.members.map(({ id }, index) => [id, index]));
+    entries.sort(
+      (a, b) =>
+        (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size),
+    );
+  } else {
     // Keep user-installed entries first, followed by bundles and individual built-ins.
     const rank = ({ item }: (typeof entries)[number]) =>
       item.origin !== "bundled" ? 0 : item.manifest.bundle ? 1 : 2;
     entries.sort((a, b) => rank(a) - rank(b));
-    return (
-      <CatalogBrowser
-        filters={browser.filters}
-        toolbar={browser.toolbar}
-        catalog={entries}
-        allLabel={zh ? "所有状态" : "All statuses"}
-        groupLabel={zh ? "插件状态" : "Plugin status"}
-        searchLabel={t("extensions.search")}
-        placeholder={
-          zh
+  }
+  const memberSearch = zh ? "搜索包内插件" : "Search this bundle";
+  return (
+    <CatalogBrowser
+      filters={filters}
+      toolbar={toolbar}
+      compact={inBundle}
+      catalog={entries}
+      allLabel={
+        inBundle
+          ? zh
+            ? "包内插件"
+            : "Plugins"
+          : zh
+            ? "所有状态"
+            : "All statuses"
+      }
+      groupLabel={zh ? "插件状态" : "Plugin status"}
+      searchLabel={inBundle ? memberSearch : t("extensions.search")}
+      placeholder={
+        inBundle
+          ? memberSearch
+          : zh
             ? "搜索已安装的插件或包内成员"
             : "Search installed plugins or members"
-        }
-        empty={t("extensions.empty")}
-        onOpen={({ id }) => onSelect({ kind: "plugin", id })}
-        card={({
-          item,
-          active,
-          state,
-          members,
-          origin,
-          kind,
-          disabled,
-          group,
-          description,
-        }) => ({
+      }
+      empty={t("extensions.empty")}
+      onOpen={({ id }) => onSelect({ kind: "plugin", id })}
+      card={({
+        item,
+        active,
+        state,
+        members,
+        origin,
+        kind,
+        disabled,
+        group,
+        description,
+      }) => {
+        const cover = (
+          <MarketCover
+            member={inBundle}
+            manifest={item.manifest}
+            memberIcons={members.map((member) => member.manifest.icon)}
+          />
+        );
+        return {
           className: "yomni-extension-catalog-item",
-          icon: icon(item),
-          cover: (
-            <MarketCover
-              manifest={item.manifest}
-              memberIcons={members.map((member) => member.manifest.icon)}
-            />
-          ),
-          byline: [
-            origin ?? item.manifest.author,
-            item.manifest.bundle ? kind : "v" + item.manifest.version,
-          ]
+          icon: inBundle ? cover : icon(item),
+          cover,
+          byline: [origin ?? item.manifest.author, kind]
             .filter(Boolean)
             .join(" · "),
           description,
@@ -164,39 +183,8 @@ export function ExtensionList({
               onCheckedChange={() => onTogglePlugin(item)}
             />
           ),
-        })}
-      />
-    );
-  }
-  return (
-    <ExtensionCatalogList className="extension-list">
-      {entries.map(
-        ({
-          item,
-          id,
-          name,
-          active,
-          disabled,
-          group,
-          origin,
-          kind,
-          description,
-        }) => (
-          <ExtensionCatalogItem
-            key={id}
-            iconBare={Boolean(item.manifest.icon?.startsWith("data:image/"))}
-            icon={icon(item)}
-            title={name}
-            metadata={[origin, kind].filter(Boolean).join(" · ")}
-            status={group}
-            description={description ?? ""}
-            enabled={active}
-            onEnabledChange={() => onTogglePlugin(item)}
-            onOpen={() => onSelect({ kind: "plugin", id })}
-            disabled={disabled}
-          />
-        ),
-      )}
-    </ExtensionCatalogList>
+        };
+      }}
+    />
   );
 }

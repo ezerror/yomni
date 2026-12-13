@@ -8,6 +8,8 @@ import { PluginPackageHistory } from "./PluginPackageHistory";
 import { Button } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
 import { PluginFileAccess } from "./PluginFileAccess";
+import { useCatalogFilters } from "./CatalogBrowser";
+import { MarketCover } from "./MarketCover";
 import { ExtensionList } from "./ExtensionList";
 import { bundleMembers, bundleEnabled, bundleComplete } from "./plugin-bundles";
 
@@ -18,6 +20,8 @@ interface Props {
   sessionId?: string | undefined;
   item: PluginStatus;
   installed: readonly PluginStatus[];
+  parentName?: string | undefined;
+  pendingPluginIds: ReadonlySet<string>;
   enabled: boolean;
   busy: boolean;
   onBack(): void;
@@ -34,6 +38,8 @@ export function PluginDetail({
   item,
   installed,
   enabled,
+  parentName,
+  pendingPluginIds,
   busy,
   onBack,
   onToggle,
@@ -43,18 +49,50 @@ export function PluginDetail({
   onSelectMember,
   onToggleMember,
 }: Props): React.JSX.Element {
-  const { t } = useTranslation("core");
+  const { t, i18n } = useTranslation("core");
+  const zh = i18n.language.startsWith("zh");
+  // This detail stays mounted while visiting a member, keeping its parent search intact.
+  const filters = useCatalogFilters();
+  const members = bundleMembers(item, installed);
+  const activeCount = members.filter((member) =>
+    bundleEnabled(member, installed),
+  ).length;
+  const updatingMembers = members.some((member) =>
+    pendingPluginIds.has(member.manifest.id),
+  );
+  const showCover = Boolean(
+    item.manifest.bundle || (parentName && !item.manifest.banner),
+  );
   const source =
     (item.package && packageSourceLabels[item.package.source]) ??
     t(`plugins.${item.origin}`);
   return (
-    <div className="extension-detail yomni-extension-detail">
+    <div
+      className="extension-detail yomni-extension-detail"
+      data-with-cover={showCover || undefined}
+    >
       <PluginPresentation
         manifest={item.manifest}
         status={item}
         source={source}
         installed={installed}
         onBack={onBack}
+        cover={
+          showCover && (
+            <MarketCover
+              member={Boolean(parentName)}
+              manifest={item.manifest}
+              memberIcons={members.map(({ manifest }) => manifest.icon)}
+            />
+          )
+        }
+        backLabel={
+          parentName
+            ? zh
+              ? "返回" + parentName
+              : "Back to " + parentName
+            : t("extensions.back")
+        }
         actions={
           <>
             {(item.removable ?? item.origin === "installed") && (
@@ -67,9 +105,16 @@ export function PluginDetail({
                 {t("plugins.uninstall", { defaultValue: "卸载插件" })}
               </Button>
             )}
+            {item.manifest.bundle && (
+              <span className="bundle-enabled-count">
+                {zh
+                  ? `已启用 ${activeCount} / ${members.length}`
+                  : `${activeCount} / ${members.length} enabled`}
+              </span>
+            )}
             <ExtensionToggle
               enabled={enabled}
-              disabled={busy}
+              disabled={busy || updatingMembers}
               label={item.manifest.name}
               onChange={onToggle}
             />
@@ -100,14 +145,19 @@ export function PluginDetail({
         <PluginConfigForm manifest={item.manifest} />
       )}
       {item.manifest.bundle && onSelectMember && onToggleMember ? (
-        <ExtensionList
-          plugins={bundleMembers(item, installed)}
-          catalog={installed}
-          busy={busy}
-          enabled={(member) => bundleEnabled(member, installed)}
-          onSelect={onSelectMember}
-          onTogglePlugin={onToggleMember}
-        />
+        <div className="extension-list">
+          <ExtensionList
+            plugins={members}
+            filters={filters}
+            bundle={item.manifest.bundle}
+            pendingPluginIds={pendingPluginIds}
+            catalog={installed}
+            busy={busy}
+            enabled={(member) => bundleEnabled(member, installed)}
+            onSelect={onSelectMember}
+            onTogglePlugin={onToggleMember}
+          />
+        </div>
       ) : (
         <PluginInformation
           manifest={item.manifest}

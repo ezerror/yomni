@@ -50,6 +50,7 @@ export function useCatalogFilters() {
   const [location, setLocation] = useState<string>();
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(0);
+  const returnTo = useRef<{ id: string; scrollTop: number } | null>(null);
   return {
     query,
     setQuery,
@@ -59,6 +60,7 @@ export function useCatalogFilters() {
     setCategory,
     page,
     setPage,
+    returnTo,
   };
 }
 export type CatalogFilters = ReturnType<typeof useCatalogFilters>;
@@ -75,6 +77,7 @@ interface CatalogBrowserProps<T extends CatalogItem> {
   catalog: readonly T[];
   filters: CatalogFilters;
   toolbar: ReactNode;
+  compact?: boolean;
   searchLabel: string;
   placeholder: string;
   allLabel?: string;
@@ -99,6 +102,7 @@ export function CatalogBrowser<T extends CatalogItem>({
   catalog,
   filters,
   toolbar,
+  compact = false,
   searchLabel,
   placeholder,
   allLabel,
@@ -155,6 +159,14 @@ export function CatalogBrowser<T extends CatalogItem>({
     return { matched, counts };
   }, [catalog, term, location]);
   const active = counts.has(category) ? category : "";
+  // A switch can remove the last item in a status group. Do not revive the
+  // old filter the next time another member enters that state.
+  useLayoutEffect(() => {
+    if (compact && category && !active) {
+      setCategory("");
+      setPage(0);
+    }
+  }, [active, category, compact, setCategory, setPage]);
   const { ordered, featured } = useMemo(() => {
     const results = matched.filter(
       (item) => !active || "-" + item.group === active,
@@ -202,6 +214,27 @@ export function CatalogBrowser<T extends CatalogItem>({
       cardButtons()[target % marketPageSize]?.focus(),
     );
   };
+
+  // Full-page details replace the catalog. Each level keeps its own return position.
+  const openItem = (item: T) => {
+    const pane = browser.current?.closest(".plugins-workbench");
+    if (!renderDetail && pane) {
+      filters.returnTo.current = { id: item.id, scrollTop: pane.scrollTop };
+      pane.scrollTop = 0;
+    }
+    onOpen(item);
+  };
+  useLayoutEffect(() => {
+    const target = filters.returnTo.current;
+    const root = browser.current;
+    if (!target || !root || columns !== marketColumns(root.clientWidth)) return;
+    const pane = root.closest(".plugins-workbench");
+    if (pane) pane.scrollTop = target.scrollTop;
+    const i = visible.findIndex(({ id }) => id === target.id);
+    cardButtons()[i]?.focus({ preventScroll: true });
+    filters.returnTo.current = null;
+  }, [columns, filters.returnTo, visible]);
+
   const renderGrid = (items: typeof visible) => (
     <CardGrid
       className="market-catalog-grid"
@@ -216,7 +249,7 @@ export function CatalogBrowser<T extends CatalogItem>({
           {...card(item)}
           title={item.name}
           layout={list ? "row" : "cover"}
-          onOpen={() => onOpen(item)}
+          onOpen={() => openItem(item)}
         />
       ))}
     </CardGrid>
@@ -238,6 +271,54 @@ export function CatalogBrowser<T extends CatalogItem>({
         {next ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
       </Button>
     </Tooltip>
+  );
+
+  const groups =
+    compact && counts.size < 2 ? (
+      <span className="bundle-member-count">
+        {allLabel} <small>{matched.length}</small>
+      </span>
+    ) : (
+      <Tabs
+        variant={compact ? "quiet" : "underline"}
+        size="small"
+        value={active || "all"}
+        onValueChange={(value) => {
+          setCategory(value === "all" ? "" : value);
+          setPage(0);
+        }}
+      >
+        <TabsList aria-label={groupLabel}>
+          <TabsTrigger value="all" count={matched.length}>
+            {allLabel ?? (zh ? "全部" : "All")}
+          </TabsTrigger>
+          {[...counts].map(([key, count]) => (
+            <TabsTrigger key={key} value={key} count={count}>
+              {key.slice(1)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    );
+  const sort = (
+    <Button
+      variant="quiet"
+      size="small"
+      aria-pressed={alphabetical}
+      onClick={() => {
+        setAlphabetical(!alphabetical);
+        setPage(0);
+      }}
+    >
+      <ArrowDownUp size={14} />
+      {alphabetical
+        ? zh
+          ? "名称排序"
+          : "Name"
+        : zh
+          ? "默认顺序"
+          : "Default order"}
+    </Button>
   );
 
   return (
@@ -263,7 +344,7 @@ export function CatalogBrowser<T extends CatalogItem>({
             setPage(0);
           } else if (visible[0] && ["Enter", "ArrowDown"].includes(event.key)) {
             event.preventDefault();
-            if (event.key === "Enter") onOpen(visible[0]);
+            if (event.key === "Enter") openItem(visible[0]);
             else focusCard(start);
           }
           return;
@@ -306,7 +387,7 @@ export function CatalogBrowser<T extends CatalogItem>({
       <CollectionToolbar
         layout="inline"
         className="extension-collection-toolbar"
-        filters={toolbar}
+        filters={compact ? groups : toolbar}
         search={
           <Input
             ref={search}
@@ -323,74 +404,42 @@ export function CatalogBrowser<T extends CatalogItem>({
           />
         }
         actions={
-          <div className="market-view-switch">
-            {[false, true].map((row) => {
-              const label = row
-                ? zh
-                  ? "列表视图"
-                  : "List view"
-                : zh
-                  ? "网格视图"
-                  : "Grid view";
-              const Icon = row ? List : LayoutGrid;
-              return (
-                <Tooltip key={label} content={label}>
-                  <Button
-                    variant="quiet"
-                    size="icon"
-                    aria-label={label}
-                    aria-pressed={list === row}
-                    onClick={() => setList(row)}
-                  >
-                    <Icon size={15} />
-                  </Button>
-                </Tooltip>
-              );
-            })}
-          </div>
+          <>
+            {compact && sort}
+            <div className="market-view-switch">
+              {[false, true].map((row) => {
+                const label = row
+                  ? zh
+                    ? "列表视图"
+                    : "List view"
+                  : zh
+                    ? "网格视图"
+                    : "Grid view";
+                const Icon = row ? List : LayoutGrid;
+                return (
+                  <Tooltip key={label} content={label}>
+                    <Button
+                      variant="quiet"
+                      size="icon"
+                      aria-label={label}
+                      aria-pressed={list === row}
+                      onClick={() => setList(row)}
+                    >
+                      <Icon size={15} />
+                    </Button>
+                  </Tooltip>
+                );
+              })}
+            </div>
+          </>
         }
       />
-      <div className="market-toolbar">
-        <Tabs
-          variant="underline"
-          size="small"
-          value={active || "all"}
-          onValueChange={(value) => {
-            setCategory(value === "all" ? "" : value);
-            setPage(0);
-          }}
-        >
-          <TabsList aria-label={groupLabel}>
-            <TabsTrigger value="all">
-              {allLabel ?? (zh ? "全部" : "All")}{" "}
-              <small>{matched.length}</small>
-            </TabsTrigger>
-            {[...counts].map(([key, count]) => (
-              <TabsTrigger key={key} value={key}>
-                {key.slice(1)} <small>{count}</small>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        <Button
-          variant="quiet"
-          size="small"
-          aria-pressed={alphabetical}
-          onClick={() => {
-            setAlphabetical(!alphabetical);
-            setPage(0);
-          }}
-        >
-          <ArrowDownUp size={14} />
-          {alphabetical
-            ? zh
-              ? "名称排序"
-              : "Name"
-            : zh
-              ? "默认顺序"
-              : "Default order"}
-        </Button>
-      </div>
+      {!compact && (
+        <div className="market-toolbar">
+          {groups}
+          {sort}
+        </div>
+      )}
       {aboveResults}
       {split > 0 && (
         <>

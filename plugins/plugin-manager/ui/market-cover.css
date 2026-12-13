@@ -63,6 +63,12 @@
 .market-cover-art[data-artwork="memory"] {
   background-image: url("./market-art/memory.svg");
 }
+.market-cover-art[data-artwork="messages"] {
+  background-image: url("./market-art/messages.svg");
+}
+.market-cover-art[data-artwork="runtime"] {
+  background-image: url("./market-art/runtime.svg");
+}
 .market-cover-art[data-artwork="timeline"] {
   background-image: url("./market-art/timeline.svg");
 }

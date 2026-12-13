@@ -13,6 +13,7 @@ interface MarketCoverProps {
   manifest: PluginManifest;
   installedBanner?: string | undefined;
   detail?: boolean;
+  member?: boolean;
   memberIcons?: readonly (string | undefined)[] | undefined;
 }
 
@@ -76,7 +77,29 @@ function emblemIcon(manifest: PluginManifest) {
   );
 }
 
-function Artwork({ manifest, memberIcons }: MarketCoverProps) {
+/** Use the visible name when a collection has no distinguishing image. */
+export function CatalogMonogram({
+  name,
+  fallback,
+}: {
+  name: string;
+  fallback: ReactNode;
+}) {
+  const initials = name
+    .split(/[\s_-]+/u)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join("")
+    .toUpperCase();
+  return initials ? (
+    <span className="catalog-monogram">{initials}</span>
+  ) : (
+    <>{fallback}</>
+  );
+}
+
+function Artwork({ manifest, memberIcons, member }: MarketCoverProps) {
   const motif = coverArtwork(manifest, memberIcons);
   const icon = embeddedImage(manifest.icon);
   const Glyph = emblemIcon(manifest);
@@ -85,7 +108,11 @@ function Artwork({ manifest, memberIcons }: MarketCoverProps) {
     <span className="market-cover-art" data-artwork={motif} />
   ) : (
     <CatalogEmblem id={manifest.id}>
-      <CatalogIcon src={icon} fallback={<Glyph size={32} />} />
+      {member && !manifest.icon ? (
+        <CatalogMonogram name={manifest.name} fallback={<Glyph size={32} />} />
+      ) : (
+        <CatalogIcon src={icon} fallback={<Glyph size={32} />} />
+      )}
     </CatalogEmblem>
   );
 }
@@ -95,10 +122,13 @@ export function MarketCover({
   installedBanner,
   detail,
   memberIcons,
+  member = false,
 }: MarketCoverProps) {
   const primary = embeddedImage(manifest.banner);
   const secondary = embeddedImage(installedBanner);
-  const artwork = <Artwork manifest={manifest} memberIcons={memberIcons} />;
+  const artwork = (
+    <Artwork manifest={manifest} memberIcons={memberIcons} member={member} />
+  );
   return (
     <span className="market-cover" data-detail={detail} aria-hidden="true">
       <CatalogIcon

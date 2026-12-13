@@ -1054,12 +1054,6 @@
   padding: 36px 0;
   color: var(--yomni-muted);
 }
-.plugin-settings-view .extension-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
-  gap: 12px;
-  margin-top: 16px;
-}
 .plugin-workbench-navigation {
   display: flex;
   align-items: center;
@@ -1301,9 +1295,6 @@
 .plugin-settings-view .extension-collection-toolbar {
   gap: 12px;
   flex-wrap: wrap;
-}
-.plugin-settings-view .extension-list .yomni-extension-catalog-item {
-  margin: 0;
 }
 .plugin-settings-view .yomni-extension-detail {
   max-width: var(--yomni-settings-content-width);

@@ -314,3 +314,109 @@
 .market-browser .yomni-extension-catalog-item .yomni-card-footer {
   min-height: 50px;
 }
+
+/* A bundle keeps the same artwork from its catalog entry to its member browser. */
+.plugin-settings-view .yomni-extension-detail[data-with-cover] {
+  container: bundle / inline-size;
+}
+.plugin-settings-view [data-with-cover] .yomni-extension-back {
+  margin-bottom: 14px;
+}
+.plugin-settings-view [data-with-cover] .yomni-extension-identity {
+  align-items: center;
+}
+.plugin-settings-view [data-with-cover] .yomni-extension-identity-icon {
+  width: 144px;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.plugin-settings-view [data-with-cover] .yomni-extension-identity-actions {
+  align-self: flex-start;
+  padding-top: 4px;
+  padding-inline-end: 3px;
+}
+.bundle-enabled-count,
+.bundle-member-count small {
+  font-size: 12px;
+  color: var(--yomni-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bundle-member-count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--yomni-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.bundle-member-count small {
+  font-weight: 400;
+}
+.plugin-settings-view .extension-list {
+  margin-top: 16px;
+}
+.extension-list .yomni-collection-actions {
+  align-items: center;
+}
+.extension-list .yomni-collection-actions > .yomni-button {
+  color: var(--yomni-muted);
+  font-size: 12px;
+  min-height: 30px;
+}
+@container bundle (max-width: 720px) {
+  .plugin-settings-view [data-with-cover] .yomni-extension-identity {
+    display: grid;
+    grid-template-columns: 108px minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .plugin-settings-view [data-with-cover] .yomni-extension-identity-icon {
+    width: 100%;
+  }
+  .plugin-settings-view [data-with-cover] .yomni-extension-identity-actions {
+    margin-inline: 0;
+    flex-direction: column-reverse;
+    align-items: end;
+    gap: 6px;
+  }
+  .plugin-settings-view [data-with-cover] .yomni-extension-identity-copy h1 {
+    font-size: 18px;
+  }
+  .extension-list .yomni-collection-filters:has(.yomni-tabs) {
+    flex-basis: 100%;
+  }
+}
+.extension-list .yomni-catalog-card-icon {
+  width: 72px;
+  height: 45px;
+}
+@container bundle (max-width: 540px) {
+  .plugin-settings-view [data-with-cover] .yomni-extension-identity {
+    grid-template-columns: 80px minmax(0, 1fr) auto;
+  }
+  .plugin-settings-view .extension-list .yomni-collection-search {
+    max-width: none;
+  }
+  .extension-list .yomni-catalog-card-icon {
+    width: 56px;
+    height: 35px;
+  }
+  .extension-list
+    .yomni-catalog-entry[data-layout="row"]
+    .yomni-catalog-card-open {
+    flex-basis: 180px;
+  }
+  .extension-list .yomni-catalog-entry[data-layout="row"] .yomni-card-footer {
+    flex-basis: 118px;
+  }
+}
+@container bundle (max-width: 390px) {
+  .plugin-settings-view [data-with-cover] .yomni-extension-identity {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .plugin-settings-view [data-with-cover] .yomni-extension-identity-icon {
+    display: none;
+  }
+}

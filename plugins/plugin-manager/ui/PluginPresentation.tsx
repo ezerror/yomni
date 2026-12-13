@@ -18,6 +18,7 @@ export function PluginPresentation({
   manifest,
   onBack,
   backLabel,
+  cover,
   actions,
   installed,
   status,
@@ -26,6 +27,7 @@ export function PluginPresentation({
   manifest: PluginManifest;
   onBack(): void;
   backLabel?: string;
+  cover?: ReactNode;
   actions?: ReactNode;
   installed?: readonly PluginStatus[] | undefined;
   status?: PluginStatus | undefined;
@@ -40,12 +42,14 @@ export function PluginPresentation({
         backLabel={backLabel ?? t("extensions.back")}
         onBack={onBack}
         icon={
-          <ExtensionIcon
-            icon={manifest.icon}
-            kind={manifest.kind === "skill" ? "skill" : "plugin"}
-            large
-            bare
-          />
+          cover || (
+            <ExtensionIcon
+              icon={manifest.icon}
+              kind={manifest.kind === "skill" ? "skill" : "plugin"}
+              large
+              bare
+            />
+          )
         }
         metadata={
           <>
@@ -56,7 +60,7 @@ export function PluginPresentation({
         }
         actions={actions}
       />
-      {manifest.banner && (
+      {!cover && manifest.banner && (
         <img
           className="plugin-banner"
           src={manifest.banner}

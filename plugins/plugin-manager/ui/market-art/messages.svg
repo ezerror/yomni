@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <defs>
+    <linearGradient id="paper" x2=".75" y2="1">
+      <stop stop-color="#ffedd7"/><stop offset="1" stop-color="#ffb4a0"/>
+    </linearGradient>
+    <linearGradient id="coral" x2="0" y2="1">
+      <stop stop-color="#ff8662"/><stop offset="1" stop-color="#e05343"/>
+    </linearGradient>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r=".9" fill="#cc5e3e" opacity=".2"/>
+    </pattern>
+    <path id="bubble" d="M87 42h86q18 0 18 18v35q0 18-18 18h-51l-24 17v-17H87q-18 0-18-18V60q0-18 18-18Z"/>
+  </defs>
+  <rect width="320" height="200" fill="url(#paper)"/>
+  <rect width="320" height="200" fill="url(#dots)"/>
+  <use href="#bubble" y="6" fill="#cf694d" opacity=".3"/>
+  <use href="#bubble" fill="#fffaf4"/>
+  <path d="M94 68h69m-69 16h39" stroke="#e79781" stroke-width="6" stroke-linecap="round"/>
+  <g transform="translate(327 38) scale(-.94 .94)">
+    <use href="#bubble" y="6" fill="#bf5140" opacity=".55"/>
+    <use href="#bubble" fill="url(#coral)"/>
+    <g fill="white">
+      <circle cx="110" cy="77" r="5"/><circle cx="130" cy="77" r="5"/><circle cx="150" cy="77" r="5"/>
+    </g>
+  </g>
+  <path d="M222 59v-14m11 18 9-10m-31 10-9-10" fill="none" stroke="#e05a3c" stroke-width="4" stroke-linecap="round"/>
+</svg>

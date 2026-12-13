@@ -13,6 +13,8 @@ export type CoverArtwork =
   | "library"
   | "media"
   | "memory"
+  | "messages"
+  | "runtime"
   | "timeline"
   | "timer"
   | "tree"
@@ -31,6 +33,7 @@ const iconArtwork = new Map<string, CoverArtwork>([
   ["globe", "globe"],
   ["image", "landscape"],
   ["image-icon", "landscape"],
+  ["message", "messages"],
   ["palette", "design"],
   ["paw-print", "companion"],
   ["play", "film"],
@@ -63,6 +66,14 @@ export function coverArtwork(
       : "branch";
   if (hasSlot("yomni.app-conversations.composer-edge")) return "companion";
   if (icon === "sparkles") return "wave";
+  if (!icon && manifest.provides) {
+    const contracts = Object.values(manifest.provides).map(
+      ({ contract }) => contract,
+    );
+    if (contracts.includes("yomni.assistants")) return "companion";
+    if (contracts.includes("yomni.agent.runtime")) return "runtime";
+    if (contracts.includes("yomni.conversations.executors")) return "diagram";
+  }
   if (manifest.theme || category === "appearance") return "landscape";
   if (category === "knowledge") return "library";
   if (category === "media") return "media";

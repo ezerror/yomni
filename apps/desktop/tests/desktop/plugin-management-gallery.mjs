@@ -201,13 +201,34 @@ export async function verifyPluginManagement({
     .locator(".extension-list .yomni-extension-catalog-item")
     .filter({ hasText: "变更审查" });
   await expect(member.getByRole("switch")).toBeVisible();
+  const bundleSearch = page.getByRole("textbox", { name: "搜索包内插件" });
+  await expect(bundleSearch).toHaveValue("");
+  await expect(
+    page.locator(".yomni-extension-identity-icon .market-cover"),
+  ).toBeVisible();
+  await expect(
+    member.locator(".yomni-catalog-card-cover .market-cover"),
+  ).toBeVisible();
   await capture("installed-bundle");
-  await member.getByText("变更审查", { exact: true }).click();
+  await button("列表视图").click();
+  await expect(
+    member.locator(".yomni-catalog-card-icon .market-cover"),
+  ).toBeVisible();
+  await bundleSearch.fill("变更审查");
+  await expect(cards).toHaveCount(1);
+  await bundleSearch.press("Enter");
+  await expect(back).toContainText("开发工具包");
   await expect(heading).toHaveText("变更审查");
   await capture("installed-member");
   await back.click();
   await expect(heading).toHaveText("开发工具包");
+  await expect(bundleSearch).toHaveValue("变更审查");
+  await expect(member.locator(open)).toBeFocused();
+  await preferences(true, false);
+  await button("网格视图").click();
   await back.click();
+  await expect(search).toHaveValue("yomni.git");
+  await expect(bundle.locator(open)).toBeFocused();
   await expect(bundle.getByRole("switch")).toHaveAttribute(
     "aria-checked",
     checked,

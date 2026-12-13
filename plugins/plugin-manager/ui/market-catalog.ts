@@ -25,7 +25,7 @@ export function marketCategory(value: string | undefined, zh: boolean) {
 export const marketPageSize = 48;
 
 export function marketColumns(width: number) {
-  return width >= 944 ? 4 : width >= 690 ? 3 : width >= 430 ? 2 : 1;
+  return width >= 944 ? 4 : width >= 690 ? 3 : width >= 400 ? 2 : 1;
 }
 
 /** Move a single row to the front before slicing pages. Never duplicate featured entries. */

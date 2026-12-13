@@ -79,3 +79,29 @@ it("uses a recognizable member for generic bundles and honors explicit bundle ar
   expect(coverArtwork({ ...bundle, icon: "clock" }, members)).toBe("timer");
   expect(coverArtwork(manifest, members)).toBeUndefined();
 });
+
+it("recognizes bundle members by their public services while preserving explicit artwork", () => {
+  const provides = {
+    "example.provider": { contract: "yomni.agent.runtime", apiVersion: 1 },
+  };
+  expect(coverArtwork({ ...manifest, provides })).toBe("runtime");
+  expect(coverArtwork({ ...manifest, provides, icon: "message" })).toBe(
+    "messages",
+  );
+  expect(coverArtwork({ ...manifest, provides, icon: "timer" })).toBe("timer");
+});
+
+it("uses initials for unillustrated members without obscuring publisher artwork", () => {
+  const member = (fields: Partial<PluginManifest>) =>
+    renderToStaticMarkup(
+      createElement(MarketCover, {
+        manifest: { ...manifest, name: "Conversation workspaces", ...fields },
+        member: true,
+      }),
+    );
+  expect(member({})).toContain(">CW</span>");
+  expect(member({ icon: "message" })).not.toContain("catalog-monogram");
+  expect(member({ banner: "data:image/png;base64,AQID" })).not.toContain(
+    "catalog-monogram",
+  );
+});

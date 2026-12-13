@@ -632,6 +632,11 @@ function InstalledPluginsPage({
           installed={snapshot.plugins}
           sessionId={sessionId}
           item={detail}
+          pendingPluginIds={pendingPluginIds}
+          parentName={
+            snapshot.plugins.find((item) => item.manifest.id === bundleParent)
+              ?.manifest.name
+          }
           onSelectMember={(item) => {
             setBundleParent(detail.manifest.id);
             setSelected(item);
@@ -743,7 +748,8 @@ function InstalledPluginsPage({
               ))}
               <ExtensionList
                 plugins={catalogEntries}
-                browser={{ filters: pluginFilters, toolbar: kindTabs }}
+                filters={pluginFilters}
+                toolbar={kindTabs}
                 catalog={snapshot.plugins}
                 busy={busy}
                 pendingPluginIds={pendingPluginIds}
